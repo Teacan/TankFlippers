@@ -145,6 +145,14 @@ namespace TF
         /// degrees and returns what is left for the camera.</summary>
         public static System.Func<Vector2, Vector2> LookFilter;
 
+        /// <summary>Set every frame by PlayerTools while a hand-held tool (sponge, magnet scraper) is pressed on a surface:
+        /// the camera leans towards that point so the arm stays arm-length. Null = stand upright.</summary>
+        [System.NonSerialized] public Vector3? LeanTo;
+        Vector3 leanCur;
+        /// <summary>Current world-space lean of the camera; aim rays start at the camera minus this so reach is unchanged.</summary>
+        public Vector3 LeanOffset => leanCur;
+        const float LeanKeep = 0.8f, LeanMax = 0.45f;
+
         public void LookAtPoint(Vector3 p)
         {
             var d = p - (transform.position + Vector3.up * eye);
@@ -204,7 +212,17 @@ namespace TF
             bobT += dt * (6f + Speed * 1.5f) * (bobAmt > 0.05f ? 1 : 0);
             var bob = new Vector3(Mathf.Cos(bobT) * 0.025f, Mathf.Abs(Mathf.Sin(bobT)) * 0.045f - 0.02f, 0) * bobAmt * Options.Bob;
             var shake = CamShake.Offset(dt, out var shakeRot);
-            camPivot.localPosition = new Vector3(0, eye, 0) + bob + shake;
+            // lean in towards a tool contact (along the line of sight, so the aimed point stays put)
+            var leanWant = Vector3.zero;
+            if (LeanTo.HasValue)
+            {
+                var eyeBase = transform.TransformPoint(new Vector3(0, eye, 0));
+                var to = LeanTo.Value - eyeBase;
+                float d = to.magnitude;
+                if (d > LeanKeep) leanWant = to / d * Mathf.Min(LeanMax, d - LeanKeep);
+            }
+            leanCur = Vector3.Lerp(leanCur, leanWant, 1 - Mathf.Exp(-(LeanTo.HasValue ? 7f : 10f) * dt));
+            camPivot.localPosition = new Vector3(0, eye, 0) + bob + shake + transform.InverseTransformVector(leanCur);
             transform.rotation = Quaternion.Euler(0, yaw, 0);
             camPivot.localRotation = Quaternion.Euler(pitch + shakeRot.x, shakeRot.y, shakeRot.z + Mathf.Clamp(-input.x * 1.2f, -2, 2));
             if (Cam != null)

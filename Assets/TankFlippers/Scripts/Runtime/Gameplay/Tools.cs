@@ -187,7 +187,8 @@ namespace TF
 
             // ---------------- aim (through the hand offset while a tool is in hand mode)
             if (!handMode) handOff = Vector2.Lerp(handOff, Vector2.zero, 1 - Mathf.Exp(-10 * dt));
-            var origin = cam.transform.position; var dir = HandDir(cam.transform);
+            // aim from the upright eye: leaning in (PlayerController.LeanTo) must not extend the reach
+            var origin = cam.transform.position - (PlayerController.I != null ? PlayerController.I.LeanOffset : Vector3.zero); var dir = HandDir(cam.transform);
             float reach = carry >= 0 ? 6f : tool == ToolId.Washer ? 6.5f : tool == ToolId.Net ? 3.2f : 2.8f;
             bool hitG = Physics.Raycast(origin, dir, out var hg, reach, Layers.Aim, QueryTriggerInteraction.Ignore);
             bool hitN = Physics.Raycast(origin, dir, out var hn, reach, Layers.AimNoGlass, QueryTriggerInteraction.Ignore);
@@ -248,6 +249,7 @@ namespace TF
             bool using_ = false, alt = false;
             bool wasEngaged = engaged;
             engaged = false; handMode = false;
+            if (PlayerController.I != null) PlayerController.I.LeanTo = null;
             if (!In.Blocked)
             {
                 if (carry >= 0) using_ = CarryUpdate(carry, dt, out alt);
@@ -931,6 +933,7 @@ namespace TF
                 if (lastContactValid) contactSpeed = Mathf.Lerp(contactSpeed, (point - lastContact).magnitude / Mathf.Max(dt, 0.001f), 1 - Mathf.Exp(-14f * dt));
                 else contactSpeed = 0;
                 lastContact = point; lastContactValid = true;
+                if ((tool == ToolId.Sponge || tool == ToolId.Scraper) && PlayerController.I != null) PlayerController.I.LeanTo = point;
                 PoseContact(point, normal, tank, origin, dt);
             }
             else { lastContactValid = false; contactSpeed = 0; magnetStill = 0; }

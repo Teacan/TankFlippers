@@ -1,6 +1,6 @@
 # Tank Flippers: Game State and Roadmap
 
-_Last updated: 2026-12-16 (hands-on tools, net minigame, water trailer, more human heads/hands)._ **Update this file every time you push** (move items, add the date).
+_Last updated: 2026-12-16 (hands-on tools verified in Unity, camera lean-in)._ **Update this file every time you push** (move items, add the date).
 
 Legend: ✅ done and verified in an automated run · 🟡 implemented, needs more testing or polish · ⬜ planned
 
@@ -40,7 +40,7 @@ Legend: ✅ done and verified in an automated run · 🟡 implemented, needs mor
 ### Cleaning and job loop
 * ✅ Tools: Hands, Net, Magnet Scraper, Sponge, Gravel Vac, Algae Brush, Siphon Hose, Pressure Washer,
   each with a viewmodel, sounds and particles.
-* 🟡 **Hands-on tools (2026-12-16, not yet run in Unity):** contact tools leave the screen and sit on the surface
+* ✅ **Hands-on tools (2026-12-16, verified in Unity: compiles, `play`/`shop`/LAN tests pass):** contact tools leave the screen and sit on the surface
   you aim at, with the player's own arm reaching from the shoulder to a hand wrapped around the grip
   (`WorldTool`). Holding LMB switches to *hand mode*: the mouse moves the tool over the glass instead of
   turning the camera (`PlayerController.LookFilter`), and cleaning strength scales with how fast you rub.
@@ -52,7 +52,10 @@ Legend: ✅ done and verified in an automated run · 🟡 implemented, needs mor
   * Net: a minigame. Hold LMB at a tank to dip the net in; the mouse steers the hoop through the water
     (scroll = depth), fast sweeps scoop up fish they touch, fish flee and tire. Release LMB to lift it out.
   * Siphon hose (drain): click LMB 3× to pump the bulb, then hold LMB to keep it flowing; a J-hook hangs on the rim.
-* 🟡 **Water trailer (2026-12-16, not yet run in Unity):** filling no longer comes from the hand tool. Every van has a
+  * While a sponge or magnet scraper is pressed on glass, the camera **leans in** (up to 0.45 m, along the line of
+    sight, keeping 0.8 m from the contact) so the arm stays arm-length (`PlayerController.LeanTo`). Aim rays
+    start at the upright eye (`LeanOffset` subtracted), so reach is unchanged.
+* ✅ **Water trailer (2026-12-16, verified: `shop` fills a tank from the trailer hose):** filling no longer comes from the hand tool. Every van has a
   trailer with a FRESH (green) and a SALT (blue) tank. Grab a hose off its reel (E), drag it into the house
   (the hose follows your path around corners, has a max length that tugs you back) and hold LMB on a tank to
   fill it. E at the reel or G hangs it back up (it reels in). The server refuses filling without the hose.
@@ -123,14 +126,14 @@ Legend: ✅ done and verified in an automated run · 🟡 implemented, needs mor
 
 ## 3. In progress (where the last session stopped)
 
-**2026-12-16: hands-on tools + water trailer + heads/hands were written in a cloud session without Unity.**
-The code compiles against stub assemblies but has **not been run**. First thing next session:
-1. `Tools/build.sh`, then `Tools/run.sh -tf_test play` and look at `p13_scrape`, `p14*_net*`, `p15a_trailer`,
-   `p15_hose`, plus `-tf_test shop` (look for `filled from trailer hose: level …` in run.log) and `Tools/lan4.sh`.
-2. Tune by feel: rub speed (`Lerp(.12, 1.4, contactSpeed / .45)` in `CleanUpdate`), magnet slip speed (1.6 / 2.4),
-   vac clog rate, sponge grime rate, net catch radius and hoop speed, hose length (`LocInfo.hoseLen`).
-3. Check the hose path around doors at every location (`-tf_test tour`), the arm/hand pose at 1080p and 4K
-   FOVs, and remote players' world tools in LAN.
+The hands-on tools, water trailer and new heads/hands (cloud session, 2026-12-16) were built and tested in Unity
+on 2026-12-16: 0 compile errors; `play`, `shop` (fills from the trailer hose), `saveload`, `progression`,
+`lan.sh` and `lan4.sh` all pass. Added a camera lean-in so the reaching arm isn't a 1 m pole.
+
+Still open from that work (feel tuning needs a human at the controls):
+* Rub speed, magnet slip speed, vac clog rate, sponge grime rate, net catch radius / hoop speed, hose length.
+* The sleeve is a plain toon cylinder; an elbow (two-segment arm) would read better.
+* Check the hose path around doors at every location (`-tf_test tour`).
 
 After that, pick from section 6 (known issues) and section 5 (backlog).
 
@@ -163,7 +166,7 @@ After that, pick from section 6 (known issues) and section 5 (backlog).
 * ⬜ Optional Blender-made hero assets (Blender is available locally) where procedural art falls short.
 
 ## 6. Known issues
-* 🟡 New tool mechanics, hose trailer and character heads/hands are untested in Unity (see section 3).
+* 🟡 New tool mechanics need tuning by feel (see section 3); automated tests pass.
 * 🟡 Hand mode slowly re-centres the camera; if that feels floaty, lower the drift in `FilterLook`.
 * 🟡 Each peer traces the hose path itself from the holder's (20 Hz) position, so a hose can bend around a
   corner slightly differently on different screens (cosmetic; the length limit is enforced by the holder).
