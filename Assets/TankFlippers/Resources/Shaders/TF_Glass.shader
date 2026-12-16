@@ -13,6 +13,7 @@ Shader "TF/Glass"
         _DirtEnabled ("Dirt Enabled", Float) = 0
         _NoiseScale ("Noise Scale", Float) = 7
         _Highlight ("Highlight", Float) = 0
+        _DirtReveal ("Dirt Reveal (x inner, y outer)", Vector) = (0,0,0,0)
     }
 
     SubShader
@@ -46,6 +47,7 @@ Shader "TF/Glass"
                 half _DirtEnabled;
                 half _NoiseScale;
                 half _Highlight;
+                half4 _DirtReveal;
             CBUFFER_END
 
             float3 _TF_AmbientSky;
@@ -130,10 +132,34 @@ Shader "TF/Glass"
                     half smudge = smoothstep(sm - 0.12, sm + 0.12, outer * 1.15 - 0.05);
                     half3 scol = _SmudgeColor.rgb * ((0.6 + 0.4 * lightAmt) * ml.color + amb * 0.3);
 
+                    // every bit of dirt that counts is visible: low amounts read as a thin film instead of vanishing
+                    algae = max(algae, smoothstep(0.012, 0.06, inner) * (0.42 + 0.2 * n2));
+                    smudge = max(smudge, smoothstep(0.012, 0.06, outer) * (0.5 + 0.2 * n2));
+
                     col = lerp(col, acol, algae * 0.96);
                     alpha = lerp(alpha, 0.86, algae);
                     col = lerp(col, scol, smudge * 0.7);
                     alpha = max(alpha, smudge * 0.62);
+
+                    // near-done outline: a soft ring just outside the last specks of each layer
+                    if (_DirtReveal.x + _DirtReveal.y > 0.001)
+                    {
+                        float2 o = 0.014 / max(_DirtSize.xy, 0.0001);
+                        half nbIn = 0, nbOut = 0;
+                        [unroll] for (int k = 0; k < 8; k++)
+                        {
+                            float a = k * 0.785398;
+                            float2 q = saturate(uv2 + float2(cos(a), sin(a)) * o);
+                            nbIn = max(nbIn, SAMPLE_TEXTURE3D(_DirtVol, sampler_DirtVol, float3(q, 0.25)).r);
+                            nbOut = max(nbOut, SAMPLE_TEXTURE3D(_DirtVol, sampler_DirtVol, float3(q, 0.75)).r);
+                        }
+                        half ringIn = saturate(smoothstep(0.012, 0.05, nbIn) - smoothstep(0.012, 0.05, inner)) * _DirtReveal.x;
+                        half ringOut = saturate(smoothstep(0.012, 0.05, nbOut) - smoothstep(0.012, 0.05, outer)) * _DirtReveal.y;
+                        half pulse = 0.7 + 0.3 * sin(_Time.y * 4.0);
+                        col = lerp(col, half3(1.0, 0.93, 0.5), ringIn * 0.8 * pulse);
+                        col = lerp(col, half3(0.75, 0.97, 1.0), ringOut * 0.8 * pulse);
+                        alpha = max(alpha, max(ringIn, ringOut) * 0.7 * pulse);
+                    }
                 }
 
                 if (_Highlight > 0.001)

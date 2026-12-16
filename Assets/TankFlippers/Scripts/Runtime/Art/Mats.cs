@@ -21,6 +21,7 @@ namespace TF
         public static readonly int _DirtColor = Shader.PropertyToID("_DirtColor");
         public static readonly int _DirtColor2 = Shader.PropertyToID("_DirtColor2");
         public static readonly int _Highlight = Shader.PropertyToID("_Highlight");
+        public static readonly int _DirtReveal = Shader.PropertyToID("_DirtReveal");
         public static readonly int _SwimAmp = Shader.PropertyToID("_SwimAmp");
         public static readonly int _SwimFreq = Shader.PropertyToID("_SwimFreq");
         public static readonly int _SwimSpeed = Shader.PropertyToID("_SwimSpeed");

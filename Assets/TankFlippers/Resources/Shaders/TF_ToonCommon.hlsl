@@ -36,6 +36,7 @@ CBUFFER_START(UnityPerMaterial)
     half _CausticStrength;
     half _ViewModel;
     half _Highlight;
+    half4 _DirtReveal;
     half _Wet;
     half _Pale;
     half _Cull;

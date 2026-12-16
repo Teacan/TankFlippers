@@ -297,6 +297,83 @@ namespace TF
             Application.Quit();
         }
 
+        /// <summary>Dirt visibility: prop masks, faint dirt film and the near-done outline (-tf_test dirt).</summary>
+        public static IEnumerator Dirt()
+        {
+            Options.Name = "Tester"; Options.Char = 3;
+            Session.Delete(4);
+            Session.Host(4, false);
+            yield return WaitGame();
+            Cmd(w => w.B(TF.Cmd.AcceptJob).I(0));
+            yield return new WaitForSeconds(0.5f);
+            Cmd(w => w.B(TF.Cmd.Travel).I(1));
+            yield return new WaitForSeconds(2.5f);
+            HUD.CloseAllPopups();
+            var jt = FirstTank();
+            if (jt == null) { Log("DIRT FAIL: no tank"); Application.Quit(); yield break; }
+            // masks: how much of each prop's volume could hold dirt at all
+            foreach (var p in World.I.props.Values)
+            {
+                var d = p.v.dirt; if (d == null || d.mask == null) continue;
+                int on = 0; foreach (var b in d.mask) on += b;
+                Log("mask " + p.def.name + ": " + on + "/" + d.mask.Length + " voxels (" + (100f * on / d.mask.Length).ToString("0") + "%), dirt " + d.initialSum);
+            }
+            var tv = jt.v; var front = tv.panes[0];
+            // 1. scrub ~90 % of the inner algae off the front glass, leaving three patches
+            float pw = tv.spec.size.x, ph = tv.spec.size.y;
+            var keep = new[] { new Vector2(-0.3f, -0.25f), new Vector2(0.25f, 0.2f), new Vector2(0.05f, -0.35f) };
+            for (float y = -ph / 2; y <= ph / 2; y += 0.02f)
+                for (float x = -pw / 2; x <= pw / 2; x += 0.02f)
+                {
+                    bool skip = false;
+                    foreach (var k in keep) if (Vector2.Distance(new Vector2(x / (pw / 2), y / (ph / 2)), k) < 0.2f) skip = true;
+                    if (!skip) front.Stroke(new Vector3(x, y, 0), 0.03f, 255, 0);
+                }
+            Log("front glass inner clean " + front.LayerClean01(0).ToString("0.000") + " (outline from " + DirtSurface.RevealAt + ")");
+            yield return FaceTank(jt, 0.75f, 0.05f);
+            yield return new WaitForSeconds(0.8f);
+            Log("reveal shown " + front.RevealShown(0).ToString("0.00"));
+            Log(front.LayerClean01(0) >= DirtSurface.RevealAt && front.RevealShown(0) > 0.99f ? "REVEAL OK" : "REVEAL FAIL");
+            yield return Boot.Shot("d01_glass_outline");
+            // 2. a decor prop: scrub all but one side
+            PropRt deco = null; foreach (var p in World.I.props.Values) if (p.v.dirt != null && p.v.dirt.initialSum > 0 && p.def.cat == ItemCat.Decor) { deco = p; break; }
+            if (deco != null)
+            {
+                var d = deco.v.dirt;
+                for (float z = 0; z <= 1; z += 0.04f)
+                    for (float y = 0; y <= 1; y += 0.04f)
+                        for (float x = 0; x <= 0.8f; x += 0.04f)
+                            d.Stroke(d.min + Vector3.Scale(d.size, new Vector3(x, y, z)), 0.02f, 255, -1);
+                Log("decor " + deco.def.name + " clean " + d.Clean01.ToString("0.000"));
+                // take it out and put it on the floor in front of the tank to look at it
+                int did = deco.id;
+                Cmd(w => w.B(TF.Cmd.Hold).I(did));
+                yield return new WaitForSeconds(0.3f);
+                var floorAt = tv.transform.TransformPoint(new Vector3(0.0f, 0, tv.spec.size.z * 0.5f + 0.7f)); floorAt.y = World.I.root.position.y;
+                Cmd(w => w.B(TF.Cmd.Place).I(did).V(floorAt).Q(Quaternion.Euler(0, 200, 0)).I(-1));
+                yield return new WaitForSeconds(0.4f);
+                var c = deco.T.position;
+                var stand2 = c + new Vector3(0.55f, 0, 0.7f); stand2.y = World.I.root.position.y; yield return LookFrom(stand2, c + Vector3.up * 0.05f);
+                yield return new WaitForSeconds(0.8f);
+                yield return Boot.Shot("d02_decor_outline");
+            }
+            // 3. faint film: knock the back glass outer smudges down to very low values; they must still show
+            var back = tv.panes[1];
+            for (float y = -ph / 2; y <= ph / 2; y += 0.02f)
+                for (float x = -pw / 2; x <= pw / 2; x += 0.02f) back.Stroke(new Vector3(x, y, 0), 0.03f, 0, 1);
+            var left = tv.panes[2];
+            for (int i = 0; i < left.data.Length / 2; i++) left.data[i] = (byte)((i % left.nx) < left.nx / 2 ? Mathf.Min(left.data[i], 14) : 0); // inner layer: one half faint, the other clean
+            left.Recount(false); left.Apply();
+            var lp = tv.transform.TransformPoint(new Vector3(-tv.spec.size.x * 0.5f - 0.9f, 0, 0)); lp.y = World.I.root.position.y;
+            yield return LookFrom(lp, tv.transform.TransformPoint(new Vector3(-tv.spec.size.x * 0.5f, tv.glassBottom + ph * 0.5f, 0)));
+            yield return new WaitForSeconds(0.4f);
+            Log("left glass inner faint: clean " + left.LayerClean01(0).ToString("0.00"));
+            yield return Boot.Shot("d03_faint_film");
+            Session.Leave(false);
+            yield return new WaitForSeconds(0.5f);
+            Application.Quit();
+        }
+
         /// <summary>Sweeps a player-sized capsule from the shop floor through the back door into the back room.</summary>
         static string BackDoorCheck()
         {

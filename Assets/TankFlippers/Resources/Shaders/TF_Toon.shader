@@ -32,6 +32,7 @@ Shader "TF/Toon"
         _CausticStrength ("Caustic Strength", Float) = 0
         _ViewModel ("ViewModel", Float) = 0
         _Highlight ("Highlight", Float) = 0
+        _DirtReveal ("Dirt Reveal (x = outline remaining dirt)", Vector) = (0,0,0,0)
         _Wet ("Wet", Float) = 0
         _Pale ("Pale (sick)", Float) = 0
         [Enum(UnityEngine.Rendering.CullMode)] _Cull ("Cull", Float) = 2
@@ -142,16 +143,33 @@ Shader "TF/Toon"
 
                 // --- dirt --------------------------------------------------------
                 half dirtVal = _DirtAmount;
+                half dirtRing = 0;
                 if (_DirtEnabled > 0.5)
                 {
                     float3 uvw = (i.positionOS - _DirtMin.xyz) / max(_DirtSize.xyz, 0.0001);
                     dirtVal = max(dirtVal, SAMPLE_TEXTURE3D(_DirtVol, sampler_DirtVol, saturate(uvw)).r);
+                    // near-done outline: a soft ring just outside whatever dirt is left
+                    if (_DirtReveal.x > 0.001)
+                    {
+                        float3 o = 0.013 / max(_DirtSize.xyz, 0.0001);
+                        half nb = 0;
+                        nb = max(nb, SAMPLE_TEXTURE3D(_DirtVol, sampler_DirtVol, saturate(uvw + float3(o.x, 0, 0))).r);
+                        nb = max(nb, SAMPLE_TEXTURE3D(_DirtVol, sampler_DirtVol, saturate(uvw - float3(o.x, 0, 0))).r);
+                        nb = max(nb, SAMPLE_TEXTURE3D(_DirtVol, sampler_DirtVol, saturate(uvw + float3(0, o.y, 0))).r);
+                        nb = max(nb, SAMPLE_TEXTURE3D(_DirtVol, sampler_DirtVol, saturate(uvw - float3(0, o.y, 0))).r);
+                        nb = max(nb, SAMPLE_TEXTURE3D(_DirtVol, sampler_DirtVol, saturate(uvw + float3(0, 0, o.z))).r);
+                        nb = max(nb, SAMPLE_TEXTURE3D(_DirtVol, sampler_DirtVol, saturate(uvw - float3(0, 0, o.z))).r);
+                        half here = smoothstep(0.012, 0.05, dirtVal);
+                        dirtRing = saturate(smoothstep(0.012, 0.05, nb) - here) * _DirtReveal.x;
+                    }
                 }
                 if (dirtVal > 0.001)
                 {
                     float n = TF_Fbm(i.positionOS * _DirtScale);
                     float n2 = TF_Noise(i.positionOS * _DirtScale * 3.1 + 5.0);
                     half cover = smoothstep(n - 0.12, n + 0.12, dirtVal * 1.18 - 0.05);
+                    // every bit of dirt that counts is visible: low amounts read as a thin film instead of vanishing
+                    cover = max(cover, smoothstep(0.012, 0.06, dirtVal) * (0.4 + 0.2 * n2));
                     half3 dcol = lerp(_DirtColor2.rgb, _DirtColor.rgb, n2);
                     // heavy dirt gets crusty darker spots
                     dcol = lerp(dcol, _DirtColor2.rgb * 0.6, smoothstep(0.75, 0.95, dirtVal) * step(0.55, n2));
@@ -216,6 +234,13 @@ Shader "TF/Toon"
                     half pulse = 0.55 + 0.45 * sin(_Time.y * 7.0);
                     col += _Highlight * (0.12 + 0.12 * pulse) * half3(1.0, 0.85, 0.35);
                     col += _Highlight * smoothstep(0.35, 0.6, fres) * half3(1.0, 0.8, 0.3) * 0.8;
+                }
+
+                // remaining-dirt outline (pulses gently, ignores lighting so it reads in dark corners too)
+                if (dirtRing > 0.001)
+                {
+                    half pulse = 0.7 + 0.3 * sin(_Time.y * 4.0);
+                    col = lerp(col, half3(1.0, 0.93, 0.5), dirtRing * 0.75 * pulse);
                 }
 
                 col = MixFog(col, i.fogFactor);

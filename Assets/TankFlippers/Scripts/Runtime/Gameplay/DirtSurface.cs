@@ -33,6 +33,13 @@ namespace TF
         bool texDirty;
         MaterialPropertyBlock mpb;
         float highlight;
+        /// <summary>Optional: 1 where a voxel can hold dirt (it shades a point of the visible mesh). Voxels in the
+        /// air around a prop or deep inside it would count as dirt nobody can see or reach.</summary>
+        public byte[] mask;
+        int maskCells = -1;
+        /// <summary>Near-done outline: fades in per layer once a surface is this clean (relative), see LateUpdate.</summary>
+        public const float RevealAt = 0.88f;
+        Vector2 reveal, revealShown;
 
         public float Clean01 => initialSum <= 0 ? 1f : 1f - (float)sum / initialSum;
         public float LayerClean01(int l) => layerInit[l] <= 0 ? 1f : 1f - (float)layerSum[l] / layerInit[l];
@@ -40,7 +47,7 @@ namespace TF
         /// <summary>Absolute cleanliness for display (a lightly dirty surface reads ~90%, a filthy one 0%).</summary>
         public float LayerAbsClean01(int l)
         {
-            long cells = (long)nx * ny * (layered ? 1 : nz);
+            long cells = maskCells > 0 ? maskCells : (long)nx * ny * (layered ? 1 : nz);
             if (cells <= 0) return 1f;
             return 1f - Mathf.Clamp01(layerSum[l] / (cells * 255f) / 0.35f);
         }
@@ -133,12 +140,59 @@ namespace TF
                             if (val < 0.1f) val = 0;
                         }
                         int idx = Idx(x, y, z);
+                        if (mask != null && mask[idx] == 0) val = 0;
+                        if (layered && (x == 0 || x == nx - 1)) val = 0; // hidden behind the frame's corner posts
                         data[idx] = accumulate ? (byte)Mathf.Min(255, data[idx] + (int)(val * 255f)) : (byte)(val * 255f);
                     }
             }
             Recount(true);
             cleanedFired = sum <= 0;
             Apply();
+        }
+
+        static readonly Dictionary<(Mesh, int, int, int), byte[]> maskCache = new Dictionary<(Mesh, int, int, int), byte[]>();
+
+        /// <summary>Restrict dirt to the voxels that the shader actually reads at the mesh surface: every voxel of
+        /// the trilinear footprint of points sampled densely over all triangles. Deterministic, so every peer agrees.</summary>
+        public void MaskToMesh(Mesh mesh)
+        {
+            if (mesh == null || data == null) return;
+            var key = (mesh, nx, ny, nz);
+            if (!maskCache.TryGetValue(key, out var m))
+            {
+                m = new byte[nx * ny * nz];
+                var verts = mesh.vertices; var tris = mesh.triangles;
+                float vx = size.x / nx, vy = size.y / ny, vz = size.z / nz;
+                float step = Mathf.Max(0.0015f, 0.45f * Mathf.Min(vx, Mathf.Min(vy, vz)));
+                for (int t = 0; t + 2 < tris.Length; t += 3)
+                {
+                    Vector3 a = verts[tris[t]], b = verts[tris[t + 1]], c = verts[tris[t + 2]];
+                    float longest = Mathf.Max((b - a).magnitude, Mathf.Max((c - a).magnitude, (c - b).magnitude));
+                    int k = Mathf.Clamp(Mathf.CeilToInt(longest / step), 1, 96);
+                    for (int i = 0; i <= k; i++)
+                        for (int j = 0; j <= k - i; j++)
+                        {
+                            var p = a + (b - a) * ((float)i / k) + (c - a) * ((float)j / k);
+                            float fx = (p.x - min.x) / vx - 0.5f, fy = (p.y - min.y) / vy - 0.5f, fz = (p.z - min.z) / vz - 0.5f;
+                            int x0 = Mathf.FloorToInt(fx), y0 = Mathf.FloorToInt(fy), z0 = Mathf.FloorToInt(fz);
+                            for (int dz = 0; dz < 2; dz++)
+                            {
+                                int z = Mathf.Clamp(z0 + dz, 0, nz - 1);
+                                for (int dy = 0; dy < 2; dy++)
+                                {
+                                    int y = Mathf.Clamp(y0 + dy, 0, ny - 1);
+                                    for (int dx = 0; dx < 2; dx++) m[Idx(Mathf.Clamp(x0 + dx, 0, nx - 1), y, z)] = 1;
+                                }
+                            }
+                        }
+                }
+                maskCache[key] = m;
+            }
+            mask = m;
+            maskCells = 0; for (int i = 0; i < m.Length; i++) maskCells += m[i];
+            bool changed = false;
+            for (int i = 0; i < data.Length; i++) if (m[i] == 0 && data[i] != 0) { data[i] = 0; changed = true; }
+            if (changed) { Recount(true); texDirty = true; }
         }
 
         public void Recount(bool asInitial)
@@ -293,7 +347,15 @@ namespace TF
         void LateUpdate()
         {
             if (texDirty) { texDirty = false; Upload(); }
+            // near-done outline: once ~90 % of a layer is gone, ring the rest so the last specks are easy to find
+            reveal.x = RevealWanted(layered ? LayerClean01(0) : Clean01, layered ? layerSum[0] : sum, layered ? layerInit[0] : initialSum);
+            reveal.y = layered ? RevealWanted(LayerClean01(1), layerSum[1], layerInit[1]) : 0;
+            var next = Vector2.MoveTowards(revealShown, reveal, Time.deltaTime * 2.5f);
+            if (next != revealShown) { revealShown = next; Apply(); }
         }
+
+        static float RevealWanted(float clean, long left, long init) => init > 0 && left > 0 && clean >= RevealAt ? 1f : 0f;
+        public float RevealShown(int l) => l == 1 ? revealShown.y : revealShown.x;
 
         void Upload()
         {
@@ -312,6 +374,7 @@ namespace TF
             mpb.SetVector(Mats._DirtSize, size);
             mpb.SetFloat(Mats._DirtEnabled, 1f);
             mpb.SetFloat(Mats._Highlight, highlight);
+            mpb.SetVector(Mats._DirtReveal, new Vector4(revealShown.x, revealShown.y, 0, 0));
             if (!layered)
             {
                 Color a, b;

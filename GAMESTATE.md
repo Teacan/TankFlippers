@@ -1,6 +1,6 @@
 # Tank Flippers: Game State and Roadmap
 
-_Last updated: 2026-12-16 (owner feedback round: bubbles, bonk, glass aim, shop back door)._ **Update this file every time you push** (move items, add the date).
+_Last updated: 2026-12-16 (owner feedback round: bubbles, bonk, glass aim, shop back door, visible dirt)._ **Update this file every time you push** (move items, add the date).
 
 Legend: ✅ done and verified in an automated run · 🟡 implemented, needs more testing or polish · ⬜ planned
 
@@ -137,7 +137,11 @@ Legend: ✅ done and verified in an automated run · 🟡 implemented, needs mor
    while the back room's door is at x = +4.5, and the big starter tank stood in front of the wrong one. The door
    is now at x = +4.5 (delivery pad behind it), doorways are keep-clear zones for unboxing tanks, and old saves
    move a tank out of a doorway (with its contents).
-5. ⬜ Dirt must be 100 % visible; outline the remaining dirt once a surface is ~90 % clean.
+5. ✅ Dirt is 100 % visible. Causes of "counted but invisible" dirt: (a) the shaders hid dirt below ~0.3 behind a
+   noise threshold, now any dirt shows at least as a thin film; (b) prop dirt filled the whole bounding box, so air
+   and interior voxels counted (16-76 % of voxels per prop are real surface): `DirtSurface.MaskToMesh` keeps only
+   voxels that shade the mesh; (c) the pane columns under the corner posts stay clean. At 88 % (relative) the
+   remaining dirt of a layer gets a soft pulsing outline (`_DirtReveal`, toon + glass). Test: `-tf_test dirt`.
 6. ⬜ Fishdex: a fish only counts as *obtained* after it has been in your shop.
 7. ⬜ Decor / equipment taken out of a job tank must go back in (broken gear replaced) to finish.
 8. ⬜ Hand-held scrubbing: hold a dirty object close, rotate it with the mouse, scrub it.
@@ -146,7 +150,7 @@ Legend: ✅ done and verified in an automated run · 🟡 implemented, needs mor
     (`Op.NpcReact`, `Cmd.NpcGag`, annoyance that builds up and fades, fines); faces / animations to do.
 11. ⬜ Outdoor backyard pond jobs.
 
-New test: `Tools/run.sh -tf_test fixes` (GLASSAIM / BUBBLES / BONK OK lines). `-tf_test inspect -tf_slot N`
+New tests: `Tools/run.sh -tf_test fixes` (GLASSAIM / BUBBLES / BONK OK lines), `-tf_test dirt` (REVEAL OK + shots). `-tf_test inspect -tf_slot N`
 loads an existing slot without deleting it and logs the shop layout; the `shop` test prints `BACKDOOR OPEN`.
 
 ### Before that

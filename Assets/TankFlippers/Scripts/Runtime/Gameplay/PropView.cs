@@ -48,6 +48,7 @@ namespace TF
                 Vector3 sz = b.size + Vector3.one * 0.02f;
                 int Res(float v) => Mathf.Clamp(Mathf.RoundToInt(v * 90f), 4, 28);
                 dirt.Setup(rend, b.min - Vector3.one * 0.01f, sz, Res(sz.x), Res(sz.y), Res(sz.z));
+                dirt.MaskToMesh(mesh);
                 dirt.owner = this;
             }
             swayAmp = IsPlant(m) ? 2.5f : 0f;
