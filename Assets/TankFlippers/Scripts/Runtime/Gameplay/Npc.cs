@@ -183,6 +183,10 @@ namespace TF
             return go.transform;
         }
 
+        readonly System.Collections.Generic.List<Vector3> path = new System.Collections.Generic.List<Vector3>();
+        Vector3 pathGoal = Vector3.positiveInfinity; float pathRetry;
+        static Vector3 Flat(Vector3 v) { v.y = 0; return v; }
+
         void Update()
         {
             float dt = Time.deltaTime;
@@ -194,7 +198,15 @@ namespace TF
             }
             ReactFx(dt);
             var pos = transform.position;
-            var to = goal - pos; to.y = 0;
+            // walk round walls and furniture: a path is planned whenever the goal changes
+            if ((goal - pathGoal).sqrMagnitude > 0.0001f || pathRetry > 0 && (pathRetry -= dt) <= 0)
+            {
+                pathGoal = goal; pathRetry = 0;
+                if (!NavGrid.Find(pos, goal, path)) { path.Clear(); pathRetry = 1.5f; }
+            }
+            while (path.Count > 1 && Flat(path[0] - pos).magnitude < 0.12f) path.RemoveAt(0);
+            var next = path.Count > 0 ? path[0] : pos;
+            var to = next - pos; to.y = 0;
             float speed = 0;
             if (to.magnitude > 0.08f && reactT < 1.1f) // stand still for the first second of a reaction
             {

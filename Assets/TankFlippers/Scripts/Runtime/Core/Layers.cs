@@ -28,5 +28,9 @@ namespace TF
         /// <summary>What tools aim at.</summary>
         public static int Aim => M(Default, Glass, Prop, Interact, Player);
         public static int AimNoGlass => M(Default, Prop, Interact, Player);
+        /// <summary>Static level geometry: walls, floors, furniture, glass (what nothing may pass through).</summary>
+        public static int World => M(Default, Glass);
+        /// <summary>What a dropped or landing prop can rest on.</summary>
+        public static int Ground => M(Default, Glass, Prop, Interact);
     }
 }

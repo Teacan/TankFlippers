@@ -38,6 +38,8 @@ namespace TF
         public int content = -1, count;     // package / fish-bag content (item id or species id)
         public int dirtSeed; public byte dirtAmt;
         public bool flying; public Vector3 vel; public ulong thrower = World.NoOne; public float flyT;
+        /// <summary>Server: a point known to be inside the level for the current flight (falls back here if the landing is bad).</summary>
+        public Vector3 flySafe;
         /// <summary>Server: who this prop last bonked and when (a prop never hits the same person twice in one flight).</summary>
         public long bonkKey = -1; public float bonkAt = -9;
         public Transform T => v.transform;
@@ -646,6 +648,29 @@ namespace TF
             if (IsServer) Flush();
         }
 
+        /// <summary>Server: a resting point for a prop near <paramref name="want"/> that is inside the level: never on the far
+        /// side of a wall from <paramref name="safeFrom"/> (a point known to be in the room) and always on a floor. Falls back
+        /// to the floor under <paramref name="safeFrom"/>.</summary>
+        public static Vector3 SafeGround(Vector3 want, Vector3 safeFrom)
+        {
+            if (Physics.Linecast(safeFrom, want, out var wall, Layers.World, QueryTriggerInteraction.Ignore))
+                want = wall.point + (safeFrom - wall.point).normalized * 0.14f;
+            // (a ray that starts inside something misses it: then it would find the ground under the floor)
+            if (!Physics.CheckSphere(want + Vector3.up * 0.25f, 0.03f, Layers.World, QueryTriggerInteraction.Ignore)
+                && Physics.Raycast(want + Vector3.up * 0.25f, Vector3.down, out var down, 6f, Layers.Ground, QueryTriggerInteraction.Ignore)
+                && down.point.y > safeFrom.y - 3f)
+                return down.point;
+            if (Physics.Raycast(safeFrom + Vector3.up * 0.1f, Vector3.down, out down, 6f, Layers.Ground, QueryTriggerInteraction.Ignore)) return down.point;
+            return safeFrom;
+        }
+
+        /// <summary>Server: the chest of a player (or the hold point if they're gone): a safe 'inside the room' reference.</summary>
+        public Vector3 ChestOf(ulong who, Vector3 fallback)
+        {
+            var np = NetPlayer.Get(who);
+            return np != null ? np.transform.position + Vector3.up * 1.0f : fallback;
+        }
+
         void FlyProp(PropRt p, float dt)
         {
             p.flyT += dt;
@@ -658,9 +683,9 @@ namespace TF
                 p.flying = false;
                 if (IsServer)
                 {
-                    Vector3 land = hit.collider != null ? hit.point : to;
-                    // settle on the floor below
-                    if (Physics.Raycast(land + Vector3.up * 0.2f, Vector3.down, out var down, 6f, Layers.Solid, QueryTriggerInteraction.Ignore)) land = down.point;
+                    // back off the surface it hit (never rest half inside a wall), then settle on what's below
+                    Vector3 land = hit.collider != null ? hit.point + hit.normal * 0.12f : to;
+                    land = SafeGround(land, p.flySafe);
                     float yaw = p.T.eulerAngles.y;
                     var w = E(Op.PropPlace); w.I(p.id).V(land).Q(Quaternion.Euler(0, yaw, 0)).I(-1).I(-1);
                     E(Op.Sound).B((byte)SfxId.Thud).V(land);

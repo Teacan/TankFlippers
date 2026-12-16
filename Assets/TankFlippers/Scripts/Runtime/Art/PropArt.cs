@@ -631,8 +631,18 @@ namespace TF
                         Color32 b = C("ff7a20");
                         var prof = new List<Vector2> { new Vector2(0.001f, 0), new Vector2(0.13f, 0), new Vector2(0.16f, 0.3f), new Vector2(0.17f, 0.31f), new Vector2(0.155f, 0.305f), new Vector2(0.125f, 0.02f), new Vector2(0.001f, 0.02f) };
                         mb.Lathe(prof, 24, b);
-                        mb.Push(new Vector3(0, 0.3f, 0), Quaternion.Euler(0, 0, 90));
-                        mb.Torus(Vector3.zero, 0.165f, 0.006f, 20, 4, C("c0c0c8"), 0.5f);
+                        // wire bail: hinged on two ears just under the rim, arcing over the top, with a grip
+                        Color32 wire = C("c0c0c8"), grip = C("2a2a30");
+                        foreach (int sx in new[] { -1, 1 })
+                        {
+                            mb.RoundBox(new Vector3(sx * 0.158f, 0.272f, 0), new Vector3(0.016f, 0.045f, 0.03f), 0.006f, b, 1);
+                            mb.Cylinder(new Vector3(sx * 0.15f, 0.278f, 0), 0.026f, 0.007f, 0.007f, 8, wire);
+                        }
+                        mb.Push(new Vector3(0, 0.278f, 0), Quaternion.Euler(-90 + 14, 0, 0)); // leaning back a little, like a resting bail
+                        mb.Torus(Vector3.zero, 0.172f, 0.0045f, 22, 5, wire, 0.5f);
+                        mb.Push(new Vector3(0, 0, 0.172f), Quaternion.Euler(0, 0, 90));
+                        mb.Cylinder(new Vector3(0, -0.045f, 0), 0.09f, 0.011f, 0.011f, 10, grip);
+                        mb.Pop();
                         mb.Pop();
                         mb.Box(new Vector3(0, 0.15f, 0.145f), new Vector3(0.12f, 0.05f, 0.01f), C("f4f4f4"));
                         break;

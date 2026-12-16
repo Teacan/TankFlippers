@@ -197,6 +197,7 @@ namespace TF
             float targetH = crouching ? 1.2f : 1.75f;
             cc.height = Mathf.MoveTowards(cc.height, targetH, dt * 4f);
             cc.center = new Vector3(0, cc.height * 0.5f, 0);
+            var before = transform.position;
             var flags = cc.Move(vel * dt);
             if (Time.frameCount - leashFrame <= 2)
             {
@@ -208,6 +209,16 @@ namespace TF
                     cc.Move(-n * (d - leashLen));
                     float outV = Vector3.Dot(new Vector3(vel.x, 0, vel.z), n);
                     if (outV > 0) { vel.x -= n.x * outV; vel.z -= n.z * outV; }
+                }
+            }
+            // never end up on the far side of a wall: a remote player's capsule walking into you (or a shove into a
+            // corner) makes the controller's overlap recovery pop you out through thin walls
+            {
+                var mid = Vector3.up * Mathf.Max(cc.radius + 0.05f, cc.center.y);
+                if (Physics.Linecast(before + mid, transform.position + mid, Layers.World, QueryTriggerInteraction.Ignore))
+                {
+                    cc.enabled = false; transform.position = before; cc.enabled = true;
+                    vel.x = 0; vel.z = 0;
                 }
             }
             if ((flags & CollisionFlags.Above) != 0 && vel.y > 0) vel.y = 0;

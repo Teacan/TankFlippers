@@ -31,6 +31,8 @@ Tools/run.sh -tf_test shop             # shop systems: repair, unbox, buy, plant
 Tools/run.sh -tf_test saveload         # save → title → load: prints SAVELOAD OK / DIFF
 Tools/lan4.sh                          # host + 3 clients: gags, late join, leave/rejoin; prints MATCH per client
 Tools/run.sh -tf_test progression      # debt → finale → refusal → ending: prints PROGRESSION OK / FAIL
+Tools/run.sh -tf_test pond -tf_loc 12  # pond job: block, climb in, scrape, climb out, payout (12 or 13)
+Tools/run.sh -tf_test bugs2            # wall push, throw through wall, NPC path, two-tank job
 Tools/run.sh -tf_test tour             # visit every job location (-tf_from 1 -tf_to 13), 2 shots each
 TF_W=2560 TF_H=1440 Tools/run.sh -tf_test ui -tf_shotname r1440   # every menu + phone app
 python Tools/sheet.py Tools/out/sheet.png "Tools/out/shots/t*.png"  # contact sheet to review many shots at once

@@ -1,6 +1,6 @@
 # Tank Flippers: Game State and Roadmap
 
-_Last updated: 2026-12-17 (owner feedback round: bubbles, bonk, glass aim, shop back door, visible dirt, Fishdex collected, put-back rule, human arms, in-hand cleaning, customer faces and reactions, backyard ponds)._ **Update this file every time you push** (move items, add the date).
+_Last updated: 2026-12-17 (owner feedback round: bubbles, bonk, glass aim, shop back door, visible dirt, Fishdex collected, put-back rule, human arms, in-hand cleaning, customer faces and reactions, backyard ponds, round-2 bug batch)._ **Update this file every time you push** (move items, add the date).
 
 Legend: ✅ done and verified in an automated run · 🟡 implemented, needs more testing or polish · ⬜ planned
 
@@ -201,22 +201,29 @@ loads an existing slot without deleting it and logs the shop layout; the `shop` 
 1. ⬜ Sponge grime has no effect and fills too fast; show it as a bar, not a percentage.
 2. ⬜ Unplugging the air pump with fish in the tank starts a timer until they suffocate.
 3. ⬜ Shop tanks stay clean for a few days (slower re-dirtying).
-4. ⬜ Shoving players through walls in multiplayer.
-5. ⬜ Thrown items sometimes fall through the floor.
+4. ✅ Shoving players through walls in multiplayer (2026-12-17): after every move the controller checks the line
+   from where it was to where it is against walls (`Layers.World`); crossing one puts you back. Catches overlap
+   recovery from a remote player's capsule as well as shoves.
+5. ✅ Thrown items sometimes fall through the floor (2026-12-17): `World.SafeGround` keeps throws, landings, drops
+   and bounces on this side of walls (checked from the thrower's chest) and on a floor, with a fallback under the
+   thrower. A throw that starts with the hand through a wall starts in front of it.
 6. ⬜ While scrubbing: slower movement, the player sticks to the surface; scraping too wide must not abort.
 7. ⬜ Cleaning table: a folding desk to scrub objects from every angle, delivered in a fancy high-class suitcase.
-8. ⬜ Bucket: handle is misplaced and there is no water inside.
+8. ✅ Bucket (2026-12-17): wire bail on two ears with a grip (was a full ring through the bucket), and water inside
+   (tank water shader, foam rim), so the fish swim in it.
 9. ⬜ Move cleanliness / tank stats into a separate small, cute HUD.
 10. ⬜ You can climb inside a tank; with fish inside, every move may kill one.
 11. ⬜ Some objects have spots that can't be cleaned.
 12. ⬜ Gravel exchange as a job task.
 13. ⬜ Water drained with fish inside: they die after a short time, flopping like real fish on the ground.
 14. ⬜ Upgrades become perks / upgrades unlocked through the level system.
-15. ⬜ Customers walk through walls in the shop.
+15. ✅ Customers walk through walls (2026-12-17): `NavGrid`, a lazily probed 0.25 m grid with A* and string-pulling;
+    NPCs walk the path, a goal inside furniture walks to the closest free spot.
 16. ⬜ Room lighting.
 17. ⬜ Tank lighting: the tank gets darker when the LED is removed; the LED shines while plugged in.
 18. ⬜ Build tanks from the ground up: gravel, decor and fish.
-19. ⬜ Fish caught from tank 1, put back, then caught from tank 2 are not tracked correctly.
+19. ✅ Multi-tank jobs (2026-12-17): catch, drain, refill and return are tracked per fish and per tank, so one tank
+    after the other works (each fish counts as caught once, even if put straight back).
 20. ⬜ Different plants have different effects on the tank.
 21. ⬜ The shop shelf becomes a real shelf to put refurbished / bought equipment (pumps etc.) on.
 22. ⬜ Decoration table: cluster objects / stones into new decor objects for tanks.

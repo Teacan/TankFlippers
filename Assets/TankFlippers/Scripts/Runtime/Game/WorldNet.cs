@@ -19,8 +19,7 @@ namespace TF
             var held = HeldBy(id);
             if (held != null)
             {
-                var pos = held.T.position;
-                if (Physics.Raycast(pos + Vector3.up * 0.2f, Vector3.down, out var hit, 6f, Layers.Solid, QueryTriggerInteraction.Ignore)) pos = hit.point;
+                var pos = SafeGround(held.T.position, ChestOf(id, held.T.position));
                 E(Op.PropPlace).I(held.id).V(pos).Q(Quaternion.Euler(0, held.T.eulerAngles.y, 0)).I(-1).I(-1);
                 Commit();
             }
@@ -130,8 +129,16 @@ namespace TF
             away.Normalize();
             var pos = centre + away * 0.62f + Vector3.up * 0.05f;
             var vel = away * (1.6f + Mathf.Min(2.5f, p.vel.magnitude * 0.15f)) + Vector3.up * 2.2f;
+            // someone standing against a wall: bounce back off the wall, not through it
+            var safe = centre + Vector3.up * 0.1f;
+            if (Physics.Linecast(safe, pos, out var wh, Layers.World, QueryTriggerInteraction.Ignore))
+            {
+                pos = wh.point + (safe - wh.point).normalized * 0.14f;
+                vel = Vector3.Reflect(vel, wh.normal); vel.y = Mathf.Abs(vel.y);
+            }
             E(Op.PropThrow).I(p.id).V(pos).V(vel).U(NoOne);
             Commit();
+            p.flySafe = safe;
         }
 
         string Pick(params string[] s) => s[srng.Next(s.Length)];

@@ -28,6 +28,9 @@ namespace TF
         /// <summary>Replicated (network tail of Op.Meta): what still has to go back in, for the HUD and the van.</summary>
         public string jobOut = "";
         bool latchedDrain, latchedRefill, allCaughtOnce;
+        /// <summary>Per fish / per tank job state, so a crew can do one tank after the other: fish that have been out of
+        /// their tank at least once, tanks that were drained, tanks that were drained and then refilled.</summary>
+        readonly HashSet<int> jobFishCaught = new HashSet<int>(), tanksDrained = new HashSet<int>(), tanksRefilled = new HashSet<int>();
         float taskTimer, fishStreamTimer, checksumTimer, waterSendTimer, npcTimer, shopperTimer;
         int customerNpc = -1;
         float customerStateT; bool customerWatching;
@@ -57,7 +60,7 @@ namespace TF
             E(Op.LoadLoc).I(epoch + 1).I(loc).I(seed);
             Commit();
             jobFish.Clear(); jobDecorNew.Clear(); jobJunk.Clear(); jobSlotsNeeded.Clear(); jobDecorOrig.Clear(); jobSlotOrig.Clear(); jobEquipIds.Clear(); jobSlotTouched.Clear(); jobOut = "";
-            latchedDrain = latchedRefill = allCaughtOnce = false; customerNpc = -1; shoppers.Clear(); shopperTimer = 8f;
+            latchedDrain = latchedRefill = allCaughtOnce = false; jobFishCaught.Clear(); tanksDrained.Clear(); tanksRefilled.Clear(); customerNpc = -1; shoppers.Clear(); shopperTimer = 8f;
             nextPropId = 10000; nextFishId = 1; nextTankId = 0; nextNpcId = 1;
             Discovery.Info.where = Locations.Def(loc).name;
         }
@@ -90,6 +93,7 @@ namespace TF
 
         public void S_MoveFish(FishRt f, FC c, int cid, Vector3 pos)
         {
+            if (c != FC.Tank && jobFish.Contains(f.a.uid)) jobFishCaught.Add(f.a.uid); // counted even if it's put straight back
             E(Op.FishMove).I(f.a.uid).B((byte)c).I(cid).V(pos).F(f.a.sick).Bo(f.a.state == FishState.Dead).Bo(f.stolen);
             Commit();
             DexIfShop(f.a.sp.id, c, cid);
@@ -361,7 +365,11 @@ namespace TF
                         int id = r.I(); var pos = r.V(); var vel = r.V();
                         if (!props.TryGetValue(id, out var p) || p.holder != from) break;
                         vel = Vector3.ClampMagnitude(vel, 14f);
+                        // the throw starts at the hand: if that pokes through a wall, start on this side of it
+                        var safe = ChestOf(from, pos);
+                        if (Physics.Linecast(safe, pos, out var wh, Layers.World, QueryTriggerInteraction.Ignore)) pos = wh.point + (safe - wh.point).normalized * 0.14f;
                         E(Op.PropThrow).I(id).V(pos).V(vel).U(from); Commit();
+                        p.flySafe = safe;
                         S_Sound(SfxId.Whoosh, pos);
                         break;
                     }
@@ -468,7 +476,7 @@ namespace TF
                             t.murk = Mathf.Max(0, t.murk - delta * 0.6f);
                         }
                         t.level = Mathf.Clamp01(t.level + delta);
-                        if (delta < 0 && t.level <= 0.15f) latchedDrain = true;
+                        if (delta < 0 && t.level <= 0.15f) tanksDrained.Add(t.id);
                         if (t.level <= 0.01f) { t.murk = 0; }
                         break;
                     }
@@ -646,7 +654,7 @@ namespace TF
                 case Cmd.DropAll:
                     {
                         var held = HeldBy(from);
-                        if (held != null) { var pos = held.T.position; if (Physics.Raycast(pos + Vector3.up * 0.1f, Vector3.down, out var hit, 5f, Layers.Solid, QueryTriggerInteraction.Ignore)) pos = hit.point; E(Op.PropPlace).I(held.id).V(pos).Q(Quaternion.Euler(0, held.T.eulerAngles.y, 0)).I(-1).I(-1); Commit(); }
+                        if (held != null) { var pos = SafeGround(held.T.position, ChestOf(from, held.T.position)); E(Op.PropPlace).I(held.id).V(pos).Q(Quaternion.Euler(0, held.T.eulerAngles.y, 0)).I(-1).I(-1); Commit(); }
                         break;
                     }
                 case Cmd.ReadMsg:
@@ -1161,23 +1169,32 @@ namespace TF
             if (j == null || locId == 0 || locId != j.loc) return;
             var pr = Meta.I.prog;
             float Avg(Func<TankRt, float> f) { float s = 0; int n = 0; foreach (var t in tanks.Values) { s += f(t); n++; } return n == 0 ? 1 : s / n; }
-            // catch: job fish not in tanks
-            int alive = 0, outside = 0, back = 0;
+            // per tank: drained once, then refilled with the right water (tanks can be done one after the other)
+            foreach (var t in tanks.Values)
+            {
+                if (t.level <= 0.15f) tanksDrained.Add(t.id);
+                if (tanksDrained.Contains(t.id) && t.level >= 0.88f && t.type == j.water) tanksRefilled.Add(t.id);
+            }
+            // catch: every job fish has been out of its tank at least once (a fish counts once, wherever it is now)
+            int alive = 0, caught = 0, back = 0, stolen = 0;
             foreach (var uid in jobFish)
             {
                 if (!fish.TryGetValue(uid, out var f)) continue;
                 if (f.a.state == FishState.Dead) continue;
                 alive++;
-                if (f.c != FC.Tank) outside++;
-                else back++;
+                if (f.c != FC.Tank) jobFishCaught.Add(uid);
+                if (f.stolen) { stolen++; continue; }
+                if (!jobFishCaught.Contains(uid)) continue;
+                caught++;
+                // returned: caught, then put back into a tank that has water in it again
+                if (f.c == FC.Tank && tanks.TryGetValue(f.cid, out var ft) && ft.level >= 0.6f) back++;
             }
-            int stolen = 0; foreach (var uid in jobFish) if (fish.TryGetValue(uid, out var f) && f.stolen) stolen++;
-            float catchP = alive == 0 ? 1 : outside / (float)alive;
-            if (catchP >= 0.999f) allCaughtOnce = true;
-            pr[(int)Task.Catch] = allCaughtOnce ? 1 : catchP;
-            float minLevel = 1; foreach (var t in tanks.Values) minLevel = Mathf.Min(minLevel, t.level);
-            if (minLevel <= 0.15f) latchedDrain = true;
-            pr[(int)Task.Drain] = latchedDrain ? 1 : Mathf.Clamp01((1 - minLevel) / 0.85f);
+            int caughtAll = 0; foreach (var uid in jobFish) if (jobFishCaught.Contains(uid) && fish.TryGetValue(uid, out var f) && f.a.state != FishState.Dead) caughtAll++;
+            if (alive == 0 || caughtAll >= alive) allCaughtOnce = true;
+            pr[(int)Task.Catch] = allCaughtOnce ? 1 : caughtAll / (float)alive;
+            float drainSum = 0; foreach (var t in tanks.Values) drainSum += tanksDrained.Contains(t.id) ? 1 : Mathf.Clamp01((1 - t.level) / 0.85f);
+            latchedDrain = tanks.Count > 0 && tanksDrained.Count >= tanks.Count;
+            pr[(int)Task.Drain] = tanks.Count == 0 ? 1 : drainSum / tanks.Count;
             pr[(int)Task.GlassIn] = Avg(t => t.v.AvgGlassClean(0));
             pr[(int)Task.GlassOut] = Avg(t => t.v.AvgGlassClean(1));
             pr[(int)Task.Gravel] = Avg(t => t.v.gravel != null ? t.v.gravel.Clean01 : 1);
@@ -1191,14 +1208,14 @@ namespace TF
                 foreach (var p in props.Values) if (p.tank == tid && p.slot == slot && !p.broken) { ok++; break; }
             }
             pr[(int)Task.Equip] = need == 0 ? 1 : ok / (float)need;
-            bool allFull = true; bool typeOk = true;
-            foreach (var t in tanks.Values) { if (t.level < 0.88f) allFull = false; if (t.type != j.water) typeOk = false; }
-            if (latchedDrain && allFull && typeOk) latchedRefill = true;
-            float avgLevel = Avg(t => t.level);
-            pr[(int)Task.Refill] = latchedRefill ? 1 : latchedDrain ? Mathf.Clamp01(avgLevel / 0.9f) * (typeOk ? 1 : 0.5f) : 0;
+            float refillSum = 0;
+            foreach (var t in tanks.Values)
+                refillSum += tanksRefilled.Contains(t.id) ? 1 : tanksDrained.Contains(t.id) ? Mathf.Clamp01(t.level / 0.9f) * (t.type == j.water ? 1 : 0.5f) : 0;
+            latchedRefill = tanks.Count > 0 && tanksRefilled.Count >= tanks.Count;
+            pr[(int)Task.Refill] = tanks.Count == 0 ? 1 : refillSum / tanks.Count;
+            // return: of the fish that are not stolen, how many went out and came back (none out yet = nothing returned)
             int returnable = alive - stolen;
-            pr[(int)Task.Return] = latchedRefill || allCaughtOnce ? (returnable <= 0 ? 1 : Mathf.Clamp01(back / (float)returnable)) : 0;
-            if (!allCaughtOnce && !latchedRefill) pr[(int)Task.Return] = 0;
+            pr[(int)Task.Return] = returnable <= 0 ? (allCaughtOnce ? 1 : 0) : Mathf.Clamp01(back / (float)returnable);
             int junkLeft = 0; foreach (var id in jobJunk) if (props.ContainsKey(id)) junkLeft++;
             pr[(int)Task.Junk] = jobJunk.Count == 0 ? 1 : 1 - junkLeft / (float)jobJunk.Count;
             int placed = 0; foreach (var id in jobDecorNew) if (props.TryGetValue(id, out var p) && p.tank >= 0) placed++;

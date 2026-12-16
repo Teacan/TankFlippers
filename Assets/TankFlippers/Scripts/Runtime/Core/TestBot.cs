@@ -485,6 +485,129 @@ namespace TF
             Application.Quit();
         }
 
+        /// <summary>Round-2 bug fixes (-tf_test bugs2): a capsule pushing the player into a wall, a throw whose start pokes
+        /// through a wall, NPC paths between rooms, and a two-tank job done one tank after the other.</summary>
+        public static IEnumerator Bugs2()
+        {
+            Options.Name = "Tester"; Options.Char = 1;
+            Session.Delete(4);
+            Session.Host(4, false);
+            yield return WaitGame();
+            Meta.I.tutorialDone = true; Meta.I.xp = 20000;
+            HUD.CloseAllPopups();
+            var root = World.I.root;
+
+            // ---- 1. a remote player's capsule walks into you against a wall: you must not pop out through it
+            var wallIn = root.TransformPoint(new Vector3(1.5f, 0.02f, 4.55f));
+            yield return LookFrom(wallIn, root.TransformPoint(new Vector3(1.5f, 1.4f, 8f)));
+            var pusher = new GameObject("TestPusher"); pusher.layer = Layers.Player;
+            var pc = pusher.AddComponent<CapsuleCollider>(); pc.center = new Vector3(0, 0.9f, 0); pc.height = 1.8f; pc.radius = 0.32f;
+            for (float t = 0; t < 1.5f; t += Time.deltaTime)
+            {
+                pusher.transform.position = root.TransformPoint(new Vector3(1.5f, 0, Mathf.Lerp(3.2f, 5.6f, t / 1.2f)));
+                yield return null;
+            }
+            Object.Destroy(pusher);
+            var pl = root.InverseTransformPoint(PlayerController.I.transform.position);
+            Log("pushed into the front wall: player z " + pl.z.ToString("0.00") + (pl.z < 5.0f ? "  WALLPUSH OK" : "  WALLPUSH FAIL (outside)"));
+
+            // ---- 2. a throw whose start is already through the wall lands inside the room, on the floor
+            PropRt item = null;
+            foreach (var p in World.I.props.Values) if (p.holder == World.NoOne && p.tank < 0 && p.def.cat != ItemCat.Equipment && !p.flying) { item = p; break; }
+            if (item != null)
+            {
+                int iid = item.id;
+                Cmd(w => w.B(TF.Cmd.Hold).I(iid)); yield return new WaitForSeconds(0.3f);
+                // stand against the wall between the door and the window, the hand already through it
+                yield return LookFrom(root.TransformPoint(new Vector3(1.75f, 0.02f, 4.6f)), root.TransformPoint(new Vector3(1.75f, 0.8f, 8f)));
+                var outside = root.TransformPoint(new Vector3(1.75f, 0.8f, 5.35f));
+                Cmd(w => w.B(TF.Cmd.Throw).I(iid).V(outside).V(root.TransformDirection(new Vector3(0, 2f, 9f))));
+                yield return new WaitForSeconds(2.5f);
+                var ip = root.InverseTransformPoint(item.T.position);
+                bool ok = ip.z < 5.0f && ip.y > -0.05f && !item.flying;
+                Log("thrown " + item.def.name + " from behind the wall: lands at " + ip.ToString("0.00") + (ok ? "  THROWWALL OK" : "  THROWWALL FAIL"));
+            }
+            else Log("THROWWALL SKIP (no loose prop in the shop)");
+
+            // ---- 3. NPC path from the shop floor into the back room goes through the door
+            var path = new System.Collections.Generic.List<Vector3>();
+            var a = root.TransformPoint(new Vector3(2f, 0, 0)); var b = root.TransformPoint(new Vector3(1f, 0, -8f));
+            bool found = NavGrid.Find(a, b, path);
+            bool clear = found; float len = 0; var at = a;
+            foreach (var q in path) { if (!NavGrid.Clear(at, q)) clear = false; len += Vector3.Distance(at, q); at = q; }
+            bool reaches = found && Vector3.Distance(path[path.Count - 1], b) < 0.4f;
+            Log("npc path front room -> back room: " + path.Count + " points, " + len.ToString("0.0") + " m (straight " + Vector3.Distance(a, b).ToString("0.0") + ")" + (reaches && clear && len > Vector3.Distance(a, b) + 1f ? "  NPCPATH OK" : "  NPCPATH FAIL"));
+
+            // ---- 4. two tanks, one after the other: catch + drain + refill + return per tank
+            var j = Jobs.Make(4, new System.Random(3), Meta.I.Level);
+            j.tasks = (1 << (int)Task.Catch) | (1 << (int)Task.Drain) | (1 << (int)Task.Refill) | (1 << (int)Task.Return);
+            j.broken = 0; j.junk = 0; j.decorWanted = 0; j.fish = 6; j.water = Water.Fresh;
+            Meta.I.board.Insert(0, j);
+            Cmd(w => w.B(TF.Cmd.AcceptJob).I(0)); yield return new WaitForSeconds(0.4f);
+            Cmd(w => w.B(TF.Cmd.Travel).I(1)); yield return new WaitForSeconds(2.5f);
+            HUD.CloseAllPopups();
+            var tl = new System.Collections.Generic.List<TankRt>(World.I.tanks.Values);
+            PropRt bucket = FindProp(p => p.def.model == PM.Bucket);
+            Log("two-tank job at loc " + World.I.locId + ": tanks " + tl.Count + " bucket " + (bucket != null));
+            if (tl.Count < 2 || bucket == null) { Log("TWOTANK FAIL (setup)"); Session.Leave(false); yield return new WaitForSeconds(0.5f); Application.Quit(); yield break; }
+            int bid = bucket.id;
+            string Pr() => "catch " + Meta.I.prog[(int)Task.Catch].ToString("0.00") + " drain " + Meta.I.prog[(int)Task.Drain].ToString("0.00") + " refill " + Meta.I.prog[(int)Task.Refill].ToString("0.00") + " return " + Meta.I.prog[(int)Task.Return].ToString("0.00");
+            bool firstHalf = false;
+            for (int k = 0; k < 2; k++)
+            {
+                var t = tl[k]; int tid = t.id;
+                if (t.type != Water.Fresh) t.type = Water.Fresh;
+                PlayerTools.I.SetTool(ToolId.Net);
+                yield return FaceTank(t, 0.8f, -0.1f);
+                for (int i = 0; i < 40; i++)
+                {
+                    FishRt target = null;
+                    foreach (var f in World.I.fish.Values) if (f.c == FC.Tank && f.cid == tid) { target = f; break; }
+                    if (target == null) break;
+                    var cam = PlayerController.Cam.transform; var hp = target.v.transform.position;
+                    Cmd(w => w.B(TF.Cmd.NetSwing).V(cam.position).V((hp - cam.position).normalized).I(tid).V(hp));
+                    yield return new WaitForSeconds(0.3f);
+                    if (i % 3 == 2) { Cmd(w => w.B(TF.Cmd.NetRelease).B(0).I(bid).V(bucket.T.position)); yield return new WaitForSeconds(0.2f); }
+                }
+                Cmd(w => w.B(TF.Cmd.NetRelease).B(0).I(bid).V(bucket.T.position)); yield return new WaitForSeconds(0.3f);
+                if (k == 0)
+                {
+                    var bp = bucket.T.position;
+                    yield return LookFrom(bp + World.I.root.TransformDirection(new Vector3(0.62f, 0.02f, 0.62f)), bp + Vector3.up * 0.2f);
+                    yield return Boot.Shot("b00_bucketfish");
+                }
+                for (float tt = 0; tt < 10f && t.level > 0.08f; tt += 0.25f) { Cmd(w => w.B(TF.Cmd.Water).I(tid).F(-0.2f).B((byte)Water.Fresh)); yield return new WaitForSeconds(0.25f); }
+                PlayerTools.I.SetTool(ToolId.Hands);
+                yield return GrabHose(0);
+                for (float tt = 0; tt < 10f && t.level < 0.95f; tt += 0.25f) { Cmd(w => w.B(TF.Cmd.Water).I(tid).F(0.2f).B((byte)Water.Fresh)); yield return new WaitForSeconds(0.25f); }
+                Cmd(w => w.B(TF.Cmd.HoseDrop).B(0)); yield return new WaitForSeconds(0.3f);
+                PlayerTools.I.SetTool(ToolId.Net);
+                for (int i = 0; i < 30; i++)
+                {
+                    int left = 0; foreach (var f in World.I.fish.Values) if (f.c == FC.Bucket) left++;
+                    if (left == 0) break;
+                    Cmd(w => w.B(TF.Cmd.NetScoop).I(bid)); yield return new WaitForSeconds(0.12f);
+                    Cmd(w => w.B(TF.Cmd.NetRelease).B(1).I(tid).V(t.v.transform.position)); yield return new WaitForSeconds(0.12f);
+                }
+                yield return new WaitForSeconds(1.2f);
+                Log("after tank " + (k + 1) + ": " + Pr());
+                if (k == 0)
+                {
+                    var pr = Meta.I.prog;
+                    firstHalf = pr[(int)Task.Catch] > 0.05f && pr[(int)Task.Catch] < 0.95f && Mathf.Abs(pr[(int)Task.Drain] - 0.5f) < 0.05f
+                        && Mathf.Abs(pr[(int)Task.Refill] - 0.5f) < 0.05f && pr[(int)Task.Return] > 0.05f && pr[(int)Task.Return] < 0.95f;
+                }
+            }
+            var pf = Meta.I.prog;
+            bool allDone = pf[(int)Task.Catch] > 0.99f && pf[(int)Task.Drain] > 0.99f && pf[(int)Task.Refill] > 0.99f && pf[(int)Task.Return] > 0.99f;
+            Log(firstHalf && allDone ? "TWOTANK OK" : "TWOTANK FAIL (half " + firstHalf + ", done " + allDone + ")");
+            yield return FaceTank(tl[0], 1.4f, -0.1f);
+            if (bucket != null) { yield return LookFrom(bucket.T.position + World.I.root.TransformDirection(new Vector3(0.5f, 0.55f, 0.6f)), bucket.T.position + Vector3.up * 0.15f); yield return Boot.Shot("b01_bucket"); }
+            Session.Leave(false);
+            yield return new WaitForSeconds(0.5f);
+            Application.Quit();
+        }
+
         /// <summary>Dirt visibility: prop masks, faint dirt film and the near-done outline (-tf_test dirt).</summary>
         public static IEnumerator Dirt()
         {

@@ -51,8 +51,31 @@ namespace TF
                 dirt.MaskToMesh(mesh);
                 dirt.owner = this;
             }
+            if (m == PM.Bucket && water == null) water = BucketWater(transform);
             swayAmp = IsPlant(m) ? 2.5f : 0f;
             sway = Random.value * 10f;
+        }
+
+        Transform water;
+        /// <summary>The bucket's water: a disc just under the rim, drawn with the tank water shader (depth-tinted, foam rim).</summary>
+        static Transform BucketWater(Transform parent)
+        {
+            var mb = new MB();
+            const int seg = 28; const float r = 0.147f, y = 0.245f;
+            int c0 = mb.Vert(new Vector3(0, y, 0), Vector3.up, new Vector2(0.5f, 0.5f), new Color32(255, 255, 255, 255));
+            for (int i = 0; i <= seg; i++)
+            {
+                float a = (float)i / seg * Mathf.PI * 2f;
+                mb.Vert(new Vector3(Mathf.Cos(a) * r, y, Mathf.Sin(a) * r), Vector3.up, new Vector2(0f, 0.5f), new Color32(255, 255, 255, 255)); // uv.x = 0 at the rim: foam ring
+            }
+            for (int i = 0; i < seg; i++) mb.Tri(c0, c0 + 2 + i, c0 + 1 + i);
+            var mat = Mats.Water(); mat.renderQueue = 3000;
+            mat.SetColor(Mats._ShallowColor, new Color(0.38f, 0.78f, 0.9f, 0.34f));
+            mat.SetColor(Mats._DeepColor, new Color(0.06f, 0.4f, 0.58f, 0.7f));
+            var go = Mats.MakeObj("BucketWater", mb.ToMesh("bucket_water"), mat, parent, false);
+            go.layer = Layers.Water;
+            go.GetComponent<MeshRenderer>().shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            return go.transform;
         }
 
         public static bool IsPlant(PM m) => m >= PM.JavaFern && m <= PM.CactusPlant || m == PM.PlasticPlant;
