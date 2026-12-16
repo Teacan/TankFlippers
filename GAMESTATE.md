@@ -1,6 +1,6 @@
 # Tank Flippers: Game State and Roadmap
 
-_Last updated: 2026-12-16 (hands-on tools verified in Unity, camera lean-in)._ **Update this file every time you push** (move items, add the date).
+_Last updated: 2026-12-16 (owner feedback round: bubbles, bonk, glass aim, shop back door)._ **Update this file every time you push** (move items, add the date).
 
 Legend: ✅ done and verified in an automated run · 🟡 implemented, needs more testing or polish · ⬜ planned
 
@@ -126,6 +126,31 @@ Legend: ✅ done and verified in an automated run · 🟡 implemented, needs mor
 
 ## 3. In progress (where the last session stopped)
 
+### Owner feedback round (2026-12-16), worked through in this order
+1. ✅ Bubbles kept rising in a drained tank. Now they only emit while water covers the air stone, live just long
+   enough to reach the surface and pop there; the rate comes from working air gear (pump 26/s, filter 9/s, else 3/s).
+2. ✅ A bucket thrown at the customer got stuck and hit them every frame (-$10 each time). The server now remembers
+   who a prop bonked, pushes it out of the hit sphere and replicates the rebound as a new throw (one hit, one fine).
+3. ✅ Looking at a side pane from the front hit the air pump on the floor behind the tank. The glass-ignoring aim ray
+   now only counts when it crosses at most one pane *into* the tank it hits (`PlayerTools.ThroughGlassOk`).
+4. ✅ The shop's back room was unreachable: the main room's back door was cut at x = -4.5 (wall 1 runs +x to -x)
+   while the back room's door is at x = +4.5, and the big starter tank stood in front of the wrong one. The door
+   is now at x = +4.5 (delivery pad behind it), doorways are keep-clear zones for unboxing tanks, and old saves
+   move a tank out of a doorway (with its contents).
+5. ⬜ Dirt must be 100 % visible; outline the remaining dirt once a surface is ~90 % clean.
+6. ⬜ Fishdex: a fish only counts as *obtained* after it has been in your shop.
+7. ⬜ Decor / equipment taken out of a job tank must go back in (broken gear replaced) to finish.
+8. ⬜ Hand-held scrubbing: hold a dirty object close, rotate it with the mouse, scrub it.
+9. ⬜ Human hands and arms (elbow, articulated fingers) instead of the stiff "broom" arm.
+10. 🟡 Customers react to tools (hose, washer, shove, fish slap, bonk): server side and lines done
+    (`Op.NpcReact`, `Cmd.NpcGag`, annoyance that builds up and fades, fines); faces / animations to do.
+11. ⬜ Outdoor backyard pond jobs.
+
+New test: `Tools/run.sh -tf_test fixes` (GLASSAIM / BUBBLES / BONK OK lines). `-tf_test inspect -tf_slot N`
+loads an existing slot without deleting it and logs the shop layout; the `shop` test prints `BACKDOOR OPEN`.
+
+### Before that
+
 The hands-on tools, water trailer and new heads/hands (cloud session, 2026-12-16) were built and tested in Unity
 on 2026-12-16: 0 compile errors; `play`, `shop` (fills from the trailer hose), `saveload`, `progression`,
 `lan.sh` and `lan4.sh` all pass. Added a camera lean-in so the reaching arm isn't a 1 m pole.
@@ -154,7 +179,7 @@ After that, pick from section 6 (known issues) and section 5 (backlog).
    Credits screen (title, bottom right). Options save on Done / Esc. Title logo gradient fixed.
    Not done: a sound-mix pass by ear; a real 3840×2160 screenshot (the dev monitor is 1440p).
 5. ✅ Final regression on 2026-12-16: `play`, `shop`, `saveload`, `progression`, `lan.sh`, `lan4.sh` all pass.
-   The public GitHub repo still has to be created and pushed: the owner approves that step (see CLAUDE.md).
+   The public GitHub repo exists (`Teacan/TankFlippers`); every big step is pushed to `origin main`.
 
 ## 5. Planned / ideas backlog
 * ⬜ Rearrange jobs with a "client wish" (target layout/theme) and a style score.

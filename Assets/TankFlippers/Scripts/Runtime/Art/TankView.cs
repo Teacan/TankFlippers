@@ -36,6 +36,9 @@ namespace TF
         public float murk;
         public Water waterType;
         public ParticleSystem bubbles;
+        /// <summary>Bubbles per second from working air gear (air pump / filter); set by World every half second.</summary>
+        public float airRate = 3f;
+        ParticleSystem.Particle[] bubbleBuf;
         float shownLevel = -1;
 
         public Vector3 Inner => spec.size;
@@ -445,6 +448,28 @@ namespace TF
                 waterMat.SetColor(Mats._ShallowColor, new Color(0.55f, 0.92f, 0.9f, 0.16f));
                 waterMat.SetColor(Mats._DeepColor, new Color(0.1f, 0.5f, 0.55f, 0.55f));
             }
+            UpdateBubbles();
+        }
+
+        /// <summary>Bubbles only rise while water covers the air stone, live just long enough to reach the
+        /// surface and pop there: a drained tank has none, and a draining tank loses them from the top down.</summary>
+        void UpdateBubbles()
+        {
+            if (bubbles == null) return;
+            float depth = WaterTopLocal - bubbles.transform.localPosition.y;
+            var em = bubbles.emission;
+            em.rateOverTime = depth > 0.05f ? airRate * Mathf.Clamp01((depth - 0.05f) / 0.12f) : 0f;
+            var main = bubbles.main;
+            main.startLifetime = Mathf.Clamp(depth / 0.2f, 0.1f, 8f);
+            int n = bubbles.particleCount;
+            if (n == 0) return;
+            if (bubbleBuf == null || bubbleBuf.Length < n) bubbleBuf = new ParticleSystem.Particle[Mathf.Max(64, n * 2)];
+            n = bubbles.GetParticles(bubbleBuf, n);
+            float topW = WaterTopWorld - 0.004f;
+            bool changed = false;
+            for (int i = 0; i < n; i++)
+                if (bubbleBuf[i].position.y > topW && bubbleBuf[i].remainingLifetime > 0) { bubbleBuf[i].remainingLifetime = 0; changed = true; }
+            if (changed) bubbles.SetParticles(bubbleBuf, n);
         }
 
         public Vector3 LocalToWorld(Vector3 p) => transform.TransformPoint(p);

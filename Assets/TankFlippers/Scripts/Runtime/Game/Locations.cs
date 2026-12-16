@@ -16,6 +16,25 @@ namespace TF
         public Vector3 customerPos; public float customerYaw; public int customerLook;
         public Vector3 bucketPos, trashPos, deliveryPos, sellPos, benchPos;
         public Bounds placeArea;
+        /// <summary>Root-local zones (doorways) where no tank may stand.</summary>
+        public List<Bounds> keepClear = new List<Bounds>();
+        /// <summary>Moves a tank footprint (root-local centre, half width) sideways out of any keep-clear zone.</summary>
+        public Vector3 ClearOfDoors(Vector3 pos, float half)
+        {
+            foreach (var b in keepClear)
+            {
+                var e = b; e.Expand(new Vector3(half * 2f, 0, half * 2f));
+                if (!e.Contains(new Vector3(pos.x, b.center.y, pos.z))) continue;
+                float left = e.min.x - 0.05f, right = e.max.x + 0.05f;
+                pos.x = Mathf.Abs(pos.x - left) < Mathf.Abs(pos.x - right) ? left : right;
+            }
+            return pos;
+        }
+        public bool BlocksDoor(Vector3 pos, float half)
+        {
+            foreach (var b in keepClear) { var e = b; e.Expand(new Vector3(half * 2f, 0, half * 2f)); if (e.Contains(new Vector3(pos.x, b.center.y, pos.z))) return true; }
+            return false;
+        }
         public int music;
         public Vector3 shopperDoor, shopperInside;
         /// <summary>Water trailer hose reels (root-local): [0] fresh, [1] salt. hoseLen = how far a hose unrolls.</summary>
@@ -323,7 +342,9 @@ namespace TF
             // sales floor 14 x 10, back room 14 x 5 behind (-z)
             var st = new RoomStyle { wallA = H("bfe6e8"), wallB = H("9fd4d8"), wallPattern = 3, floorA = H("e8e0d0"), floorB = H("c8bca8"), floorType = 4, height = 3.4f, trim = H("2f8fb0") };
             Room(root, new Vector3(-7, 0, -5), new Vector3(7, 0, 5), st,
-                new List<Vector4> { new Vector4(0, 0, 2.2f, 2.6f), new Vector4(1, 4.5f, 1.4f, 2.3f) },
+                // wall 1 (-z) runs from +x to -x, so offset -4.5 puts the back door at x = +4.5, lined up with the
+                // back room's door (its wall 0 runs -x to +x) and the delivery pad behind it
+                new List<Vector4> { new Vector4(0, 0, 2.2f, 2.6f), new Vector4(1, -4.5f, 1.4f, 2.3f) },
                 new List<Vector4> { new Vector4(0, -4.2f, 3.6f, 1.6f), new Vector4(0, 4.2f, 3.6f, 1.6f) });
             var back = new RoomStyle { wallA = H("d8d0c4"), wallB = H("c8bcb0"), wallPattern = 0, floorA = H("8a8a8a"), floorB = H("6a6a6a"), floorType = 2, height = 3.0f, trim = H("6a5a4a") };
             Room(root, new Vector3(-7, 0, -10.2f), new Vector3(7, 0, -5.2f), back,
@@ -385,7 +406,7 @@ namespace TF
             pad.Box(new Vector3(0, 0.005f, 0), new Vector3(2.0f, 0.01f, 1.6f), C("ffd040"));
             pad.Box(new Vector3(0, 0.008f, 0), new Vector3(1.8f, 0.01f, 1.4f), C("3a3a44"));
             EnvArt.Obj("DeliveryPad", pad, root, info.deliveryPos, 0, false);
-            Label(root, "DELIVERIES", info.deliveryPos + new Vector3(0, 0.02f, 0.95f), 0, 0.2f, H("ffd040")).transform.localRotation = Quaternion.Euler(90, 0, 0);
+            Label(root, "DELIVERIES", info.deliveryPos + new Vector3(0, 0.02f, 0.95f), 0, 0.2f, H("ffd040")).transform.localRotation = Quaternion.Euler(90, 180, 0); // reads from the door
             info.bucketPos = new Vector3(2.2f, 0, -6.0f);
             info.trashPos = new Vector3(-6.2f, 0, -8.0f);
             Station(root, IK.Trash, TrashBin(C("3a7a4a")), info.trashPos, 0, "TRASH", H("c8ffc8"));
@@ -394,6 +415,8 @@ namespace TF
             Van(root, info.van, info.vanYaw);
             Spawns(info, new Vector3(0, 0.05f, 2.2f), 180);
             info.placeArea = new Bounds(new Vector3(-1.0f, 0, -0.5f), new Vector3(11.5f, 4, 8.5f));
+            info.keepClear.Add(new Bounds(new Vector3(4.5f, 1, -4.0f), new Vector3(1.9f, 4, 2.2f)));   // back-room door
+            info.keepClear.Add(new Bounds(new Vector3(0f, 1, 4.0f), new Vector3(2.8f, 4, 2.2f)));      // front door
             info.shopperDoor = new Vector3(0, 0, 8.0f);
             info.shopperInside = new Vector3(0, 0, 3.0f);
             info.music = 0;

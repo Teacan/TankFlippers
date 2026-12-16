@@ -3,6 +3,11 @@ using UnityEngine;
 
 namespace TF
 {
+    /// <summary>What a crew member just did to an NPC.</summary>
+    public enum NpcHit : byte { Bonk, Spray, Wash, Shove, FishSlap }
+    /// <summary>NPC face expressions (mouth / brows / eyes poses).</summary>
+    public enum Face : byte { Neutral, Shocked, Angry, Laugh, Sputter, Dizzy }
+
     /// <summary>Customer / shopper. Server sets goal + mood, every peer walks it there locally.</summary>
     public class Npc : MonoBehaviour
     {
@@ -82,9 +87,23 @@ namespace TF
             Sfx.At(SfxId.Talk, transform.position + Vector3.up * 1.6f);
         }
 
+        // ------------------------------------------------------------------ reactions (hit by a tool / thrown prop)
+        public Face face;
+        public NpcHit reactKind;
+        public float reactT;
+        Vector3 reactDir;
+
+        public void React(NpcHit kind, Vector3 dir, Face f, string line)
+        {
+            reactKind = kind; reactDir = dir; face = f; reactT = 2.2f;
+            if (!string.IsNullOrEmpty(line)) Say(line);
+            if (f == Face.Angry || f == Face.Dizzy) mood = 3;
+        }
+
         void Update()
         {
             float dt = Time.deltaTime;
+            if (reactT > 0) { reactT -= dt; if (reactT <= 0) face = Face.Neutral; }
             var pos = transform.position;
             var to = goal - pos; to.y = 0;
             float speed = 0;

@@ -12,7 +12,7 @@ namespace TF
             PropSpawn = 7, PropPlace = 8, PropHold = 9, PropRemove = 10, PropBroken = 11, PropThrow = 12,
             FishSpawn = 13, FishMove = 14, FishRemove = 15, Strokes = 16, DirtSnap = 17, Fx = 18, Toast = 19,
             Chat = 20, Meta = 21, NpcSpawn = 22, NpcGoal = 23, NpcRemove = 24, NpcSay = 25, PropContent = 26,
-            Sound = 27, Popup = 28, DirtClear = 29, Caught = 30, Hose = 31;
+            Sound = 27, Popup = 28, DirtClear = 29, Caught = 30, Hose = 31, NpcReact = 32;
     }
 
     public class TankRt
@@ -38,6 +38,8 @@ namespace TF
         public int content = -1, count;     // package / fish-bag content (item id or species id)
         public int dirtSeed; public byte dirtAmt;
         public bool flying; public Vector3 vel; public ulong thrower = World.NoOne; public float flyT;
+        /// <summary>Server: who this prop last bonked and when (a prop never hits the same person twice in one flight).</summary>
+        public long bonkKey = -1; public float bonkAt = -9;
         public Transform T => v.transform;
     }
 
@@ -293,6 +295,12 @@ namespace TF
                         if (npcs.TryGetValue(id, out var n)) n.Say(s);
                         break;
                     }
+                case Op.NpcReact:
+                    {
+                        int id = r.I(); var kind = (NpcHit)r.B(); var dir = r.V(); var face = (Face)r.B(); string line = r.Str();
+                        if (npcs.TryGetValue(id, out var n)) n.React(kind, dir, face, line);
+                        break;
+                    }
                 case Op.NpcRemove:
                     {
                         int id = r.I();
@@ -525,9 +533,24 @@ namespace TF
         }
 
         // ------------------------------------------------------------------ per frame
+        float airT;
+        /// <summary>Bubble rate per tank from its installed, working air gear (every peer derives it itself).</summary>
+        void UpdateAir()
+        {
+            foreach (var t in tanks.Values) if (t.v != null) t.v.airRate = 3f;
+            foreach (var p in props.Values)
+            {
+                if (p.tank < 0 || p.slot < 0 || p.broken || p.def == null || !tanks.TryGetValue(p.tank, out var t) || t.v == null) continue;
+                if (p.def.equip == EquipType.AirPump) t.v.airRate += 26f;
+                else if (p.def.equip == EquipType.Filter) t.v.airRate += 9f;
+            }
+        }
+
         void Update()
         {
             float dt = Time.deltaTime;
+            airT -= dt;
+            if (airT <= 0) { airT = 0.5f; UpdateAir(); }
             // held props follow their holder's hand
             foreach (var p in props.Values)
             {

@@ -10,7 +10,7 @@ namespace TF
             NetScoop = 9, Water = 10, Murk = 11, Unmount = 12, Install = 13, Repaired = 14, Interact = 15, Buy = 16, AcceptJob = 17,
             PayDebt = 18, Spray = 37, Shove = 38, Chat = 19, BagRelease = 20, Feed = 21, Strokes = 22, DropAll = 23, NetDrop = 24, ReadMsg = 25, Sleep = 26,
             RenameShop = 27, SellTank = 28, Travel = 29, NetSlap = 30, Abandon = 31, PlaceTank = 32, BuyFish = 33, HighFive = 34, Emote = 35, DirtReq = 36,
-            NetCatch = 39, HoseGrab = 40, HoseDrop = 41;
+            NetCatch = 39, HoseGrab = 40, HoseDrop = 41, NpcGag = 42;
     }
 
     public partial class World
@@ -528,6 +528,19 @@ namespace TF
                         else S_Sound(SfxId.Bonk, victim.transform.position + Vector3.up * 1.2f);
                         break;
                     }
+                case Cmd.NpcGag:
+                    {
+                        int nid = r.I(); var kind = (NpcHit)r.B();
+                        if (np == null || !npcs.TryGetValue(nid, out var nv) || nv == null) break;
+                        float range = kind == NpcHit.Shove ? 2.4f : kind == NpcHit.FishSlap ? 2.8f : 8f;
+                        if (kind == NpcHit.Bonk) break; // only the server's own flight check makes bonks
+                        if (kind == NpcHit.FishSlap && CountFish(FC.Net, (int)from) == 0) break;
+                        if (Vector3.Distance(nv.transform.position, np.transform.position) > range) break;
+                        var dir = nv.transform.position - np.transform.position; dir.y = 0;
+                        S_NpcHit(nv, kind, dir.sqrMagnitude > 0.0001f ? dir.normalized : Vector3.forward, null);
+                        if (kind == NpcHit.FishSlap) S_Fx(8, nv.transform.position + Vector3.up * 1.5f, dir.normalized);
+                        break;
+                    }
                 case Cmd.HighFive:
                     {
                         ulong other = r.U();
@@ -850,6 +863,7 @@ namespace TF
                 var pos = p.T.position; pos.y = 0;
                 var spec = ItemDB.TankSpecFor(p.content, srng.Next());
                 if (!info.placeArea.Contains(new Vector3(pos.x, 1, pos.z))) { S_Toast("Open the tank box on the shop floor.", ToastKind.Warn, from); return; }
+                if (info.BlocksDoor(ToLocalRoot(pos), Mathf.Max(spec.size.x, spec.size.z) * 0.5f + 0.15f)) { S_Toast("Keep the doorway clear! Open the box somewhere else.", ToastKind.Warn, from); return; }
                 foreach (var t in tanks.Values)
                 {
                     if (Vector3.Distance(t.v.transform.position, pos) < (t.v.spec.size.x + spec.size.x) * 0.5f + 0.3f) { S_Toast("Too close to another tank.", ToastKind.Warn, from); return; }
@@ -1359,13 +1373,16 @@ namespace TF
             if (shopData == null) { NewShop(); return; }
             var r = new R(shopData);
             var map = new Dictionary<int, int>();
+            var shift = new Dictionary<int, Vector3>(); // tanks moved out of a doorway take their contents along
             int nt = r.I(), ver = 1;
             if (nt < 0) { ver = -nt; nt = r.I(); }
             bool exactDirt = false;
             for (int i = 0; i < nt; i++)
             {
                 int oldId = r.I(); var spec = ReadSpec(r); var pos = r.V(); float yaw = r.F(); float lvl = r.F(), murk = r.F(); var type = (Water)r.B(); byte dirt = r.B();
-                var t = S_SpawnTank(spec, pos, yaw, lvl, murk, type, Meta.I.day * 7 + i, dirt, true);
+                var clear = info.ClearOfDoors(pos, Mathf.Max(spec.size.x, spec.size.z) * 0.5f + 0.15f); // old saves: never wall off a door
+                if (clear != pos) shift[oldId] = clear - pos;
+                var t = S_SpawnTank(spec, clear, yaw, lvl, murk, type, Meta.I.day * 7 + i, dirt, true);
                 map[oldId] = t.id;
                 if (ver >= 2)
                     for (int k = 0; k < 5; k++)
@@ -1385,6 +1402,7 @@ namespace TF
             for (int i = 0; i < np; i++)
             {
                 int item = r.I(); var pos = r.V(); var rot = r.Q(); bool broken = r.Bo(); int tank = r.I(), slot = r.I(), content = r.I(), count = r.I();
+                if (tank >= 0 && shift.TryGetValue(tank, out var sh)) pos += sh;
                 if (tank >= 0 && !map.TryGetValue(tank, out tank)) tank = -1;
                 if (item == ItemDB.Bucket && bucket != null) continue; // old saves could hold duplicates
                 var p = S_SpawnProp(item, root.TransformPoint(pos), root.rotation * rot, broken, tank, tank >= 0 ? slot : -1, 0, 0, content, count);

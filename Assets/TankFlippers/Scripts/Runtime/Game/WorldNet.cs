@@ -91,33 +91,97 @@ namespace TF
             foreach (var np in NetPlayer.All)
             {
                 if (np.OwnerClientId == p.thrower && p.flyT < 0.4f) continue;
+                long key = (long)np.OwnerClientId;
+                if (p.bonkKey == key && Time.time - p.bonkAt < 1.5f) continue;
                 var c = np.transform.position + Vector3.up * 1.2f;
                 if (Vector3.Distance(c, p.T.position) < 0.55f)
                 {
                     var dir = p.vel; dir.y = 0;
                     NetGame.I?.Knock(np.OwnerClientId, dir.normalized * 3f + Vector3.up * 2.5f, "BONK!");
                     S_Fx(3, p.T.position, Vector3.up);
-                    p.vel = -p.vel * 0.25f + Vector3.up * 1.5f;
-                    p.thrower = NoOne;
                     S_Toast(np.PlayerName + " got bonked by a flying " + p.def.name + "!", ToastKind.Info);
+                    Rebound(p, c, key);
                     return;
                 }
             }
             foreach (var n in npcs.Values)
             {
+                long key = 1L << 40 | (uint)n.id;
+                if (p.bonkKey == key && Time.time - p.bonkAt < 1.5f) continue;
                 var c = n.transform.position + Vector3.up * 1.3f;
-                if (Vector3.Distance(c, p.T.position) < 0.55f && n.mood != 3)
+                if (Vector3.Distance(c, p.T.position) < 0.55f)
                 {
                     S_Fx(3, p.T.position, Vector3.up);
-                    p.vel = -p.vel * 0.25f + Vector3.up * 1.5f;
-                    E(Op.NpcSay).I(n.id).Str(Pick("OW!", "HEY! Watch it!", "Was that a FILTER?!", "I'm telling your manager!"));
-                    if (n.kind == 0) { Meta.I.money -= 10; S_Toast("-$10 Customer compensation (you hit them)", ToastKind.Bad); S_Meta(); }
+                    S_NpcHit(n, NpcHit.Bonk, p.vel, p.def.name);
+                    Rebound(p, c, key);
                     return;
                 }
             }
         }
 
+        /// <summary>Bounce a thrown prop off a person: out of their hit sphere and away from them, replicated as a
+        /// fresh throw so clients see the same arc (the old code reversed it in place and it re-hit every frame).</summary>
+        void Rebound(PropRt p, Vector3 centre, long key)
+        {
+            p.bonkKey = key; p.bonkAt = Time.time;
+            var away = p.T.position - centre; away.y = 0;
+            if (away.sqrMagnitude < 0.0001f) { away = -p.vel; away.y = 0; }
+            if (away.sqrMagnitude < 0.0001f) away = Vector3.forward;
+            away.Normalize();
+            var pos = centre + away * 0.62f + Vector3.up * 0.05f;
+            var vel = away * (1.6f + Mathf.Min(2.5f, p.vel.magnitude * 0.15f)) + Vector3.up * 2.2f;
+            E(Op.PropThrow).I(p.id).V(pos).V(vel).U(NoOne);
+            Commit();
+        }
+
         string Pick(params string[] s) => s[srng.Next(s.Length)];
+
+        // ------------------------------------------------------------------ server: npcs react to being hit
+        readonly Dictionary<int, float> npcHitAt = new Dictionary<int, float>(), npcAnnoy = new Dictionary<int, float>();
+
+        /// <summary>An NPC got hit by a crew member (thrown prop, hose, pressure washer, shove, fish slap): pick a face,
+        /// a line and maybe a fine, and replicate it. Annoyance builds with repeated hits and fades over time.</summary>
+        public void S_NpcHit(Npc n, NpcHit kind, Vector3 dir, string what)
+        {
+            float now = Time.time;
+            float cd = kind == NpcHit.Spray || kind == NpcHit.Wash ? 1.2f : 0.45f;
+            if (npcHitAt.TryGetValue(n.id, out var last) && now - last < cd) return;
+            float annoy = npcAnnoy.TryGetValue(n.id, out var a) ? Mathf.Max(0, a - (now - last) / 7f) : 0;
+            npcHitAt[n.id] = now;
+            annoy += kind == NpcHit.Bonk ? 2f : kind == NpcHit.Wash ? 1.5f : 1f;
+            npcAnnoy[n.id] = annoy;
+            bool customer = n.kind == 0;
+            Face face; string line; int fine = 0;
+            switch (kind)
+            {
+                case NpcHit.Bonk:
+                    face = Face.Dizzy;
+                    line = Pick("OW!", "HEY! Watch it!", "Was that a " + (what ?? "bucket").ToUpperInvariant() + "?!", "I'm telling your manager!", "*sees stars*", "My HEAD!");
+                    fine = customer ? 10 : 0;
+                    break;
+                case NpcHit.Shove:
+                    face = annoy > 2.5f ? Face.Angry : Face.Shocked;
+                    line = Pick("Excuse YOU!", "Personal space, please!", "Whoa, hands off!", "Do you shove all your clients?");
+                    break;
+                case NpcHit.FishSlap:
+                    face = Face.Shocked;
+                    line = Pick("Did you just slap me with a FISH?!", "Eww, it's SLIMY!", "That fish looked me in the eye!", "I... what... a FISH?!");
+                    break;
+                default: // spray / wash
+                    if (annoy < 1.6f && srng.NextDouble() < 0.3) { face = Face.Laugh; line = Pick("Hah! Refreshing!", "Okay, that tickles!", "Oh, a sprinkler! Wheee!", "Ha! I needed a shower anyway."); annoy -= 0.5f; npcAnnoy[n.id] = annoy; }
+                    else if (annoy < 1.6f) { face = Face.Shocked; line = Pick("HEY!", "Whoa! That's COLD!", "Aah! Not the hair!", "Is it raining in here?!"); }
+                    else if (annoy < 3.5f) { face = Face.Sputter; line = Pick("Pfft! I'm SOAKED!", "*spits out water*", "This is a new shirt!", "Blub blub... STOP!"); }
+                    else { face = Face.Angry; line = Pick("That's IT! I'm docking your pay!", "Do that again and you're FIRED!", "I am calling AquaCorp!", "UNACCEPTABLE!"); fine = customer ? 5 : 0; }
+                    if (kind == NpcHit.Wash && face != Face.Laugh && srng.NextDouble() < 0.5) line = Pick("A PRESSURE WASHER?! Are you insane?!", "My skin is CLEAN now, thanks!", "That's for tanks, not PEOPLE!");
+                    break;
+            }
+            if (locId == 0 && !customer && face == Face.Angry) line += " I'm shopping elsewhere!";
+            E(Op.NpcReact).I(n.id).B((byte)kind).V(dir).B((byte)face).Str(line);
+            if (kind == NpcHit.Spray || kind == NpcHit.Wash) S_Fx(0, n.transform.position + Vector3.up * 1.5f, -dir);
+            else S_Sound(SfxId.Bonk, n.transform.position + Vector3.up * 1.4f);
+            if (fine > 0) Money(-fine, "Customer compensation (" + (kind == NpcHit.Bonk ? "you hit them" : "you soaked them") + ")");
+            Commit();
+        }
 
         // ------------------------------------------------------------------ server: npcs
         class Shopper { public int npc, tank, state; public float t; public Vector3 spot; }

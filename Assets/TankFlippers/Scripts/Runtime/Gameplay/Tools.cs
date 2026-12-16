@@ -24,6 +24,7 @@ namespace TF
         public PropRt aimProp;
         public Interact aimStation;
         public NetPlayer aimPlayer;
+        public Npc aimNpc;
         public Vector3 aimPoint;
         public bool aimValid;
         public Water hoseType = Water.Fresh;
@@ -164,7 +165,7 @@ namespace TF
             var world = World.I;
             var cam = PlayerController.Cam;
             prompt = ""; prompt2 = ""; targetName = ""; targetClean = -1;
-            aimTank = null; aimProp = null; aimStation = null; aimPlayer = null; aimValid = false;
+            aimTank = null; aimProp = null; aimStation = null; aimPlayer = null; aimNpc = null; aimValid = false;
             if (world == null || cam == null || world.root == null) { Busy = false; handMode = false; return; }
             netCd -= dt; gagCd -= dt; cleanedFlash -= dt; grimeWarnCd -= dt;
             var held = Held;
@@ -192,6 +193,9 @@ namespace TF
             float reach = carry >= 0 ? 6f : tool == ToolId.Washer ? 6.5f : tool == ToolId.Net ? 3.2f : 2.8f;
             bool hitG = Physics.Raycast(origin, dir, out var hg, reach, Layers.Aim, QueryTriggerInteraction.Ignore);
             bool hitN = Physics.Raycast(origin, dir, out var hn, reach, Layers.AimNoGlass, QueryTriggerInteraction.Ignore);
+            // the glass-ignoring ray may only reach INTO a tank through one pane: never out through a second pane
+            // (looking at a side pane from the front used to hit the air pump on the floor behind it)
+            if (hitN && hitG && hg.collider != hn.collider && !ThroughGlassOk(origin, dir, hn)) hitN = false;
             var main = hitG ? hg : hn; bool hitAny = hitG || hitN;
             if (hitAny)
             {
@@ -200,6 +204,7 @@ namespace TF
                 aimProp = world.PropAt(main.collider);
                 aimStation = main.collider.GetComponentInParent<Interact>();
                 aimPlayer = main.collider.GetComponentInParent<NetPlayer>();
+                aimNpc = main.collider.GetComponentInParent<Npc>();
                 if (aimTank == null && hitN) aimTank = world.TankOf(hn.collider);
                 if (aimProp == null && hitN && tool != ToolId.Hands) aimProp = world.PropAt(hn.collider);
                 if (aimProp != null && aimProp.tank >= 0 && aimTank == null) world.tanks.TryGetValue(aimProp.tank, out aimTank);
@@ -299,6 +304,23 @@ namespace TF
             if (highlighted != null && (targetClean < 0 || tool == ToolId.Hands)) { highlighted.SetHighlight(0); highlighted = null; }
         }
 
+        static readonly RaycastHit[] glassHits = new RaycastHit[8];
+        /// <summary>True if a hit seen through glass is really reachable: no pane on the way, or exactly one pane of
+        /// the tank the hit is inside of.</summary>
+        static bool ThroughGlassOk(Vector3 origin, Vector3 dir, RaycastHit hit)
+        {
+            var w = World.I;
+            int n = Physics.RaycastNonAlloc(origin, dir, glassHits, hit.distance, 1 << Layers.Glass, QueryTriggerInteraction.Ignore);
+            if (n == 0) return true;
+            if (n > 1 || w == null) return false;
+            var gt = w.TankOf(glassHits[0].collider);
+            if (gt == null || gt.v == null) return false;
+            var pr = w.PropAt(hit.collider);
+            var ht = w.TankOf(hit.collider);
+            int tid = ht != null ? ht.id : pr != null ? pr.tank : -1;
+            return tid == gt.id && gt.v.InsideTank(hit.point, -0.04f);
+        }
+
         public void SetTool(ToolId t)
         {
             if (t == tool) return;
@@ -348,6 +370,11 @@ namespace TF
                     targetName = aimStation.kind == IK.Customer ? NpcName(aimStation.id) : "";
                     prompt = "[E] " + StationPrompt(aimStation, null);
                     if (In.Down(Key.E)) UseStation(aimStation, null);
+                    if (aimNpc != null && Vector3.Distance(origin(), aimNpc.transform.position) < 2.4f)
+                    {
+                        prompt += "   [RMB] Shove";
+                        if (In.RMBDown && gagCd <= 0) { gagCd = 0.6f; NpcGag(aimNpc, NpcHit.Shove); }
+                    }
                     return false;
                 }
                 if (aimPlayer != null && aimPlayer != np)
@@ -422,6 +449,9 @@ namespace TF
             }
             return false;
         }
+
+        void NpcGag(Npc n, NpcHit kind) { int id = n.id; Cmd(w => w.B(TF.Cmd.NpcGag).I(id).B((byte)kind)); }
+        Vector3 origin() => PlayerController.Cam != null ? PlayerController.Cam.transform.position : transform.position;
 
         string NpcName(int id) => World.I != null && World.I.npcs.TryGetValue(id, out var n) ? n.npcName : "";
 
@@ -539,6 +569,7 @@ namespace TF
             }
             else if (aimSell) { targetName = "Sell bin"; prompt = inNet > 0 ? "[E] Sell netted fish" : "Sell bin"; }
             else if (aimPlayer != null && aimPlayer != np) { targetName = aimPlayer.PlayerName; prompt = inNet > 0 ? "[LMB] FISH SLAP" : "Fish in net needed for a slap"; }
+            else if (aimNpc != null) { targetName = aimNpc.npcName; prompt = inNet > 0 ? "[LMB] FISH SLAP (they won't like it)" : ""; }
             else
             {
                 // floor fish?
@@ -553,6 +584,7 @@ namespace TF
                 if (vm) vm.Swing();
                 var cam = PlayerController.Cam.transform;
                 if (aimPlayer != null && aimPlayer != np && inNet > 0) { ulong id = aimPlayer.OwnerClientId; Cmd(w => w.B(TF.Cmd.NetSlap).U(id)); }
+                else if (aimNpc != null && inNet > 0 && Vector3.Distance(cam.position, aimNpc.transform.position) < 2.8f) NpcGag(aimNpc, NpcHit.FishSlap);
                 else
                 {
                     int tid = -1; var o = cam.position; var d = cam.forward; var hp = aimPoint;
@@ -777,6 +809,11 @@ namespace TF
                 targetName = aimPlayer.PlayerName; prompt = "[LMB] Hose them down";
                 if (In.LMB) { SprayFx(7f, 3); if (gagCd <= 0) { gagCd = 0.4f; ulong id = aimPlayer.OwnerClientId; Cmd(w => w.B(TF.Cmd.Spray).U(id).F(0.8f)); } return true; }
             }
+            else if (aimNpc != null)
+            {
+                targetName = aimNpc.npcName; prompt = "[LMB] Hose them down (rude!)";
+                if (In.LMB) { SprayFx(7f, 3); if (gagCd <= 0) { gagCd = 0.4f; NpcGag(aimNpc, NpcHit.Spray); } return true; }
+            }
             else if (string.IsNullOrEmpty(prompt))
             {
                 prompt = "Aim at a tank and hold [LMB] to fill it";
@@ -893,6 +930,7 @@ namespace TF
                         strength = Mathf.RoundToInt(strength * Mathf.Lerp(1.5f, 0.35f, k));
                     }
                     if (aimPlayer != null && aimPlayer != np && In.LMB && gagCd <= 0) { gagCd = 0.3f; ulong id = aimPlayer.OwnerClientId; Cmd(w => w.B(TF.Cmd.Spray).U(id).F(1.6f)); }
+                    if (aimNpc != null && In.LMB && gagCd <= 0) { gagCd = 0.3f; NpcGag(aimNpc, NpcHit.Wash); }
                     break;
             }
             bool contact = ContactTool(tool);

@@ -195,6 +195,121 @@ namespace TF
             Application.Quit();
         }
 
+        /// <summary>Load an existing slot (-tf_slot N, never deleted), log the shop layout and shoot the back door.</summary>
+        public static IEnumerator Inspect()
+        {
+            Options.Name = "Tester"; Options.Char = 0;
+            int slot = int.Parse(Boot.Arg("slot", "2"));
+            Session.Host(slot, false);
+            yield return WaitGame();
+            foreach (var t in World.I.tanks.Values) Log("tank " + t.id + " at " + t.v.transform.localPosition.ToString("0.00") + " yaw " + t.v.transform.localEulerAngles.y.ToString("0") + " size " + t.v.spec.size.ToString("0.00") + " shop " + t.shop);
+            foreach (var p in World.I.props.Values) if (p.tank < 0) Log("prop " + p.def.name + " at " + World.I.root.InverseTransformPoint(p.T.position).ToString("0.00"));
+            var root = World.I.root;
+            Log(BackDoorCheck());
+            yield return LookFrom(root.TransformPoint(new Vector3(3.2f, 0.05f, 0.5f)), root.TransformPoint(new Vector3(4.5f, 1.0f, -6f)));
+            yield return Boot.Shot("i01_backdoor");
+            yield return LookFrom(root.TransformPoint(new Vector3(4.5f, 0.05f, -4.2f)), root.TransformPoint(new Vector3(3.0f, 0.6f, -8.5f)));
+            yield return Boot.Shot("i01b_backroom");
+            yield return LookFrom(root.TransformPoint(new Vector3(0f, 0.05f, 3.5f)), root.TransformPoint(new Vector3(0f, 0.8f, -4f)));
+            yield return Boot.Shot("i02_shop_back_wall");
+            Application.Quit();
+        }
+
+        /// <summary>Regression checks for the bubble / bonk / glass-aim fixes (-tf_test fixes).</summary>
+        public static IEnumerator Fixes()
+        {
+            Options.Name = "Tester"; Options.Char = 2;
+            Session.Delete(5);
+            Session.Host(5, false);
+            yield return WaitGame();
+            Cmd(w => w.B(TF.Cmd.AcceptJob).I(0));
+            yield return new WaitForSeconds(0.5f);
+            Cmd(w => w.B(TF.Cmd.Travel).I(1));
+            yield return new WaitForSeconds(2.5f);
+            HUD.CloseAllPopups();
+            var jt = FirstTank();
+            Npc cust = null; foreach (var n in World.I.npcs.Values) if (n.kind == 0) cust = n;
+            PropRt bucket = FindProp(p => p.def.model == PM.Bucket);
+            Log("job loc " + World.I.locId + " tank " + (jt != null) + " customer " + (cust != null ? cust.npcName : "none") + " bucket " + (bucket != null));
+            if (jt == null || bucket == null) { Log("FIXES FAIL: no tank / bucket"); Application.Quit(); yield break; }
+
+            // ---- 1. glass aim: brush at the inside of the right pane must not grab a prop on the floor behind it
+            PlayerTools.I.SetTool(ToolId.Hands);
+            int bid = bucket.id;
+            Cmd(w => w.B(TF.Cmd.Hold).I(bid));
+            yield return new WaitForSeconds(0.4f);
+            var tv = jt.v; var sz = tv.spec.size;
+            yield return FaceTank(jt, 0.9f, 0f, -sz.x * 0.25f);
+            var cam = PlayerController.Cam.transform;
+            var paneIn = tv.transform.TransformPoint(new Vector3(sz.x * 0.5f - 0.01f, tv.glassBottom + sz.y * 0.7f, -sz.z * 0.1f));
+            var rayDir = (paneIn - cam.position).normalized;
+            Vector3 floorHit = Vector3.zero; bool gotFloor = false;
+            // put the bucket just behind the right pane on the line of sight (that's where the air pump used to get hit)
+            var probe = paneIn + rayDir * 0.05f;
+            float room = Physics.Raycast(probe, rayDir, out var fh, 6f, Layers.AimNoGlass, QueryTriggerInteraction.Ignore) ? fh.distance : 6f;
+            floorHit = probe + rayDir * Mathf.Min(0.3f, room * 0.5f); gotFloor = true;
+            if (gotFloor) { var fp = floorHit; Cmd(w => w.B(TF.Cmd.Place).I(bid).V(fp).Q(Quaternion.identity).I(-1)); }
+            yield return new WaitForSeconds(0.5f);
+            if (bucket.holder != World.NoOne) { Cmd(w => w.B(TF.Cmd.DropAll)); yield return new WaitForSeconds(0.3f); }
+            Log("bucket behind the right pane at " + (gotFloor ? World.I.root.InverseTransformPoint(floorHit).ToString("0.00") : "n/a") + " held by " + bucket.holder);
+            PlayerController.I.LookAtPoint(paneIn);
+            PlayerTools.I.SetTool(ToolId.Brush);
+            yield return new WaitForSeconds(0.3f);
+            In.FakeLMB = true;
+            for (float t = 0; t < 0.5f; t += Time.deltaTime) { PlayerController.I.LookAtPoint(paneIn); yield return null; }
+            var ap = PlayerTools.I.aimProp;
+            Log("brush aims at: prop " + (ap != null ? ap.def.name : "none") + " target '" + PlayerTools.I.targetName + "'");
+            Log(ap != null && ap.def.model == PM.Bucket ? "GLASSAIM FAIL (picked the prop behind the glass)" : "GLASSAIM OK");
+            yield return Boot.Shot("f01_brush_right_pane");
+            In.FakeLMB = false;
+            PlayerTools.I.SetTool(ToolId.Hands);
+            yield return null;
+
+            // ---- 2. bubbles: drain the tank, no bubble may survive above the (gone) water
+            yield return FaceTank(jt, 1.2f, 0.0f);
+            int b0 = tv.bubbles.particleCount;
+            for (int i = 0; i < 6; i++) { int tid = jt.id; Cmd(w => w.B(TF.Cmd.Water).I(tid).F(-0.2f).B((byte)Water.Fresh)); yield return new WaitForSeconds(0.1f); }
+            yield return new WaitForSeconds(3.2f);
+            int b1 = tv.bubbles.particleCount;
+            Log("bubbles full " + b0 + " -> drained " + b1 + " (level " + jt.level.ToString("0.00") + ", air " + tv.airRate + ")");
+            Log(b1 == 0 && b0 > 0 ? "BUBBLES OK" : "BUBBLES FAIL");
+            yield return Boot.Shot("f02_drained_no_bubbles");
+
+            // ---- 3. bucket thrown at the customer: one bonk, one fine, then it lands
+            if (cust != null)
+            {
+                Cmd(w => w.B(TF.Cmd.Hold).I(bid));
+                yield return new WaitForSeconds(0.4f);
+                var head = cust.transform.position + Vector3.up * 1.3f;
+                var stand = cust.transform.position + cust.transform.forward * 2.2f; stand.y = World.I.root.position.y;
+                yield return LookFrom(stand, head);
+                int money0 = Meta.I.money;
+                var from = PlayerController.Cam.transform.position + PlayerController.Cam.transform.forward * 0.5f;
+                var vel = (head - from).normalized * 9f + Vector3.up * 0.6f;
+                Cmd(w => w.B(TF.Cmd.Throw).I(bid).V(from).V(vel));
+                float tt = 0; int bonks = 0; Face seen = Face.Neutral; Face last = Face.Neutral;
+                while (tt < 4f) { tt += Time.deltaTime; if (cust.face != last && cust.face != Face.Neutral) { bonks++; seen = cust.face; } last = cust.face; if (tt > 0.35f && tt < 0.45f) yield return Boot.Shot("f03_bonk"); yield return null; }
+                Log("bonk: money " + money0 + " -> " + Meta.I.money + " reactions " + bonks + " face " + seen + " bucket flying " + bucket.flying + " at " + World.I.root.InverseTransformPoint(bucket.T.position).ToString("0.00"));
+                Log(Meta.I.money == money0 - 10 && !bucket.flying ? "BONK OK" : "BONK FAIL");
+            }
+            Session.Leave(false);
+            yield return new WaitForSeconds(0.5f);
+            Application.Quit();
+        }
+
+        /// <summary>Sweeps a player-sized capsule from the shop floor through the back door into the back room.</summary>
+        static string BackDoorCheck()
+        {
+            var root = World.I.root;
+            var from = root.TransformPoint(new Vector3(4.5f, 0, -1.5f));
+            var to = root.TransformPoint(new Vector3(4.5f, 0, -6.4f)); // through both walls, short of the delivery pad
+            var dir = (to - from); float len = dir.magnitude; dir /= len;
+            var p1 = from + Vector3.up * 0.35f; var p2 = from + Vector3.up * 1.45f;
+            if (Physics.CapsuleCast(p1, p2, 0.3f, dir, out var hit, len, Layers.Solid, QueryTriggerInteraction.Ignore))
+                return "BACKDOOR BLOCKED by " + hit.collider.name + " at " + root.InverseTransformPoint(hit.point).ToString("0.00");
+            return "BACKDOOR OPEN";
+        }
+
         public static IEnumerator Host()
         {
             Options.Name = "HostHank"; Options.Char = 0;
@@ -284,6 +399,7 @@ namespace TF
             Session.Host(7, false);
             yield return WaitGame();
             var root = World.I.root; var info = World.I.info;
+            Log(BackDoorCheck());
             Meta.I.money = 2000;
             // ---- repair the broken filter
             var broken = FindProp(p => p.broken);
