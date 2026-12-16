@@ -1070,7 +1070,11 @@ namespace TF
             int fishLeft = j.fish;
             int brokenLeft = j.broken;
             var decorPool = new List<ItemDef>();
-            foreach (var d in ItemDB.All) if ((d.cat == ItemCat.Decor || d.cat == ItemCat.Plant) && (d.water == Water.None || d.water == j.water) && !d.hidden) decorPool.Add(d);
+            bool pond = Locations.IsPond(j.loc);
+            // ponds get stones, wood and hardy plants (plus the odd gnome), not castles and shipwrecks
+            string[] pondDecor = { "River Stones", "Slate Stack", "Lava Rock", "Driftwood", "Moss Ball", "Vallisneria", "Java Fern", "Anubias", "Garden Gnome", "Stone Head" };
+            foreach (var d in ItemDB.All) if ((d.cat == ItemCat.Decor || d.cat == ItemCat.Plant) && (d.water == Water.None || d.water == j.water) && !d.hidden && (!pond || System.Array.IndexOf(pondDecor, d.name) >= 0)) decorPool.Add(d);
+            if (decorPool.Count == 0) foreach (var d in ItemDB.All) if (d.cat == ItemCat.Decor && !d.hidden) decorPool.Add(d);
             for (int ti = 0; ti < info.tankSlots.Count; ti++)
             {
                 var slot = info.tankSlots[ti];
@@ -1079,7 +1083,8 @@ namespace TF
                 float murk = j.dirt / 255f * 0.65f;
                 var t = S_SpawnTank(spec, slot.pos, slot.yaw, 1f, murk, j.water, rng.Next(1, 99999), (byte)j.dirt, false);
                 // equipment
-                var types = new List<EquipType> { EquipType.Filter, EquipType.Heater, EquipType.Light, j.water == Water.Salt ? EquipType.Skimmer : EquipType.AirPump };
+                var types = pond ? new List<EquipType> { EquipType.Filter, EquipType.AirPump }
+                                 : new List<EquipType> { EquipType.Filter, EquipType.Heater, EquipType.Light, j.water == Water.Salt ? EquipType.Skimmer : EquipType.AirPump };
                 foreach (var et in types)
                 {
                     var ed = ItemDB.Equip(et, Mathf.Clamp(1 + def.level / 4, 1, 3));
@@ -1098,7 +1103,7 @@ namespace TF
                     }
                 }
                 // decor
-                int nDecor = Mathf.RoundToInt(spec.size.x * 4 + rng.Next(0, 3));
+                int nDecor = pond ? 3 + rng.Next(0, 3) : Mathf.RoundToInt(spec.size.x * 4 + rng.Next(0, 3));
                 for (int k = 0; k < nDecor; k++)
                 {
                     var d = decorPool[rng.Next(decorPool.Count)];
@@ -1123,6 +1128,7 @@ namespace TF
                 {
                     FishSpecies sp;
                     if (j.loc == 11 && k == 0) sp = FishDB.ByName("Leviathan Guppy") ?? FishDB.Roll(rng, j.water, 4, true, true);
+                    else if (pond) sp = FishDB.RollPond(rng, maxR, j.loc == 13, false);
                     else sp = FishDB.Roll(rng, j.water, maxR, j.loc == 7 || j.loc == 10, weird);
                     if (spec.size.x < 0.8f && sp.length > 0.25f) sp = FishDB.Roll(rng, j.water, 1, false, false);
                     var f = S_SpawnFish(sp.id, FC.Tank, t.id, FishSim.RandomIn(t.v.SwimBoundsLocal, rng), 0, false, true);

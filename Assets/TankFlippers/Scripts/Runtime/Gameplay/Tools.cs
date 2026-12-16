@@ -391,7 +391,7 @@ namespace TF
                 }
                 if (aimTank != null)
                 {
-                    targetName = aimTank.shop ? "Display tank" : "Tank";
+                    targetName = aimTank.shop ? "Display tank" : aimTank.v.spec.Pond ? "Pond" : "Tank";
                     prompt = "[E] Feed fish (food: " + Meta.I.supplies[2] + ")";
                     prompt2 = TankInfo(aimTank);
                     if (In.Down(Key.E)) { int tid = aimTank.id; Cmd(w => w.B(TF.Cmd.Feed).I(tid)); }
@@ -538,6 +538,7 @@ namespace TF
         {
             int n = World.I.CountFish(FC.Tank, t.id);
             string water = t.type == Water.Salt ? "<color=#60c0ff>SALT</color>" : t.type == Water.Brackish ? "<color=#c0a060>BRACKISH</color>" : "<color=#80ffc0>FRESH</color>";
+            if (t.v.spec.Pond) return "Water " + Mathf.RoundToInt(t.level * 100) + "% " + water + "   Fish: " + n + "   Walls: " + Mathf.RoundToInt(t.v.AvgGlassAbsClean(0) * 100) + "% clean" + (t.level < 0.2f && !t.v.LocalInPond ? "\nDrained: climb in to scrub the walls (steps in the corner)" : "");
             return "Water " + Mathf.RoundToInt(t.level * 100) + "% " + water + "   Fish: " + n + "   Glass: " + Mathf.RoundToInt((t.v.AvgGlassAbsClean(0) + t.v.AvgGlassAbsClean(1)) * 50) + "% clean";
         }
 
@@ -561,7 +562,7 @@ namespace TF
                 else
                 {
                     NetDrive(origin, dt);
-                    targetName = netTank.shop ? "Display tank" : "Tank";
+                    targetName = netTank.shop ? "Display tank" : netTank.v.spec.Pond ? "Pond" : "Tank";
                     prompt = inNet >= cap ? "Net is full! Release LMB to lift it out" : "Move the mouse to sweep the net through the fish   [Scroll] depth";
                     prompt2 = TankInfo(netTank) + "\n" + prompt2;
                     return true;
@@ -570,7 +571,7 @@ namespace TF
 
             if (aimTank != null)
             {
-                targetName = aimTank.shop ? "Display tank" : "Tank";
+                targetName = aimTank.shop ? "Display tank" : aimTank.v.spec.Pond ? "Pond" : "Tank";
                 prompt = (canDip ? "[Hold LMB] Dip the net in" : aimTank.level <= 0.12f ? "No water to fish in" : "Step closer to the tank") + (inNet > 0 ? "   [E] Release into tank" : "");
                 prompt2 = TankInfo(aimTank) + "\n" + prompt2;
             }
@@ -739,7 +740,7 @@ namespace TF
             primeT -= dt;
             if (aimTank != null)
             {
-                targetName = aimTank.shop ? "Display tank" : "Tank";
+                targetName = aimTank.shop ? "Display tank" : aimTank.v.spec.Pond ? "Pond" : "Tank";
                 prompt2 = TankInfo(aimTank) + "\n" + prompt2;
                 bool close = Vector3.Distance(origin, aimTank.v.transform.position) < 3.2f;
                 if (aimTank.level <= 0.001f) prompt = "Tank is empty";
@@ -799,7 +800,7 @@ namespace TF
             prompt2 = wn + " hose   " + Mathf.RoundToInt(len) + " / " + Mathf.RoundToInt(max) + " m   [G] Hang it back";
             if (aimTank != null)
             {
-                targetName = aimTank.shop ? "Display tank" : "Tank";
+                targetName = aimTank.shop ? "Display tank" : aimTank.v.spec.Pond ? "Pond" : "Tank";
                 prompt = aimTank.level >= 0.999f ? "Tank is full" : "[LMB] Fill with " + wn + " water";
                 prompt2 = TankInfo(aimTank) + "\n" + prompt2;
                 if (waterTank != aimTank.id && waterTank >= 0) { waterAcc = 0; murkAcc = 0; }
@@ -843,6 +844,8 @@ namespace TF
         }
 
         // ================================================================== CLEANING
+        bool pondWall; // the scraper is on a pond liner (no magnet: there is no outside)
+        const float PondReach = 2.0f; // hand tools on pond walls: the walls are below your waist, you bend down
         static bool ContactTool(ToolId t) => t == ToolId.Sponge || t == ToolId.Scraper || t == ToolId.Brush || t == ToolId.GravelVac;
 
         bool CleanUpdate(bool hitG, RaycastHit hg, bool hitN, RaycastHit hn, float dt, Vector3 origin, Vector3 dir)
@@ -850,6 +853,7 @@ namespace TF
             int tier = Meta.I.ToolTier(tool);
             float tierMul = tier >= 3 ? 2.5f : tier == 2 ? 1.6f : 1f;
             DirtSurface surf = null; int layer = -1; Vector3 point = aimPoint, normal = -dir; float radius = 0.07f; int strength = 24;
+            pondWall = false;
             float maxDist = 2.6f; bool tooFar = false; TankRt tank = aimTank;
             switch (tool)
             {
@@ -860,10 +864,13 @@ namespace TF
                         var ds = hg.collider.GetComponent<DirtSurface>();
                         if (ds != null && ds.layered)
                         {
-                            if (hg.distance <= maxDist) { surf = ds; point = hg.point; normal = hg.normal; layer = 0; tank = World.I.TankOf(hg.collider); }
+                            var ht = World.I.TankOf(hg.collider);
+                            if (ht != null && ht.v.spec.Pond) maxDist = PondReach; // you bend down into the basin
+                            if (hg.distance <= maxDist) { surf = ds; point = hg.point; normal = hg.normal; layer = 0; tank = ht; }
                             else tooFar = true;
                         }
                     }
+                    pondWall = tank != null && tank.v.spec.Pond;
                     break;
                 case ToolId.Sponge:
                     radius = tier >= 2 ? 0.1f : 0.08f; strength = Mathf.RoundToInt(22 * tierMul); maxDist = 1.45f;
@@ -872,14 +879,14 @@ namespace TF
                         var ds = hg.collider.GetComponent<DirtSurface>();
                         var pr = World.I.PropAt(hg.collider);
                         bool ok = false;
-                        if (ds != null && ds.layered) { surf = ds; layer = 1; ok = true; }
+                        if (ds != null && ds.layered) { surf = ds; var st = World.I.TankOf(hg.collider); bool pw = st != null && st.v.spec.Pond; layer = pw ? 0 : 1; if (pw) maxDist = PondReach; ok = true; }
                         else if (pr != null && pr.v.dirt != null && (pr.tank < 0 || pr.slot >= 0)) { surf = pr.v.dirt; strength = Mathf.RoundToInt(strength * 0.8f); ok = true; }
                         if (ok && hg.distance > maxDist) { surf = null; layer = -1; tooFar = true; }
                         if (surf != null) { point = hg.point; normal = hg.normal; }
                     }
                     break;
                 case ToolId.Brush:
-                    radius = 0.06f; strength = Mathf.RoundToInt(22 * tierMul); maxDist = 2.4f;
+                    radius = 0.06f; strength = Mathf.RoundToInt(22 * tierMul); maxDist = aimTank != null && aimTank.v.spec.Pond ? 3.0f : 2.4f; // long handle: reaches across a pond
                     if (hitN)
                     {
                         var pr = World.I.PropAt(hn.collider);
@@ -937,7 +944,7 @@ namespace TF
                         {
                             surf = ds; point = hg.point; layer = 1;
                             var t = World.I.TankOf(hg.collider);
-                            if (t != null && t.level < 0.15f && ds.SampleAt(ds.ToLocal(point), 1) < 10) layer = 0;
+                            if (t != null && (t.v.spec.Pond || t.level < 0.15f && ds.SampleAt(ds.ToLocal(point), 1) < 10)) layer = 0;
                         }
                     }
                     if (surf != null)
@@ -952,12 +959,13 @@ namespace TF
                     break;
             }
             bool contact = ContactTool(tool);
-            bool magnetOff = tool == ToolId.Scraper && magnetLost;
+            bool magnetOff = tool == ToolId.Scraper && magnetLost && !pondWall;
             bool clogged = tool == ToolId.GravelVac && vacClog >= 1f;
             // HUD info
             if (surf != null)
             {
-                targetName = surf.label + (layer == 0 && surf.layered ? " (inside)" : layer == 1 ? " (outside)" : "");
+                bool pondLabel = surf.label.StartsWith("Pond");
+                targetName = surf.label + (pondLabel ? "" : layer == 0 && surf.layered ? " (inside)" : layer == 1 ? " (outside)" : "");
                 targetClean = surf.layered && layer >= 0 ? surf.LayerClean01(layer) : surf.Clean01;
                 if (highlighted != surf) { if (highlighted) highlighted.SetHighlight(0); highlighted = surf; }
                 surf.SetHighlight(0.5f);
@@ -993,7 +1001,7 @@ namespace TF
                 PoseContact(point, normal, tank, origin, dt);
             }
             else { lastContactValid = false; contactSpeed = 0; magnetStill = 0; }
-            if (tool == ToolId.Scraper) UpdateMagnet(dt, tank);
+            if (tool == ToolId.Scraper && !pondWall) UpdateMagnet(dt, tank); // a pond wall has no outside: a plain blade
             if (active && tool == ToolId.GravelVac && aimTank != null && surf != null && !clogged)
             {
                 waterTank = aimTank.id;

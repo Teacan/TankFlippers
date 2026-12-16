@@ -101,6 +101,7 @@ namespace TF
                 Physics.IgnoreLayerCollision(Layers.ViewModel, i, true);
                 Physics.IgnoreLayerCollision(Layers.Water, i, true);
                 Physics.IgnoreLayerCollision(Layers.Fish, i, true);
+                Physics.IgnoreLayerCollision(Layers.PlayerBlock, i, i != Layers.LocalPlayer && i != Layers.Player);
             }
             UpdateOutlineScale();
             RenderSettings.ambientMode = AmbientMode.Flat;

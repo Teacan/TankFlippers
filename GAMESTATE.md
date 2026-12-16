@@ -1,6 +1,6 @@
 # Tank Flippers: Game State and Roadmap
 
-_Last updated: 2026-12-17 (owner feedback round: bubbles, bonk, glass aim, shop back door, visible dirt, Fishdex collected, put-back rule, human arms, in-hand cleaning, customer faces and reactions)._ **Update this file every time you push** (move items, add the date).
+_Last updated: 2026-12-17 (owner feedback round: bubbles, bonk, glass aim, shop back door, visible dirt, Fishdex collected, put-back rule, human arms, in-hand cleaning, customer faces and reactions, backyard ponds)._ **Update this file every time you push** (move items, add the date).
 
 Legend: ✅ done and verified in an automated run · 🟡 implemented, needs more testing or polish · ⬜ planned
 
@@ -178,7 +178,21 @@ Legend: ✅ done and verified in an automated run · 🟡 implemented, needs mor
     (or "wheee" arms up when they laugh, fist shaking when angry); shove = stumbles back windmilling;
     fish slap = head whips away, hand to the cheek, wipes the slime off. Soaked NPCs turn darker and glossier
     and drip, drying over ~25 s. Name tags fade out up close. Test: `-tf_test faces` (shots e00–e15).
-11. ⬜ Outdoor backyard pond jobs.
+11. ✅ Outdoor backyard pond jobs: **The Hendersons' Backyard** (loc 12, level 2: suburban garden, BBQ,
+    gnomes, shed, picket fence) and **Tanaka Koi Garden** (loc 13, level 5: bamboo fence, stone lanterns,
+    maples, raked gravel, stepping stones). The van parks on the road, you come in through the garden gate.
+    A pond is a tank style (`TankSpec.frame = 7`, `Pond`, so no save-format change): sunk into a hole in
+    the lawn, opaque liner walls (dirt layer 0 = algae, no outside smudges, no "outside glass" task), a ring
+    of coping stones 25 cm above the grass, floating lily pads that ride the water level, green pond water,
+    filter / air pump on the edge. Pond fish (`FishDB.RollPond`): new Comet Goldfish, Shubunkin, Golden Orfe,
+    Sterlet, Butterfly Koi and the Lawn Gnomefish (plus Koi, Goldfish, rarely Bone Koi), appended so saved
+    ids stay valid; pond decor is stones, wood, hardy plants and gnomes.
+    While there's water in it, an invisible wall (`Layers.PlayerBlock` = 16, only players collide with it)
+    keeps you out; **once it's drained you can climb in** and scrub the walls up close, and stone steps in a
+    corner take you back out. On pond walls the scraper is a plain blade (no magnet), the sponge and washer
+    clean the inside, hand tools reach 2 m (you bend down), the long brush reaches 3 m across. Task names say
+    "pond walls / pond bottom", the aim label says "Pond". Test: `-tf_test pond -tf_loc 12|13` (prints POND
+    BLOCK / ENTER / SCRAPE / EXIT / JOB OK).
 
 New tests: `Tools/run.sh -tf_test fixes` (GLASSAIM / BUBBLES / BONK OK lines), `-tf_test dirt` (REVEAL OK + shots). `-tf_test inspect -tf_slot N`
 loads an existing slot without deleting it and logs the shop layout; the `shop` test prints `BACKDOOR OPEN`.

@@ -13,6 +13,18 @@ namespace TF
         };
         public static readonly string[] TaskShort = { "Catch fish", "Drain", "Glass inside", "Glass outside", "Gravel", "Decor", "Equipment", "Refill", "Return fish", "Junk", "Decorate" };
 
+        /// <summary>Task label for a location (ponds have walls, not glass).</summary>
+        public static string TaskName(int t, int loc)
+        {
+            if (Locations.IsPond(loc))
+            {
+                if (t == (int)Task.GlassIn) return "Scrub algae off the pond walls";
+                if (t == (int)Task.Gravel) return "Vacuum the pond bottom";
+                if (t == (int)Task.Decor) return "Scrub the pond stones & plants";
+            }
+            return TaskNames[t];
+        }
+
         static readonly string[][] Titles =
         {
             new[] { "" },
@@ -27,6 +39,8 @@ namespace TF
             new[] { "Public Reef Display", "Showtime Clean", "The Crowd Is Watching" },
             new[] { "Ghost Tank Exorcism", "Midnight at the Lighthouse", "The Keeper's Last Request" },
             new[] { "THE LEVIATHAN TANK" },
+            new[] { "Pond Life Rescue", "The Gnomes Are Watching", "Barbecue Season Prep", "Leaf Soup Emergency" },
+            new[] { "Koi Garden Harmony", "The Ancient Koi", "Zen and the Art of Pond Cleaning" },
         };
 
         public static JobOffer Make(int loc, System.Random rng, int level, bool tutorial = false)
@@ -37,7 +51,7 @@ namespace TF
             j.title = titles[rng.Next(titles.Length)];
             int t = 0;
             void Add(Task x) { t |= 1 << (int)x; }
-            Add(Task.GlassIn); Add(Task.GlassOut);
+            Add(Task.GlassIn); if (!Locations.IsPond(loc)) Add(Task.GlassOut);
             j.dirt = Mathf.Clamp(110 + def.level * 12 + rng.Next(-20, 40), 60, 240);
             if (tutorial)
             {
@@ -58,7 +72,7 @@ namespace TF
             j.tasks = t;
             int nt = 0; for (int i = 0; i < (int)Task.Count; i++) if (j.Has((Task)i)) nt++;
             float area = 0; // rough tank size by location
-            float[] areaBy = { 0, 0.9f, 0.6f, 1.6f, 1.9f, 2.0f, 3.2f, 2.6f, 6.6f, 6.4f, 1.4f, 9f };
+            float[] areaBy = { 0, 0.9f, 0.6f, 1.6f, 1.9f, 2.0f, 3.2f, 2.6f, 6.6f, 6.4f, 1.4f, 9f, 1.5f, 2.6f };
             area = areaBy[Mathf.Clamp(loc, 0, areaBy.Length - 1)];
             j.fish = Mathf.Clamp(Mathf.RoundToInt(area * 5 + rng.Next(0, 4)), 3, 30);
             if (loc == 11) j.fish = 14;
@@ -85,6 +99,8 @@ namespace TF
                 new[] { "The public reef display looks like soup. Visitors are filing complaints.", "The Oceanarium's showpiece tank needs a professional touch." },
                 new[] { "Strange lights in the lighthouse tank at night. The pay is... old coins?", "Someone (or something) requested a tank cleaning. The letter was wet." },
                 new[] { "Gillbert Sharkowitz challenges you: clean the legendary Splashtopia mega tank and the debt is history." },
+                new[] { "Dave wants the pond spotless before Saturday's barbecue. The gnomes have been 'supervising' it for years.", "The Hendersons' pond turned into pea soup. Dave suspects the neighbour's cat. The cat suspects Dave." },
+                new[] { "Mrs. Tanaka's koi have lived in this garden for decades. Be calm. Be gentle. Be quick.", "The koi garden needs a deep clean before the tea ceremony. The lanterns are watching." },
             };
             var arr = b[Mathf.Clamp(loc, 0, b.Length - 1)];
             return arr[rng.Next(arr.Length)];
@@ -103,6 +119,12 @@ namespace TF
             int level = m.Level;
             var unlocked = new List<int>();
             for (int l = 1; l <= 10; l++) if (Locations.Def(l).level <= level) unlocked.Add(l);
+            foreach (int l in new[] { 12, 13 }) // ponds slot in by level (the board favours the newest unlocks)
+            {
+                if (Locations.Def(l).level > level) continue;
+                int at = unlocked.FindIndex(u => Locations.Def(u).level > Locations.Def(l).level);
+                unlocked.Insert(at < 0 ? unlocked.Count : at, l);
+            }
             int n = Mathf.Clamp(3 + level / 3, 3, 6);
             for (int i = 0; i < n; i++)
             {
@@ -184,6 +206,8 @@ namespace TF
                 new[] { "Hundreds of visitors will see this tank. No pressure.", "Smile! The crowd is watching.", "We had a cleaner before. He's in the tank now. Kidding!" },
                 new[] { "...", "The tide... remembers...", "*ghostly bubbling*" },
                 new[] { "Nobody has ever cleaned this tank. NOBODY.", "The Leviathan Guppy doesn't like strangers.", "If you fail, the shop is MINE." },
+                new[] { "Want a burger? No? More for me.", "Careful, Gerald the gnome is very sensitive.", "I just throw bread in. Is that bad? That's bad, isn't it.", "The kids named every fish 'Goldie'. All of them." },
+                new[] { "Slowly. Koi feel your hurry.", "That one is older than my house.", "A clean pond is a clear mind.", "Please do not step on the moss." },
             };
             var arr = lines[Mathf.Clamp(j.loc, 0, lines.Length - 1)];
             return arr[rng.Next(arr.Length)];

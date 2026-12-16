@@ -15,6 +15,8 @@ namespace TF
         public int background;  // 0 none, 1 blue gradient, 2 rock wall, 3 black, 4 jungle, 5 space
         public int seed = 1;
         public bool glassBottomVisible;
+        /// <summary>frame 7 = a sunken garden pond: stone edge instead of glass, opaque liner walls, no stand.</summary>
+        public bool Pond => frame == 7;
     }
 
     /// <summary>Visual + physical representation of an aquarium. Built locally and identically on every peer.</summary>
@@ -73,13 +75,14 @@ namespace TF
         void BuildAll()
         {
             var s = spec.size;
-            float sh = spec.stand == 0 ? 0 : spec.standHeight;
+            bool pond = spec.Pond;
+            float sh = spec.stand == 0 || pond ? 0 : spec.standHeight;
             float rim = spec.frame == 4 ? 0.045f : spec.frame == 3 ? 0.05f : 0.028f;
-            glassBottom = sh + rim;
+            glassBottom = pond ? 0.03f : sh + rim;
             var rng = new System.Random(spec.seed);
 
             // ------------------------------------------------ stand
-            if (spec.stand != 0)
+            if (spec.stand != 0 && !pond)
             {
                 var mb = new MB();
                 BuildStand(mb, s, sh, rng);
@@ -89,6 +92,8 @@ namespace TF
             }
 
             // ------------------------------------------------ frame (bottom + top rims, corner posts)
+            if (pond) BuildPondEdge(s, rng);
+            else
             {
                 var mb = new MB();
                 Color32 fc = FrameColor(0), fc2 = FrameColor(1);
@@ -207,7 +212,7 @@ namespace TF
             }
 
             // ------------------------------------------------ background
-            if (spec.background != 0)
+            if (spec.background != 0 && !pond)
             {
                 var mb = new MB();
                 Texture2D bgTex;
@@ -281,6 +286,12 @@ namespace TF
                 float t = 0.012f;
                 var glassMat = Mats.Glass();
                 glassMat.renderQueue = 3000;
+                if (pond)
+                {
+                    // opaque pond liner: dark, a little mottled; the quad sits on the inner face (dirt layer 0 = algae)
+                    var liner = Tex.Noisy(Mats.Hex("4c5648"), Mats.Hex("2c3430"), 5f, 13, "pondliner");
+                    glassMat = Mats.Toon(Color.white, liner, false, 0.08f, 0.02f, "pondwall");
+                }
                 for (int i = 0; i < 4; i++)
                 {
                     var pg = new GameObject(i == 0 ? "GlassFront" : i == 1 ? "GlassBack" : i == 2 ? "GlassLeft" : "GlassRight");
@@ -300,16 +311,20 @@ namespace TF
                     pg.transform.localRotation = rot;
                     // quad in local XY; normal +Z = outward
                     var mb = new MB();
-                    int a = mb.Vert(new Vector3(-pw / 2, -ph / 2, 0), Vector3.forward, new Vector2(0, 0), new Color32(255, 255, 255, 255));
-                    int b = mb.Vert(new Vector3(pw / 2, -ph / 2, 0), Vector3.forward, new Vector2(1, 0), new Color32(255, 255, 255, 255));
-                    int c = mb.Vert(new Vector3(pw / 2, ph / 2, 0), Vector3.forward, new Vector2(1, 1), new Color32(255, 255, 255, 255));
-                    int d = mb.Vert(new Vector3(-pw / 2, ph / 2, 0), Vector3.forward, new Vector2(0, 1), new Color32(255, 255, 255, 255));
-                    mb.Quad(a, b, c, d);
+                    float qz = pond ? -t / 2 + 0.0015f : 0;
+                    var qn = pond ? Vector3.back : Vector3.forward;
+                    int a = mb.Vert(new Vector3(-pw / 2, -ph / 2, qz), qn, new Vector2(0, 0), new Color32(255, 255, 255, 255));
+                    float us = pond ? pw * 2f : 1f, vs = pond ? ph * 2f : 1f; // liner texture tiles, glass uses 0..1
+                    int b = mb.Vert(new Vector3(pw / 2, -ph / 2, qz), qn, new Vector2(us, 0), new Color32(255, 255, 255, 255));
+                    int c = mb.Vert(new Vector3(pw / 2, ph / 2, qz), qn, new Vector2(us, vs), new Color32(255, 255, 255, 255));
+                    int d = mb.Vert(new Vector3(-pw / 2, ph / 2, qz), qn, new Vector2(0, vs), new Color32(255, 255, 255, 255));
+                    if (pond) mb.Quad(a, d, c, b); else mb.Quad(a, b, c, d);
                     var mf = pg.AddComponent<MeshFilter>(); mf.sharedMesh = mb.ToMesh("pane");
                     var mr = pg.AddComponent<MeshRenderer>(); mr.sharedMaterial = glassMat; mr.shadowCastingMode = ShadowCastingMode.Off;
                     var bc = pg.AddComponent<BoxCollider>(); bc.size = new Vector3(pw, ph, t);
                     var ds = pg.AddComponent<DirtSurface>();
-                    ds.label = i == 0 ? "Front glass" : i == 1 ? "Back glass" : i == 2 ? "Left glass" : "Right glass";
+                    ds.label = pond ? (i == 0 ? "Pond wall (near)" : i == 1 ? "Pond wall (far)" : "Pond wall (side)")
+                        : i == 0 ? "Front glass" : i == 1 ? "Back glass" : i == 2 ? "Left glass" : "Right glass";
                     ds.owner = this;
                     ds.Setup(mr, new Vector3(-pw / 2, -ph / 2, -t / 2), new Vector3(pw, ph, t), Mathf.Clamp(Mathf.RoundToInt(pw * 110), 24, 220), Mathf.Clamp(Mathf.RoundToInt(ph * 110), 16, 160), 2, true);
                     panes[i] = ds;
@@ -331,12 +346,22 @@ namespace TF
             if (spec.stand != 0) slots[(int)EquipType.AirPump].localPosition = new Vector3(s.x * 0.5f + 0.16f, 0f, -s.z * 0.5f + 0.05f);
             slots[(int)EquipType.Skimmer].localPosition = new Vector3(-s.x * 0.5f + 0.08f, baseY + 0.02f, -s.z * 0.5f + 0.07f);
             slots[(int)EquipType.Light].localScale = new Vector3(s.x + 0.04f, 1, Mathf.Clamp(s.z / 0.45f, 0.8f, 2.5f));
+            if (pond)
+            {
+                // pond gear sits on the coping / lawn behind the pond
+                float edgeTop = topY + 0.08f;
+                slots[(int)EquipType.Filter].localPosition = new Vector3(-s.x * 0.5f + 0.35f, edgeTop, -s.z * 0.5f - 0.16f);
+                slots[(int)EquipType.AirPump].localPosition = new Vector3(s.x * 0.5f - 0.3f, edgeTop, -s.z * 0.5f - 0.17f);
+                slots[(int)EquipType.Skimmer].localPosition = new Vector3(s.x * 0.5f - 0.1f, baseY + 0.02f, -s.z * 0.5f + 0.1f);
+                slots[(int)EquipType.Light].localScale = Vector3.one;
+            }
 
             var fr2 = new GameObject("Fish"); fr2.transform.SetParent(transform, false); fishRoot = fr2.transform;
             var dr = new GameObject("Decor"); dr.transform.SetParent(transform, false); decorRoot = dr.transform;
 
             // bubbles inside the tank (driven by air pump state)
             bubbles = Fx.MakeBubbles(transform, new Vector3(s.x * 0.5f - 0.1f, baseY + 0.02f, -s.z * 0.5f + 0.06f), s.y * 0.9f);
+            if (pond) BuildLilies(s, rng);
 
             SetWater(level, murk, waterType);
         }
@@ -438,7 +463,13 @@ namespace TF
             waterTf.localPosition = new Vector3(0, glassBottom + 0.002f, 0);
             waterTf.localScale = new Vector3(1, Mathf.Max(0.001f, h), 1);
             waterMat.SetFloat(Mats._Murk, murk);
-            if (waterType == Water.Salt)
+            if (spec.Pond)
+            {
+                // garden pond: green-brown, never crystal clear
+                waterMat.SetColor(Mats._ShallowColor, new Color(0.55f, 0.8f, 0.5f, 0.22f));
+                waterMat.SetColor(Mats._DeepColor, new Color(0.14f, 0.34f, 0.2f, 0.68f));
+            }
+            else if (waterType == Water.Salt)
             {
                 waterMat.SetColor(Mats._ShallowColor, new Color(0.5f, 0.9f, 1f, 0.16f));
                 waterMat.SetColor(Mats._DeepColor, new Color(0.05f, 0.45f, 0.75f, 0.55f));
@@ -449,6 +480,153 @@ namespace TF
                 waterMat.SetColor(Mats._DeepColor, new Color(0.1f, 0.5f, 0.55f, 0.55f));
             }
             UpdateBubbles();
+            UpdatePondBlocker();
+            if (lilies != null)
+            {
+                // lily pads ride the surface and settle on the bottom when it's drained
+                float y = Mathf.Max(glassBottom + 0.002f + h, baseY + 0.012f) + 0.004f;
+                for (int i = 0; i < lilies.Length; i++)
+                {
+                    var lp = lilies[i].localPosition;
+                    float bob = h > 0.02f ? Mathf.Sin(Time.time * 0.9f + i * 1.7f) * 0.004f : 0;
+                    lilies[i].localPosition = new Vector3(lp.x, y + bob, lp.z);
+                    lilies[i].localRotation = Quaternion.Euler(0, lilyYaw[i] + Mathf.Sin(Time.time * 0.25f + i) * 6f, 0);
+                }
+            }
+        }
+
+        Transform[] lilies; float[] lilyYaw;
+
+        /// <summary>Stone edge of a sunken pond: outer walls (mostly below the lawn), a ring of flat coping stones
+        /// that overhang the water a little, colliders to stand on, and an invisible blocker over the water so the
+        /// crew can't walk in (only players collide with <see cref="Layers.PlayerBlock"/>).</summary>
+        void BuildPondEdge(Vector3 s, System.Random rng)
+        {
+            var mb = new MB();
+            float top = glassBottom + s.y, wall = 0.18f, ow = s.x + 0.024f + wall * 2, od = s.z + 0.024f + wall * 2;
+            Color32 dark = C("4e4c46");
+            mb.Box(new Vector3(0, top * 0.5f, s.z * 0.5f + 0.012f + wall * 0.5f), new Vector3(ow, top, wall), dark);
+            mb.Box(new Vector3(0, top * 0.5f, -s.z * 0.5f - 0.012f - wall * 0.5f), new Vector3(ow, top, wall), dark);
+            mb.Box(new Vector3(s.x * 0.5f + 0.012f + wall * 0.5f, top * 0.5f, 0), new Vector3(wall, top, s.z + 0.024f), dark);
+            mb.Box(new Vector3(-s.x * 0.5f - 0.012f - wall * 0.5f, top * 0.5f, 0), new Vector3(wall, top, s.z + 0.024f), dark);
+            mb.Box(new Vector3(0, glassBottom * 0.5f, 0), new Vector3(ow, glassBottom, od), dark);
+            Color32[] stones = { C("b8b0a0"), C("a8a294"), C("c8c0ae"), C("9a968c"), C("bab4a2"), C("8e8a80") };
+            const float over = 0.035f, depth = 0.33f;
+            for (int side = 0; side < 4; side++)
+            {
+                bool alongX = side < 2;
+                float sign = side % 2 == 0 ? 1 : -1;
+                float len = alongX ? s.x + (depth - over) * 2f : s.z - over * 2f; // the long sides cover the corners
+                float x0 = -len * 0.5f;
+                while (x0 < len * 0.5f - 0.04f)
+                {
+                    float l = Mathf.Min(0.2f + (float)rng.NextDouble() * 0.22f, len * 0.5f - x0);
+                    if (len * 0.5f - (x0 + l) < 0.12f) l = len * 0.5f - x0; // no sliver at the end
+                    float d = depth + ((float)rng.NextDouble() - 0.3f) * 0.05f, h = 0.06f + (float)rng.NextDouble() * 0.025f;
+                    float c = x0 + l * 0.5f, off = (alongX ? s.z : s.x) * 0.5f - over + d * 0.5f;
+                    var pos = alongX ? new Vector3(c, top + h * 0.5f, sign * off) : new Vector3(sign * off, top + h * 0.5f, c);
+                    var size = alongX ? new Vector3(l - 0.014f, h, d) : new Vector3(d, h, l - 0.014f);
+                    mb.Push(pos, Quaternion.Euler(((float)rng.NextDouble() - 0.5f) * 3f, ((float)rng.NextDouble() - 0.5f) * 5f, ((float)rng.NextDouble() - 0.5f) * 3f));
+                    mb.RoundBox(Vector3.zero, size, 0.022f, stones[rng.Next(stones.Length)], 2);
+                    mb.Pop();
+                    x0 += l;
+                }
+            }
+            // a few pebbles and moss tufts on the coping
+            for (int i = 0; i < 10; i++)
+            {
+                float a = (float)rng.NextDouble() * Mathf.PI * 2;
+                var e = new Vector3(Mathf.Cos(a) * (s.x * 0.5f + 0.14f), top + 0.09f, Mathf.Sin(a) * (s.z * 0.5f + 0.14f));
+                if (i % 2 == 0) mb.Sphere(e, new Vector3(0.03f, 0.016f, 0.025f), C("7a9a4a"), 4, 6);
+                else mb.Sphere(e, new Vector3(0.022f, 0.016f, 0.02f), stones[rng.Next(stones.Length)], 4, 6);
+            }
+            var edge = Mats.MakeObj("PondEdge", mb.ToMesh("pond_edge"), Mats.Toon(Color.white, null, false, 0.2f, 0.05f, "pondedge"), transform);
+            float ch = top + 0.075f;
+            void Box(Vector3 c, Vector3 sz) { var bc = edge.AddComponent<BoxCollider>(); bc.center = c; bc.size = sz; }
+            // collide from behind the liner (the coping's small overhang must not cover the walls for tools)
+            float inner = 0.014f, dc = depth - over - inner;
+            float zc = s.z * 0.5f + inner + dc * 0.5f, xc = s.x * 0.5f + inner + dc * 0.5f;
+            Box(new Vector3(0, ch * 0.5f, zc), new Vector3(s.x + (inner + dc) * 2f, ch, dc));
+            Box(new Vector3(0, ch * 0.5f, -zc), new Vector3(s.x + (inner + dc) * 2f, ch, dc));
+            Box(new Vector3(xc, ch * 0.5f, 0), new Vector3(dc, ch, s.z + inner * 2f));
+            Box(new Vector3(-xc, ch * 0.5f, 0), new Vector3(dc, ch, s.z + inner * 2f));
+            // stone steps in one corner, so the crew can climb into a drained pond and back out
+            {
+                var sm = new MB();
+                float floorY = glassBottom + Mathf.Clamp(s.y * 0.12f, 0.035f, 0.12f) * 0.8f, rise = (ch - floorY) / 3f, run = 0.3f, w = 0.55f;
+                for (int k = 0; k < 2; k++)
+                {
+                    float topK = floorY + rise * (2 - k);  // k = 0: the higher step against the wall
+                    var c = new Vector3(-s.x * 0.5f + run * (k + 0.5f), (glassBottom + topK) * 0.5f, s.z * 0.5f - w * 0.5f);
+                    var sz = new Vector3(run, topK - glassBottom, w);
+                    sm.RoundBox(c, sz, 0.02f, stones[(k + 2) % stones.Length], 2);
+                    Box(c, sz);
+                }
+                var steps = Mats.MakeObj("PondSteps", sm.ToMesh("pond_steps"), Mats.Toon(Color.white, null, false, 0.2f, 0.05f, "pondedge"), transform);
+            }
+            var blk = new GameObject("PondBlocker");
+            blk.transform.SetParent(transform, false);
+            blk.layer = Layers.PlayerBlock;
+            pondBlocker = blk.AddComponent<BoxCollider>();
+            pondBlocker.center = new Vector3(0, ch + 1.0f, 0); pondBlocker.size = new Vector3(s.x - over, 2.0f, s.z - over);
+            pondEdgeTop = ch;
+        }
+
+        BoxCollider pondBlocker; float pondEdgeTop;
+        /// <summary>The local player is down in this (pond) basin.</summary>
+        public bool LocalInPond { get; private set; }
+
+        /// <summary>With water in the pond an invisible wall keeps the local player out; once it's drained they can
+        /// climb in (and the wall stays off until they're back out and clear of the edge).</summary>
+        void UpdatePondBlocker()
+        {
+            if (pondBlocker == null) return;
+            var pc = PlayerController.I;
+            if (pc != null)
+            {
+                var lp = transform.InverseTransformPoint(pc.transform.position);
+                var s = spec.size;
+                bool inInner = Mathf.Abs(lp.x) < s.x * 0.5f && Mathf.Abs(lp.z) < s.z * 0.5f && lp.y < pondEdgeTop - 0.15f;
+                bool nearEdge = Mathf.Abs(lp.x) < s.x * 0.5f + 0.5f && Mathf.Abs(lp.z) < s.z * 0.5f + 0.5f && lp.y < pondEdgeTop + 0.4f;
+                if (!LocalInPond && inInner) LocalInPond = true;
+                else if (LocalInPond && !nearEdge) LocalInPond = false;
+            }
+            bool on = level > 0.2f && !LocalInPond;
+            if (pondBlocker.enabled != on) pondBlocker.enabled = on;
+        }
+
+        /// <summary>Floating lily pads (some with a flower) for ponds.</summary>
+        void BuildLilies(Vector3 s, System.Random rng)
+        {
+            int n = Mathf.Clamp(Mathf.RoundToInt(s.x * s.z * 1.6f), 3, 12);
+            lilies = new Transform[n]; lilyYaw = new float[n];
+            for (int i = 0; i < n; i++)
+            {
+                var mb = new MB();
+                float r = 0.07f + (float)rng.NextDouble() * 0.07f;
+                var pts = new List<Vector3>();
+                for (int k = 0; k <= 20; k++)
+                {
+                    float a = 0.35f + k / 20f * (Mathf.PI * 2f - 0.7f); // a notch cut out of the pad
+                    pts.Add(new Vector3(Mathf.Cos(a) * r, 0, Mathf.Sin(a) * r));
+                }
+                pts.Add(Vector3.zero);
+                mb.FlatFan(pts, new Vector3(0, 0.002f, 0), C("5aa040"), C("3a7a30"), Vector3.up);
+                if (rng.NextDouble() < 0.35)
+                {
+                    Color32 petal = rng.NextDouble() < 0.5 ? C("ffc0d8") : C("fff4f8");
+                    for (int k = 0; k < 7; k++)
+                    {
+                        mb.Push(new Vector3(r * 0.2f, 0.012f, 0), Quaternion.Euler(-35, k * 360f / 7f, 0));
+                        mb.Sphere(new Vector3(0, 0, 0.022f), new Vector3(0.012f, 0.006f, 0.026f), petal, 4, 6);
+                        mb.Pop();
+                    }
+                    mb.Sphere(new Vector3(r * 0.2f, 0.022f, 0), 0.011f, C("ffd040"), 4, 6);
+                }
+                var go = Mats.MakeObj("Lily" + i, mb.ToMesh("lily"), Mats.Vertex, transform, false);
+                go.transform.localPosition = new Vector3(((float)rng.NextDouble() - 0.5f) * (s.x - 0.3f), glassBottom + s.y * 0.9f, ((float)rng.NextDouble() - 0.5f) * (s.z - 0.3f));
+                lilies[i] = go.transform; lilyYaw[i] = (float)rng.NextDouble() * 360f;
+            }
         }
 
         /// <summary>Bubbles only rise while water covers the air stone, live just long enough to reach the

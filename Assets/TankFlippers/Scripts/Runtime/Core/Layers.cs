@@ -13,6 +13,8 @@ namespace TF
         public const int ViewModel = 13;
         public const int Interact = 14;
         public const int LocalPlayer = 15;
+        /// <summary>Invisible walls only players bump into (e.g. over a pond): no aim ray, prop or fish hits them.</summary>
+        public const int PlayerBlock = 16;
 
         public static int M(params int[] layers)
         {

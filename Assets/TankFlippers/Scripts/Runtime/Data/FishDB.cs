@@ -299,6 +299,41 @@ namespace TF
             // ================================================================ BOSS
             N("Leviathan Guppy", "Poecilia gigantea", Sa, L, Ab, "Was once a normal guppy. AquaCorp fed it 'Growth Formula X'. Now it's the size of a car.")
                 .Shape(Body.Fish, 2.6f, 0.32f, 0.18f).T(Tail.Fan, 1.6f).D(Dorsal.Small).Col("#5A6A8A", "#FF4E2E", "#2EE6FF", "#C9D3E0", "#FF3AA2").P(Pattern.Speckle, 0.4f).F(Feat.Teeth | Feat.Glow).E(0.8f).B(Behave.Lazy, 0.5f).Pr(25000);
+
+            // ================================================================ POND (added later: always append, ids are saved)
+            N("Comet Goldfish", "Carassius auratus 'Comet'", Fr, C, Nm, "A goldfish with a racing tail. Does laps of the pond all day and judges the slow ones.")
+                .Shape(Body.Fish, 0.14f, 0.34f, 0.22f, 0.45f, 0.6f).T(Tail.Fork, 1.8f).D(Dorsal.Small, 1.1f).Col("#FF6A1A", "#FFFFFF", "#FF3A0A", "#FFD0A0", "#FF8A3A").P(Pattern.Patches, 0.7f).B(Behave.Normal, 1.3f).Pr(14);
+            N("Shubunkin", "Carassius auratus 'Shubunkin'", Fr, C, Nm, "A goldfish that fell into a paint box and decided it liked it.")
+                .Shape(Body.Fish, 0.13f, 0.36f, 0.22f, 0.45f, 0.6f).T(Tail.Fork, 1.5f).Col("#9AB8E8", "#FF5A2A", "#1A1A2A", "#E0E8F8", "#B8C8E8").P(Pattern.Patches, 1.2f).B(Behave.Normal, 1.1f).Pr(16);
+            N("Golden Orfe", "Leuciscus idus", Fr, U, Nm, "Hangs around the surface in gangs, waiting for crumbs. The pond's welcoming committee.")
+                .Shape(Body.Fish, 0.24f, 0.22f, 0.16f, 0.5f, 0.45f).T(Tail.Fork, 1f).Col("#FFB43A", "#FFD87A", "#E07A1A", "#FFF0C8", "#FFC860").P(Pattern.Gradient).B(Behave.Surface, 1.2f).Pr(40);
+            N("Sterlet", "Acipenser ruthenus", Fr, U, Nm, "A pocket-sized sturgeon. Bony plates, pointy nose, 200 million years of 'I was here first'.")
+                .Shape(Body.Shark, 0.3f, 0.18f, 0.16f, 0.5f, 0.3f).T(Tail.Shark, 1f).D(Dorsal.Small, 0.8f).Col("#6A7280", "#C8CCD0", "#3A4048", "#E8E8E8", "#5A6270").P(Pattern.Plain).F(Feat.Whiskers | Feat.Spikes).B(Behave.Bottom, 0.9f).Pr(60);
+            N("Butterfly Koi", "Cyprinus rubrofuscus 'Hirenaga'", Fr, R, Nm, "A koi in a ball gown. Its fins trail behind it like a wedding dress.")
+                .Shape(Body.Fish, 0.32f, 0.27f, 0.21f, 0.45f, 0.6f).T(Tail.Veil, 1.8f).D(Dorsal.Long, 0.8f, 1.8f).Col("#F4F0E6", "#1E1E1E", "#F2A21F", "#FFFFFF").P(Pattern.Patches, 1.2f).F(Feat.Whiskers).B(Behave.Lazy, 0.8f).Pr(380);
+            N("Lawn Gnomefish", "Gnomus hortensis", Fr, E, Ab, "Wears a pointy red hat. Nobody has ever seen it move. It is always somewhere else when you look back.")
+                .Shape(Body.Round, 0.12f, 0.5f, 0.36f, 0.5f, 0.7f).T(Tail.Round, 0.8f).D(Dorsal.None).Col("#3A6AD0", "#F4F0E6", "#D82A2A", "#FFE0C8", "#3A6AD0").P(Pattern.Plain).F(Feat.PartyHat | Feat.Mustache).E(1.2f).B(Behave.Still, 0.3f).Pr(1400);
+        }
+
+        /// <summary>Fish that live in garden ponds (pond jobs roll from these).</summary>
+        static readonly string[] PondNames = { "Goldfish", "Comet Goldfish", "Shubunkin", "Golden Orfe", "Sterlet", "Koi", "Butterfly Koi", "Lawn Gnomefish", "Bone Koi" };
+        static readonly float[] PondWeights = { 7f, 10f, 8f, 4f, 1.6f, 2f, 0.8f, 0.1f, 0.05f };
+
+        /// <summary>A pond fish; rarityBoost makes koi more likely, the gnomefish / bone koi need weird / horror.</summary>
+        public static FishSpecies RollPond(System.Random rng, float rarityBoost, bool allowWeird, bool allowHorror)
+        {
+            float total = 0;
+            var w = new float[PondNames.Length];
+            for (int i = 0; i < PondNames.Length; i++)
+            {
+                var s = ByName(PondNames[i]);
+                if (s == null || (s.cat == FishCat.Horror && !allowHorror) || (s.cat == FishCat.Absurd && !allowWeird && rarityBoost < 1.5f)) continue;
+                w[i] = PondWeights[i] * (s.rarity >= Rarity.Rare ? 1f + rarityBoost * 1.5f : 1f);
+                total += w[i];
+            }
+            float r = (float)rng.NextDouble() * total;
+            for (int i = 0; i < PondNames.Length; i++) { if (w[i] <= 0) continue; r -= w[i]; if (r <= 0) return ByName(PondNames[i]); }
+            return ByName("Comet Goldfish") ?? All[0];
         }
 
         // ------------------------------------------------------------------ queries

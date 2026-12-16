@@ -84,6 +84,7 @@ namespace TF
             Phone.I.GoPublic(4); yield return new WaitForSeconds(1.2f); yield return Boot.Shot("p08_phone_dex");
             Phone.I.Close(); yield return new WaitForSeconds(0.5f);
             // accept + go
+            var dexBefore = (byte[])Meta.I.dex.Clone();
             Cmd(w => w.B(TF.Cmd.AcceptJob).I(0));
             yield return new WaitForSeconds(0.5f);
             Cmd(w => w.B(TF.Cmd.Travel).I(1));
@@ -114,8 +115,11 @@ namespace TF
                 yield return Boot.Shot("p12_net_full");
                 {
                     // fish caught on a job are 'caught' (2), not 'collected' (3): that takes your shop
+                    // (a species already in your shop stays collected)
+                    var shopSpecies = new System.Collections.Generic.HashSet<int>();
+                    for (int sp = 0; sp < Meta.I.dex.Length; sp++) if (dexBefore != null && dexBefore[sp] == 3) shopSpecies.Add(sp);
                     int caught = 0, wrong = 0;
-                    foreach (var f in World.I.fish.Values) if (f.c == FC.Net) { caught++; if (Meta.I.dex[f.a.sp.id] != 2) wrong++; }
+                    foreach (var f in World.I.fish.Values) if (f.c == FC.Net) { caught++; if (Meta.I.dex[f.a.sp.id] < 2 || Meta.I.dex[f.a.sp.id] == 3 && !shopSpecies.Contains(f.a.sp.id)) wrong++; }
                     Log("dex after netting " + caught + " fish: " + (caught > 0 && wrong == 0 ? "DEX JOB OK" : "DEX JOB CHECK (" + wrong + " not at level 2)"));
                 }
                 // release in bucket
@@ -347,6 +351,135 @@ namespace TF
                 yield return new WaitForSeconds(2.4f - at[i]);
             }
             Log("wet after sprays " + cust.wet.ToString("0.00") + (faces == 6 && cust.wet > 0.3f ? "  FACES OK" : "  FACES FAIL"));
+            Session.Leave(false);
+            yield return new WaitForSeconds(0.5f);
+            Application.Quit();
+        }
+
+        /// <summary>A whole backyard pond job (-tf_test pond, -tf_loc 12/13): you can't walk into the pond, net all
+        /// fish into the bucket, drain, scrape the far wall (algae must come off the liner), finish the rest, refill
+        /// from the trailer, put the fish back and get paid.</summary>
+        public static IEnumerator Pond()
+        {
+            Options.Name = "Tester"; Options.Char = 0;
+            Session.Delete(4);
+            Session.Host(4, false);
+            yield return WaitGame();
+            Meta.I.tutorialDone = true; Meta.I.xp = 20000;
+            int loc = int.Parse(Boot.Arg("loc", "12"));
+            var j = Jobs.Make(loc, new System.Random(7), Meta.I.Level);
+            j.tasks = (1 << (int)Task.Catch) | (1 << (int)Task.Drain) | (1 << (int)Task.GlassIn) | (1 << (int)Task.Gravel) | (1 << (int)Task.Refill) | (1 << (int)Task.Return);
+            j.broken = 0; j.junk = 0; j.decorWanted = 0; j.fish = 6;
+            Meta.I.board.Insert(0, j);
+            Cmd(w => w.B(TF.Cmd.AcceptJob).I(0)); yield return new WaitForSeconds(0.4f);
+            Cmd(w => w.B(TF.Cmd.Travel).I(1)); yield return new WaitForSeconds(2.5f);
+            HUD.CloseAllPopups();
+            var pond = FirstTank();
+            Log("pond loc " + World.I.locId + " tanks " + World.I.tanks.Count + " pond " + (pond != null && pond.v.spec.Pond) + " fish " + World.I.fish.Count + " tasks " + j.tasks.ToString("X"));
+            if (pond == null || !pond.v.spec.Pond) { Log("POND FAIL: no pond"); Application.Quit(); yield break; }
+            var tv = pond.v; var s = tv.spec.size;
+            yield return FaceTank(pond, 0.75f, -0.2f);
+            yield return Boot.Shot("q01_pond");
+
+            // ---- 1. walking into the pond is blocked
+            PlayerTools.I.SetTool(ToolId.Hands);
+            yield return FaceTank(pond, 0.35f, -0.4f);
+            In.FakeMove = new Vector2(0, 1);
+            yield return new WaitForSeconds(1.6f);
+            In.FakeMove = Vector2.zero;
+            var lp = tv.transform.InverseTransformPoint(PlayerController.I.transform.position);
+            bool inside = Mathf.Abs(lp.x) < s.x * 0.5f - 0.05f && Mathf.Abs(lp.z) < s.z * 0.5f - 0.05f;
+            Log("walked at the pond: player at " + lp.ToString("0.00") + (inside ? "  POND BLOCK FAIL" : "  POND BLOCK OK"));
+            yield return Boot.Shot("q02_edge");
+
+            // ---- 2. net every fish into the bucket
+            PropRt bucket = FindProp(p => p.def.model == PM.Bucket);
+            int bid = bucket != null ? bucket.id : -1, tid = pond.id;
+            PlayerTools.I.SetTool(ToolId.Net);
+            yield return FaceTank(pond, 0.8f, -0.1f);
+            for (int i = 0; i < 40; i++)
+            {
+                FishRt target = null;
+                foreach (var f in World.I.fish.Values) if (f.c == FC.Tank && f.cid == tid) { target = f; break; }
+                if (target == null) break;
+                var cam = PlayerController.Cam.transform; var hp = target.v.transform.position;
+                Cmd(w => w.B(TF.Cmd.NetSwing).V(cam.position).V((hp - cam.position).normalized).I(tid).V(hp));
+                yield return new WaitForSeconds(0.3f);
+                if (i % 3 == 2 && bid >= 0) { Cmd(w => w.B(TF.Cmd.NetRelease).B(0).I(bid).V(bucket.T.position)); yield return new WaitForSeconds(0.2f); }
+            }
+            if (bid >= 0) { Cmd(w => w.B(TF.Cmd.NetRelease).B(0).I(bid).V(bucket.T.position)); yield return new WaitForSeconds(0.3f); }
+            int inPond = 0, inBucket = 0;
+            foreach (var f in World.I.fish.Values) { if (f.c == FC.Tank && f.cid == tid) inPond++; if (f.c == FC.Bucket) inBucket++; }
+            Log("netted: pond " + inPond + " bucket " + inBucket + " catch " + Meta.I.prog[(int)Task.Catch].ToString("0.00"));
+
+            // ---- 3. drain, climb in (the wall is off once it's empty) and scrape a wall up close
+            for (float t = 0; t < 10f && pond.level > 0.08f; t += 0.25f) { Cmd(w => w.B(TF.Cmd.Water).I(tid).F(-0.2f).B((byte)Water.Fresh)); yield return new WaitForSeconds(0.25f); }
+            yield return new WaitForSeconds(0.6f);
+            PlayerTools.I.SetTool(ToolId.Hands);
+            yield return FaceTank(pond, 0.35f, -0.5f);
+            In.FakeMove = new Vector2(0, 1);
+            yield return new WaitForSeconds(1.4f);
+            In.FakeMove = Vector2.zero;
+            yield return new WaitForSeconds(0.3f);
+            lp = tv.transform.InverseTransformPoint(PlayerController.I.transform.position);
+            Log("drained (level " + pond.level.ToString("0.00") + "), walked in: player at " + lp.ToString("0.00") + " in pond " + tv.LocalInPond + (tv.LocalInPond ? "  POND ENTER OK" : "  POND ENTER FAIL"));
+            yield return Boot.Shot("q03a_inside");
+            float far0 = tv.panes[1].LayerClean01(0);
+            var inPos = tv.transform.TransformPoint(new Vector3(0.1f, tv.baseY + 0.02f, -s.z * 0.5f + 0.75f));
+            yield return LookFrom(inPos, tv.transform.TransformPoint(new Vector3(0, tv.glassBottom + s.y * 0.4f, -s.z * 0.5f)));
+            PlayerTools.I.SetTool(ToolId.Scraper);
+            yield return new WaitForSeconds(0.4f);
+            In.FakeLMB = true;
+            for (float t = 0; t < 3.5f; t += Time.deltaTime)
+            {
+                var tgt = tv.transform.TransformPoint(new Vector3(Mathf.Sin(t * 2.6f) * s.x * 0.3f, tv.glassBottom + s.y * (0.4f + 0.25f * Mathf.Sin(t * 1.5f)), -s.z * 0.5f));
+                PlayerController.I.LookAtPoint(tgt);
+                if (t > 1.2f && t < 1.25f) yield return Boot.Shot("q03b_scrape");
+                yield return null;
+            }
+            In.FakeLMB = false;
+            float far1 = tv.panes[1].LayerClean01(0);
+            Log("far wall algae clean " + far0.ToString("0.00") + " -> " + far1.ToString("0.00") + (far1 > far0 + 0.05f ? "  POND SCRAPE OK" : "  POND SCRAPE FAIL"));
+            // climb out over the corner steps
+            PlayerTools.I.SetTool(ToolId.Hands);
+            yield return LookFrom(tv.transform.TransformPoint(new Vector3(-s.x * 0.5f + 0.9f, tv.baseY + 0.02f, s.z * 0.5f - 0.28f)), tv.transform.TransformPoint(new Vector3(-s.x * 0.5f - 2f, 0.9f, s.z * 0.5f - 0.28f)));
+            In.FakeMove = new Vector2(0, 1);
+            yield return new WaitForSeconds(2.2f);
+            In.FakeMove = Vector2.zero;
+            yield return new WaitForSeconds(0.3f);
+            lp = tv.transform.InverseTransformPoint(PlayerController.I.transform.position);
+            Log("climbed out via the steps: player at " + lp.ToString("0.00") + " in pond " + tv.LocalInPond + (!tv.LocalInPond && lp.y > tv.glassBottom + s.y * 0.5f ? "  POND EXIT OK" : "  POND EXIT FAIL"));
+            // the other walls and the bottom: walking round the pond is the same thing again, so clear them directly
+            for (int i = 0; i < 4; i++) tv.panes[i].ClearLayer(0);
+            tv.gravel.ClearLayer(-1);
+            yield return new WaitForSeconds(1.2f);
+
+            // ---- 4. refill from the trailer, then put the fish back
+            PlayerTools.I.SetTool(ToolId.Hands);
+            yield return GrabHose(0);
+            yield return FaceTank(pond, 0.9f, -0.1f);
+            In.FakeLMB = true; yield return new WaitForSeconds(0.8f); yield return Boot.Shot("q04_refill"); In.FakeLMB = false;
+            for (float t = 0; t < 10f && pond.level < 0.95f; t += 0.25f) { Cmd(w => w.B(TF.Cmd.Water).I(tid).F(0.2f).B((byte)Water.Fresh)); yield return new WaitForSeconds(0.25f); }
+            Cmd(w => w.B(TF.Cmd.HoseDrop).B(0));
+            yield return new WaitForSeconds(0.3f);
+            PlayerTools.I.SetTool(ToolId.Net);
+            for (int i = 0; i < 30 && bid >= 0; i++)
+            {
+                int left = 0; foreach (var f in World.I.fish.Values) if (f.c == FC.Bucket) left++;
+                if (left == 0) break;
+                Cmd(w => w.B(TF.Cmd.NetScoop).I(bid)); yield return new WaitForSeconds(0.12f);
+                Cmd(w => w.B(TF.Cmd.NetRelease).B(1).I(tid).V(tv.transform.position)); yield return new WaitForSeconds(0.12f);
+            }
+            yield return new WaitForSeconds(1.5f);
+            yield return FaceTank(pond, 0.75f, -0.2f);
+            yield return Boot.Shot("q05_done");
+            Log("pond progress " + string.Join(",", Meta.I.prog) + " level " + pond.level.ToString("0.00"));
+            int money0 = Meta.I.money;
+            Cmd(w => w.B(TF.Cmd.Travel).I(0));
+            yield return new WaitForSeconds(2.5f);
+            yield return Boot.Shot("q06_payout");
+            HUD.CloseAllPopups();
+            Log("back home loc " + World.I.locId + " money " + money0 + " -> " + Meta.I.money + (World.I.locId == 0 && Meta.I.money > money0 ? "  POND JOB OK" : "  POND JOB FAIL (" + World.I.jobOut + ")"));
             Session.Leave(false);
             yield return new WaitForSeconds(0.5f);
             Application.Quit();
@@ -963,7 +1096,7 @@ namespace TF
             yield return WaitGame();
             Meta.I.tutorialDone = true; Meta.I.xp = 20000;
             var rng = new System.Random(5);
-            int from = int.Parse(Boot.Arg("from", "1")), to = int.Parse(Boot.Arg("to", "11"));
+            int from = int.Parse(Boot.Arg("from", "1")), to = int.Parse(Boot.Arg("to", "13"));
             for (int loc = from; loc <= to; loc++)
             {
                 var j = Jobs.Make(loc, rng, Meta.I.Level);

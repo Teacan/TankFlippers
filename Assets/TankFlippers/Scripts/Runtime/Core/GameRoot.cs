@@ -41,6 +41,7 @@ namespace TF
                 case "inspect": yield return TestBot.Inspect(); break;
                 case "fixes": yield return TestBot.Fixes(); break;
                 case "faces": yield return TestBot.Faces(); break;
+                case "pond": yield return TestBot.Pond(); break;
                 case "dirt": yield return TestBot.Dirt(); break;
                 case "putback": yield return TestBot.PutBack(); break;
                 case "arms": yield return TestBot.Arms(); break;

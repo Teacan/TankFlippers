@@ -25,10 +25,13 @@ namespace TF
         /// <summary>Test automation can move the mouse (pixels per frame).</summary>
         public static Vector2 FakeLook;
         public static float Scroll => Blocked || M == null ? 0 : M.scroll.ReadValue().y;
+        /// <summary>Test automation can hold the movement keys (x = strafe, y = forward).</summary>
+        public static Vector2 FakeMove;
         public static Vector2 Move
         {
             get
             {
+                if (FakeMove != Vector2.zero) return FakeMove;
                 if (Blocked || K == null) return Vector2.zero;
                 var v = new Vector2((K.dKey.isPressed ? 1 : 0) - (K.aKey.isPressed ? 1 : 0), (K.wKey.isPressed ? 1 : 0) - (K.sKey.isPressed ? 1 : 0));
                 return v.sqrMagnitude > 1 ? v.normalized : v;

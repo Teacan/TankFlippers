@@ -379,7 +379,7 @@ namespace TF
                 if (amt > 0)
                 {
                     tv.panes[i].Generate(ds * 7 + i, amt, DirtKind.Algae, 0);
-                    if (i != 1) tv.panes[i].Generate(ds * 13 + i, Mathf.Clamp01(amt * 1.1f), DirtKind.Smudge, 1); // back outside faces the wall
+                    if (i != 1 && !spec.Pond) tv.panes[i].Generate(ds * 13 + i, Mathf.Clamp01(amt * 1.1f), DirtKind.Smudge, 1); // back outside faces the wall; ponds have no outside
                 }
                 tv.panes[i].owner = t;
                 tv.panes[i].Register(PaneId(id, i));
