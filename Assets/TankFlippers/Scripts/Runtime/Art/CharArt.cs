@@ -5,6 +5,10 @@ namespace TF
     public class CharRig : MonoBehaviour
     {
         public Transform body, head, armL, armR, legL, legR, handR, handL, eyes;
+        public GameObject gripR, openR;   // right hand meshes: relaxed / closed around a held thing
+        public bool gripping;
+        public bool armOverride;           // NetPlayer aims the right arm (tool use)
+        public Quaternion armTarget = Quaternion.identity;
         public float height = 1.75f;
         public Renderer[] rends;
         // animation state
@@ -45,9 +49,8 @@ namespace TF
                 case 7: aR = new Vector3(-90, 0, 0); break;
                 case 8: bodyTilt = Mathf.Sin(emoteT * 20) * 8; aL = new Vector3(-30, 0, -60); aR = new Vector3(-30, 0, 60); break;
             }
-            if (scrub > 0.01f && emote == 0) aR = Vector3.Lerp(aR, new Vector3(-75 + Mathf.Sin(Time.time * 18) * 15, Mathf.Cos(Time.time * 18) * 15, 0), scrub);
             if (armL) armL.localRotation = Quaternion.Slerp(armL.localRotation, Quaternion.Euler(aL), 1 - Mathf.Exp(-14 * dt));
-            if (armR) armR.localRotation = Quaternion.Slerp(armR.localRotation, Quaternion.Euler(aR), 1 - Mathf.Exp(-14 * dt));
+            if (armR) armR.localRotation = Quaternion.Slerp(armR.localRotation, armOverride && emote == 0 ? armTarget : Quaternion.Euler(aR), 1 - Mathf.Exp(-14 * dt));
             if (legL) legL.localRotation = Quaternion.Slerp(legL.localRotation, Quaternion.Euler(lL), 1 - Mathf.Exp(-14 * dt));
             if (legR) legR.localRotation = Quaternion.Slerp(legR.localRotation, Quaternion.Euler(lR), 1 - Mathf.Exp(-14 * dt));
             if (body)
@@ -70,6 +73,7 @@ namespace TF
                 }
                 head.localRotation = Quaternion.Slerp(head.localRotation, target, 1 - Mathf.Exp(-8 * dt));
             }
+            if (gripR && gripR.activeSelf != gripping) { gripR.SetActive(gripping); if (openR) openR.SetActive(!gripping); }
             if (eyes)
             {
                 blinkT -= dt;
@@ -79,17 +83,6 @@ namespace TF
                 eyes.localScale = new Vector3(1, sy, 1);
             }
         }
-    }
-
-    public class CharLook
-    {
-        public Color skin = Mats.Hex("f0c8a0"), shirt = Mats.Hex("3a8ad8"), pants = Mats.Hex("3a4a6a"), hair = Mats.Hex("6a4020"), shoes = Mats.Hex("3a3030"), accent = Mats.Hex("ff8a2a");
-        public int hair_ = 1;       // 0 bald, 1 short, 2 long, 3 mohawk, 4 bun, 5 curly
-        public int hat;             // 0 none, 1 beanie, 2 captain, 3 chef, 4 top hat, 5 bowl (robot), 6 cap, 7 tiara
-        public int extra;           // 0 none, 1 beard, 2 goggles, 3 glasses, 4 apron, 5 labcoat, 6 pearls, 7 ghost
-        public float height = 1.0f, width = 1.0f, belly = 0f;
-        public bool robot;
-        public string name;
     }
 
     public static class CharArt
@@ -110,9 +103,9 @@ namespace TF
         {
             switch (i)
             {
-                case 0: return new CharLook { skin = Mats.Hex("e8b088"), shirt = Mats.Hex("28b8c8"), pants = Mats.Hex("f0d8a0"), hair = Mats.Hex("f0c860"), hair_ = 2, hat = 1, accent = Mats.Hex("ff8a2a"), shoes = Mats.Hex("40a0ff"), height = 1.02f };
-                case 1: return new CharLook { skin = Mats.Hex("c8906a"), shirt = Mats.Hex("2a2a36"), pants = Mats.Hex("2a2a36"), hair = Mats.Hex("ff4fa0"), hair_ = 3, extra = 2, accent = Mats.Hex("20e0c0"), shoes = Mats.Hex("20e0c0"), height = 0.97f, width = 0.92f };
-                case 2: return new CharLook { skin = Mats.Hex("f0c0a0"), shirt = Mats.Hex("ffd040"), pants = Mats.Hex("2a3a5a"), hair = Mats.Hex("f4f4f4"), hair_ = 0, hat = 2, extra = 1, accent = Mats.Hex("2a3a5a"), shoes = Mats.Hex("3a2a20"), height = 0.95f, width = 1.12f, belly = 0.6f };
+                case 0: return new CharLook { skin = Mats.Hex("e8b088"), shirt = Mats.Hex("28b8c8"), pants = Mats.Hex("f0d8a0"), hair = Mats.Hex("f0c860"), hair_ = 2, hat = 1, accent = Mats.Hex("ff8a2a"), shoes = Mats.Hex("40a0ff"), height = 1.02f, eye = Mats.Hex("3a7ad8"), jaw = 0.95f };
+                case 1: return new CharLook { skin = Mats.Hex("c8906a"), shirt = Mats.Hex("2a2a36"), pants = Mats.Hex("2a2a36"), hair = Mats.Hex("ff4fa0"), hair_ = 3, extra = 2, accent = Mats.Hex("20e0c0"), shoes = Mats.Hex("20e0c0"), height = 0.97f, width = 0.92f, eye = Mats.Hex("5a3418"), jaw = 0.9f, nose = 0.9f };
+                case 2: return new CharLook { skin = Mats.Hex("f0c0a0"), shirt = Mats.Hex("ffd040"), pants = Mats.Hex("2a3a5a"), hair = Mats.Hex("f4f4f4"), hair_ = 0, hat = 2, extra = 1, accent = Mats.Hex("2a3a5a"), shoes = Mats.Hex("3a2a20"), height = 0.95f, width = 1.12f, belly = 0.6f, eye = Mats.Hex("4a80c0"), jaw = 1.12f, nose = 1.18f };
                 default: return new CharLook { skin = Mats.Hex("b8c4d0"), shirt = Mats.Hex("d8e0e8"), pants = Mats.Hex("8a98a8"), hair = Mats.Hex("40d0ff"), hair_ = 0, hat = 5, accent = Mats.Hex("40d0ff"), shoes = Mats.Hex("5a6878"), robot = true, height = 1.0f };
             }
         }
@@ -123,6 +116,10 @@ namespace TF
             Color[] skins = { Mats.Hex("f4d0b0"), Mats.Hex("e0b090"), Mats.Hex("c08a60"), Mats.Hex("8a5a3a"), Mats.Hex("5a3a24") };
             Color[] hairs = { Mats.Hex("2a1a10"), Mats.Hex("6a4020"), Mats.Hex("d8b060"), Mats.Hex("a03020"), Mats.Hex("909090") };
             var l = new CharLook { skin = skins[rng.Next(skins.Length)], hair = hairs[rng.Next(hairs.Length)], hair_ = rng.Next(1, 6), shirt = Color.HSVToRGB((float)rng.NextDouble(), 0.5f, 0.85f), pants = Color.HSVToRGB((float)rng.NextDouble(), 0.3f, 0.4f), height = 0.92f + (float)rng.NextDouble() * 0.14f, width = 0.9f + (float)rng.NextDouble() * 0.25f };
+            Color[] irises = { Mats.Hex("5a3a1e"), Mats.Hex("3a2414"), Mats.Hex("3a78c8"), Mats.Hex("4a8a5a"), Mats.Hex("7a6a3a") };
+            l.eye = irises[rng.Next(irises.Length)];
+            l.jaw = 0.88f + (float)rng.NextDouble() * 0.24f;
+            l.nose = 0.88f + (float)rng.NextDouble() * 0.3f;
             switch (look)
             {
                 case 1: l.hair = Mats.Hex("e8e8f0"); l.hair_ = 4; l.shirt = Mats.Hex("c86a8a"); l.pants = Mats.Hex("8a4a6a"); l.extra = 6; l.height = 0.85f; l.skin = skins[0]; break; // Edna
@@ -190,55 +187,27 @@ namespace TF
                 hb.Cylinder(new Vector3(0.2f, 0.25f, 0), 0.18f, 0.008f, 0.008f, 4, shirt);
                 hb.Sphere(new Vector3(0.2f, 0.44f, 0), 0.025f, Mats.Glow(acc), 5, 7);
             }
-            else
-            {
-                hb.Sphere(new Vector3(0, 0.13f, 0), new Vector3(0.17f, 0.19f, 0.17f), skin, 10, 14);
-                hb.Sphere(new Vector3(0, 0.09f, 0.165f), new Vector3(0.035f, 0.03f, 0.03f), Mats.Shade(skin, 0.92f), 6, 8); // nose
-                hb.Sphere(new Vector3(0.165f, 0.12f, 0), new Vector3(0.025f, 0.045f, 0.03f), skin, 5, 7);
-                hb.Sphere(new Vector3(-0.165f, 0.12f, 0), new Vector3(0.025f, 0.045f, 0.03f), skin, 5, 7);
-                hb.Box(new Vector3(0, 0.035f, 0.155f), new Vector3(0.07f, 0.012f, 0.01f), Mats.Shade(skin, 0.6f)); // mouth
-                // hair
-                switch (l.hair_)
-                {
-                    case 1: hb.Sphere(new Vector3(0, 0.2f, -0.01f), new Vector3(0.18f, 0.14f, 0.18f), hair, 8, 12); break;
-                    case 2: hb.Sphere(new Vector3(0, 0.19f, -0.02f), new Vector3(0.185f, 0.15f, 0.19f), hair, 8, 12); hb.RoundBox(new Vector3(0, 0.02f, -0.1f), new Vector3(0.34f, 0.3f, 0.12f), 0.05f, hair, 2); break;
-                    case 3: for (int i = 0; i < 7; i++) hb.Cone(new Vector3(0, 0.27f, -0.12f + i * 0.04f), 0.15f - Mathf.Abs(i - 3) * 0.02f, 0.035f, 6, hair); hb.Sphere(new Vector3(0, 0.2f, -0.01f), new Vector3(0.172f, 0.1f, 0.172f), Mats.Shade(hair, 0.6f), 6, 10); break;
-                    case 4: hb.Sphere(new Vector3(0, 0.2f, -0.01f), new Vector3(0.18f, 0.14f, 0.18f), hair, 8, 12); hb.Sphere(new Vector3(0, 0.33f, -0.06f), 0.08f, hair, 7, 10); break;
-                    case 5: for (int i = 0; i < 10; i++) { float a = i / 10f * Mathf.PI * 2; hb.Sphere(new Vector3(Mathf.Cos(a) * 0.14f, 0.25f, Mathf.Sin(a) * 0.12f - 0.02f), 0.07f, hair, 5, 7); } break;
-                }
-                if (l.extra == 1) { hb.Sphere(new Vector3(0, -0.02f, 0.1f), new Vector3(0.15f, 0.12f, 0.1f), hair, 7, 10); hb.Sphere(new Vector3(0, 0.06f, 0.15f), new Vector3(0.08f, 0.02f, 0.03f), hair, 4, 8); }
-                if (l.extra == 2) { hb.Torus(new Vector3(0, 0.25f, 0.01f), 0.18f, 0.02f, 16, 5, (Color32)Mats.Hex("2a2a36")); hb.Box(new Vector3(0.06f, 0.27f, 0.17f), new Vector3(0.09f, 0.06f, 0.03f), (Color32)Mats.Hex("80e0ff")); hb.Box(new Vector3(-0.06f, 0.27f, 0.17f), new Vector3(0.09f, 0.06f, 0.03f), (Color32)Mats.Hex("80e0ff")); }
-                if (l.extra == 3) { for (int g = -1; g <= 1; g += 2) { hb.Push(new Vector3(g * 0.062f, 0.15f, 0.175f), Quaternion.Euler(90, 0, 0)); hb.Torus(Vector3.zero, 0.038f, 0.007f, 12, 4, (Color32)Mats.Hex("2a2a2a")); hb.Pop(); } hb.Box(new Vector3(0, 0.155f, 0.18f), new Vector3(0.05f, 0.008f, 0.008f), (Color32)Mats.Hex("2a2a2a")); }
-                switch (l.hat)
-                {
-                    case 1: hb.Sphere(new Vector3(0, 0.23f, -0.01f), new Vector3(0.19f, 0.15f, 0.19f), acc, 8, 12); hb.Torus(new Vector3(0, 0.2f, -0.01f), 0.18f, 0.025f, 14, 5, Mats.Shade(acc, 0.85f)); hb.Sphere(new Vector3(0, 0.38f, -0.02f), 0.04f, (Color32)Color.white, 5, 7); break;
-                    case 2: hb.Cylinder(new Vector3(0, 0.24f, 0), 0.1f, 0.19f, 0.2f, 14, (Color32)Color.white); hb.Cylinder(new Vector3(0, 0.235f, 0.02f), 0.02f, 0.2f, 0.2f, 14, (Color32)Mats.Hex("1a2a4a")); hb.Box(new Vector3(0, 0.25f, 0.17f), new Vector3(0.16f, 0.02f, 0.1f), (Color32)Mats.Hex("1a2a4a")); hb.Box(new Vector3(0, 0.3f, 0.195f), new Vector3(0.05f, 0.04f, 0.01f), (Color32)Mats.Hex("ffd040")); break;
-                    case 3: hb.Cylinder(new Vector3(0, 0.24f, 0), 0.08f, 0.17f, 0.17f, 12, (Color32)Color.white); hb.Sphere(new Vector3(0, 0.4f, 0), new Vector3(0.22f, 0.13f, 0.22f), (Color32)Color.white, 7, 12); break;
-                    case 4: hb.Cylinder(new Vector3(0, 0.25f, 0), 0.02f, 0.25f, 0.25f, 14, (Color32)Mats.Hex("1a1a1a")); hb.Cylinder(new Vector3(0, 0.26f, 0), 0.22f, 0.14f, 0.15f, 14, (Color32)Mats.Hex("1a1a1a")); hb.Cylinder(new Vector3(0, 0.28f, 0), 0.04f, 0.152f, 0.152f, 14, (Color32)Mats.Hex("c03030")); break;
-                    case 6: hb.Sphere(new Vector3(0, 0.22f, -0.01f), new Vector3(0.18f, 0.12f, 0.18f), acc, 8, 12); hb.Box(new Vector3(0, 0.22f, 0.19f), new Vector3(0.22f, 0.02f, 0.14f), acc); break;
-                    case 7: for (int i = 0; i < 5; i++) hb.Cone(new Vector3(-0.08f + i * 0.04f, 0.3f, 0.06f), 0.05f + (i == 2 ? 0.04f : 0), 0.012f, 4, (Color32)Mats.Hex("ffd040")); break;
-                }
-            }
+            else BodyArt.Head(hb, l);
             var headGo = Mats.MakeObj("HeadMesh", hb.ToMesh("head"), Mats.Vertex, head); headGo.layer = layer;
             if (!l.robot)
             {
                 var eb = new MB();
-                eb.Sphere(new Vector3(0.062f, 0.15f, 0.148f), new Vector3(0.03f, 0.036f, 0.02f), (Color32)Color.white, 6, 8);
-                eb.Sphere(new Vector3(-0.062f, 0.15f, 0.148f), new Vector3(0.03f, 0.036f, 0.02f), (Color32)Color.white, 6, 8);
-                eb.Sphere(new Vector3(0.062f, 0.15f, 0.165f), new Vector3(0.015f, 0.02f, 0.01f), (Color32)Mats.Hex("1a1a24"), 5, 6);
-                eb.Sphere(new Vector3(-0.062f, 0.15f, 0.165f), new Vector3(0.015f, 0.02f, 0.01f), (Color32)Mats.Hex("1a1a24"), 5, 6);
+                BodyArt.Eyes(eb, l);
                 var eyesRoot = new GameObject("Eyes").transform; eyesRoot.SetParent(head, false); eyesRoot.localPosition = new Vector3(0, 0.15f, 0);
                 var eg = Mats.MakeObj("EyeMesh", eb.ToMesh("eyes"), Mats.Vertex, eyesRoot); eg.transform.localPosition = new Vector3(0, -0.15f, 0); eg.layer = layer;
                 rig.eyes = eyesRoot;
             }
             // arms
-            rig.armL = Limb(body, "ArmL", new Vector3(-0.27f * Wd, 1.2f * H, 0), 0.6f * H, 0.065f, shirt, l.robot ? shirt : skin, layer, true, out rig.handL);
-            rig.armR = Limb(body, "ArmR", new Vector3(0.27f * Wd, 1.2f * H, 0), 0.6f * H, 0.065f, shirt, l.robot ? shirt : skin, layer, true, out rig.handR);
+            Color32 handC = l.robot ? (Color32)Mats.Hex("8a98a8") : skin;
+            rig.armL = Limb(body, "ArmL", new Vector3(-0.27f * Wd, 1.2f * H, 0), 0.6f * H, 0.065f, shirt, handC, layer, true, out rig.handL);
+            rig.armR = Limb(body, "ArmR", new Vector3(0.27f * Wd, 1.2f * H, 0), 0.6f * H, 0.065f, shirt, handC, layer, true, out rig.handR);
+            rig.gripR = rig.armR.Find("ArmRGrip") ? rig.armR.Find("ArmRGrip").gameObject : null;
+            rig.openR = rig.armR.Find("ArmROpen") ? rig.armR.Find("ArmROpen").gameObject : null;
             rig.legL = Limb(root.transform, "LegL", new Vector3(-0.11f * Wd, 0.72f * H, 0), 0.72f * H, 0.085f, pants, shoes, layer, false, out _);
             rig.legR = Limb(root.transform, "LegR", new Vector3(0.11f * Wd, 0.72f * H, 0), 0.72f * H, 0.085f, pants, shoes, layer, false, out _);
             rig.height = 1.75f * H;
-            if (l.extra == 7) foreach (var r in root.GetComponentsInChildren<MeshRenderer>()) { var m = r.material; m.SetFloat("_Pale", 0.6f); }
-            rig.rends = root.GetComponentsInChildren<Renderer>();
+            if (l.extra == 7) foreach (var r in root.GetComponentsInChildren<MeshRenderer>(true)) { var m = r.material; m.SetFloat("_Pale", 0.6f); }
+            rig.rends = root.GetComponentsInChildren<Renderer>(true);
             return rig;
         }
 
@@ -247,10 +216,23 @@ namespace TF
             var t = new GameObject(name).transform; t.SetParent(parent, false); t.localPosition = pivot;
             var mb = new MB();
             mb.Capsule(new Vector3(0, -len * 0.45f, 0), len * 0.9f, r, c, 8);
-            if (arm) mb.Sphere(new Vector3(0, -len + 0.02f, 0), r * 1.25f, end, 6, 8);
+            if (arm)
+            {
+                // a cuff at the end of the sleeve, then a real hand (relaxed, and a gripping one for held things)
+                float wristY = -len * 0.88f;
+                mb.Cylinder(new Vector3(0, wristY - 0.004f, 0), 0.03f, r * 1.04f, r * 0.98f, 10, Mats.Shade(c, 0.85f));
+                bool right = pivot.x > 0;
+                var rot = Quaternion.LookRotation(Vector3.down, right ? Vector3.right : Vector3.left);
+                var wrist = new Vector3(0, wristY - 0.012f, 0);
+                var open = new MB(); BodyArt.Hand(open, wrist, rot, 1.18f, 0.3f, end, right, null, 0.15f);
+                var grip = new MB(); BodyArt.Hand(grip, wrist, rot, 1.18f, 0.82f, end, right, null, 0.7f);
+                var og = Mats.MakeObj(name + "Open", open.ToMesh(name + "Open"), Mats.Vertex, t); og.layer = layer;
+                var gg = Mats.MakeObj(name + "Grip", grip.ToMesh(name + "Grip"), Mats.Vertex, t); gg.layer = layer; gg.SetActive(false);
+            }
             else mb.RoundBox(new Vector3(0, -len + 0.03f, 0.05f), new Vector3(r * 2.4f, 0.08f, r * 3.6f), 0.03f, end, 2);
             var go = Mats.MakeObj(name + "Mesh", mb.ToMesh(name), Mats.Vertex, t); go.layer = layer;
-            hand = new GameObject("Hand").transform; hand.SetParent(t, false); hand.localPosition = new Vector3(0, -len + 0.02f, 0.02f);
+            // attach point for held things: the middle of the palm
+            hand = new GameObject("Hand").transform; hand.SetParent(t, false); hand.localPosition = new Vector3(0, -len * 0.88f - 0.075f, 0.012f);
             return t;
         }
     }

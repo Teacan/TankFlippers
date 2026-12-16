@@ -5,7 +5,10 @@ using UnityEngine.InputSystem;
 namespace TF
 {
     /// <summary>Everything the local player does with tools and hands. Cleaning is applied locally at once
-    /// (feels instant) and streamed to the server, which relays it to everyone else.</summary>
+    /// (feels instant) and streamed to the server, which relays it to everyone else.
+    /// Contact tools (sponge, magnet scraper, brush, gravel vac) and the net exist in the world while in use:
+    /// they touch the surface the player aims at, and the mouse moves them ("hand mode"), so the player does
+    /// the scrubbing / chasing themselves.</summary>
     public class PlayerTools : MonoBehaviour
     {
         public static PlayerTools I;
@@ -34,6 +37,25 @@ namespace TF
         float scrubIntensity;
         DirtSurface highlighted;
 
+        // hand mode: the mouse moves the tool (an angular offset from the crosshair) instead of the camera
+        Vector2 handOff;
+        bool handMode;
+        Vector2 handMax = new Vector2(9f, 7f);
+        WorldTool wt;
+        public bool engaged;                 // a contact tool is touching something right now
+        Vector3 lastContact; bool lastContactValid; float contactSpeed;
+        public static float SpongeGrime;     // 0 fresh .. 1 filthy (read by ToolArt for the view model colour)
+        float grimeShown = -1, grimeWarnCd;
+        // magnet scraper
+        bool magnetLost; float magnetStill, magnetReturn = -1; Vector3 innerPos, innerVel, innerFrom; TankRt magnetTank; Vector3 innerN;
+        // gravel vac
+        float vacClog; bool vacWasOn; Vector3 vacIntake;
+        // net
+        bool netIn; TankRt netTank; Vector3 hoopPos, hoopVel, sweepDir = Vector3.forward; float netDepth = 0.45f;
+        readonly Dictionary<int, float> catchCd = new Dictionary<int, float>();
+        // siphon
+        int pumps; float primeT; bool siphonFlow; TankRt siphonTank; Vector3 siphonAt;
+
         // water
         float waterAcc, murkAcc, waterSend; int waterTank = -1;
         float netCd, gagCd, eHold; int eHoldProp = -1;
@@ -60,6 +82,8 @@ namespace TF
             marker = m.transform;
             m.SetActive(false);
             DirtSurface.OnSurfaceCleaned += OnCleaned;
+            PlayerController.LookFilter = FilterLook;
+            SpongeGrime = 0;
         }
 
         void OnDestroy()
@@ -67,7 +91,9 @@ namespace TF
             DirtSurface.OnSurfaceCleaned -= OnCleaned;
             if (marker) Destroy(marker.gameObject);
             if (vm) Destroy(vm.gameObject);
-            if (I == this) I = null;
+            if (wt) Destroy(wt.gameObject);
+            if (I == this) { I = null; PlayerController.LookFilter = null; }
+            if (np != null) np.worldNetBag = null;
             Sfx.StopLoops();
         }
 
@@ -91,6 +117,46 @@ namespace TF
         }
 
         PropRt Held => World.I != null ? World.I.HeldBy(NetBoot.LocalId) : null;
+        /// <summary>Index of the trailer hose the local player carries (0 fresh, 1 salt) or -1.</summary>
+        public int Carrying => World.I != null ? World.I.HoseOf(NetBoot.LocalId) : -1;
+
+        // ------------------------------------------------------------------ hand mode
+        Vector2 FilterLook(Vector2 d)
+        {
+            if (!handMode) return d;
+            handOff += d;
+            var cl = new Vector2(Mathf.Clamp(handOff.x, -handMax.x, handMax.x), Mathf.Clamp(handOff.y, -handMax.y, handMax.y));
+            var over = handOff - cl;
+            handOff = cl;
+            // the view slowly re-centres on the tool (the tool stays put while the camera follows)
+            var rc = handOff * (1f - Mathf.Exp(-1.3f * Time.deltaTime));
+            handOff -= rc;
+            return over + rc;
+        }
+
+        Vector3 HandDir(Transform cam)
+        {
+            float pitchOff = Options.InvertY ? handOff.y : -handOff.y;
+            return Quaternion.AngleAxis(handOff.x, cam.up) * Quaternion.AngleAxis(pitchOff, cam.right) * cam.forward;
+        }
+
+        static Vector3 Shoulder(Transform cam) => cam.TransformPoint(new Vector3(0.24f, -0.44f, -0.02f));
+
+        WorldTool EnsureWorldTool(ToolId t)
+        {
+            if (wt != null && wt.tool == t) return wt;
+            if (wt != null) Destroy(wt.gameObject);
+            var look = CharArt.PlayerLook(np != null ? np.CharId : Options.Char);
+            wt = WorldTool.Create(t, Meta.I.ToolTier(t), look, World.I != null && World.I.root != null ? World.I.root : null);
+            return wt;
+        }
+
+        void HideWorldTool()
+        {
+            if (wt == null) return;
+            if (wt.tool == ToolId.Scraper && magnetLost) return; // the dropped inner magnet stays visible
+            wt.Show(false);
+        }
 
         void Update()
         {
@@ -99,12 +165,13 @@ namespace TF
             var cam = PlayerController.Cam;
             prompt = ""; prompt2 = ""; targetName = ""; targetClean = -1;
             aimTank = null; aimProp = null; aimStation = null; aimPlayer = null; aimValid = false;
-            if (world == null || cam == null || world.root == null) { Busy = false; return; }
-            netCd -= dt; gagCd -= dt; cleanedFlash -= dt;
+            if (world == null || cam == null || world.root == null) { Busy = false; handMode = false; return; }
+            netCd -= dt; gagCd -= dt; cleanedFlash -= dt; grimeWarnCd -= dt;
             var held = Held;
+            int carry = Carrying;
 
-            // ---------------- tool selection
-            if (!In.Blocked)
+            // ---------------- tool selection (locked while carrying a trailer hose or with the net in the water)
+            if (!In.Blocked && carry < 0 && !netIn)
             {
                 var avail = Available();
                 int cur = avail.IndexOf(tool);
@@ -115,10 +182,13 @@ namespace TF
                 if (!avail.Contains(tool)) SetTool(ToolId.Hands);
             }
             if (held != null && tool != ToolId.Hands) SetTool(ToolId.Hands);
+            if (carry >= 0 && tool != ToolId.Hands) SetTool(ToolId.Hands);
+            if (vm != null) vm.SetTool(carry >= 0 ? (ToolId)(20 + carry) : tool);
 
-            // ---------------- aim
-            var origin = cam.transform.position; var dir = cam.transform.forward;
-            float reach = tool == ToolId.Hose ? 5f : tool == ToolId.Washer ? 6.5f : tool == ToolId.Net ? 3f : 2.8f;
+            // ---------------- aim (through the hand offset while a tool is in hand mode)
+            if (!handMode) handOff = Vector2.Lerp(handOff, Vector2.zero, 1 - Mathf.Exp(-10 * dt));
+            var origin = cam.transform.position; var dir = HandDir(cam.transform);
+            float reach = carry >= 0 ? 6f : tool == ToolId.Washer ? 6.5f : tool == ToolId.Net ? 3.2f : 2.8f;
             bool hitG = Physics.Raycast(origin, dir, out var hg, reach, Layers.Aim, QueryTriggerInteraction.Ignore);
             bool hitN = Physics.Raycast(origin, dir, out var hn, reach, Layers.AimNoGlass, QueryTriggerInteraction.Ignore);
             var main = hitG ? hg : hn; bool hitAny = hitG || hitN;
@@ -136,6 +206,7 @@ namespace TF
             else aimPoint = origin + dir * reach;
             np.AimPoint = aimPoint;
 
+            bool reelHandled = false;
             if (!In.Blocked)
             {
                 if (In.Down(Key.Tab)) Phone.Toggle();
@@ -143,31 +214,74 @@ namespace TF
                 if (In.Down(Key.Z)) { np.emote = 1; emoteT = 2.2f; dancing = false; }
                 if (In.Down(Key.X)) { dancing = !dancing; np.emote = dancing ? 2 : 0; emoteT = dancing ? 999 : 0; }
                 if (In.Down(Key.H)) HighFive();
-                if (In.Down(Key.G)) { if (held != null) Cmd(w => w.B(TF.Cmd.DropAll)); else if (world.CountFish(FC.Net, (int)NetBoot.LocalId) > 0) Cmd(w => w.B(TF.Cmd.NetDrop).V(aimPoint)); }
+                if (In.Down(Key.G))
+                {
+                    if (carry >= 0) { int idx = carry; Cmd(w => w.B(TF.Cmd.HoseDrop).B((byte)idx)); }
+                    else if (held != null) Cmd(w => w.B(TF.Cmd.DropAll));
+                    else if (world.CountFish(FC.Net, (int)NetBoot.LocalId) > 0) Cmd(w => w.B(TF.Cmd.NetDrop).V(aimPoint));
+                }
+                // water trailer reels work whatever is in hand
+                if (aimStation != null && aimStation.kind == IK.Hose && Vector3.Distance(origin, aimPoint) < 3f)
+                {
+                    reelHandled = true;
+                    int idx = aimStation.id;
+                    string nm = idx == 1 ? "SALT" : "FRESH";
+                    targetName = nm + " water hose";
+                    if (carry == idx) { prompt = "[E] Hang the hose back up"; if (In.Down(Key.E)) Cmd(w => w.B(TF.Cmd.HoseDrop).B((byte)idx)); }
+                    else if (world.hoseHolder[idx] != World.NoOne && world.hoseHolder[idx] != NetBoot.LocalId) { var o = NetPlayer.Get(world.hoseHolder[idx]); prompt = (o != null ? o.PlayerName : "Someone") + " has this hose"; }
+                    else
+                    {
+                        prompt = "[E] Grab the " + nm + " hose";
+                        prompt2 = idx == 1 ? "Salt water for marine tanks" : "Fresh water for freshwater tanks";
+                        if (In.Down(Key.E))
+                        {
+                            if (held != null) HUD.Toast("Put down the " + held.def.name + " first (G).", ToastKind.Warn);
+                            else Cmd(w => w.B(TF.Cmd.HoseGrab).B((byte)idx));
+                        }
+                    }
+                }
             }
+            string reelPrompt = prompt, reelPrompt2 = prompt2, reelName = targetName;
             if (emoteT > 0) { emoteT -= dt; if (emoteT <= 0) np.emote = 0; }
             if (dancing && In.Move.sqrMagnitude > 0.1f) { dancing = false; np.emote = 0; }
 
             bool using_ = false, alt = false;
+            bool wasEngaged = engaged;
+            engaged = false; handMode = false;
             if (!In.Blocked)
             {
-                switch (tool)
+                if (carry >= 0) using_ = CarryUpdate(carry, dt, out alt);
+                else switch (tool)
                 {
-                    case ToolId.Hands: using_ = HandsUpdate(held, hitG, hg, hitN, hn, dt); break;
-                    case ToolId.Net: using_ = NetUpdate(hitG, hg, dt); break;
-                    case ToolId.Scraper: using_ = CleanUpdate(hitG, hg, hitN, hn, dt); break;
-                    case ToolId.Sponge: using_ = CleanUpdate(hitG, hg, hitN, hn, dt); break;
-                    case ToolId.Brush: using_ = CleanUpdate(hitG, hg, hitN, hn, dt); break;
-                    case ToolId.GravelVac: using_ = CleanUpdate(hitG, hg, hitN, hn, dt); break;
-                    case ToolId.Washer: using_ = CleanUpdate(hitG, hg, hitN, hn, dt); break;
-                    case ToolId.Hose: using_ = HoseUpdate(dt, out alt); break;
+                    case ToolId.Hands: using_ = HandsUpdate(held, hitG, hg, hitN, hn, dt, reelHandled); break;
+                    case ToolId.Net: using_ = NetUpdate(origin, dir, dt, reelHandled); break;
+                    case ToolId.Scraper:
+                    case ToolId.Sponge:
+                    case ToolId.Brush:
+                    case ToolId.GravelVac:
+                    case ToolId.Washer: using_ = CleanUpdate(hitG, hg, hitN, hn, dt, origin, dir); break;
+                    case ToolId.Hose: using_ = SiphonUpdate(origin, dt, out alt); break;
                 }
             }
+            if (reelHandled) { prompt = reelPrompt; prompt2 = reelPrompt2; targetName = reelName; }
+            if (tool != ToolId.Net && netIn) LiftNet();
+            if (tool != ToolId.Hose || carry >= 0) { siphonFlow = false; pumps = 0; }
+            if (tool != ToolId.Scraper) magnetLost = false;
+            if (!engaged && !netIn && !(tool == ToolId.Hose && (siphonFlow || pumps > 0))) HideWorldTool();
+            if (wasEngaged && !engaged) lastValid = false;
+            UpdateVacRelease(dt);
             if (tool != ToolId.Hands && marker && marker.gameObject.activeSelf) marker.gameObject.SetActive(false);
             Busy = using_;
             np.usingTool = using_; np.altUse = alt;
-            np.tool = (int)tool;
-            if (vm != null) { vm.using_ = using_; vm.alt = alt; vm.hit = hitAny; vm.hitPoint = aimPoint; vm.scrub = scrubIntensity; }
+            np.toolEngaged = engaged || netIn || (tool == ToolId.Hose && (siphonFlow || pumps > 0));
+            np.tool = carry >= 0 ? 20 + carry : (int)tool;
+            np.worldNetBag = netIn && wt != null ? wt.bag : null;
+            if (vm != null)
+            {
+                vm.using_ = using_; vm.alt = alt; vm.hit = hitAny; vm.hitPoint = aimPoint;
+                vm.hideModel = engaged || netIn;
+            }
+            if (tool == ToolId.Sponge && Mathf.Abs(SpongeGrime - grimeShown) >= 0.2f && vm != null) { grimeShown = SpongeGrime; vm.Rebuild(); }
             // stroke batches + water deltas to the server
             strokeSend += dt;
             if (strokeSend >= 0.1f && strokeCount > 0) FlushStrokes();
@@ -189,7 +303,6 @@ namespace TF
             if (t != ToolId.Hands && Held != null) return;
             tool = t;
             Sfx.Play(SfxId.Equip, 0.35f);
-            if (vm != null) vm.SetTool(t);
             lastValid = false;
         }
 
@@ -201,7 +314,7 @@ namespace TF
         }
 
         // ================================================================== HANDS
-        bool HandsUpdate(PropRt held, bool hitG, RaycastHit hg, bool hitN, RaycastHit hn, float dt)
+        bool HandsUpdate(PropRt held, bool hitG, RaycastHit hg, bool hitN, RaycastHit hn, float dt, bool reelHandled)
         {
             var world = World.I;
             if (held == null)
@@ -227,6 +340,7 @@ namespace TF
                     return false;
                 }
                 holdProgress = 0;
+                if (reelHandled) return false;
                 if (aimStation != null)
                 {
                     targetName = aimStation.kind == IK.Customer ? NpcName(aimStation.id) : "";
@@ -259,7 +373,8 @@ namespace TF
             bool isPackage = held.def.model == PM.Package || held.def.model == PM.TankBox;
             if (isPackage) extra = "[F] Open   ";
             // context actions with E
-            if (aimStation != null)
+            if (reelHandled) { }
+            else if (aimStation != null)
             {
                 prompt = "[E] " + StationPrompt(aimStation, held);
                 if (In.Down(Key.E)) UseStation(aimStation, held);
@@ -383,18 +498,36 @@ namespace TF
         }
 
         // ================================================================== NET
-        bool NetUpdate(bool hitG, RaycastHit hg, float dt)
+        bool NetUpdate(Vector3 origin, Vector3 dir, float dt, bool reelHandled)
         {
             var world = World.I;
             int inNet = world.CountFish(FC.Net, (int)NetBoot.LocalId);
             int pocket = world.CountFish(FC.Pocket, (int)NetBoot.LocalId);
-            prompt2 = "Net: " + inNet + "   Pocket: " + pocket + "   [F] Pocket   [G] Drop";
+            int cap = Meta.I.ToolTier(ToolId.Net) >= 2 ? 6 : 3;
+            prompt2 = "Net: " + inNet + "/" + cap + "   Pocket: " + pocket + "   [F] Pocket   [G] Drop";
+            if (reelHandled) return false;
             bool aimBucket = aimProp != null && aimProp.def.model == PM.Bucket;
             bool aimSell = aimStation != null && aimStation.kind == IK.SellBin;
+            bool canDip = aimTank != null && aimTank.level > 0.12f && Vector3.Distance(origin, aimTank.v.transform.position) < 3.4f;
+
+            // ---- the net is in the water: chase fish with the mouse
+            if (netIn)
+            {
+                if (!In.LMB || netTank == null || netTank.v == null || netTank.level < 0.08f || Vector3.Distance(origin, netTank.v.transform.position) > 4.6f) LiftNet();
+                else
+                {
+                    NetDrive(origin, dt);
+                    targetName = netTank.shop ? "Display tank" : "Tank";
+                    prompt = inNet >= cap ? "Net is full! Release LMB to lift it out" : "Move the mouse to sweep the net through the fish   [Scroll] depth";
+                    prompt2 = TankInfo(netTank) + "\n" + prompt2;
+                    return true;
+                }
+            }
+
             if (aimTank != null)
             {
                 targetName = aimTank.shop ? "Display tank" : "Tank";
-                prompt = inNet > 0 ? "[LMB] Catch   [E] Release into tank" : "[LMB] Catch fish";
+                prompt = (canDip ? "[Hold LMB] Dip the net in" : aimTank.level <= 0.12f ? "No water to fish in" : "Step closer to the tank") + (inNet > 0 ? "   [E] Release into tank" : "");
                 prompt2 = TankInfo(aimTank) + "\n" + prompt2;
             }
             else if (aimBucket)
@@ -411,7 +544,8 @@ namespace TF
                     if (f.c == FC.Floor && Vector3.Distance(f.v.transform.position, aimPoint) < 0.5f) { targetName = f.a.sp.name + " (on the floor!)"; prompt = "[LMB] Catch"; break; }
                 if (prompt == "" && pocket > 0) prompt = "[RMB] Take fish out of pocket";
             }
-            if (In.LMBDown && netCd <= 0)
+            if (In.LMBDown && canDip) { DipNet(aimTank, origin, dir); return true; }
+            if (In.LMBDown && netCd <= 0 && aimTank == null)
             {
                 netCd = Meta.I.ToolTier(ToolId.Net) >= 2 ? 0.32f : 0.45f;
                 if (vm) vm.Swing();
@@ -419,10 +553,9 @@ namespace TF
                 if (aimPlayer != null && aimPlayer != np && inNet > 0) { ulong id = aimPlayer.OwnerClientId; Cmd(w => w.B(TF.Cmd.NetSlap).U(id)); }
                 else
                 {
-                    int tid = aimTank != null ? aimTank.id : -1; var o = cam.position; var d = cam.forward; var hp = aimPoint;
+                    int tid = -1; var o = cam.position; var d = cam.forward; var hp = aimPoint;
                     Cmd(w => w.B(TF.Cmd.NetSwing).V(o).V(d).I(tid).V(hp));
                     Sfx.Play(SfxId.Whoosh, 0.35f, Random.Range(1.1f, 1.3f));
-                    if (aimTank != null && aimTank.level > 0.2f) Fx.Splash(aimPoint, Vector3.up, 6);
                 }
             }
             if (In.Down(Key.E) && inNet > 0)
@@ -437,53 +570,215 @@ namespace TF
                 else if (pocket > 0) Cmd(w => w.B(TF.Cmd.NetFromPocket));
             }
             if (In.Down(Key.F) && inNet > 0) { Cmd(w => w.B(TF.Cmd.NetPocket)); if (vm) vm.Kick(0.5f); }
-            return In.LMB;
+            return false;
         }
 
-        // ================================================================== HOSE
-        bool HoseUpdate(float dt, out bool alt)
+        static bool RayBox(Vector3 o, Vector3 d, Bounds b, out float t0, out float t1)
+        {
+            t0 = 0; t1 = 1e6f;
+            for (int i = 0; i < 3; i++)
+            {
+                float oi = o[i], di = d[i], mn = b.min[i], mx = b.max[i];
+                if (Mathf.Abs(di) < 1e-6f) { if (oi < mn || oi > mx) return false; continue; }
+                float a = (mn - oi) / di, c = (mx - oi) / di;
+                if (a > c) { var tmp = a; a = c; c = tmp; }
+                t0 = Mathf.Max(t0, a); t1 = Mathf.Min(t1, c);
+                if (t0 > t1) return false;
+            }
+            return true;
+        }
+
+        Bounds NetBounds(TankView tv)
+        {
+            var b = tv.SwimBoundsLocal;
+            float r = wt != null ? wt.hoopR : 0.14f;
+            var e = b.extents;
+            e.x = Mathf.Max(0.02f, e.x - r * 0.5f); e.z = Mathf.Max(0.02f, e.z - r * 0.5f); e.y = Mathf.Max(0.02f, e.y - 0.02f);
+            b.extents = e;
+            return b;
+        }
+
+        Vector3 NetTarget(TankView tv, Vector3 origin, Vector3 dir)
+        {
+            var b = NetBounds(tv);
+            var lo = tv.WorldToLocal(origin);
+            var ld = tv.transform.InverseTransformDirection(dir);
+            Vector3 t;
+            if (RayBox(lo, ld, b, out float t0, out float t1)) t = lo + ld * Mathf.Lerp(t0, t1, netDepth);
+            else t = b.ClosestPoint(lo + ld * Vector3.Distance(lo, b.center));
+            return tv.LocalToWorld(b.ClosestPoint(t));
+        }
+
+        void DipNet(TankRt t, Vector3 origin, Vector3 dir)
+        {
+            netIn = true; netTank = t; netDepth = 0.45f;
+            EnsureWorldTool(ToolId.Net);
+            wt.Show(true);
+            var target = NetTarget(t.v, origin, dir);
+            hoopPos = new Vector3(target.x, t.v.WaterTopWorld - 0.04f, target.z);
+            hoopVel = Vector3.down * 0.5f;
+            var toTank = t.v.transform.position - origin; toTank.y = 0;
+            sweepDir = toTank.sqrMagnitude > 1e-4f ? toTank.normalized : Vector3.forward;
+            Fx.Splash(new Vector3(hoopPos.x, t.v.WaterTopWorld, hoopPos.z), Vector3.up, 10);
+            Sfx.At(SfxId.Splash, hoopPos, 0.45f, 1.2f);
+            catchCd.Clear();
+        }
+
+        void LiftNet()
+        {
+            if (!netIn) return;
+            netIn = false;
+            if (netTank != null && netTank.v != null)
+            {
+                var top = new Vector3(hoopPos.x, netTank.v.WaterTopWorld, hoopPos.z);
+                Fx.Splash(top, Vector3.up, 12);
+                Fx.Drip(top + Vector3.up * 0.2f, new Color(0.6f, 0.8f, 1f), 4);
+                Sfx.At(SfxId.Splash, top, 0.5f, 1.05f);
+            }
+            if (vm) vm.Kick(0.3f);
+            netTank = null;
+            HideWorldTool();
+        }
+
+        void NetDrive(Vector3 origin, float dt)
+        {
+            handMode = true; handMax = new Vector2(12f, 9f);
+            var tv = netTank.v;
+            var cam = PlayerController.Cam.transform;
+            var sc = In.Scroll;
+            if (sc > 0.1f) netDepth = Mathf.Clamp(netDepth - 0.1f, 0.05f, 0.95f);
+            else if (sc < -0.1f) netDepth = Mathf.Clamp(netDepth + 0.1f, 0.05f, 0.95f);
+            var target = NetTarget(tv, origin, HandDir(cam));
+            int tier = Meta.I.ToolTier(ToolId.Net);
+            float maxV = tier >= 2 ? 3.3f : 2.4f;
+            var want = (target - hoopPos) * 12f;
+            if (want.magnitude > maxV) want = want.normalized * maxV;
+            hoopVel = Vector3.Lerp(hoopVel, want, 1 - Mathf.Exp(-12f * dt));
+            hoopPos += hoopVel * dt;
+            hoopPos = tv.LocalToWorld(NetBounds(tv).ClosestPoint(tv.WorldToLocal(hoopPos)));
+            float spd = hoopVel.magnitude;
+            if (spd > 0.12f) sweepDir = Vector3.Slerp(sweepDir, hoopVel / spd, 1 - Mathf.Exp(-9f * dt));
+            var pd = WorldTool.PoleDir(tv, hoopPos, origin, out float len);
+            EnsureWorldTool(ToolId.Net);
+            wt.Show(true);
+            wt.PosePole(hoopPos, Vector3.up, pd, sweepDir, len);
+            wt.PoseArm(Shoulder(cam), pd);
+            np.AimPoint = hoopPos; // fish flee from the net (server side threat)
+            if (Random.value < dt * spd * 25f) Fx.Bubbles(hoopPos + Random.insideUnitSphere * 0.06f, 1);
+            scrubIntensity = Mathf.Clamp01(spd / 2.5f);
+            // anything inside the hoop while it moves gets scooped up
+            if (spd < 0.18f) return;
+            var world = World.I;
+            float now = Time.time;
+            foreach (var f in world.fish.Values)
+            {
+                if (f.c != FC.Tank || f.cid != netTank.id || f.v == null) continue;
+                var fp = f.v.transform.position;
+                float r = wt.hoopR * 0.95f + f.a.sp.length * 0.25f;
+                if ((fp - hoopPos).sqrMagnitude > r * r) continue;
+                if (catchCd.TryGetValue(f.a.uid, out var until) && until > now) continue;
+                catchCd[f.a.uid] = now + 0.35f;
+                int uid = f.a.uid, tid = netTank.id; var hp = hoopPos;
+                Cmd(w => w.B(TF.Cmd.NetCatch).I(uid).I(tid).V(hp));
+            }
+        }
+
+        // ================================================================== SIPHON (drain only)
+        bool SiphonUpdate(Vector3 origin, float dt, out bool alt)
         {
             alt = false;
-            if (In.Down(Key.R))
-            {
-                hoseType = hoseType == Water.Fresh ? Water.Salt : Water.Fresh;
-                HUD.Toast("Hose: " + (hoseType == Water.Salt ? "SALT water (uses Sea Salt Mix on an empty tank, you have " + Meta.I.supplies[0] + ")" : "FRESH water"), ToastKind.Info);
-                Sfx.Play(SfxId.Equip, 0.4f);
-            }
             float rate = Meta.I.ToolTier(ToolId.Hose) >= 2 ? 2f : 1f;
-            string typeName = hoseType == Water.Salt ? "<color=#60c0ff>SALT</color>" : "<color=#80ffc0>FRESH</color>";
-            prompt2 = "Mode: " + typeName + "  [R] switch";
+            prompt2 = "Need water? Grab a FRESH or SALT hose from the trailer by the van";
+            if (In.RMBDown) HUD.Toast("The siphon only drains. Fill tanks with the FRESH / SALT hoses on the water trailer!", ToastKind.Info);
+            primeT -= dt;
             if (aimTank != null)
             {
                 targetName = aimTank.shop ? "Display tank" : "Tank";
-                prompt = "[LMB] Drain   [RMB] Fill";
+                prompt2 = TankInfo(aimTank) + "\n" + prompt2;
+                bool close = Vector3.Distance(origin, aimTank.v.transform.position) < 3.2f;
+                if (aimTank.level <= 0.001f) prompt = "Tank is empty";
+                else if (!close) prompt = "Step closer to the tank";
+                else if (siphonFlow && siphonTank == aimTank) prompt = "Draining...   release LMB to pinch the hose";
+                else prompt = "[LMB] Pump the bulb to start the siphon (" + Mathf.Min(pumps, 3) + "/3)";
+                if (In.LMBDown && aimTank.level > 0.001f && close && !siphonFlow)
+                {
+                    if (siphonTank != aimTank) { pumps = 0; siphonTank = aimTank; }
+                    pumps++;
+                    primeT = 1.6f;
+                    Sfx.Play(SfxId.Pump, 0.55f, 0.85f + pumps * 0.12f);
+                    if (vm) vm.Pump();
+                    if (pumps >= 3) { siphonFlow = true; Sfx.Play(SfxId.Splash, 0.25f, 1.3f); HUD.Toast("Siphon flowing! Keep LMB held to drain.", ToastKind.Info); }
+                }
+            }
+            if (siphonFlow && (!In.LMB || siphonTank == null || siphonTank.v == null || siphonTank.level <= 0.001f || Vector3.Distance(origin, siphonTank.v.transform.position) > 4f))
+            {
+                siphonFlow = false; pumps = 0;
+                if (siphonTank != null && siphonTank.level <= 0.001f) HUD.Toast("Tank drained.", ToastKind.Good);
+            }
+            if (!siphonFlow && primeT <= 0) pumps = 0;
+            bool hooked = siphonTank != null && siphonTank.v != null && (siphonFlow || pumps > 0);
+            if (!hooked) return false;
+            // J-tube hooked over the rim nearest to the player, outlet hose down to the floor
+            var tv = siphonTank.v;
+            var lp = tv.WorldToLocal(transform.position);
+            float hx = tv.Inner.x * 0.5f - 0.06f, hz = tv.Inner.z * 0.5f - 0.05f;
+            Vector3 at;
+            if (Mathf.Abs(lp.z) / Mathf.Max(0.01f, tv.Inner.z) > Mathf.Abs(lp.x) / Mathf.Max(0.01f, tv.Inner.x)) at = new Vector3(Mathf.Clamp(lp.x, -hx, hx), tv.baseY + 0.05f, Mathf.Sign(lp.z) * hz);
+            else at = new Vector3(Mathf.Sign(lp.x) * hx, tv.baseY + 0.05f, Mathf.Clamp(lp.z, -hz, hz));
+            float up = tv.glassBottom + tv.Inner.y + 0.02f - at.y;
+            siphonAt = tv.LocalToWorld(at);
+            var toUser = transform.position - siphonAt; toUser.y = 0; toUser = toUser.sqrMagnitude > 1e-4f ? toUser.normalized : Vector3.back;
+            EnsureWorldTool(ToolId.Hose);
+            wt.Show(true);
+            wt.PosePole(siphonAt, Vector3.up, Vector3.up, -toUser, up);
+            var floor = transform.position + (siphonAt - transform.position) * 0.4f; floor.y = transform.position.y + 0.02f;
+            wt.PoseTail(floor, toUser);
+            np.AimPoint = siphonAt;
+            if (!siphonFlow) return true;
+            waterTank = siphonTank.id;
+            waterAcc -= dt * 0.09f * rate;
+            if (Random.value < dt * 14) Fx.Bubbles(siphonAt + Vector3.up * 0.05f, 2);
+            if (Random.value < dt * 10) Fx.Splash(floor + toUser * 0.25f, Vector3.up, 2);
+            return true;
+        }
+
+        // ================================================================== TRAILER HOSE (fill)
+        bool CarryUpdate(int idx, float dt, out bool alt)
+        {
+            alt = false;
+            hoseType = idx == 1 ? Water.Salt : Water.Fresh;
+            string wn = idx == 1 ? "<color=#60c0ff>SALT</color>" : "<color=#80ffc0>FRESH</color>";
+            var hoses = Hoses.I;
+            float len = hoses != null ? hoses.LengthOf(idx) : 0, max = hoses != null ? hoses.MaxLength : 30f;
+            prompt2 = wn + " hose   " + Mathf.RoundToInt(len) + " / " + Mathf.RoundToInt(max) + " m   [G] Hang it back";
+            if (aimTank != null)
+            {
+                targetName = aimTank.shop ? "Display tank" : "Tank";
+                prompt = aimTank.level >= 0.999f ? "Tank is full" : "[LMB] Fill with " + wn + " water";
                 prompt2 = TankInfo(aimTank) + "\n" + prompt2;
                 if (waterTank != aimTank.id && waterTank >= 0) { waterAcc = 0; murkAcc = 0; }
                 waterTank = aimTank.id;
-                if (In.LMB && aimTank.level > 0.001f)
+                if (In.LMB)
                 {
-                    waterAcc -= dt * 0.09f * rate;
-                    if (Random.value < dt * 20) Fx.Bubbles(aimTank.v.LocalToWorld(new Vector3(0, aimTank.v.WaterTopLocal - 0.03f, 0)) + Random.insideUnitSphere * 0.15f, 2);
-                    return true;
-                }
-                if (In.RMB && aimTank.level < 0.999f)
-                {
-                    alt = true;
-                    waterAcc += dt * 0.11f * rate;
-                    murkAcc -= dt * 0.05f;
-                    SprayFx(6f, 3);
+                    SprayFx(7f, 3);
+                    if (aimTank.level < 0.999f)
+                    {
+                        waterAcc += dt * 0.14f;
+                        murkAcc -= dt * 0.05f;
+                        if (Random.value < dt * 12) Fx.Splash(aimTank.v.LocalToWorld(new Vector3(0, aimTank.v.WaterTopLocal, 0)) + Random.insideUnitSphere * 0.12f, Vector3.up, 2);
+                    }
                     return true;
                 }
             }
             else if (aimPlayer != null && aimPlayer != np)
             {
-                targetName = aimPlayer.PlayerName; prompt = "[RMB] Hose them down";
-                if (In.RMB) { alt = true; SprayFx(6f, 3); if (gagCd <= 0) { gagCd = 0.4f; ulong id = aimPlayer.OwnerClientId; Cmd(w => w.B(TF.Cmd.Spray).U(id).F(0.8f)); } return true; }
+                targetName = aimPlayer.PlayerName; prompt = "[LMB] Hose them down";
+                if (In.LMB) { SprayFx(7f, 3); if (gagCd <= 0) { gagCd = 0.4f; ulong id = aimPlayer.OwnerClientId; Cmd(w => w.B(TF.Cmd.Spray).U(id).F(0.8f)); } return true; }
             }
-            else
+            else if (string.IsNullOrEmpty(prompt))
             {
-                prompt = "Aim at a tank: [LMB] drain  [RMB] fill";
-                if (In.RMB) { alt = true; SprayFx(6f, 3); return true; }
+                prompt = "Aim at a tank and hold [LMB] to fill it";
+                if (In.LMB) { SprayFx(7f, 3); return true; }
             }
             return false;
         }
@@ -497,48 +792,75 @@ namespace TF
         }
 
         // ================================================================== CLEANING
-        bool CleanUpdate(bool hitG, RaycastHit hg, bool hitN, RaycastHit hn, float dt)
+        static bool ContactTool(ToolId t) => t == ToolId.Sponge || t == ToolId.Scraper || t == ToolId.Brush || t == ToolId.GravelVac;
+
+        bool CleanUpdate(bool hitG, RaycastHit hg, bool hitN, RaycastHit hn, float dt, Vector3 origin, Vector3 dir)
         {
             int tier = Meta.I.ToolTier(tool);
             float tierMul = tier >= 3 ? 2.5f : tier == 2 ? 1.6f : 1f;
-            DirtSurface surf = null; int layer = -1; Vector3 point = aimPoint; float radius = 0.07f; int strength = 24;
-            float maxDist = 2.6f;
+            DirtSurface surf = null; int layer = -1; Vector3 point = aimPoint, normal = -dir; float radius = 0.07f; int strength = 24;
+            float maxDist = 2.6f; bool tooFar = false; TankRt tank = aimTank;
             switch (tool)
             {
                 case ToolId.Scraper:
-                    radius = tier >= 2 ? 0.085f : 0.07f; strength = Mathf.RoundToInt(26 * tierMul);
-                    if (hitG) PickGlass(PlayerController.Cam.transform.position, PlayerController.Cam.transform.forward, 0, maxDist, out surf, out point);
-                    layer = 0;
-                    break;
-                case ToolId.Sponge:
-                    radius = tier >= 2 ? 0.1f : 0.08f; strength = Mathf.RoundToInt(22 * tierMul);
-                    if (hitG && hg.distance < maxDist)
+                    radius = tier >= 2 ? 0.085f : 0.07f; strength = Mathf.RoundToInt(26 * tierMul); maxDist = 1.45f;
+                    if (hitG)
                     {
                         var ds = hg.collider.GetComponent<DirtSurface>();
-                        if (ds != null && ds.layered) { surf = ds; layer = 1; point = hg.point; }
-                        else { var pr = World.I.PropAt(hg.collider); if (pr != null && pr.v.dirt != null && pr.tank < 0 || (pr != null && pr.v.dirt != null && pr.slot >= 0)) { surf = pr.v.dirt; point = hg.point; strength = Mathf.RoundToInt(strength * 0.8f); } }
+                        if (ds != null && ds.layered)
+                        {
+                            if (hg.distance <= maxDist) { surf = ds; point = hg.point; normal = hg.normal; layer = 0; tank = World.I.TankOf(hg.collider); }
+                            else tooFar = true;
+                        }
+                    }
+                    break;
+                case ToolId.Sponge:
+                    radius = tier >= 2 ? 0.1f : 0.08f; strength = Mathf.RoundToInt(22 * tierMul); maxDist = 1.45f;
+                    if (hitG)
+                    {
+                        var ds = hg.collider.GetComponent<DirtSurface>();
+                        var pr = World.I.PropAt(hg.collider);
+                        bool ok = false;
+                        if (ds != null && ds.layered) { surf = ds; layer = 1; ok = true; }
+                        else if (pr != null && pr.v.dirt != null && (pr.tank < 0 || pr.slot >= 0)) { surf = pr.v.dirt; strength = Mathf.RoundToInt(strength * 0.8f); ok = true; }
+                        if (ok && hg.distance > maxDist) { surf = null; layer = -1; tooFar = true; }
+                        if (surf != null) { point = hg.point; normal = hg.normal; }
                     }
                     break;
                 case ToolId.Brush:
-                    radius = 0.06f; strength = Mathf.RoundToInt(22 * tierMul);
-                    if (hitN && hn.distance < maxDist)
+                    radius = 0.06f; strength = Mathf.RoundToInt(22 * tierMul); maxDist = 2.4f;
+                    if (hitN)
                     {
                         var pr = World.I.PropAt(hn.collider);
-                        if (pr != null && pr.v.dirt != null) { surf = pr.v.dirt; point = hn.point; }
+                        if (pr != null && pr.v.dirt != null)
+                        {
+                            if (hn.distance <= maxDist) { surf = pr.v.dirt; point = hn.point; normal = hn.normal; if (pr.tank >= 0) World.I.tanks.TryGetValue(pr.tank, out tank); }
+                            else tooFar = true;
+                        }
                     }
-                    if (surf == null && hitG && hg.distance < maxDist)
+                    if (surf == null && hitG)
                     {
-                        var ds = hg.collider.GetComponent<DirtSurface>();
-                        if (ds != null && ds.layered) { surf = ds; layer = 0; point = hg.point; strength = Mathf.RoundToInt(strength * 0.35f); }
+                        PickGlass(origin, dir, 0, maxDist, out var gs, out var gp);
+                        if (gs != null)
+                        {
+                            var outward = gs.transform.forward;
+                            surf = gs; layer = 0; normal = -outward; point = gp - outward * 0.013f;
+                            strength = Mathf.RoundToInt(strength * 0.6f);
+                            tank = World.I.TankOf(gs.GetComponent<Collider>());
+                        }
                     }
                     break;
                 case ToolId.GravelVac:
-                    radius = tier >= 3 ? 0.11f : tier == 2 ? 0.09f : 0.07f; strength = Mathf.RoundToInt(20 * tierMul);
-                    if (hitN && hn.distance < maxDist)
+                    radius = tier >= 3 ? 0.11f : tier == 2 ? 0.09f : 0.07f; strength = Mathf.RoundToInt(20 * tierMul); maxDist = 2.4f;
+                    if (hitN)
                     {
                         var ds = hn.collider.GetComponent<DirtSurface>();
                         var t = World.I.TankOf(hn.collider);
-                        if (ds != null && t != null && ds == t.v.gravel) { surf = ds; point = hn.point; }
+                        if (ds != null && t != null && ds == t.v.gravel)
+                        {
+                            if (hn.distance <= maxDist) { surf = ds; point = hn.point; normal = Vector3.up; tank = t; }
+                            else tooFar = true;
+                        }
                     }
                     break;
                 case ToolId.Washer:
@@ -561,9 +883,19 @@ namespace TF
                             if (t != null && t.level < 0.15f && ds.SampleAt(ds.ToLocal(point), 1) < 10) layer = 0;
                         }
                     }
+                    if (surf != null)
+                    {
+                        // close up: a tight, strong jet; far away: wide and weak
+                        float k = Mathf.InverseLerp(0.6f, 6.5f, Vector3.Distance(origin, point));
+                        radius *= Mathf.Lerp(0.65f, 1.6f, k);
+                        strength = Mathf.RoundToInt(strength * Mathf.Lerp(1.5f, 0.35f, k));
+                    }
                     if (aimPlayer != null && aimPlayer != np && In.LMB && gagCd <= 0) { gagCd = 0.3f; ulong id = aimPlayer.OwnerClientId; Cmd(w => w.B(TF.Cmd.Spray).U(id).F(1.6f)); }
                     break;
             }
+            bool contact = ContactTool(tool);
+            bool magnetOff = tool == ToolId.Scraper && magnetLost;
+            bool clogged = tool == ToolId.GravelVac && vacClog >= 1f;
             // HUD info
             if (surf != null)
             {
@@ -571,24 +903,50 @@ namespace TF
                 targetClean = surf.layered && layer >= 0 ? surf.LayerClean01(layer) : surf.Clean01;
                 if (highlighted != surf) { if (highlighted) highlighted.SetHighlight(0); highlighted = surf; }
                 surf.SetHighlight(0.5f);
-                prompt = "[LMB] " + (tool == ToolId.Washer ? "Blast" : tool == ToolId.GravelVac ? "Vacuum" : tool == ToolId.Scraper ? "Scrape" : "Scrub");
+                if (contact) prompt = In.LMB ? "Move the mouse to " + (tool == ToolId.GravelVac ? "work the gravel" : tool == ToolId.Scraper ? "scrape" : "scrub") : "[Hold LMB] " + (tool == ToolId.GravelVac ? "Push the vac into the gravel" : tool == ToolId.Scraper ? "Put the magnet on the glass" : "Press it on and scrub");
+                else prompt = "[LMB] Blast";
             }
             else
             {
                 if (highlighted) { highlighted.SetHighlight(0); highlighted = null; }
-                prompt = ItemDB.ToolHints[(int)tool];
+                prompt = tooFar ? "Step closer, you can't reach from here" : ItemDB.ToolHints[(int)tool];
                 if (aimTank != null) prompt2 = TankInfo(aimTank);
             }
+            if (tool == ToolId.Sponge)
+            {
+                prompt2 = (prompt2.Length > 0 ? prompt2 + "\n" : "") + "Sponge " + Mathf.RoundToInt(SpongeGrime * 100) + "% grimy" + (SpongeGrime > 0.05f ? "   [R] Wring it out" : "");
+                if (In.Down(Key.R) && SpongeGrime > 0.05f) Wring();
+            }
+            if (magnetOff) prompt = "The inner magnet slipped off! Hold the scraper still on the glass to pull it back";
+            if (clogged) prompt = "Clogged with gravel! Let go of LMB to drop it back";
+
             bool active = In.LMB;
             if (active && tool == ToolId.Washer) { SprayFx(12f, 4); CamShake.Add(dt * 0.25f); }
-            if (active && tool == ToolId.GravelVac && aimTank != null && surf != null)
+
+            // ---- the tool is in the world, touching the surface
+            if (contact && active && surf != null)
+            {
+                engaged = true;
+                handMode = true; handMax = tool == ToolId.Brush || tool == ToolId.GravelVac ? new Vector2(10f, 8f) : new Vector2(8f, 6f);
+                if (lastContactValid) contactSpeed = Mathf.Lerp(contactSpeed, (point - lastContact).magnitude / Mathf.Max(dt, 0.001f), 1 - Mathf.Exp(-14f * dt));
+                else contactSpeed = 0;
+                lastContact = point; lastContactValid = true;
+                PoseContact(point, normal, tank, origin, dt);
+            }
+            else { lastContactValid = false; contactSpeed = 0; magnetStill = 0; }
+            if (tool == ToolId.Scraper) UpdateMagnet(dt, tank);
+            if (active && tool == ToolId.GravelVac && aimTank != null && surf != null && !clogged)
             {
                 waterTank = aimTank.id;
                 waterAcc -= dt * 0.006f;
                 murkAcc -= dt * 0.02f;
             }
-            if (active && tool == ToolId.Brush && surf != null && aimTank != null && aimTank.level > 0.3f) { waterTank = aimTank.id; murkAcc += dt * 0.004f; }
-            if (!active || surf == null) { lastValid = false; return active; }
+            if (active && tool == ToolId.Brush && surf != null && tank != null && tank.level > 0.3f && contactSpeed > 0.1f) { waterTank = tank.id; murkAcc += dt * 0.004f; }
+            if (!active || surf == null || magnetOff || clogged) { lastValid = false; return active; }
+            // how hard the player is actually scrubbing (contact tools only clean while moving)
+            float rub = contact ? Mathf.Lerp(0.12f, 1.4f, Mathf.Clamp01(contactSpeed / 0.45f)) : 1f;
+            float eff = tool == ToolId.Sponge ? 1f - 0.7f * SpongeGrime * SpongeGrime : tool == ToolId.GravelVac ? 1f - 0.3f * vacClog : 1f;
+            int str = Mathf.Max(1, Mathf.RoundToInt(strength * rub * eff));
             // fixed-rate stamping, interpolated along the swipe
             strokeTick += dt;
             const float tick = 1f / 30f;
@@ -601,25 +959,148 @@ namespace TF
                 {
                     float dist = (lastLocal - local).magnitude;
                     int steps = Mathf.Clamp(Mathf.CeilToInt(dist / (radius * 0.5f)), 1, 12);
-                    for (int s = 1; s <= steps; s++) removedTotal += Stamp(surf, Vector3.Lerp(lastLocal, local, s / (float)steps), radius, strength / steps + 2, layer);
+                    for (int s = 1; s <= steps; s++) removedTotal += Stamp(surf, Vector3.Lerp(lastLocal, local, s / (float)steps), radius, str / steps + 2, layer);
                 }
-                else removedTotal += Stamp(surf, local, radius, strength, layer);
+                else removedTotal += Stamp(surf, local, radius, str, layer);
                 lastLocal = local; lastSurf = surf; lastValid = true;
+            }
+            if (tool == ToolId.GravelVac)
+            {
+                // gravel creeps up the tube; faster when the vac is held in one spot
+                vacClog = Mathf.Min(1f, vacClog + dt * (0.09f + 0.16f * (1f - Mathf.Clamp01(contactSpeed / 0.3f))) * (tier >= 2 ? 0.75f : 1f));
+                if (vacClog >= 1f) { HUD.Toast("Gravel vac clogged! Let go of LMB to drop the gravel.", ToastKind.Warn); Sfx.Play(SfxId.Thud, 0.35f, 0.7f); }
             }
             if (removedTotal > 0)
             {
                 scrubIntensity = Mathf.Clamp01(scrubIntensity + removedTotal / 800f);
-                var n = (PlayerController.Cam.transform.position - point).normalized;
+                if (tool == ToolId.Sponge)
+                {
+                    SpongeGrime = Mathf.Min(1f, SpongeGrime + removedTotal / (2400f * tierMul));
+                    if (SpongeGrime >= 0.95f && grimeWarnCd <= 0) { grimeWarnCd = 6f; HUD.Toast("Your sponge is filthy! Press R to wring it out.", ToastKind.Warn); }
+                }
+                var n = normal.sqrMagnitude > 0.01f ? normal : (PlayerController.Cam.transform.position - point).normalized;
                 switch (tool)
                 {
-                    case ToolId.Sponge: if (Random.value < 0.5f) Fx.Foam(point + n * 0.01f, n, 2); break;
-                    case ToolId.Scraper: if (Random.value < 0.4f) Fx.Dust(point + n * 0.02f, n, new Color(0.35f, 0.55f, 0.25f), 2); break;
-                    case ToolId.Brush: if (Random.value < 0.4f) Fx.Dust(point + n * 0.02f, n, new Color(0.3f, 0.5f, 0.2f), 2); break;
+                    case ToolId.Sponge: if (Random.value < 0.6f) Fx.Foam(point + n * 0.02f, n, 2); break;
+                    case ToolId.Scraper: if (Random.value < 0.4f) Fx.Dust(point - n * 0.03f, -n, new Color(0.35f, 0.55f, 0.25f), 2); break;
+                    case ToolId.Brush: if (Random.value < 0.5f) Fx.Dust(point + n * 0.03f, n, new Color(0.3f, 0.5f, 0.2f), 2); break;
                     case ToolId.GravelVac: if (Random.value < 0.5f) Fx.Bubbles(point + Vector3.up * 0.03f, 2); break;
                     case ToolId.Washer: if (Random.value < 0.6f) Fx.Foam(point + n * 0.02f, n, 3); break;
                 }
             }
             return true;
+        }
+
+        /// <summary>Places the in-world tool on the contact and the player's arm reaching to it.</summary>
+        void PoseContact(Vector3 point, Vector3 normal, TankRt tank, Vector3 origin, float dt)
+        {
+            EnsureWorldTool(tool);
+            wt.Show(true);
+            var cam = PlayerController.Cam.transform;
+            switch (tool)
+            {
+                case ToolId.Sponge:
+                    wt.SetGrime(SpongeGrime);
+                    wt.PoseSurface(point, normal, Mathf.Clamp01(0.35f + contactSpeed * 0.6f + Mathf.Sin(Time.time * 20f) * 0.08f));
+                    wt.PoseArm(Shoulder(cam), Vector3.up);
+                    break;
+                case ToolId.Scraper:
+                    wt.PoseSurface(point, normal, 0);
+                    wt.PoseArm(Shoulder(cam), Vector3.up);
+                    innerN = normal;
+                    if (!magnetLost && magnetReturn < 0) { innerPos = point - normal * 0.013f; innerVel = Vector3.zero; magnetTank = tank; }
+                    break;
+                case ToolId.Brush:
+                case ToolId.GravelVac:
+                    {
+                        var tv = tank != null ? tank.v : null;
+                        var pd = WorldTool.PoleDir(tv, point, origin, out float len);
+                        if (tool == ToolId.GravelVac)
+                        {
+                            vacIntake = point;
+                            wt.PosePole(point + Vector3.down * 0.02f, normal, pd, Vector3.zero, len);
+                            wt.SetClog(vacClog);
+                            var toUser = origin - point; toUser.y = 0; toUser = toUser.sqrMagnitude > 1e-4f ? toUser.normalized : Vector3.back;
+                            var floor = transform.position + (point - transform.position) * 0.35f; floor.y = transform.position.y + 0.02f;
+                            wt.PoseTail(floor, toUser);
+                        }
+                        else wt.PosePole(point, normal, pd, Vector3.zero, len);
+                        wt.PoseArm(Shoulder(cam), pd);
+                        break;
+                    }
+            }
+            np.AimPoint = point;
+        }
+
+        void UpdateMagnet(float dt, TankRt aimedTank)
+        {
+            if (wt == null || wt.tool != ToolId.Scraper) return;
+            // slip off when dragged too fast
+            float slip = Meta.I.ToolTier(ToolId.Scraper) >= 2 ? 2.4f : 1.6f;
+            if (engaged && !magnetLost && magnetReturn < 0 && contactSpeed > slip)
+            {
+                magnetLost = true; magnetStill = 0;
+                innerVel = -innerN * 0.4f + Vector3.down * 0.2f;
+                Sfx.At(SfxId.Thud, innerPos, 0.5f, 1.4f);
+                HUD.Toast("Too fast! The inner magnet slipped off. Hold still on the glass to pull it back.", ToastKind.Warn);
+            }
+            if (magnetLost && magnetTank != null && magnetTank.v != null)
+            {
+                // sinks to the bottom of the tank (slowly in water)
+                var tv = magnetTank.v;
+                float floorY = tv.LocalToWorld(new Vector3(0, tv.baseY + 0.03f, 0)).y;
+                bool wet = tv.InsideWater(innerPos);
+                innerVel += Vector3.down * (wet ? 1.2f : 9.8f) * dt;
+                innerVel *= Mathf.Exp(-(wet ? 3f : 0.2f) * dt);
+                innerPos += innerVel * dt;
+                if (innerPos.y < floorY) { innerPos.y = floorY; innerVel = Vector3.zero; }
+                var lp = tv.WorldToLocal(innerPos);
+                lp.x = Mathf.Clamp(lp.x, -tv.Inner.x * 0.5f + 0.06f, tv.Inner.x * 0.5f - 0.06f);
+                lp.z = Mathf.Clamp(lp.z, -tv.Inner.z * 0.5f + 0.04f, tv.Inner.z * 0.5f - 0.04f);
+                innerPos = tv.LocalToWorld(lp);
+                wt.Show(true);
+                // hold still on the same tank's glass to pull it back up through the glass
+                if (engaged && aimedTank == magnetTank && contactSpeed < 0.15f) magnetStill += dt; else magnetStill = 0;
+                if (magnetStill > 0.5f) { magnetLost = false; magnetReturn = 0; innerFrom = innerPos; }
+                if (Vector3.Distance(transform.position, tv.transform.position) > 7f) magnetLost = false; // fished it out on the way
+            }
+            else if (magnetLost) magnetLost = false;
+            if (magnetReturn >= 0)
+            {
+                magnetReturn += dt / 0.4f;
+                var target = lastContact - innerN * 0.013f;
+                innerPos = Vector3.Lerp(innerFrom, target, magnetReturn * magnetReturn * (3 - 2 * magnetReturn));
+                if (magnetReturn >= 1f) { magnetReturn = -1; Sfx.At(SfxId.Clack, innerPos, 0.7f); Fx.Bubbles(innerPos, 4); }
+            }
+            bool showInner = engaged || magnetLost || magnetReturn >= 0;
+            wt.PoseInner(innerPos, innerN.sqrMagnitude > 0.01f ? innerN : Vector3.forward, showInner);
+            if (magnetLost && !engaged && wt.model.gameObject.activeSelf) { wt.model.gameObject.SetActive(false); wt.ShowArm(false); }
+            else if (engaged && !wt.model.gameObject.activeSelf) wt.model.gameObject.SetActive(true);
+        }
+
+        void UpdateVacRelease(float dt)
+        {
+            bool on = tool == ToolId.GravelVac && engaged;
+            if (!on && vacClog > 0)
+            {
+                if (vacWasOn && vacClog > 0.15f)
+                {
+                    Sfx.At(SfxId.Gravel, vacIntake, 0.6f);
+                    Fx.Dust(vacIntake + Vector3.up * 0.1f, Vector3.down, new Color(0.55f, 0.45f, 0.35f), 6);
+                    Fx.Bubbles(vacIntake + Vector3.up * 0.1f, 6);
+                }
+                vacClog = Mathf.Max(0, vacClog - dt * 1.6f);
+            }
+            vacWasOn = on;
+        }
+
+        void Wring()
+        {
+            SpongeGrime = 0;
+            Sfx.Play(SfxId.Squish, 0.7f);
+            if (vm) vm.Wring();
+            var cam = PlayerController.Cam.transform;
+            Fx.Drip(cam.TransformPoint(new Vector3(0.18f, -0.2f, 0.45f)), new Color(0.45f, 0.5f, 0.25f), 8);
         }
 
         /// <summary>For the magnet scraper: the first glass pane along the ray whose inside still has dirt here.</summary>
@@ -668,29 +1149,33 @@ namespace TF
         void UpdateLoops(bool using_)
         {
             float scrub = scrubIntensity;
-            Sfx.Loop(0, (tool == ToolId.Scraper || tool == ToolId.Sponge || tool == ToolId.Brush) && using_ && scrub > 0.02f, 0.25f + scrub * 0.5f, tool == ToolId.Scraper ? 1.25f : tool == ToolId.Brush ? 1.5f : 0.9f + scrub * 0.2f);
-            Sfx.Loop(1, tool == ToolId.Hose && using_, 0.5f, np.altUse ? 1.1f : 0.7f);
-            Sfx.Loop(2, tool == ToolId.Washer && using_, 0.6f, 1f + scrub * 0.15f);
-            Sfx.Loop(3, tool == ToolId.GravelVac && using_, 0.4f, 1f + scrub * 0.3f);
+            bool rubbing = engaged && (tool == ToolId.Scraper || tool == ToolId.Sponge || tool == ToolId.Brush) && contactSpeed > 0.05f && !(tool == ToolId.Scraper && magnetLost);
+            float rubAmt = Mathf.Clamp01(contactSpeed / 0.6f);
+            Sfx.Loop(0, rubbing, 0.2f + rubAmt * 0.45f, (tool == ToolId.Scraper ? 1.25f : tool == ToolId.Brush ? 1.5f : 0.9f) + rubAmt * 0.25f);
+            bool water = (Carrying >= 0 && using_) || (tool == ToolId.Hose && siphonFlow);
+            Sfx.Loop(1, water, 0.5f, Carrying >= 0 ? 1.1f : 0.7f);
+            Sfx.Loop(2, tool == ToolId.Washer && using_ && Carrying < 0, 0.6f, 1f + scrub * 0.15f);
+            Sfx.Loop(3, tool == ToolId.GravelVac && engaged && vacClog < 1f, 0.4f, 1f + scrub * 0.3f - vacClog * 0.35f);
+            Sfx.Loop(4, netIn, 0.15f + scrub * 0.5f, 0.8f + scrub * 0.5f);
         }
 
         public static void ResetAll()
         {
-            if (I != null) { I.strokeCount = 0; I.waterTank = -1; I.waterAcc = 0; I.murkAcc = 0; }
+            if (I != null) { I.strokeCount = 0; I.waterTank = -1; I.waterAcc = 0; I.murkAcc = 0; I.netIn = false; I.siphonFlow = false; I.pumps = 0; I.magnetLost = false; I.vacClog = 0; }
         }
     }
 
-    /// <summary>First-person tool model with procedural animation.</summary>
+    /// <summary>First-person tool model with procedural animation. Hidden while the tool is out in the
+    /// world (WorldTool), e.g. pressed against glass or dipped into a tank.</summary>
     public class ViewModel : MonoBehaviour
     {
         public static ViewModel I;
-        public Transform netBag, nozzle, head;
-        public bool using_, alt, hit;
+        public Transform netBag, nozzle, head, hoseIn;
+        public bool using_, alt, hit, hideModel;
         public Vector3 hitPoint;
-        public float scrub;
         GameObject model;
         ToolId cur = (ToolId)255;
-        float equipT, swingT = 1, kick;
+        float equipT, swingT = 1, kick, wringT = 1, pumpT = 1;
         Vector3 pos; Quaternion rot = Quaternion.identity;
         Vector2 sway;
 
@@ -703,40 +1188,50 @@ namespace TF
             if (t == cur) return;
             cur = t;
             if (model) Destroy(model);
-            model = ToolArt.Build(t, transform, true, Meta.I.ToolTier(t));
-            netBag = nozzle = head = null;
+            model = ToolArt.Build(t, transform, true, (int)t < (int)ToolId.Count ? Meta.I.ToolTier(t) : 1);
+            netBag = nozzle = head = hoseIn = null;
             if (model != null)
             {
                 Mats.SetLayerRecursive(model, Layers.ViewModel);
                 foreach (var r in model.GetComponentsInChildren<Renderer>()) r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
-                if (t == ToolId.Hose || t == ToolId.Washer) model.transform.localScale = Vector3.one * 0.75f;
+                if (t == ToolId.Washer) model.transform.localScale = Vector3.one * 0.75f;
                 netBag = model.transform.Find("Bag");
                 nozzle = model.transform.Find("Nozzle");
                 head = model.transform.Find("Head");
+                hoseIn = model.transform.Find("HoseIn");
             }
             equipT = 0;
         }
 
+        /// <summary>Rebuilds the current model (e.g. the sponge changed colour).</summary>
+        public void Rebuild() { var t = cur; cur = (ToolId)255; SetTool(t); equipT = 1; }
+
         public void Swing() { swingT = 0; }
         public void Kick(float k) { kick = Mathf.Max(kick, k); }
+        public void Wring() { wringT = 0; }
+        public void Pump() { pumpT = 0; }
+
+        static bool IsNozzle(ToolId t) => (int)t == 20 || (int)t == 21;
 
         static Vector3 Rest(ToolId t)
         {
+            if (IsNozzle(t)) return new Vector3(0.2f, -0.2f, 0.34f);
             switch (t)
             {
                 case ToolId.Hands: return new Vector3(0.2f, -0.26f, 0.42f);
                 case ToolId.Net: return new Vector3(0.24f, -0.3f, 0.2f);
-                case ToolId.Scraper: return new Vector3(0.2f, -0.24f, 0.28f);
-                case ToolId.Sponge: return new Vector3(0.19f, -0.22f, 0.32f);
+                case ToolId.Scraper: return new Vector3(0.2f, -0.24f, 0.3f);
+                case ToolId.Sponge: return new Vector3(0.19f, -0.22f, 0.34f);
                 case ToolId.GravelVac: return new Vector3(0.2f, -0.32f, 0.2f);
                 case ToolId.Brush: return new Vector3(0.2f, -0.27f, 0.15f);
-                case ToolId.Hose: return new Vector3(0.22f, -0.21f, 0.36f);
+                case ToolId.Hose: return new Vector3(0.2f, -0.24f, 0.36f);
                 case ToolId.Washer: return new Vector3(0.21f, -0.22f, 0.26f);
             }
             return new Vector3(0.2f, -0.25f, 0.35f);
         }
         static Vector3 RestRot(ToolId t)
         {
+            if (IsNozzle(t)) return new Vector3(-2, -5, 0);
             switch (t)
             {
                 case ToolId.Net: return new Vector3(-14, -6, 0);
@@ -744,6 +1239,7 @@ namespace TF
                 case ToolId.Brush: return new Vector3(8, -5, 0);
                 case ToolId.Scraper: return new Vector3(-4, -6, 0);
                 case ToolId.Hands: return new Vector3(10, -10, 0);
+                case ToolId.Hose: return new Vector3(4, -12, 0);
             }
             return new Vector3(0, -4, 0);
         }
@@ -754,6 +1250,8 @@ namespace TF
             float dt = Time.deltaTime;
             equipT = Mathf.Min(1, equipT + dt * 4f);
             swingT = Mathf.Min(1, swingT + dt * 2.8f);
+            wringT = Mathf.Min(1, wringT + dt * 1.8f);
+            pumpT = Mathf.Min(1, pumpT + dt * 4.5f);
             kick = Mathf.Max(0, kick - dt * 4f);
             var look = In.Look * Options.Sens * 0.002f;
             sway = Vector2.Lerp(sway, new Vector2(Mathf.Clamp(-look.x, -1, 1), Mathf.Clamp(-look.y, -1, 1)), 1 - Mathf.Exp(-10 * dt));
@@ -765,32 +1263,34 @@ namespace TF
             var rrot = RestRot(cur);
             var p = rest + new Vector3(Mathf.Cos(bobT) * 0.012f, Mathf.Abs(Mathf.Sin(bobT)) * 0.014f, 0) * bobAmt + new Vector3(sway.x * 0.03f, sway.y * 0.03f, 0);
             var r = rrot + new Vector3(sway.y * 4f, -sway.x * 4f, sway.x * 3f);
+            var sc = Vector3.one * (cur == ToolId.Washer ? 0.75f : 1f);
             p.y -= (1 - Smooth(equipT)) * 0.35f;
             r.x += (1 - Smooth(equipT)) * 30f;
-            // per tool use
-            bool scrubTool = cur == ToolId.Scraper || cur == ToolId.Sponge || cur == ToolId.Brush || cur == ToolId.GravelVac;
-            if (scrubTool && using_ && hit && head != null)
-            {
-                var cam = transform.parent;
-                var target = cam.InverseTransformPoint(hitPoint);
-                var headOff = Quaternion.Euler(rrot) * head.localPosition;
-                var want = target - headOff;
-                want.z = Mathf.Clamp(want.z, rest.z - 0.1f, rest.z + 0.9f);
-                if ((want - rest).magnitude < 1.4f) p = Vector3.Lerp(p, want, 0.85f);
-                float w = Time.time * 16f;
-                p += new Vector3(Mathf.Cos(w), Mathf.Sin(w), 0) * (0.008f + scrub * 0.012f);
-                r += new Vector3(Mathf.Sin(w) * 3f, 0, Mathf.Cos(w) * 4f);
-            }
             if (cur == ToolId.Net && swingT < 1)
             {
                 float s = Mathf.Sin(swingT * Mathf.PI);
                 p += new Vector3(-0.08f, 0.05f, 0.35f) * s;
                 r += new Vector3(32, -12, -20) * s;
             }
-            if ((cur == ToolId.Hose || cur == ToolId.Washer) && using_)
+            if (cur == ToolId.Sponge && wringT < 1)
             {
-                p += Random.insideUnitSphere * (cur == ToolId.Washer ? 0.004f : 0.0015f);
-                p.z -= cur == ToolId.Washer ? 0.02f : 0.008f;
+                // twist and squeeze the sponge out in front of you
+                float s = Mathf.Sin(wringT * Mathf.PI);
+                p += new Vector3(-0.08f, 0.06f, -0.04f) * s;
+                r += new Vector3(-25f, 0, Mathf.Sin(wringT * Mathf.PI * 4f) * 35f) * s;
+                sc = new Vector3(1f + s * 0.25f, 1f - s * 0.35f, 1f + s * 0.1f);
+            }
+            if (cur == ToolId.Hose && pumpT < 1)
+            {
+                float s = Mathf.Sin(pumpT * Mathf.PI);
+                sc = new Vector3(1f + s * 0.08f, 1f - s * 0.12f, 1f);
+                p.y -= s * 0.015f;
+            }
+            if ((cur == ToolId.Washer || IsNozzle(cur)) && using_)
+            {
+                p += Random.insideUnitSphere * (cur == ToolId.Washer ? 0.004f : 0.002f);
+                p.z -= cur == ToolId.Washer ? 0.02f : 0.01f;
+                r.x -= 2f;
             }
             if (cur == ToolId.Hands && NetPlayer.Local != null)
             {
@@ -803,7 +1303,8 @@ namespace TF
             rot = Quaternion.Slerp(rot, Quaternion.Euler(r), 1 - Mathf.Exp(-16 * dt));
             model.transform.localPosition = pos;
             model.transform.localRotation = rot;
-            bool hide = UIState.PhoneOpen;
+            model.transform.localScale = sc;
+            bool hide = UIState.PhoneOpen || hideModel;
             if (model.activeSelf == hide) model.SetActive(!hide);
         }
 

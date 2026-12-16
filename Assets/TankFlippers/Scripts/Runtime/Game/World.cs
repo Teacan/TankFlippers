@@ -12,7 +12,7 @@ namespace TF
             PropSpawn = 7, PropPlace = 8, PropHold = 9, PropRemove = 10, PropBroken = 11, PropThrow = 12,
             FishSpawn = 13, FishMove = 14, FishRemove = 15, Strokes = 16, DirtSnap = 17, Fx = 18, Toast = 19,
             Chat = 20, Meta = 21, NpcSpawn = 22, NpcGoal = 23, NpcRemove = 24, NpcSay = 25, PropContent = 26,
-            Sound = 27, Popup = 28, DirtClear = 29, Caught = 30;
+            Sound = 27, Popup = 28, DirtClear = 29, Caught = 30, Hose = 31;
     }
 
     public class TankRt
@@ -67,6 +67,9 @@ namespace TF
         public readonly Dictionary<int, Npc> npcs = new Dictionary<int, Npc>();
         public int nextPropId = 10000, nextFishId = 1, nextTankId = 0, nextNpcId = 1;
         public static event Action OnLocationLoaded;
+        /// <summary>Who carries the water trailer's hoses (0 fresh, 1 salt). NoOne = rolled up on the reel.</summary>
+        public readonly ulong[] hoseHolder = { NoOne, NoOne };
+        public int HoseOf(ulong who) { for (int i = 0; i < hoseHolder.Length; i++) if (hoseHolder[i] == who && who != NoOne) return i; return -1; }
 
         readonly W outBatch = new W();
         System.Random srng = new System.Random(1234);
@@ -296,6 +299,12 @@ namespace TF
                         if (npcs.TryGetValue(id, out var n)) { Destroy(n.gameObject); npcs.Remove(id); }
                         break;
                     }
+                case Op.Hose:
+                    {
+                        int idx = r.B(); ulong holder = r.U();
+                        if (idx >= 0 && idx < hoseHolder.Length) hoseHolder[idx] = holder;
+                        break;
+                    }
                 case Op.Caught:
                     {
                         ulong who = r.U(); int npc = r.I();
@@ -326,6 +335,8 @@ namespace TF
             synced = true;
             root = new GameObject("Location_" + loc).transform;
             info = Locations.Build(loc, seed, root);
+            for (int i = 0; i < hoseHolder.Length; i++) hoseHolder[i] = NoOne;
+            Hoses.Build(root, info);
             Debug.Log("[TF] Loaded location " + loc + " seed " + seed + " epoch " + ep);
             OnLocationLoaded?.Invoke();
         }
@@ -563,10 +574,15 @@ namespace TF
                     if (np != null)
                     {
                         var hp = np.NetBagPoint();
+                        bool wet = np.NetInWorld;
                         int idx = 0; foreach (var o in fish.Values) { if (o == f) break; if (o.c == FC.Net && o.cid == f.cid) idx++; }
-                        f.v.transform.position = hp.pos + hp.rot * new Vector3((idx - 1) * 0.04f, 0, 0);
-                        f.v.transform.rotation = hp.rot * Quaternion.Euler(0, 90, 0);
-                        f.v.flopping = true;
+                        // in the water the catch wriggles around inside the bag, out of it the fish flop
+                        var wig = wet ? new Vector3(Mathf.Sin(Time.time * 3.1f + idx) * 0.03f, Mathf.Sin(Time.time * 2.3f + idx * 2) * 0.02f, 0) : Vector3.zero;
+                        f.v.transform.position = hp.pos + hp.rot * (new Vector3((idx - 1) * 0.04f, 0, 0) + wig);
+                        f.v.transform.rotation = hp.rot * Quaternion.Euler(0, 90 + (wet ? Mathf.Sin(Time.time * 4f + idx) * 30f : 0), 0);
+                        f.v.flopping = !wet;
+                        if (wet) f.v.swimSpeed01 = 1f;
+                        f.v.viewModel = np.IsOwner && !wet;
                     }
                 }
                 else if (f.c == FC.Bucket)

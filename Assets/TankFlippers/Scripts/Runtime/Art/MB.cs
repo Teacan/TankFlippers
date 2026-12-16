@@ -482,6 +482,29 @@ namespace TF
 
         public static Color32 Mul(Color32 a, Color32 b) => new Color32((byte)(a.r * b.r / 255), (byte)(a.g * b.g / 255), (byte)(a.b * b.b / 255), (byte)(a.a * b.a / 255));
 
+        /// <summary>Empties the builder so it can be reused (e.g. for a mesh rebuilt every frame).</summary>
+        public void Clear()
+        {
+            V.Clear(); N.Clear(); UV.Clear(); C.Clear();
+            foreach (var s in subs) s.Clear();
+            sub = 0; stack.Clear();
+            m = Matrix4x4.identity; mN = Matrix4x4.identity;
+        }
+
+        /// <summary>Writes the built geometry into an existing mesh (no new Mesh allocation).</summary>
+        public void Fill(Mesh mesh)
+        {
+            mesh.Clear();
+            if (V.Count > 65000) mesh.indexFormat = IndexFormat.UInt32;
+            mesh.SetVertices(V);
+            mesh.SetNormals(N);
+            mesh.SetUVs(0, UV);
+            mesh.SetColors(C);
+            mesh.subMeshCount = 1;
+            mesh.SetTriangles(subs[0], 0, false);
+            mesh.RecalculateBounds();
+        }
+
         public Mesh ToMesh(string name = "mesh")
         {
             var mesh = new Mesh { name = name };

@@ -82,9 +82,24 @@ Tools/lan.sh                           # host + client on one PC; "sums" lines m
 * **Gameplay:** `Player.cs` (`In` input helpers: `In.Down(Key.X)`, `In.LMB`, `In.Blocked` when UI is open;
   `PlayerController`), `Tools.cs` (`PlayerTools`: aiming, prompts, all tool logic, stations, viewmodel),
   `DirtSurface` (3D dirt texture per surface; IDs `1000 + tank*8 + pane` for glass, `1000000 + propId` for props).
+  * **Hand mode:** while LMB holds a contact tool / the net, `PlayerController.LookFilter` hands the mouse delta
+    to `PlayerTools` (`handOff`) so the mouse moves the tool, not the camera. `HandDir` is the aim ray.
+  * **World tools** (`WorldTool.cs`): sponge / scraper / brush / vac / net / siphon hook are posed *on the surface*
+    (`PoseSurface`, `PosePole`, `PoseInner`, `PoseTail`) and the local arm reaches from `Shoulder(cam)` to the grip
+    (`PoseArm`). Remote players get the same rig from `NetPlayer.UpdateRemoteWorldTool` (AimPoint +
+    `toolEngaged` flag bit 16). Contact-tool art convention (`GearArt`): origin = contact point, +z into the
+    surface, +y up the handle.
+  * **Water trailer hoses** (`Hoses.cs`): `Cmd.HoseGrab/HoseDrop` (40/41) set `World.hoseHolder[i]` via `Op.Hose` (31).
+    Every peer traces the hose itself from the holder's position (floor crumbs + string-pulling) and the holder is
+    leashed with `PlayerController.SetLeash`. While carrying, `np.tool = 20 + idx` and the viewmodel is the nozzle
+    gun `(ToolId)20/21`. The server only accepts a positive `Cmd.Water` from the holder of the matching hose.
+  * **Net minigame:** `NetUpdate` dips the hoop into the tank (`np.NetInWorld`, `worldNetBag`), the client sends
+    `Cmd.NetCatch` (39) per fish and the server validates distance to the hoop.
 * **Art:** `MB` mesh builder (transform stack, primitives, rounded boxes), `Mats` (material cache, `Toon`,
   `Vertex`), `Tex` (procedural textures), `FishArt`, `PropArt`, `EnvArt`, `CharArt` (4 player characters + NPCs),
-  `ToolArt`, `TankView`, `Fx` (particles).
+  `BodyArt` (`CharLook`, heads with jaw / nose / irises, hair, beards, five-finger `Hand` and `GripHand` around
+  a pole), `ToolArt` (viewmodels), `GearArt` (world tools, water trailer, nozzles), `TankView`, `Fx` (particles).
+  `MB.Clear()` + `MB.Fill(mesh)` rebuild a mesh in place (the hose tube is rebuilt every frame).
 * **UI** (`UI/`): `UIKit` (code-built uGUI, palette, fonts, `Panel`, `Text`, `Button`, `At`, `Size`),
   `HUD`, `Phone` (apps enum: Home, Jobs, AquaMart, FishMart, Dex, Messages, Bank, Shop, Crew), `Menus`
   (title, slots, character select, join, options, pause), `Icons` (3D → RenderTexture icons).
@@ -102,6 +117,8 @@ Tools/lan.sh                           # host + client on one PC; "sums" lines m
 * **New phone app:** extend `Phone.App` and add a page builder plus a home icon.
 
 ## Pitfalls already hit (don't repeat)
+* Filling a tank needs the trailer hose: tests must `GrabHose(idx)` (TestBot) before `Cmd.Water` with a positive delta.
+* Carrying a trailer hose locks tool switching and blocks `Hold`; drop it (`Cmd.HoseDrop`) before picking things up.
 * TMP in this version: use `textWrappingMode = TextWrappingModes.NoWrap/Normal` (`enableWordWrapping` is gone).
 * Never use `??` or `?.` on UnityEngine.Object (destroyed objects aren't null). Use explicit `!= null`.
 * Toon shader: specular only from the main light and only on curved surfaces (flat floors got hard blobs).

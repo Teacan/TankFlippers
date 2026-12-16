@@ -137,6 +137,14 @@ namespace TF
             stunT = 0.45f;
         }
 
+        // hose leash: the player can't walk further than `leashLen` from `leashAt` (set every frame while held)
+        Vector3 leashAt; float leashLen; int leashFrame = -10;
+        public void SetLeash(Vector3 anchor, float maxDist) { leashAt = anchor; leashLen = maxDist; leashFrame = Time.frameCount; }
+
+        /// <summary>Lets tools steal mouse look (e.g. to move a sponge across glass): gets the look delta in
+        /// degrees and returns what is left for the camera.</summary>
+        public static System.Func<Vector2, Vector2> LookFilter;
+
         public void LookAtPoint(Vector3 p)
         {
             var d = p - (transform.position + Vector3.up * eye);
@@ -150,6 +158,7 @@ namespace TF
             UIState.ApplyCursor();
             // look
             var look = In.Look * Options.Sens * 0.06f;
+            if (LookFilter != null) look = LookFilter(look);
             yaw += look.x;
             pitch += Options.InvertY ? look.y : -look.y;
             pitch = Mathf.Clamp(pitch, -86f, 86f);
@@ -174,6 +183,18 @@ namespace TF
             cc.height = Mathf.MoveTowards(cc.height, targetH, dt * 4f);
             cc.center = new Vector3(0, cc.height * 0.5f, 0);
             var flags = cc.Move(vel * dt);
+            if (Time.frameCount - leashFrame <= 2)
+            {
+                var off = transform.position - leashAt; off.y = 0;
+                float d = off.magnitude;
+                if (d > leashLen && d > 0.001f)
+                {
+                    var n = off / d;
+                    cc.Move(-n * (d - leashLen));
+                    float outV = Vector3.Dot(new Vector3(vel.x, 0, vel.z), n);
+                    if (outV > 0) { vel.x -= n.x * outV; vel.z -= n.z * outV; }
+                }
+            }
             if ((flags & CollisionFlags.Above) != 0 && vel.y > 0) vel.y = 0;
             Speed = new Vector3(cc.velocity.x, 0, cc.velocity.z).magnitude;
             if (transform.position.y < -25f) Respawn();

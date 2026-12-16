@@ -9,7 +9,8 @@ namespace TF
         public const byte Hold = 1, Place = 2, Throw = 3, Open = 4, NetSwing = 5, NetRelease = 6, NetPocket = 7, NetFromPocket = 8,
             NetScoop = 9, Water = 10, Murk = 11, Unmount = 12, Install = 13, Repaired = 14, Interact = 15, Buy = 16, AcceptJob = 17,
             PayDebt = 18, Spray = 37, Shove = 38, Chat = 19, BagRelease = 20, Feed = 21, Strokes = 22, DropAll = 23, NetDrop = 24, ReadMsg = 25, Sleep = 26,
-            RenameShop = 27, SellTank = 28, Travel = 29, NetSlap = 30, Abandon = 31, PlaceTank = 32, BuyFish = 33, HighFive = 34, Emote = 35, DirtReq = 36;
+            RenameShop = 27, SellTank = 28, Travel = 29, NetSlap = 30, Abandon = 31, PlaceTank = 32, BuyFish = 33, HighFive = 34, Emote = 35, DirtReq = 36,
+            NetCatch = 39, HoseGrab = 40, HoseDrop = 41;
     }
 
     public partial class World
@@ -212,6 +213,8 @@ namespace TF
                 foreach (var kv in DirtSurface.Registry) w.I(kv.Key).U(kv.Value.Checksum());
                 NetGame.I.SendChecksums(w.ToArray());
             }
+            for (int i = 0; i < hoseHolder.Length; i++)
+                if (hoseHolder[i] != NoOne && NetPlayer.Get(hoseHolder[i]) == null) { E(Op.Hose).B((byte)i).U(NoOne); Commit(); }
             ServerNpcs(dt);
             FlushMeta();
         }
@@ -232,6 +235,7 @@ namespace TF
             var w = new W();
             w.B(Op.SnapBegin);
             w.B(Op.LoadLoc).I(epoch).I(locId).I(locSeed);
+            for (int i = 0; i < hoseHolder.Length; i++) w.B(Op.Hose).B((byte)i).U(hoseHolder[i]);
             foreach (var t in tanks.Values)
             {
                 w.B(Op.TankSpawn).I(t.id); WriteSpec(w, t.v.spec); w.V(t.v.transform.localPosition).F(t.v.transform.localEulerAngles.y).F(t.level).F(t.murk).B((byte)t.type).I(t.dirtSeed).B(0).Bo(t.shop);
@@ -297,6 +301,7 @@ namespace TF
                         int id = r.I();
                         if (!props.TryGetValue(id, out var p) || p.holder != NoOne) break;
                         if (HeldBy(from) != null) break;
+                        if (HoseOf(from) >= 0) { S_Toast("Your hands are full of hose. [G] puts it back.", ToastKind.Info, from); break; }
                         if (p.def.cat == ItemCat.Equipment && p.slot >= 0) break; // must unmount first
                         if (p.def.model == PM.Bucket && CountFish(FC.Bucket, p.id) > 0 && false) break;
                         E(Op.PropHold).I(id).U(from); Commit();
@@ -419,6 +424,9 @@ namespace TF
                         delta = Mathf.Clamp(delta, -0.2f, 0.2f);
                         if (delta > 0)
                         {
+                            // filling only comes out of the water trailer's hoses: you must be holding the right one
+                            if (type != Water.Fresh && type != Water.Salt) break;
+                            if (hoseHolder[type == Water.Salt ? 1 : 0] != from) { S_Toast("Grab the " + (type == Water.Salt ? "SALT" : "FRESH") + " hose from the water trailer first!", ToastKind.Warn, from); break; }
                             if (t.level < 0.06f && type != t.type)
                             {
                                 if (type == Water.Salt)
@@ -634,6 +642,34 @@ namespace TF
                         Money(value, "Sold a tank");
                         break;
                     }
+                case Cmd.NetCatch:
+                    {
+                        int uid = r.I(), tankId = r.I(); var at = r.V();
+                        NetCatch(from, np, uid, tankId, at);
+                        break;
+                    }
+                case Cmd.HoseGrab:
+                    {
+                        int idx = r.B();
+                        if (idx < 0 || idx >= hoseHolder.Length || np == null || info == null || info.hoseReels == null) break;
+                        if (hoseHolder[idx] != NoOne && hoseHolder[idx] != from) { S_Toast(NetPlayer.Get(hoseHolder[idx]) != null ? NetPlayer.Get(hoseHolder[idx]).PlayerName + " has that hose." : "Someone has that hose.", ToastKind.Info, from); break; }
+                        if (HeldBy(from) != null) { S_Toast("Put down what you're holding first.", ToastKind.Info, from); break; }
+                        var reel = root.TransformPoint(info.hoseReels[idx]);
+                        var flat = np.transform.position - reel; flat.y = 0;
+                        if (flat.magnitude > 4.5f) break;
+                        for (int i = 0; i < hoseHolder.Length; i++) if (hoseHolder[i] == from && i != idx) E(Op.Hose).B((byte)i).U(NoOne);
+                        E(Op.Hose).B((byte)idx).U(from); Commit();
+                        S_Sound(SfxId.Pick, reel);
+                        break;
+                    }
+                case Cmd.HoseDrop:
+                    {
+                        int idx = r.B();
+                        if (idx < 0 || idx >= hoseHolder.Length || hoseHolder[idx] != from) break;
+                        E(Op.Hose).B((byte)idx).U(NoOne); Commit();
+                        if (info != null && info.hoseReels != null) S_Sound(SfxId.Reel, root.TransformPoint(info.hoseReels[idx]));
+                        break;
+                    }
                 default:
                     Debug.LogWarning("[TF] unknown cmd " + cmd);
                     r = null;
@@ -686,6 +722,42 @@ namespace TF
             if (best.a.sp.cat == FishCat.Horror) S_Toast("You caught... " + best.a.sp.name + ". It's staring at you.", ToastKind.Info, from);
         }
 
+        /// <summary>Net minigame: the client saw its net hoop sweep over a fish. The server checks the claim against
+        /// its own simulation (with slack for latency) and rolls a dodge that gets smaller as the fish tires.</summary>
+        void NetCatch(ulong from, NetPlayer np, int uid, int tankId, Vector3 at)
+        {
+            if (np == null || !tanks.TryGetValue(tankId, out var t) || !fish.TryGetValue(uid, out var f)) return;
+            if (f.c != FC.Tank || f.cid != tankId) return;
+            if (Vector3.Distance(np.EyePos, at) > 4.5f) return;
+            if (CountFish(FC.Net, (int)from) >= NetCapacity()) { S_Toast("Net is full! E: put in bucket/tank  F: pocket", ToastKind.Info, from); return; }
+            if (f.a.sp.length > 1.0f) { if (!lastGag.TryGetValue(from + 1000, out var lt) || Time.time - lt > 3f) { lastGag[from + 1000] = Time.time; S_Toast(f.a.sp.name + " is way too big for this net. It looks offended.", ToastKind.Info, from); } return; }
+            var wp = t.v.LocalToWorld(f.a.pos);
+            float hoop = Meta.I.ToolTier(ToolId.Net) >= 2 ? 0.17f : 0.13f;
+            float size = Mathf.Clamp(f.a.sp.length, 0.04f, 0.6f);
+            if (Vector3.Distance(wp, at) > hoop + size * 0.5f + 0.28f) return; // latency slack
+            if (f.a.state != FishState.Dead)
+            {
+                float dodge = f.a.sp.behave == Behave.Skittish ? 0.5f : f.a.sp.behave == Behave.Teleport ? 0.4f : 0.06f + (int)f.a.sp.rarity * 0.07f;
+                dodge *= 1f - Mathf.Clamp01(f.a.stress) * 0.85f; // tired fish give up
+                if (srng.NextDouble() < dodge)
+                {
+                    f.a.retarget = 0; f.a.stress = Mathf.Min(1f, f.a.stress + 0.25f);
+                    f.a.vel += (wp - at).normalized * 0.6f;
+                    if (f.a.sp.behave == Behave.Teleport) { f.a.pos = FishSim.RandomIn(t.v.SwimBoundsLocal, srng); f.a.flags |= 1; }
+                    S_Toast(f.a.sp.name + (f.a.sp.behave == Behave.Teleport ? " phased right through the net!" : " wriggled out!"), ToastKind.Info, from);
+                    S_Fx(6, wp, Vector3.up);
+                    return;
+                }
+            }
+            f.a.dryTime = 0; f.a.stress = 0;
+            S_MoveFish(f, FC.Net, (int)from, Vector3.zero);
+            S_Fx(0, wp, Vector3.up);
+            S_Sound(SfxId.Catch, wp);
+            Dex(f.a.sp.id, 2);
+            if (f.a.sp.cat == FishCat.Horror) S_Toast("You caught... " + f.a.sp.name + ". It's staring at you.", ToastKind.Info, from);
+            else if (f.a.sp.rarity >= Rarity.Rare) S_Toast("Nice catch! " + f.a.sp.name + "!", ToastKind.Good, from);
+        }
+
         void NetRelease(ulong from, byte kind, int target, Vector3 at)
         {
             var net = FishIn(FC.Net, (int)from);
@@ -700,7 +772,7 @@ namespace TF
             else if (kind == 1) // tank
             {
                 if (!tanks.TryGetValue(target, out var t)) return;
-                if (t.level < 0.35f) { S_Toast("Not enough water in this tank! Fill it first (Hose, RMB).", ToastKind.Warn, from); return; }
+                if (t.level < 0.35f) { S_Toast("Not enough water in this tank! Fill it from the water trailer first.", ToastKind.Warn, from); return; }
                 foreach (var f in net)
                 {
                     f.a.dryTime = 0;
@@ -786,7 +858,7 @@ namespace TF
                 float snapYaw = Mathf.Round(yaw / 90f) * 90f + 180;
                 var nt = S_SpawnTank(spec, ToLocalRoot(pos), snapYaw, 0f, 0f, spec.water, 0, 0, true);
                 S_Fx(5, pos + Vector3.up * 0.5f, Vector3.up);
-                S_Toast("New tank set up! Fill it with the hose (RMB) and add fish.", ToastKind.Good, from);
+                S_Toast("New tank set up! Fill it with the FRESH or SALT hose from the water trailer, then add fish.", ToastKind.Good, from);
             }
         }
 

@@ -202,17 +202,17 @@ namespace TF
             return null;
         }
 
-        public static readonly string[] ToolNames = { "Hands", "Fish Net", "Magnet Scraper", "Sponge", "Gravel Vac", "Algae Brush", "Water Hose", "Pressure Washer" };
+        public static readonly string[] ToolNames = { "Hands", "Fish Net", "Magnet Scraper", "Sponge", "Gravel Vac", "Algae Brush", "Siphon Hose", "Pressure Washer" };
         public static readonly string[] ToolHints =
         {
             "Pick up, place and carry things. RMB: shove",
-            "LMB: swing to catch fish. E: release into bucket/tank. F: pocket fish. RMB: slap",
-            "LMB: scrape algae from the INSIDE of the glass (works from outside, it's magnetic)",
-            "LMB: wipe smudges off the OUTSIDE of the glass and grime off equipment",
-            "LMB: suck debris out of the gravel (drains a little water)",
-            "LMB: scrub algae off decor, plants and rocks (stirs up the water)",
-            "LMB: drain water   RMB: fill water   R: switch fresh/salt",
-            "LMB: BLAST dirt off anything. Do not point at friends. (Point at friends.)"
+            "Hold LMB at a tank to dip the net in, then chase fish with the mouse (scroll: depth). E: release. F: pocket",
+            "Hold LMB on the glass, move the mouse to scrape the INSIDE. Too fast and the inner magnet slips off!",
+            "Hold LMB on the glass and scrub with the mouse (OUTSIDE glass, equipment). R: wring it out",
+            "Hold LMB in the gravel and move it around. When it clogs, let go so the gravel drops",
+            "Hold LMB on decor, plants or the inside of the glass and scrub with the mouse",
+            "Click LMB 3x at a tank to pump the siphon, then hold to drain. Fill tanks at the water trailer!",
+            "LMB: BLAST dirt off anything (stronger up close). Do not point at friends. (Point at friends.)"
         };
     }
 }

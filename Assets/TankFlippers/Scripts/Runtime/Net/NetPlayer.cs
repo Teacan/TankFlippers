@@ -30,7 +30,11 @@ namespace TF
         public int tool;
         public int emote;
         public bool grounded = true, crouch, usingTool, altUse;
+        public bool toolEngaged;          // the tool is out in the world (on glass, in a tank) at AimPoint
         public Vector3 AimPoint;
+        public Transform worldNetBag;     // the net's bag while it is dipped into a tank
+        WorldTool remoteWt;
+        Vector3 lastAim, aimVel;
         public float eyeHeight = 1.62f;
 
         public CharRig rig;
@@ -73,6 +77,7 @@ namespace TF
         {
             All.Remove(this);
             if (Local == this) Local = null;
+            if (remoteWt != null) Destroy(remoteWt.gameObject);
         }
 
         void BuildBody()
@@ -85,7 +90,7 @@ namespace TF
             if (IsOwner)
             {
                 // first person: body only casts shadows
-                foreach (var r in rig.GetComponentsInChildren<Renderer>()) r.shadowCastingMode = ShadowCastingMode.ShadowsOnly;
+                foreach (var r in rig.GetComponentsInChildren<Renderer>(true)) r.shadowCastingMode = ShadowCastingMode.ShadowsOnly;
             }
             else
             {
@@ -114,7 +119,7 @@ namespace TF
                 if (sendT >= 0.05f)
                 {
                     sendT = 0;
-                    byte flags = (byte)((grounded ? 1 : 0) | (crouch ? 2 : 0) | (usingTool ? 4 : 0) | (altUse ? 8 : 0));
+                    byte flags = (byte)((grounded ? 1 : 0) | (crouch ? 2 : 0) | (usingTool ? 4 : 0) | (altUse ? 8 : 0) | (toolEngaged ? 16 : 0));
                     StateRpc(transform.position, yaw, pitch, holdYaw, (byte)tool, (byte)emote, flags, AimPoint, speed);
                 }
             }
@@ -132,7 +137,7 @@ namespace TF
             {
                 rig.speed = speed;
                 rig.grounded = grounded;
-                rig.scrub = usingTool && tool >= 2 && tool <= 5 ? 1 : 0;
+                rig.scrub = 0;
                 if (rig.emote != emote) { rig.emote = emote; rig.emoteT = 0; }
                 rig.hasLook = !IsOwner;
                 rig.lookAt = EyePos + Aim * 3f;
@@ -145,16 +150,94 @@ namespace TF
                     handTool = ToolArt.BuildHandModel((ToolId)tool, rig.handR);
                     if (handTool) Mats.SetLayerRecursive(handTool, Layers.Player);
                 }
-                if (!IsOwner && rig.armR)
+                bool worldTool = !IsOwner && UpdateRemoteWorldTool(Time.deltaTime);
+                if (handTool && handTool.activeSelf == worldTool) handTool.SetActive(!worldTool);
+                rig.gripping = handTool != null && handTool.activeSelf || worldTool;
+                if (!IsOwner && tool != 0 && emote == 0)
                 {
-                    // point the tool arm where the player aims
-                    if (tool != 0 && emote == 0)
-                    {
-                        float p = Mathf.Clamp(pitch, -60, 60);
-                        rig.armR.localRotation = Quaternion.Slerp(rig.armR.localRotation, Quaternion.Euler(-80 + p, 0, 0), 1 - Mathf.Exp(-12 * dt));
-                    }
+                    // reach the tool arm towards whatever the tool is doing
+                    var target = worldTool && remoteWt != null ? remoteWt.grip.position : AimPoint;
+                    var dir = target - rig.armR.position;
+                    if (dir.sqrMagnitude < 0.01f) dir = Aim;
+                    var dl = rig.armR.parent.InverseTransformDirection(dir.normalized);
+                    var q = Quaternion.FromToRotation(Vector3.down, dl);
+                    if (!usingTool && !worldTool) q = Quaternion.Euler(-80 + Mathf.Clamp(pitch, -60, 60), 0, 0);
+                    rig.armTarget = q; rig.armOverride = true;
                 }
+                else rig.armOverride = false;
             }
+        }
+
+        static bool WorldToolKind(int t) => t == (int)ToolId.Sponge || t == (int)ToolId.Scraper || t == (int)ToolId.Brush || t == (int)ToolId.GravelVac || t == (int)ToolId.Net || t == (int)ToolId.Hose;
+
+        /// <summary>Shows another player's tool where they are using it (on the glass, in the tank).</summary>
+        bool UpdateRemoteWorldTool(float dt)
+        {
+            aimVel = Vector3.Lerp(aimVel, (AimPoint - lastAim) / Mathf.Max(dt, 0.001f), 1 - Mathf.Exp(-8f * dt));
+            lastAim = AimPoint;
+            bool show = toolEngaged && WorldToolKind(tool) && World.I != null && World.I.root != null;
+            if (!show)
+            {
+                if (remoteWt != null) remoteWt.Show(false);
+                worldNetBag = null;
+                return false;
+            }
+            if (remoteWt == null || remoteWt.tool != (ToolId)tool)
+            {
+                if (remoteWt != null) Destroy(remoteWt.gameObject);
+                remoteWt = WorldTool.Create((ToolId)tool, 1, null, World.I.root);
+            }
+            remoteWt.Show(true);
+            TankView tv = null;
+            foreach (var t in World.I.tanks.Values) if (t.v != null && t.v.InsideTank(AimPoint, -0.05f)) { tv = t.v; break; }
+            var eye = EyePos;
+            var p = AimPoint;
+            var n = -Aim;
+            if (Physics.Raycast(eye, (p - eye).normalized, out var hit, Vector3.Distance(eye, p) + 0.2f, Layers.M(Layers.Glass, Layers.Prop, Layers.Default), QueryTriggerInteraction.Ignore)
+                && (hit.point - p).sqrMagnitude < 0.09f)
+            {
+                n = hit.normal;
+                if ((ToolId)tool == ToolId.Brush && hit.collider.gameObject.layer == Layers.Glass) n = -n; // scrubbing the inside of that pane
+            }
+            switch ((ToolId)tool)
+            {
+                case ToolId.Sponge:
+                    remoteWt.PoseSurface(p, n, 0.4f + Mathf.Sin(Time.time * 20f) * 0.1f);
+                    break;
+                case ToolId.Scraper:
+                    remoteWt.PoseSurface(p, n, 0);
+                    remoteWt.PoseInner(p - n * 0.013f, n, true);
+                    break;
+                case ToolId.Net:
+                    {
+                        var pd = WorldTool.PoleDir(tv, p, eye, out float len);
+                        remoteWt.PosePole(p, Vector3.up, pd, aimVel.sqrMagnitude > 0.01f ? aimVel : Aim, len);
+                        break;
+                    }
+                case ToolId.Hose:
+                    {
+                        float up = tv != null ? tv.LocalToWorld(new Vector3(0, tv.glassBottom + tv.Inner.y + 0.02f, 0)).y - p.y : 0.5f;
+                        var toUser = transform.position - p; toUser.y = 0;
+                        remoteWt.PosePole(p, Vector3.up, Vector3.up, -toUser, Mathf.Max(0.1f, up));
+                        var floor = transform.position + (p - transform.position) * 0.4f; floor.y = transform.position.y + 0.02f;
+                        remoteWt.PoseTail(floor, toUser.sqrMagnitude > 1e-4f ? toUser.normalized : Vector3.back);
+                        break;
+                    }
+                default:
+                    {
+                        var pd = WorldTool.PoleDir(tv, p, eye, out float len);
+                        remoteWt.PosePole(p, n, pd, Vector3.zero, len);
+                        if ((ToolId)tool == ToolId.GravelVac)
+                        {
+                            var toUser = eye - p; toUser.y = 0;
+                            var floor = transform.position + (p - transform.position) * 0.35f; floor.y = transform.position.y + 0.02f;
+                            remoteWt.PoseTail(floor, toUser.sqrMagnitude > 1e-4f ? toUser.normalized : Vector3.back);
+                        }
+                        break;
+                    }
+            }
+            worldNetBag = (ToolId)tool == ToolId.Net ? remoteWt.bag : null;
+            return true;
         }
 
         [Rpc(SendTo.NotMe, Delivery = RpcDelivery.Unreliable)]
@@ -164,7 +247,7 @@ namespace TF
             buf.Add(new Snap { t = Time.time, pos = pos, yaw = y, pitch = p });
             if (buf.Count > 20) buf.RemoveAt(0);
             holdYaw = hy; tool = tl; emote = em; AimPoint = aim; speed = spd;
-            grounded = (flags & 1) != 0; crouch = (flags & 2) != 0; usingTool = (flags & 4) != 0; altUse = (flags & 8) != 0;
+            grounded = (flags & 1) != 0; crouch = (flags & 2) != 0; usingTool = (flags & 4) != 0; altUse = (flags & 8) != 0; toolEngaged = (flags & 16) != 0;
         }
 
         void Interpolate()
@@ -188,11 +271,12 @@ namespace TF
 
         void UpdateRemoteFx(float dt)
         {
-            bool spray = usingTool && (tool == (int)ToolId.Hose || tool == (int)ToolId.Washer);
+            bool spray = usingTool && (tool == 20 || tool == 21 || tool == (int)ToolId.Washer);
             if (spray)
             {
-                var from = handTool != null ? handTool.transform.position + Aim * 0.3f : EyePos + Aim * 0.5f;
-                Fx.Spray(from, Aim * (tool == (int)ToolId.Washer ? 9f : 5f), tool == (int)ToolId.Washer ? 4 : 2);
+                var noz = handTool != null ? handTool.transform.Find("Nozzle") : null;
+                var from = noz != null ? noz.position : handTool != null ? handTool.transform.position + Aim * 0.3f : EyePos + Aim * 0.5f;
+                Fx.Spray(from, Aim * (tool == (int)ToolId.Washer ? 9f : 6f), tool == (int)ToolId.Washer ? 4 : 3);
             }
         }
 
@@ -214,8 +298,24 @@ namespace TF
             return (pos, rot);
         }
 
+        /// <summary>Where a carried trailer hose plugs into the nozzle in this player's hand.</summary>
+        public Vector3 HoseHandPoint()
+        {
+            if (IsOwner && ViewModel.I != null && ViewModel.I.hoseIn != null && ViewModel.I.hoseIn.gameObject.activeInHierarchy) return ViewModel.I.hoseIn.position;
+            if (handTool != null)
+            {
+                var t = handTool.transform.Find("HoseIn");
+                if (t != null) return t.position;
+            }
+            if (IsOwner && PlayerController.Cam != null) return PlayerController.Cam.transform.TransformPoint(new Vector3(0.2f, -0.4f, 0.3f));
+            return transform.position + Vector3.up * 1.0f + transform.forward * 0.3f + transform.right * 0.25f;
+        }
+
+        public bool NetInWorld => worldNetBag != null && worldNetBag.gameObject.activeInHierarchy;
+
         public (Vector3 pos, Quaternion rot) NetBagPoint()
         {
+            if (NetInWorld) return (worldNetBag.position, worldNetBag.rotation);
             if (IsOwner && ViewModel.I != null && ViewModel.I.netBag != null)
                 return (ViewModel.I.netBag.position, ViewModel.I.netBag.rotation);
             if (handTool != null)

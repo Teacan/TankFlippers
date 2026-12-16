@@ -7,7 +7,8 @@ namespace TF
     public enum SfxId
     {
         Click, Hover, Bonk, Bubble, Coin, Ding, Equip, HighFive, Jump, Pick, Place, Pocket, Pop, Sad, Screw, Unscrew,
-        Whoosh, Splash, Sparkle, Slap, Thud, Step, Talk, Error, LevelUp, Notify, Open, Close, Catch, Cash, Count
+        Whoosh, Splash, Sparkle, Slap, Thud, Step, Talk, Error, LevelUp, Notify, Open, Close, Catch, Cash,
+        Squish, Clack, Tug, Reel, Gravel, Pump, Count
     }
 
     /// <summary>All sound effects are synthesized at startup (no audio assets needed).</summary>
@@ -32,7 +33,7 @@ namespace TF
             ui.playOnAwake = false; ui.spatialBlend = 0;
             clips = new AudioClip[(int)SfxId.Count];
             for (int i = 0; i < clips.Length; i++) clips[i] = Make((SfxId)i);
-            loopClips = new[] { MakeScrub(), MakeHose(), MakeWasher(), MakeVac() };
+            loopClips = new[] { MakeScrub(), MakeHose(), MakeWasher(), MakeVac(), MakeSwish() };
             loops = new AudioSource[loopClips.Length];
             for (int i = 0; i < loops.Length; i++)
             {
@@ -75,7 +76,7 @@ namespace TF
             best.Play();
         }
 
-        /// <summary>Continuous tool sounds (0 scrub, 1 hose, 2 washer, 3 vacuum).</summary>
+        /// <summary>Continuous tool sounds (0 scrub, 1 hose, 2 washer, 3 vacuum, 4 net swishing through water).</summary>
         public static void Loop(int idx, bool on, float vol, float pitch)
         {
             if (loops == null) Init();
@@ -263,6 +264,49 @@ namespace TF
                         for (int k = 0; k < 6; k++) { float st = t - 0.05f - k * 0.07f; if (st > 0) drops += Mathf.Sin(2 * Mathf.PI * (700 + k * 210 + st * 3000) * st) * Mathf.Exp(-st * 45) * 0.25f; }
                         return body + drops;
                     }));
+                case SfxId.Squish: // wet sponge being wrung out
+                    return Clip("squish", Render(0.5f, (t, i) =>
+                    {
+                        float n = Rnd(); lp += (n - lp) * 0.25f; lp2 += (lp - lp2) * 0.3f;
+                        float gl = Mathf.Sin(2 * Mathf.PI * (180 + 260 * t) * t) * Mathf.Max(0, Mathf.Sin(t * 70)) * 0.25f;
+                        return (lp2 * 1.8f + gl) * Env(t, 0.04f, 0.16f);
+                    }));
+                case SfxId.Clack: // magnet snapping onto glass
+                    return Clip("clack", Render(0.16f, (t, i) =>
+                    {
+                        float n = Rnd(); lp += (n - lp) * 0.6f;
+                        ph += 2 * Mathf.PI * 2300 / SR;
+                        return (n - lp) * Env(t, 0.0005f, 0.008f) * 0.9f + Mathf.Sin(ph) * Env(t, 0.001f, 0.025f) * 0.3f + Mathf.Sin(ph * 0.41f) * Env(t, 0.001f, 0.04f) * 0.25f;
+                    }));
+                case SfxId.Tug: // hose pulled tight: rubbery thump + creak
+                    return Clip("tug", Render(0.35f, (t, i) =>
+                    {
+                        ph += 2 * Mathf.PI * (70 + 40 * Mathf.Exp(-t * 20)) / SR;
+                        float creak = Saw(t * 2 * Mathf.PI * (210 + Mathf.Sin(t * 50) * 30)) * Env(Mathf.Max(0, t - 0.03f), 0.01f, 0.08f) * 0.12f;
+                        return Mathf.Sin(ph) * Env(t, 0.003f, 0.08f) * 0.9f + creak;
+                    }));
+                case SfxId.Reel: // hose winding back onto the reel: ratchet clicks
+                    return Clip("reel", Render(0.9f, (t, i) =>
+                    {
+                        float rate = 26 - t * 12;
+                        float tick = Mathf.Repeat(t * rate, 1);
+                        float n = Rnd(); lp += (n - lp) * 0.5f;
+                        return ((n - lp) * Mathf.Exp(-tick * 40) * 0.6f + Mathf.Sin(2 * Mathf.PI * 1700 * t) * Mathf.Exp(-tick * 50) * 0.15f) * Env(t, 0.01f, 0.5f);
+                    }));
+                case SfxId.Gravel: // gravel rattling down a tube
+                    return Clip("gravel", Render(0.6f, (t, i) =>
+                    {
+                        float n = Rnd(); float hit = rng.NextDouble() < 0.004 ? 1f : 0f;
+                        lp = lp * 0.97f + hit * (0.5f + (float)rng.NextDouble() * 0.5f);
+                        return n * lp * 0.8f * Env(t, 0.01f, 0.3f);
+                    }));
+                case SfxId.Pump: // squeezing a rubber priming bulb
+                    return Clip("pump", Render(0.25f, (t, i) =>
+                    {
+                        float n = Rnd(); lp += (n - lp) * 0.15f;
+                        ph += 2 * Mathf.PI * (300 - t * 500) / SR;
+                        return lp * Env(t, 0.02f, 0.06f) * 1.6f + Mathf.Sin(ph) * Env(t, 0.01f, 0.05f) * 0.25f;
+                    }));
                 case SfxId.Catch:
                     return Clip("catch", Render(0.4f, (t, i) =>
                     {
@@ -345,6 +389,16 @@ namespace TF
                 ph += 2 * Mathf.PI * 62 / SR;
                 float motor = (Saw(ph) * 0.25f + Mathf.Sin(ph * 2) * 0.2f);
                 return (n - lp * 0.3f) * 0.45f + motor * 0.5f;
+            });
+        }
+        static AudioClip MakeSwish()
+        {
+            float lp = 0, lp2 = 0;
+            return LoopClip("swish", 1.8f, (t, i) =>
+            {
+                float n = Rnd(); lp += (n - lp) * 0.08f; lp2 += (lp - lp2) * 0.08f;
+                float bub = Mathf.Sin(2 * Mathf.PI * (500 + 300 * Mathf.PerlinNoise(t * 20, 7)) * t) * Mathf.Max(0, Mathf.PerlinNoise(t * 16, 9) - 0.55f) * 0.5f;
+                return lp2 * 3f * (0.6f + 0.4f * Mathf.Sin(t * 2 * Mathf.PI * 1.1f)) + bub;
             });
         }
         static AudioClip MakeVac()

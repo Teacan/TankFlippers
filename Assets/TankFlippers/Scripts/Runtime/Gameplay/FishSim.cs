@@ -85,7 +85,7 @@ namespace TF
                 {
                     Vector3 d = f.pos - threat.Value;
                     float m = d.magnitude;
-                    float radius = sp.behave == Behave.Skittish ? 0.4f : 0.22f;
+                    float radius = (sp.behave == Behave.Skittish ? 0.4f : 0.24f) + Mathf.Min(0.12f, sp.length * 0.4f);
                     if (sp.behave == Behave.Aggressive || sp.behave == Behave.Biter)
                     {
                         // curious / aggressive fish approach the net
@@ -95,8 +95,10 @@ namespace TF
                     {
                         fear = 1f - m / radius;
                         desired = Vector3.Lerp(desired, d / m, fear).normalized;
-                        speed = Mathf.Lerp(speed, maxSpeed * (sp.behave == Behave.Skittish ? 2.2f : 1.6f), fear);
-                        f.stress = Mathf.Min(1f, f.stress + dt * fear * 0.5f);
+                        // fleeing wears a fish out: chase it long enough and it slows down (net minigame)
+                        float tired = Mathf.Lerp(1f, 0.45f, f.stress);
+                        speed = Mathf.Lerp(speed, maxSpeed * (sp.behave == Behave.Skittish ? 2.2f : 1.6f) * tired, fear);
+                        f.stress = Mathf.Min(1f, f.stress + dt * fear * 0.6f);
                         if (sp.behave == Behave.Puffer) f.puff = Mathf.Min(1, f.puff + dt * 3f);
                     }
                 }

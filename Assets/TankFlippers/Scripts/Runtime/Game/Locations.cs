@@ -18,6 +18,9 @@ namespace TF
         public Bounds placeArea;
         public int music;
         public Vector3 shopperDoor, shopperInside;
+        /// <summary>Water trailer hose reels (root-local): [0] fresh, [1] salt. hoseLen = how far a hose unrolls.</summary>
+        public Vector3[] hoseReels;
+        public float hoseLen = 30f;
     }
 
     public class LocDef
@@ -26,7 +29,7 @@ namespace TF
         public bool salt => water == Water.Salt;
     }
 
-    public enum IK : byte { Van, SellBin, Bench, Trash, Customer, Computer, Door, SupplyShelf, Bed }
+    public enum IK : byte { Van, SellBin, Bench, Trash, Customer, Computer, Door, SupplyShelf, Bed, Hose }
 
     public class Interact : MonoBehaviour
     {
@@ -45,6 +48,7 @@ namespace TF
                     case IK.Computer: return "Shop computer: order supplies";
                     case IK.SupplyShelf: return "Supply shelf";
                     case IK.Bed: return "Sleep until tomorrow";
+                    case IK.Hose: return id == 1 ? "Grab the SALT water hose" : "Grab the FRESH water hose";
                     default: return "Use";
                 }
             }
@@ -95,6 +99,15 @@ namespace TF
                 case 10: Lighthouse(root, info, rng); break;
                 default: Splashtopia(root, info, rng); break;
             }
+            info.hoseReels = new[] { TrailerReel(info.van, info.vanYaw, 0), TrailerReel(info.van, info.vanYaw, 1) };
+            float far = 0;
+            foreach (var ts in info.tankSlots) far = Mathf.Max(far, Vector3.Distance(ts.pos, info.hoseReels[0]));
+            if (loc == 0)
+            {
+                var pa = info.placeArea;
+                foreach (var cx in new[] { pa.min.x, pa.max.x }) foreach (var cz in new[] { pa.min.z, pa.max.z }) far = Mathf.Max(far, Vector3.Distance(new Vector3(cx, 0, cz), info.hoseReels[0]));
+            }
+            info.hoseLen = Mathf.Clamp(far * 1.6f + 10f, 26f, 75f);
             return info;
         }
 
@@ -187,7 +200,42 @@ namespace TF
             var it = go.AddComponent<Interact>(); it.kind = IK.Van;
             Label(go.transform, "BARNABY'S BUBBLES", new Vector3(1.04f, 1.1f, 0.2f), 90, 0.32f, H("1a6a90"));
             Label(go.transform, "BARNABY'S BUBBLES", new Vector3(-1.04f, 1.1f, -0.2f), -90, 0.32f, H("1a6a90"));
+            WaterTrailer(root, pos, yaw);
             return go;
+        }
+
+        // ------------------------------------------------------------------ water trailer (hitched behind the van)
+        /// <summary>Root-local point where a hose leaves its reel.</summary>
+        public static Vector3 TrailerReel(Vector3 vanPos, float vanYaw, int idx) => vanPos + Quaternion.Euler(0, vanYaw, 0) * GearArt.ReelOut(idx);
+
+        static void WaterTrailer(Transform root, Vector3 vanPos, float vanYaw)
+        {
+            var mb = new MB();
+            GearArt.Trailer(mb);
+            var tr = EnvArt.Obj("WaterTrailer", mb, root, vanPos, vanYaw, false);
+            var bc = tr.AddComponent<BoxCollider>(); bc.center = new Vector3(0, 1.2f, GearArt.TrailerZ); bc.size = new Vector3(1.9f, 1.8f, 3.0f);
+            var hitch = tr.AddComponent<BoxCollider>(); hitch.center = new Vector3(0, 0.5f, -2.75f); hitch.size = new Vector3(0.3f, 0.3f, 1.0f);
+            for (int i = 0; i < 2; i++)
+            {
+                float z = GearArt.TankZ(i);
+                string word = i == 0 ? "FRESH" : "SALT";
+                Color lc = i == 0 ? H("e8fff4") : H("eaf4ff");
+                Label(tr.transform, word, new Vector3(0.68f, 1.62f, z + 0.22f), 90, 0.34f, lc);
+                Label(tr.transform, word, new Vector3(-0.68f, 1.62f, z - 0.22f), -90, 0.34f, lc);
+                Label(tr.transform, i == 0 ? "~ fresh water ~" : "~ salt water ~", new Vector3(GearArt.ReelX + 0.18f, GearArt.ReelY + 0.5f, z), 90, 0.13f, GearArt.HoseColors[i] * 1.2f);
+                // grab zone (separate from the trailer collider so the aim ray finds it)
+                var grab = new GameObject("HoseReel" + i);
+                grab.transform.SetParent(tr.transform, false);
+                grab.transform.localPosition = new Vector3(GearArt.ReelX + 0.08f, GearArt.ReelY - 0.05f, z);
+                grab.layer = Layers.Interact;
+                var gc = grab.AddComponent<BoxCollider>(); gc.size = new Vector3(0.5f, 0.95f, 0.95f);
+                var gi = grab.AddComponent<Interact>(); gi.kind = IK.Hose; gi.id = i;
+                // the nozzle hanging on its hook while the hose is rolled up
+                var nm = new MB();
+                GearArt.HangingNozzle(nm, i);
+                var nz = Mats.MakeObj("HoseNozzle" + i, nm.ToMesh("hosenozzle" + i), Mats.Vertex, tr.transform);
+                nz.transform.localPosition = new Vector3(GearArt.ReelX, GearArt.ReelY, z);
+            }
         }
 
         public static TextMeshPro Label(Transform parent, string text, Vector3 localPos, float yaw, float size, Color col, bool glow = false)

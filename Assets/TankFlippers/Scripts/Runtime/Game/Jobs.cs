@@ -122,6 +122,7 @@ namespace TF
             m.AddMsg("AquaCorp (Gillbert Sharkowitz)", "Congratulations on inheriting Barnaby's Bubbles! Unfortunately, so did his debt: $25,000 to AquaCorp. Pay it off, or the shop becomes my 47th AquaCorp MegaStore. Sincerely, Gillbert. P.S. I have a very big tank.");
             m.AddMsg("Great-Uncle Barnaby", "Kiddo! If you're reading this I'm off sailing forever (don't worry about me, I have snacks). The shop is yours. Clean tanks, save fish, make people happy. And NEVER let Sharkowitz get the shop. Your first client is Grandma Edna - she's a sweetheart. Open the phone with TAB, pick the job, then hop in the van. - B.");
             m.AddMsg("Great-Uncle Barnaby", "P.S. The little tank's filter conked out. It's by the delivery door. Carry it to the REPAIR BENCH in the back (E), fix it, then look at the tank and press E to install it. There's a Spare Parts Kit in stock.");
+            m.AddMsg("Great-Uncle Barnaby", "P.P.S. The van has a water trailer hitched on the back: GREEN hose = fresh water, BLUE hose = salt. Grab one off its reel (E) and drag it to the tank. And put some elbow into the scrubbing - a sponge only cleans if YOU move it!");
             m.story = 1;
         }
 
@@ -139,7 +140,7 @@ namespace TF
             var m = Meta.I;
             if (m.jobsDone == 1) m.AddMsg("Grandma Edna", "Thank you dearie! Mr. Bubbles hasn't looked this happy since 1994. I told all my friends at bingo about you!");
             if (m.jobsDone == 3) m.AddMsg("Great-Uncle Barnaby", "Word travels fast! Your shop's display tanks sell fish while you're out on jobs. Keep them clean and decorated - shoppers love that.");
-            if (m.Level >= 3 && (m.story & 2) == 0) { m.story |= 2; m.AddMsg("Dispatch", "You're getting famous! Saltwater clients are calling. Remember: saltwater tanks need Sea Salt Mix when you refill them (Hose: press R to switch to salt)."); }
+            if (m.Level >= 3 && (m.story & 2) == 0) { m.story |= 2; m.AddMsg("Dispatch", "You're getting famous! Saltwater clients are calling. Remember: saltwater tanks need Sea Salt Mix when you refill them. Use the blue SALT hose on the water trailer!"); }
             if (m.Level >= 5 && (m.story & 4) == 0) { m.story |= 4; m.AddMsg("Dr. Kraken", "I have... specimens. They need a cleaner who doesn't ask questions. Or scream. Mostly the screaming."); }
             if (m.Level >= 7 && (m.story & 8) == 0) { m.story |= 8; m.AddMsg("AquaCorp (Gillbert Sharkowitz)", "So, the little shop is doing well. Pay off the debt and I'll give you a shot at MY tank at Splashtopia. Nobody has ever cleaned it. Nobody has ever come BACK."); }
             if (j.loc == 11 && stars < 3)

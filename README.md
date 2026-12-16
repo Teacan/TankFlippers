@@ -30,9 +30,11 @@ Up to **4 players** over LAN or direct IP (Netcode for GameObjects).
 
 | Area | What's there |
 |---|---|
-| **Cleaning** | Per-surface 3D dirt volumes. Glass has two layers: algae **inside** (magnet scraper) and smudges **outside** (sponge). Gravel debris (gravel vac), algae on decor (brush), anything with the pressure washer. Smooth, satisfying strokes with particles and sounds. |
+| **Cleaning** | Per-surface 3D dirt volumes. Glass has two layers: algae **inside** (magnet scraper) and smudges **outside** (sponge). Gravel debris (gravel vac), algae on decor (brush), anything with the pressure washer. Tools are hands-on: hold LMB and the tool sits on the glass with your arm on it, the mouse scrubs it around, and faster rubbing cleans harder. The sponge gets grimy (wring it out), the inner magnet slips off if you rush, the gravel vac clogs. |
+| **Fish catching** | Dip the net into the tank and chase the fish with the mouse. Fast sweeps scoop them up; scared fish dart away and tire out. |
+| **Water trailer** | The van tows a trailer with a FRESH and a SALT water tank. Grab the right hose off its reel, drag it into the house (it follows you around corners and has a limited length) and fill the tank. |
 | **Fish** | 91 procedurally modelled species. Fresh, salt and brackish water. Rarities from Common to Legendary, including goofy (top-hat aristocrat, business carp), absurd (quantum guppy, bread fish) and horror (The Gazer, Void Tetra, Tentacled Horror) fish. |
-| **Job loop** | Catch fish (net → bucket) → drain (hose LMB) → scrape inside → wipe outside → vacuum gravel → fix equipment / redecorate / remove junk → refill with the right water (hose RMB, R toggles salt) → return fish → drive home for the payout. |
+| **Job loop** | Catch fish (net → bucket) → drain (siphon: pump 3×, hold) → scrape inside → wipe outside → vacuum gravel → fix equipment / redecorate / remove junk → refill with the right water (green FRESH or blue SALT hose from the van's trailer) → return fish → drive home for the payout. |
 | **Shop** | Your own aquarium store: display tanks that sell fish while you're away, a repair bench, a sell bin, a trash can, a delivery area and a shop PC. Buy new tanks of different sizes and stock them. |
 | **Repair** | Broken filters, heaters and pumps can be fixed at the repair bench (timing minigame plus a Spare Parts Kit), then installed or sold. |
 | **Stealing** | Pocket a client's fish (F with the net). If the customer is watching you get fined on the spot; otherwise they might notice at payout. |
@@ -53,10 +55,12 @@ in code at runtime**. The repo contains almost no binary assets.
 |---|---|
 | WASD / Space / Shift / C or Ctrl | Move / jump / sprint / crouch toggle |
 | Mouse | Look |
-| 1 – 8, mouse wheel | Tools: Hands, Net, Magnet Scraper, Sponge, Gravel Vac, Algae Brush, Hose, Pressure Washer (locked tools are bought in AquaMart) |
-| LMB | Use tool (catch / scrape / wipe / vacuum / scrub / drain / blast). With hands: pick up |
-| RMB | Secondary: hose **fills** water, hands shove, net slaps |
-| R | Hose: switch fresh ↔ salt water |
+| 1 – 8, mouse wheel | Tools: Hands, Net, Magnet Scraper, Sponge, Gravel Vac, Algae Brush, Siphon Hose, Pressure Washer (locked tools are bought in AquaMart) |
+| Hold LMB + move mouse | Scrub / scrape / vacuum / brush: the tool stays on the surface and the mouse moves it (faster = cleaner). Net: dip it into the tank and sweep it through the fish (mouse wheel = depth) |
+| LMB | Siphon: click 3× to pump, then hold to drain. Trailer hose: hold to fill. Washer: blast. With hands: pick up |
+| RMB | Hands shove, net slaps, take a fish out of your pocket |
+| R | Sponge: wring it out |
+| E at the trailer reel / G | Grab the FRESH (green) or SALT (blue) hose / hang it back up |
 | Q / R (holding an item) | Rotate the held item |
 | E (tap / hold) | Interact: release fish from the net into bucket/tank, place items, use stations, open packages, install equipment. Hold E on installed equipment to remove it |
 | F | Net: pocket the fish (steal 🤫) |
@@ -98,9 +102,9 @@ Assets/
       Core/       GameRoot, Boot, Session, Options, Audio, Layers, Showcase, TestBot
       Net/        NetBoot (transport, LAN discovery), NetGame, NetPlayer, Wire
       Game/       World (+Server, +Net), Meta, Jobs (+Story), Locations
-      Gameplay/   Player, Tools, DirtSurface, FishSim, FishView, PropView, Npc
+      Gameplay/   Player, Tools, WorldTool, Hoses, DirtSurface, FishSim, FishView, PropView, Npc
       Data/       FishDB (91 species), ItemDB (items, tools, tanks)
-      Art/        MB (mesh builder), Mats, Tex, FishArt, PropArt, EnvArt, CharArt, ToolArt, TankView, Fx
+      Art/        MB (mesh builder), Mats, Tex, FishArt, PropArt, EnvArt, CharArt, BodyArt, ToolArt, GearArt, TankView, Fx
       UI/         UIKit, HUD, Phone, Menus, Icons
 Tools/            build.sh, run.sh, lan.sh (automated build and screenshot tests, Git Bash)
 CLAUDE.md         working guide for AI agents / contributors

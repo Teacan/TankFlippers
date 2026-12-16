@@ -17,6 +17,23 @@ namespace TF
 
         static Color32 H(string h) => Mats.C32(h);
 
+        static void LocalColors(out Color32 skin, out Color32 sleeve)
+        {
+            var l = CharArt.PlayerLook(NetPlayer.Local != null ? NetPlayer.Local.CharId : Options.Char);
+            skin = l.robot ? H("8a98a8") : (Color32)l.skin;
+            sleeve = (Color32)l.shirt;
+        }
+
+        /// <summary>First-person hand closed around a handle (view models only).</summary>
+        static void Grip(MB mb, bool viewModel, Vector3 at, Vector3 axis, Vector3 forearm, float curl = 0.85f)
+        {
+            if (!viewModel) return;
+            LocalColors(out var skin, out var sleeve);
+            BodyArt.GripHand(mb, at, axis, forearm, 1f, skin, sleeve, 0.4f, curl);
+        }
+
+        static readonly Vector3 Forearm = new Vector3(0.45f, -0.55f, -0.7f);
+
         public static GameObject Build(ToolId t, Transform parent, bool viewModel, int tier = 1)
         {
             var root = new GameObject("Tool_" + t);
@@ -27,9 +44,14 @@ namespace TF
             switch (t)
             {
                 case ToolId.Hands:
-                    if (!viewModel) { Object.Destroy(root); return null; }
-                    Glove(mb, new Vector3(0.0f, 0, 0), H("ffffff"), H("ff8a2a"));
-                    break;
+                    {
+                        if (!viewModel) { Object.Destroy(root); return null; }
+                        LocalColors(out var skin, out var sleeve);
+                        var hr = Quaternion.Euler(8, 0, -20);
+                        BodyArt.Hand(mb, new Vector3(0, 0, -0.07f), hr, 1f, 0.28f, skin, true, null, 0.2f);
+                        BodyArt.Sleeve(mb, new Vector3(0, 0, -0.07f), hr, 0.45f, sleeve, Mats.Shade(sleeve, 0.85f));
+                        break;
+                    }
                 case ToolId.Net:
                     {
                         mb.Push(new Vector3(0, 0, -0.25f), Quaternion.Euler(90, 0, 0));
@@ -64,6 +86,7 @@ namespace TF
                             mb.Pop();
                         }
                         mb.Sphere(ctr + new Vector3(0, -0.24f, 0), 0.04f, bagCol, 5, 8);
+                        Grip(mb, viewModel, new Vector3(0, 0, -0.1f), Vector3.forward, Forearm);
                         var anchor = new GameObject("Bag").transform; anchor.SetParent(root.transform, false); anchor.localPosition = new Vector3(0, -0.08f, 1.05f);
                         break;
                     }
@@ -76,15 +99,18 @@ namespace TF
                         mb.RoundBox(new Vector3(0, 0.0f, 0.395f), new Vector3(0.21f, 0.105f, 0.02f), 0.008f, H("f0f0f0"), 1);
                         mb.Box(new Vector3(-0.05f, 0.0f, 0.33f), new Vector3(0.06f, 0.11f, 0.02f), H("e03a3a"));
                         mb.Box(new Vector3(0.05f, 0.0f, 0.33f), new Vector3(0.06f, 0.11f, 0.02f), accent);
+                        Grip(mb, viewModel, new Vector3(0, 0, 0.02f), Vector3.forward, Forearm);
                         Head(root, new Vector3(0, 0, 0.4f));
                         break;
                     }
                 case ToolId.Sponge:
                     {
-                        if (viewModel) Glove(mb, new Vector3(0, -0.04f, -0.06f), H("ffffff"), H("ffd040"));
-                        mb.RoundBox(new Vector3(0, 0, 0.1f), new Vector3(0.16f, 0.09f, 0.11f), 0.03f, H("ffe040"), 2);
-                        mb.RoundBox(new Vector3(0, 0, 0.17f), new Vector3(0.165f, 0.095f, 0.03f), 0.012f, H("3ab060"), 1);
-                        for (int i = 0; i < 6; i++) mb.Sphere(new Vector3(-0.05f + (i % 3) * 0.05f, 0.046f, 0.07f + (i / 3) * 0.05f), 0.008f, H("d8b820"), 3, 5);
+                        float g = PlayerTools.SpongeGrime;
+                        Color32 sc = (Color32)Color.Lerp(Mats.Hex("ffe040"), Mats.Hex("7a8a3a"), g), pad = (Color32)Color.Lerp(Mats.Hex("3ab060"), Mats.Hex("3a4a2a"), g);
+                        mb.RoundBox(new Vector3(0, 0, 0.1f), new Vector3(0.16f, 0.09f, 0.11f), 0.03f, sc, 2);
+                        mb.RoundBox(new Vector3(0, 0, 0.17f), new Vector3(0.165f, 0.095f, 0.03f), 0.012f, pad, 1);
+                        for (int i = 0; i < 6; i++) mb.Sphere(new Vector3(-0.05f + (i % 3) * 0.05f, 0.044f, 0.07f + (i / 3) * 0.05f), new Vector3(0.008f, 0.003f, 0.008f), Mats.Shade(sc, 0.75f), 3, 5);
+                        Grip(mb, viewModel, new Vector3(0.0f, -0.02f, 0.08f), Vector3.right, new Vector3(0.35f, -0.6f, -0.7f), 0.55f);
                         Head(root, new Vector3(0, 0, 0.19f));
                         break;
                     }
@@ -97,6 +123,7 @@ namespace TF
                         mb.Cylinder(new Vector3(0, 0.77f, 0), 0.03f, 0.06f, 0.06f, 16, accent);
                         mb.Pop();
                         mb.Sphere(new Vector3(0, -0.02f, -0.04f), new Vector3(0.05f, 0.05f, 0.07f), 6, 8, H("e04040"));
+                        Grip(mb, viewModel, new Vector3(0, 0, 0.12f), Vector3.forward, Forearm);
                         Head(root, new Vector3(0, 0, 0.82f));
                         break;
                     }
@@ -108,20 +135,35 @@ namespace TF
                         mb.Pop();
                         mb.RoundBox(new Vector3(0, 0.02f, 0.66f), new Vector3(0.05f, 0.04f, 0.14f), 0.015f, H("2a8ae0"), 2);
                         for (int i = 0; i < 14; i++) mb.Box(new Vector3(((i % 2) - 0.5f) * 0.024f, -0.015f, 0.6f + (i / 2) * 0.02f), new Vector3(0.012f, 0.05f, 0.012f), H("f0f0f0"));
+                        Grip(mb, viewModel, new Vector3(0, 0, 0.0f), Vector3.forward, Forearm);
                         Head(root, new Vector3(0, -0.04f, 0.66f));
                         break;
                     }
                 case ToolId.Hose:
                     {
-                        mb.RoundBox(new Vector3(0, -0.06f, -0.02f), new Vector3(0.05f, 0.14f, 0.06f), 0.02f, H("2aa050"), 2);
-                        mb.Push(new Vector3(0, 0.02f, -0.05f), Quaternion.Euler(90, 0, 0));
-                        mb.Cylinder(Vector3.zero, 0.3f, 0.03f, 0.024f, 12, H("2aa050"));
-                        mb.Cylinder(new Vector3(0, 0.3f, 0), 0.04f, 0.032f, 0.032f, 12, accent);
-                        mb.Pop();
-                        mb.Box(new Vector3(0, -0.03f, 0.04f), new Vector3(0.015f, 0.06f, 0.03f), H("f0d040"));
-                        var path = new System.Collections.Generic.List<Vector3> { new Vector3(0, -0.13f, -0.03f), new Vector3(0, -0.3f, -0.05f), new Vector3(0.05f, -0.6f, -0.15f), new Vector3(0.1f, -1.0f, -0.3f) };
-                        mb.Tube(path, new[] { 0.018f, 0.018f, 0.018f, 0.018f }, 8, H("3a6ad0"));
-                        Nozzle(root, new Vector3(0, 0.02f, 0.3f));
+                        // siphon: a squeeze bulb in the hand, hose leading off towards the tank and down to the floor
+                        Color32 rubber = H("b8302a"), hose = H("3a6ad0");
+                        mb.Sphere(Vector3.zero, new Vector3(0.042f, 0.042f, 0.07f), rubber, 8, 12);
+                        for (int k = -1; k <= 1; k += 2) mb.Cylinder(new Vector3(0, 0, k * 0.065f), 0.0f, 0.02f, 0.02f, 8, rubber);
+                        mb.Push(new Vector3(0, 0, 0.06f), Quaternion.Euler(90, 0, 0)); mb.Cylinder(Vector3.zero, 0.04f, 0.018f, 0.016f, 10, rubber); mb.Pop();
+                        mb.Push(new Vector3(0, 0, -0.1f), Quaternion.Euler(90, 0, 0)); mb.Cylinder(Vector3.zero, 0.04f, 0.016f, 0.018f, 10, rubber); mb.Pop();
+                        var fwd = new System.Collections.Generic.List<Vector3> { new Vector3(0, 0, 0.09f), new Vector3(0, 0.02f, 0.3f), new Vector3(-0.08f, 0.15f, 0.7f), new Vector3(-0.2f, 0.3f, 1.2f) };
+                        mb.Tube(fwd, new[] { 0.016f, 0.016f, 0.016f, 0.016f }, 8, hose);
+                        var back = new System.Collections.Generic.List<Vector3> { new Vector3(0, 0, -0.1f), new Vector3(0, -0.05f, -0.2f), new Vector3(0.05f, -0.4f, -0.25f), new Vector3(0.1f, -1.0f, -0.3f) };
+                        mb.Tube(back, new[] { 0.016f, 0.016f, 0.016f, 0.016f }, 8, hose);
+                        Grip(mb, viewModel, Vector3.zero, Vector3.forward, Forearm, 0.72f);
+                        Nozzle(root, new Vector3(0, 0, 0.3f));
+                        break;
+                    }
+                case (ToolId)20:
+                case (ToolId)21:
+                    {
+                        // trailer hose spray nozzle (green fresh / blue salt)
+                        Color32 hc = (Color32)GearArt.HoseColors[(int)t - 20];
+                        GearArt.NozzleGun(mb, hc);
+                        Grip(mb, viewModel, new Vector3(0, -0.045f, -0.01f), new Vector3(0, -1f, 0.2f), new Vector3(0.3f, -0.3f, -0.9f));
+                        Nozzle(root, GearArt.NozzleTip);
+                        var hi = new GameObject("HoseIn").transform; hi.SetParent(root.transform, false); hi.localPosition = GearArt.NozzleHoseIn;
                         break;
                     }
                 case ToolId.Washer:
@@ -135,6 +177,7 @@ namespace TF
                         mb.Box(new Vector3(0, -0.02f, 0.06f), new Vector3(0.02f, 0.07f, 0.03f), H("2a2a36"));
                         var path = new System.Collections.Generic.List<Vector3> { new Vector3(0, -0.15f, -0.05f), new Vector3(0, -0.35f, -0.1f), new Vector3(0.05f, -0.7f, -0.2f), new Vector3(0.1f, -1.1f, -0.35f) };
                         mb.Tube(path, new[] { 0.016f, 0.016f, 0.016f, 0.016f }, 8, H("2a2a36"));
+                        Grip(mb, viewModel, new Vector3(0, -0.08f, -0.04f), new Vector3(0, -1f, 0.15f), new Vector3(0.3f, -0.3f, -0.9f));
                         Nozzle(root, new Vector3(0, 0.03f, 0.73f));
                         break;
                     }
@@ -145,18 +188,6 @@ namespace TF
                 go.transform.SetSiblingIndex(0);
             }
             return root;
-        }
-
-        static void Glove(MB mb, Vector3 at, Color32 c, Color32 cuff)
-        {
-            mb.RoundBox(at + new Vector3(0, -0.02f, -0.02f), new Vector3(0.1f, 0.06f, 0.11f), 0.03f, c, 2);
-            for (int i = 0; i < 4; i++) mb.Capsule(at + new Vector3(-0.036f + i * 0.024f, -0.02f, 0.05f), 0.05f, 0.012f, c, 6);
-            mb.Capsule(at + new Vector3(0.06f, -0.01f, 0.0f), 0.05f, 0.013f, c, 6);
-            // sleeve running back toward the camera edge + a chunky cuff ring
-            mb.Push(at + new Vector3(0, -0.02f, -0.07f), Quaternion.Euler(-90, 0, 0));
-            mb.Cylinder(Vector3.zero, 0.03f, 0.04f, 0.042f, 10, H("f4f4f4"));
-            mb.Cylinder(new Vector3(0, 0.025f, 0), 0.3f, 0.033f, 0.04f, 10, cuff);
-            mb.Pop();
         }
 
         static void Head(GameObject root, Vector3 p) { var t = new GameObject("Head").transform; t.SetParent(root.transform, false); t.localPosition = p; }

@@ -37,6 +37,19 @@ namespace TF
 
         static TankRt FirstTank() { foreach (var t in World.I.tanks.Values) return t; return null; }
 
+        /// <summary>Walk to the water trailer and take a hose off its reel (0 fresh, 1 salt).</summary>
+        static IEnumerator GrabHose(int idx)
+        {
+            var reel = World.I.root.TransformPoint(World.I.info.hoseReels[idx]);
+            var stand = reel + World.I.root.TransformDirection(Quaternion.Euler(0, World.I.info.vanYaw, 0) * Vector3.right) * 1.4f;
+            stand.y = World.I.root.position.y;
+            if (Physics.Raycast(stand + Vector3.up * 2, Vector3.down, out var hit, 5, Layers.Solid, QueryTriggerInteraction.Ignore)) stand.y = hit.point.y + 0.02f;
+            yield return LookFrom(stand, reel);
+            Cmd(w => w.B(TF.Cmd.HoseGrab).B((byte)idx));
+            yield return new WaitForSeconds(0.5f);
+            Log("hose " + idx + " holder " + World.I.hoseHolder[idx] + " (me " + NetBoot.LocalId + ")");
+        }
+
         /// <summary>Stand in front of a tank, looking at it.</summary>
         static IEnumerator FaceTank(TankRt t, float dist = 1.1f, float height = 0.25f, float side = 0)
         {
@@ -103,6 +116,18 @@ namespace TF
                 PropRt bucket = null; foreach (var p in World.I.props.Values) if (p.def.model == PM.Bucket) bucket = p;
                 if (bucket != null) { int bid = bucket.id; Cmd(w => w.B(TF.Cmd.NetRelease).B(0).I(bid).V(bucket.T.position)); }
                 yield return new WaitForSeconds(0.5f);
+                // dip the net into the tank and sweep it around
+                PlayerTools.I.SetTool(ToolId.Net);
+                yield return FaceTank(jt, 1.0f, 0.0f);
+                In.FakeLMB = true; In.FakeLMBFrame = Time.frameCount;
+                for (float t = 0; t < 1.6f; t += Time.deltaTime)
+                {
+                    PlayerController.I.LookAtPoint(jt.v.transform.TransformPoint(new Vector3(Mathf.Sin(t * 3f) * jt.v.spec.size.x * 0.35f, jt.v.glassBottom + jt.v.spec.size.y * 0.35f, 0)));
+                    yield return null;
+                }
+                yield return Boot.Shot("p14b_net_dip");
+                In.FakeLMB = false;
+                yield return null;
                 // drain
                 Cmd(w => w.B(TF.Cmd.Water).I(jt.id).F(-0.9f).B((byte)Water.Fresh));
                 yield return new WaitForSeconds(1f);
@@ -115,14 +140,14 @@ namespace TF
                 var basePos = PlayerController.I.transform.position;
                 for (float t = 0; t < 2.4f; t += Time.deltaTime)
                 {
-                    var tgt = jt.v.transform.TransformPoint(new Vector3(Mathf.Sin(t * 5) * jt.v.spec.size.x * 0.35f - 0.15f, jt.v.glassBottom + jt.v.spec.size.y * (0.3f + 0.25f * Mathf.Sin(t * 1.3f)), jt.v.spec.size.z * 0.5f));
+                    var tgt = jt.v.transform.TransformPoint(new Vector3(Mathf.Sin(t * 2.5f) * jt.v.spec.size.x * 0.35f - 0.15f, jt.v.glassBottom + jt.v.spec.size.y * (0.3f + 0.25f * Mathf.Sin(t * 1.3f)), jt.v.spec.size.z * 0.5f));
                     PlayerController.I.LookAtPoint(tgt);
                     yield return null;
                 }
                 yield return Boot.Shot("p13_scrape");
                 for (float t = 0; t < 2.0f; t += Time.deltaTime)
                 {
-                    var tgt = jt.v.transform.TransformPoint(new Vector3(Mathf.Sin(t * 5) * jt.v.spec.size.x * 0.35f + 0.2f, jt.v.glassBottom + jt.v.spec.size.y * (0.4f + 0.3f * Mathf.Sin(t * 1.7f)), jt.v.spec.size.z * 0.5f));
+                    var tgt = jt.v.transform.TransformPoint(new Vector3(Mathf.Sin(t * 2.5f) * jt.v.spec.size.x * 0.35f + 0.2f, jt.v.glassBottom + jt.v.spec.size.y * (0.4f + 0.3f * Mathf.Sin(t * 1.7f)), jt.v.spec.size.z * 0.5f));
                     PlayerController.I.LookAtPoint(tgt);
                     yield return null;
                 }
@@ -139,12 +164,17 @@ namespace TF
                 }
                 yield return Boot.Shot("p14_sponge");
                 In.FakeLMB = false;
-                PlayerTools.I.SetTool(ToolId.Hose);
+                // fill from the water trailer: grab the fresh hose, drag it to the tank, spray
+                PlayerTools.I.SetTool(ToolId.Hands);
+                yield return GrabHose(0);
+                yield return Boot.Shot("p15a_trailer");
                 yield return FaceTank(jt, 1.3f, 0.0f);
-                In.FakeRMB = true;
+                In.FakeLMB = true;
                 yield return new WaitForSeconds(1.2f);
                 yield return Boot.Shot("p15_hose");
-                In.FakeRMB = false;
+                In.FakeLMB = false;
+                Cmd(w => w.B(TF.Cmd.HoseDrop).B(0));
+                yield return new WaitForSeconds(0.3f);
                 // third person look at the whole room
                 yield return LookFrom(World.I.root.TransformPoint(World.I.info.spawns[0]), jt.v.transform.position + Vector3.up * 0.8f);
                 yield return Boot.Shot("p16_room");
@@ -192,7 +222,7 @@ namespace TF
             for (float k = 0; k < 3f; k += Time.deltaTime)
             {
                 if (jt == null) break;
-                var tgt = jt.v.transform.TransformPoint(new Vector3(Mathf.Sin(k * 4) * 0.4f - 0.2f, jt.v.glassBottom + jt.v.spec.size.y * 0.45f, jt.v.spec.size.z * 0.5f));
+                var tgt = jt.v.transform.TransformPoint(new Vector3(Mathf.Sin(k * 2.5f) * 0.4f - 0.2f, jt.v.glassBottom + jt.v.spec.size.y * 0.45f, jt.v.spec.size.z * 0.5f));
                 PlayerController.I.LookAtPoint(tgt);
                 yield return null;
             }
@@ -285,7 +315,11 @@ namespace TF
             Log("unboxed: " + (castle != null ? castle.def.name : "nothing") + " props " + before + " -> " + World.I.props.Count);
             var tank = FirstTank();
             // fill the tank so decor + fish can go in
+            yield return GrabHose(0);
             for (int i = 0; i < 6; i++) { int tid2 = tank.id; Cmd(w => w.B(TF.Cmd.Water).I(tid2).F(0.2f).B((byte)Water.Fresh)); yield return null; }
+            yield return new WaitForSeconds(0.3f);
+            Log("filled from trailer hose: level " + tank.level.ToString("0.00"));
+            Cmd(w => w.B(TF.Cmd.HoseDrop).B(0));
             yield return new WaitForSeconds(0.3f);
             if (castle != null)
             {
@@ -601,7 +635,7 @@ namespace TF
             for (float k = 0; k < 3f; k += Time.deltaTime)
             {
                 if (jt == null) break;
-                PlayerController.I.LookAtPoint(jt.v.transform.TransformPoint(new Vector3(Mathf.Sin(k * 4) * 0.4f - 0.2f, jt.v.glassBottom + jt.v.spec.size.y * 0.45f, jt.v.spec.size.z * 0.5f)));
+                PlayerController.I.LookAtPoint(jt.v.transform.TransformPoint(new Vector3(Mathf.Sin(k * 2.5f) * 0.4f - 0.2f, jt.v.glassBottom + jt.v.spec.size.y * 0.45f, jt.v.spec.size.z * 0.5f)));
                 yield return null;
             }
             In.FakeLMB = false;

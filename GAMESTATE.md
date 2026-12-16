@@ -1,6 +1,6 @@
 # Tank Flippers: Game State and Roadmap
 
-_Last updated: 2026-12-16 (polish + final regression)._ **Update this file every time you push** (move items, add the date).
+_Last updated: 2026-12-16 (hands-on tools, net minigame, water trailer, more human heads/hands)._ **Update this file every time you push** (move items, add the date).
 
 Legend: ✅ done and verified in an automated run · 🟡 implemented, needs more testing or polish · ⬜ planned
 
@@ -38,8 +38,24 @@ Legend: ✅ done and verified in an automated run · 🟡 implemented, needs mor
 * ✅ Save slots (host-owned, `persistentDataPath/slotN.tfsave`) with autosave.
 
 ### Cleaning and job loop
-* ✅ Tools: Hands, Net, Magnet Scraper, Sponge, Gravel Vac, Algae Brush, Hose (drain / fill, fresh / salt),
-  Pressure Washer, each with a viewmodel, sounds and particles.
+* ✅ Tools: Hands, Net, Magnet Scraper, Sponge, Gravel Vac, Algae Brush, Siphon Hose, Pressure Washer,
+  each with a viewmodel, sounds and particles.
+* 🟡 **Hands-on tools (2026-12-16, not yet run in Unity):** contact tools leave the screen and sit on the surface
+  you aim at, with the player's own arm reaching from the shoulder to a hand wrapped around the grip
+  (`WorldTool`). Holding LMB switches to *hand mode*: the mouse moves the tool over the glass instead of
+  turning the camera (`PlayerController.LookFilter`), and cleaning strength scales with how fast you rub.
+  * Sponge: presses flat on the glass and soaks up grime (turns murky green, cleans worse); **R** wrings it out.
+  * Magnet scraper: outer magnet on the glass, inner magnet visible inside the tank. Rub too fast and the inner
+    magnet slips off and sinks; hold still on the glass to pull it back (clack).
+  * Gravel vac: tube stabs into the gravel, gravel swirls up the tube; it clogs, let go of LMB to drop the gravel.
+  * Algae brush: long handle reaching in through the tank top, scrubs decor, plants and the inner glass.
+  * Net: a minigame. Hold LMB at a tank to dip the net in; the mouse steers the hoop through the water
+    (scroll = depth), fast sweeps scoop up fish they touch, fish flee and tire. Release LMB to lift it out.
+  * Siphon hose (drain): click LMB 3× to pump the bulb, then hold LMB to keep it flowing; a J-hook hangs on the rim.
+* 🟡 **Water trailer (2026-12-16, not yet run in Unity):** filling no longer comes from the hand tool. Every van has a
+  trailer with a FRESH (green) and a SALT (blue) tank. Grab a hose off its reel (E), drag it into the house
+  (the hose follows your path around corners, has a max length that tugs you back) and hold LMB on a tank to
+  fill it. E at the reel or G hangs it back up (it reels in). The server refuses filling without the hose.
 * ✅ Dirt: per-surface R8 3D textures; glass has an inside algae layer and an outside smudge layer.
   Strokes are commutative (order-independent), so peers converge.
 * ✅ Job tasks (`Task` enum): Catch, Drain, GlassIn, GlassOut, Gravel, Decor, Equip, Refill, Return, Junk, Rearrange.
@@ -91,6 +107,10 @@ Legend: ✅ done and verified in an automated run · 🟡 implemented, needs mor
 * ✅ Verified by `Tools/lan.sh`: host and client clean the same tank simultaneously and the dirt checksums
   come out **identical**.
 * ✅ 4 characters (Finn Waddle, Coral Reyes, Gus "Barnacle" Bob, B.L.U.B.) with distinct models and colours.
+* 🟡 More human heads and hands (2026-12-16, `BodyArt`): sculpted skull with jaw / chin / cheekbones, nose, lips,
+  ears, brows, coloured irises, hairline-following hair and beards; five-finger hands with knuckles, nails and
+  thumbs, an open and a gripping pose (`CharRig.gripping`). Still janky-cartoony on purpose. Remote players
+  show their world tool on the surface and reach for it with their arm.
 * ✅ Interactions: hose/washer knockback, shove, fish slap, emotes, dance, high five, chat, name tags.
 * ✅ HUD shows HOST/CLIENT, player count, LAN IP, ping.
 
@@ -103,9 +123,16 @@ Legend: ✅ done and verified in an automated run · 🟡 implemented, needs mor
 
 ## 3. In progress (where the last session stopped)
 
-The planned passes (section 4) are all done. Pick the next work from section 6 (known issues) and then
-section 5 (backlog). Good first picks: name-tag overlap, a `tools` test that buys level-gated tools,
-then "client wish" rearrange jobs.
+**2026-12-16: hands-on tools + water trailer + heads/hands were written in a cloud session without Unity.**
+The code compiles against stub assemblies but has **not been run**. First thing next session:
+1. `Tools/build.sh`, then `Tools/run.sh -tf_test play` and look at `p13_scrape`, `p14*_net*`, `p15a_trailer`,
+   `p15_hose`, plus `-tf_test shop` (look for `filled from trailer hose: level …` in run.log) and `Tools/lan4.sh`.
+2. Tune by feel: rub speed (`Lerp(.12, 1.4, contactSpeed / .45)` in `CleanUpdate`), magnet slip speed (1.6 / 2.4),
+   vac clog rate, sponge grime rate, net catch radius and hoop speed, hose length (`LocInfo.hoseLen`).
+3. Check the hose path around doors at every location (`-tf_test tour`), the arm/hand pose at 1080p and 4K
+   FOVs, and remote players' world tools in LAN.
+
+After that, pick from section 6 (known issues) and section 5 (backlog).
 
 ## 4. Next up (ordered)
 
@@ -136,6 +163,10 @@ then "client wish" rearrange jobs.
 * ⬜ Optional Blender-made hero assets (Blender is available locally) where procedural art falls short.
 
 ## 6. Known issues
+* 🟡 New tool mechanics, hose trailer and character heads/hands are untested in Unity (see section 3).
+* 🟡 Hand mode slowly re-centres the camera; if that feels floaty, lower the drift in `FilterLook`.
+* 🟡 Each peer traces the hose path itself from the holder's (20 Hz) position, so a hose can bend around a
+  corner slightly differently on different screens (cosmetic; the length limit is enforced by the holder).
 * 🟡 Name tags of players standing close together overlap (cosmetic).
 * 🟡 The tool hint text on tool switch sits mid-screen for a few seconds and can cover the view.
 * 🟡 No automated test for buying level-gated tools, for `Cmd.SellTank`, or for getting caught stealing.
