@@ -1,6 +1,6 @@
 # Tank Flippers: Game State and Roadmap
 
-_Last updated: 2026-12-16 (owner feedback round: bubbles, bonk, glass aim, shop back door, visible dirt, Fishdex collected, put-back rule, human arms, in-hand cleaning)._ **Update this file every time you push** (move items, add the date).
+_Last updated: 2026-12-17 (owner feedback round: bubbles, bonk, glass aim, shop back door, visible dirt, Fishdex collected, put-back rule, human arms, in-hand cleaning, customer faces and reactions)._ **Update this file every time you push** (move items, add the date).
 
 Legend: ✅ done and verified in an automated run · 🟡 implemented, needs more testing or polish · ⬜ planned
 
@@ -169,8 +169,15 @@ Legend: ✅ done and verified in an automated run · 🟡 implemented, needs mor
    Out of reach the shoulder slides forward before the arm stretches; the camera leans closer (0.46 m).
    Also fixed: the gravel vac vanished while the aim crossed a rock or fish (now tests the gravel collider
    directly), and its viewmodel sat below the screen edge. Test: `-tf_test arms` (shots a00–a14).
-10. 🟡 Customers react to tools (hose, washer, shove, fish slap, bonk): server side and lines done
-    (`Op.NpcReact`, `Cmd.NpcGag`, annoyance that builds up and fades, fines); faces / animations to do.
+10. ✅ Customers react to tools (hose, washer, shove, fish slap, thrown props). Server: `Op.NpcReact`,
+    `Cmd.NpcGag`, annoyance that builds up and fades, lines, fines. Every human head now has six expression
+    meshes (`BodyArt.FaceParts`: neutral, shocked "O", angry gritted teeth + brows down, laughing ^ ^ with a
+    big open mouth, sputtering > < with puffed cheeks and spitting water, dizzy spiral eyes + tongue) and
+    `CharRig.expr` swaps them. Body language (`CharRig.ReactPose`): bonk = head snaps back, rubs it, sways,
+    stars circle the head; spray = shields the face and turns away, then shakes the water off like a dog
+    (or "wheee" arms up when they laugh, fist shaking when angry); shove = stumbles back windmilling;
+    fish slap = head whips away, hand to the cheek, wipes the slime off. Soaked NPCs turn darker and glossier
+    and drip, drying over ~25 s. Name tags fade out up close. Test: `-tf_test faces` (shots e00–e15).
 11. ⬜ Outdoor backyard pond jobs.
 
 New tests: `Tools/run.sh -tf_test fixes` (GLASSAIM / BUBBLES / BONK OK lines), `-tf_test dirt` (REVEAL OK + shots). `-tf_test inspect -tf_slot N`

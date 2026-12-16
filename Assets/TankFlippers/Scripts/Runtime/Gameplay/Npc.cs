@@ -93,21 +93,110 @@ namespace TF
         public float reactT;
         Vector3 reactDir;
 
+        public float wet;              // 0..1: darker and shinier after a soaking, dries over ~25 s
+        float wetShown = -1, dripT, spitT;
+        MaterialPropertyBlock mpb;
+        Transform stars;
+        static Mesh starMesh;
+
         public void React(NpcHit kind, Vector3 dir, Face f, string line)
         {
             reactKind = kind; reactDir = dir; face = f; reactT = 2.2f;
             if (!string.IsNullOrEmpty(line)) Say(line);
             if (f == Face.Angry || f == Face.Dizzy) mood = 3;
+            if (kind == NpcHit.Spray || kind == NpcHit.Wash) { wet = Mathf.Min(1f, wet + (kind == NpcHit.Wash ? 0.7f : 0.45f)); dripT = 0; }
+            if (rig != null)
+            {
+                rig.react = (int)kind; rig.reactAge = 0;
+                // where the hit came from, in the rig's frame (dir points from the crew member at the NPC)
+                var from = rig.transform.InverseTransformDirection(-dir); from.y = 0;
+                rig.reactFrom = from.sqrMagnitude > 1e-4f ? from.normalized : Vector3.forward;
+                if (kind == NpcHit.Bonk) Fx.Stars(rig.head != null ? rig.head.position + Vector3.up * 0.2f : transform.position + Vector3.up * 1.9f, 10);
+            }
+        }
+
+        /// <summary>Wet look (darker, glossier) plus drips; dizzy stars circling the head; spitting water.</summary>
+        void ReactFx(float dt)
+        {
+            if (rig == null) return;
+            wet = Mathf.Max(0, wet - dt / 25f);
+            if (Mathf.Abs(wet - wetShown) > 0.02f || (wet == 0 && wetShown > 0))
+            {
+                wetShown = wet;
+                if (mpb == null) mpb = new MaterialPropertyBlock();
+                foreach (var r in rig.rends)
+                {
+                    if (r == null || r.sharedMaterial == null || !r.sharedMaterial.HasProperty("_Pale")) continue;
+                    if (wet <= 0) { r.SetPropertyBlock(null); continue; }
+                    r.GetPropertyBlock(mpb);
+                    mpb.SetColor("_BaseColor", Color.Lerp(Color.white, new Color(0.76f, 0.8f, 0.92f), wet));
+                    mpb.SetColor("_SpecColor2", new Color(1, 1, 1, 0.25f + 0.6f * wet));
+                    r.SetPropertyBlock(mpb);
+                }
+            }
+            if (wet > 0.15f && (dripT -= dt) <= 0)
+            {
+                dripT = Mathf.Lerp(0.5f, 0.08f, wet);
+                float h = rig.height;
+                var p = transform.position + transform.rotation * new Vector3(Random.Range(-0.22f, 0.22f), Random.Range(0.5f, 1f) * h, Random.Range(-0.12f, 0.15f));
+                Fx.Drip(p, new Color(0.6f, 0.85f, 1f, 0.8f), 1);
+            }
+            if (face == Face.Sputter && reactT > 0 && rig.head != null && (spitT -= dt) <= 0)
+            {
+                spitT = Random.Range(0.25f, 0.6f);
+                Fx.Spray(rig.head.TransformPoint(0.01f, 0.045f, 0.16f), rig.head.forward + Vector3.up * 0.25f, 3);
+            }
+            bool dizzy = face == Face.Dizzy && reactT > 0 && rig.head != null;
+            if (dizzy && stars == null) stars = MakeStars();
+            if (stars != null)
+            {
+                if (stars.gameObject.activeSelf != dizzy) stars.gameObject.SetActive(dizzy);
+                if (dizzy)
+                {
+                    stars.position = rig.head.TransformPoint(0, 0.3f, 0);
+                    stars.rotation = Quaternion.Euler(Mathf.Sin(Time.time * 2f) * 10f, Time.time * 220f, 0);
+                    stars.localScale = Vector3.one * Mathf.Clamp01(reactT / 0.4f);
+                }
+            }
+        }
+
+        Transform MakeStars()
+        {
+            if (starMesh == null)
+            {
+                var mb = new MB();
+                for (int k = 0; k < 3; k++)
+                {
+                    float a = k * Mathf.PI * 2f / 3f;
+                    var c = new Vector3(Mathf.Cos(a) * 0.2f, Mathf.Sin(a * 2f) * 0.025f, Mathf.Sin(a) * 0.2f);
+                    var pts = new System.Collections.Generic.List<Vector3>();
+                    for (int i = 0; i <= 10; i++)
+                    {
+                        float b = i / 10f * Mathf.PI * 2f, r = i % 2 == 0 ? 0.05f : 0.022f;
+                        pts.Add(c + Quaternion.Euler(0, -a * Mathf.Rad2Deg + 90f, 0) * new Vector3(Mathf.Sin(b) * r, Mathf.Cos(b) * r, 0));
+                    }
+                    mb.FlatFan(pts, c, Mats.Glow(new Color32(255, 250, 200, 255)), Mats.Glow(new Color32(255, 200, 40, 255)), Vector3.forward);
+                }
+                starMesh = mb.ToMesh("dizzy_stars");
+            }
+            var go = Mats.MakeObj("DizzyStars", starMesh, Mats.Vertex, transform, false);
+            return go.transform;
         }
 
         void Update()
         {
             float dt = Time.deltaTime;
             if (reactT > 0) { reactT -= dt; if (reactT <= 0) face = Face.Neutral; }
+            if (rig != null)
+            {
+                rig.expr = (int)face;
+                if (reactT > 0) rig.reactAge += dt; else rig.react = -1;
+            }
+            ReactFx(dt);
             var pos = transform.position;
             var to = goal - pos; to.y = 0;
             float speed = 0;
-            if (to.magnitude > 0.08f)
+            if (to.magnitude > 0.08f && reactT < 1.1f) // stand still for the first second of a reaction
             {
                 speed = mood == 3 ? 2.4f : 1.3f;
                 var step = to.normalized * Mathf.Min(speed * dt, to.magnitude);
@@ -135,7 +224,7 @@ namespace TF
                 }
             }
             else rig.hasLook = false;
-            rig.emote = mood == 0 && kind == 0 && speed == 0 ? 6 : mood == 3 ? 8 : 0;
+            rig.emote = reactT > 0 ? 0 : mood == 0 && kind == 0 && speed == 0 ? 6 : mood == 3 ? 8 : 0;
             if (phone) phone.gameObject.SetActive(rig.emote == 6);
             if (eyeIcon)
             {
@@ -148,7 +237,13 @@ namespace TF
             {
                 var face = Quaternion.LookRotation(cam.transform.forward);
                 if (bubble) bubble.transform.rotation = face;
-                if (nameTag) nameTag.transform.rotation = face;
+                if (nameTag)
+                {
+                    nameTag.transform.rotation = face;
+                    // fade out up close so it never sits across the face
+                    float a = Mathf.Clamp01((Vector3.Distance(cam.transform.position, nameTag.transform.position) - 1.1f) / 0.9f) * 0.85f;
+                    if (Mathf.Abs(nameTag.color.a - a) > 0.01f) nameTag.color = new Color(1, 1, 1, a);
+                }
                 if (eyeIcon) eyeIcon.rotation = face;
             }
             if (bubbleT > 0)

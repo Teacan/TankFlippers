@@ -303,6 +303,55 @@ namespace TF
             Application.Quit();
         }
 
+        /// <summary>Customer reactions: every face close up, then each hit kind's body language (-tf_test faces).</summary>
+        public static IEnumerator Faces()
+        {
+            Options.Name = "Tester"; Options.Char = 1;
+            Session.Delete(4);
+            Session.Host(4, false);
+            yield return WaitGame();
+            Cmd(w => w.B(TF.Cmd.AcceptJob).I(0));
+            yield return new WaitForSeconds(0.5f);
+            Cmd(w => w.B(TF.Cmd.Travel).I(1));
+            yield return new WaitForSeconds(2.5f);
+            HUD.CloseAllPopups();
+            Npc cust = null; foreach (var n in World.I.npcs.Values) if (n.kind == 0) cust = n;
+            if (cust == null) { Log("FACES FAIL: no customer"); Application.Quit(); yield break; }
+            cust.goal = cust.transform.position;
+            int faces = cust.rig.faces != null ? cust.rig.faces.Length : 0;
+            Log("customer " + cust.npcName + " expressions " + faces);
+            // close-up of the face, one shot per expression
+            var headP = cust.rig.head.position + cust.rig.head.up * 0.12f;
+            var fwd = cust.transform.forward; fwd.y = 0; fwd.Normalize();
+            for (int f = 0; f < 6; f++)
+            {
+                cust.React(NpcHit.Bonk, Vector3.zero, (Face)f, null);
+                cust.rig.react = -1;
+                var stand = headP + fwd * 0.75f; stand.y = World.I.root.position.y;
+                yield return LookFrom(stand, headP);
+                yield return Boot.Shot("e0" + f + "_" + (Face)f);
+            }
+            // body language: each hit kind from the player's side, shot mid-reaction from a few metres
+            NpcHit[] kinds = { NpcHit.Bonk, NpcHit.Spray, NpcHit.Spray, NpcHit.Spray, NpcHit.Shove, NpcHit.FishSlap };
+            Face[] fs = { Face.Dizzy, Face.Shocked, Face.Laugh, Face.Angry, Face.Shocked, Face.Shocked };
+            float[] at = { 0.9f, 0.6f, 0.6f, 0.6f, 0.25f, 0.3f };
+            for (int i = 0; i < kinds.Length; i++)
+            {
+                var body = cust.transform.position + Vector3.up * 1.0f;
+                var side = Quaternion.Euler(0, 15f, 0) * fwd;
+                var stand = cust.transform.position + side * 2.0f; stand.y = World.I.root.position.y;
+                yield return LookFrom(stand, body);
+                cust.React(kinds[i], -side, fs[i], kinds[i] + " / " + fs[i]);
+                yield return new WaitForSeconds(at[i]);
+                yield return Boot.Shot("e1" + i + "_" + kinds[i] + "_" + fs[i]);
+                yield return new WaitForSeconds(2.4f - at[i]);
+            }
+            Log("wet after sprays " + cust.wet.ToString("0.00") + (faces == 6 && cust.wet > 0.3f ? "  FACES OK" : "  FACES FAIL"));
+            Session.Leave(false);
+            yield return new WaitForSeconds(0.5f);
+            Application.Quit();
+        }
+
         /// <summary>Dirt visibility: prop masks, faint dirt film and the near-done outline (-tf_test dirt).</summary>
         public static IEnumerator Dirt()
         {

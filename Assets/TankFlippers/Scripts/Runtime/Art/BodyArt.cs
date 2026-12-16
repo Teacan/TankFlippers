@@ -128,8 +128,10 @@ namespace TF
             return w1 * a.z + w2 * b.z + w3 * c.z;
         }
 
-        /// <summary>Everything on a human head except the eyeballs (those blink, see <see cref="Eyes"/>).</summary>
-        public static void Head(MB hb, CharLook l)
+        /// <summary>Everything on a human head except the eyeballs (those blink, see <see cref="Eyes"/>).
+        /// face = false leaves out mouth and brows so they can be built per expression with <see cref="FaceParts"/>
+        /// (pass it the returned skull grid).</summary>
+        public static Vector3[,] Head(MB hb, CharLook l, bool face = true)
         {
             Color32 skin = (Color32)l.skin, hair = (Color32)l.hair, acc = (Color32)l.accent;
             Color32 blush = Mix(skin, new Color32(240, 120, 120, 255), 0.22f);
@@ -154,19 +156,8 @@ namespace TF
                 hb.Sphere(new Vector3(s * 0.019f * ns, tipY - 0.006f, tipZ - 0.002f), new Vector3(0.013f, 0.012f, 0.014f) * ns, skin, 5, 8);
                 hb.Sphere(new Vector3(s * 0.009f * ns, tipY - 0.017f * ns, tipZ + 0.006f), new Vector3(0.006f, 0.004f, 0.006f) * ns, Mats.Shade(skin, 0.45f), 4, 6);
             }
-            // ---- mouth: soft smile line, upper/lower lip, little corners
             float my = 0.043f, mz = FaceZ(P, 0, my);
-            Color32 lip = Mix(Mats.Shade(skin, 0.9f), new Color32(200, 90, 90, 255), 0.35f);
-            var line = new List<Vector3>(); var rad = new List<float>();
-            for (int i = 0; i <= 8; i++)
-            {
-                float u = i / 8f * 2f - 1f, x = u * 0.034f;
-                line.Add(new Vector3(x, my + u * u * 0.007f, FaceZ(P, x, my + u * u * 0.007f) - 0.0005f));
-                rad.Add(0.0042f * (1f - u * u * 0.45f));
-            }
-            hb.Tube(line, rad, 6, Mats.Shade(skin, 0.38f));
-            hb.Sphere(new Vector3(0, my - 0.012f, mz - 0.004f), new Vector3(0.024f, 0.009f, 0.011f), lip, 5, 10);
-            hb.Sphere(new Vector3(0, my + 0.007f, mz - 0.003f), new Vector3(0.022f, 0.005f, 0.008f), Mix(lip, skin, 0.4f), 4, 10);
+            if (face) FaceParts(hb, l, P, 0);
             // ---- ears: outer shell, rim and a darker bowl, set back on the sides and tilted
             for (int s = -1; s <= 1; s += 2)
             {
@@ -176,19 +167,6 @@ namespace TF
                 hb.Sphere(new Vector3(s * 0.014f, -0.036f, 0.004f), new Vector3(0.012f, 0.016f, 0.014f), skin, 5, 7); // lobe
                 hb.Pop();
             }
-            // ---- eyebrows: arched, follow the brow ridge
-            if (!(l.extra == 2))
-                for (int s = -1; s <= 1; s += 2)
-                {
-                    var bp = new List<Vector3>(); var br = new List<float>();
-                    for (int i = 0; i <= 5; i++)
-                    {
-                        float u = i / 5f, x = s * (0.03f + u * 0.055f), y = EyeY + 0.038f + Mathf.Sin(u * Mathf.PI) * 0.008f - u * 0.004f;
-                        bp.Add(new Vector3(x, y, FaceZ(P, x, y) + 0.003f));
-                        br.Add(0.0058f * (1.1f - u * 0.5f));
-                    }
-                    hb.Tube(bp, br, 5, l.hair_ == 0 && l.extra != 1 ? Mats.Shade(skin, 0.55f) : Mats.Shade(hair, 0.85f));
-                }
             Hair(hb, l, hair);
             // ---- extras
             if (l.extra == 1)
@@ -235,6 +213,138 @@ namespace TF
                 hb.Tube(new List<Vector3> { new Vector3(-0.025f, EyeY + 0.006f, FaceZ(P, 0, EyeY) + 0.022f), new Vector3(0, EyeY + 0.011f, FaceZ(P, 0, EyeY) + 0.026f), new Vector3(0.025f, EyeY + 0.006f, FaceZ(P, 0, EyeY) + 0.022f) }, new[] { 0.004f, 0.004f, 0.004f }, 4, frame);
             }
             Hat(hb, l, acc);
+            return P;
+        }
+
+        /// <summary>Expressions <see cref="FaceParts"/> can build (same order as the NPC Face enum).</summary>
+        public const int ExprNeutral = 0, ExprShocked = 1, ExprAngry = 2, ExprLaugh = 3, ExprSputter = 4, ExprDizzy = 5, ExprCount = 6;
+        /// <summary>Expressions that draw their own closed / squeezed / spiral eyes (the eyeballs are hidden).</summary>
+        public static bool ExprHidesEyes(int e) => e == ExprLaugh || e == ExprSputter || e == ExprDizzy;
+
+        /// <summary>Mouth, brows (and for some expressions eyes / puffed cheeks) on a head built with face = false.</summary>
+        public static void FaceParts(MB hb, CharLook l, Vector3[,] P, int expr)
+        {
+            Color32 skin = (Color32)l.skin, hair = (Color32)l.hair;
+            Color32 lip = Mix(Mats.Shade(skin, 0.9f), new Color32(200, 90, 90, 255), 0.35f);
+            Color32 line = Mats.Shade(skin, 0.38f), dark = new Color32(70, 24, 32, 255), teeth = new Color32(248, 244, 236, 255);
+            Color32 tongue = new Color32(222, 104, 116, 255), ink = new Color32(42, 28, 24, 255);
+            Color32 browC = l.hair_ == 0 && l.extra != 1 ? Mats.Shade(skin, 0.55f) : Mats.Shade(hair, 0.85f);
+            float my = 0.043f, mz = FaceZ(P, 0, my);
+            Vector3 On(float x, float y, float off) => new Vector3(x, y, FaceZ(P, x, y) + off);
+            // a curve on the face: f(u) for u in 0..1 gives (x, y)
+            void Curve(System.Func<float, Vector2> f, int n, float r0, float r1, Color32 c, float off = 0.0015f)
+            {
+                var pts = new List<Vector3>(); var rad = new List<float>();
+                for (int i = 0; i <= n; i++) { float u = i / (float)n; var q = f(u); pts.Add(On(q.x, q.y, off)); rad.Add(Mathf.Lerp(r0, r1, Mathf.Sin(u * Mathf.PI))); }
+                hb.Tube(pts, rad, 5, c);
+            }
+            // an open mouth: dark fill (an outline fan) on the face, with a lip rim
+            void Open(System.Func<float, Vector2> outline, int n, Color32 rim, float rimR)
+            {
+                var pts = new List<Vector3>(); Vector3 cen = Vector3.zero;
+                for (int i = 0; i <= n; i++) { var q = outline(i / (float)n); var v = On(q.x, q.y, 0.0012f); pts.Add(v); cen += v; }
+                cen /= pts.Count; cen.z -= 0.004f;
+                hb.FlatFan(pts, cen, Mats.Shade(dark, 0.6f), dark, Vector3.forward);
+                var rr = new List<float>(); var rp = new List<Vector3>();
+                foreach (var v in pts) { rp.Add(v + new Vector3(0, 0, 0.0008f)); rr.Add(rimR); }
+                hb.Tube(rp, rr, 5, rim, false);
+            }
+            Vector2 Ell(float u, float cx, float cy, float rx, float ry) => new Vector2(cx + Mathf.Cos(u * Mathf.PI * 2) * rx, cy + Mathf.Sin(u * Mathf.PI * 2) * ry);
+
+            // ---- mouth
+            switch (expr)
+            {
+                default: // neutral: soft smile line, upper/lower lip
+                    {
+                        var ln = new List<Vector3>(); var rad = new List<float>();
+                        for (int i = 0; i <= 8; i++)
+                        {
+                            float u = i / 8f * 2f - 1f, x = u * 0.034f;
+                            ln.Add(new Vector3(x, my + u * u * 0.007f, FaceZ(P, x, my + u * u * 0.007f) - 0.0005f));
+                            rad.Add(0.0042f * (1f - u * u * 0.45f));
+                        }
+                        hb.Tube(ln, rad, 6, line);
+                        hb.Sphere(new Vector3(0, my - 0.012f, mz - 0.004f), new Vector3(0.024f, 0.009f, 0.011f), lip, 5, 10);
+                        hb.Sphere(new Vector3(0, my + 0.007f, mz - 0.003f), new Vector3(0.022f, 0.005f, 0.008f), Mix(lip, skin, 0.4f), 4, 10);
+                        break;
+                    }
+                case ExprShocked: // a round "O"
+                    Open(u => Ell(u, 0, my - 0.006f, 0.017f, 0.024f), 18, lip, 0.0052f);
+                    hb.Sphere(On(0, my - 0.022f, -0.0005f), new Vector3(0.011f, 0.005f, 0.004f), tongue, 4, 8);
+                    break;
+                case ExprAngry: // gritted teeth in a flat, down-turned mouth
+                    Open(u => Ell(u, 0, my - 0.004f, 0.029f, 0.0105f), 20, Mats.Shade(lip, 0.85f), 0.0042f);
+                    hb.Sphere(On(0, my - 0.004f, 0.0006f), new Vector3(0.026f, 0.0085f, 0.0035f), teeth, 4, 12);
+                    Curve(u => new Vector2((u * 2 - 1) * 0.024f, my - 0.004f), 6, 0.0011f, 0.0013f, Mats.Shade(teeth, 0.6f), 0.0042f);
+                    for (int k = -2; k <= 2; k++) Curve(u => new Vector2(k * 0.0085f, my - 0.011f + u * 0.014f), 2, 0.0009f, 0.0011f, Mats.Shade(teeth, 0.65f), 0.0042f);
+                    for (int k = -1; k <= 1; k += 2) Curve(u => new Vector2(k * (0.03f + u * 0.008f), my - 0.004f - u * u * 0.011f), 4, 0.0026f, 0.003f, line, 0.001f); // corners pulled down
+                    break;
+                case ExprLaugh: // big open "D" with upper teeth and a tongue
+                    {
+                        System.Func<float, Vector2> d = u =>
+                        {
+                            float a = u * Mathf.PI * 2;
+                            float x = Mathf.Cos(a) * 0.036f, y = Mathf.Sin(a);
+                            return new Vector2(x, my + 0.004f + (y > 0 ? y * 0.005f : y * 0.026f) + Mathf.Abs(Mathf.Cos(a)) * 0.004f);
+                        };
+                        Open(d, 24, lip, 0.0045f);
+                        hb.Sphere(On(0, my + 0.0035f, 0.0004f), new Vector3(0.028f, 0.0055f, 0.004f), teeth, 4, 12);
+                        hb.Sphere(On(0, my - 0.016f, -0.0006f), new Vector3(0.019f, 0.008f, 0.005f), tongue, 5, 10);
+                        // happy cheeks
+                        for (int k = -1; k <= 1; k += 2) hb.Sphere(On(k * 0.062f, my + 0.032f, -0.006f), new Vector3(0.024f, 0.016f, 0.014f), Mix(skin, new Color32(240, 110, 110, 255), 0.35f), 5, 8);
+                        break;
+                    }
+                case ExprSputter: // puffed cheeks, small open mouth to one side (spitting water)
+                    Open(u => Ell(u, 0.009f, my - 0.003f, 0.012f, 0.009f), 14, lip, 0.0045f);
+                    for (int k = -1; k <= 1; k += 2) hb.Sphere(On(k * 0.058f, my + 0.012f, -0.012f), new Vector3(0.032f, 0.027f, 0.024f), Mix(skin, new Color32(240, 120, 120, 255), 0.2f), 6, 10);
+                    break;
+                case ExprDizzy: // wobbly line with the tongue poking out
+                    Curve(u => new Vector2((u * 2 - 1) * 0.033f, my - 0.004f + Mathf.Sin(u * Mathf.PI * 3) * 0.0045f), 12, 0.0026f, 0.0036f, line);
+                    hb.Sphere(On(0.014f, my - 0.011f, 0.002f), new Vector3(0.009f, 0.011f, 0.005f), tongue, 5, 8);
+                    break;
+            }
+
+            // ---- eyes drawn on the face (the eyeballs are hidden for these)
+            for (int s = -1; s <= 1; s += 2)
+            {
+                float ex = s * EyeX;
+                switch (expr)
+                {
+                    case ExprLaugh: // happy closed arcs  ^ ^
+                        Curve(u => new Vector2(ex + (u * 2 - 1) * 0.026f, EyeY - 0.006f + Mathf.Sin(u * Mathf.PI) * 0.014f), 8, 0.0035f, 0.0045f, ink, 0.003f);
+                        break;
+                    case ExprSputter: // squeezed shut  > <
+                        Curve(u => new Vector2(ex + s * (Mathf.Abs(u * 2 - 1) * 0.036f - 0.014f), EyeY + (u * 2 - 1) * 0.012f), 6, 0.0034f, 0.004f, ink, 0.003f);
+                        break;
+                    case ExprDizzy: // spirals
+                        Curve(u => { float a = u * Mathf.PI * 4.5f * s, r = 0.003f + u * 0.02f; return new Vector2(ex + Mathf.Cos(a) * r, EyeY + Mathf.Sin(a) * r); }, 28, 0.0022f, 0.0028f, ink, 0.003f);
+                        break;
+                }
+            }
+
+            // ---- brows
+            if (l.extra == 2) return;
+            for (int s = -1; s <= 1; s += 2)
+            {
+                float lift = 0, arch = 0.008f, inner = 0, outer = 0, thick = 1f;
+                switch (expr)
+                {
+                    case ExprShocked: lift = 0.015f; arch = 0.014f; break;
+                    case ExprAngry: inner = -0.012f; outer = 0.008f; arch = 0.002f; thick = 1.3f; break;
+                    case ExprLaugh: lift = 0.008f; arch = 0.012f; break;
+                    case ExprSputter: inner = 0.011f; outer = -0.006f; arch = 0.003f; thick = 1.1f; break;
+                    case ExprDizzy: lift = s > 0 ? 0.012f : -0.004f; arch = s > 0 ? 0.012f : 0.004f; break;
+                }
+                var bp = new List<Vector3>(); var br = new List<float>();
+                for (int i = 0; i <= 5; i++)
+                {
+                    float u = i / 5f, x = s * (0.03f + u * 0.055f);
+                    float y = EyeY + 0.038f + lift + Mathf.Sin(u * Mathf.PI) * arch - u * 0.004f + Mathf.Lerp(inner, outer, u);
+                    bp.Add(new Vector3(x, y, FaceZ(P, x, y) + 0.003f));
+                    br.Add(0.0058f * (1.1f - u * 0.5f) * thick);
+                }
+                hb.Tube(bp, br, 5, browC);
+            }
         }
 
         /// <summary>Hairline (theta limit) by longitude: low at the back, above the ears at the sides,

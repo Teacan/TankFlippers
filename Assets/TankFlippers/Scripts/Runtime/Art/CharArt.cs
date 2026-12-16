@@ -18,10 +18,102 @@ namespace TF
         public float emoteT;
         public Vector3 lookAt; public bool hasLook;
         public float scrub;            // 0..1 arm working
+        public GameObject[] faces;     // one per BodyArt expression (null for robots)
+        public int expr;               // expression to show (BodyArt.Expr*)
+        int exprShown;
+        // reaction being played (NpcHit as int, -1 none), its age, and where it came from (rig-local, y = 0)
+        public int react = -1;
+        public float reactAge;
+        public Vector3 reactFrom = Vector3.forward;
         float phase, blinkT = 2f;
         Quaternion headBase;
 
         void Start() { if (head) headBase = head.localRotation; }
+
+        /// <summary>Body language for being hit by a crew member (kinds = NpcHit: 0 bonk, 1 spray, 2 wash, 3 shove,
+        /// 4 fish slap). Arm angles: x negative raises the arm forward/up; z swings it in across the body (left arm +z,
+        /// right arm -z) or out to the side (left -z, right +z).</summary>
+        void ReactPose(ref Vector3 aL, ref Vector3 aR, ref Vector3 lL, ref Vector3 lR, ref float tilt, ref float yaw, ref float roll, ref float bodyY, ref Vector3 off, ref Quaternion headAdd)
+        {
+            float t = reactAge;
+            float side = reactFrom.x >= 0 ? 1f : -1f;           // which side it came from
+            float fade = Mathf.Clamp01((2.2f - t) / 0.5f);        // blend back out at the end
+            lL = lR = Vector3.zero;
+            switch (react)
+            {
+                case 0: // bonk: head snaps back, then rubbing it and swaying, dizzy
+                    {
+                        float snap = Mathf.Clamp01(1f - t / 0.3f);
+                        tilt = -14f * snap + Mathf.Sin(t * 3.4f) * 5f * fade;
+                        roll = Mathf.Sin(t * 2.6f) * 7f * fade;
+                        headAdd = Quaternion.Euler(-28f * snap + Mathf.Sin(t * 5f) * 6f, Mathf.Sin(t * 3f) * 12f, Mathf.Cos(t * 3.6f) * 8f);
+                        aR = new Vector3(-158f + Mathf.Sin(t * 15f) * 9f, 0, -48f + Mathf.Cos(t * 15f) * 9f);
+                        aL = new Vector3(-20f, 0, -38f + Mathf.Sin(t * 4f) * 10f);
+                        lL = new Vector3(Mathf.Sin(t * 3.4f) * 8f, 0, -4f); lR = new Vector3(-Mathf.Sin(t * 3.4f) * 8f, 0, 4f);
+                        break;
+                    }
+                case 1:
+                case 2: // sprayed: shield the face and turn away, then shake the water off like a dog
+                    if (expr == BodyArt.ExprLaugh)
+                    {
+                        // "wheee!": arms up, bouncing
+                        float b = Mathf.Abs(Mathf.Sin(t * 8f));
+                        aL = new Vector3(-150f, 0, -28f + Mathf.Sin(t * 8f) * 14f); aR = new Vector3(-150f, 0, 28f - Mathf.Sin(t * 8f) * 14f);
+                        bodyY = b * 0.08f * fade; yaw = Mathf.Sin(t * 4f) * 14f;
+                        headAdd = Quaternion.Euler(-14f, 0, Mathf.Sin(t * 8f) * 8f);
+                    }
+                    else if (expr == BodyArt.ExprAngry)
+                    {
+                        // fist shaking, stomping
+                        aR = new Vector3(-118f + Mathf.Sin(t * 20f) * 16f, 0, 12f);
+                        aL = new Vector3(-30f, 0, 34f);
+                        bodyY = Mathf.Max(0, Mathf.Sin(t * 10f)) * 0.03f; tilt = 6f;
+                        lL = new Vector3(-Mathf.Max(0, Mathf.Sin(t * 10f)) * 22f, 0, 0);
+                        headAdd = Quaternion.Euler(10f, 0, Mathf.Sin(t * 20f) * 4f);
+                    }
+                    else if (t < 1.25f)
+                    {
+                        aL = new Vector3(-132f, 0, 30f); aR = new Vector3(-128f, 0, -26f);
+                        tilt = -9f; yaw = -side * 28f; off = new Vector3(-reactFrom.x, 0, -reactFrom.z) * 0.06f;
+                        headAdd = Quaternion.Euler(14f, -side * 40f, side * 8f);
+                        lL = new Vector3(-8f, 0, 0); lR = new Vector3(6f, 0, 0);
+                    }
+                    else
+                    {
+                        float k = Mathf.Clamp01(1f - (t - 1.25f) / 0.9f);
+                        yaw = Mathf.Sin(t * 44f) * 16f * k; roll = Mathf.Sin(t * 44f + 1f) * 6f * k;
+                        headAdd = Quaternion.Euler(0, Mathf.Sin(t * 44f + 0.5f) * 30f * k, 0);
+                        aL = new Vector3(-12f, 0, -30f + Mathf.Sin(t * 44f) * 12f * k); aR = new Vector3(-12f, 0, 30f - Mathf.Sin(t * 44f) * 12f * k);
+                    }
+                    break;
+                case 3: // shoved: stumble away, arms windmilling
+                    {
+                        float k = Mathf.Clamp01(1f - t / 0.9f);
+                        var d = new Vector3(-reactFrom.x, 0, -reactFrom.z);
+                        float push = Mathf.Sin(Mathf.Clamp01(t / 0.9f) * Mathf.PI) * 0.12f;
+                        off = d * push;
+                        tilt = d.z * 16f * k; roll = -d.x * 16f * k;
+                        aL = new Vector3(-90f + Mathf.Sin(t * 17f) * 75f * k, 0, -45f); aR = new Vector3(-90f + Mathf.Cos(t * 17f) * 75f * k, 0, 45f);
+                        if (k <= 0) { aL = new Vector3(-10f, 0, -12f); aR = new Vector3(-62f, 0, 18f); } // brushing off the shirt
+                        lL = new Vector3(Mathf.Sin(t * 14f) * 26f * k, 0, 0); lR = new Vector3(-Mathf.Sin(t * 14f) * 26f * k, 0, 0);
+                        headAdd = Quaternion.Euler(-12f * k, 0, 0);
+                        break;
+                    }
+                default: // fish slap: head whips away, hand to the cheek, then wiping the slime off
+                    {
+                        float snap = Mathf.Clamp01(1f - t / 0.45f);
+                        headAdd = Quaternion.Euler(-6f * snap, -side * 52f * snap + -side * 10f, side * 10f * snap);
+                        yaw = -side * 12f * snap;
+                        var cheek = new Vector3(-150f, 0, -30f);   // right-arm values (inward = -z)
+                        var wipe = new Vector3(-136f + Mathf.Sin(t * 12f) * 12f, 0, -34f - Mathf.Sin(t * 12f) * 22f);
+                        var hand = t < 0.9f ? cheek : wipe;
+                        if (side > 0) aR = hand; else aL = new Vector3(hand.x, 0, -hand.z);
+                        if (side > 0) aL = new Vector3(-10f, 0, -20f); else aR = new Vector3(-10f, 0, 20f);
+                        tilt = -6f * snap;
+                        break;
+                    }
+            }
+        }
 
         void LateUpdate()
         {
@@ -49,14 +141,18 @@ namespace TF
                 case 7: aR = new Vector3(-90, 0, 0); break;
                 case 8: bodyTilt = Mathf.Sin(emoteT * 20) * 8; aL = new Vector3(-30, 0, -60); aR = new Vector3(-30, 0, 60); break;
             }
-            if (armL) armL.localRotation = Quaternion.Slerp(armL.localRotation, Quaternion.Euler(aL), 1 - Mathf.Exp(-14 * dt));
-            if (armR) armR.localRotation = Quaternion.Slerp(armR.localRotation, armOverride && emote == 0 ? armTarget : Quaternion.Euler(aR), 1 - Mathf.Exp(-14 * dt));
-            if (legL) legL.localRotation = Quaternion.Slerp(legL.localRotation, Quaternion.Euler(lL), 1 - Mathf.Exp(-14 * dt));
-            if (legR) legR.localRotation = Quaternion.Slerp(legR.localRotation, Quaternion.Euler(lR), 1 - Mathf.Exp(-14 * dt));
+            float bodyRoll = 0; Vector3 bodyOff = Vector3.zero; Quaternion headAdd = Quaternion.identity;
+            bool reacting = react >= 0;
+            if (reacting) ReactPose(ref aL, ref aR, ref lL, ref lR, ref bodyTilt, ref bodyYaw, ref bodyRoll, ref bodyY, ref bodyOff, ref headAdd);
+            float limbK = 1 - Mathf.Exp(-(reacting ? 24 : 14) * dt);
+            if (armL) armL.localRotation = Quaternion.Slerp(armL.localRotation, Quaternion.Euler(aL), limbK);
+            if (armR) armR.localRotation = Quaternion.Slerp(armR.localRotation, armOverride && emote == 0 ? armTarget : Quaternion.Euler(aR), limbK);
+            if (legL) legL.localRotation = Quaternion.Slerp(legL.localRotation, Quaternion.Euler(lL), limbK);
+            if (legR) legR.localRotation = Quaternion.Slerp(legR.localRotation, Quaternion.Euler(lR), limbK);
             if (body)
             {
-                body.localPosition = Vector3.Lerp(body.localPosition, new Vector3(0, bodyY, 0), 1 - Mathf.Exp(-12 * dt));
-                body.localRotation = Quaternion.Slerp(body.localRotation, Quaternion.Euler(bodyTilt + Mathf.Clamp(sp, 0, 6) * 1.5f, bodyYaw, 0), 1 - Mathf.Exp(-10 * dt));
+                body.localPosition = Vector3.Lerp(body.localPosition, new Vector3(bodyOff.x, bodyY, bodyOff.z), 1 - Mathf.Exp(-(reacting ? 18 : 12) * dt));
+                body.localRotation = Quaternion.Slerp(body.localRotation, Quaternion.Euler(bodyTilt + Mathf.Clamp(sp, 0, 6) * 1.5f, bodyYaw, bodyRoll), 1 - Mathf.Exp(-(reacting ? 18 : 10) * dt));
             }
             if (head)
             {
@@ -71,16 +167,25 @@ namespace TF
                         target = Quaternion.Euler(Mathf.Clamp(pitch, -40, 40), Mathf.Clamp(yaw, -75, 75), 0);
                     }
                 }
-                head.localRotation = Quaternion.Slerp(head.localRotation, target, 1 - Mathf.Exp(-8 * dt));
+                head.localRotation = Quaternion.Slerp(head.localRotation, target * headAdd, 1 - Mathf.Exp(-(reacting ? 20 : 8) * dt));
             }
             if (gripR && gripR.activeSelf != gripping) { gripR.SetActive(gripping); if (openR) openR.SetActive(!gripping); }
+            if (faces != null && expr != exprShown && expr >= 0 && expr < faces.Length)
+            {
+                if (faces[exprShown] != null) faces[exprShown].SetActive(false);
+                if (faces[expr] != null) faces[expr].SetActive(true);
+                exprShown = expr;
+                if (eyes) eyes.gameObject.SetActive(!BodyArt.ExprHidesEyes(expr));
+            }
             if (eyes)
             {
                 blinkT -= dt;
                 float sy = 1;
                 if (blinkT < 0.12f) sy = 0.1f;
                 if (blinkT < 0) blinkT = 2f + Random.value * 3f;
-                eyes.localScale = new Vector3(1, sy, 1);
+                // wide eyes when shocked, a squint when angry
+                var es = exprShown == BodyArt.ExprShocked ? new Vector3(1.16f, 1.22f, 1f) : exprShown == BodyArt.ExprAngry ? new Vector3(1f, 0.68f, 1f) : Vector3.one;
+                eyes.localScale = new Vector3(es.x, es.y * sy, es.z);
             }
         }
     }
@@ -187,8 +292,22 @@ namespace TF
                 hb.Cylinder(new Vector3(0.2f, 0.25f, 0), 0.18f, 0.008f, 0.008f, 4, shirt);
                 hb.Sphere(new Vector3(0.2f, 0.44f, 0), 0.025f, Mats.Glow(acc), 5, 7);
             }
-            else BodyArt.Head(hb, l);
+            Vector3[,] skull = null;
+            if (!l.robot) skull = BodyArt.Head(hb, l, false);
             var headGo = Mats.MakeObj("HeadMesh", hb.ToMesh("head"), Mats.Vertex, head); headGo.layer = layer;
+            if (skull != null)
+            {
+                // one small mesh per expression (mouth, brows, drawn-on eyes); CharRig.expr picks the visible one
+                rig.faces = new GameObject[BodyArt.ExprCount];
+                for (int e = 0; e < BodyArt.ExprCount; e++)
+                {
+                    var fb = new MB();
+                    BodyArt.FaceParts(fb, l, skull, e);
+                    var fg = Mats.MakeObj("Face" + e, fb.ToMesh("face" + e), Mats.Vertex, head); fg.layer = layer;
+                    fg.SetActive(e == 0);
+                    rig.faces[e] = fg;
+                }
+            }
             if (!l.robot)
             {
                 var eb = new MB();
