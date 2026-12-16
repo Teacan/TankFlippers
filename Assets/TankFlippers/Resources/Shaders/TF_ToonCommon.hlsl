@@ -1,0 +1,132 @@
+#ifndef TF_TOON_COMMON
+#define TF_TOON_COMMON
+
+#include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
+
+TEXTURE2D(_BaseMap); SAMPLER(sampler_BaseMap);
+TEXTURE3D(_DirtVol); SAMPLER(sampler_DirtVol);
+
+CBUFFER_START(UnityPerMaterial)
+    float4 _BaseMap_ST;
+    half4 _BaseColor;
+    half4 _ShadeColor;
+    half _RampThreshold;
+    half _RampSmooth;
+    half4 _RimColor;
+    half _RimPower;
+    half4 _SpecColor2;
+    half _SpecSize;
+    half4 _EmissionColor;
+    half _GlowStrength;
+    half4 _DirtColor;
+    half4 _DirtColor2;
+    half _DirtAmount;
+    half _DirtScale;
+    float4 _DirtMin;
+    float4 _DirtSize;
+    half _DirtEnabled;
+    half _SwimAmp;
+    half _SwimFreq;
+    half _SwimSpeed;
+    half _SwimPhase;
+    half _SwimHead;
+    half _SwimTail;
+    half _FlapAmp;
+    float _WaterHeight;
+    half _CausticStrength;
+    half _ViewModel;
+    half _Highlight;
+    half _Wet;
+    half _Pale;
+    half _Cull;
+CBUFFER_END
+
+float3 _TF_AmbientSky;
+float3 _TF_AmbientGround;
+
+// --- Deformation -------------------------------------------------------------
+float3 TF_Deform(float3 posOS)
+{
+    float denom = max(0.0001, _SwimHead - _SwimTail);
+    float t = saturate((_SwimHead - posOS.z) / denom);
+    float w = t * t * 0.85 + 0.15 * t;
+    float ph = _Time.y * _SwimSpeed + _SwimPhase;
+    posOS.x += sin(ph + posOS.z * _SwimFreq) * _SwimAmp * w;
+    // flap (rays / pectoral wings): bend tips up/down with distance from centre line
+    posOS.y += sin(ph * 0.5 + posOS.z * 2.0) * _FlapAmp * posOS.x * posOS.x * 4.0;
+    return posOS;
+}
+
+float4 TF_ViewModelClip(float4 cs)
+{
+    if (_ViewModel > 0.5)
+    {
+    #if UNITY_REVERSED_Z
+        cs.z = lerp(cs.z, cs.w, 0.92);
+    #else
+        cs.z = lerp(cs.z, -cs.w, 0.92);
+    #endif
+    }
+    return cs;
+}
+
+// --- Noise -------------------------------------------------------------------
+float TF_Hash(float3 p)
+{
+    p = frac(p * 0.3183099 + 0.1);
+    p *= 17.0;
+    return frac(p.x * p.y * p.z * (p.x + p.y + p.z));
+}
+
+float TF_Noise(float3 x)
+{
+    float3 i = floor(x);
+    float3 f = frac(x);
+    f = f * f * (3.0 - 2.0 * f);
+    return lerp(lerp(lerp(TF_Hash(i + float3(0,0,0)), TF_Hash(i + float3(1,0,0)), f.x),
+                     lerp(TF_Hash(i + float3(0,1,0)), TF_Hash(i + float3(1,1,0)), f.x), f.y),
+                lerp(lerp(TF_Hash(i + float3(0,0,1)), TF_Hash(i + float3(1,0,1)), f.x),
+                     lerp(TF_Hash(i + float3(0,1,1)), TF_Hash(i + float3(1,1,1)), f.x), f.y), f.z);
+}
+
+float TF_Fbm(float3 p)
+{
+    float v = 0.0;
+    float a = 0.5;
+    for (int k = 0; k < 4; k++)
+    {
+        v += a * TF_Noise(p);
+        p = p * 2.03 + 17.1;
+        a *= 0.5;
+    }
+    return v;
+}
+
+float2 TF_Hash2(float2 p)
+{
+    p = float2(dot(p, float2(127.1, 311.7)), dot(p, float2(269.5, 183.3)));
+    return frac(sin(p) * 43758.5453);
+}
+
+// Animated voronoi edge pattern for cartoon caustics
+float TF_Caustic(float2 p, float t)
+{
+    float2 ip = floor(p);
+    float2 fp = frac(p);
+    float d1 = 8.0, d2 = 8.0;
+    for (int y = -1; y <= 1; y++)
+    for (int x = -1; x <= 1; x++)
+    {
+        float2 g = float2(x, y);
+        float2 o = TF_Hash2(ip + g);
+        o = 0.5 + 0.45 * sin(t + 6.2831 * o);
+        float2 r = g + o - fp;
+        float d = dot(r, r);
+        if (d < d1) { d2 = d1; d1 = d; }
+        else if (d < d2) { d2 = d; }
+    }
+    float e = sqrt(d2) - sqrt(d1);
+    return 1.0 - smoothstep(0.02, 0.12, e);
+}
+
+#endif

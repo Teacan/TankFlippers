@@ -1,0 +1,136 @@
+# Tank Flippers: Game State and Roadmap
+
+_Last updated: 2026-12-16. **Update this file every time you push** (move items, add the date)._
+
+Legend: ✅ done and verified in an automated run · 🟡 implemented, needs more testing or polish · ⬜ planned
+
+---
+
+## 1. The original brief (from the project owner)
+
+* A Unity simulator: **PowerWash Simulator satisfaction + House Flipper redesigning / replacing / rearranging**.
+* Job: clean aquariums in people's homes, later big fish facilities and amusement parks.
+* Core loop: **save the fish → empty the tank → clean the tank → refill the water → replace broken
+  equipment → rearrange plants / add new decor (depending on the job) → put the fish back.**
+* Own **aquarium shop** with tanks of different sizes and fish to sell; a **repair station** in the back.
+* **Steal fish** from customers, with a penalty if they notice.
+* **Compendium (Fishdex)** of collectible fish; saltwater vs freshwater fish need different water.
+* High fish variety including rarities and goofy / funny / absurd / horrifying fish.
+* **Multiplayer**, at least LAN, with no bugs, desync or bad connection issues; funny player interactions.
+* Real-game feel: start screen, options, a little story, many jobs at different locations, steady
+  progression, unlocks, different tools, a **phone** as the menu (orders, jobs, …).
+* Up to 4 players, each with a different, cool character.
+* Style: **modern cartoony and artsy** (think Roboquest). Windows PC, default **1920×1080** plus **2K** options.
+* New Input System only. Blender exists on the dev machine (not needed so far; all art is procedural).
+
+---
+
+## 2. What is built
+
+### Core and tech
+* ✅ Single-scene architecture: `GameRoot` boots rendering, options, menus and audio; everything else is built in code.
+* ✅ Procedural art pipeline: `MB` mesh builder; fish, props, characters, tools, rooms and tanks are all generated meshes.
+* ✅ Custom URP shaders: toon (rim, band shading, dirt volumes, highlight pulse, viewmodel depth squash),
+  glass (layered dirt), water (murk and level), outline (fullscreen, resolution-scaled), particles, sky.
+* ✅ Synthesized audio (`Audio.cs`): all SFX and music generated at startup.
+* ✅ Options: resolution (1080p / 1440p / 4K / 900p / 720p), display mode, quality, outline, FOV,
+  sensitivity, head bob, screen shake, UI scale, volumes. Saved in PlayerPrefs.
+* ✅ Save slots (host-owned, `persistentDataPath/slotN.tfsave`) with autosave.
+
+### Cleaning and job loop
+* ✅ Tools: Hands, Net, Magnet Scraper, Sponge, Gravel Vac, Algae Brush, Hose (drain / fill, fresh / salt),
+  Pressure Washer, each with a viewmodel, sounds and particles.
+* ✅ Dirt: per-surface R8 3D textures; glass has an inside algae layer and an outside smudge layer.
+  Strokes are commutative (order-independent), so peers converge.
+* ✅ Job tasks (`Task` enum): Catch, Drain, GlassIn, GlassOut, Gravel, Decor, Equip, Refill, Return, Junk, Rearrange.
+  HUD checklist with live percentages. Payout popup with completion %, stars, bonuses and penalties.
+* ✅ Fish handling: net (capacity grows with upgrades), bucket, release into a tank, drop, fish dry out on the floor,
+  water type matters (wrong water makes fish sick), brackish if you mix.
+* ✅ Equipment: filter, heater, light, air pump, skimmer slots; remove (hold E), install, broken parts.
+* ✅ Full solo run verified by `TestBot.Play`: shop → phone → accept job → drive → net fish → drain → scrape →
+  sponge → hose → pause → drive home → payout → leave to title.
+
+### Shop, economy, collection
+* ✅ Shop location with display tanks, shelves, posters, repair bench, sell bin, trash, delivery area, shop PC, van, bed.
+* ✅ AquaMart purchases are delivered as packages (open with E); tanks come in tank boxes (unbox on the shop floor).
+* ✅ Fish market: buy fish as bags; pour a bag into a filled tank.
+* ✅ Repair bench minigame (timing bar, 3 hits) that consumes a Spare Parts Kit.
+* ✅ Sell bin (equipment, decor, plants, fish bags), trash (junk gives XP).
+* ✅ Stealing: F pockets net fish. Caught immediately if the client watches (fine plus XP loss); otherwise
+  there's a chance at payout to be noticed. Pocketed fish come home with you.
+* ✅ Fishdex: 91 species, 5 rarities, 4 flavours (normal, goofy, absurd, horror), seen/caught states, 3D icons.
+* 🟡 Shop display tanks sell fish to NPC shoppers while you're away (implemented; balance untested).
+* 🟡 `TestBot.Shop` (new) exercises repair, unbox, buy, plant, bag-release, sell and steal.
+  First run found a design gap (see section 4).
+
+### Locations and story
+* ✅ 12 locations (`Locations.Defs`): Shop, Grandma Edna, Dorm 4B, Dentist, Pemberton House, Sushi Zen,
+  Villa Goldfinch, Dr. Kraken's Lab, BigFin Fish Farm, Oceanarium, Haunted Lighthouse, Splashtopia Mega Tank.
+  Each is a procedurally dressed room or house with a client NPC, a van and tank slots.
+* ✅ Story via phone messages (`Story` in `Jobs.cs`): inherited shop, AquaCorp debt, Barnaby tips, milestone
+  messages, ending at Splashtopia (sets `Meta.ended`).
+* ✅ Job board generation by level; the tutorial gives exactly one job (Grandma Edna) until `tutorialDone`.
+
+### Multiplayer
+* ✅ Host / join via LAN discovery (UDP 47777) or IP (game port 47770). Solo = host on localhost.
+* ✅ Event-sourced world sync; late joiners get snapshot chunks; per-surface dirt checksums every 4 s with
+  repair; client-predicted cleaning.
+* ✅ Verified by `Tools/lan.sh`: host and client clean the same tank simultaneously and the dirt checksums
+  come out **identical**.
+* ✅ 4 characters (Finn Waddle, Coral Reyes, Gus "Barnacle" Bob, B.L.U.B.) with distinct models and colours.
+* ✅ Interactions: hose/washer knockback, shove, fish slap, emotes, dance, high five, chat, name tags.
+* ✅ HUD shows HOST/CLIENT, player count, LAN IP, ping.
+
+### UI
+* ✅ Title screen with a live aquarium and the 4 characters, save slots, character select, host/join, options.
+* ✅ Pause menu, toasts (de-duplicated), popups, chat, crosshair prompts, hotbar with icons, job checklist.
+* ✅ Phone apps: Home, Jobs, AquaMart, Fish Market, Fishdex, Messages, Bank, Shop, Crew.
+
+---
+
+## 3. In progress (where the last session stopped)
+
+Working on **Step 4 · Shop systems test** (`TestBot.Shop`, run with `Tools/run.sh -tf_test shop`).
+First run log:
+```
+broken part: Drip-Hang Filter  spare parts 1
+after repair broken=False      spare parts 0      ✅ repair works
+installed filter slot=-1                         ❌ both starter tanks already HAVE a filter
+→ player kept holding the filter, so every later Hold (castle, plants, fish bag) failed and the
+  "sell" step sold the filter instead.
+pocket: stolen 3 caught 0 in pocket 3            ✅ stealing works, fish come home
+```
+**Next action:** make the starter **nano tank start without a filter** (`WorldServer.NewShop`), so the repaired
+filter has a home and the repair tutorial makes sense. Add a Barnaby message on day 1 that points to it.
+Make the test pick the tank without a filter, re-run and verify every step, then look at the `s01`–`s05` screenshots.
+
+---
+
+## 4. Next up (ordered)
+
+1. ⬜ Finish shop-systems verification (above). Also check: tank box → new tank placement, SellTank, Feed,
+   shoppers buying from display tanks, passive income at NewDay.
+2. ⬜ Phone / jobs / story / progression pass: verify every phone app by screenshot, job variety across
+   all 12 locations (run a test that travels to every location and screenshots it), level-up flow,
+   tool unlock purchases, debt payment, ending.
+3. ⬜ Multiplayer pass: 3–4 player test, late join mid-job, client leaving and rejoining, host leaving,
+   gag interactions verified over the network, each character's look in game.
+4. ⬜ Polish: UI at 2560×1440 and 3840×2160 (screenshots), options persistence, menu transitions, title flow,
+   tutorial hints for first-time players, sound mix, a credits screen.
+5. ⬜ Final: full regression (`play`, `shop`, `lan`), save `Main.unity`, update docs, push.
+
+## 5. Planned / ideas backlog
+* ⬜ Rearrange jobs with a "client wish" (target layout/theme) and a style score.
+* ⬜ More job modifiers: time pressure, VIP fish, escaped fish on the floor, a dirty-water flood.
+* ⬜ Shop customisation (wallpaper, floor, sign), more tank sizes / shapes (bow-front, cylinder, wall tank).
+* ⬜ Fish breeding / rare variants in the shop; Fishdex completion rewards.
+* ⬜ Steam-style achievements (local), statistics page.
+* ⬜ Controller support (Input System gamepad bindings).
+* ⬜ Optional Blender-made hero assets (Blender is available locally) where procedural art falls short.
+
+## 6. Known issues
+* 🟡 Possible hard-edged light pool on floors in some rooms (toon diffuse from point lights). Specular was
+  restricted to the main light and to curved surfaces; verify in `p14_sponge` / `p16_room` shots.
+* 🟡 Job location spawn sometimes faces a wall (cosmetic).
+* 🟡 Sponge viewmodel sleeve looks a bit chunky.
+* The tutorial board shows one job only. This is by design.

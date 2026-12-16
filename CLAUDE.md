@@ -1,0 +1,112 @@
+# CLAUDE.md: working guide for Tank Flippers
+
+Read this first, then [`GAMESTATE.md`](GAMESTATE.md) (status, next steps, known issues) and
+[`README.md`](README.md) (game overview, controls).
+
+## How the owner wants you to work
+* **Work autonomously.** Don't ask questions or bother the owner. Make sensible decisions yourself.
+* **Fix bugs yourself.** If stuck, take the fastest fix. Don't spend long on one problem; try another route.
+* **Make it as good as you possibly can.** Quality, juice and polish matter (satisfying cleaning, funny moments).
+* **Send visual updates** (screenshots) after each big step.
+* **After every big step:** update `GAMESTATE.md` (move items between sections and date it), commit, and
+  **push to GitHub** (`origin main`).
+* Target: Windows PC, default **1920×1080**, plus 2K (2560×1440) and 4K options. The UI must look right at all of them.
+* **New Input System only** (`UnityEngine.InputSystem`). Never use `UnityEngine.Input`.
+* Scripts compile in seconds: never use long fixed waits. Check the log or console for errors after every change.
+* When finishing a session in the editor: stop Play, save the scene, and end with a short summary plus the controls.
+
+## Environment
+* Unity **6000.7.0f1**. On the original machine: `E:/Unity_Projekte/hub/6000.7.0f1/Editor/Unity.exe`
+  (set `UNITY_EXE` elsewhere). Project: this repo root.
+* Packages: URP 17.7, Input System 6.7, uGUI + TMP 2.7, Netcode for GameObjects 2.14, Unity Transport.
+* Shell: the `Tools/*.sh` scripts are for **Git Bash** on Windows. Blender is at
+  `E:/SteamLibrary/steamapps/common/Blender/blender.exe` but unused (all art is procedural).
+
+## Build and test loop (the fast path)
+```bash
+Tools/build.sh                         # batch-compile + build Build/TankFlippers.exe (~5–15 s warm)
+Tools/build.sh TF.TFSetup.SetupProject # recreate layers / renderer / net prefabs / Main scene
+Tools/run.sh -tf_test play             # solo play-through, writes screenshots p01..p19
+Tools/run.sh -tf_test shop             # shop systems: repair, unbox, buy, plant, bag, sell, steal (s01..s05)
+Tools/run.sh -tf_test title            # title screen screenshot
+Tools/run.sh -tf_test showcase|fish    # tank showcase / fish gallery (-tf_page N)
+Tools/lan.sh                           # host + client on one PC; "sums" lines must be identical
+```
+* Output goes to `Tools/out/` (git-ignored): `build.log`, `run.log`, `host.log`, `join.log`, `shots/*.png`.
+* **Batch mode fails if the Unity editor has the project open.** Close it, or test inside the editor.
+* Always **look at the screenshots** (Read the PNGs) after visual changes. Bugs hide there.
+* `build.sh` prints `error CS…` lines; `run.sh` prints `[TFTest]` log lines, exceptions and errors.
+* Launch args (`Boot.Arg`): `-tf_test <mode>`, `-tf_shotdir <dir>`, `-tf_shotname`, `-tf_char <0-3>`,
+  `-tf_joindelay <s>`, `-tf_page <n>`, `-tf_dirty <0-1>`. Explicit `-screen-width` skips saved display options.
+* Add new automated checks to `Scripts/Runtime/Core/TestBot.cs` and a `case` in `GameRoot.Start`.
+  Helpers: `WaitGame`, `LookFrom`, `FaceTank`, `FirstTank`, `FindProp`, `Cmd(w => …)`, `Boot.Shot(name)`,
+  `In.FakeLMB/FakeRMB` (hold mouse buttons), `HUD.CloseAllPopups()`, `Phone.I.GoPublic(appIndex)`.
+
+## Architecture in one page
+* **One scene** (`Assets/Scenes/Main.unity`) with one GameObject running `GameRoot`. Everything else
+  (meshes, materials, textures, UI, audio, net prefabs' visuals) is created in code at runtime.
+* **Boot:** `GameRoot.Awake` → `Options.Load`, `Boot.SetupRendering` (camera, sun, post, outline),
+  `Options.ApplyDisplay`, `UIKit.EnsureEventSystem`, `Sfx.Init`, `Menus.Create`. `Start` shows the title or runs a TestBot mode.
+* **Session** (`Core/Session.cs`): host / join / leave, save slots (`persistentDataPath/slotN.tfsave`), autosave.
+  Solo play = a host bound to localhost.
+* **Networking** (`Net/`): `NetBoot` owns the NetworkManager and Unity Transport (game port **47770**,
+  LAN discovery UDP **47777**). `NetGame` is the single replicated object; `NetPlayer` is one per player
+  (owner-simulated movement, 20 Hz unreliable).
+  * **Server-authoritative, event-sourced world.** Clients send commands: `NetGame.I.Cmd(bytes)` with a
+    `Cmd.*` byte (defined at the top of `Game/WorldServer.cs`). The server handles them in
+    `World.HandleCmd`, writes events with `E(Op.X)…`, and `Commit()` applies them locally. `Flush()` broadcasts
+    them to clients, which apply the *same* code path (`World.Apply(op, r)`).
+  * Late join: snapshot chunks (`SnapBegin … SnapEnd`). `Meta` (money, xp, day, dex, job, board…) is sent
+    whole via `Op.Meta`.
+  * Binary format: `Wire.cs` `W`/`R` (`B, Bo, S, U16, I, L, U, F, V, Q, Str, Bytes`). **Reads must mirror writes exactly.**
+  * **Dirt** is not event-sourced per pixel: strokes (`Cmd.Strokes`) are applied locally at once (prediction)
+    and relayed. Strokes are commutative; every 4 s checksums are compared and drifted surfaces are re-sent (`DirtSnap`).
+* **World state** (`Game/World*.cs`): `tanks` (`TankRt` → `TankView`), `props` (`PropRt` → `PropView`), `fish`
+  (`FishRt` → `FishView`, container `FC`: Tank, Bucket, Net, Pocket, Floor, Bag, Gone), `npcs`.
+  `World.cs` holds state + apply, `WorldServer.cs` holds commands, jobs, payout, shop and stations,
+  `WorldNet.cs` holds ticking, sync and checksums.
+* **Locations** (`Game/Locations.cs`): `Defs` (12 `LocDef`s) plus a builder per location (`Shop`, `Edna`, `Dorm`, …)
+  that builds rooms deterministically from a seed on every peer and fills a `LocInfo` (spawns, van, tank
+  slots, stations, delivery / sell / bench positions). Use the `Room(...)` wrapper (records footprints so outdoor
+  trees skip interiors). `Label(...)` world text is rotated yaw + 180 (TMP faces −Z).
+* **Jobs** (`Game/Jobs.cs`): `Jobs.GenerateBoard` (level-gated; tutorial = 1 job), `Task` enum in `Meta.cs`,
+  progress evaluated in `WorldServer.EvaluateTasks`, payout in `FinishJob`. `Story` sends phone messages.
+* **Data:** `FishDB` (species via `N(name, latin, water, rarity, flavour, blurb)`, price by rarity, weighted
+  random pick), `ItemDB` (items: category, price, level `rep`, model `PM`, equipment type, water).
+* **Gameplay:** `Player.cs` (`In` input helpers: `In.Down(Key.X)`, `In.LMB`, `In.Blocked` when UI is open;
+  `PlayerController`), `Tools.cs` (`PlayerTools`: aiming, prompts, all tool logic, stations, viewmodel),
+  `DirtSurface` (3D dirt texture per surface; IDs `1000 + tank*8 + pane` for glass, `1000000 + propId` for props).
+* **Art:** `MB` mesh builder (transform stack, primitives, rounded boxes), `Mats` (material cache, `Toon`,
+  `Vertex`), `Tex` (procedural textures), `FishArt`, `PropArt`, `EnvArt`, `CharArt` (4 player characters + NPCs),
+  `ToolArt`, `TankView`, `Fx` (particles).
+* **UI** (`UI/`): `UIKit` (code-built uGUI, palette, fonts, `Panel`, `Text`, `Button`, `At`, `Size`),
+  `HUD`, `Phone` (apps enum: Home, Jobs, AquaMart, FishMart, Dex, Messages, Bank, Shop, Crew), `Menus`
+  (title, slots, character select, join, options, pause), `Icons` (3D → RenderTexture icons).
+  Canvas reference resolution 1920×1080 (`ScaleWithScreenSize`, match 0.5) scaled by `Options.UiScale`.
+
+## Recipes
+* **New fish:** add an `N(...)` line in `FishDB`. Appearance is derived from name / flavour / rarity in `FishArt`
+  (check it with `-tf_test fish`).
+* **New item / decor / equipment:** add to `ItemDB` (+ a `PM` model and a builder in `PropArt`). AquaMart lists it automatically by category.
+* **New command:** add a `Cmd` const (unique byte), a `case` in `World.HandleCmd` (validate everything, since
+  clients may lie), and send it with `NetGame.I.Cmd(new W().B(Cmd.X)…ToArray())`.
+* **New replicated state:** add an `Op` const, write it on the server with `E(Op.X)…; Commit();`, read it in
+  `World.Apply`, and include it in the snapshot writer if it's persistent.
+* **New location:** a `LocDef` in `Defs` + a builder `case` in `Locations.Build` + tank slots / stations in `LocInfo`.
+* **New phone app:** extend `Phone.App` and add a page builder plus a home icon.
+
+## Pitfalls already hit (don't repeat)
+* TMP in this version: use `textWrappingMode = TextWrappingModes.NoWrap/Normal` (`enableWordWrapping` is gone).
+* Never use `??` or `?.` on UnityEngine.Object (destroyed objects aren't null). Use explicit `!= null`.
+* Toon shader: specular only from the main light and only on curved surfaces (flat floors got hard blobs).
+* Viewmodels must be destroyed with `PlayerTools` (or they float over the title screen).
+* Toasts are de-duplicated (same text within 4 s refreshes the existing one).
+* `Menus.TogglePause` creates `Menus` if needed. `Menus.Create()` runs in `GameRoot.Awake` (autosave depends on `Session.Tick`).
+* Segoe UI fonts are copied locally by `TFSetup.EnsureFonts` and are git-ignored (licence). Never commit them.
+* Equipment must be installed via `Cmd.Install` (`Cmd.Place` refuses equipment). One per slot per tank.
+* A player can hold only one prop: a failed `Install`/`Place` leaves it in hand and blocks the next `Hold`.
+
+## Git
+* Remote: `origin` → GitHub `Teacan/TankFlippers` (public). Branch `main`.
+* Never commit `Library/`, `Build/`, `Logs/`, `UserSettings/`, `Tools/out/`, `*.csproj` or the Segoe fonts (see `.gitignore`).
+* Commit message: what changed and why; end with the Co-Authored-By line your harness specifies.

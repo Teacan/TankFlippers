@@ -1,0 +1,218 @@
+using System.Collections.Generic;
+using UnityEngine;
+
+namespace TF
+{
+    public enum ItemCat : byte { Tool, Equipment, Decor, Plant, Supply, Tank, Part }
+    public enum EquipType : byte { None, Filter, Heater, Light, AirPump, Skimmer }
+    public enum ToolId : byte { Hands, Net, Scraper, Sponge, GravelVac, Brush, Hose, Washer, Count }
+
+    /// <summary>Prop models built procedurally by PropArt.</summary>
+    public enum PM : ushort
+    {
+        None,
+        // equipment
+        FilterHOB, FilterCanister, FilterTurbo, HeaterBasic, HeaterSmart, HeaterTitan, LightBar, LightSpectrum, LightReef, AirPump, AirPumpSilent, Skimmer,
+        // plants
+        JavaFern, Anubias, AmazonSword, Vallisneria, MossBall, RedLudwigia, CarpetGrass, Kelp, SeaFan, BrainCoral, Staghorn, Anemone, MushroomCoral, CactusPlant,
+        // rocks / wood
+        LavaRock, RiverStone, SlateStack, LiveRock, ArchRock, Driftwood, Spiderwood,
+        // ornaments
+        Castle, ShipWreck, TreasureChest, Diver, Skull, RubberDuck, Toilet, PineappleHouse, Moai, Gnome, Columns, Lighthouse, Volcano, TinySofa, DoNotTapSign, GoldStatue, UFO, SunkenCar, Bathtub, GameConsole, Tombstone, CreepyDoll,
+        // misc world props
+        Package, Bucket, BrokenPart, SaltBag, FishBag, NewPart, PlasticPlant, Boot, SodaCan, Sock, TankBox
+    }
+
+    public class ItemDef
+    {
+        public int id;
+        public string name, desc;
+        public ItemCat cat;
+        public EquipType equip;
+        public int tier;
+        public int price;
+        public int rep;         // reputation needed to buy
+        public PM model;
+        public float scale = 1f;
+        public Water water;     // Fresh/Salt only items (None = any)
+        public string theme;    // "pirate", "zen", "reef", "spooky", "goofy", "nature", "luxury", "scifi"
+        public int beauty;      // decor score
+        public ToolId tool;     // for tool upgrades
+        public string icon = "◆";
+        public bool hidden;     // not in shop
+
+        public ItemDef W(Water w) { water = w; return this; }
+        public ItemDef Th(string t) { theme = t; return this; }
+        public ItemDef Sc(float s) { scale = s; return this; }
+        public ItemDef Hide() { hidden = true; return this; }
+    }
+
+    public static class ItemDB
+    {
+        public static readonly List<ItemDef> All = new List<ItemDef>();
+        static readonly Dictionary<int, ItemDef> byId = new Dictionary<int, ItemDef>();
+        static readonly Dictionary<PM, ItemDef> byModel = new Dictionary<PM, ItemDef>();
+
+        public static ItemDef Get(int id) => byId.TryGetValue(id, out var d) ? d : null;
+        public static ItemDef ByModel(PM m) => byModel.TryGetValue(m, out var d) ? d : null;
+
+        static ItemDef Add(string name, ItemCat cat, PM model, int price, int rep, int beauty, string desc)
+        {
+            var d = new ItemDef { id = All.Count, name = name, cat = cat, model = model, price = price, rep = rep, beauty = beauty, desc = desc };
+            All.Add(d); byId[d.id] = d;
+            if (model != PM.None && !byModel.ContainsKey(model)) byModel[model] = d;
+            return d;
+        }
+
+        static ItemDef Eq(string name, EquipType t, int tier, PM model, int price, int rep, string desc)
+        {
+            var d = Add(name, ItemCat.Equipment, model, price, rep, 0, desc);
+            d.equip = t; d.tier = tier; d.icon = t == EquipType.Filter ? "⟳" : t == EquipType.Heater ? "♨" : t == EquipType.Light ? "☀" : t == EquipType.AirPump ? "∘" : "⚗";
+            return d;
+        }
+
+        static ItemDef Tl(string name, ToolId t, int tier, int price, int rep, string desc)
+        {
+            var d = Add(name, ItemCat.Tool, PM.None, price, rep, 0, desc);
+            d.tool = t; d.tier = tier; d.icon = "✦";
+            return d;
+        }
+
+        static ItemDB()
+        {
+            // ---------------- equipment
+            Eq("Drip-Hang Filter", EquipType.Filter, 1, PM.FilterHOB, 60, 0, "Hang-on-back filter. Gurgles politely.");
+            Eq("AquaFlow Canister", EquipType.Filter, 2, PM.FilterCanister, 180, 2, "Big canister filter. Quiet and thirsty.");
+            Eq("Hydro-Turbo 3000", EquipType.Filter, 3, PM.FilterTurbo, 520, 5, "Industrial grade. Can filter a swimming pool. Or a soup.");
+            Eq("Basic Heater 50W", EquipType.Heater, 1, PM.HeaterBasic, 35, 0, "Keeps tropical fish tropical.");
+            Eq("Smart Heater", EquipType.Heater, 2, PM.HeaterSmart, 120, 2, "Has an app. The app has ads.");
+            Eq("Titanium Heater", EquipType.Heater, 3, PM.HeaterTitan, 340, 5, "Indestructible. Probably.");
+            Eq("LED Light Bar", EquipType.Light, 1, PM.LightBar, 45, 0, "Simple white LED bar.");
+            Eq("Full Spectrum LED", EquipType.Light, 2, PM.LightSpectrum, 150, 2, "Makes plants grow and colours pop.");
+            Eq("Reef Light Pro", EquipType.Light, 3, PM.LightReef, 450, 5, "Blue-white reef light. Corals love it.");
+            Eq("Air Pump", EquipType.AirPump, 1, PM.AirPump, 25, 0, "Bzzzzzzzzzzzz.");
+            Eq("Whisper Air Pump", EquipType.AirPump, 2, PM.AirPumpSilent, 90, 3, "bzzz.");
+            Eq("Protein Skimmer", EquipType.Skimmer, 2, PM.Skimmer, 260, 3, "Saltwater only. Makes gross brown foam. Professional.").W(Water.Salt);
+
+            // ---------------- plants
+            Add("Java Fern", ItemCat.Plant, PM.JavaFern, 12, 0, 3, "Unkillable classic.").W(Water.Fresh).Th("nature");
+            Add("Anubias", ItemCat.Plant, PM.Anubias, 14, 0, 3, "Broad dark leaves. Slow and steady.").W(Water.Fresh).Th("nature");
+            Add("Amazon Sword", ItemCat.Plant, PM.AmazonSword, 18, 0, 4, "Big centerpiece plant.").W(Water.Fresh).Th("nature");
+            Add("Vallisneria", ItemCat.Plant, PM.Vallisneria, 10, 0, 3, "Long ribbon grass.").W(Water.Fresh).Th("nature");
+            Add("Moss Ball", ItemCat.Plant, PM.MossBall, 8, 0, 2, "A fuzzy green ball. Named Kevin.").W(Water.Fresh).Th("zen");
+            Add("Red Ludwigia", ItemCat.Plant, PM.RedLudwigia, 22, 1, 5, "Red stems for contrast.").W(Water.Fresh).Th("nature");
+            Add("Carpet Grass", ItemCat.Plant, PM.CarpetGrass, 16, 1, 3, "A tiny lawn. No mowing.").W(Water.Fresh).Th("zen");
+            Add("Plastic Plant", ItemCat.Plant, PM.PlasticPlant, 5, 0, 1, "Fake. Fish can tell. They judge you.").Th("goofy");
+            Add("Giant Kelp", ItemCat.Plant, PM.Kelp, 24, 1, 4, "Tall swaying kelp.").W(Water.Salt).Th("reef");
+            Add("Sea Fan", ItemCat.Plant, PM.SeaFan, 40, 2, 5, "Delicate purple fan.").W(Water.Salt).Th("reef");
+            Add("Brain Coral", ItemCat.Plant, PM.BrainCoral, 65, 2, 6, "Smarter than some customers.").W(Water.Salt).Th("reef");
+            Add("Staghorn Coral", ItemCat.Plant, PM.Staghorn, 55, 2, 6, "Branchy pink coral.").W(Water.Salt).Th("reef");
+            Add("Anemone", ItemCat.Plant, PM.Anemone, 45, 1, 5, "Clownfish's favourite couch.").W(Water.Salt).Th("reef");
+            Add("Mushroom Coral", ItemCat.Plant, PM.MushroomCoral, 35, 1, 4, "Glowing discs.").W(Water.Salt).Th("reef");
+            Add("Aqua Cactus", ItemCat.Plant, PM.CactusPlant, 30, 3, 4, "Nobody knows how this works.").Th("goofy");
+
+            // ---------------- rocks & wood
+            Add("Lava Rock", ItemCat.Decor, PM.LavaRock, 10, 0, 2, "Porous and dramatic.").Th("nature");
+            Add("River Stones", ItemCat.Decor, PM.RiverStone, 8, 0, 2, "Smooth pebble pile.").Th("zen");
+            Add("Slate Stack", ItemCat.Decor, PM.SlateStack, 20, 0, 3, "Stacked slate cave.").Th("zen");
+            Add("Live Rock", ItemCat.Decor, PM.LiveRock, 35, 1, 4, "Full of tiny critters.").W(Water.Salt).Th("reef");
+            Add("Arch Rock", ItemCat.Decor, PM.ArchRock, 40, 2, 5, "Fish swim through it. Very cool.").Th("nature");
+            Add("Driftwood", ItemCat.Decor, PM.Driftwood, 25, 0, 4, "Twisty old wood.").Th("nature");
+            Add("Spiderwood", ItemCat.Decor, PM.Spiderwood, 35, 1, 5, "Spooky branches.").Th("spooky");
+
+            // ---------------- ornaments
+            Add("Sand Castle", ItemCat.Decor, PM.Castle, 45, 0, 5, "A castle for the fish king.").Th("fantasy");
+            Add("Pirate Shipwreck", ItemCat.Decor, PM.ShipWreck, 80, 1, 7, "Arrr. Sunk on purpose.").Th("pirate");
+            Add("Bubbling Treasure Chest", ItemCat.Decor, PM.TreasureChest, 50, 0, 6, "Opens and burps bubbles.").Th("pirate");
+            Add("Deep Sea Diver", ItemCat.Decor, PM.Diver, 30, 0, 4, "He's been down there a while.").Th("pirate");
+            Add("Skull", ItemCat.Decor, PM.Skull, 20, 0, 3, "Totally fake. Probably.").Th("spooky");
+            Add("Rubber Duck", ItemCat.Decor, PM.RubberDuck, 6, 0, 2, "It floats. Upside down.").Th("goofy");
+            Add("Tiny Toilet", ItemCat.Decor, PM.Toilet, 25, 1, 3, "For the fish who has everything.").Th("goofy");
+            Add("Pineapple House", ItemCat.Decor, PM.PineappleHouse, 55, 1, 6, "Under the sea. Rent is cheap.").Th("goofy");
+            Add("Stone Head", ItemCat.Decor, PM.Moai, 70, 2, 6, "He sees everything.").Th("fantasy");
+            Add("Garden Gnome", ItemCat.Decor, PM.Gnome, 18, 0, 3, "Escaped from a garden.").Th("goofy");
+            Add("Sunken Columns", ItemCat.Decor, PM.Columns, 60, 2, 6, "Ancient fish civilisation.").Th("fantasy");
+            Add("Mini Lighthouse", ItemCat.Decor, PM.Lighthouse, 75, 3, 6, "Its light actually spins.").Th("pirate");
+            Add("Bubble Volcano", ItemCat.Decor, PM.Volcano, 65, 2, 6, "Erupts bubbles. Not lava. Usually.").Th("fantasy");
+            Add("Tiny Sofa", ItemCat.Decor, PM.TinySofa, 30, 1, 4, "For the lazy fish.").Th("goofy");
+            Add("'DO NOT TAP' Sign", ItemCat.Decor, PM.DoNotTapSign, 12, 0, 2, "Tap it. We dare you.").Th("goofy");
+            Add("Golden Fish Statue", ItemCat.Decor, PM.GoldStatue, 400, 5, 10, "Pure luxury. 100% plated.").Th("luxury");
+            Add("Crashed UFO", ItemCat.Decor, PM.UFO, 150, 4, 8, "The aliens moved out.").Th("scifi");
+            Add("Sunken Car", ItemCat.Decor, PM.SunkenCar, 120, 3, 6, "Still has 2 years of warranty.").Th("goofy");
+            Add("Clawfoot Bathtub", ItemCat.Decor, PM.Bathtub, 90, 3, 6, "Bath inside a bath.").Th("luxury");
+            Add("Retro Game Console", ItemCat.Decor, PM.GameConsole, 60, 2, 5, "Press start to swim.").Th("scifi");
+            Add("Tombstone", ItemCat.Decor, PM.Tombstone, 22, 1, 3, "R.I.P. Bubbles.").Th("spooky");
+            Add("Creepy Doll", ItemCat.Decor, PM.CreepyDoll, 15, 4, 2, "It moved. It definitely moved.").Th("spooky");
+
+            // ---------------- supplies
+            Add("Sea Salt Mix", ItemCat.Supply, PM.SaltBag, 15, 0, 0, "Turns tap water into ocean. Needed to fill saltwater tanks (1 bag = 1 tank).");
+            Add("Spare Parts Kit", ItemCat.Supply, PM.NewPart, 20, 0, 0, "Gears, seals and impellers to repair broken equipment at the bench.");
+            Add("Fish Food Deluxe", ItemCat.Supply, PM.None, 10, 0, 0, "Happy fish sell for more.");
+
+            // ---------------- tools
+            Tl("Turbo Scraper", ToolId.Scraper, 2, 150, 1, "Bigger blade, stronger magnet. +60% scraping speed.");
+            Tl("Diamond Scraper", ToolId.Scraper, 3, 600, 4, "Cuts algae like butter. +150% speed.");
+            Tl("Mega Sponge", ToolId.Sponge, 2, 120, 1, "Absorbs 300% more grime.");
+            Tl("Gravel Vac XL", ToolId.GravelVac, 2, 200, 2, "Wider nozzle, more suck.");
+            Tl("Nano Gravel Vac", ToolId.GravelVac, 3, 700, 5, "Sucks up dirt from another dimension.");
+            Tl("Wire Brush", ToolId.Brush, 2, 140, 2, "Stiff bristles for stubborn algae.");
+            Tl("Mega Hose", ToolId.Hose, 2, 180, 2, "Pumps twice as fast.");
+            Tl("Pro Net", ToolId.Net, 2, 160, 2, "Bigger net. Faster swings. Fish fear it.");
+            Tl("Pressure Washer", ToolId.Washer, 1, 900, 3, "BLASTS grime off decor and equipment. Also off friends.");
+            Tl("Pressure Washer MK2", ToolId.Washer, 2, 2200, 6, "More pressure. More blasting.");
+
+            // ---------------- tanks (delivered flat-packed)
+            TankNano = Add("Nano Cube Tank", ItemCat.Tank, PM.TankBox, 90, 0, 0, "60 cm of pure potential. Holds a handful of small fish.").id;
+            TankStd = Add("Standard Tank", ItemCat.Tank, PM.TankBox, 220, 1, 0, "The classic living-room tank with cabinet.").id;
+            TankBig = Add("Big Display Tank", ItemCat.Tank, PM.TankBox, 650, 3, 0, "Shoppers love big tanks. Big tanks love shoppers.").id;
+            TankReef = Add("Reef Showcase Tank", ItemCat.Tank, PM.TankBox, 1500, 5, 0, "Chrome frame, deep water, saltwater ready.").id;
+
+            // ---------------- misc world props (not sold)
+            Bucket = Add("Fish Bucket", ItemCat.Part, PM.Bucket, 0, 0, 0, "Temporary fish hotel. Press E with a full net to drop fish in.").Hide().id;
+            Package = Add("Package", ItemCat.Part, PM.Package, 0, 0, 0, "Press E to open.").Hide().id;
+            FishBag = Add("Fish Bag", ItemCat.Part, PM.FishBag, 0, 0, 0, "Fish to go. Hold it and press E on a tank to release.").Hide().id;
+            Boot = Add("Old Boot", ItemCat.Part, PM.Boot, 0, 0, 0, "Junk. Throw it in the trash.").Hide().id;
+            Can = Add("Soda Can", ItemCat.Part, PM.SodaCan, 0, 0, 0, "Junk. Throw it in the trash.").Hide().id;
+            Sock = Add("Lost Sock", ItemCat.Part, PM.Sock, 0, 0, 0, "Junk. How did this get in here?").Hide().id;
+            SaltMix = ByModel(PM.SaltBag).id; SpareParts = ByModel(PM.NewPart).id;
+        }
+
+        public static int TankNano, TankStd, TankBig, TankReef, Bucket, Package, FishBag, Boot, Can, Sock, SaltMix, SpareParts;
+        public static bool IsJunk(int id) => id == Boot || id == Can || id == Sock;
+
+        public static TankSpec TankSpecFor(int item, int seed)
+        {
+            var s = new TankSpec { seed = seed };
+            if (item == TankNano) { s.size = new Vector3(0.6f, 0.45f, 0.4f); s.frame = 6; s.stand = 2; s.standHeight = 0.8f; s.substrate = 1; s.background = 1; }
+            else if (item == TankBig) { s.size = new Vector3(1.8f, 0.7f, 0.6f); s.frame = 2; s.stand = 1; s.standHeight = 0.6f; s.substrate = 0; s.background = 2; }
+            else if (item == TankReef) { s.size = new Vector3(2.0f, 0.8f, 0.7f); s.frame = 5; s.stand = 3; s.standHeight = 0.55f; s.substrate = 4; s.background = 3; s.water = Water.Salt; }
+            else { s.size = new Vector3(1.1f, 0.55f, 0.45f); s.frame = 0; s.stand = 1; s.standHeight = 0.72f; s.substrate = 0; s.background = 1; }
+            return s;
+        }
+
+        public static IEnumerable<ItemDef> InCat(ItemCat c)
+        {
+            foreach (var d in All) if (d.cat == c) yield return d;
+        }
+
+        public static ItemDef Equip(EquipType t, int tier)
+        {
+            foreach (var d in All) if (d.cat == ItemCat.Equipment && d.equip == t && d.tier == tier) return d;
+            foreach (var d in All) if (d.cat == ItemCat.Equipment && d.equip == t) return d;
+            return null;
+        }
+
+        public static readonly string[] ToolNames = { "Hands", "Fish Net", "Magnet Scraper", "Sponge", "Gravel Vac", "Algae Brush", "Water Hose", "Pressure Washer" };
+        public static readonly string[] ToolHints =
+        {
+            "Pick up, place and carry things. RMB: shove",
+            "LMB: swing to catch fish. E: release into bucket/tank. F: pocket fish. RMB: slap",
+            "LMB: scrape algae from the INSIDE of the glass (works from outside, it's magnetic)",
+            "LMB: wipe smudges off the OUTSIDE of the glass and grime off equipment",
+            "LMB: suck debris out of the gravel (drains a little water)",
+            "LMB: scrub algae off decor, plants and rocks (stirs up the water)",
+            "LMB: drain water   RMB: fill water   R: switch fresh/salt",
+            "LMB: BLAST dirt off anything. Do not point at friends. (Point at friends.)"
+        };
+    }
+}

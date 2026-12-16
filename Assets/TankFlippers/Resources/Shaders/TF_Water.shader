@@ -1,0 +1,134 @@
+Shader "TF/Water"
+{
+    Properties
+    {
+        _ShallowColor ("Shallow", Color) = (0.45,0.85,0.95,0.18)
+        _DeepColor ("Deep", Color) = (0.08,0.42,0.62,0.6)
+        _MurkColor ("Murk", Color) = (0.3,0.46,0.3,0.72)
+        _Murk ("Murk Amount", Range(0,1)) = 0
+        _Density ("Density", Float) = 1.6
+        _FoamColor ("Foam", Color) = (0.92,1,1,0.9)
+        _WaveAmp ("Wave Amp", Float) = 0.008
+        _WaveFreq ("Wave Freq", Float) = 9
+        _Highlight ("Highlight", Float) = 0
+    }
+
+    SubShader
+    {
+        Tags { "RenderType"="Transparent" "Queue"="Transparent" "RenderPipeline"="UniversalPipeline" }
+        Pass
+        {
+            Name "ForwardWater"
+            Tags { "LightMode"="UniversalForward" }
+            Blend SrcAlpha OneMinusSrcAlpha
+            ZWrite Off
+            Cull Back
+
+            HLSLPROGRAM
+            #pragma target 3.5
+            #pragma vertex vert
+            #pragma fragment frag
+            #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
+            #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Lighting.hlsl"
+            #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/DeclareDepthTexture.hlsl"
+
+            CBUFFER_START(UnityPerMaterial)
+                half4 _ShallowColor;
+                half4 _DeepColor;
+                half4 _MurkColor;
+                half _Murk;
+                half _Density;
+                half4 _FoamColor;
+                half _WaveAmp;
+                half _WaveFreq;
+                half _Highlight;
+            CBUFFER_END
+
+            float3 _TF_AmbientSky;
+
+            struct Attributes { float4 positionOS : POSITION; float3 normalOS : NORMAL; float2 uv : TEXCOORD0; half4 color : COLOR; };
+            struct Varyings
+            {
+                float4 positionCS : SV_POSITION;
+                float3 positionWS : TEXCOORD0;
+                float3 normalWS : TEXCOORD1;
+                float2 uv : TEXCOORD2;
+                half4 color : TEXCOORD3;
+                float4 screenPos : TEXCOORD4;
+            };
+
+            float Wave(float2 p, float t)
+            {
+                return sin(p.x * _WaveFreq + t * 2.1) * 0.5 + sin(p.y * _WaveFreq * 1.3 - t * 1.7) * 0.35 + sin((p.x + p.y) * _WaveFreq * 2.1 + t * 3.3) * 0.15;
+            }
+
+            Varyings vert(Attributes v)
+            {
+                Varyings o;
+                float3 ws = TransformObjectToWorld(v.positionOS.xyz);
+                // vertex colour alpha marks surface vertices
+                ws.y += Wave(ws.xz, _Time.y) * _WaveAmp * v.color.a;
+                o.positionWS = ws;
+                o.normalWS = TransformObjectToWorldNormal(v.normalOS);
+                o.positionCS = TransformWorldToHClip(ws);
+                o.uv = v.uv;
+                o.color = v.color;
+                o.screenPos = ComputeScreenPos(o.positionCS);
+                return o;
+            }
+
+            half4 frag(Varyings i) : SV_Target
+            {
+                float3 N = normalize(i.normalWS);
+                float3 V = SafeNormalize(GetWorldSpaceViewDir(i.positionWS));
+                float2 suv = i.screenPos.xy / i.screenPos.w;
+                float sceneRaw = SampleSceneDepth(suv);
+                float sceneEye = LinearEyeDepth(sceneRaw, _ZBufferParams);
+                float fragEye = i.screenPos.w;
+                float thick = max(0.0, sceneEye - fragEye);
+
+                half dens = _Density * (1.0 + _Murk * 3.0);
+                half a = 1.0 - exp(-thick * dens);
+                half3 col = lerp(_ShallowColor.rgb, _DeepColor.rgb, a);
+                half alpha = lerp(_ShallowColor.a, _DeepColor.a, a);
+                col = lerp(col, _MurkColor.rgb, _Murk * 0.85);
+                alpha = lerp(alpha, _MurkColor.a, _Murk * (0.5 + 0.5 * a));
+
+                Light ml = GetMainLight();
+                half up = saturate(N.y);
+                // top surface: cartoon sparkle bands
+                if (up > 0.5)
+                {
+                    float t = _Time.y;
+                    float w = Wave(i.positionWS.xz * 1.7, t * 1.3);
+                    half band = smoothstep(0.62, 0.7, w * 0.5 + 0.5);
+                    col = lerp(col, half3(1,1,1), band * 0.35 * (1.0 - _Murk));
+                    alpha = max(alpha, 0.35);
+                    float2 e = min(i.uv, 1.0 - i.uv);
+                    half rimFoam = 1.0 - smoothstep(0.0, 0.035, min(e.x, e.y));
+                    col = lerp(col, _FoamColor.rgb, rimFoam * _FoamColor.a);
+                    alpha = max(alpha, rimFoam * 0.8);
+                }
+                else
+                {
+                    // meniscus line along top edge of side faces
+                    half men = smoothstep(0.965, 0.99, i.uv.y);
+                    col = lerp(col, _FoamColor.rgb, men * 0.85);
+                    alpha = max(alpha, men * 0.8);
+                }
+                // contact foam with objects
+                half contact = 1.0 - smoothstep(0.0, 0.03, thick);
+                col = lerp(col, _FoamColor.rgb, contact * 0.5 * up);
+
+                half fres = pow(1.0 - saturate(dot(N, V)), 3.0);
+                col += fres * 0.15;
+                col *= (0.75 + 0.25 * ml.color) ;
+                col += _TF_AmbientSky * 0.05;
+                col += _Highlight * half3(0.2, 0.18, 0.05);
+                return half4(col, saturate(alpha));
+            }
+            ENDHLSL
+        }
+    }
+    FallBack Off
+}

@@ -1,0 +1,83 @@
+using UnityEngine;
+
+namespace TF
+{
+    /// <summary>Player settings, stored in PlayerPrefs.</summary>
+    public static class Options
+    {
+        public static float Fov = 80, Sens = 1f, Bob = 1f, Shake = 1f, UiScale = 1f;
+        public static float MasterVol = 0.8f, MusicVol = 0.6f, SfxVol = 0.9f;
+        public static bool InvertY, VSync = true, ShowFps;
+        public static int Res = 0, Mode = 0, Quality = 2, Outline = 1;
+        public static string Name = "", LastIp = "127.0.0.1";
+        public static int Char;
+
+        public static readonly Vector2Int[] Resolutions = { new Vector2Int(1920, 1080), new Vector2Int(2560, 1440), new Vector2Int(3840, 2160), new Vector2Int(1600, 900), new Vector2Int(1280, 720) };
+        public static readonly string[] ResNames = { "1920 x 1080 (Full HD)", "2560 x 1440 (2K)", "3840 x 2160 (4K)", "1600 x 900", "1280 x 720" };
+        public static readonly string[] ModeNames = { "Fullscreen", "Windowed", "Borderless" };
+        public static readonly string[] QualityNames = { "Low", "Medium", "High", "Ultra" };
+
+        public static void Load()
+        {
+            Fov = PlayerPrefs.GetFloat("fov", 80);
+            Sens = PlayerPrefs.GetFloat("sens", 1);
+            Bob = PlayerPrefs.GetFloat("bob", 1);
+            Shake = PlayerPrefs.GetFloat("shake", 1);
+            UiScale = PlayerPrefs.GetFloat("ui", 1);
+            MasterVol = PlayerPrefs.GetFloat("vol", 0.8f);
+            MusicVol = PlayerPrefs.GetFloat("mus", 0.6f);
+            SfxVol = PlayerPrefs.GetFloat("sfx", 0.9f);
+            InvertY = PlayerPrefs.GetInt("inv", 0) == 1;
+            VSync = PlayerPrefs.GetInt("vsync", 1) == 1;
+            ShowFps = PlayerPrefs.GetInt("fps", 0) == 1;
+            Res = PlayerPrefs.GetInt("res", -1);
+            Mode = PlayerPrefs.GetInt("mode", 0);
+            Quality = PlayerPrefs.GetInt("q", 2);
+            Outline = PlayerPrefs.GetInt("outline", 1);
+            Name = PlayerPrefs.GetString("name", "");
+            LastIp = PlayerPrefs.GetString("ip", "127.0.0.1");
+            Char = PlayerPrefs.GetInt("char", 0);
+            if (Res < 0)
+            {
+                // first start: pick the best preset that fits the monitor (1080p default, 1440p on 2K screens)
+                var cr = Screen.currentResolution;
+                Res = cr.height >= 2160 ? 2 : cr.height >= 1440 ? 1 : 0;
+            }
+        }
+
+        public static void Save()
+        {
+            PlayerPrefs.SetFloat("fov", Fov); PlayerPrefs.SetFloat("sens", Sens); PlayerPrefs.SetFloat("bob", Bob); PlayerPrefs.SetFloat("shake", Shake);
+            PlayerPrefs.SetFloat("ui", UiScale); PlayerPrefs.SetFloat("vol", MasterVol); PlayerPrefs.SetFloat("mus", MusicVol); PlayerPrefs.SetFloat("sfx", SfxVol);
+            PlayerPrefs.SetInt("inv", InvertY ? 1 : 0); PlayerPrefs.SetInt("vsync", VSync ? 1 : 0); PlayerPrefs.SetInt("fps", ShowFps ? 1 : 0);
+            PlayerPrefs.SetInt("res", Res); PlayerPrefs.SetInt("mode", Mode); PlayerPrefs.SetInt("q", Quality); PlayerPrefs.SetInt("outline", Outline);
+            PlayerPrefs.SetString("name", Name); PlayerPrefs.SetString("ip", LastIp); PlayerPrefs.SetInt("char", Char);
+            PlayerPrefs.Save();
+        }
+
+        /// <summary>Applies display settings. Skipped when the game was launched with explicit -screen-width (tests).</summary>
+        public static void ApplyDisplay(bool resolution = true)
+        {
+            QualitySettings.vSyncCount = VSync ? 1 : 0;
+            Application.targetFrameRate = VSync ? -1 : 240;
+            if (resolution && !Boot.HasArg("shotdir"))
+            {
+                var r = Resolutions[Mathf.Clamp(Res, 0, Resolutions.Length - 1)];
+                var mode = Mode == 0 ? FullScreenMode.ExclusiveFullScreen : Mode == 1 ? FullScreenMode.Windowed : FullScreenMode.FullScreenWindow;
+                if (Mode == 2) r = new Vector2Int(Display.main.systemWidth, Display.main.systemHeight);
+                Screen.SetResolution(r.x, r.y, mode);
+            }
+            var urp = UnityEngine.Rendering.GraphicsSettings.currentRenderPipeline as UnityEngine.Rendering.Universal.UniversalRenderPipelineAsset;
+            if (urp != null)
+            {
+                urp.renderScale = 1f;
+                urp.msaaSampleCount = Quality >= 2 ? 4 : Quality == 1 ? 2 : 1;
+                urp.shadowDistance = Quality >= 3 ? 60 : Quality == 2 ? 40 : Quality == 1 ? 28 : 18;
+            }
+            if (Boot.Sun) Boot.Sun.shadows = Quality == 0 ? LightShadows.Hard : LightShadows.Soft;
+            Shader.SetGlobalFloat("_TF_OutlineOn", Outline);
+            Boot.UpdateOutlineScale();
+            UIKit.ApplyScale();
+        }
+    }
+}

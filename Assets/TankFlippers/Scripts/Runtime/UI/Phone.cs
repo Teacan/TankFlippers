@@ -1,0 +1,620 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using TMPro;
+using UnityEngine;
+using UnityEngine.InputSystem;
+using UnityEngine.UI;
+
+namespace TF
+{
+    /// <summary>The in-game smartphone: jobs, shopping, fish market, Fishdex, messages, bank, shop and crew.</summary>
+    public class Phone : MonoBehaviour
+    {
+        public static Phone I;
+        Canvas canvas;
+        RectTransform frame, screen, page, dim;
+        TextMeshProUGUI clock, header;
+        Image headerBar;
+        enum App { Home, Jobs, AquaMart, FishMart, Dex, Messages, Bank, Shop, Crew }
+        App app = App.Home;
+        string pageKey = "";
+        float open01;
+        bool isOpen;
+        int martCat;
+        int fishFilter;
+        ScrollRect scroll;
+        float rebuildCd;
+        int dexSel = -1;
+
+        static readonly (App app, string label, string glyph, string col)[] Apps =
+        {
+            (App.Jobs, "Jobs", "✉", "ff8a2a"), (App.AquaMart, "AquaMart", "⛁", "2ee6d6"), (App.FishMart, "FishMart", "◒", "5ab4ff"),
+            (App.Dex, "Fishdex", "◆", "9a5aff"), (App.Messages, "Messages", "✆", "8cff5a"), (App.Bank, "Bank", "$", "ffd23f"),
+            (App.Shop, "My Shop", "⌂", "ff4fa0"), (App.Crew, "Crew", "☺", "40d0ff"),
+        };
+
+        public static void Create()
+        {
+            if (I != null) return;
+            var go = new GameObject("Phone");
+            DontDestroyOnLoad(go);
+            I = go.AddComponent<Phone>();
+            I.Build();
+        }
+
+        void OnDestroy() { if (canvas) Destroy(canvas.gameObject); if (I == this) I = null; UIState.PhoneOpen = false; }
+
+        public static void Toggle() { if (I == null) return; if (I.isOpen) I.Close(); else Open(); }
+        public static void Open()
+        {
+            if (I == null || UIState.PauseOpen || UIState.PopupOpen) return;
+            I.isOpen = true; UIState.PhoneOpen = true; UIState.ApplyCursor();
+            I.canvas.gameObject.SetActive(true);
+            I.Go(I.app);
+            Sfx.Play(SfxId.Open, 0.5f);
+        }
+        public void Close()
+        {
+            if (!isOpen) return;
+            isOpen = false; UIState.PhoneOpen = false; UIState.ApplyCursor();
+            Sfx.Play(SfxId.Close, 0.4f);
+        }
+        public static bool IsOpen => I != null && I.isOpen;
+
+        // ================================================================== frame
+        void Build()
+        {
+            canvas = UIKit.MakeCanvas("PhoneCanvas", 20);
+            var root = (RectTransform)canvas.transform;
+            dim = UIKit.Node(root, "Dim"); dim.Fill();
+            var di = dim.gameObject.AddComponent<Image>(); di.color = new Color(0.02f, 0.03f, 0.1f, 0.5f);
+            var dimBtn = dim.gameObject.AddComponent<Button>(); dimBtn.transition = Selectable.Transition.None; dimBtn.onClick.AddListener(Close);
+
+            var body = UIKit.Panel(root, Mats.Hex("10131f"), 60, "PhoneBody");
+            frame = body.rectTransform;
+            frame.At(0.5f, 0.5f, new Vector2(0, 0), new Vector2(600, 1010)); frame.pivot = new Vector2(0.5f, 0.5f);
+            UIKit.Outline(body, Mats.Hex("ff8a2a"), 6);
+            var sh = body.gameObject.AddComponent<Shadow>(); sh.effectColor = new Color(0, 0, 0, 0.6f); sh.effectDistance = new Vector2(14, -14);
+            var scr = UIKit.Panel(frame, Mats.Hex("1b2348"), 44, "Screen");
+            screen = scr.rectTransform; screen.Fill(18, 18, 18, 18);
+            scr.gameObject.AddComponent<RectMask2D>();
+            // wallpaper gradient + bubbles
+            var wp = UIKit.Node(screen, "Wallpaper"); wp.Fill();
+            var wpi = wp.gameObject.AddComponent<RawImage>(); wpi.texture = Gradient(); wpi.raycastTarget = false;
+            for (int i = 0; i < 14; i++)
+            {
+                var b = UIKit.Node(wp, "Bub").gameObject.AddComponent<Image>();
+                b.sprite = Tex.RoundRect(32, 3); b.color = new Color(1, 1, 1, 0.12f); b.raycastTarget = false;
+                float s = UnityEngine.Random.Range(14, 46);
+                b.rectTransform.At(0, 0, new Vector2(UnityEngine.Random.Range(20, 540), UnityEngine.Random.Range(30, 940)), new Vector2(s, s));
+                b.gameObject.AddComponent<Bobber>();
+            }
+            // status bar
+            var status = UIKit.Node(screen, "Status");
+            status.At(0, 1, Vector2.zero, new Vector2(564, 44)); status.anchorMax = new Vector2(1, 1); status.sizeDelta = new Vector2(0, 44);
+            clock = UIKit.Text(status, "9:41", 22, Color.white, UIKit.Bold, TextAlignmentOptions.MidlineLeft, "Clock");
+            clock.rectTransform.Fill(28, 0, 0, 0);
+            var bat = UIKit.Text(status, "▮▮▮ ◔ 87%", 20, Color.white, UIKit.Bold, TextAlignmentOptions.MidlineRight, "Bat");
+            bat.rectTransform.Fill(0, 0, 28, 0);
+            var notch = UIKit.Panel(screen, Mats.Hex("10131f"), 18, "Notch");
+            notch.rectTransform.At(0.5f, 1, new Vector2(0, 2), new Vector2(170, 34)); notch.rectTransform.pivot = new Vector2(0.5f, 1);
+            // header
+            headerBar = UIKit.Panel(screen, new Color(0, 0, 0, 0.25f), 0, "Header");
+            headerBar.rectTransform.anchorMin = new Vector2(0, 1); headerBar.rectTransform.anchorMax = new Vector2(1, 1); headerBar.rectTransform.pivot = new Vector2(0.5f, 1);
+            headerBar.rectTransform.anchoredPosition = new Vector2(0, -44); headerBar.rectTransform.sizeDelta = new Vector2(0, 74);
+            var back = UIKit.Button(headerBar.transform, "‹", () => Go(App.Home), new Color(1, 1, 1, 0.15f), Color.white, 44, "Back");
+            ((RectTransform)back.transform).At(0, 0.5f, new Vector2(14, 0), new Vector2(60, 56)); ((RectTransform)back.transform).pivot = new Vector2(0, 0.5f);
+            header = UIKit.Heading(headerBar.transform, "", 38, Color.white, TextAlignmentOptions.Center);
+            header.rectTransform.Fill(80, 0, 80, 0);
+            // page container
+            page = UIKit.Node(screen, "Page"); page.Fill(0, 30, 0, 118);
+            // home bar
+            var hb = UIKit.Panel(screen, new Color(1, 1, 1, 0.7f), 4, "HomeBar");
+            hb.rectTransform.At(0.5f, 0, new Vector2(0, 10), new Vector2(160, 7)); hb.rectTransform.pivot = new Vector2(0.5f, 0);
+            canvas.gameObject.SetActive(false);
+            Meta.OnChanged += () => rebuildCd = Mathf.Min(rebuildCd, 0.05f);
+        }
+
+        static Texture2D grad;
+        static Texture2D Gradient()
+        {
+            if (grad) return grad;
+            grad = new Texture2D(4, 128, TextureFormat.RGBA32, false) { wrapMode = TextureWrapMode.Clamp };
+            Color a = Mats.Hex("ff7a59"), b = Mats.Hex("7a3cff"), c = Mats.Hex("1a2a6c");
+            for (int y = 0; y < 128; y++) { float t = y / 127f; var col = t > 0.5f ? Color.Lerp(b, a, (t - 0.5f) * 2) : Color.Lerp(c, b, t * 2); for (int x = 0; x < 4; x++) grad.SetPixel(x, y, col); }
+            grad.Apply();
+            return grad;
+        }
+
+        void Update()
+        {
+            float dt = Time.unscaledDeltaTime;
+            open01 = Mathf.MoveTowards(open01, isOpen ? 1 : 0, dt * 5f);
+            float e = isOpen ? 1 - Mathf.Pow(1 - open01, 3) : open01 * open01;
+            frame.anchoredPosition = new Vector2(0, Mathf.Lerp(-1150, 0, e));
+            frame.localRotation = Quaternion.Euler(0, 0, Mathf.Lerp(-12, 0, e));
+            dim.GetComponent<Image>().color = new Color(0.02f, 0.03f, 0.1f, 0.5f * e);
+            if (!isOpen && open01 <= 0 && canvas.gameObject.activeSelf) canvas.gameObject.SetActive(false);
+            if (!isOpen) return;
+            var kb = Keyboard.current;
+            if (kb != null && (kb.escapeKey.wasPressedThisFrame || kb.tabKey.wasPressedThisFrame) && !AnyInputFocused())
+            {
+                if (app != App.Home && kb.escapeKey.wasPressedThisFrame) Go(App.Home); else Close();
+                return;
+            }
+            if (NetPlayer.Local == null) { Close(); return; }
+            int m = (int)(Time.time / 2f) % 60;
+            clock.text = "Day " + Meta.I.day + " · " + (8 + (int)(Meta.I.jobTime / 120) % 12) + ":" + ((int)(Meta.I.jobTime / 2) % 60).ToString("00");
+            rebuildCd -= dt;
+            if (rebuildCd <= 0)
+            {
+                rebuildCd = 0.4f;
+                string k = Key(app);
+                if (k != pageKey) Rebuild(true);
+            }
+        }
+
+        bool AnyInputFocused()
+        {
+            foreach (var f in page.GetComponentsInChildren<TMP_InputField>()) if (f.isFocused) return true;
+            return false;
+        }
+
+        public void GoPublic(int a) => Go((App)a);
+
+        void Go(App a)
+        {
+            if (a != app) { Sfx.Play(SfxId.Click, 0.4f, 1.2f); dexSel = -1; }
+            app = a;
+            Rebuild(false);
+        }
+
+        string Key(App a)
+        {
+            var m = Meta.I; var w = World.I;
+            switch (a)
+            {
+                case App.Home: return m.Unread + "|" + (m.job != null) + "|" + m.money;
+                case App.Jobs: return m.board.Count + "|" + m.active + "|" + (m.job != null ? m.job.seed : 0) + "|" + m.Level + "|" + (w != null ? w.locId : -1) + "|" + m.day;
+                case App.AquaMart: return m.money / 1 + "|" + m.Level + "|" + m.upgrades.Count + "|" + martCat + "|" + string.Join(",", m.supplies);
+                case App.FishMart: return m.money + "|" + m.Level + "|" + fishFilter + "|" + m.DexCount(1);
+                case App.Dex: return m.DexCount(1) + "|" + m.DexCount(2) + "|" + dexSel;
+                case App.Messages: return m.inbox.Count + "|" + m.Unread;
+                case App.Bank: return m.money + "|" + m.debt + "|" + m.jobsDone;
+                case App.Shop: return m.shopName + "|" + (w != null ? w.tanks.Count + "|" + w.locId : "") + "|" + m.day;
+                case App.Crew: return NetPlayer.All.Count + "|" + string.Join(",", NetPlayer.All.Select(p => p.PlayerName));
+            }
+            return "";
+        }
+
+        void Rebuild(bool keepScroll)
+        {
+            float sp = keepScroll && scroll != null ? scroll.verticalNormalizedPosition : 1;
+            pageKey = Key(app);
+            UIKit.Clear(page);
+            scroll = null;
+            headerBar.gameObject.SetActive(app != App.Home);
+            switch (app)
+            {
+                case App.Home: BuildHome(); break;
+                case App.Jobs: header.text = "JOBS"; BuildJobs(); break;
+                case App.AquaMart: header.text = "AQUAMART"; BuildMart(); break;
+                case App.FishMart: header.text = "FISHMART"; BuildFishMart(); break;
+                case App.Dex: header.text = "FISHDEX"; BuildDex(); break;
+                case App.Messages: header.text = "MESSAGES"; BuildMessages(); break;
+                case App.Bank: header.text = "BANK"; BuildBank(); break;
+                case App.Shop: header.text = "MY SHOP"; BuildShop(); break;
+                case App.Crew: header.text = "CREW"; BuildCrew(); break;
+            }
+            if (scroll != null && keepScroll) { Canvas.ForceUpdateCanvases(); scroll.verticalNormalizedPosition = sp; }
+        }
+
+        void Cmd(Action<W> f)
+        {
+            var w = new W(); f(w);
+            if (NetGame.I != null) NetGame.I.Cmd(w.ToArray());
+            rebuildCd = 0.15f;
+        }
+
+        // ================================================================== pages
+        void BuildHome()
+        {
+            var m = Meta.I;
+            var big = UIKit.Heading(page, Meta.I.shopName, 34, Color.white, TextAlignmentOptions.Center);
+            big.rectTransform.At(0.5f, 1, new Vector2(0, 30), new Vector2(520, 50)); big.rectTransform.pivot = new Vector2(0.5f, 1);
+            var sub = UIKit.Text(page, UIKit.Money(m.money) + "  ·  Level " + m.Level + "  ·  Day " + m.day, 22, new Color(1, 1, 1, 0.85f), UIKit.Bold, TextAlignmentOptions.Center, "Sub");
+            sub.rectTransform.At(0.5f, 1, new Vector2(0, -20), new Vector2(520, 32)); sub.rectTransform.pivot = new Vector2(0.5f, 1);
+            var grid = UIKit.Node(page, "Grid");
+            grid.At(0.5f, 1, new Vector2(0, -80), new Vector2(510, 700)); grid.pivot = new Vector2(0.5f, 1);
+            var gl = grid.gameObject.AddComponent<GridLayoutGroup>();
+            gl.cellSize = new Vector2(150, 170); gl.spacing = new Vector2(20, 18); gl.childAlignment = TextAnchor.UpperCenter; gl.constraint = GridLayoutGroup.Constraint.FixedColumnCount; gl.constraintCount = 3;
+            foreach (var a in Apps)
+            {
+                var cell = UIKit.Node(grid, a.label);
+                var icon = UIKit.Panel(cell, Mats.Hex(a.col), 30, "Icon");
+                icon.rectTransform.At(0.5f, 1, Vector2.zero, new Vector2(118, 118)); icon.rectTransform.pivot = new Vector2(0.5f, 1);
+                UIKit.Outline(icon, UIKit.Ink, 4);
+                var btn = icon.gameObject.AddComponent<Button>();
+                var target = a.app;
+                btn.onClick.AddListener(() => Go(target));
+                icon.gameObject.AddComponent<UIHover>();
+                var g = UIKit.Text(icon.transform, a.glyph, 64, Color.white, UIKit.Bold, TextAlignmentOptions.Center, "G");
+                g.rectTransform.Fill(); g.outlineWidth = 0.2f; g.outlineColor = new Color32(11, 15, 31, 255);
+                var l = UIKit.Text(cell, a.label, 22, Color.white, UIKit.Bold, TextAlignmentOptions.Top, "L");
+                l.rectTransform.At(0.5f, 0, new Vector2(0, 0), new Vector2(160, 40)); l.rectTransform.pivot = new Vector2(0.5f, 0);
+                l.outlineWidth = 0.25f; l.outlineColor = new Color32(11, 15, 31, 255);
+                int badge = a.app == App.Messages ? m.Unread : a.app == App.Jobs && m.job == null ? m.board.Count : 0;
+                if (badge > 0)
+                {
+                    var bd = UIKit.Panel(icon.transform, UIKit.Coral, 16, "Badge");
+                    bd.rectTransform.At(1, 1, new Vector2(12, 12), new Vector2(40, 40)); bd.rectTransform.pivot = new Vector2(1, 1);
+                    UIKit.Outline(bd, Color.white, 3);
+                    var bt = UIKit.Text(bd.transform, badge.ToString(), 22, Color.white, UIKit.Title, TextAlignmentOptions.Center, "N"); bt.rectTransform.Fill();
+                }
+            }
+            var hint = UIKit.Text(page, "[TAB] close · [ESC] back", 18, new Color(1, 1, 1, 0.6f), UIKit.Body, TextAlignmentOptions.Center, "Hint");
+            hint.rectTransform.At(0.5f, 0, new Vector2(0, -10), new Vector2(500, 30)); hint.rectTransform.pivot = new Vector2(0.5f, 0);
+        }
+
+        RectTransform List(float top = 0)
+        {
+            var c = UIKit.ScrollList(page, out scroll, 12, 14);
+            ((RectTransform)scroll.transform).Fill(0, 0, 0, top);
+            return c;
+        }
+
+        Image Card(Transform parent, Color c, float h)
+        {
+            var card = UIKit.Panel(parent, c, 22, "Card");
+            UIKit.Size(card, h);
+            UIKit.Outline(card, new Color(0, 0, 0, 0.35f), 3);
+            return card;
+        }
+
+        TextMeshProUGUI T(Transform p, string s, float size, Color c, float x, float y, float w, float h, TMP_FontAsset f = null, TextAlignmentOptions al = TextAlignmentOptions.TopLeft)
+        {
+            var t = UIKit.Text(p, s, size, c, f ?? UIKit.Body, al);
+            t.rectTransform.At(0, 1, new Vector2(x, -y), new Vector2(w, h));
+            return t;
+        }
+
+        /// <summary>Resize a top-anchored text to its wrapped height; returns that height.</summary>
+        static float Fit(TextMeshProUGUI t, float w)
+        {
+            float h = Mathf.Ceil(t.GetPreferredValues(t.text, w, 0).y) + 2;
+            t.rectTransform.sizeDelta = new Vector2(w, h);
+            return h;
+        }
+
+        Button B(Transform p, string s, Action a, Color bg, float x, float y, float w, float h, float fs = 24, bool right = false)
+        {
+            var b = UIKit.Button(p, s, a, bg, Color.white, fs);
+            var rt = (RectTransform)b.transform;
+            if (right) rt.At(1, 1, new Vector2(-x, -y), new Vector2(w, h)); else rt.At(0, 1, new Vector2(x, -y), new Vector2(w, h));
+            return b;
+        }
+
+        // ---------------------------------------------------------------- Jobs
+        void BuildJobs()
+        {
+            var m = Meta.I; var w = World.I;
+            var list = List();
+            if (m.job != null)
+            {
+                var j = m.job;
+                var card = Card(list, Mats.Hex("ff8a2a"), 250);
+                T(card.transform, "ACTIVE JOB", 20, UIKit.Ink, 20, 14, 300, 30, UIKit.Title);
+                T(card.transform, j.title, 30, Color.white, 20, 42, 480, 80, UIKit.Title).outlineWidth = 0.2f;
+                T(card.transform, Locations.Def(j.loc).name + " · " + j.client + "\nPay: <b>" + UIKit.Money(j.pay) + "</b> + bonuses", 21, UIKit.Ink, 20, 118, 490, 70, UIKit.Bold);
+                bool atShop = w != null && w.locId == 0;
+                bool atJob = w != null && w.locId == j.loc;
+                if (atShop) B(card.transform, "DRIVE THERE ▶", () => { Cmd(x => x.B(TF.Cmd.Travel).I(1)); Close(); }, UIKit.Navy, 20, 186, 270, 52, 24);
+                if (atJob) B(card.transform, "FINISH & GO HOME", () => { Cmd(x => x.B(TF.Cmd.Travel).I(0)); Close(); }, UIKit.Navy, 20, 186, 300, 52, 22);
+                B(card.transform, "Cancel", () => Cmd(x => x.B(TF.Cmd.Abandon)), UIKit.Coral, 20, 186, 140, 52, 22, true);
+            }
+            if (m.board.Count == 0)
+            {
+                var c = Card(list, new Color(0, 0, 0, 0.3f), 120);
+                T(c.transform, "No jobs right now.\nSleep in the back room to get new offers tomorrow.", 22, Color.white, 20, 20, 480, 90);
+            }
+            for (int i = 0; i < m.board.Count; i++)
+            {
+                var j = m.board[i];
+                if (m.job != null && i == m.active) continue;
+                var ld = Locations.Def(j.loc);
+                bool locked = ld.level > m.Level;
+                var col = j.story ? Mats.Hex("ffd23f") : locked ? Mats.Hex("3a3f5c") : Mats.Hex("f4f1ea");
+                var card = Card(list, col, 300);
+                Color ink = locked ? new Color(1, 1, 1, 0.7f) : UIKit.Ink;
+                T(card.transform, (j.story ? "★ STORY · " : "") + ld.name.ToUpper(), 18, j.story ? UIKit.Coral : UIKit.Navy3, 20, 14, 400, 28, UIKit.Title);
+                T(card.transform, new string('★', j.stars) + "<color=#00000033>" + new string('★', Mathf.Max(0, 5 - j.stars)) + "</color>", 22, UIKit.Coral, 20, 14, 200, 28, UIKit.Bold, TextAlignmentOptions.TopRight).rectTransform.anchoredPosition = new Vector2(300, -14);
+                float y = 40;
+                var tt = T(card.transform, j.title, 28, ink, 20, y, 490, 40, UIKit.Title);
+                y += Fit(tt, 490) + 8;
+                var bt = T(card.transform, j.blurb, 18, ink * new Color(1, 1, 1, 0.85f), 20, y, 490, 40);
+                y += Fit(bt, 490) + 8;
+                string tasks = "";
+                for (int t = 0; t < (int)Task.Count; t++) if (j.Has((Task)t)) tasks += (tasks.Length > 0 ? " · " : "") + Jobs.TaskShort[t];
+                var tk = T(card.transform, "<b>" + (j.water == Water.Salt ? "<color=#1e7fd8>SALTWATER</color>" : "<color=#1f9a5a>FRESHWATER</color>") + "</b> · " + j.fish + " fish · " + tasks, 17, ink, 20, y, 490, 40);
+                y += Fit(tk, 490) + 10;
+                T(card.transform, UIKit.Money(j.pay), 40, locked ? Color.white : Mats.Hex("1f9a5a"), 20, y, 220, 56, UIKit.Title);
+                UIKit.Size(card, y + 72);
+                int idx = i;
+                if (locked) T(card.transform, "Needs level " + ld.level, 22, UIKit.Coral, 20, y + 12, 260, 40, UIKit.Bold, TextAlignmentOptions.TopRight).rectTransform.anchoredPosition = new Vector2(240, -(y + 14));
+                else if (m.job == null) B(card.transform, "ACCEPT", () => Cmd(x => x.B(TF.Cmd.AcceptJob).I(idx)), UIKit.Coral, 20, y, 190, 54, 28, true);
+            }
+        }
+
+        // ---------------------------------------------------------------- AquaMart
+        static readonly string[] CatNames = { "Tools", "Gear", "Decor", "Plants", "Supplies", "Tanks" };
+        static readonly ItemCat[] CatOf = { ItemCat.Tool, ItemCat.Equipment, ItemCat.Decor, ItemCat.Plant, ItemCat.Supply, ItemCat.Tank };
+
+        void BuildMart()
+        {
+            var m = Meta.I;
+            var tabs = UIKit.Node(page, "Tabs");
+            tabs.anchorMin = new Vector2(0, 1); tabs.anchorMax = new Vector2(1, 1); tabs.pivot = new Vector2(0.5f, 1); tabs.sizeDelta = new Vector2(-20, 48); tabs.anchoredPosition = new Vector2(0, -6);
+            var hl = tabs.gameObject.AddComponent<HorizontalLayoutGroup>(); hl.spacing = 6; hl.childControlWidth = true; hl.childForceExpandWidth = true; hl.childControlHeight = true;
+            for (int i = 0; i < CatNames.Length; i++)
+            {
+                int c = i;
+                UIKit.Button(tabs, CatNames[i], () => { martCat = c; Rebuild(false); }, martCat == i ? UIKit.Aqua : new Color(0, 0, 0, 0.35f), martCat == i ? UIKit.Ink : Color.white, 19);
+            }
+            var stock = UIKit.Text(page, "Stock: Salt mix <b>" + m.supplies[0] + "</b> · Spare parts <b>" + m.supplies[1] + "</b> · Food <b>" + m.supplies[2] + "</b>", 18, Color.white, UIKit.Body, TextAlignmentOptions.Center, "Stock");
+            stock.rectTransform.anchorMin = new Vector2(0, 1); stock.rectTransform.anchorMax = new Vector2(1, 1); stock.rectTransform.pivot = new Vector2(0.5f, 1); stock.rectTransform.sizeDelta = new Vector2(0, 28); stock.rectTransform.anchoredPosition = new Vector2(0, -58);
+            var list = List(90);
+            var cat = CatOf[martCat];
+            var items = ItemDB.All.Where(d => d.cat == cat && !d.hidden).OrderBy(d => d.rep).ThenBy(d => d.price).ToList();
+            if (cat == ItemCat.Tool) items = items.Where(d => d.tier > 1 || d.tool == ToolId.Washer).ToList();
+            foreach (var d in items)
+            {
+                bool owned = cat == ItemCat.Tool && m.upgrades.Contains(d.id);
+                bool locked = d.rep > m.Level;
+                var card = Card(list, locked ? Mats.Hex("3a3f5c") : Mats.Hex("f4f1ea"), 150);
+                var iconBg = UIKit.Panel(card.transform, new Color(0, 0, 0, 0.12f), 16, "IconBg");
+                iconBg.rectTransform.At(0, 1, new Vector2(12, -12), new Vector2(126, 126));
+                var ri = UIKit.Node(iconBg.transform, "Icon").gameObject.AddComponent<RawImage>();
+                ri.rectTransform.Fill(4, 4, 4, 4); ri.texture = Icons.Item(d); ri.raycastTarget = false;
+                if (locked) ri.color = new Color(0, 0, 0, 0.6f);
+                Color ink = locked ? Color.white : UIKit.Ink;
+                string extra = d.cat == ItemCat.Equipment ? " <color=#1e7fd8>(" + d.equip + " · Mk" + d.tier + ")</color>" : d.water == Water.Salt ? " <color=#1e7fd8>(salt)</color>" : d.water == Water.Fresh ? " <color=#1f9a5a>(fresh)</color>" : "";
+                T(card.transform, d.name + extra, 22, ink, 150, 12, 360, 34, UIKit.Title);
+                T(card.transform, d.desc ?? "", 16, ink * new Color(1, 1, 1, 0.8f), 150, 44, 360, 60);
+                string priceTxt = owned ? "<color=#1f9a5a>OWNED</color>" : locked ? "<color=#ff5a5f>LVL " + d.rep + "</color>" : UIKit.Money(d.price);
+                T(card.transform, priceTxt, 28, locked ? Color.white : Mats.Hex("1f9a5a"), 150, 102, 180, 40, UIKit.Title);
+                if (!owned && !locked)
+                {
+                    int id = d.id;
+                    bool afford = m.money >= d.price;
+                    B(card.transform, "BUY", () => Cmd(x => x.B(TF.Cmd.Buy).I(id).I(1)), afford ? UIKit.Coral : new Color(0.5f, 0.5f, 0.55f), 14, 98, 110, 44, 22, true);
+                    if (cat == ItemCat.Supply && m.money >= d.price * 5) B(card.transform, "x5", () => Cmd(x => x.B(TF.Cmd.Buy).I(id).I(5)), UIKit.Navy3, 132, 98, 70, 44, 22, true);
+                }
+            }
+            var note = Card(list, new Color(0, 0, 0, 0.25f), 80);
+            T(note.transform, World.I != null && World.I.locId == 0 ? "Orders are delivered to the package spot by the door. [F] opens packages." : "Orders made on a job arrive at your shop when you get back.", 18, Color.white, 16, 12, 500, 60);
+        }
+
+        // ---------------------------------------------------------------- FishMart
+        void BuildFishMart()
+        {
+            var m = Meta.I;
+            var tabs = UIKit.Node(page, "Tabs");
+            tabs.anchorMin = new Vector2(0, 1); tabs.anchorMax = new Vector2(1, 1); tabs.pivot = new Vector2(0.5f, 1); tabs.sizeDelta = new Vector2(-20, 48); tabs.anchoredPosition = new Vector2(0, -6);
+            var hl = tabs.gameObject.AddComponent<HorizontalLayoutGroup>(); hl.spacing = 6; hl.childControlWidth = true; hl.childForceExpandWidth = true; hl.childControlHeight = true;
+            string[] f = { "Freshwater", "Saltwater", "Oddities" };
+            for (int i = 0; i < f.Length; i++) { int c = i; UIKit.Button(tabs, f[i], () => { fishFilter = c; Rebuild(false); }, fishFilter == i ? UIKit.Sky : new Color(0, 0, 0, 0.35f), fishFilter == i ? UIKit.Ink : Color.white, 20); }
+            var info = UIKit.Text(page, "Fish arrive in a bag at the shop. Hold it, look at a tank and press <b>E</b>.", 17, Color.white, UIKit.Body, TextAlignmentOptions.Center, "Info");
+            info.rectTransform.anchorMin = new Vector2(0, 1); info.rectTransform.anchorMax = new Vector2(1, 1); info.rectTransform.pivot = new Vector2(0.5f, 1); info.rectTransform.sizeDelta = new Vector2(-20, 46); info.rectTransform.anchoredPosition = new Vector2(0, -56);
+            var list = List(104);
+            int lvl = m.Level;
+            int maxR = lvl >= 8 ? 3 : lvl >= 5 ? 2 : lvl >= 3 ? 1 : 0;
+            var all = FishDB.All.Where(s =>
+            {
+                bool odd = s.cat != FishCat.Normal;
+                if (fishFilter == 2) { if (!odd) return false; }
+                else { if (odd) return false; if (fishFilter == 0 && s.water == Water.Salt) return false; if (fishFilter == 1 && s.water != Water.Salt) return false; }
+                if (s.rarity == Rarity.Legendary) return false;
+                return (int)s.rarity <= maxR || m.dex[s.id] >= 2;
+            }).OrderBy(s => s.rarity).ThenBy(s => s.price).ToList();
+            if (all.Count == 0) { var c = Card(list, new Color(0, 0, 0, 0.3f), 100); T(c.transform, "Nothing in stock yet. Catch odd fish on jobs to unlock them here!", 20, Color.white, 16, 16, 500, 80); }
+            foreach (var s in all)
+            {
+                var card = Card(list, Mats.Hex("f4f1ea"), 130);
+                var iconBg = UIKit.Panel(card.transform, UIKit.RarityColor(s.rarity) * new Color(1, 1, 1, 0.45f), 16, "IconBg");
+                iconBg.rectTransform.At(0, 1, new Vector2(12, -12), new Vector2(156, 106));
+                var ri = UIKit.Node(iconBg.transform, "Icon").gameObject.AddComponent<RawImage>(); ri.rectTransform.Fill(4, 4, 4, 4); ri.texture = Icons.Fish(s); ri.raycastTarget = false;
+                T(card.transform, s.name, 23, UIKit.Ink, 180, 10, 330, 34, UIKit.Title);
+                T(card.transform, "<color=#" + UIKit.Hex(UIKit.RarityColor(s.rarity) * 0.75f) + "><b>" + s.rarity + "</b></color> · " + (s.water == Water.Salt ? "Salt" : s.water == Water.Brackish ? "Brackish" : "Fresh") + (s.cat != FishCat.Normal ? " · " + s.cat : ""), 17, UIKit.Ink, 180, 42, 330, 26);
+                T(card.transform, UIKit.Money(s.price), 28, Mats.Hex("1f9a5a"), 180, 76, 160, 40, UIKit.Title);
+                int id = s.id;
+                B(card.transform, "BUY", () => Cmd(x => x.B(TF.Cmd.BuyFish).I(id).I(1)), m.money >= s.price ? UIKit.Coral : new Color(0.5f, 0.5f, 0.55f), 14, 72, 100, 44, 22, true);
+                if (m.money >= s.price * 3) B(card.transform, "x3", () => Cmd(x => x.B(TF.Cmd.BuyFish).I(id).I(3)), UIKit.Navy3, 122, 72, 66, 44, 22, true);
+            }
+        }
+
+        // ---------------------------------------------------------------- Fishdex
+        void BuildDex()
+        {
+            var m = Meta.I;
+            int seen = m.DexCount(1), caught = m.DexCount(2);
+            var top = UIKit.Text(page, "Seen <b>" + seen + "</b> · Caught <b>" + caught + "</b> / " + FishDB.Count, 22, Color.white, UIKit.Bold, TextAlignmentOptions.Center, "Top");
+            top.rectTransform.anchorMin = new Vector2(0, 1); top.rectTransform.anchorMax = new Vector2(1, 1); top.rectTransform.pivot = new Vector2(0.5f, 1); top.rectTransform.sizeDelta = new Vector2(0, 36); top.rectTransform.anchoredPosition = new Vector2(0, -6);
+            if (dexSel >= 0)
+            {
+                var s = FishDB.Get(dexSel);
+                var card = UIKit.Panel(page, Mats.Hex("f4f1ea"), 24, "Detail");
+                card.rectTransform.Fill(14, 14, 14, 50);
+                UIKit.Outline(card, UIKit.Ink, 4);
+                var iconBg = UIKit.Panel(card.transform, UIKit.RarityColor(s.rarity) * new Color(1, 1, 1, 0.5f), 20, "IconBg");
+                iconBg.rectTransform.At(0.5f, 1, new Vector2(0, -16), new Vector2(480, 300)); iconBg.rectTransform.pivot = new Vector2(0.5f, 1);
+                var ri = UIKit.Node(iconBg.transform, "Icon").gameObject.AddComponent<RawImage>(); ri.rectTransform.Fill(8, 8, 8, 8); ri.texture = Icons.Fish(s, 480, 300); ri.raycastTarget = false;
+                T(card.transform, s.name, 34, UIKit.Ink, 24, 326, 480, 46, UIKit.Title);
+                T(card.transform, "<i>" + s.latin + "</i>", 19, UIKit.Navy3, 24, 370, 480, 30);
+                T(card.transform, "<color=#" + UIKit.Hex(UIKit.RarityColor(s.rarity) * 0.75f) + "><b>" + s.rarity.ToString().ToUpper() + "</b></color>  ·  " + (s.water == Water.Salt ? "Saltwater" : s.water == Water.Brackish ? "Brackish" : "Freshwater") + "  ·  " + s.cat + "  ·  ~" + Mathf.RoundToInt(s.length * 100) + " cm  ·  " + UIKit.Money(s.price), 19, UIKit.Ink, 24, 402, 480, 56, UIKit.Bold);
+                T(card.transform, s.desc, 20, UIKit.Ink, 24, 460, 480, 220);
+                B(card.transform, "‹ BACK", () => { dexSel = -1; Rebuild(true); }, UIKit.Navy3, 20, 0, 150, 50, 22).transform.GetComponent<RectTransform>().At(0.5f, 0, new Vector2(0, 16), new Vector2(180, 52));
+                return;
+            }
+            var c = UIKit.ScrollList(page, out scroll, 10, 12);
+            ((RectTransform)scroll.transform).Fill(0, 0, 0, 44);
+            var gridGo = UIKit.Node(c, "Grid");
+            var gl = gridGo.gameObject.AddComponent<GridLayoutGroup>();
+            gl.cellSize = new Vector2(166, 150); gl.spacing = new Vector2(8, 8); gl.constraint = GridLayoutGroup.Constraint.FixedColumnCount; gl.constraintCount = 3; gl.childAlignment = TextAnchor.UpperCenter;
+            var fit = gridGo.gameObject.AddComponent<ContentSizeFitter>(); fit.verticalFit = ContentSizeFitter.FitMode.PreferredSize;
+            foreach (var s in FishDB.All)
+            {
+                int st = m.dex[s.id];
+                var cell = UIKit.Panel(gridGo, st == 0 ? new Color(0, 0, 0, 0.35f) : UIKit.RarityColor(s.rarity) * new Color(1, 1, 1, st == 2 ? 0.85f : 0.4f), 16, "Cell");
+                UIKit.Outline(cell, new Color(0, 0, 0, 0.4f), 3);
+                var ri = UIKit.Node(cell.transform, "Icon").gameObject.AddComponent<RawImage>();
+                ri.rectTransform.Fill(6, 34, 6, 6); ri.texture = Icons.Fish(s); ri.raycastTarget = false;
+                ri.color = st == 0 ? new Color(0, 0, 0, 0.85f) : st == 1 ? new Color(0.55f, 0.6f, 0.7f, 1) : Color.white;
+                var l = UIKit.Text(cell.transform, st == 0 ? "???" : s.name, 16, st == 2 ? UIKit.Ink : Color.white, UIKit.Bold, TextAlignmentOptions.Center, "N");
+                l.rectTransform.anchorMin = new Vector2(0, 0); l.rectTransform.anchorMax = new Vector2(1, 0); l.rectTransform.pivot = new Vector2(0.5f, 0); l.rectTransform.sizeDelta = new Vector2(-8, 34); l.rectTransform.anchoredPosition = new Vector2(0, 2);
+                l.textWrappingMode = TextWrappingModes.NoWrap; l.overflowMode = TextOverflowModes.Ellipsis;
+                var num = UIKit.Text(cell.transform, "#" + (s.id + 1).ToString("000"), 13, new Color(1, 1, 1, 0.7f), UIKit.Bold, TextAlignmentOptions.TopLeft, "Num");
+                num.rectTransform.Fill(8, 0, 0, 4);
+                if (st >= 1)
+                {
+                    var b = cell.gameObject.AddComponent<Button>();
+                    int id = s.id;
+                    b.onClick.AddListener(() => { dexSel = id; Sfx.Play(SfxId.Click, 0.4f); Rebuild(false); });
+                    cell.gameObject.AddComponent<UIHover>();
+                }
+            }
+        }
+
+        // ---------------------------------------------------------------- Messages
+        void BuildMessages()
+        {
+            var m = Meta.I;
+            if (m.Unread > 0) Cmd(x => x.B(TF.Cmd.ReadMsg));
+            var list = List();
+            if (m.inbox.Count == 0) { var c = Card(list, new Color(0, 0, 0, 0.3f), 80); T(c.transform, "No messages.", 22, Color.white, 20, 20, 400, 40); }
+            foreach (var msg in m.inbox)
+            {
+                var text = msg.text;
+                var col = msg.from.Contains("Gillbert") || msg.from.Contains("AquaCorp") ? Mats.Hex("ffd9d9") : msg.from.Contains("Barnaby") ? Mats.Hex("fff1c2") : Mats.Hex("e8f4ff");
+                var t = UIKit.Text(page, text, 20, UIKit.Ink, UIKit.Body);
+                float h = t.GetPreferredValues(text, 480, 0).y; Destroy(t.gameObject);
+                var card = Card(list, col, h + 70);
+                T(card.transform, (msg.read ? "" : "<color=#ff5a5f>● </color>") + "<b>" + msg.from + "</b>", 22, UIKit.Navy, 18, 12, 380, 32, UIKit.Title);
+                T(card.transform, "Day " + msg.day, 18, UIKit.Navy3, 18, 14, 490, 30, UIKit.Bold, TextAlignmentOptions.TopRight);
+                T(card.transform, text, 20, UIKit.Ink, 18, 50, 490, h + 10);
+            }
+        }
+
+        // ---------------------------------------------------------------- Bank
+        void BuildBank()
+        {
+            var m = Meta.I;
+            var list = List();
+            var card = Card(list, Mats.Hex("1f9a5a"), 170);
+            T(card.transform, "BALANCE", 20, new Color(1, 1, 1, 0.8f), 20, 14, 300, 30, UIKit.Title);
+            T(card.transform, UIKit.Money(m.money), 64, Color.white, 20, 40, 480, 80, UIKit.Title).outlineWidth = 0.15f;
+            T(card.transform, "Level " + m.Level + " · " + m.xp + " XP", 20, Color.white, 20, 124, 480, 30, UIKit.Bold);
+            var debt = Card(list, Mats.Hex("d8364a"), m.debt > 0 ? 260 : 150);
+            T(debt.transform, "DEBT TO AQUACORP", 20, new Color(1, 1, 1, 0.85f), 20, 14, 400, 30, UIKit.Title);
+            T(debt.transform, m.debt > 0 ? UIKit.Money(m.debt) : "PAID OFF! ♥", 54, Color.white, 20, 40, 480, 70, UIKit.Title);
+            if (m.debt > 0)
+            {
+                float paid = 1 - m.debt / 25000f;
+                var bar = UIKit.Panel(debt.transform, new Color(0, 0, 0, 0.35f), 8, "Bar"); bar.rectTransform.At(0, 1, new Vector2(20, -116), new Vector2(490, 18));
+                var fill = UIKit.Panel(bar.transform, UIKit.Sun, 8, "F"); fill.rectTransform.anchorMin = Vector2.zero; fill.rectTransform.anchorMax = new Vector2(Mathf.Clamp(paid, 0.03f, 1), 1); fill.rectTransform.offsetMin = Vector2.zero; fill.rectTransform.offsetMax = Vector2.zero;
+                T(debt.transform, Mathf.RoundToInt(paid * 100) + "% paid", 18, Color.white, 20, 138, 300, 28, UIKit.Bold);
+                int[] amounts = { 100, 500, 1000, 5000 };
+                float x = 20;
+                foreach (var a in amounts)
+                {
+                    int amt = a;
+                    bool ok = m.money >= a;
+                    B(debt.transform, "$" + (a >= 1000 ? a / 1000 + "K" : a.ToString()), () => Cmd(w => w.B(TF.Cmd.PayDebt).I(amt)), ok ? UIKit.Navy : new Color(0, 0, 0, 0.25f), x, 182, 112, 54, 24);
+                    x += 122;
+                }
+            }
+            var stats = Card(list, new Color(0, 0, 0, 0.3f), 250);
+            T(stats.transform, "CAREER", 20, UIKit.Sun, 20, 14, 400, 30, UIKit.Title);
+            T(stats.transform,
+                "Jobs done: <b>" + m.jobsDone + "</b>\nFish saved: <b>" + m.fishSaved + "</b>\nFish sold: <b>" + m.fishSold + "</b>\nFish \"borrowed\": <b>" + m.fishStolen + "</b>   Caught stealing: <b>" + m.timesCaught + "</b>\nFish lost: <b>" + m.fishDied + "</b>",
+                21, Color.white, 20, 46, 490, 200);
+        }
+
+        // ---------------------------------------------------------------- Shop
+        void BuildShop()
+        {
+            var m = Meta.I; var w = World.I;
+            var list = List();
+            var card = Card(list, Mats.Hex("ff4fa0"), 200);
+            T(card.transform, "SHOP NAME", 20, new Color(1, 1, 1, 0.85f), 20, 14, 400, 30, UIKit.Title);
+            var input = UIKit.Input(card.transform, m.shopName, 26, 28);
+            ((RectTransform)input.transform).At(0, 1, new Vector2(20, -50), new Vector2(490, 56));
+            input.text = m.shopName;
+            bool host = NetBoot.IsServer;
+            B(card.transform, "RENAME", () => { var n = input.text; if (!string.IsNullOrWhiteSpace(n)) Cmd(x => x.B(TF.Cmd.RenameShop).Str(n)); }, UIKit.Navy, 20, 124, 200, 52, 24);
+            if (w != null && w.locId == 0)
+            {
+                var sleep = Card(list, Mats.Hex("3a2f6c"), 150);
+                T(sleep.transform, "END THE DAY", 20, UIKit.Sun, 20, 14, 400, 30, UIKit.Title);
+                T(sleep.transform, "Customers buy fish overnight, tanks get a bit dirty, new jobs appear.", 19, Color.white, 20, 46, 490, 60);
+                B(sleep.transform, "SLEEP ☾", () => { Cmd(x => x.B(TF.Cmd.Sleep)); Close(); }, UIKit.Purple, 20, 92, 200, 48, 24);
+                foreach (var t in w.tanks.Values)
+                {
+                    if (!t.shop) continue;
+                    int n = w.CountFish(FC.Tank, t.id);
+                    var tc = Card(list, Mats.Hex("f4f1ea"), 130);
+                    T(tc.transform, TankLabel(t.v.spec) + " #" + (t.id + 1), 22, UIKit.Ink, 20, 12, 400, 32, UIKit.Title);
+                    T(tc.transform, n + " fish · " + (t.type == Water.Salt ? "Salt" : t.type == Water.Brackish ? "Brackish" : "Fresh") + " · Glass " + Mathf.RoundToInt((t.v.AvgGlassClean(0) + t.v.AvgGlassClean(1)) * 50) + "% clean · Water " + Mathf.RoundToInt(t.level * 100) + "%", 17, UIKit.Navy3, 20, 46, 490, 50);
+                    int tid = t.id;
+                    B(tc.transform, "Sell tank", () => Cmd(x => x.B(TF.Cmd.SellTank).I(tid)), UIKit.Coral, 14, 76, 150, 44, 20, true);
+                }
+            }
+            var help = Card(list, new Color(0, 0, 0, 0.3f), 230);
+            T(help.transform, "HOW THE SHOP WORKS", 20, UIKit.Sun, 20, 14, 400, 30, UIKit.Title);
+            T(help.transform, "• Shoppers buy fish from clean, pretty tanks with clear water.\n• Dirty glass or murky water = angry reviews.\n• Fix broken gear on the <b>repair bench</b> in the back and resell or install it.\n• Buy new tanks in AquaMart > Tanks.", 18, Color.white, 20, 46, 490, 180);
+        }
+
+        static string TankLabel(TankSpec s)
+        {
+            float l = s.size.x * s.size.y * s.size.z * 1000f;
+            string kind = s.water == Water.Salt ? "Reef tank" : "Tank";
+            return kind + " · " + Mathf.RoundToInt(l) + " L";
+        }
+
+        // ---------------------------------------------------------------- Crew
+        void BuildCrew()
+        {
+            var list = List();
+            foreach (var p in NetPlayer.All)
+            {
+                int ch = p.CharId;
+                var card = Card(list, CharArt.PlayerColors[ch], 110);
+                T(card.transform, p.PlayerName + (p.IsOwner ? "  (you)" : ""), 28, UIKit.Ink, 20, 14, 480, 40, UIKit.Title);
+                T(card.transform, CharArt.PlayerNames[ch] + " · " + CharArt.PlayerBlurbs[ch], 17, UIKit.Ink, 20, 54, 490, 50);
+            }
+            var info = Card(list, new Color(0, 0, 0, 0.3f), 230);
+            string t = NetBoot.IsSolo ? "You are playing <b>solo</b>. To play with friends, choose <b>Host LAN game</b> from the title screen. Your progress carries over."
+                : NetBoot.IsServer ? "You are the <b>host</b>. Friends on your network can find you under <b>Join</b>, or connect directly to:\n<size=30><b>" + NetBoot.HostAddress() + "</b></size>\nUp to 4 players."
+                : "Connected to the host. Ping: " + NetBoot.Rtt() + " ms";
+            T(info.transform, t, 20, Color.white, 20, 16, 490, 200);
+            var emotes = Card(list, new Color(0, 0, 0, 0.3f), 160);
+            T(emotes.transform, "SOCIAL", 20, UIKit.Sun, 20, 14, 400, 30, UIKit.Title);
+            T(emotes.transform, "<b>Z</b> wave · <b>X</b> dance · <b>H</b> high five · <b>T</b> chat\nHose/washer a friend · Shove with <b>RMB</b> (hands) · Fish slap with a netted fish.", 18, Color.white, 20, 46, 490, 110);
+        }
+    }
+
+    /// <summary>Wallpaper bubble drift.</summary>
+    public class Bobber : MonoBehaviour
+    {
+        RectTransform rt; float speed, phase;
+        void Awake() { rt = (RectTransform)transform; speed = UnityEngine.Random.Range(12, 30); phase = UnityEngine.Random.value * 10; }
+        void Update()
+        {
+            var p = rt.anchoredPosition;
+            p.y += speed * Time.unscaledDeltaTime;
+            p.x += Mathf.Sin(Time.unscaledTime + phase) * 0.3f;
+            if (p.y > 980) p.y = -40;
+            rt.anchoredPosition = p;
+        }
+    }
+}

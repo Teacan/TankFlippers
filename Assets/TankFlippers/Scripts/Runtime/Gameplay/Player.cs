@@ -1,0 +1,205 @@
+using UnityEngine;
+using UnityEngine.InputSystem;
+
+namespace TF
+{
+    /// <summary>Input helpers (new Input System only). Gameplay input is muted while a UI wants the cursor.</summary>
+    public static class In
+    {
+        public static bool Blocked => UIState.CursorFree;
+        static Keyboard K => Keyboard.current;
+        static Mouse M => Mouse.current;
+        public static bool Key(Key k) => K != null && K[k].isPressed;
+        public static bool Down(Key k) => K != null && K[k].wasPressedThisFrame;
+        public static bool Up(Key k) => K != null && K[k].wasReleasedThisFrame;
+        public static bool G(Key k) => !Blocked && Key(k);
+        public static bool GDown(Key k) => !Blocked && Down(k);
+        /// <summary>Test automation can hold the mouse buttons.</summary>
+        public static bool FakeLMB, FakeRMB; public static int FakeLMBFrame = -1, FakeRMBFrame = -1;
+        public static bool LMB => FakeLMB || (!Blocked && M != null && M.leftButton.isPressed);
+        public static bool LMBDown => FakeLMBFrame == Time.frameCount || (!Blocked && M != null && M.leftButton.wasPressedThisFrame);
+        public static bool RMB => FakeRMB || (!Blocked && M != null && M.rightButton.isPressed);
+        public static bool RMBDown => FakeRMBFrame == Time.frameCount || (!Blocked && M != null && M.rightButton.wasPressedThisFrame);
+        public static bool AnyLMBDown => M != null && M.leftButton.wasPressedThisFrame;
+        public static Vector2 Look => Blocked || M == null ? Vector2.zero : M.delta.ReadValue();
+        public static float Scroll => Blocked || M == null ? 0 : M.scroll.ReadValue().y;
+        public static Vector2 Move
+        {
+            get
+            {
+                if (Blocked || K == null) return Vector2.zero;
+                var v = new Vector2((K.dKey.isPressed ? 1 : 0) - (K.aKey.isPressed ? 1 : 0), (K.wKey.isPressed ? 1 : 0) - (K.sKey.isPressed ? 1 : 0));
+                return v.sqrMagnitude > 1 ? v.normalized : v;
+            }
+        }
+    }
+
+    /// <summary>Who currently owns the cursor.</summary>
+    public static class UIState
+    {
+        public static bool PhoneOpen, PauseOpen, ChatOpen, PopupOpen, MenuOpen, RepairOpen;
+        public static bool CursorFree => PhoneOpen || PauseOpen || ChatOpen || PopupOpen || MenuOpen || RepairOpen;
+        public static void ApplyCursor()
+        {
+            bool free = CursorFree || NetPlayer.Local == null;
+            Cursor.lockState = free ? CursorLockMode.None : CursorLockMode.Locked;
+            Cursor.visible = free;
+        }
+    }
+
+    public static class CamShake
+    {
+        public static float trauma;
+        public static void Add(float t) { trauma = Mathf.Clamp01(trauma + t * Options.Shake); }
+        public static Vector3 Offset(float dt, out Vector3 rot)
+        {
+            trauma = Mathf.Max(0, trauma - dt * 1.6f);
+            float s = trauma * trauma;
+            float t = Time.time * 25f;
+            rot = new Vector3((Mathf.PerlinNoise(t, 1) - 0.5f) * 6f, (Mathf.PerlinNoise(t, 2) - 0.5f) * 6f, (Mathf.PerlinNoise(t, 3) - 0.5f) * 8f) * s;
+            return new Vector3(Mathf.PerlinNoise(t, 4) - 0.5f, Mathf.PerlinNoise(t, 5) - 0.5f, 0) * 0.12f * s;
+        }
+    }
+
+    /// <summary>First person movement of the local player.</summary>
+    public class PlayerController : MonoBehaviour
+    {
+        public static Camera Cam;
+        public static PlayerController I;
+        CharacterController cc;
+        NetPlayer np;
+        Transform camPivot;
+        Vector3 vel;
+        float yaw, pitch, stunT, bobT, stepDist, eye = 1.62f, fov;
+        bool crouching;
+        public bool Grounded => cc != null && cc.isGrounded;
+        public float Speed { get; private set; }
+
+        void Start()
+        {
+            I = this;
+            np = GetComponent<NetPlayer>();
+            cc = gameObject.AddComponent<CharacterController>();
+            cc.height = 1.75f; cc.radius = 0.3f; cc.center = new Vector3(0, 0.875f, 0);
+            cc.stepOffset = 0.32f; cc.slopeLimit = 50; cc.skinWidth = 0.03f; cc.minMoveDistance = 0;
+            Cam = Camera.main;
+            camPivot = new GameObject("CamPivot").transform;
+            camPivot.SetParent(transform, false);
+            camPivot.localPosition = new Vector3(0, eye, 0);
+            if (Cam != null)
+            {
+                Cam.transform.SetParent(camPivot, false);
+                Cam.transform.localPosition = Vector3.zero; Cam.transform.localRotation = Quaternion.identity;
+                Cam.nearClipPlane = 0.03f;
+                fov = Options.Fov;
+            }
+            gameObject.AddComponent<PlayerTools>();
+            World.OnLocationLoaded += Respawn;
+            if (World.I != null && World.I.info != null) Respawn();
+            UIState.ApplyCursor();
+        }
+
+        void OnDestroy()
+        {
+            World.OnLocationLoaded -= Respawn;
+            if (Cam != null && Cam.transform.parent == camPivot) { Cam.transform.SetParent(null); }
+            if (I == this) I = null;
+        }
+
+        public void Respawn()
+        {
+            if (World.I == null || World.I.info == null) return;
+            var info = World.I.info;
+            int idx = 0;
+            var ids = new System.Collections.Generic.List<ulong>();
+            foreach (var p in NetPlayer.All) ids.Add(p.OwnerClientId);
+            ids.Sort();
+            idx = Mathf.Max(0, ids.IndexOf(np.OwnerClientId));
+            var pos = World.I.root.TransformPoint(info.spawns[idx % info.spawns.Length]);
+            cc.enabled = false;
+            transform.position = pos + Vector3.up * 0.05f;
+            cc.enabled = true;
+            yaw = info.spawnYaw + World.I.root.eulerAngles.y;
+            pitch = 0; vel = Vector3.zero;
+        }
+
+        public void Teleport(Vector3 pos, float yaw_, float pitch_)
+        {
+            cc.enabled = false;
+            transform.position = pos;
+            cc.enabled = true;
+            yaw = yaw_; pitch = pitch_; vel = Vector3.zero;
+        }
+
+        public void Knock(Vector3 impulse)
+        {
+            vel += impulse;
+            stunT = 0.45f;
+        }
+
+        public void LookAtPoint(Vector3 p)
+        {
+            var d = p - (transform.position + Vector3.up * eye);
+            yaw = Mathf.Atan2(d.x, d.z) * Mathf.Rad2Deg;
+            pitch = -Mathf.Atan2(d.y, new Vector2(d.x, d.z).magnitude) * Mathf.Rad2Deg;
+        }
+
+        void Update()
+        {
+            float dt = Mathf.Min(Time.deltaTime, 0.05f);
+            UIState.ApplyCursor();
+            // look
+            var look = In.Look * Options.Sens * 0.06f;
+            yaw += look.x;
+            pitch += Options.InvertY ? look.y : -look.y;
+            pitch = Mathf.Clamp(pitch, -86f, 86f);
+            // move
+            stunT -= dt;
+            var input = stunT > 0 ? Vector2.zero : In.Move;
+            if (In.GDown(Key.LeftCtrl) || In.GDown(Key.C)) crouching = !crouching;
+            bool sprint = In.G(Key.LeftShift) && input.y > 0.1f && !crouching;
+            float maxSpd = crouching ? 1.8f : sprint ? 5.8f : 3.5f;
+            if (PlayerTools.I != null && PlayerTools.I.Busy) maxSpd *= 0.75f;
+            var fwd = Quaternion.Euler(0, yaw, 0);
+            var wish = fwd * new Vector3(input.x, 0, input.y) * maxSpd;
+            bool grounded = cc.isGrounded;
+            float accel = grounded ? (wish.sqrMagnitude > 0.01f ? 14f : 10f) : 2.5f;
+            var hv = new Vector3(vel.x, 0, vel.z);
+            hv = Vector3.Lerp(hv, wish, 1 - Mathf.Exp(-accel * dt));
+            vel.x = hv.x; vel.z = hv.z;
+            if (grounded && vel.y < 0) vel.y = -2f;
+            if (grounded && In.GDown(Key.Space) && stunT <= 0) { vel.y = 5.2f; Sfx.Play(SfxId.Jump, 0.4f); crouching = false; }
+            vel.y -= 17f * dt;
+            float targetH = crouching ? 1.2f : 1.75f;
+            cc.height = Mathf.MoveTowards(cc.height, targetH, dt * 4f);
+            cc.center = new Vector3(0, cc.height * 0.5f, 0);
+            var flags = cc.Move(vel * dt);
+            if ((flags & CollisionFlags.Above) != 0 && vel.y > 0) vel.y = 0;
+            Speed = new Vector3(cc.velocity.x, 0, cc.velocity.z).magnitude;
+            if (transform.position.y < -25f) Respawn();
+            // camera
+            eye = Mathf.Lerp(eye, crouching ? 1.1f : 1.62f, 1 - Mathf.Exp(-10 * dt));
+            float bobAmt = grounded ? Mathf.Clamp01(Speed / 5f) : 0;
+            bobT += dt * (6f + Speed * 1.5f) * (bobAmt > 0.05f ? 1 : 0);
+            var bob = new Vector3(Mathf.Cos(bobT) * 0.025f, Mathf.Abs(Mathf.Sin(bobT)) * 0.045f - 0.02f, 0) * bobAmt * Options.Bob;
+            var shake = CamShake.Offset(dt, out var shakeRot);
+            camPivot.localPosition = new Vector3(0, eye, 0) + bob + shake;
+            transform.rotation = Quaternion.Euler(0, yaw, 0);
+            camPivot.localRotation = Quaternion.Euler(pitch + shakeRot.x, shakeRot.y, shakeRot.z + Mathf.Clamp(-input.x * 1.2f, -2, 2));
+            if (Cam != null)
+            {
+                float targetFov = Options.Fov + (sprint && Speed > 4f ? 6f : 0f);
+                fov = Mathf.Lerp(fov, targetFov, 1 - Mathf.Exp(-8 * dt));
+                Cam.fieldOfView = fov;
+            }
+            // footsteps
+            if (grounded)
+            {
+                stepDist += Speed * dt;
+                if (stepDist > (sprint ? 1.6f : 1.25f)) { stepDist = 0; Sfx.Play(SfxId.Step, crouching ? 0.12f : 0.3f, Random.Range(0.85f, 1.15f)); }
+            }
+            // replicate
+            np.yaw = yaw; np.pitch = pitch; np.speed = Speed; np.grounded = grounded; np.crouch = crouching;
+        }
+    }
+}

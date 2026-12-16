@@ -1,0 +1,184 @@
+using System.Collections.Generic;
+using UnityEngine;
+
+namespace TF
+{
+    public static class Jobs
+    {
+        public static readonly string[] TaskNames =
+        {
+            "Catch all fish (net > bucket)", "Drain the water (hose LMB)", "Scrape algae inside glass", "Wipe smudges outside glass",
+            "Vacuum the gravel", "Scrub decor & plants", "Replace broken equipment", "Refill with the right water",
+            "Put the fish back", "Remove junk from the tank", "Add the new decorations"
+        };
+        public static readonly string[] TaskShort = { "Catch fish", "Drain", "Glass inside", "Glass outside", "Gravel", "Decor", "Equipment", "Refill", "Return fish", "Junk", "Decorate" };
+
+        static readonly string[][] Titles =
+        {
+            new[] { "" },
+            new[] { "Grandma's Goldfish Spa", "Biscuit Crumb Emergency", "The 30-Year-Old Goldfish" },
+            new[] { "Nano Tank Rescue", "Sock Retrieval Operation", "Exam Week Neglect" },
+            new[] { "Waiting Room Refresh", "Drill & Fill (the tank)", "Floss the Gravel" },
+            new[] { "Family Tank Overhaul", "Who Fed The Fish Cereal?", "Double Trouble Tanks" },
+            new[] { "Omakase Clean-Up", "The Nervous Reef", "Not On The Menu" },
+            new[] { "Golden Tank Polishing", "Rich People Algae", "Lady Goldfinch's Darlings" },
+            new[] { "Specimen Containment", "It's Alive (and dirty)", "Glowing Gunk Removal" },
+            new[] { "Industrial Muck Shift", "Breeding Tank Turnaround", "BigFin Deep Clean" },
+            new[] { "Public Reef Display", "Showtime Clean", "The Crowd Is Watching" },
+            new[] { "Ghost Tank Exorcism", "Midnight at the Lighthouse", "The Keeper's Last Request" },
+            new[] { "THE LEVIATHAN TANK" },
+        };
+
+        public static JobOffer Make(int loc, System.Random rng, int level, bool tutorial = false)
+        {
+            var def = Locations.Def(loc);
+            var j = new JobOffer { loc = loc, seed = rng.Next(1, 1000000), client = def.client, water = def.water };
+            var titles = Titles[Mathf.Clamp(loc, 0, Titles.Length - 1)];
+            j.title = titles[rng.Next(titles.Length)];
+            int t = 0;
+            void Add(Task x) { t |= 1 << (int)x; }
+            Add(Task.GlassIn); Add(Task.GlassOut);
+            j.dirt = Mathf.Clamp(110 + def.level * 12 + rng.Next(-20, 40), 60, 240);
+            if (tutorial)
+            {
+                Add(Task.Catch); Add(Task.Drain); Add(Task.Refill); Add(Task.Return); Add(Task.Gravel);
+                j.fish = 4; j.dirt = 150; j.pay = 140; j.stars = 1;
+                j.title = "Grandma's Goldfish Spa";
+                j.blurb = "Grandma Edna's tank hasn't been cleaned since the moon landing. Catch the fish, drain it, scrub it, refill it and put the fish back. Easy!";
+                j.tasks = t;
+                return j;
+            }
+            bool deep = loc == 11 || rng.NextDouble() < 0.6;
+            if (deep) { Add(Task.Catch); Add(Task.Drain); Add(Task.Refill); Add(Task.Return); }
+            if (j.dirt > 100 || rng.NextDouble() < 0.5) Add(Task.Gravel);
+            if (rng.NextDouble() < 0.6) Add(Task.Decor);
+            if (level >= 2 && rng.NextDouble() < 0.5) { Add(Task.Equip); j.broken = 1 + (rng.NextDouble() < 0.3 + def.level * 0.05 ? 1 : 0); }
+            if (rng.NextDouble() < 0.35 || loc == 2) { Add(Task.Junk); j.junk = 1 + rng.Next(0, 3); }
+            if (rng.NextDouble() < 0.3) { Add(Task.Rearrange); j.decorWanted = 1 + rng.Next(0, 3); }
+            j.tasks = t;
+            int nt = 0; for (int i = 0; i < (int)Task.Count; i++) if (j.Has((Task)i)) nt++;
+            float area = 0; // rough tank size by location
+            float[] areaBy = { 0, 0.9f, 0.6f, 1.6f, 1.9f, 2.0f, 3.2f, 2.6f, 6.6f, 6.4f, 1.4f, 9f };
+            area = areaBy[Mathf.Clamp(loc, 0, areaBy.Length - 1)];
+            j.fish = Mathf.Clamp(Mathf.RoundToInt(area * 5 + rng.Next(0, 4)), 3, 30);
+            if (loc == 11) j.fish = 14;
+            j.pay = Mathf.RoundToInt((70 + def.level * 70 + nt * 22 + area * 45) * (0.85f + (float)rng.NextDouble() * 0.3f));
+            j.stars = Mathf.Clamp(def.level / 2 + 1, 1, 5);
+            if (loc == 11) { j.pay = 6000; j.stars = 5; j.story = true; j.title = "THE LEVIATHAN TANK"; }
+            j.blurb = Blurb(loc, rng) + (j.broken > 0 ? " Something in there is broken, too." : "") + (j.junk > 0 ? " There is... stuff in the tank." : "") + (j.decorWanted > 0 ? " They ordered new decorations - they're in the van." : "");
+            return j;
+        }
+
+        static string Blurb(int loc, System.Random rng)
+        {
+            string[][] b =
+            {
+                new[] { "" },
+                new[] { "Edna says the fish keep winking at her. She'd like them to see clearly again.", "Edna's goldfish are older than most of her furniture. Treat them gently." },
+                new[] { "Kevin hasn't seen the bottom of his tank since he moved in.", "The tank smells like an energy drink. Please investigate." },
+                new[] { "Dr. Molar wants a sparkling tank to distract the patients from the drilling.", "Patients complained that the tank 'looks like my teeth'." },
+                new[] { "Three kids, two tanks, zero responsibility.", "Mrs. Pemberton found a crayon in the filter. Then another." },
+                new[] { "Chef Takumi insists these fish are decorative. The fish are not convinced.", "The reef tank must be spotless before dinner service." },
+                new[] { "Lady Goldfinch's fish are worth more than your van. Don't drop them.", "Only the finest algae grows here, apparently." },
+                new[] { "Dr. Kraken needs the containment tanks cleaned. Do not tap the glass.", "Some of these specimens bite. Some of them THINK." },
+                new[] { "Three huge breeding tanks covered in industrial-grade gunk.", "BigFin needs the tanks turned around before the next batch." },
+                new[] { "The public reef display looks like soup. Visitors are filing complaints.", "The Oceanarium's showpiece tank needs a professional touch." },
+                new[] { "Strange lights in the lighthouse tank at night. The pay is... old coins?", "Someone (or something) requested a tank cleaning. The letter was wet." },
+                new[] { "Gillbert Sharkowitz challenges you: clean the legendary Splashtopia mega tank and the debt is history." },
+            };
+            var arr = b[Mathf.Clamp(loc, 0, b.Length - 1)];
+            return arr[rng.Next(arr.Length)];
+        }
+
+        public static void GenerateBoard(Meta m, System.Random rng)
+        {
+            m.board.Clear();
+            m.active = -1;
+            if (m.job != null) { m.board.Add(m.job); m.active = 0; }
+            if (!m.tutorialDone)
+            {
+                if (m.job == null) m.board.Add(Make(1, rng, 1, true));
+                return;
+            }
+            int level = m.Level;
+            var unlocked = new List<int>();
+            for (int l = 1; l <= 10; l++) if (Locations.Def(l).level <= level) unlocked.Add(l);
+            int n = Mathf.Clamp(3 + level / 3, 3, 6);
+            for (int i = 0; i < n; i++)
+            {
+                // bias towards the newest unlocks
+                int idx = unlocked.Count - 1 - Mathf.Min(unlocked.Count - 1, (int)(System.Math.Pow(rng.NextDouble(), 1.6) * unlocked.Count));
+                m.board.Add(Make(unlocked[Mathf.Clamp(idx, 0, unlocked.Count - 1)], rng, level));
+            }
+            if (m.debt <= 0 && m.ended == 0) m.board.Insert(0, Make(11, rng, level));
+        }
+    }
+
+    public static class Story
+    {
+        public static void Intro()
+        {
+            var m = Meta.I;
+            m.AddMsg("AquaCorp (Gillbert Sharkowitz)", "Congratulations on inheriting Barnaby's Bubbles! Unfortunately, so did his debt: $25,000 to AquaCorp. Pay it off, or the shop becomes my 47th AquaCorp MegaStore. Sincerely, Gillbert. P.S. I have a very big tank.");
+            m.AddMsg("Great-Uncle Barnaby", "Kiddo! If you're reading this I'm off sailing forever (don't worry about me, I have snacks). The shop is yours. Clean tanks, save fish, make people happy. And NEVER let Sharkowitz get the shop. Your first client is Grandma Edna - she's a sweetheart. Open the phone with TAB, pick the job, then hop in the van. - B.");
+            m.story = 1;
+        }
+
+        public static void OnNewDay()
+        {
+            var m = Meta.I;
+            if (m.day == 3) m.AddMsg("AquaCorp (Gillbert Sharkowitz)", "Day 3 and the debt is still $" + m.debt + ". Tick tock. AquaCorp never sleeps. (I do, but in a shark-shaped bed.)");
+            if (m.day == 5) m.AddMsg("Great-Uncle Barnaby", "Tip from the high seas: broken filters and heaters can be fixed at the repair bench in the back. Buy Spare Parts Kits, fix them, then sell or use them!");
+            if (m.day == 8) m.AddMsg("Coral (Fish Fan Forum)", "Have you seen the Fishdex? I heard there are fish out there wearing TOP HATS. And one that's just... a loaf of bread??");
+            if (m.day % 7 == 0 && m.debt > 0) m.AddMsg("AquaCorp (Gillbert Sharkowitz)", "Weekly reminder: you owe me $" + m.debt + ". My lawyers are piranhas. Literally. Pay via the Bank app.");
+        }
+
+        public static void OnJobDone(JobOffer j, int stars)
+        {
+            var m = Meta.I;
+            if (m.jobsDone == 1) m.AddMsg("Grandma Edna", "Thank you dearie! Mr. Bubbles hasn't looked this happy since 1994. I told all my friends at bingo about you!");
+            if (m.jobsDone == 3) m.AddMsg("Great-Uncle Barnaby", "Word travels fast! Your shop's display tanks sell fish while you're out on jobs. Keep them clean and decorated - shoppers love that.");
+            if (m.Level >= 3 && (m.story & 2) == 0) { m.story |= 2; m.AddMsg("Dispatch", "You're getting famous! Saltwater clients are calling. Remember: saltwater tanks need Sea Salt Mix when you refill them (Hose: press R to switch to salt)."); }
+            if (m.Level >= 5 && (m.story & 4) == 0) { m.story |= 4; m.AddMsg("Dr. Kraken", "I have... specimens. They need a cleaner who doesn't ask questions. Or scream. Mostly the screaming."); }
+            if (m.Level >= 7 && (m.story & 8) == 0) { m.story |= 8; m.AddMsg("AquaCorp (Gillbert Sharkowitz)", "So, the little shop is doing well. Pay off the debt and I'll give you a shot at MY tank at Splashtopia. Nobody has ever cleaned it. Nobody has ever come BACK."); }
+            if (j.loc == 11)
+            {
+                m.ended = 1;
+                m.AddMsg("Great-Uncle Barnaby", "You did it, kiddo! Sharkowitz is speechless, the Leviathan Guppy is sparkling and the shop is free! I'm so proud I fell off my boat. Keep cleaning - the fish need you.");
+                if (World.I != null) World.I.S_Popup("THE END (or is it?)", "The Leviathan Guppy blinks at you through the sparkling glass.\nGillbert Sharkowitz tears up the debt contract and mutters something about 'retiring to a nice puddle'.\n\n<b>Barnaby's Bubbles is officially yours.</b>\n\nThanks for playing TANK FLIPPERS!\nYou can keep playing: more jobs, more fish, more Fishdex entries.");
+            }
+        }
+
+        public static void OnDebtPaid()
+        {
+            var m = Meta.I;
+            if (m.debt <= 0 && (m.story & 16) == 0)
+            {
+                m.story |= 16;
+                m.AddMsg("AquaCorp (Gillbert Sharkowitz)", "Paid in full?! Impossible! ...Fine. A deal is a deal. But if you want the shop to be truly FREE of AquaCorp forever, clean my Splashtopia mega tank. The job is on your board. Good luck. You'll need it.");
+                Jobs.GenerateBoard(m, new System.Random(m.day * 99));
+            }
+        }
+
+        public static string CustomerLine(JobOffer j, System.Random rng)
+        {
+            string[][] lines =
+            {
+                new[] { "" },
+                new[] { "Would you like a biscuit, dear?", "Mr. Bubbles is 31 now. He likes jazz.", "Careful with my babies!", "In my day we cleaned tanks with a toothbrush and spite." },
+                new[] { "Dude, I swear it wasn't that dirty last semester.", "Is that my sock? I've been looking for that.", "Can you also clean my room? Kidding. Unless...?" },
+                new[] { "Please hurry, my 3 o'clock is terrified.", "Floss daily. Fish too.", "The fish have better teeth than my patients." },
+                new[] { "Kids! Stop tapping the glass!", "Is it normal for the fish to have crayon in them?", "Please don't tell my husband how much this costs." },
+                new[] { "The fish are for LOOKING at. Mostly.", "Please be quick, dinner service starts soon.", "Do NOT tell them what tonight's special is." },
+                new[] { "Each of those fish costs more than your car.", "Mind the statues. And the carpets. And the fish.", "Darling, I simply cannot look at algae." },
+                new[] { "Don't touch the green one. Or the purple one. Actually don't touch anything.", "Mwahaha! I mean... thank you for coming.", "If it speaks to you, don't answer." },
+                new[] { "Muck in, muck out. That's farming.", "Those tanks haven't been cleaned since the last lunar eclipse.", "Mind your boots." },
+                new[] { "Hundreds of visitors will see this tank. No pressure.", "Smile! The crowd is watching.", "We had a cleaner before. He's in the tank now. Kidding!" },
+                new[] { "...", "The tide... remembers...", "*ghostly bubbling*" },
+                new[] { "Nobody has ever cleaned this tank. NOBODY.", "The Leviathan Guppy doesn't like strangers.", "If you fail, the shop is MINE." },
+            };
+            var arr = lines[Mathf.Clamp(j.loc, 0, lines.Length - 1)];
+            return arr[rng.Next(arr.Length)];
+        }
+    }
+}

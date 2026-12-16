@@ -1,0 +1,158 @@
+using System;
+using System.Collections;
+using System.Collections.Generic;
+using System.IO;
+using UnityEngine;
+using UnityEngine.Rendering;
+using UnityEngine.Rendering.Universal;
+
+namespace TF
+{
+    /// <summary>Rendering + test helpers shared by everything (camera, sun, post processing, screenshots).</summary>
+    public static class Boot
+    {
+        public static Camera Cam;
+        public static Light Sun;
+        public static Volume PostVolume;
+        public static Material SkyMat;
+        static readonly Dictionary<string, string> args = new Dictionary<string, string>();
+        static bool parsed;
+
+        public static string Arg(string key, string def = null)
+        {
+            if (!parsed)
+            {
+                parsed = true;
+                var a = Environment.GetCommandLineArgs();
+                for (int i = 0; i < a.Length; i++)
+                {
+                    if (!a[i].StartsWith("-tf_")) continue;
+                    string v = i + 1 < a.Length && !a[i + 1].StartsWith("-") ? a[i + 1] : "1";
+                    args[a[i].Substring(4)] = v;
+                }
+            }
+            return args.TryGetValue(key, out var r) ? r : def;
+        }
+
+        public static bool HasArg(string key) => Arg(key) != null;
+
+        public static void SetupRendering()
+        {
+            Mats.Init();
+            Fx.Init();
+            if (Cam == null)
+            {
+                var cg = new GameObject("MainCamera");
+                UnityEngine.Object.DontDestroyOnLoad(cg);
+                cg.tag = "MainCamera";
+                Cam = cg.AddComponent<Camera>();
+                Cam.nearClipPlane = 0.03f;
+                Cam.farClipPlane = 400f;
+                Cam.fieldOfView = 72f;
+                Cam.allowMSAA = true;
+                Cam.allowHDR = true;
+                cg.AddComponent<AudioListener>();
+                var data = cg.AddComponent<UniversalAdditionalCameraData>();
+                data.renderPostProcessing = true;
+                data.antialiasing = AntialiasingMode.None;
+                data.requiresDepthTexture = true;
+                data.renderShadows = true;
+            }
+            if (Sun == null)
+            {
+                var sg = new GameObject("Sun");
+                UnityEngine.Object.DontDestroyOnLoad(sg);
+                Sun = sg.AddComponent<Light>();
+                Sun.type = LightType.Directional;
+                Sun.shadows = LightShadows.Soft;
+                Sun.shadowStrength = 0.85f;
+                Sun.intensity = 1.25f;
+                Sun.color = new Color(1f, 0.95f, 0.86f);
+                sg.transform.rotation = Quaternion.Euler(48, -35, 0);
+                RenderSettings.sun = Sun;
+            }
+            if (PostVolume == null)
+            {
+                var vg = new GameObject("PostFX");
+                UnityEngine.Object.DontDestroyOnLoad(vg);
+                PostVolume = vg.AddComponent<Volume>();
+                PostVolume.isGlobal = true;
+                PostVolume.priority = 10;
+                var prof = ScriptableObject.CreateInstance<VolumeProfile>();
+                var bloom = prof.Add<Bloom>(true);
+                bloom.threshold.Override(0.95f);
+                bloom.intensity.Override(0.55f);
+                bloom.scatter.Override(0.65f);
+                var tone = prof.Add<Tonemapping>(true);
+                tone.mode.Override(TonemappingMode.Neutral);
+                var ca = prof.Add<ColorAdjustments>(true);
+                ca.saturation.Override(14f);
+                ca.contrast.Override(8f);
+                ca.postExposure.Override(0.15f);
+                var vig = prof.Add<Vignette>(true);
+                vig.intensity.Override(0.22f);
+                vig.smoothness.Override(0.45f);
+                var wb = prof.Add<WhiteBalance>(true);
+                wb.temperature.Override(4f);
+                PostVolume.sharedProfile = prof;
+            }
+            for (int i = 0; i < 32; i++)
+            {
+                Physics.IgnoreLayerCollision(Layers.ViewModel, i, true);
+                Physics.IgnoreLayerCollision(Layers.Water, i, true);
+                Physics.IgnoreLayerCollision(Layers.Fish, i, true);
+            }
+            UpdateOutlineScale();
+            RenderSettings.ambientMode = AmbientMode.Flat;
+            RenderSettings.ambientLight = new Color(0.5f, 0.52f, 0.6f);
+            RenderSettings.fog = false;
+            QualitySettings.shadowDistance = 35f;
+        }
+
+        public static void UpdateOutlineScale()
+        {
+            Shader.SetGlobalFloat("_TF_OutlineScale", Mathf.Max(1f, Screen.height / 1080f));
+        }
+
+        public static void SetSky(Color top, Color horizon, Color bottom, float clouds, float stars)
+        {
+            if (SkyMat == null) SkyMat = Mats.Sky(top, horizon, bottom, clouds, stars);
+            SkyMat.SetColor("_TopColor", top);
+            SkyMat.SetColor("_HorizonColor", horizon);
+            SkyMat.SetColor("_BottomColor", bottom);
+            SkyMat.SetFloat("_CloudAmount", clouds);
+            SkyMat.SetFloat("_Stars", stars);
+            RenderSettings.skybox = SkyMat;
+            Cam.clearFlags = CameraClearFlags.Skybox;
+        }
+
+        public static void SetLighting(Color sunCol, float sunInt, Vector3 sunEuler, Color ambSky, Color ambGround)
+        {
+            Sun.color = sunCol; Sun.intensity = sunInt; Sun.transform.rotation = Quaternion.Euler(sunEuler);
+            Mats.SetAmbient(ambSky, ambGround);
+            RenderSettings.ambientLight = Color.Lerp(ambSky, ambGround, 0.5f);
+        }
+
+        // ------------------------------------------------------------------ screenshots for automated tests
+        public static string ShotDir
+        {
+            get
+            {
+                string d = Arg("shotdir");
+                if (string.IsNullOrEmpty(d)) d = Path.Combine(Application.persistentDataPath, "shots");
+                Directory.CreateDirectory(d);
+                return d;
+            }
+        }
+
+        public static IEnumerator Shot(string name)
+        {
+            yield return new WaitForEndOfFrame();
+            string p = Path.Combine(ShotDir, name + ".png");
+            ScreenCapture.CaptureScreenshot(p);
+            Debug.Log("[TF] Screenshot " + p);
+            yield return null;
+            yield return null;
+        }
+    }
+}

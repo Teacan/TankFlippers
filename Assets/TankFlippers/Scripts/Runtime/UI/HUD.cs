@@ -1,0 +1,645 @@
+using System.Collections.Generic;
+using TMPro;
+using UnityEngine;
+using UnityEngine.InputSystem;
+using UnityEngine.UI;
+
+namespace TF
+{
+    public enum ToastKind : byte { Info, Good, Bad, Warn, Money, Dex, Sneaky }
+
+    /// <summary>In-game overlay: crosshair, prompts, hotbar, job checklist, toasts, chat, popups, repair minigame.</summary>
+    public class HUD : MonoBehaviour
+    {
+        public static HUD I;
+        Canvas canvas;
+        RectTransform root;
+        // crosshair & prompts
+        Image dot, ring, holdRing;
+        TextMeshProUGUI prompt, prompt2, targetName, targetPct;
+        Image pctBg, pctFill;
+        // stats
+        TextMeshProUGUI money, debt, day, level;
+        Image xpFill;
+        // job
+        RectTransform jobPanel;
+        TextMeshProUGUI jobTitle, jobTime;
+        readonly List<(Task t, TextMeshProUGUI label, Image fill, Image check)> taskRows = new List<(Task, TextMeshProUGUI, Image, Image)>();
+        int jobKey = -999;
+        // hotbar
+        RectTransform hotbar;
+        readonly List<(ToolId id, Image bg, TextMeshProUGUI txt)> slots = new List<(ToolId, Image, TextMeshProUGUI)>();
+        string hotbarKey = "";
+        TextMeshProUGUI toolName; float toolNameT; ToolId lastTool = (ToolId)255;
+        // toasts
+        RectTransform toastRoot;
+        readonly List<(RectTransform rt, CanvasGroup cg, float t)> toasts = new List<(RectTransform, CanvasGroup, float)>();
+        static readonly List<(string, ToastKind)> pendingToasts = new List<(string, ToastKind)>();
+        // chat
+        RectTransform chatLog; TMP_InputField chatInput;
+        readonly List<(TextMeshProUGUI t, float time)> chatLines = new List<(TextMeshProUGUI, float)>();
+        // popup
+        RectTransform popup; TextMeshProUGUI popTitle, popBody;
+        readonly Queue<(string, string)> popQueue = new Queue<(string, string)>();
+        // repair
+        RectTransform repair; RectTransform repairMarker, repairZone; TextMeshProUGUI repairInfo; int repairId; int repairHits, repairMiss; float repairT, repairZonePos, repairSpeed;
+        // misc
+        Image fade; float fadeT;
+        TextMeshProUGUI fps, phoneHint, shopHint; float fpsAcc; int fpsN;
+        TextMeshProUGUI netInfo;
+        Image vignette;
+        float cleanPulse;
+
+        public static void Create()
+        {
+            if (I != null) return;
+            var go = new GameObject("HUD");
+            DontDestroyOnLoad(go);
+            I = go.AddComponent<HUD>();
+            I.Build();
+        }
+
+        public static void Destroy_()
+        {
+            if (I != null) Destroy(I.canvas.gameObject);
+            if (I != null) Destroy(I.gameObject);
+            I = null;
+        }
+
+        void OnDestroy() { if (canvas) Destroy(canvas.gameObject); }
+
+        // ================================================================== build
+        void Build()
+        {
+            canvas = UIKit.MakeCanvas("HUDCanvas", 10);
+            root = (RectTransform)canvas.transform;
+            // vignette (tinted when hurt/caught)
+            vignette = UIKit.Node(root, "Vignette").gameObject.AddComponent<Image>();
+            vignette.sprite = Tex.FromTex(Tex.Vignette); vignette.rectTransform.Fill(); vignette.color = new Color(0, 0, 0, 0.35f); vignette.raycastTarget = false;
+
+            // crosshair
+            dot = UIKit.Node(root, "Dot").gameObject.AddComponent<Image>();
+            dot.sprite = Tex.CircleSprite; dot.rectTransform.At(0.5f, 0.5f, Vector2.zero, new Vector2(8, 8)); dot.raycastTarget = false;
+            dot.rectTransform.pivot = new Vector2(0.5f, 0.5f);
+            ring = UIKit.Node(root, "Ring").gameObject.AddComponent<Image>();
+            ring.sprite = Tex.RoundRect(32, 3); ring.type = Image.Type.Simple; ring.rectTransform.At(0.5f, 0.5f, Vector2.zero, new Vector2(34, 34)); ring.rectTransform.pivot = new Vector2(0.5f, 0.5f); ring.raycastTarget = false;
+            holdRing = UIKit.Node(root, "Hold").gameObject.AddComponent<Image>();
+            holdRing.sprite = Tex.RoundRect(32, 6); holdRing.type = Image.Type.Filled; holdRing.fillMethod = Image.FillMethod.Radial360; holdRing.fillOrigin = 2;
+            holdRing.rectTransform.At(0.5f, 0.5f, Vector2.zero, new Vector2(52, 52)); holdRing.rectTransform.pivot = new Vector2(0.5f, 0.5f); holdRing.color = UIKit.Sun; holdRing.raycastTarget = false;
+
+            targetName = UIKit.Text(root, "", 30, Color.white, UIKit.Title, TextAlignmentOptions.Bottom, "TargetName");
+            targetName.rectTransform.At(0.5f, 0.5f, new Vector2(0, 46), new Vector2(900, 50)); targetName.rectTransform.pivot = new Vector2(0.5f, 0);
+            targetName.outlineWidth = 0.25f; targetName.outlineColor = new Color32(11, 15, 31, 255);
+            pctBg = UIKit.Panel(root, new Color(0, 0, 0, 0.55f), 8, "PctBg");
+            pctBg.rectTransform.At(0.5f, 0.5f, new Vector2(0, 30), new Vector2(220, 16)); pctBg.rectTransform.pivot = new Vector2(0.5f, 0.5f);
+            pctFill = UIKit.Panel(pctBg.transform, UIKit.Aqua, 8, "Fill");
+            pctFill.rectTransform.anchorMin = new Vector2(0, 0); pctFill.rectTransform.anchorMax = new Vector2(0.5f, 1); pctFill.rectTransform.offsetMin = new Vector2(2, 2); pctFill.rectTransform.offsetMax = new Vector2(-2, -2);
+            targetPct = UIKit.Text(root, "", 26, Color.white, UIKit.Title, TextAlignmentOptions.Left, "Pct");
+            targetPct.rectTransform.At(0.5f, 0.5f, new Vector2(122, 30), new Vector2(120, 34)); targetPct.rectTransform.pivot = new Vector2(0, 0.5f);
+            targetPct.outlineWidth = 0.25f; targetPct.outlineColor = new Color32(11, 15, 31, 255);
+
+            prompt = UIKit.Text(root, "", 28, Color.white, UIKit.Bold, TextAlignmentOptions.Top, "Prompt");
+            prompt.rectTransform.At(0.5f, 0.5f, new Vector2(0, -40), new Vector2(1000, 44)); prompt.rectTransform.pivot = new Vector2(0.5f, 1);
+            prompt.outlineWidth = 0.28f; prompt.outlineColor = new Color32(11, 15, 31, 255);
+            prompt2 = UIKit.Text(root, "", 22, new Color(1, 1, 1, 0.85f), UIKit.Body, TextAlignmentOptions.Top, "Prompt2");
+            prompt2.rectTransform.At(0.5f, 0.5f, new Vector2(0, -84), new Vector2(1100, 80)); prompt2.rectTransform.pivot = new Vector2(0.5f, 1);
+            prompt2.outlineWidth = 0.28f; prompt2.outlineColor = new Color32(11, 15, 31, 255);
+
+            // ---- stats panel (top-left)
+            var stats = UIKit.Panel(root, new Color(0.08f, 0.1f, 0.2f, 0.82f), 20, "Stats");
+            stats.rectTransform.At(0, 1, new Vector2(24, -24), new Vector2(360, 150));
+            UIKit.Outline(stats, new Color(0, 0, 0, 0.5f), 3);
+            money = UIKit.Text(stats.transform, "$0", 46, UIKit.Lime, UIKit.Title, TextAlignmentOptions.Left, "Money");
+            money.rectTransform.At(0, 1, new Vector2(20, -10), new Vector2(330, 56)); money.outlineWidth = 0.2f; money.outlineColor = new Color32(11, 15, 31, 255);
+            debt = UIKit.Text(stats.transform, "", 20, UIKit.Coral, UIKit.Bold, TextAlignmentOptions.Left, "Debt");
+            debt.rectTransform.At(0, 1, new Vector2(22, -64), new Vector2(330, 28));
+            day = UIKit.Text(stats.transform, "", 20, new Color(1, 1, 1, 0.8f), UIKit.Bold, TextAlignmentOptions.Right, "Day");
+            day.rectTransform.At(1, 1, new Vector2(-18, -18), new Vector2(150, 28));
+            level = UIKit.Text(stats.transform, "", 22, UIKit.Sun, UIKit.Title, TextAlignmentOptions.Left, "Level");
+            level.rectTransform.At(0, 0, new Vector2(22, 34), new Vector2(200, 30));
+            var xpBg = UIKit.Panel(stats.transform, new Color(0, 0, 0, 0.45f), 6, "XpBg");
+            xpBg.rectTransform.At(0, 0, new Vector2(20, 16), new Vector2(320, 14));
+            xpFill = UIKit.Panel(xpBg.transform, UIKit.Sun, 6, "XpFill");
+            xpFill.rectTransform.anchorMin = Vector2.zero; xpFill.rectTransform.anchorMax = new Vector2(0.3f, 1); xpFill.rectTransform.offsetMin = new Vector2(2, 2); xpFill.rectTransform.offsetMax = new Vector2(-2, -2);
+            phoneHint = UIKit.Text(root, "<b>[TAB]</b> Phone", 20, new Color(1, 1, 1, 0.75f), UIKit.Body, TextAlignmentOptions.Left, "PhoneHint");
+            phoneHint.rectTransform.At(0, 1, new Vector2(30, -182), new Vector2(500, 30)); phoneHint.outlineWidth = 0.25f; phoneHint.outlineColor = new Color32(11, 15, 31, 255);
+
+            // ---- job panel (top-right)
+            var jp = UIKit.Panel(root, new Color(0.08f, 0.1f, 0.2f, 0.82f), 20, "Job");
+            jobPanel = jp.rectTransform;
+            jobPanel.At(1, 1, new Vector2(-24, -24), new Vector2(430, 120));
+            UIKit.Outline(jp, new Color(0, 0, 0, 0.5f), 3);
+            jobTitle = UIKit.Text(jobPanel, "", 28, Color.white, UIKit.Title, TextAlignmentOptions.TopLeft, "JobTitle");
+            jobTitle.rectTransform.At(0, 1, new Vector2(20, -12), new Vector2(390, 70)); jobTitle.outlineWidth = 0.15f; jobTitle.outlineColor = new Color32(11, 15, 31, 255);
+            jobTime = UIKit.Text(jobPanel, "", 20, new Color(1, 1, 1, 0.7f), UIKit.Bold, TextAlignmentOptions.TopRight, "JobTime");
+            jobTime.rectTransform.At(1, 1, new Vector2(-18, -16), new Vector2(120, 30));
+            shopHint = UIKit.Text(root, "", 21, new Color(1, 1, 1, 0.85f), UIKit.Body, TextAlignmentOptions.TopRight, "ShopHint");
+            shopHint.rectTransform.At(1, 1, new Vector2(-30, -160), new Vector2(520, 200)); shopHint.outlineWidth = 0.25f; shopHint.outlineColor = new Color32(11, 15, 31, 255);
+
+            // ---- hotbar
+            hotbar = UIKit.Node(root, "Hotbar");
+            hotbar.At(0.5f, 0, new Vector2(0, 22), new Vector2(900, 92));
+            var hl = hotbar.gameObject.AddComponent<HorizontalLayoutGroup>();
+            hl.spacing = 10; hl.childAlignment = TextAnchor.LowerCenter; hl.childControlWidth = false; hl.childControlHeight = false; hl.childForceExpandWidth = false;
+            toolName = UIKit.Text(root, "", 30, Color.white, UIKit.Title, TextAlignmentOptions.Bottom, "ToolName");
+            toolName.rectTransform.At(0.5f, 0, new Vector2(0, 124), new Vector2(700, 44)); toolName.outlineWidth = 0.25f; toolName.outlineColor = new Color32(11, 15, 31, 255);
+
+            // ---- toasts (right side)
+            toastRoot = UIKit.Node(root, "Toasts");
+            toastRoot.At(1, 0.5f, new Vector2(-24, 120), new Vector2(520, 600)); toastRoot.pivot = new Vector2(1, 1);
+
+            // ---- chat (bottom-left)
+            chatLog = UIKit.Node(root, "Chat");
+            chatLog.At(0, 0, new Vector2(24, 140), new Vector2(620, 300));
+            var vl = chatLog.gameObject.AddComponent<VerticalLayoutGroup>();
+            vl.childAlignment = TextAnchor.LowerLeft; vl.spacing = 4; vl.childControlHeight = true; vl.childControlWidth = true; vl.childForceExpandHeight = false;
+            chatInput = UIKit.Input(root, "Say something... (Enter to send, Esc to cancel)", 24, 120);
+            ((RectTransform)chatInput.transform).At(0, 0, new Vector2(24, 92), new Vector2(620, 44));
+            chatInput.gameObject.SetActive(false);
+            chatInput.onSubmit.AddListener(SendChat);
+
+            // ---- fps / net
+            fps = UIKit.Text(root, "", 18, new Color(1, 1, 1, 0.6f), UIKit.Body, TextAlignmentOptions.BottomRight, "Fps");
+            fps.rectTransform.At(1, 0, new Vector2(-12, 8), new Vector2(300, 26));
+            netInfo = UIKit.Text(root, "", 18, new Color(1, 1, 1, 0.6f), UIKit.Body, TextAlignmentOptions.BottomLeft, "Net");
+            netInfo.rectTransform.At(0, 0, new Vector2(14, 8), new Vector2(600, 26));
+
+            BuildPopup();
+            BuildRepair();
+
+            fade = UIKit.Node(root, "Fade").gameObject.AddComponent<Image>();
+            fade.rectTransform.Fill(); fade.color = new Color(0.05f, 0.07f, 0.15f, 1); fade.raycastTarget = false;
+            fadeT = 1;
+            World.OnLocationLoaded += OnLoc;
+            Meta.OnChanged += () => jobKey = -999;
+        }
+
+        void OnLoc() { fadeT = 1; }
+
+        void BuildPopup()
+        {
+            var dim = UIKit.Node(root, "Popup");
+            dim.Fill();
+            var dimImg = dim.gameObject.AddComponent<Image>(); dimImg.color = new Color(0, 0, 0.05f, 0.55f);
+            popup = dim;
+            var card = UIKit.Panel(dim, UIKit.Cream, 28, "Card");
+            card.rectTransform.At(0.5f, 0.5f, Vector2.zero, new Vector2(820, 560)); card.rectTransform.pivot = new Vector2(0.5f, 0.5f);
+            UIKit.Outline(card, UIKit.Ink, 6);
+            var band = UIKit.Panel(card.transform, UIKit.Aqua, 28, "Band");
+            band.rectTransform.anchorMin = new Vector2(0, 1); band.rectTransform.anchorMax = new Vector2(1, 1); band.rectTransform.pivot = new Vector2(0.5f, 1);
+            band.rectTransform.sizeDelta = new Vector2(0, 96); band.rectTransform.anchoredPosition = Vector2.zero;
+            popTitle = UIKit.Heading(band.transform, "", 46, Color.white, TextAlignmentOptions.Center);
+            popTitle.rectTransform.Fill(20, 6, 20, 6);
+            popTitle.textWrappingMode = TextWrappingModes.NoWrap; popTitle.enableAutoSizing = true; popTitle.fontSizeMin = 24; popTitle.fontSizeMax = 46;
+            popBody = UIKit.Text(card.transform, "", 26, UIKit.Ink, UIKit.Body, TextAlignmentOptions.TopLeft, "Body");
+            popBody.rectTransform.Fill(44, 110, 44, 120);
+            popBody.enableAutoSizing = true; popBody.fontSizeMin = 16; popBody.fontSizeMax = 26;
+            var ok = UIKit.Button(card.transform, "OK!", ClosePopup, UIKit.Coral, Color.white, 34);
+            ((RectTransform)ok.transform).At(0.5f, 0, new Vector2(0, 26), new Vector2(260, 70)); ((RectTransform)ok.transform).pivot = new Vector2(0.5f, 0);
+            popup.gameObject.SetActive(false);
+        }
+
+        void BuildRepair()
+        {
+            var dim = UIKit.Node(root, "Repair"); dim.Fill();
+            dim.gameObject.AddComponent<Image>().color = new Color(0, 0, 0.05f, 0.5f);
+            repair = dim;
+            var card = UIKit.Panel(dim, UIKit.Navy2, 28, "Card");
+            card.rectTransform.At(0.5f, 0.5f, new Vector2(0, -40), new Vector2(900, 360)); card.rectTransform.pivot = new Vector2(0.5f, 0.5f);
+            UIKit.Outline(card, UIKit.Ink, 6);
+            var h = UIKit.Heading(card.transform, "REPAIR BENCH", 44, UIKit.Sun, TextAlignmentOptions.Center);
+            h.rectTransform.At(0.5f, 1, new Vector2(0, -16), new Vector2(800, 60)); h.rectTransform.pivot = new Vector2(0.5f, 1);
+            repairInfo = UIKit.Text(card.transform, "", 24, Color.white, UIKit.Bold, TextAlignmentOptions.Center, "Info");
+            repairInfo.rectTransform.At(0.5f, 1, new Vector2(0, -84), new Vector2(820, 70)); repairInfo.rectTransform.pivot = new Vector2(0.5f, 1);
+            var bar = UIKit.Panel(card.transform, new Color(0, 0, 0, 0.5f), 14, "Bar");
+            bar.rectTransform.At(0.5f, 0, new Vector2(0, 110), new Vector2(760, 60)); bar.rectTransform.pivot = new Vector2(0.5f, 0);
+            repairZone = UIKit.Panel(bar.transform, UIKit.Lime, 10, "Zone").rectTransform;
+            repairZone.anchorMin = new Vector2(0, 0); repairZone.anchorMax = new Vector2(0, 1); repairZone.pivot = new Vector2(0.5f, 0.5f); repairZone.sizeDelta = new Vector2(110, -10);
+            repairMarker = UIKit.Panel(bar.transform, Color.white, 4, "Marker").rectTransform;
+            repairMarker.anchorMin = new Vector2(0, 0); repairMarker.anchorMax = new Vector2(0, 1); repairMarker.pivot = new Vector2(0.5f, 0.5f); repairMarker.sizeDelta = new Vector2(12, 20);
+            var hint = UIKit.Text(card.transform, "Press <b>SPACE</b> or <b>LMB</b> when the marker is in the green!   <b>Esc</b> cancel", 22, new Color(1, 1, 1, 0.8f), UIKit.Body, TextAlignmentOptions.Center, "Hint");
+            hint.rectTransform.At(0.5f, 0, new Vector2(0, 40), new Vector2(820, 40)); hint.rectTransform.pivot = new Vector2(0.5f, 0);
+            repair.gameObject.SetActive(false);
+        }
+
+        // ================================================================== static API
+        public static void Toast(string text, ToastKind kind)
+        {
+            if (I == null) { pendingToasts.Add((text, kind)); return; }
+            I.AddToast(text, kind);
+        }
+
+        public static void Popup(string title, string body)
+        {
+            if (I == null) return;
+            I.popQueue.Enqueue((title, body));
+            if (!I.popup.gameObject.activeSelf) I.NextPopup();
+        }
+
+        public static void Chat(string who, string txt, int ch)
+        {
+            if (I == null) return;
+            var col = UIKit.Hex(CharArt.PlayerColors[Mathf.Clamp(ch, 0, 3)]);
+            I.AddChat("<color=#" + col + "><b>" + who + ":</b></color> " + txt);
+            Sfx.Play(SfxId.Notify, 0.25f, 1.3f);
+        }
+
+        public static void CloseAllPopups()
+        {
+            if (I == null) return;
+            I.popQueue.Clear();
+            I.NextPopup();
+        }
+
+        public static void SysMsg(string txt) { if (I != null) I.AddChat("<color=#ffd23f><i>" + txt + "</i></color>"); }
+
+        public static void OpenChat()
+        {
+            if (I == null || UIState.ChatOpen) return;
+            UIState.ChatOpen = true; UIState.ApplyCursor();
+            I.chatInput.gameObject.SetActive(true);
+            I.chatInput.text = "";
+            I.chatInput.ActivateInputField();
+            I.chatInput.Select();
+            I.chatOpenFrame = Time.frameCount;
+        }
+        int chatOpenFrame;
+
+        public static void StartRepair(int propId, string name)
+        {
+            if (I == null) return;
+            I.repairId = propId; I.repairHits = 0; I.repairMiss = 0; I.repairT = 0;
+            int tier = Meta.I.Level;
+            I.repairSpeed = 0.9f;
+            I.repairZonePos = Random.Range(0.25f, 0.85f);
+            I.repairInfo.text = "Fixing: <color=#ffd23f>" + name + "</color>\nHits: 0 / 3";
+            I.repair.gameObject.SetActive(true);
+            UIState.RepairOpen = true; UIState.ApplyCursor();
+            Sfx.Play(SfxId.Open, 0.5f);
+        }
+
+        // ================================================================== toast / chat / popup impl
+        string lastToast; float lastToastT;
+        void AddToast(string text, ToastKind kind)
+        {
+            // the same message again within a few seconds just refreshes the existing toast
+            if (text == lastToast && Time.unscaledTime - lastToastT < 4f && toasts.Count > 0)
+            {
+                lastToastT = Time.unscaledTime;
+                var top = toasts[0]; top.Item3 = 0; toasts[0] = top;
+                return;
+            }
+            lastToast = text; lastToastT = Time.unscaledTime;
+            Color bg; string icon;
+            switch (kind)
+            {
+                case ToastKind.Good: bg = Mats.Hex("1fa86a"); icon = "★"; break;
+                case ToastKind.Bad: bg = Mats.Hex("d8364a"); icon = "✖"; break;
+                case ToastKind.Warn: bg = Mats.Hex("e08a1e"); icon = "!"; break;
+                case ToastKind.Money: bg = Mats.Hex("2a9d3a"); icon = "$"; break;
+                case ToastKind.Dex: bg = Mats.Hex("7a3cff"); icon = "◆"; break;
+                case ToastKind.Sneaky: bg = Mats.Hex("3a3a5a"); icon = "☻"; break;
+                default: bg = Mats.Hex("2a5fc8"); icon = "i"; break;
+            }
+            var p = UIKit.Panel(toastRoot, bg, 16, "Toast");
+            var rt = p.rectTransform;
+            rt.anchorMin = rt.anchorMax = new Vector2(1, 1); rt.pivot = new Vector2(1, 1);
+            UIKit.Outline(p, UIKit.Ink, 3);
+            var ic = UIKit.Text(rt, icon, 34, Color.white, UIKit.Title, TextAlignmentOptions.Center, "Icon");
+            ic.rectTransform.At(0, 0.5f, new Vector2(8, 0), new Vector2(46, 46)); ic.rectTransform.pivot = new Vector2(0, 0.5f);
+            var t = UIKit.Text(rt, text, 22, Color.white, UIKit.Bold, TextAlignmentOptions.MidlineLeft, "Msg");
+            t.rectTransform.anchorMin = Vector2.zero; t.rectTransform.anchorMax = Vector2.one; t.rectTransform.offsetMin = new Vector2(60, 8); t.rectTransform.offsetMax = new Vector2(-14, -8);
+            float h = Mathf.Max(56, t.GetPreferredValues(text, 430, 0).y + 20);
+            rt.sizeDelta = new Vector2(500, h);
+            var cg = p.gameObject.AddComponent<CanvasGroup>();
+            toasts.Insert(0, (rt, cg, 0));
+            while (toasts.Count > 6) { Destroy(toasts[toasts.Count - 1].rt.gameObject); toasts.RemoveAt(toasts.Count - 1); }
+            if (kind == ToastKind.Money) Sfx.Play(SfxId.Cash, 0.5f);
+            else if (kind == ToastKind.Bad) Sfx.Play(SfxId.Error, 0.5f);
+            else if (kind == ToastKind.Dex) Sfx.Play(SfxId.LevelUp, 0.45f, 1.2f);
+            else Sfx.Play(SfxId.Notify, 0.3f);
+        }
+
+        void AddChat(string rich)
+        {
+            var t = UIKit.Text(chatLog, rich, 22, Color.white, UIKit.Body, TextAlignmentOptions.BottomLeft, "Line");
+            t.outlineWidth = 0.25f; t.outlineColor = new Color32(11, 15, 31, 255);
+            chatLines.Add((t, Time.time));
+            while (chatLines.Count > 8) { Destroy(chatLines[0].t.gameObject); chatLines.RemoveAt(0); }
+        }
+
+        void SendChat(string s)
+        {
+            s = s.Trim();
+            if (s.Length > 0 && NetGame.I != null)
+            {
+                var w = new W(); w.B(Cmd.Chat).Str(s);
+                NetGame.I.Cmd(w.ToArray());
+            }
+            CloseChat();
+        }
+
+        void CloseChat()
+        {
+            chatInput.DeactivateInputField();
+            chatInput.gameObject.SetActive(false);
+            UIState.ChatOpen = false; UIState.ApplyCursor();
+        }
+
+        void NextPopup()
+        {
+            if (popQueue.Count == 0) { popup.gameObject.SetActive(false); UIState.PopupOpen = false; UIState.ApplyCursor(); return; }
+            var (t, b) = popQueue.Dequeue();
+            popTitle.text = t; popBody.text = b;
+            popup.gameObject.SetActive(true);
+            popup.localScale = Vector3.one * 0.85f;
+            UIState.PopupOpen = true; UIState.ApplyCursor();
+            Sfx.Play(SfxId.Open, 0.5f);
+        }
+
+        void ClosePopup() { Sfx.Play(SfxId.Close, 0.4f); NextPopup(); }
+
+        // ================================================================== update
+        void Update()
+        {
+            float dt = Time.unscaledDeltaTime;
+            foreach (var p in pendingToasts) AddToast(p.Item1, p.Item2);
+            pendingToasts.Clear();
+            var world = World.I; var meta = Meta.I;
+            bool inGame = world != null && world.root != null && NetPlayer.Local != null;
+            // fade
+            if (fadeT > 0) { fadeT -= dt * 1.3f; }
+            fade.color = new Color(0.05f, 0.07f, 0.15f, Mathf.Clamp01(fadeT));
+            fade.gameObject.SetActive(fadeT > 0);
+            if (popup.gameObject.activeSelf)
+            {
+                popup.localScale = Vector3.Lerp(popup.localScale, Vector3.one, 1 - Mathf.Exp(-14 * dt));
+                if (Keyboard.current != null && (Keyboard.current.enterKey.wasPressedThisFrame || Keyboard.current.escapeKey.wasPressedThisFrame)) ClosePopup();
+            }
+            // chat
+            if (UIState.ChatOpen && Keyboard.current != null && Keyboard.current.escapeKey.wasPressedThisFrame) CloseChat();
+            if (UIState.ChatOpen && !chatInput.isFocused && Time.frameCount > chatOpenFrame + 2) chatInput.ActivateInputField();
+            for (int i = 0; i < chatLines.Count; i++)
+            {
+                float age = Time.time - chatLines[i].time;
+                float a = UIState.ChatOpen ? 1 : Mathf.Clamp01(1 - (age - 10) / 2);
+                chatLines[i].t.alpha = a;
+            }
+            // toasts layout
+            float y = 0;
+            for (int i = toasts.Count - 1; i >= 0; i--)
+            {
+                var tt = toasts[i];
+                tt.t += dt;
+                toasts[i] = tt;
+                if (tt.t > 6) { Destroy(tt.rt.gameObject); toasts.RemoveAt(i); }
+            }
+            for (int i = 0; i < toasts.Count; i++)
+            {
+                var tt = toasts[i];
+                float slide = Mathf.Clamp01(tt.t * 5);
+                var pos = new Vector2((1 - EaseOut(slide)) * 540, -y);
+                tt.rt.anchoredPosition = Vector2.Lerp(tt.rt.anchoredPosition, pos, tt.t < 0.25f ? 1 : 1 - Mathf.Exp(-14 * dt));
+                tt.cg.alpha = Mathf.Clamp01((6 - tt.t) * 2);
+                y += tt.rt.sizeDelta.y + 10;
+            }
+            UpdateRepair(dt);
+
+            canvasGroupVisible(inGame);
+            if (!inGame) return;
+
+            // stats
+            money.text = UIKit.Money(meta.money);
+            debt.text = meta.debt > 0 ? "Debt to AquaCorp: " + UIKit.Money(meta.debt) : "<color=#8cff5a>DEBT FREE!</color>";
+            day.text = "Day " + meta.day;
+            level.text = "LVL " + meta.Level;
+            xpFill.rectTransform.anchorMax = new Vector2(Mathf.Lerp(0.02f, 1, meta.LevelProgress), 1);
+            int unread = meta.Unread;
+            phoneHint.text = "<b>[TAB]</b> Phone" + (unread > 0 ? "  <color=#ff5a5f>● " + unread + " new</color>" : "");
+
+            // job panel
+            UpdateJob(world, meta);
+
+            // crosshair, target info, prompts
+            var pt = PlayerTools.I;
+            bool free = UIState.CursorFree;
+            dot.enabled = !free; ring.enabled = !free && pt != null && (pt.aimTank != null || pt.aimProp != null || pt.aimStation != null);
+            if (pt != null && !free)
+            {
+                prompt.text = pt.prompt; prompt2.text = pt.prompt2; targetName.text = pt.targetName;
+                bool hasPct = pt.targetClean >= 0;
+                pctBg.gameObject.SetActive(hasPct); targetPct.gameObject.SetActive(hasPct);
+                if (hasPct)
+                {
+                    float c = pt.targetClean;
+                    pctFill.rectTransform.anchorMax = new Vector2(Mathf.Lerp(0.04f, 1, c), 1);
+                    pctFill.color = Color.Lerp(UIKit.Coral, UIKit.Aqua, c);
+                    targetPct.text = Mathf.FloorToInt(c * 100) + "%";
+                }
+                holdRing.fillAmount = pt.holdProgress; holdRing.enabled = pt.holdProgress > 0.02f;
+                dot.color = pt.Busy ? UIKit.Aqua : Color.white;
+                float rs = pt.Busy ? 26 + Mathf.Sin(Time.time * 30) * 2 : 34;
+                ring.rectTransform.sizeDelta = Vector2.Lerp(ring.rectTransform.sizeDelta, new Vector2(rs, rs), 1 - Mathf.Exp(-20 * dt));
+            }
+            else { prompt.text = prompt2.text = targetName.text = ""; pctBg.gameObject.SetActive(false); targetPct.gameObject.SetActive(false); holdRing.enabled = false; }
+
+            // hotbar
+            if (pt != null) UpdateHotbar(pt, dt);
+
+            // fps / net
+            fpsAcc += dt; fpsN++;
+            if (fpsAcc > 0.5f) { fps.text = Options.ShowFps ? Mathf.RoundToInt(fpsN / fpsAcc) + " FPS" : ""; fpsAcc = 0; fpsN = 0; }
+            netInfo.text = NetBoot.IsSolo ? "" : (NetBoot.IsServer ? "HOST · " + NetPlayer.All.Count + "/4 players · LAN " + NetBoot.HostAddress() : "CLIENT · " + NetPlayer.All.Count + " players · ping " + NetBoot.Rtt() + " ms");
+            vignette.color = Color.Lerp(vignette.color, new Color(0, 0, 0, 0.35f), dt * 2);
+        }
+
+        bool lastVis = true;
+        void canvasGroupVisible(bool v)
+        {
+            if (v == lastVis) return;
+            lastVis = v;
+            foreach (Transform c in root)
+            {
+                if (c == popup || c == fade.transform || c == toastRoot || c == repair || c == chatLog || c == chatInput.transform) continue;
+                c.gameObject.SetActive(v);
+            }
+        }
+
+        public void Flash(Color c) { vignette.color = c; }
+
+        static float EaseOut(float t) => 1 - (1 - t) * (1 - t) * (1 - t);
+
+        void UpdateJob(World world, Meta meta)
+        {
+            var j = meta.job;
+            bool atJob = j != null && world.locId != 0 && world.locId == j.loc;
+            int key = atJob ? j.seed : world.locId == 0 ? -1 : -2;
+            if (key != jobKey)
+            {
+                jobKey = key;
+                foreach (var r in taskRows) Destroy(r.label.transform.parent.gameObject);
+                taskRows.Clear();
+                if (atJob)
+                {
+                    jobTitle.text = j.title + "\n<size=20><color=#9fe8ff>" + j.client + " · " + (j.water == Water.Salt ? "Saltwater" : "Freshwater") + "</color></size>";
+                    float yy = -96;
+                    for (int t = 0; t < (int)Task.Count; t++)
+                    {
+                        if (!j.Has((Task)t)) continue;
+                        var row = UIKit.Node(jobPanel, "Task");
+                        row.At(0, 1, new Vector2(18, yy), new Vector2(394, 34));
+                        var check = UIKit.Panel(row, new Color(1, 1, 1, 0.15f), 6, "Check");
+                        check.rectTransform.At(0, 0.5f, Vector2.zero, new Vector2(26, 26)); check.rectTransform.pivot = new Vector2(0, 0.5f);
+                        var lab = UIKit.Text(row, Jobs.TaskNames[t], 20, Color.white, UIKit.Bold, TextAlignmentOptions.MidlineLeft, "L");
+                        lab.rectTransform.At(0, 0.5f, new Vector2(36, 4), new Vector2(300, 30)); lab.rectTransform.pivot = new Vector2(0, 0.5f);
+                        lab.textWrappingMode = TextWrappingModes.NoWrap; lab.overflowMode = TextOverflowModes.Ellipsis;
+                        var bar = UIKit.Panel(row, new Color(0, 0, 0, 0.4f), 3, "Bar");
+                        bar.rectTransform.At(0, 0, new Vector2(36, 0), new Vector2(300, 5));
+                        var fill = UIKit.Panel(bar.transform, UIKit.Aqua, 3, "F");
+                        fill.rectTransform.anchorMin = Vector2.zero; fill.rectTransform.anchorMax = new Vector2(0, 1); fill.rectTransform.offsetMin = Vector2.zero; fill.rectTransform.offsetMax = Vector2.zero;
+                        var pct = UIKit.Text(row, "", 18, new Color(1, 1, 1, 0.8f), UIKit.Bold, TextAlignmentOptions.MidlineRight, "P");
+                        pct.rectTransform.At(1, 0.5f, Vector2.zero, new Vector2(60, 30)); pct.rectTransform.pivot = new Vector2(1, 0.5f);
+                        taskRows.Add(((Task)t, lab, fill, check));
+                        yy -= 38;
+                    }
+                    jobPanel.sizeDelta = new Vector2(430, -yy + 16);
+                }
+                else
+                {
+                    jobTitle.text = world.locId == 0 ? meta.shopName + "\n<size=20><color=#9fe8ff>Your shop</color></size>" : (world.info != null ? world.info.name : "");
+                    jobPanel.sizeDelta = new Vector2(430, 96);
+                }
+            }
+            if (atJob)
+            {
+                int done = 0;
+                foreach (var r in taskRows)
+                {
+                    float p = meta.prog[(int)r.t];
+                    r.fill.rectTransform.anchorMax = new Vector2(Mathf.Clamp01(p), 1);
+                    bool ok = p >= 0.95f;
+                    r.check.color = ok ? UIKit.Lime : new Color(1, 1, 1, 0.15f);
+                    r.label.color = ok ? new Color(0.6f, 1f, 0.6f) : Color.white;
+                    var pct = r.label.transform.parent.Find("P").GetComponent<TextMeshProUGUI>();
+                    pct.text = ok ? "✓" : Mathf.FloorToInt(p * 100) + "%";
+                    if (ok) done++;
+                }
+                int sec = Mathf.FloorToInt(meta.jobTime);
+                jobTime.text = (sec / 60) + ":" + (sec % 60).ToString("00");
+                shopHint.text = done == taskRows.Count ? "<color=#8cff5a><b>All tasks done!</b></color> Go to the van and press <b>E</b> to finish." : "";
+            }
+            else
+            {
+                jobTime.text = "";
+                if (world.locId == 0)
+                {
+                    shopHint.text = meta.job != null ? "Job accepted: <b>" + meta.job.title + "</b>\nUse the <color=#ffd23f>van</color> outside to drive there." : "Open your phone <b>[TAB]</b> to accept a job,\norder supplies or buy fish.";
+                    if (meta.ended == 1) shopHint.text = "<color=#ffd23f>You saved the shop!</color> Keep playing as long as you like.";
+                }
+                else shopHint.text = "";
+            }
+        }
+
+        void UpdateHotbar(PlayerTools pt, float dt)
+        {
+            var avail = pt.Available();
+            string key = string.Join(",", avail) + "|" + Meta.I.upgrades.Count;
+            if (key != hotbarKey)
+            {
+                hotbarKey = key;
+                foreach (var s in slots) Destroy(s.bg.gameObject);
+                slots.Clear();
+                for (int i = 0; i < avail.Count; i++)
+                {
+                    var id = avail[i];
+                    var bg = UIKit.Panel(hotbar, new Color(0.08f, 0.1f, 0.2f, 0.85f), 16, "Slot");
+                    bg.rectTransform.sizeDelta = new Vector2(84, 84);
+                    UIKit.Outline(bg, new Color(0, 0, 0, 0.6f), 3);
+                    var ic = UIKit.Text(bg.transform, ToolGlyph(id), 40, Color.white, UIKit.Bold, TextAlignmentOptions.Center, "Icon");
+                    ic.rectTransform.Fill(0, 10, 0, 0);
+                    var num = UIKit.Text(bg.transform, (i + 1).ToString(), 18, new Color(1, 1, 1, 0.7f), UIKit.Title, TextAlignmentOptions.TopLeft, "Num");
+                    num.rectTransform.Fill(8, 4, 4, 4);
+                    int tier = Meta.I.ToolTier(id);
+                    var tr = UIKit.Text(bg.transform, tier > 1 ? new string('★', tier - 1) : "", 16, UIKit.Sun, UIKit.Bold, TextAlignmentOptions.Bottom, "Tier");
+                    tr.rectTransform.Fill(0, 2, 0, 0);
+                    slots.Add((id, bg, ic));
+                }
+                hotbar.sizeDelta = new Vector2(avail.Count * 94, 92);
+            }
+            foreach (var s in slots)
+            {
+                bool sel = s.id == pt.tool;
+                s.bg.color = sel ? UIKit.Aqua * new Color(1, 1, 1, 0.95f) : new Color(0.08f, 0.1f, 0.2f, 0.85f);
+                var tgt = sel ? new Vector2(96, 96) : new Vector2(80, 80);
+                s.bg.rectTransform.sizeDelta = Vector2.Lerp(s.bg.rectTransform.sizeDelta, tgt, 1 - Mathf.Exp(-16 * dt));
+                s.txt.color = sel ? UIKit.Ink : Color.white;
+            }
+            if (pt.tool != lastTool) { lastTool = pt.tool; toolNameT = 2.2f; toolName.text = ItemDB.ToolNames[(int)pt.tool] + (Meta.I.ToolTier(pt.tool) > 1 ? " <color=#ffd23f>Mk" + Meta.I.ToolTier(pt.tool) + "</color>" : ""); }
+            toolNameT -= dt;
+            toolName.alpha = Mathf.Clamp01(toolNameT * 2);
+        }
+
+        public static string ToolGlyph(ToolId t)
+        {
+            switch (t)
+            {
+                case ToolId.Hands: return "✋";
+                case ToolId.Net: return "◒";
+                case ToolId.Scraper: return "▰";
+                case ToolId.Sponge: return "▩";
+                case ToolId.GravelVac: return "⌇";
+                case ToolId.Brush: return "♆";
+                case ToolId.Hose: return "∿";
+                case ToolId.Washer: return "➹";
+            }
+            return "?";
+        }
+
+        void UpdateRepair(float dt)
+        {
+            if (!repair.gameObject.activeSelf) return;
+            repairT += dt * repairSpeed;
+            float x = Mathf.PingPong(repairT, 1);
+            float w = 760;
+            repairMarker.anchoredPosition = new Vector2(x * w, 0);
+            repairZone.anchoredPosition = new Vector2(repairZonePos * w, 0);
+            float zoneHalf = 55f / w;
+            var kb = Keyboard.current; var m = Mouse.current;
+            if (kb != null && kb.escapeKey.wasPressedThisFrame) { CloseRepair(); return; }
+            bool press = (kb != null && kb.spaceKey.wasPressedThisFrame) || (m != null && m.leftButton.wasPressedThisFrame);
+            if (press)
+            {
+                if (Mathf.Abs(x - repairZonePos) <= zoneHalf + 0.01f)
+                {
+                    repairHits++;
+                    Sfx.Play(SfxId.Screw, 0.7f, 1 + repairHits * 0.1f);
+                    repairZonePos = Random.Range(0.12f, 0.88f);
+                    repairSpeed += 0.35f;
+                    if (repairHits >= 3)
+                    {
+                        var w2 = new W(); w2.B(Cmd.Repaired).I(repairId);
+                        if (NetGame.I != null) NetGame.I.Cmd(w2.ToArray());
+                        CloseRepair();
+                        return;
+                    }
+                }
+                else
+                {
+                    repairMiss++;
+                    Sfx.Play(SfxId.Bonk, 0.6f);
+                    CamShake.Add(0.2f);
+                    repairSpeed = Mathf.Max(0.8f, repairSpeed - 0.1f);
+                }
+            }
+            repairInfo.text = "Hits: <color=#8cff5a>" + repairHits + " / 3</color>" + (repairMiss > 0 ? "   <color=#ff5a5f>Misses: " + repairMiss + "</color>" : "");
+        }
+
+        public static void CloseRepairPublic() { if (I != null) I.CloseRepair(); }
+
+        void CloseRepair()
+        {
+            repair.gameObject.SetActive(false);
+            UIState.RepairOpen = false; UIState.ApplyCursor();
+        }
+    }
+}

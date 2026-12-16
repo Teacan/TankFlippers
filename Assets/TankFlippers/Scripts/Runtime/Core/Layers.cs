@@ -1,0 +1,30 @@
+using UnityEngine;
+
+namespace TF
+{
+    public static class Layers
+    {
+        public const int Default = 0;
+        public const int Glass = 8;
+        public const int Water = 9;
+        public const int Player = 10;
+        public const int Fish = 11;
+        public const int Prop = 12;
+        public const int ViewModel = 13;
+        public const int Interact = 14;
+        public const int LocalPlayer = 15;
+
+        public static int M(params int[] layers)
+        {
+            int m = 0;
+            foreach (var l in layers) m |= 1 << l;
+            return m;
+        }
+
+        /// <summary>Everything the player physically collides with.</summary>
+        public static int Solid => M(Default, Glass, Prop, Player, Interact);
+        /// <summary>What tools aim at.</summary>
+        public static int Aim => M(Default, Glass, Prop, Interact, Player);
+        public static int AimNoGlass => M(Default, Prop, Interact, Player);
+    }
+}

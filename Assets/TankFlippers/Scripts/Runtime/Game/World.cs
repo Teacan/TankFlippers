@@ -1,0 +1,637 @@
+using System;
+using System.Collections.Generic;
+using UnityEngine;
+
+namespace TF
+{
+    public enum FC : byte { None, Tank, Bucket, Net, Pocket, Floor, Bag, Gone }
+
+    public static class Op
+    {
+        public const byte SnapBegin = 1, SnapEnd = 2, LoadLoc = 3, TankSpawn = 4, TankWater = 5, TankRemove = 6,
+            PropSpawn = 7, PropPlace = 8, PropHold = 9, PropRemove = 10, PropBroken = 11, PropThrow = 12,
+            FishSpawn = 13, FishMove = 14, FishRemove = 15, Strokes = 16, DirtSnap = 17, Fx = 18, Toast = 19,
+            Chat = 20, Meta = 21, NpcSpawn = 22, NpcGoal = 23, NpcRemove = 24, NpcSay = 25, PropContent = 26,
+            Sound = 27, Popup = 28, DirtClear = 29, Caught = 30;
+    }
+
+    public class TankRt
+    {
+        public int id;
+        public TankView v;
+        public float level, murk, targetLevel;
+        public Water type;
+        public float sentLevel = -1, sentMurk = -1;
+        public bool shop; // belongs to player's shop (persisted)
+        public int dirtSeed; public byte dirtAmt;
+        public float wrongWaterTime;
+    }
+
+    public class PropRt
+    {
+        public int id;
+        public ItemDef def;
+        public PropView v;
+        public int tank = -1, slot = -1;
+        public ulong holder = World.NoOne;
+        public bool broken;
+        public int content = -1, count;     // package / fish-bag content (item id or species id)
+        public int dirtSeed; public byte dirtAmt;
+        public bool flying; public Vector3 vel; public ulong thrower = World.NoOne; public float flyT;
+        public Transform T => v.transform;
+    }
+
+    public class FishRt
+    {
+        public FishAgent a;
+        public FishView v;
+        public FC c; public int cid;
+        public Vector3 netPos; public float netYaw, netPitch; public bool hasNet;
+        public bool stolen;
+        public Vector3 floorVel;
+    }
+
+    /// <summary>The replicated game world of the current location. Same code runs on host and clients;
+    /// only the server emits events, everybody applies them.</summary>
+    public partial class World : MonoBehaviour
+    {
+        public const ulong NoOne = ulong.MaxValue;
+        public static World I;
+        public Transform root;
+        public int epoch, locId = -1, locSeed;
+        public LocInfo info;
+        public bool synced;
+        public readonly Dictionary<int, TankRt> tanks = new Dictionary<int, TankRt>();
+        public readonly Dictionary<int, PropRt> props = new Dictionary<int, PropRt>();
+        public readonly Dictionary<int, FishRt> fish = new Dictionary<int, FishRt>();
+        public readonly Dictionary<int, Npc> npcs = new Dictionary<int, Npc>();
+        public int nextPropId = 10000, nextFishId = 1, nextTankId = 0, nextNpcId = 1;
+        public static event Action OnLocationLoaded;
+
+        readonly W outBatch = new W();
+        System.Random srng = new System.Random(1234);
+
+        bool IsServer => NetBoot.IsServer;
+
+        void Awake() { I = this; }
+
+        // ------------------------------------------------------------------ emitting (server)
+        public W E(byte op) { outBatch.B(op); return outBatch; }
+
+        /// <summary>Applies the events written since mark on the server and queues them for clients.</summary>
+        int mark;
+        public void Commit()
+        {
+            if (outBatch.Len == mark) return;
+            var arr = outBatch.ToArray();
+            var seg = new byte[arr.Length - mark];
+            Buffer.BlockCopy(arr, mark, seg, 0, seg.Length);
+            mark = outBatch.Len;
+            ApplyAll(seg);
+        }
+
+        public void Flush()
+        {
+            Commit();
+            if (outBatch.Len == 0) return;
+            if (NetGame.I != null) NetGame.I.Broadcast(outBatch.ToArray());
+            outBatch.Clear(); mark = 0;
+        }
+
+        // ------------------------------------------------------------------ applying (everyone)
+        public void ApplyAll(byte[] data)
+        {
+            var r = new R(data);
+            while (r.More)
+            {
+                byte op = r.B();
+                try { Apply(op, r); }
+                catch (Exception e) { Debug.LogError("[TF] apply op " + op + " failed: " + e); return; }
+            }
+        }
+
+        void Apply(byte op, R r)
+        {
+            switch (op)
+            {
+                case Op.SnapBegin: synced = true; break;
+                case Op.SnapEnd: break;
+                case Op.LoadLoc:
+                    {
+                        int ep = r.I(), loc = r.I(), seed = r.I();
+                        DoLoadLocation(ep, loc, seed);
+                        break;
+                    }
+                case Op.TankSpawn:
+                    {
+                        int id = r.I(); var spec = ReadSpec(r); var pos = r.V(); float yaw = r.F();
+                        float lvl = r.F(), murk = r.F(); var type = (Water)r.B(); int ds = r.I(); byte da = r.B(); bool shop = r.Bo();
+                        if (!synced) break;
+                        DoSpawnTank(id, spec, pos, yaw, lvl, murk, type, ds, da, shop);
+                        break;
+                    }
+                case Op.TankWater:
+                    {
+                        int id = r.I(); float lvl = r.F(), murk = r.F(); var type = (Water)r.B();
+                        if (tanks.TryGetValue(id, out var t)) { t.level = lvl; t.murk = murk; t.type = type; t.v.SetWater(lvl, murk, type); }
+                        break;
+                    }
+                case Op.TankRemove:
+                    {
+                        int id = r.I();
+                        if (tanks.TryGetValue(id, out var t)) { UnregisterTankDirt(t); Destroy(t.v.gameObject); tanks.Remove(id); }
+                        break;
+                    }
+                case Op.PropSpawn:
+                    {
+                        int id = r.I(), item = r.I(); var pos = r.V(); var rot = r.Q(); bool broken = r.Bo();
+                        int tank = r.I(), slot = r.I(); ulong holder = r.U(); int ds = r.I(); byte da = r.B(); int content = r.I(), count = r.I();
+                        if (!synced) break;
+                        DoSpawnProp(id, item, pos, rot, broken, tank, slot, holder, ds, da, content, count);
+                        break;
+                    }
+                case Op.PropPlace:
+                    {
+                        int id = r.I(); var pos = r.V(); var rot = r.Q(); int tank = r.I(), slot = r.I();
+                        if (props.TryGetValue(id, out var p)) DoPlace(p, pos, rot, tank, slot);
+                        break;
+                    }
+                case Op.PropHold:
+                    {
+                        int id = r.I(); ulong h = r.U();
+                        if (props.TryGetValue(id, out var p)) { p.holder = h; p.flying = false; if (h != NoOne) { p.tank = -1; p.slot = -1; p.T.SetParent(root, true); } SetPropColliders(p, h == NoOne); }
+                        break;
+                    }
+                case Op.PropThrow:
+                    {
+                        int id = r.I(); var pos = r.V(); var vel = r.V(); ulong by = r.U();
+                        if (props.TryGetValue(id, out var p))
+                        {
+                            p.holder = NoOne; p.tank = -1; p.slot = -1; p.T.SetParent(root, true);
+                            p.T.position = pos; p.vel = vel; p.flying = true; p.thrower = by; p.flyT = 0; SetPropColliders(p, false);
+                        }
+                        break;
+                    }
+                case Op.PropRemove:
+                    {
+                        int id = r.I();
+                        if (props.TryGetValue(id, out var p)) { if (p.v.dirt != null) DirtSurface.Registry.Remove(p.v.dirt.id); Destroy(p.v.gameObject); props.Remove(id); }
+                        break;
+                    }
+                case Op.PropBroken:
+                    {
+                        int id = r.I(); bool b = r.Bo();
+                        if (props.TryGetValue(id, out var p)) { p.broken = b; p.v.Build(p.def.model, b, false); }
+                        break;
+                    }
+                case Op.PropContent:
+                    {
+                        int id = r.I(), c = r.I(), n = r.I();
+                        if (props.TryGetValue(id, out var p)) { p.content = c; p.count = n; }
+                        break;
+                    }
+                case Op.FishSpawn:
+                    {
+                        int uid = r.I(), sp = r.I(); var c = (FC)r.B(); int cid = r.I(); var pos = r.V(); byte flags = r.B(); float sick = r.F(); bool dead = r.Bo(); bool owned = r.Bo(); bool stolen = r.Bo();
+                        if (!synced) break;
+                        DoSpawnFish(uid, sp, c, cid, pos, flags, sick, dead, owned, stolen);
+                        break;
+                    }
+                case Op.FishMove:
+                    {
+                        int uid = r.I(); var c = (FC)r.B(); int cid = r.I(); var pos = r.V(); float sick = r.F(); bool dead = r.Bo(); bool stolen = r.Bo();
+                        if (fish.TryGetValue(uid, out var f)) DoMoveFish(f, c, cid, pos, sick, dead, stolen);
+                        break;
+                    }
+                case Op.FishRemove:
+                    {
+                        int uid = r.I();
+                        if (fish.TryGetValue(uid, out var f)) { if (f.v) Destroy(f.v.gameObject); fish.Remove(uid); }
+                        break;
+                    }
+                case Op.Strokes:
+                    {
+                        int ep = r.I(); ulong from = r.U(); int n = r.U16();
+                        bool skip = ep != epoch || from == NetBoot.LocalId;
+                        for (int i = 0; i < n; i++)
+                        {
+                            int sid = r.I(); var lp = r.V(); float rad = r.F(); int str = r.U16(); int layer = (sbyte)r.B();
+                            if (!skip && DirtSurface.Registry.TryGetValue(sid, out var ds)) ds.Stroke(lp, rad, str, layer);
+                        }
+                        break;
+                    }
+                case Op.DirtSnap:
+                    {
+                        int ep = r.I(), sid = r.I(); long init = r.L(), i0 = r.L(), i1 = r.L(); var rle = r.Bytes();
+                        if (ep == epoch && DirtSurface.Registry.TryGetValue(sid, out var ds)) ds.LoadSnapshot(rle, init, i0, i1);
+                        break;
+                    }
+                case Op.DirtClear:
+                    {
+                        int ep = r.I(), sid = r.I();
+                        if (ep == epoch && DirtSurface.Registry.TryGetValue(sid, out var ds)) { ds.ClearLayer(0); if (ds.layered) ds.ClearLayer(1); }
+                        break;
+                    }
+                case Op.Fx:
+                    {
+                        byte kind = r.B(); var p = r.V(); var d = r.V();
+                        PlayFx(kind, p, d);
+                        break;
+                    }
+                case Op.Sound:
+                    {
+                        byte kind = r.B(); var p = r.V();
+                        Sfx.At((SfxId)kind, p);
+                        break;
+                    }
+                case Op.Toast:
+                    {
+                        string txt = r.Str(); int col = r.I(); ulong to = r.U();
+                        if (to == NoOne || to == NetBoot.LocalId) HUD.Toast(txt, (ToastKind)col);
+                        break;
+                    }
+                case Op.Popup:
+                    {
+                        string title = r.Str(), body = r.Str(); ulong to = r.U();
+                        if (to == NoOne || to == NetBoot.LocalId) HUD.Popup(title, body);
+                        break;
+                    }
+                case Op.Chat:
+                    {
+                        string who = r.Str(), txt = r.Str(); int ch = r.I();
+                        HUD.Chat(who, txt, ch);
+                        break;
+                    }
+                case Op.Meta:
+                    {
+                        var b = r.Bytes();
+                        if (!IsServer) Meta.I.Read(new R(b));
+                        Meta.Changed();
+                        break;
+                    }
+                case Op.NpcSpawn:
+                    {
+                        int id = r.I(); int kind = r.I(); var pos = r.V(); float yaw = r.F(); int look = r.I(); string name = r.Str();
+                        if (!synced) break;
+                        if (npcs.TryGetValue(id, out var old)) { Destroy(old.gameObject); npcs.Remove(id); }
+                        var n = Npc.Create(root, id, kind, pos, yaw, look, name);
+                        npcs[id] = n;
+                        break;
+                    }
+                case Op.NpcGoal:
+                    {
+                        int id = r.I(); var goal = r.V(); byte mood = r.B();
+                        if (npcs.TryGetValue(id, out var n)) { n.goal = goal; n.mood = mood; }
+                        break;
+                    }
+                case Op.NpcSay:
+                    {
+                        int id = r.I(); string s = r.Str();
+                        if (npcs.TryGetValue(id, out var n)) n.Say(s);
+                        break;
+                    }
+                case Op.NpcRemove:
+                    {
+                        int id = r.I();
+                        if (npcs.TryGetValue(id, out var n)) { Destroy(n.gameObject); npcs.Remove(id); }
+                        break;
+                    }
+                case Op.Caught:
+                    {
+                        ulong who = r.U(); int npc = r.I();
+                        if (npcs.TryGetValue(npc, out var n)) n.Say("HEY! THIEF!");
+                        if (who == NetBoot.LocalId) { HUD.Toast("CAUGHT STEALING! Fish returned and you got fined.", ToastKind.Bad); CamShake.Add(0.5f); }
+                        break;
+                    }
+                default:
+                    throw new Exception("unknown op " + op);
+            }
+        }
+
+        // ------------------------------------------------------------------ spec io
+        public static void WriteSpec(W w, TankSpec s)
+        {
+            w.V(s.size).B((byte)s.frame).B((byte)s.stand).F(s.standHeight).B((byte)s.water).B((byte)s.substrate).B((byte)s.background).I(s.seed).Bo(s.glassBottomVisible);
+        }
+        public static TankSpec ReadSpec(R r)
+        {
+            return new TankSpec { size = r.V(), frame = r.B(), stand = r.B(), standHeight = r.F(), water = (Water)r.B(), substrate = r.B(), background = r.B(), seed = r.I(), glassBottomVisible = r.Bo() };
+        }
+
+        // ------------------------------------------------------------------ location
+        void DoLoadLocation(int ep, int loc, int seed)
+        {
+            ClearWorld();
+            epoch = ep; locId = loc; locSeed = seed;
+            synced = true;
+            root = new GameObject("Location_" + loc).transform;
+            info = Locations.Build(loc, seed, root);
+            Debug.Log("[TF] Loaded location " + loc + " seed " + seed + " epoch " + ep);
+            OnLocationLoaded?.Invoke();
+        }
+
+        public void ClearWorld()
+        {
+            foreach (var t in tanks.Values) if (t.v) Destroy(t.v.gameObject);
+            foreach (var p in props.Values) if (p.v) Destroy(p.v.gameObject);
+            foreach (var f in fish.Values) if (f.v) Destroy(f.v.gameObject);
+            foreach (var n in npcs.Values) if (n) Destroy(n.gameObject);
+            tanks.Clear(); props.Clear(); fish.Clear(); npcs.Clear();
+            DirtSurface.Registry.Clear();
+            if (root) Destroy(root.gameObject);
+            root = null; info = null; locId = -1;
+        }
+
+        // ------------------------------------------------------------------ tanks
+        public static int PaneId(int tank, int pane) => 1000 + tank * 8 + pane;
+        public static int PropDirtId(int prop) => 1000000 + prop;
+
+        void DoSpawnTank(int id, TankSpec spec, Vector3 pos, float yaw, float lvl, float murk, Water type, int ds, byte da, bool shop)
+        {
+            if (tanks.TryGetValue(id, out var old)) { UnregisterTankDirt(old); Destroy(old.v.gameObject); }
+            var tv = TankView.Build(root, spec, pos, yaw, id);
+            var t = new TankRt { id = id, v = tv, level = lvl, murk = murk, type = type, targetLevel = lvl, shop = shop, dirtSeed = ds, dirtAmt = da };
+            tv.level = lvl; tv.murk = murk; tv.waterType = type;
+            tv.SetWater(lvl, murk, type);
+            float amt = da / 255f;
+            for (int i = 0; i < 4; i++)
+            {
+                if (amt > 0)
+                {
+                    tv.panes[i].Generate(ds * 7 + i, amt, DirtKind.Algae, 0);
+                    if (i != 1) tv.panes[i].Generate(ds * 13 + i, Mathf.Clamp01(amt * 1.1f), DirtKind.Smudge, 1); // back outside faces the wall
+                }
+                tv.panes[i].owner = t;
+                tv.panes[i].Register(PaneId(id, i));
+            }
+            if (tv.gravel != null)
+            {
+                if (amt > 0) tv.gravel.Generate(ds * 3 + 1, amt, DirtKind.Debris);
+                tv.gravel.owner = t;
+                tv.gravel.Register(PaneId(id, 4));
+            }
+            tanks[id] = t;
+            if (id >= nextTankId) nextTankId = id + 1;
+        }
+
+        void UnregisterTankDirt(TankRt t)
+        {
+            for (int i = 0; i < 5; i++) DirtSurface.Registry.Remove(PaneId(t.id, i));
+        }
+
+        // ------------------------------------------------------------------ props
+        void DoSpawnProp(int id, int item, Vector3 pos, Quaternion rot, bool broken, int tank, int slot, ulong holder, int ds, byte da, int content, int count)
+        {
+            if (props.TryGetValue(id, out var old)) { if (old.v.dirt) DirtSurface.Registry.Remove(old.v.dirt.id); Destroy(old.v.gameObject); props.Remove(id); }
+            var def = ItemDB.Get(item);
+            if (def == null) return;
+            bool dirt = def.cat == ItemCat.Decor || def.cat == ItemCat.Plant || def.cat == ItemCat.Equipment;
+            var pv = PropView.Create(def.model, root, broken, dirt);
+            pv.name = "Prop_" + id + "_" + def.name;
+            if (def.scale != 1f) pv.transform.localScale = Vector3.one * def.scale;
+            var p = new PropRt { id = id, def = def, v = pv, broken = broken, content = content, count = count, dirtSeed = ds, dirtAmt = da };
+            var tag = pv.gameObject.AddComponent<PropTag>(); tag.id = id;
+            props[id] = p;
+            if (pv.dirt != null)
+            {
+                pv.dirt.owner = p;
+                pv.dirt.kind = def.cat == ItemCat.Equipment ? DirtKind.Grime : DirtKind.Algae;
+                if (da > 0) pv.dirt.Generate(ds, da / 255f, pv.dirt.kind);
+                pv.dirt.Register(PropDirtId(id));
+            }
+            if (holder != NoOne) { p.holder = holder; pv.transform.SetParent(root, false); pv.transform.position = pos; SetPropColliders(p, false); }
+            else DoPlace(p, pos, rot, tank, slot);
+            if (id >= nextPropId) nextPropId = id + 1;
+        }
+
+        void DoPlace(PropRt p, Vector3 pos, Quaternion rot, int tank, int slot)
+        {
+            p.holder = NoOne; p.flying = false; p.tank = tank; p.slot = slot;
+            Transform parent = root;
+            if (tank >= 0 && tanks.TryGetValue(tank, out var t))
+            {
+                parent = slot >= 0 ? t.v.slots[slot] : t.v.decorRoot;
+            }
+            p.T.SetParent(parent, false);
+            if (slot >= 0) { p.T.localPosition = Vector3.zero; p.T.localRotation = Quaternion.identity; }
+            else { p.T.position = pos; p.T.rotation = rot; }
+            if (p.def.model == PM.LightBar && slot >= 0 && tanks.TryGetValue(tank, out var tt))
+                p.T.localScale = new Vector3(tt.v.spec.size.x * 0.9f, 1, 1);
+            else p.T.localScale = Vector3.one * p.def.scale;
+            SetPropColliders(p, true);
+        }
+
+        void SetPropColliders(PropRt p, bool on)
+        {
+            if (p.v.col) p.v.col.enabled = on;
+        }
+
+        public PropRt PropAt(Collider c)
+        {
+            if (c == null) return null;
+            var tag = c.GetComponentInParent<PropTag>();
+            if (tag != null && props.TryGetValue(tag.id, out var p)) return p;
+            return null;
+        }
+
+        public TankRt TankOf(Collider c)
+        {
+            if (c == null) return null;
+            var tv = c.GetComponentInParent<TankView>();
+            if (tv != null && tanks.TryGetValue(tv.index, out var t)) return t;
+            return null;
+        }
+
+        public PropRt EquipIn(TankRt t, EquipType e)
+        {
+            foreach (var p in props.Values) if (p.tank == t.id && p.slot == (int)e) return p;
+            return null;
+        }
+
+        // ------------------------------------------------------------------ fish
+        void DoSpawnFish(int uid, int sp, FC c, int cid, Vector3 pos, byte flags, float sick, bool dead, bool owned, bool stolen)
+        {
+            if (fish.TryGetValue(uid, out var old)) { if (old.v) Destroy(old.v.gameObject); fish.Remove(uid); }
+            var s = FishDB.Get(sp);
+            var a = new FishAgent { uid = uid, sp = s, pos = pos, flags = flags, sick = sick, owned = owned, yaw = (uid * 77) % 360 };
+            a.state = dead ? FishState.Dead : FishState.Swim;
+            var f = new FishRt { a = a, stolen = stolen };
+            f.v = FishView.Create(s, root);
+            f.v.name = "Fish_" + uid + "_" + s.name;
+            fish[uid] = f;
+            DoMoveFish(f, c, cid, pos, sick, dead, stolen);
+            if (uid >= nextFishId) nextFishId = uid + 1;
+        }
+
+        void DoMoveFish(FishRt f, FC c, int cid, Vector3 pos, float sick, bool dead, bool stolen)
+        {
+            f.c = c; f.cid = cid; f.a.sick = sick; f.stolen = stolen;
+            f.a.state = dead ? FishState.Dead : c == FC.Tank ? FishState.Swim : c == FC.Floor ? FishState.Floor : c == FC.Bucket ? FishState.Bucket : c == FC.Pocket ? FishState.Pocket : FishState.Netted;
+            f.a.pos = pos; f.netPos = pos; f.hasNet = false;
+            f.a.dryTime = 0;
+            Transform parent = root;
+            if (c == FC.Tank && tanks.TryGetValue(cid, out var t)) parent = t.v.fishRoot;
+            f.v.transform.SetParent(parent, false);
+            f.v.transform.localPosition = pos;
+            f.v.dead = dead;
+            f.v.pale = sick;
+            f.v.flopping = c == FC.Floor && !dead;
+            f.v.viewModel = c == FC.Net && (ulong)cid == NetBoot.LocalId;
+            bool visible = c == FC.Tank || c == FC.Floor || c == FC.Net || c == FC.Bucket;
+            f.v.gameObject.SetActive(visible && c != FC.Gone);
+            f.floorVel = Vector3.zero;
+        }
+
+        public List<FishRt> FishIn(FC c, int cid)
+        {
+            var l = new List<FishRt>();
+            foreach (var f in fish.Values) if (f.c == c && f.cid == cid) l.Add(f);
+            return l;
+        }
+
+        public int CountFish(FC c, int cid)
+        {
+            int n = 0;
+            foreach (var f in fish.Values) if (f.c == c && f.cid == cid) n++;
+            return n;
+        }
+
+        // ------------------------------------------------------------------ fx
+        public static void PlayFx(byte kind, Vector3 p, Vector3 d)
+        {
+            switch (kind)
+            {
+                case 0: Fx.Splash(p, d, 16); Sfx.At(SfxId.Splash, p); break;
+                case 1: Fx.Sparkle(p, 10); Sfx.At(SfxId.Sparkle, p); break;
+                case 2: Fx.Coins(p, 14); Sfx.At(SfxId.Coin, p); break;
+                case 3: Fx.Stars(p, 10); Sfx.At(SfxId.Bonk, p); break;
+                case 4: Fx.Smoke(p, 6); Sfx.At(SfxId.Pop, p); break;
+                case 5: Fx.Dust(p, d, new Color(0.8f, 0.7f, 0.5f), 8); Sfx.At(SfxId.Pop, p); break;
+                case 6: Fx.Bubbles(p, 8); Sfx.At(SfxId.Bubble, p); break;
+                case 7: Fx.Stars(p, 18); Fx.Sparkle(p, 12); Sfx.At(SfxId.HighFive, p); break;
+                case 8: Fx.Splash(p, d, 6); Sfx.At(SfxId.Slap, p); break;
+            }
+        }
+
+        // ------------------------------------------------------------------ per frame
+        void Update()
+        {
+            float dt = Time.deltaTime;
+            // held props follow their holder's hand
+            foreach (var p in props.Values)
+            {
+                if (p.holder != NoOne)
+                {
+                    var np = NetPlayer.Get(p.holder);
+                    if (np != null)
+                    {
+                        var hp = np.HoldPoint(p);
+                        p.T.position = Vector3.Lerp(p.T.position, hp.pos, 1f - Mathf.Exp(-25f * dt));
+                        p.T.rotation = Quaternion.Slerp(p.T.rotation, hp.rot, 1f - Mathf.Exp(-20f * dt));
+                    }
+                }
+                else if (p.flying) FlyProp(p, dt);
+            }
+            // fish visuals
+            foreach (var f in fish.Values)
+            {
+                var a = f.a;
+                if (f.v == null) continue;
+                if (f.c == FC.Tank)
+                {
+                    if (!IsServer && f.hasNet)
+                    {
+                        float k = 1f - Mathf.Exp(-8f * dt);
+                        a.pos = Vector3.Lerp(a.pos, f.netPos, k);
+                        a.yaw = Mathf.LerpAngle(a.yaw, f.netYaw, k);
+                        a.pitch = Mathf.LerpAngle(a.pitch, f.netPitch, k);
+                    }
+                    f.v.transform.localPosition = a.pos;
+                    f.v.transform.localRotation = a.state == FishState.Dead ? Quaternion.Euler(0, a.yaw, 0) : FishSim.Rot(a);
+                    f.v.swimSpeed01 = a.speed01;
+                    f.v.puff = a.puff;
+                    if (a.state == FishState.Dead && tanks.TryGetValue(f.cid, out var t))
+                    {
+                        // dead fish float to the top (or sink if water is gone)
+                        float top = t.v.WaterTopLocal - 0.02f;
+                        a.pos.y = Mathf.MoveTowards(a.pos.y, Mathf.Max(t.v.baseY + 0.03f, top), dt * 0.08f);
+                    }
+                }
+                else if (f.c == FC.Net)
+                {
+                    var np = NetPlayer.Get((ulong)f.cid);
+                    if (np != null)
+                    {
+                        var hp = np.NetBagPoint();
+                        int idx = 0; foreach (var o in fish.Values) { if (o == f) break; if (o.c == FC.Net && o.cid == f.cid) idx++; }
+                        f.v.transform.position = hp.pos + hp.rot * new Vector3((idx - 1) * 0.04f, 0, 0);
+                        f.v.transform.rotation = hp.rot * Quaternion.Euler(0, 90, 0);
+                        f.v.flopping = true;
+                    }
+                }
+                else if (f.c == FC.Bucket)
+                {
+                    if (props.TryGetValue(f.cid, out var b))
+                    {
+                        float ang = Time.time * (0.6f + (f.a.uid % 5) * 0.2f) + f.a.uid;
+                        f.v.transform.position = b.T.TransformPoint(new Vector3(Mathf.Cos(ang) * 0.07f, 0.17f + (f.a.uid % 3) * 0.03f, Mathf.Sin(ang) * 0.07f));
+                        f.v.transform.rotation = Quaternion.Euler(0, -ang * Mathf.Rad2Deg, 0);
+                        f.v.flopping = false; f.v.swimSpeed01 = 0.2f;
+                    }
+                    else f.v.gameObject.SetActive(false);
+                }
+                else if (f.c == FC.Floor)
+                {
+                    // flop around on the floor
+                    if (a.state != FishState.Dead)
+                    {
+                        f.floorVel.y -= 9.8f * dt;
+                        var pos = f.v.transform.position + f.floorVel * dt;
+                        if (Physics.Raycast(pos + Vector3.up * 0.3f, Vector3.down, out var hit, 0.32f, Layers.Solid, QueryTriggerInteraction.Ignore))
+                        {
+                            pos.y = hit.point.y + 0.02f;
+                            if (UnityEngine.Random.value < dt * 2.5f) f.floorVel = new Vector3(UnityEngine.Random.Range(-0.6f, 0.6f), UnityEngine.Random.Range(1.2f, 2.0f), UnityEngine.Random.Range(-0.6f, 0.6f));
+                            else f.floorVel = Vector3.zero;
+                        }
+                        f.v.transform.position = pos;
+                        f.v.transform.rotation = Quaternion.Euler(0, a.uid * 40 + Time.time * 60, 90 + Mathf.Sin(Time.time * 18 + a.uid) * 25);
+                    }
+                }
+            }
+            if (IsServer) ServerUpdate(dt);
+        }
+
+        void LateUpdate()
+        {
+            if (IsServer) Flush();
+        }
+
+        void FlyProp(PropRt p, float dt)
+        {
+            p.flyT += dt;
+            p.vel.y -= 9.8f * dt;
+            var from = p.T.position;
+            var to = from + p.vel * dt;
+            p.T.Rotate(new Vector3(300, 120, 0) * dt, Space.Self);
+            if (Physics.Linecast(from, to, out var hit, Layers.Solid, QueryTriggerInteraction.Ignore) || p.flyT > 4f)
+            {
+                p.flying = false;
+                if (IsServer)
+                {
+                    Vector3 land = hit.collider != null ? hit.point : to;
+                    // settle on the floor below
+                    if (Physics.Raycast(land + Vector3.up * 0.2f, Vector3.down, out var down, 6f, Layers.Solid, QueryTriggerInteraction.Ignore)) land = down.point;
+                    float yaw = p.T.eulerAngles.y;
+                    var w = E(Op.PropPlace); w.I(p.id).V(land).Q(Quaternion.Euler(0, yaw, 0)).I(-1).I(-1);
+                    E(Op.Sound).B((byte)SfxId.Thud).V(land);
+                    Commit();
+                }
+                else p.T.position = hit.collider != null ? hit.point : to;
+            }
+            else p.T.position = to;
+            if (IsServer && p.flying) ServerCheckBonk(p);
+        }
+    }
+
+    public class PropTag : MonoBehaviour { public int id; }
+}

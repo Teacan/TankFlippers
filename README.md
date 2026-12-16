@@ -1,0 +1,107 @@
+# Tank Flippers 🐠🧽
+
+A co-op aquarium-cleaning simulator built in Unity: the satisfaction of a power-washing game mixed with
+the redesign/renovation loop of a house-flipping game, applied to fish tanks.
+
+You inherit **Barnaby's Bubbles**, a run-down aquarium shop, plus a **$25,000 debt** to the shark-like
+mega-corporation **AquaCorp**. Drive your van to clients (a grandma's flat, a dorm room, a dentist, a sushi
+bar, a mad scientist's lab, a fish farm, a city aquarium, a haunted lighthouse, and finally a theme
+park's mega tank). Save the fish, drain and scrub the tank, fix or replace broken equipment, redecorate,
+refill with the *right* water, and put the fish back. Earn money and XP, unlock tools, grow your own
+shop, and fill the **Fishdex** with 91 species, from guppies to a car-sized Leviathan Guppy and a
+fish made of pure void.
+
+Up to **4 players** over LAN or direct IP (Netcode for GameObjects).
+
+![Title screen](docs/img/title.jpg)
+
+| | |
+|---|---|
+| ![Shop](docs/img/p03_shop_wide.jpg) | ![Phone jobs](docs/img/p05_phone_jobs.jpg) |
+| ![Netting fish](docs/img/p12_net_full.jpg) | ![Magnet scraper](docs/img/p13_scrape.jpg) |
+| ![Payout](docs/img/p18_payout.jpg) | ![LAN co-op](docs/img/h01_host_sees_client.jpg) |
+
+> **For AI agents / new contributors:** read [`CLAUDE.md`](CLAUDE.md) for how to build, test and extend
+> the project, and [`GAMESTATE.md`](GAMESTATE.md) for what's done, in progress and planned.
+
+---
+
+## Features
+
+| Area | What's there |
+|---|---|
+| **Cleaning** | Per-surface 3D dirt volumes. Glass has two layers: algae **inside** (magnet scraper) and smudges **outside** (sponge). Gravel debris (gravel vac), algae on decor (brush), anything with the pressure washer. Smooth, satisfying strokes with particles and sounds. |
+| **Fish** | 91 procedurally modelled species. Fresh, salt and brackish water. Rarities from Common to Legendary, including goofy (top-hat aristocrat, business carp), absurd (quantum guppy, bread fish) and horror (The Gazer, Void Tetra, Tentacled Horror) fish. |
+| **Job loop** | Catch fish (net → bucket) → drain (hose LMB) → scrape inside → wipe outside → vacuum gravel → fix equipment / redecorate / remove junk → refill with the right water (hose RMB, R toggles salt) → return fish → drive home for the payout. |
+| **Shop** | Your own aquarium store: display tanks that sell fish while you're away, a repair bench, a sell bin, a trash can, a delivery area and a shop PC. Buy new tanks of different sizes and stock them. |
+| **Repair** | Broken filters, heaters and pumps can be fixed at the repair bench (timing minigame plus a Spare Parts Kit), then installed or sold. |
+| **Stealing** | Pocket a client's fish (F with the net). If the customer is watching you get fined on the spot; otherwise they might notice at payout. |
+| **Phone (TAB)** | Jobs board, AquaMart (equipment, decor, plants, supplies, tanks, tool unlocks), fish market, Fishdex, messages (story), bank (pay off the debt), shop management and crew. |
+| **Progression** | XP levels 1 to 11 unlock locations, gear and tools. 12 locations from easy freshwater flats to saltwater mega tanks. Story told through phone messages. |
+| **Multiplayer** | Host/join over LAN (auto-discovery) or IP. Event-sourced world replication with late-join snapshots, client-predicted cleaning with periodic checksum repair. 4 distinct characters. Fish slaps, hose fights, shoving, emotes, high fives, chat. |
+| **Presentation** | Modern cartoony, artsy look: custom toon/glass/water shaders, a screen-space outline, synthesized audio (no audio files), a title screen with a live 3D aquarium, and full options (resolution 1080p / 1440p / 4K, display mode, quality, FOV, sensitivity, UI scale, volumes). |
+
+Everything visual (meshes, textures, fish, characters, props, UI icons) and every sound is **generated
+in code at runtime**. The repo contains almost no binary assets.
+
+---
+
+## Controls
+
+| Key | Action |
+|---|---|
+| WASD / Space / Shift / C or Ctrl | Move / jump / sprint / crouch toggle |
+| Mouse | Look |
+| 1 – 8, mouse wheel | Tools: Hands, Net, Magnet Scraper, Sponge, Gravel Vac, Algae Brush, Hose, Pressure Washer (locked tools are bought in AquaMart) |
+| LMB | Use tool (catch / scrape / wipe / vacuum / scrub / drain / blast). With hands: pick up |
+| RMB | Secondary: hose **fills** water, hands shove, net slaps |
+| R | Hose: switch fresh ↔ salt water |
+| Q / R (holding an item) | Rotate the held item |
+| E (tap / hold) | Interact: release fish from the net into bucket/tank, place items, use stations, open packages, install equipment. Hold E on installed equipment to remove it |
+| F | Net: pocket the fish (steal 🤫) |
+| G | Drop what you hold / drop the net's fish |
+| TAB | Phone |
+| T | Chat |
+| Z / X / H | Wave / dance / high five (with a nearby player) |
+| ESC | Pause menu / close windows |
+
+---
+
+## Requirements and running it
+
+* **Unity 6000.7.0f1** (Unity 6.7), Windows. Packages: URP 17.7, Input System 6.7 (new input only),
+  uGUI/TMP 2.7, Netcode for GameObjects 2.14, Unity Transport.
+* Open the folder in Unity Hub, then open `Assets/Scenes/Main.unity` and press Play. If the scene or
+  layers are missing, run the menu **Tank Flippers → Setup Project**.
+* Build: menu **Tank Flippers → Build Windows** (output `Build/TankFlippers.exe`), or `Tools/build.sh`.
+* Default resolution 1920×1080; 2560×1440 and 3840×2160 are in Options. The UI scales with the screen.
+
+### Fonts
+`Changa One` (SIL Open Font License 1.1, by Eduardo Tunni) is included. The Segoe UI fonts used for body
+text are Windows system fonts and are **not** in the repository: the editor copies them from
+`C:\Windows\Fonts` on project open (`TFSetup.EnsureFonts`). On other systems the UI falls back to Changa One.
+
+---
+
+## Project layout
+
+```
+Assets/
+  Scenes/Main.unity                 single scene, one GameObject with GameRoot
+  TankFlippers/
+    Resources/Shaders/              TF_Toon, TF_Glass, TF_Water, TF_Outline, TF_Particle, TF_Sky
+    Resources/Fonts/                Changa One (+ local Segoe copies, git-ignored)
+    Resources/NetPrefabs/           TF_Game, TF_Player (created by TFSetup)
+    Scripts/Editor/                 TFSetup (setup + build), NetPrefabs
+    Scripts/Runtime/
+      Core/       GameRoot, Boot, Session, Options, Audio, Layers, Showcase, TestBot
+      Net/        NetBoot (transport, LAN discovery), NetGame, NetPlayer, Wire
+      Game/       World (+Server, +Net), Meta, Jobs (+Story), Locations
+      Gameplay/   Player, Tools, DirtSurface, FishSim, FishView, PropView, Npc
+      Data/       FishDB (91 species), ItemDB (items, tools, tanks)
+      Art/        MB (mesh builder), Mats, Tex, FishArt, PropArt, EnvArt, CharArt, ToolArt, TankView, Fx
+      UI/         UIKit, HUD, Phone, Menus, Icons
+Tools/            build.sh, run.sh, lan.sh (automated build and screenshot tests, Git Bash)
+CLAUDE.md         working guide for AI agents / contributors
+GAMESTATE.md      feature status, roadmap, known issues
+```

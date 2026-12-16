@@ -1,0 +1,347 @@
+Shader "TF/Toon"
+{
+    Properties
+    {
+        _BaseColor ("Base Color", Color) = (1,1,1,1)
+        _BaseMap ("Base Map", 2D) = "white" {}
+        _ShadeColor ("Shade Color", Color) = (0.52,0.56,0.78,1)
+        _RampThreshold ("Ramp Threshold", Range(0,1)) = 0.48
+        _RampSmooth ("Ramp Smooth", Range(0.001,0.5)) = 0.035
+        _RimColor ("Rim Color", Color) = (1,1,1,0.28)
+        _RimPower ("Rim Power", Range(0.5,8)) = 3.5
+        _SpecColor2 ("Spec Color", Color) = (1,1,1,0.25)
+        _SpecSize ("Spec Size", Range(0,1)) = 0.06
+        _EmissionColor ("Emission", Color) = (0,0,0,0)
+        _GlowStrength ("Vertex Glow Strength", Float) = 2.5
+        _DirtVol ("Dirt Volume", 3D) = "black" {}
+        _DirtColor ("Dirt Color", Color) = (0.36,0.45,0.12,1)
+        _DirtColor2 ("Dirt Color 2", Color) = (0.2,0.24,0.07,1)
+        _DirtAmount ("Dirt Amount (uniform)", Range(0,1)) = 0
+        _DirtScale ("Dirt Noise Scale", Float) = 9
+        _DirtMin ("Dirt Min (OS)", Vector) = (0,0,0,0)
+        _DirtSize ("Dirt Size (OS)", Vector) = (1,1,1,0)
+        _DirtEnabled ("Dirt Enabled", Float) = 0
+        _SwimAmp ("Swim Amp", Float) = 0
+        _SwimFreq ("Swim Freq", Float) = 6
+        _SwimSpeed ("Swim Speed", Float) = 8
+        _SwimPhase ("Swim Phase", Float) = 0
+        _SwimHead ("Swim Head Z", Float) = 0.5
+        _SwimTail ("Swim Tail Z", Float) = -0.5
+        _FlapAmp ("Flap Amp", Float) = 0
+        _WaterHeight ("Water Height", Float) = -9999
+        _CausticStrength ("Caustic Strength", Float) = 0
+        _ViewModel ("ViewModel", Float) = 0
+        _Highlight ("Highlight", Float) = 0
+        _Wet ("Wet", Float) = 0
+        _Pale ("Pale (sick)", Float) = 0
+        [Enum(UnityEngine.Rendering.CullMode)] _Cull ("Cull", Float) = 2
+    }
+
+    SubShader
+    {
+        Tags { "RenderType"="Opaque" "RenderPipeline"="UniversalPipeline" "Queue"="Geometry" }
+        LOD 200
+
+        Pass
+        {
+            Name "ForwardLit"
+            Tags { "LightMode"="UniversalForward" }
+            Cull [_Cull]
+            ZWrite On
+
+            HLSLPROGRAM
+            #pragma target 3.5
+            #pragma vertex vert
+            #pragma fragment frag
+            #pragma multi_compile _ _MAIN_LIGHT_SHADOWS _MAIN_LIGHT_SHADOWS_CASCADE _MAIN_LIGHT_SHADOWS_SCREEN
+            #pragma multi_compile _ _ADDITIONAL_LIGHTS_VERTEX _ADDITIONAL_LIGHTS
+            #pragma multi_compile_fragment _ _ADDITIONAL_LIGHT_SHADOWS
+            #pragma multi_compile_fragment _ _SHADOWS_SOFT _SHADOWS_SOFT_LOW _SHADOWS_SOFT_MEDIUM _SHADOWS_SOFT_HIGH
+            #pragma multi_compile_fragment _ _SCREEN_SPACE_OCCLUSION
+            #pragma multi_compile _ _FORWARD_PLUS _CLUSTER_LIGHT_LOOP
+            #pragma multi_compile_fog
+
+            #include "TF_ToonCommon.hlsl"
+            #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Lighting.hlsl"
+
+            struct Attributes
+            {
+                float4 positionOS : POSITION;
+                float3 normalOS : NORMAL;
+                float2 uv : TEXCOORD0;
+                half4 color : COLOR;
+            };
+
+            struct Varyings
+            {
+                float4 positionCS : SV_POSITION;
+                float2 uv : TEXCOORD0;
+                float3 positionWS : TEXCOORD1;
+                float3 normalWS : TEXCOORD2;
+                half4 color : TEXCOORD3;
+                float3 positionOS : TEXCOORD4;
+                half fogFactor : TEXCOORD5;
+            };
+
+            Varyings vert(Attributes v)
+            {
+                Varyings o;
+                float3 pos = TF_Deform(v.positionOS.xyz);
+                o.positionOS = v.positionOS.xyz;
+                o.positionWS = TransformObjectToWorld(pos);
+                o.normalWS = TransformObjectToWorldNormal(v.normalOS);
+                o.positionCS = TF_ViewModelClip(TransformWorldToHClip(o.positionWS));
+                o.uv = TRANSFORM_TEX(v.uv, _BaseMap);
+                o.color = v.color;
+                o.fogFactor = ComputeFogFactor(o.positionCS.z);
+                return o;
+            }
+
+            // curvature of the surface in screen space: flat walls/floors get no hard highlight
+            static half gCurv;
+
+            half3 ToonLight(float3 N, float3 V, Light light, float3 albedo, half shadowMul, bool isMain)
+            {
+                half atten = light.distanceAttenuation;
+                half ndl = dot(N, light.direction);
+                half hl = ndl * 0.5 + 0.5;
+                half sh = light.shadowAttenuation;
+                half band = smoothstep(_RampThreshold - _RampSmooth, _RampThreshold + _RampSmooth, hl);
+                half shadowBand = smoothstep(0.35, 0.65, sh);
+                band *= lerp(1.0, shadowBand, shadowMul);
+                half3 lit;
+                if (isMain)
+                {
+                    lit = albedo * lerp(_ShadeColor.rgb, half3(1,1,1), band) * light.color;
+                }
+                else
+                {
+                    half soft = smoothstep(0.35, 0.6, hl) * band;
+                    lit = albedo * light.color * saturate(atten) * soft;
+                }
+                float3 H = SafeNormalize(light.direction + V);
+                half spec = step(1.0 - _SpecSize * _SpecSize, saturate(dot(N, H))) * band;
+                // point lights get no hard toon highlight: on floors it read as a floating disc
+                if (isMain) lit += spec * gCurv * _SpecColor2.rgb * _SpecColor2.a * light.color;
+                return lit;
+            }
+
+            half4 frag(Varyings i, bool isFront : SV_IsFrontFace) : SV_Target
+            {
+                float3 N = normalize(i.normalWS);
+                gCurv = saturate(length(fwidth(i.normalWS)) * 60.0 - 0.1);
+                if (!isFront) N = -N;
+                float3 V = SafeNormalize(GetWorldSpaceViewDir(i.positionWS));
+
+                half4 tex = SAMPLE_TEXTURE2D(_BaseMap, sampler_BaseMap, i.uv);
+                half3 albedo = tex.rgb * _BaseColor.rgb * i.color.rgb;
+
+                // sickness: desaturate + pale
+                half lum = dot(albedo, half3(0.3, 0.59, 0.11));
+                albedo = lerp(albedo, lerp(half3(lum, lum, lum), half3(0.85, 0.9, 0.75), 0.4), _Pale * 0.75);
+
+                // --- dirt --------------------------------------------------------
+                half dirtVal = _DirtAmount;
+                if (_DirtEnabled > 0.5)
+                {
+                    float3 uvw = (i.positionOS - _DirtMin.xyz) / max(_DirtSize.xyz, 0.0001);
+                    dirtVal = max(dirtVal, SAMPLE_TEXTURE3D(_DirtVol, sampler_DirtVol, saturate(uvw)).r);
+                }
+                if (dirtVal > 0.001)
+                {
+                    float n = TF_Fbm(i.positionOS * _DirtScale);
+                    float n2 = TF_Noise(i.positionOS * _DirtScale * 3.1 + 5.0);
+                    half cover = smoothstep(n - 0.12, n + 0.12, dirtVal * 1.18 - 0.05);
+                    half3 dcol = lerp(_DirtColor2.rgb, _DirtColor.rgb, n2);
+                    // heavy dirt gets crusty darker spots
+                    dcol = lerp(dcol, _DirtColor2.rgb * 0.6, smoothstep(0.75, 0.95, dirtVal) * step(0.55, n2));
+                    albedo = lerp(albedo, dcol, cover);
+                }
+
+                // wet darkening
+                albedo *= lerp(1.0, 0.75, saturate(_Wet));
+
+                // --- lighting ----------------------------------------------------
+                float4 shadowCoord = TransformWorldToShadowCoord(i.positionWS);
+                Light mainLight = GetMainLight(shadowCoord);
+                half3 col = ToonLight(N, V, mainLight, albedo, 1.0, true);
+
+                half3 amb = lerp(_TF_AmbientGround, _TF_AmbientSky, N.y * 0.5 + 0.5);
+                half3 ambient = albedo * amb;
+
+                #if defined(_SCREEN_SPACE_OCCLUSION)
+                    float2 ssuv = GetNormalizedScreenSpaceUV(i.positionCS);
+                    AmbientOcclusionFactor ao = GetScreenSpaceAmbientOcclusion(ssuv);
+                    ambient *= ao.indirectAmbientOcclusion;
+                    col *= lerp(1.0, ao.directAmbientOcclusion, 0.5);
+                #endif
+                col += ambient;
+
+                #if defined(_ADDITIONAL_LIGHTS)
+                {
+                    InputData inputData = (InputData)0;
+                    inputData.positionWS = i.positionWS;
+                    inputData.normalWS = N;
+                    inputData.normalizedScreenSpaceUV = GetNormalizedScreenSpaceUV(i.positionCS);
+                    half4 shadowMask = half4(1,1,1,1);
+                    uint pixelLightCount = GetAdditionalLightsCount();
+                    LIGHT_LOOP_BEGIN(pixelLightCount)
+                        Light al = GetAdditionalLight(lightIndex, i.positionWS, shadowMask);
+                        col += ToonLight(N, V, al, albedo, 1.0, false);
+                    LIGHT_LOOP_END
+                }
+                #endif
+
+                // rim
+                half fres = pow(1.0 - saturate(dot(N, V)), _RimPower);
+                half rim = smoothstep(0.45, 0.55, fres) * saturate(dot(N, mainLight.direction) * 0.5 + 0.6);
+                col += rim * _RimColor.rgb * _RimColor.a * mainLight.color;
+
+                // caustics (objects under water inside tanks)
+                if (_CausticStrength > 0.001 && i.positionWS.y < _WaterHeight)
+                {
+                    float c = TF_Caustic(i.positionWS.xz * 7.0 + i.positionWS.y * 2.0, _Time.y * 1.3);
+                    float c2 = TF_Caustic(i.positionWS.xz * 4.3 - i.positionWS.y, _Time.y * 0.9 + 3.0);
+                    half up = saturate(N.y * 0.6 + 0.5);
+                    col += (c * 0.7 + c2 * 0.5) * _CausticStrength * up * mainLight.color * 0.5;
+                }
+
+                // emission (material + vertex-alpha glow)
+                col += _EmissionColor.rgb;
+                col += albedo * (1.0 - i.color.a) * _GlowStrength;
+
+                // interact highlight
+                if (_Highlight > 0.001)
+                {
+                    half pulse = 0.55 + 0.45 * sin(_Time.y * 7.0);
+                    col += _Highlight * (0.12 + 0.12 * pulse) * half3(1.0, 0.85, 0.35);
+                    col += _Highlight * smoothstep(0.35, 0.6, fres) * half3(1.0, 0.8, 0.3) * 0.8;
+                }
+
+                col = MixFog(col, i.fogFactor);
+                return half4(col, 1);
+            }
+            ENDHLSL
+        }
+
+        Pass
+        {
+            Name "ShadowCaster"
+            Tags { "LightMode"="ShadowCaster" }
+            ZWrite On
+            ZTest LEqual
+            ColorMask 0
+            Cull [_Cull]
+
+            HLSLPROGRAM
+            #pragma target 3.5
+            #pragma vertex vertShadow
+            #pragma fragment fragShadow
+            #pragma multi_compile_vertex _ _CASTING_PUNCTUAL_LIGHT_SHADOW
+
+            #include "TF_ToonCommon.hlsl"
+            #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Lighting.hlsl"
+
+            float3 _LightDirection;
+            float3 _LightPosition;
+
+            struct A { float4 positionOS : POSITION; float3 normalOS : NORMAL; };
+            struct VOut { float4 positionCS : SV_POSITION; };
+
+            VOut vertShadow(A v)
+            {
+                VOut o;
+                float3 pos = TF_Deform(v.positionOS.xyz);
+                float3 positionWS = TransformObjectToWorld(pos);
+                float3 normalWS = TransformObjectToWorldNormal(v.normalOS);
+                #if _CASTING_PUNCTUAL_LIGHT_SHADOW
+                    float3 lightDirectionWS = normalize(_LightPosition - positionWS);
+                #else
+                    float3 lightDirectionWS = _LightDirection;
+                #endif
+                float4 positionCS = TransformWorldToHClip(ApplyShadowBias(positionWS, normalWS, lightDirectionWS));
+                #if UNITY_REVERSED_Z
+                    positionCS.z = min(positionCS.z, UNITY_NEAR_CLIP_VALUE);
+                #else
+                    positionCS.z = max(positionCS.z, UNITY_NEAR_CLIP_VALUE);
+                #endif
+                o.positionCS = positionCS;
+                return o;
+            }
+
+            half4 fragShadow(VOut i) : SV_Target { return 0; }
+            ENDHLSL
+        }
+
+        Pass
+        {
+            Name "DepthOnly"
+            Tags { "LightMode"="DepthOnly" }
+            ZWrite On
+            ColorMask R
+            Cull [_Cull]
+
+            HLSLPROGRAM
+            #pragma target 3.5
+            #pragma vertex vertDepth
+            #pragma fragment fragDepth
+            #include "TF_ToonCommon.hlsl"
+
+            struct A { float4 positionOS : POSITION; };
+            struct VOut { float4 positionCS : SV_POSITION; };
+
+            VOut vertDepth(A v)
+            {
+                VOut o;
+                float3 pos = TF_Deform(v.positionOS.xyz);
+                o.positionCS = TF_ViewModelClip(TransformObjectToHClip(pos));
+                return o;
+            }
+            half4 fragDepth(VOut i) : SV_Target { return i.positionCS.z; }
+            ENDHLSL
+        }
+
+        Pass
+        {
+            Name "DepthNormals"
+            Tags { "LightMode"="DepthNormals" }
+            ZWrite On
+            Cull [_Cull]
+
+            HLSLPROGRAM
+            #pragma target 3.5
+            #pragma vertex vertDN
+            #pragma fragment fragDN
+            #pragma multi_compile_fragment _ _GBUFFER_NORMALS_OCT
+            #include "TF_ToonCommon.hlsl"
+            #include "Packages/com.unity.render-pipelines.core/ShaderLibrary/Packing.hlsl"
+
+            struct A { float4 positionOS : POSITION; float3 normalOS : NORMAL; };
+            struct VOut { float4 positionCS : SV_POSITION; float3 normalWS : TEXCOORD0; };
+
+            VOut vertDN(A v)
+            {
+                VOut o;
+                float3 pos = TF_Deform(v.positionOS.xyz);
+                o.positionCS = TF_ViewModelClip(TransformObjectToHClip(pos));
+                o.normalWS = TransformObjectToWorldNormal(v.normalOS);
+                return o;
+            }
+
+            half4 fragDN(VOut i, bool isFront : SV_IsFrontFace) : SV_Target
+            {
+                float3 n = normalize(i.normalWS);
+                if (!isFront) n = -n;
+                #if defined(_GBUFFER_NORMALS_OCT)
+                    float2 oct = PackNormalOctQuadEncode(n);
+                    float2 rem = saturate(oct * 0.5 + 0.5);
+                    return half4(PackFloat2To888(rem), 0.0);
+                #else
+                    return half4(n, 0.0);
+                #endif
+            }
+            ENDHLSL
+        }
+    }
+    FallBack Off
+}

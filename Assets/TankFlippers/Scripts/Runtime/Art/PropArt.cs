@@ -1,0 +1,808 @@
+using System.Collections.Generic;
+using UnityEngine;
+
+namespace TF
+{
+    /// <summary>Procedural meshes for decor, plants, equipment and misc props. Origin = bottom centre, +Z = front.</summary>
+    public static class PropArt
+    {
+        static readonly Dictionary<PM, Mesh> cache = new Dictionary<PM, Mesh>();
+        static readonly Dictionary<PM, Mesh> brokenCache = new Dictionary<PM, Mesh>();
+
+        static Color32 C(string h) => Mats.C32(h);
+        static Color32 G(string h) => Mats.Glow(Mats.C32(h));
+
+        public static Mesh Get(PM m, bool broken = false)
+        {
+            var c = broken ? brokenCache : cache;
+            if (c.TryGetValue(m, out var mesh)) return mesh;
+            var mb = new MB();
+            Build(mb, m, broken);
+            mesh = mb.ToMesh(m.ToString() + (broken ? "_broken" : ""));
+            c[m] = mesh;
+            return mesh;
+        }
+
+        static void Build(MB mb, PM m, bool broken)
+        {
+            var rng = new System.Random((int)m * 977 + 3);
+            switch (m)
+            {
+                // ===================================================== equipment
+                case PM.FilterHOB:
+                    {
+                        Color32 body = broken ? C("5d6066") : C("2f3540"), acc = broken ? C("7a5a40") : C("3fc1ff");
+                        mb.RoundBox(new Vector3(0, 0.07f, 0), new Vector3(0.16f, 0.14f, 0.08f), 0.015f, body);
+                        mb.RoundBox(new Vector3(0, 0.145f, 0), new Vector3(0.17f, 0.02f, 0.09f), 0.008f, Mats.Shade(body, 1.3f));
+                        // spillway lip over the glass towards +Z (into the tank)
+                        mb.Box(new Vector3(0, 0.13f, 0.065f), new Vector3(0.12f, 0.012f, 0.06f), body);
+                        // intake tube going into the tank
+                        mb.Cylinder(new Vector3(0.05f, -0.16f, 0.09f), 0.3f, 0.012f, 0.012f, 10, C("bfe9ff"));
+                        mb.Box(new Vector3(0.05f, 0.14f, 0.075f), new Vector3(0.026f, 0.02f, 0.04f), C("bfe9ff"));
+                        mb.Box(new Vector3(0, 0.09f, -0.041f), new Vector3(0.1f, 0.02f, 0.004f), broken ? acc : G("3fc1ff"));
+                        if (broken) Cracks(mb, new Vector3(0, 0.07f, -0.041f), rng);
+                        break;
+                    }
+                case PM.FilterCanister:
+                    {
+                        Color32 body = broken ? C("4c4d52") : C("1f2a36");
+                        mb.Cylinder(Vector3.zero, 0.24f, 0.08f, 0.08f, 20, body);
+                        mb.Cylinder(new Vector3(0, 0.24f, 0), 0.04f, 0.085f, 0.07f, 20, broken ? C("6b5b4b") : C("4fd1c5"));
+                        mb.Torus(new Vector3(0, 0.12f, 0), 0.081f, 0.006f, 20, 4, C("8899aa"));
+                        var hose = new List<Vector3> { new Vector3(0.03f, 0.27f, 0), new Vector3(0.05f, 0.4f, 0.02f), new Vector3(0.05f, 0.52f, 0.12f) };
+                        mb.Tube(hose, new List<float> { 0.012f, 0.012f, 0.012f }, 8, C("9fd8c0"));
+                        var hose2 = new List<Vector3> { new Vector3(-0.03f, 0.27f, 0), new Vector3(-0.05f, 0.42f, 0.03f), new Vector3(-0.05f, 0.52f, 0.12f) };
+                        mb.Tube(hose2, new List<float> { 0.012f, 0.012f, 0.012f }, 8, C("9fd8c0"));
+                        mb.Box(new Vector3(0, 0.15f, 0.08f), new Vector3(0.06f, 0.03f, 0.004f), broken ? C("442222") : G("4fd1c5"));
+                        if (broken) Cracks(mb, new Vector3(0, 0.1f, 0.081f), rng);
+                        break;
+                    }
+                case PM.FilterTurbo:
+                    {
+                        Color32 body = broken ? C("5a4a3a") : C("ffb020");
+                        mb.RoundBox(new Vector3(0, 0.12f, 0), new Vector3(0.26f, 0.24f, 0.18f), 0.03f, body);
+                        mb.Cylinder(new Vector3(0, 0.24f, 0), 0.04f, 0.07f, 0.05f, 16, C("2a2a2a"));
+                        for (int i = 0; i < 5; i++) mb.Box(new Vector3(-0.08f + i * 0.04f, 0.12f, 0.091f), new Vector3(0.02f, 0.16f, 0.004f), C("2a2a2a"));
+                        mb.Box(new Vector3(0.09f, 0.21f, 0.091f), new Vector3(0.03f, 0.03f, 0.006f), broken ? C("550000") : G("ff3030"));
+                        mb.Cylinder(new Vector3(0.06f, 0.24f, 0.05f), 0.25f, 0.018f, 0.018f, 10, C("444444"));
+                        if (broken) Cracks(mb, new Vector3(0, 0.12f, 0.091f), rng);
+                        break;
+                    }
+                case PM.HeaterBasic:
+                case PM.HeaterSmart:
+                case PM.HeaterTitan:
+                    {
+                        Color32 glass = m == PM.HeaterTitan ? C("9aa3ad") : C("d8f0ff");
+                        float len = m == PM.HeaterTitan ? 0.28f : 0.24f;
+                        mb.Cylinder(Vector3.zero, len, 0.017f, 0.017f, 12, glass);
+                        mb.Sphere(Vector3.zero, 0.017f, glass, 6, 10);
+                        mb.Cylinder(new Vector3(0, len, 0), 0.05f, 0.02f, 0.02f, 12, m == PM.HeaterSmart ? C("ffffff") : C("222222"));
+                        if (!broken)
+                        {
+                            mb.Cylinder(new Vector3(0, 0.03f, 0), len * 0.7f, 0.01f, 0.01f, 8, m == PM.HeaterSmart ? G("40ff90") : G("ff6a30"));
+                            mb.Sphere(new Vector3(0, len + 0.05f, 0), 0.008f, G(m == PM.HeaterSmart ? "40a0ff" : "ff2020"), 4, 6);
+                        }
+                        else mb.Cylinder(new Vector3(0, 0.03f, 0), len * 0.7f, 0.01f, 0.01f, 8, C("333333"));
+                        // suction cups
+                        mb.Sphere(new Vector3(0, 0.05f, 0.022f), new Vector3(0.012f, 0.012f, 0.006f), 4, 8, C("e0f0ff"));
+                        mb.Sphere(new Vector3(0, len - 0.05f, 0.022f), new Vector3(0.012f, 0.012f, 0.006f), 4, 8, C("e0f0ff"));
+                        // cable
+                        var cable = new List<Vector3> { new Vector3(0, len + 0.05f, 0), new Vector3(0, len + 0.12f, -0.02f), new Vector3(0, len + 0.1f, -0.12f) };
+                        mb.Tube(cable, new List<float> { 0.005f, 0.005f, 0.005f }, 5, C("1a1a1a"));
+                        break;
+                    }
+                case PM.LightBar:
+                case PM.LightSpectrum:
+                case PM.LightReef:
+                    {
+                        // unit-length bar along X, scaled by tank width at runtime
+                        Color32 body = m == PM.LightReef ? C("1c1c22") : m == PM.LightSpectrum ? C("f2f2f2") : C("2c2c30");
+                        mb.RoundBox(new Vector3(0, 0.02f, 0), new Vector3(1f, 0.035f, 0.12f), 0.012f, body);
+                        Color32 led = broken ? C("333338") : (m == PM.LightReef ? G("6fb4ff") : m == PM.LightSpectrum ? G("fff2e0") : G("ffffff"));
+                        for (int i = 0; i < 14; i++)
+                        {
+                            float x = -0.45f + i * (0.9f / 13f);
+                            Color32 lc = led;
+                            if (!broken && m == PM.LightSpectrum && i % 3 == 1) lc = G("ff60a0");
+                            if (!broken && m == PM.LightReef && i % 2 == 1) lc = G("ffffff");
+                            if (broken && i % 4 == 0) lc = G("ffe0a0");
+                            mb.Box(new Vector3(x, 0.0f, 0), new Vector3(0.035f, 0.006f, 0.05f), lc);
+                        }
+                        // legs resting on the rim
+                        mb.Box(new Vector3(-0.47f, 0.0f, 0), new Vector3(0.03f, 0.02f, 0.16f), body);
+                        mb.Box(new Vector3(0.47f, 0.0f, 0), new Vector3(0.03f, 0.02f, 0.16f), body);
+                        break;
+                    }
+                case PM.AirPump:
+                case PM.AirPumpSilent:
+                    {
+                        Color32 body = broken ? C("666a70") : (m == PM.AirPump ? C("3a7bd5") : C("eeeeee"));
+                        mb.RoundBox(new Vector3(0, 0.03f, 0), new Vector3(0.12f, 0.06f, 0.08f), 0.02f, body);
+                        mb.Sphere(new Vector3(0, 0.06f, 0), new Vector3(0.04f, 0.012f, 0.03f), 4, 8, Mats.Shade(body, 0.8f));
+                        for (int i = 0; i < 4; i++) mb.Cylinder(new Vector3(-0.045f + i * 0.03f, 0, 0.03f), 0.006f, 0.008f, 0.008f, 6, C("222222"));
+                        var tube = new List<Vector3> { new Vector3(0.06f, 0.03f, 0), new Vector3(0.12f, 0.05f, 0.02f), new Vector3(0.16f, 0.25f, 0.06f) };
+                        mb.Tube(tube, new List<float> { 0.005f, 0.005f, 0.005f }, 5, C("c8f0d0"));
+                        if (broken) Cracks(mb, new Vector3(0, 0.03f, 0.041f), rng);
+                        break;
+                    }
+                case PM.Skimmer:
+                    {
+                        Color32 body = broken ? C("555555") : C("101418");
+                        mb.Cylinder(Vector3.zero, 0.32f, 0.055f, 0.055f, 16, C("cfe8ff"));
+                        mb.Cylinder(new Vector3(0, 0.22f, 0), 0.1f, 0.06f, 0.06f, 16, broken ? C("4a3a2a") : C("8a6a3a"));
+                        mb.Cylinder(new Vector3(0, 0.32f, 0), 0.03f, 0.065f, 0.065f, 16, body);
+                        mb.RoundBox(new Vector3(0, 0.03f, 0.06f), new Vector3(0.08f, 0.06f, 0.05f), 0.01f, body);
+                        break;
+                    }
+
+                // ===================================================== plants
+                case PM.JavaFern: Plant(mb, rng, 9, 0.16f, 0.025f, C("2f7d32"), C("7cc95a"), 0.55f, 1); break;
+                case PM.Anubias: Plant(mb, rng, 7, 0.1f, 0.045f, C("1f5c2a"), C("3f9a4a"), 0.85f, 2); break;
+                case PM.AmazonSword: Plant(mb, rng, 12, 0.24f, 0.04f, C("2e8a3a"), C("8fd65a"), 0.35f, 1); break;
+                case PM.Vallisneria: Plant(mb, rng, 14, 0.34f, 0.012f, C("3a8a2a"), C("9be060"), 0.15f, 0); break;
+                case PM.Kelp: Plant(mb, rng, 8, 0.42f, 0.03f, C("6a5a1a"), C("b8a040"), 0.12f, 3); break;
+                case PM.RedLudwigia:
+                    {
+                        for (int s = 0; s < 6; s++)
+                        {
+                            float a = s / 6f * Mathf.PI * 2, r = 0.02f + (float)rng.NextDouble() * 0.03f;
+                            Vector3 b = new Vector3(Mathf.Cos(a) * r, 0, Mathf.Sin(a) * r);
+                            float h = 0.18f + (float)rng.NextDouble() * 0.12f;
+                            mb.Cylinder(b, h, 0.004f, 0.003f, 5, C("7a2a2a"), false);
+                            for (int k = 2; k < 9; k++)
+                            {
+                                float y = h * k / 9f;
+                                for (int q = 0; q < 2; q++)
+                                {
+                                    float la = k * 1.3f + q * Mathf.PI;
+                                    Vector3 d = new Vector3(Mathf.Cos(la), 0.3f, Mathf.Sin(la));
+                                    Leaf(mb, b + Vector3.up * y, d, 0.035f, 0.012f, Color32.Lerp(C("a8323a"), C("ff7050"), k / 9f));
+                                }
+                            }
+                        }
+                        break;
+                    }
+                case PM.MossBall:
+                    Fuzzy(mb, new Vector3(0, 0.035f, 0), 0.038f, C("2f6b26"), C("5fae3a"), rng, 0.8f);
+                    break;
+                case PM.CarpetGrass:
+                    {
+                        mb.Box(new Vector3(0, 0.005f, 0), new Vector3(0.2f, 0.01f, 0.14f), C("3d6b2a"));
+                        for (int i = 0; i < 160; i++)
+                        {
+                            Vector3 b = new Vector3(((float)rng.NextDouble() - 0.5f) * 0.2f, 0.008f, ((float)rng.NextDouble() - 0.5f) * 0.14f);
+                            Vector3 d = new Vector3(((float)rng.NextDouble() - 0.5f) * 0.6f, 1, ((float)rng.NextDouble() - 0.5f) * 0.6f).normalized;
+                            Leaf(mb, b, d, 0.02f + (float)rng.NextDouble() * 0.015f, 0.004f, Color32.Lerp(C("4a9a32"), C("9ee070"), (float)rng.NextDouble()));
+                        }
+                        break;
+                    }
+                case PM.PlasticPlant:
+                    Plant(mb, rng, 8, 0.18f, 0.03f, C("10c040"), C("60ff60"), 0.4f, 1);
+                    mb.Cylinder(Vector3.zero, 0.02f, 0.035f, 0.03f, 10, C("ff40a0"));
+                    break;
+                case PM.CactusPlant:
+                    {
+                        Color32 g = C("3c9a46");
+                        mb.Capsule(new Vector3(0, 0.1f, 0), 0.2f, 0.035f, g, 12);
+                        mb.Push(new Vector3(0.05f, 0.1f, 0), Quaternion.Euler(0, 0, -50)); mb.Capsule(new Vector3(0, 0.03f, 0), 0.08f, 0.02f, g, 10); mb.Pop();
+                        mb.Push(new Vector3(-0.05f, 0.13f, 0), Quaternion.Euler(0, 0, 50)); mb.Capsule(new Vector3(0, 0.03f, 0), 0.07f, 0.018f, g, 10); mb.Pop();
+                        mb.Sphere(new Vector3(0, 0.205f, 0), 0.015f, C("ff5aa0"), 5, 8);
+                        mb.Cylinder(Vector3.zero, 0.04f, 0.05f, 0.06f, 14, C("c86a3a"));
+                        break;
+                    }
+                case PM.SeaFan:
+                    {
+                        Color32 a = C("7a2fb0"), b2 = C("d080ff");
+                        Branch(mb, Vector3.zero, Vector3.up, 0.12f, 0.008f, 4, rng, a, b2, true);
+                        break;
+                    }
+                case PM.Staghorn:
+                    Branch(mb, Vector3.zero, Vector3.up, 0.1f, 0.016f, 4, rng, C("e0608a"), C("ffb0c8"), false);
+                    break;
+                case PM.BrainCoral:
+                    {
+                        int start = mb.VertCount;
+                        mb.Sphere(new Vector3(0, 0.02f, 0), new Vector3(0.09f, 0.07f, 0.09f), 14, 20, C("b8a040"));
+                        for (int i = start; i < mb.V.Count; i++)
+                        {
+                            Vector3 p = mb.V[i];
+                            float w = Mathf.Sin(p.x * 160f + Mathf.Sin(p.z * 90f) * 2f);
+                            mb.V[i] = p + mb.N[i] * w * 0.004f;
+                            mb.C[i] = w > 0.3f ? C("d8c070") : C("8a7a30");
+                            if (mb.V[i].y < 0) mb.V[i] = new Vector3(mb.V[i].x, 0, mb.V[i].z);
+                        }
+                        break;
+                    }
+                case PM.Anemone:
+                    {
+                        mb.Cylinder(Vector3.zero, 0.03f, 0.05f, 0.045f, 14, C("b0405a"));
+                        for (int i = 0; i < 40; i++)
+                        {
+                            float a = (float)rng.NextDouble() * Mathf.PI * 2, r = (float)rng.NextDouble() * 0.04f;
+                            Vector3 b = new Vector3(Mathf.Cos(a) * r, 0.03f, Mathf.Sin(a) * r);
+                            Vector3 d = new Vector3(Mathf.Cos(a) * r * 8f, 1, Mathf.Sin(a) * r * 8f).normalized;
+                            var path = new List<Vector3>(); var rad = new List<float>();
+                            for (int k = 0; k <= 4; k++) { path.Add(b + d * k * 0.022f + new Vector3(Mathf.Sin(k + i) * 0.004f, 0, 0)); rad.Add(Mathf.Lerp(0.006f, 0.004f, k / 4f)); }
+                            var cols = new List<Color32>();
+                            for (int k = 0; k <= 4; k++) cols.Add(k == 4 ? G("ff9ad0") : C("e06aa0"));
+                            mb.Tube(path, rad, 5, C("e06aa0"), true, cols);
+                        }
+                        break;
+                    }
+                case PM.MushroomCoral:
+                    for (int i = 0; i < 5; i++)
+                    {
+                        float a = i * 1.3f; Vector3 b = new Vector3(Mathf.Cos(a) * 0.05f * (i > 0 ? 1 : 0), 0.008f * i, Mathf.Sin(a) * 0.05f * (i > 0 ? 1 : 0));
+                        mb.Cylinder(b, 0.012f, 0.035f, 0.04f, 16, i % 2 == 0 ? G("40e0c0") : G("ff7ae0"));
+                        mb.Sphere(b + new Vector3(0, 0.012f, 0), 0.008f, C("2a6a5a"), 4, 6);
+                    }
+                    break;
+
+                // ===================================================== rocks / wood
+                case PM.LavaRock: Rock(mb, Vector3.zero, new Vector3(0.12f, 0.08f, 0.1f), C("4a3a3a"), C("2a2020"), rng, 0.35f); break;
+                case PM.LiveRock: Rock(mb, Vector3.zero, new Vector3(0.14f, 0.09f, 0.12f), C("b07a6a"), C("6a4a5a"), rng, 0.3f);
+                    for (int i = 0; i < 6; i++) mb.Sphere(new Vector3(((float)rng.NextDouble() - 0.5f) * 0.12f, 0.07f, ((float)rng.NextDouble() - 0.5f) * 0.1f), 0.01f, G("ff60a0"), 4, 6);
+                    break;
+                case PM.RiverStone:
+                    for (int i = 0; i < 6; i++)
+                    {
+                        Vector3 p = new Vector3(((float)rng.NextDouble() - 0.5f) * 0.12f, 0, ((float)rng.NextDouble() - 0.5f) * 0.08f);
+                        float s = 0.025f + (float)rng.NextDouble() * 0.02f;
+                        mb.Sphere(p + Vector3.up * s * 0.4f, new Vector3(s * 1.3f, s * 0.6f, s), 6, 10, Color32.Lerp(C("8a8a80"), C("c8c0b0"), (float)rng.NextDouble()));
+                    }
+                    break;
+                case PM.SlateStack:
+                    {
+                        float y = 0;
+                        for (int i = 0; i < 5; i++)
+                        {
+                            float w = 0.16f - i * 0.02f;
+                            mb.Push(new Vector3(((float)rng.NextDouble() - 0.5f) * 0.02f, y, 0), Quaternion.Euler(0, (float)rng.NextDouble() * 40 - 20, 0));
+                            mb.RoundBox(new Vector3(0, 0.0125f, 0), new Vector3(w, 0.025f, w * 0.7f), 0.006f, Color32.Lerp(C("3a4048"), C("5a626a"), (float)rng.NextDouble()), 1);
+                            mb.Pop();
+                            y += 0.025f;
+                            if (i == 1) y += 0.03f; // cave gap
+                        }
+                        mb.Box(new Vector3(-0.06f, 0.04f, 0), new Vector3(0.02f, 0.03f, 0.06f), C("3a4048"));
+                        mb.Box(new Vector3(0.06f, 0.04f, 0), new Vector3(0.02f, 0.03f, 0.06f), C("3a4048"));
+                        break;
+                    }
+                case PM.ArchRock:
+                    {
+                        var path = new List<Vector3>(); var rad = new List<float>();
+                        for (int i = 0; i <= 12; i++)
+                        {
+                            float a = i / 12f * Mathf.PI;
+                            path.Add(new Vector3(Mathf.Cos(a) * 0.1f, Mathf.Sin(a) * 0.12f, 0));
+                            rad.Add(0.035f + 0.008f * Mathf.Sin(i * 1.7f));
+                        }
+                        int s0 = mb.VertCount;
+                        mb.Tube(path, rad, 10, C("8a7a68"));
+                        Roughen(mb, s0, 0.008f, rng, C("6a5a48"), C("a89a80"));
+                        break;
+                    }
+                case PM.Driftwood:
+                case PM.Spiderwood:
+                    {
+                        Color32 a = m == PM.Driftwood ? C("6a4a2a") : C("3a2a1e"), b2 = m == PM.Driftwood ? C("a07850") : C("6a5040");
+                        Branch(mb, new Vector3(0, 0.01f, 0), new Vector3(0.5f, 0.8f, 0.1f).normalized, m == PM.Driftwood ? 0.12f : 0.1f, m == PM.Driftwood ? 0.02f : 0.012f, m == PM.Driftwood ? 3 : 4, rng, a, b2, false);
+                        mb.Push(Vector3.zero, Quaternion.Euler(0, 0, 80));
+                        mb.Cylinder(new Vector3(0, -0.1f, 0), 0.2f, 0.022f, 0.016f, 8, a);
+                        mb.Pop();
+                        break;
+                    }
+
+                // ===================================================== ornaments
+                case PM.Castle:
+                    {
+                        Color32 s = C("d8c8a0"), d = C("b0a078"), roof = C("c04040");
+                        mb.Box(new Vector3(0, 0.05f, 0), new Vector3(0.16f, 0.1f, 0.1f), s);
+                        for (int i = -1; i <= 1; i += 2)
+                        {
+                            mb.Cylinder(new Vector3(i * 0.08f, 0, 0.05f), 0.16f, 0.03f, 0.03f, 12, s);
+                            mb.Cone(new Vector3(i * 0.08f, 0.16f, 0.05f), 0.07f, 0.036f, 12, roof);
+                            mb.Cylinder(new Vector3(i * 0.08f, 0, -0.05f), 0.13f, 0.026f, 0.026f, 12, s);
+                            mb.Cone(new Vector3(i * 0.08f, 0.13f, -0.05f), 0.06f, 0.032f, 12, roof);
+                        }
+                        mb.Cylinder(new Vector3(0, 0.1f, 0), 0.1f, 0.035f, 0.035f, 12, s);
+                        mb.Cone(new Vector3(0, 0.2f, 0), 0.09f, 0.042f, 12, roof);
+                        mb.Box(new Vector3(0.001f, 0.3f, 0), new Vector3(0.002f, 0.04f, 0.002f), C("444444"));
+                        mb.QuadFace(new Vector3(0, 0.32f, 0), new Vector3(0, 0.32f, 0.03f), new Vector3(0, 0.3f, 0.03f), new Vector3(0, 0.3f, 0), C("ffd040"), true);
+                        mb.Box(new Vector3(0, 0.03f, 0.051f), new Vector3(0.04f, 0.06f, 0.004f), C("3a2a1a"));
+                        for (int i = 0; i < 5; i++) mb.Box(new Vector3(-0.06f + i * 0.03f, 0.107f, 0.045f), new Vector3(0.015f, 0.015f, 0.012f), d);
+                        break;
+                    }
+                case PM.ShipWreck:
+                    {
+                        Color32 w = C("6a4428"), w2 = C("8a5a34");
+                        mb.Push(new Vector3(0, 0.0f, 0), Quaternion.Euler(0, 0, 18));
+                        var prof = new List<Vector2> { new Vector2(0.001f, 0), new Vector2(0.05f, 0.01f), new Vector2(0.07f, 0.05f), new Vector2(0.075f, 0.09f) };
+                        mb.Push(new Vector3(0, 0.01f, 0), Quaternion.identity, new Vector3(1f, 1f, 2.6f));
+                        mb.Lathe(prof, 16, w);
+                        mb.Pop();
+                        // deck
+                        mb.Box(new Vector3(0, 0.085f, 0), new Vector3(0.13f, 0.008f, 0.34f), w2);
+                        for (int i = -3; i <= 3; i++) mb.Box(new Vector3(0, 0.09f, i * 0.045f), new Vector3(0.13f, 0.002f, 0.004f), w);
+                        // broken mast
+                        mb.Push(new Vector3(0, 0.09f, 0.04f), Quaternion.Euler(-15, 0, 10));
+                        mb.Cylinder(Vector3.zero, 0.22f, 0.008f, 0.006f, 8, w);
+                        mb.Box(new Vector3(0, 0.16f, 0), new Vector3(0.12f, 0.006f, 0.006f), w);
+                        mb.QuadFace(new Vector3(-0.05f, 0.155f, 0.002f), new Vector3(0.05f, 0.155f, 0.002f), new Vector3(0.04f, 0.07f, 0.03f), new Vector3(-0.045f, 0.08f, 0.02f), C("d8ccb0"), true);
+                        mb.Pop();
+                        // hole
+                        mb.Sphere(new Vector3(0.068f, 0.05f, -0.05f), new Vector3(0.012f, 0.03f, 0.04f), 6, 8, C("1a1008"));
+                        mb.Pop();
+                        mb.Sphere(new Vector3(0.1f, 0.01f, 0.12f), 0.012f, C("2a2a2a"), 5, 8); // cannon ball
+                        break;
+                    }
+                case PM.TreasureChest:
+                    {
+                        Color32 w = C("7a4a24"), gold = C("ffc830");
+                        mb.Box(new Vector3(0, 0.035f, 0), new Vector3(0.12f, 0.07f, 0.08f), w);
+                        mb.Push(new Vector3(0, 0.07f, -0.04f), Quaternion.Euler(-35, 0, 0));
+                        mb.Push(new Vector3(0, 0, 0.04f), Quaternion.Euler(0, 0, 90), new Vector3(1, 1, 1));
+                        mb.Cylinder(new Vector3(0, -0.06f, 0), 0.12f, 0.04f, 0.04f, 12, w, true, true, 1);
+                        mb.Pop();
+                        mb.Pop();
+                        mb.Box(new Vector3(-0.045f, 0.035f, 0.041f), new Vector3(0.01f, 0.07f, 0.002f), gold);
+                        mb.Box(new Vector3(0.045f, 0.035f, 0.041f), new Vector3(0.01f, 0.07f, 0.002f), gold);
+                        mb.Box(new Vector3(0, 0.06f, 0.042f), new Vector3(0.016f, 0.02f, 0.004f), gold);
+                        for (int i = 0; i < 18; i++)
+                            mb.Cylinder(new Vector3(((float)rng.NextDouble() - 0.5f) * 0.1f, 0.068f + (float)rng.NextDouble() * 0.012f, ((float)rng.NextDouble() - 0.5f) * 0.06f), 0.003f, 0.009f, 0.009f, 8, G("ffd040"));
+                        mb.Sphere(new Vector3(0.02f, 0.08f, 0.0f), 0.012f, G("ff3060"), 5, 8);
+                        break;
+                    }
+                case PM.Diver:
+                    {
+                        Color32 suit = C("c89030"), brass = C("e0b040"), glass = C("203040");
+                        mb.Cylinder(new Vector3(-0.02f, 0, 0), 0.07f, 0.016f, 0.018f, 10, suit);
+                        mb.Cylinder(new Vector3(0.02f, 0, 0), 0.07f, 0.016f, 0.018f, 10, suit);
+                        mb.Box(new Vector3(-0.02f, 0.008f, 0.008f), new Vector3(0.024f, 0.016f, 0.04f), C("333333"));
+                        mb.Box(new Vector3(0.02f, 0.008f, 0.008f), new Vector3(0.024f, 0.016f, 0.04f), C("333333"));
+                        mb.RoundBox(new Vector3(0, 0.11f, 0), new Vector3(0.07f, 0.08f, 0.05f), 0.02f, suit);
+                        mb.Sphere(new Vector3(0, 0.18f, 0), 0.038f, brass, 10, 14);
+                        mb.Disc(new Vector3(0, 0.18f, 0.037f), 0.02f, 14, Vector3.forward, glass);
+                        mb.Torus(new Vector3(0, 0.18f, 0.036f), 0.021f, 0.004f, 14, 4, brass);
+                        mb.Push(new Vector3(0, 0.18f, 0.036f), Quaternion.Euler(90, 0, 0)); mb.Torus(Vector3.zero, 0.021f, 0.004f, 14, 4, brass); mb.Pop();
+                        mb.Cylinder(new Vector3(-0.05f, 0.08f, 0), 0.06f, 0.012f, 0.012f, 8, suit);
+                        mb.Cylinder(new Vector3(0.05f, 0.08f, 0), 0.06f, 0.012f, 0.012f, 8, suit);
+                        mb.Cylinder(new Vector3(0, 0.1f, -0.035f), 0.07f, 0.018f, 0.018f, 10, C("8a8a8a"));
+                        break;
+                    }
+                case PM.Skull:
+                    {
+                        Color32 b = C("ece4cc");
+                        mb.Sphere(new Vector3(0, 0.05f, 0), new Vector3(0.045f, 0.042f, 0.05f), 10, 14, b);
+                        mb.RoundBox(new Vector3(0, 0.018f, 0.025f), new Vector3(0.05f, 0.03f, 0.04f), 0.01f, b, 2);
+                        mb.Sphere(new Vector3(-0.017f, 0.052f, 0.04f), 0.013f, C("201810"), 6, 8);
+                        mb.Sphere(new Vector3(0.017f, 0.052f, 0.04f), 0.013f, C("201810"), 6, 8);
+                        mb.Sphere(new Vector3(0, 0.035f, 0.05f), new Vector3(0.006f, 0.008f, 0.004f), 4, 6, C("201810"));
+                        for (int i = 0; i < 6; i++) mb.Box(new Vector3(-0.014f + i * 0.0056f, 0.015f, 0.046f), new Vector3(0.0045f, 0.008f, 0.003f), C("fff8e0"));
+                        break;
+                    }
+                case PM.RubberDuck:
+                    {
+                        Color32 y = C("ffd21a");
+                        mb.Sphere(new Vector3(0, 0.03f, 0), new Vector3(0.045f, 0.03f, 0.055f), 10, 14, y);
+                        mb.Sphere(new Vector3(0, 0.07f, 0.025f), 0.027f, y, 10, 14);
+                        mb.Sphere(new Vector3(0, 0.065f, 0.052f), new Vector3(0.016f, 0.006f, 0.014f), 5, 8, C("ff7a10"));
+                        mb.Sphere(new Vector3(-0.014f, 0.078f, 0.045f), 0.005f, C("111111"), 4, 6);
+                        mb.Sphere(new Vector3(0.014f, 0.078f, 0.045f), 0.005f, C("111111"), 4, 6);
+                        mb.Cone(new Vector3(0, 0.03f, -0.05f), 0.03f, 0.015f, 6, y);
+                        break;
+                    }
+                case PM.Toilet:
+                    {
+                        Color32 w = C("f4f4f0");
+                        mb.Cylinder(Vector3.zero, 0.05f, 0.025f, 0.035f, 14, w);
+                        mb.Push(new Vector3(0, 0.05f, 0.01f), Quaternion.identity, new Vector3(1f, 1f, 1.3f));
+                        mb.Torus(Vector3.zero, 0.035f, 0.01f, 18, 6, w);
+                        mb.Disc(new Vector3(0, -0.005f, 0), 0.03f, 16, Vector3.up, C("6ab0d0"));
+                        mb.Pop();
+                        mb.RoundBox(new Vector3(0, 0.09f, -0.045f), new Vector3(0.08f, 0.08f, 0.03f), 0.008f, w, 2);
+                        mb.Box(new Vector3(0.03f, 0.12f, -0.028f), new Vector3(0.012f, 0.004f, 0.004f), C("c0c0c8"));
+                        mb.Push(new Vector3(0, 0.06f, -0.04f), Quaternion.Euler(-80, 0, 0), new Vector3(1, 1, 1.3f));
+                        mb.Cylinder(Vector3.zero, 0.006f, 0.045f, 0.045f, 16, C("e0e0e0"));
+                        mb.Pop();
+                        break;
+                    }
+                case PM.PineappleHouse:
+                    {
+                        int s0 = mb.VertCount;
+                        mb.Sphere(new Vector3(0, 0.09f, 0), new Vector3(0.07f, 0.09f, 0.07f), 14, 18, C("f0a020"));
+                        for (int i = s0; i < mb.V.Count; i++)
+                        {
+                            Vector3 p = mb.V[i];
+                            float a = Mathf.Atan2(p.z, p.x);
+                            float d = Mathf.Sin(a * 9f + p.y * 90f) * Mathf.Sin(a * 9f - p.y * 90f);
+                            mb.C[i] = d > 0.2f ? C("c07010") : C("f8b030");
+                        }
+                        for (int i = 0; i < 9; i++)
+                        {
+                            float a = i / 9f * Mathf.PI * 2;
+                            Leaf(mb, new Vector3(0, 0.17f, 0), new Vector3(Mathf.Cos(a) * 0.5f, 1, Mathf.Sin(a) * 0.5f).normalized, 0.09f + (i % 3) * 0.02f, 0.016f, C("3aa040"));
+                        }
+                        mb.Box(new Vector3(0, 0.04f, 0.066f), new Vector3(0.035f, 0.06f, 0.01f), C("4a90c0"));
+                        mb.Disc(new Vector3(0.035f, 0.11f, 0.06f), 0.014f, 12, new Vector3(0.4f, 0, 1).normalized, C("80d0ff"));
+                        mb.Torus(new Vector3(-0.04f, 0.1f, 0.058f), 0.014f, 0.003f, 12, 4, C("808890"));
+                        break;
+                    }
+                case PM.Moai:
+                    {
+                        Color32 s = C("7a7a72");
+                        mb.RoundBox(new Vector3(0, 0.1f, 0), new Vector3(0.08f, 0.2f, 0.07f), 0.015f, s, 2);
+                        mb.RoundBox(new Vector3(0, 0.13f, 0.04f), new Vector3(0.025f, 0.06f, 0.025f), 0.008f, s, 1);
+                        mb.Box(new Vector3(0, 0.165f, 0.033f), new Vector3(0.07f, 0.015f, 0.012f), Mats.Shade(s, 0.8f));
+                        mb.Box(new Vector3(0, 0.07f, 0.036f), new Vector3(0.04f, 0.008f, 0.006f), Mats.Shade(s, 0.6f));
+                        mb.Box(new Vector3(0, 0.2f, 0), new Vector3(0.082f, 0.02f, 0.072f), C("a04a3a"));
+                        break;
+                    }
+                case PM.Gnome:
+                    {
+                        mb.Cylinder(Vector3.zero, 0.06f, 0.03f, 0.022f, 12, C("3060c0"));
+                        mb.Sphere(new Vector3(0, 0.075f, 0), 0.022f, C("f0c0a0"), 8, 10);
+                        mb.Sphere(new Vector3(0, 0.072f, 0.02f), 0.008f, C("f09080"), 5, 6);
+                        mb.Cone(new Vector3(0, 0.05f, 0.012f), 0.035f, 0.02f, 10, C("f4f4f4"));
+                        mb.Push(new Vector3(0, 0.085f, 0), Quaternion.Euler(-10, 0, 0)); mb.Cone(Vector3.zero, 0.07f, 0.024f, 12, C("d02a2a")); mb.Pop();
+                        break;
+                    }
+                case PM.Columns:
+                    {
+                        Color32 m2 = C("e8e2d4");
+                        mb.Box(new Vector3(0, 0.01f, 0), new Vector3(0.2f, 0.02f, 0.06f), m2);
+                        mb.Cylinder(new Vector3(-0.07f, 0.02f, 0), 0.16f, 0.018f, 0.016f, 12, m2);
+                        mb.Cylinder(new Vector3(0.07f, 0.02f, 0), 0.1f, 0.018f, 0.016f, 12, m2);
+                        mb.Box(new Vector3(-0.07f, 0.185f, 0), new Vector3(0.05f, 0.012f, 0.05f), m2);
+                        mb.Push(new Vector3(0.03f, 0.02f, 0.05f), Quaternion.Euler(0, 30, 90)); mb.Cylinder(Vector3.zero, 0.08f, 0.017f, 0.017f, 12, m2); mb.Pop();
+                        break;
+                    }
+                case PM.Lighthouse:
+                    {
+                        for (int i = 0; i < 5; i++)
+                            mb.Cylinder(new Vector3(0, i * 0.04f, 0), 0.04f, 0.045f - i * 0.004f, 0.041f - i * 0.004f, 14, i % 2 == 0 ? C("f0f0f0") : C("d02a2a"));
+                        mb.Cylinder(new Vector3(0, 0.2f, 0), 0.035f, 0.027f, 0.027f, 12, G("fff0a0"));
+                        mb.Cone(new Vector3(0, 0.235f, 0), 0.04f, 0.035f, 12, C("303030"));
+                        mb.Torus(new Vector3(0, 0.2f, 0), 0.032f, 0.003f, 14, 4, C("303030"));
+                        break;
+                    }
+                case PM.Volcano:
+                    {
+                        var prof = new List<Vector2> { new Vector2(0.12f, 0), new Vector2(0.09f, 0.05f), new Vector2(0.05f, 0.12f), new Vector2(0.03f, 0.15f), new Vector2(0.02f, 0.14f) };
+                        int s0 = mb.VertCount;
+                        mb.Lathe(prof, 18, C("4a3030"));
+                        Roughen(mb, s0, 0.006f, rng, C("3a2424"), C("5a3a34"));
+                        for (int i = s0; i < mb.V.Count; i++) if (mb.V[i].y > 0.1f) mb.C[i] = Color32.Lerp(mb.C[i], G("ff6020"), (mb.V[i].y - 0.1f) / 0.05f);
+                        mb.Disc(new Vector3(0, 0.14f, 0), 0.022f, 12, Vector3.up, G("ffa020"));
+                        break;
+                    }
+                case PM.TinySofa:
+                    {
+                        Color32 f = C("c04a6a");
+                        mb.RoundBox(new Vector3(0, 0.025f, 0), new Vector3(0.16f, 0.03f, 0.07f), 0.01f, f, 2);
+                        mb.RoundBox(new Vector3(0, 0.06f, -0.028f), new Vector3(0.16f, 0.06f, 0.018f), 0.008f, f, 2);
+                        mb.RoundBox(new Vector3(-0.075f, 0.045f, 0), new Vector3(0.018f, 0.05f, 0.07f), 0.008f, f, 2);
+                        mb.RoundBox(new Vector3(0.075f, 0.045f, 0), new Vector3(0.018f, 0.05f, 0.07f), 0.008f, f, 2);
+                        mb.RoundBox(new Vector3(-0.035f, 0.045f, 0.005f), new Vector3(0.065f, 0.015f, 0.055f), 0.006f, Mats.Shade(f, 1.15f), 2);
+                        mb.RoundBox(new Vector3(0.035f, 0.045f, 0.005f), new Vector3(0.065f, 0.015f, 0.055f), 0.006f, Mats.Shade(f, 1.15f), 2);
+                        for (int i = 0; i < 4; i++) mb.Cylinder(new Vector3((i % 2 == 0 ? -1 : 1) * 0.07f, 0, (i < 2 ? -1 : 1) * 0.025f), 0.012f, 0.005f, 0.004f, 6, C("4a3020"));
+                        break;
+                    }
+                case PM.DoNotTapSign:
+                    {
+                        mb.Cylinder(Vector3.zero, 0.12f, 0.005f, 0.005f, 6, C("8a6a4a"));
+                        mb.Box(new Vector3(0, 0.12f, 0.006f), new Vector3(0.12f, 0.06f, 0.008f), C("fff4d0"));
+                        mb.Box(new Vector3(0, 0.12f, 0.0105f), new Vector3(0.1f, 0.012f, 0.001f), C("d02020"));
+                        mb.Box(new Vector3(0, 0.1f, 0.0105f), new Vector3(0.07f, 0.006f, 0.001f), C("202020"));
+                        mb.Box(new Vector3(0, 0.14f, 0.0105f), new Vector3(0.06f, 0.006f, 0.001f), C("202020"));
+                        break;
+                    }
+                case PM.GoldStatue:
+                    {
+                        Color32 g = C("ffc830");
+                        mb.Cylinder(Vector3.zero, 0.04f, 0.05f, 0.045f, 16, C("2a2a2a"));
+                        mb.Push(new Vector3(0, 0.12f, 0), Quaternion.Euler(-60, 0, 0), Vector3.one * 0.18f);
+                        var fs = FishDB.ByName("Goldfish") ?? FishDB.Get(0);
+                        var fishMesh = FishArt.Get(fs).mesh;
+                        mb.Pop();
+                        mb.Append(fishMesh, Matrix4x4.TRS(new Vector3(0, 0.12f, 0), Quaternion.Euler(-60, 0, 0), Vector3.one * 0.18f), g, 0);
+                        mb.Cylinder(new Vector3(0, 0.04f, 0), 0.03f, 0.012f, 0.012f, 8, g);
+                        break;
+                    }
+                case PM.UFO:
+                    {
+                        mb.Push(new Vector3(0, 0.03f, 0), Quaternion.Euler(20, 0, 8));
+                        mb.Sphere(Vector3.zero, new Vector3(0.12f, 0.025f, 0.12f), 10, 20, C("b0b8c8"));
+                        mb.Sphere(new Vector3(0, 0.025f, 0), new Vector3(0.05f, 0.04f, 0.05f), 8, 14, C("80f0c0"));
+                        for (int i = 0; i < 10; i++) { float a = i / 10f * Mathf.PI * 2; mb.Sphere(new Vector3(Mathf.Cos(a) * 0.1f, -0.004f, Mathf.Sin(a) * 0.1f), 0.008f, i % 2 == 0 ? G("ff40c0") : G("40ffd0"), 4, 6); }
+                        mb.Pop();
+                        break;
+                    }
+                case PM.SunkenCar:
+                    {
+                        Color32 p = C("3aa0c8"), dark = C("202428");
+                        mb.Push(Vector3.zero, Quaternion.Euler(0, 0, 8));
+                        mb.RoundBox(new Vector3(0, 0.05f, 0), new Vector3(0.3f, 0.07f, 0.14f), 0.025f, p, 2);
+                        mb.RoundBox(new Vector3(-0.02f, 0.1f, 0), new Vector3(0.16f, 0.06f, 0.12f), 0.02f, p, 2);
+                        mb.Box(new Vector3(-0.02f, 0.1f, 0.061f), new Vector3(0.13f, 0.04f, 0.002f), C("204050"));
+                        mb.Box(new Vector3(-0.02f, 0.1f, -0.061f), new Vector3(0.13f, 0.04f, 0.002f), C("204050"));
+                        for (int i = 0; i < 4; i++)
+                        {
+                            mb.Push(new Vector3((i % 2 == 0 ? -1 : 1) * 0.09f, 0.025f, (i < 2 ? -1 : 1) * 0.07f), Quaternion.Euler(90, 0, 0));
+                            mb.Cylinder(new Vector3(0, -0.012f, 0), 0.024f, 0.028f, 0.028f, 12, dark);
+                            mb.Pop();
+                        }
+                        mb.Box(new Vector3(0.151f, 0.05f, 0.04f), new Vector3(0.004f, 0.015f, 0.025f), C("fff0c0"));
+                        mb.Box(new Vector3(0.151f, 0.05f, -0.04f), new Vector3(0.004f, 0.015f, 0.025f), C("fff0c0"));
+                        mb.Pop();
+                        break;
+                    }
+                case PM.Bathtub:
+                    {
+                        Color32 w = C("f4f0ea");
+                        var prof = new List<Vector2> { new Vector2(0.001f, 0.02f), new Vector2(0.05f, 0.022f), new Vector2(0.065f, 0.06f), new Vector2(0.068f, 0.08f), new Vector2(0.06f, 0.082f), new Vector2(0.055f, 0.04f), new Vector2(0.001f, 0.035f) };
+                        mb.Push(Vector3.zero, Quaternion.identity, new Vector3(1.9f, 1f, 1f));
+                        mb.Lathe(prof, 20, w);
+                        mb.Pop();
+                        for (int i = 0; i < 4; i++) mb.Sphere(new Vector3((i % 2 == 0 ? -1 : 1) * 0.09f, 0.01f, (i < 2 ? -1 : 1) * 0.035f), 0.012f, C("d0a030"), 5, 6);
+                        mb.Cylinder(new Vector3(0.12f, 0.08f, 0), 0.04f, 0.004f, 0.004f, 6, C("c0c0c8"));
+                        break;
+                    }
+                case PM.GameConsole:
+                    {
+                        mb.RoundBox(new Vector3(0, 0.02f, 0), new Vector3(0.16f, 0.04f, 0.1f), 0.01f, C("2a2a34"), 2);
+                        mb.Box(new Vector3(-0.04f, 0.041f, 0.01f), new Vector3(0.05f, 0.002f, 0.04f), C("4a4a5a"));
+                        mb.Sphere(new Vector3(0.04f, 0.042f, 0.02f), 0.007f, G("ff3050"), 4, 6);
+                        mb.Sphere(new Vector3(0.055f, 0.042f, 0.005f), 0.007f, G("30a0ff"), 4, 6);
+                        mb.Box(new Vector3(0, 0.02f, 0.051f), new Vector3(0.02f, 0.004f, 0.002f), G("40ff60"));
+                        var cable = new List<Vector3> { new Vector3(0.06f, 0.02f, -0.05f), new Vector3(0.1f, 0.005f, -0.08f), new Vector3(0.14f, 0.005f, -0.02f) };
+                        mb.Tube(cable, new List<float> { 0.004f, 0.004f, 0.004f }, 4, C("111111"));
+                        mb.RoundBox(new Vector3(0.15f, 0.008f, 0.0f), new Vector3(0.06f, 0.016f, 0.035f), 0.008f, C("2a2a34"), 2);
+                        break;
+                    }
+                case PM.Tombstone:
+                    {
+                        Color32 s = C("8a8f96");
+                        mb.RoundBox(new Vector3(0, 0.07f, 0), new Vector3(0.09f, 0.14f, 0.025f), 0.02f, s, 2);
+                        mb.Box(new Vector3(0, 0.1f, 0.013f), new Vector3(0.05f, 0.008f, 0.002f), C("4a4f56"));
+                        mb.Box(new Vector3(0, 0.11f, 0.013f), new Vector3(0.008f, 0.04f, 0.002f), C("4a4f56"));
+                        mb.Box(new Vector3(0, 0.005f, 0.03f), new Vector3(0.1f, 0.01f, 0.06f), C("5a4a3a"));
+                        break;
+                    }
+                case PM.CreepyDoll:
+                    {
+                        mb.RoundBox(new Vector3(0, 0.04f, 0), new Vector3(0.05f, 0.06f, 0.03f), 0.012f, C("a05a7a"), 2);
+                        mb.Sphere(new Vector3(0, 0.095f, 0), 0.032f, C("f0e0d8"), 10, 12);
+                        mb.Sphere(new Vector3(-0.012f, 0.1f, 0.026f), 0.009f, C("101010"), 5, 6);
+                        mb.Sphere(new Vector3(0.012f, 0.1f, 0.026f), 0.009f, C("101010"), 5, 6);
+                        mb.Sphere(new Vector3(-0.012f, 0.1f, 0.033f), 0.0025f, G("ff2020"), 3, 4);
+                        mb.Sphere(new Vector3(0.012f, 0.1f, 0.033f), 0.0025f, G("ff2020"), 3, 4);
+                        mb.Box(new Vector3(0, 0.082f, 0.03f), new Vector3(0.02f, 0.002f, 0.002f), C("701010"));
+                        for (int i = 0; i < 10; i++) { float a = i / 10f * Mathf.PI; mb.Cylinder(new Vector3(Mathf.Cos(a) * 0.03f, 0.06f, -0.01f + Mathf.Sin(a) * 0.01f), 0.06f, 0.006f, 0.004f, 4, C("3a2010"), false); }
+                        mb.Cylinder(new Vector3(-0.015f, 0, 0), 0.015f, 0.008f, 0.008f, 6, C("f0e0d8"));
+                        mb.Cylinder(new Vector3(0.015f, 0, 0), 0.015f, 0.008f, 0.008f, 6, C("f0e0d8"));
+                        break;
+                    }
+
+                // ===================================================== misc
+                case PM.Boot:
+                    {
+                        Color32 lea = C("5a3a22"), sole = C("2a2018");
+                        mb.RoundBox(new Vector3(0, 0.03f, 0.04f), new Vector3(0.1f, 0.06f, 0.24f), 0.025f, lea);
+                        mb.RoundBox(new Vector3(0, 0.12f, -0.04f), new Vector3(0.1f, 0.2f, 0.1f), 0.03f, lea);
+                        mb.Box(new Vector3(0, 0.005f, 0.03f), new Vector3(0.11f, 0.012f, 0.27f), sole);
+                        mb.Torus(new Vector3(0, 0.22f, -0.04f), 0.045f, 0.008f, 10, 5, sole);
+                        mb.Box(new Vector3(0, 0.08f, 0.11f), new Vector3(0.06f, 0.004f, 0.02f), C("d8d0b0"));
+                        break;
+                    }
+                case PM.SodaCan:
+                    {
+                        mb.Cylinder(new Vector3(0, 0, 0), 0.12f, 0.033f, 0.033f, 12, C("e0302a"));
+                        mb.Cylinder(new Vector3(0, 0.04f, 0), 0.035f, 0.0335f, 0.0335f, 12, C("f4f4f4"), false);
+                        mb.Disc(new Vector3(0, 0.1201f, 0), 0.028f, 12, Vector3.up, C("c0c0c8"));
+                        break;
+                    }
+                case PM.Sock:
+                    {
+                        var path = new List<Vector3> { new Vector3(0, 0.02f, -0.1f), new Vector3(0, 0.025f, 0), new Vector3(0.02f, 0.03f, 0.08f), new Vector3(0.06f, 0.03f, 0.12f) };
+                        mb.Tube(path, new List<float> { 0.03f, 0.03f, 0.03f, 0.028f }, 8, C("f0f0f0"), true, new List<Color32> { C("e04060"), C("f0f0f0"), C("f0f0f0"), C("e04060") });
+                        break;
+                    }
+                case PM.TankBox:
+                    {
+                        mb.Box(new Vector3(0, 0.3f, 0), new Vector3(0.9f, 0.6f, 0.45f), C("b08850"));
+                        mb.Box(new Vector3(0, 0.3f, 0.226f), new Vector3(0.5f, 0.3f, 0.002f), C("f4f4f4"));
+                        mb.Box(new Vector3(0, 0.33f, 0.228f), new Vector3(0.32f, 0.14f, 0.002f), C("40a8e0"));
+                        mb.Box(new Vector3(0, 0.601f, 0), new Vector3(0.9f, 0.002f, 0.08f), C("d8c070"));
+                        break;
+                    }
+                case PM.Package:
+                    {
+                        Color32 card = C("c89a5a");
+                        mb.Box(new Vector3(0, 0.15f, 0), new Vector3(0.4f, 0.3f, 0.3f), card);
+                        mb.Box(new Vector3(0, 0.301f, 0), new Vector3(0.4f, 0.002f, 0.06f), C("d8c070"));
+                        mb.Box(new Vector3(0, 0.15f, 0.151f), new Vector3(0.18f, 0.1f, 0.002f), C("f4f4f4"));
+                        mb.Box(new Vector3(-0.03f, 0.17f, 0.1525f), new Vector3(0.1f, 0.01f, 0.001f), C("2080d0"));
+                        mb.Box(new Vector3(-0.02f, 0.14f, 0.1525f), new Vector3(0.12f, 0.006f, 0.001f), C("333333"));
+                        mb.Box(new Vector3(0.05f, 0.12f, 0.1525f), new Vector3(0.04f, 0.006f, 0.001f), C("333333"));
+                        break;
+                    }
+                case PM.Bucket:
+                    {
+                        Color32 b = C("ff7a20");
+                        var prof = new List<Vector2> { new Vector2(0.001f, 0), new Vector2(0.13f, 0), new Vector2(0.16f, 0.3f), new Vector2(0.17f, 0.31f), new Vector2(0.155f, 0.305f), new Vector2(0.125f, 0.02f), new Vector2(0.001f, 0.02f) };
+                        mb.Lathe(prof, 24, b);
+                        mb.Push(new Vector3(0, 0.3f, 0), Quaternion.Euler(0, 0, 90));
+                        mb.Torus(Vector3.zero, 0.165f, 0.006f, 20, 4, C("c0c0c8"), 0.5f);
+                        mb.Pop();
+                        mb.Box(new Vector3(0, 0.15f, 0.145f), new Vector3(0.12f, 0.05f, 0.01f), C("f4f4f4"));
+                        break;
+                    }
+                case PM.SaltBag:
+                    {
+                        mb.RoundBox(new Vector3(0, 0.12f, 0), new Vector3(0.22f, 0.24f, 0.09f), 0.04f, C("f4f8ff"), 2);
+                        mb.Box(new Vector3(0, 0.15f, 0.046f), new Vector3(0.16f, 0.06f, 0.002f), C("2a80d0"));
+                        mb.Box(new Vector3(0, 0.07f, 0.046f), new Vector3(0.1f, 0.03f, 0.002f), C("ffd030"));
+                        break;
+                    }
+                case PM.NewPart:
+                    {
+                        mb.RoundBox(new Vector3(0, 0.04f, 0), new Vector3(0.16f, 0.08f, 0.12f), 0.01f, C("d03030"), 1);
+                        mb.Torus(new Vector3(0, 0.09f, 0), 0.03f, 0.008f, 12, 6, C("c0c0c8"));
+                        break;
+                    }
+                case PM.BrokenPart:
+                    {
+                        mb.RoundBox(new Vector3(0, 0.04f, 0), new Vector3(0.12f, 0.08f, 0.1f), 0.01f, C("5a5a5a"), 1);
+                        Cracks(mb, new Vector3(0, 0.04f, 0.051f), rng);
+                        break;
+                    }
+                case PM.FishBag:
+                    {
+                        mb.Sphere(new Vector3(0, 0.08f, 0), new Vector3(0.08f, 0.09f, 0.08f), 8, 12, C("d0f0ff"));
+                        mb.Cone(new Vector3(0, 0.15f, 0), 0.06f, 0.03f, 8, C("d0f0ff"));
+                        mb.Torus(new Vector3(0, 0.17f, 0), 0.012f, 0.004f, 8, 4, C("ffd020"));
+                        break;
+                    }
+                default:
+                    mb.RoundBox(new Vector3(0, 0.05f, 0), new Vector3(0.1f, 0.1f, 0.1f), 0.02f, C("ff00ff"), 1);
+                    break;
+            }
+        }
+
+        // ------------------------------------------------------------------ helpers
+        public static void Leaf(MB mb, Vector3 b, Vector3 dir, float len, float wid, Color32 c)
+        {
+            Vector3 side = Vector3.Cross(dir, Vector3.up);
+            if (side.sqrMagnitude < 0.01f) side = Vector3.right;
+            side.Normalize();
+            var outl = new List<Vector3>();
+            int n = 10;
+            for (int i = 0; i <= n; i++)
+            {
+                float a = (float)i / n * Mathf.PI * 2;
+                float along = (1 - Mathf.Cos(a)) * 0.5f;
+                float w = Mathf.Sin(a) * wid * Mathf.Sin(Mathf.Clamp01(along) * Mathf.PI) * 1.2f;
+                // droop
+                Vector3 p = b + dir * along * len + side * w + Vector3.down * along * along * len * 0.25f;
+                outl.Add(p);
+            }
+            mb.FlatFan(outl, b + dir * len * 0.45f + Vector3.down * len * 0.05f, Mats.Shade(c, 0.8f), c, Vector3.Cross(dir, side));
+        }
+
+        static void Plant(MB mb, System.Random rng, int leaves, float len, float wid, Color32 dark, Color32 light, float spread, int style)
+        {
+            // little root clump
+            mb.Sphere(new Vector3(0, 0.005f, 0), new Vector3(0.03f, 0.012f, 0.03f), 5, 8, Mats.Shade(dark, 0.7f));
+            for (int i = 0; i < leaves; i++)
+            {
+                float a = (float)i / leaves * Mathf.PI * 2f + (float)rng.NextDouble() * 0.5f;
+                float l = len * (0.6f + (float)rng.NextDouble() * 0.5f);
+                Vector3 dir = new Vector3(Mathf.Cos(a) * spread, 1f, Mathf.Sin(a) * spread).normalized;
+                Color32 c = Color32.Lerp(dark, light, (float)rng.NextDouble());
+                if (style == 0 || style == 3)
+                {
+                    // ribbon blade
+                    var a1 = new List<Vector3>(); var b1 = new List<Vector3>(); var ca = new List<Color32>(); var cb = new List<Color32>();
+                    Vector3 side = Vector3.Cross(dir, Vector3.up); if (side.sqrMagnitude < 0.01f) side = Vector3.right; side.Normalize();
+                    float bend = ((float)rng.NextDouble() - 0.5f) * 0.6f;
+                    for (int k = 0; k <= 8; k++)
+                    {
+                        float t = k / 8f;
+                        Vector3 p = new Vector3(Mathf.Cos(a) * 0.01f, 0, Mathf.Sin(a) * 0.01f) + dir * t * l + side * Mathf.Sin(t * 3f) * bend * l * 0.2f + new Vector3(Mathf.Cos(a), 0, Mathf.Sin(a)) * t * t * l * 0.25f;
+                        float w = wid * (style == 3 ? (0.8f + 0.4f * Mathf.Sin(t * 9f)) : (1 - t * 0.7f));
+                        a1.Add(p - side * w * 0.5f); b1.Add(p + side * w * 0.5f);
+                        ca.Add(Color32.Lerp(dark, c, t)); cb.Add(Color32.Lerp(dark, c, t));
+                    }
+                    mb.Strip(a1, b1, ca, cb);
+                }
+                else
+                {
+                    // stem + leaf
+                    Vector3 tip = dir * l * 0.45f;
+                    mb.Tube(new List<Vector3> { Vector3.zero, tip * 0.5f + Vector3.up * 0.01f, tip }, new List<float> { 0.003f, 0.0025f, 0.002f }, 4, dark, false);
+                    Leaf(mb, tip, (dir + new Vector3(Mathf.Cos(a), 0, Mathf.Sin(a)) * 0.6f).normalized, l * 0.6f, wid, c);
+                }
+            }
+        }
+
+        static void Branch(MB mb, Vector3 b, Vector3 dir, float len, float r, int depth, System.Random rng, Color32 c0, Color32 c1, bool flat)
+        {
+            if (depth <= 0 || len < 0.01f) return;
+            Vector3 e = b + dir * len;
+            mb.Tube(new List<Vector3> { b, Vector3.Lerp(b, e, 0.5f) + Random3(rng) * len * 0.1f, e }, new List<float> { r, r * 0.85f, r * 0.7f }, 6, Color32.Lerp(c0, c1, 1f - depth / 4f), depth > 1);
+            if (depth == 1) mb.Sphere(e, r * 0.9f, c1, 4, 6);
+            int kids = 2;
+            for (int i = 0; i < kids; i++)
+            {
+                Vector3 nd = dir + Random3(rng) * 0.9f;
+                if (flat) nd.z *= 0.1f;
+                nd.y = Mathf.Abs(nd.y) + 0.3f;
+                Branch(mb, e, nd.normalized, len * 0.78f, r * 0.72f, depth - 1, rng, c0, c1, flat);
+            }
+        }
+
+        static Vector3 Random3(System.Random rng) => new Vector3((float)rng.NextDouble() * 2 - 1, (float)rng.NextDouble() * 2 - 1, (float)rng.NextDouble() * 2 - 1);
+
+        public static void Rock(MB mb, Vector3 c, Vector3 size, Color32 a, Color32 b, System.Random rng, float rough)
+        {
+            int s0 = mb.VertCount;
+            mb.Sphere(c + Vector3.up * size.y * 0.5f, size * 0.5f, 8, 12, a);
+            int seed = rng.Next(1000);
+            for (int i = s0; i < mb.V.Count; i++)
+            {
+                Vector3 p = mb.V[i];
+                Vector3 d = (p - c - Vector3.up * size.y * 0.5f);
+                float n = Tex.ValueNoise(d.x * 30f + d.z * 13f, d.y * 30f, seed) - 0.5f;
+                // facet: quantize radius
+                Vector3 np = p + mb.N[i] * n * rough * size.magnitude * 0.5f;
+                if (np.y < c.y) np.y = c.y;
+                mb.V[i] = np;
+                mb.C[i] = Color32.Lerp(a, b, Tex.ValueNoise(d.x * 50f, d.z * 50f + d.y * 20f, seed + 1));
+            }
+        }
+
+        static void Roughen(MB mb, int s0, float amt, System.Random rng, Color32 a, Color32 b)
+        {
+            int seed = rng.Next(1000);
+            for (int i = s0; i < mb.V.Count; i++)
+            {
+                Vector3 p = mb.V[i];
+                float n = Tex.ValueNoise(p.x * 60f + p.z * 31f, p.y * 60f, seed) - 0.5f;
+                mb.V[i] = p + mb.N[i] * n * amt * 2f;
+                mb.C[i] = Color32.Lerp(a, b, Tex.ValueNoise(p.x * 90f, p.z * 90f + p.y * 40f, seed + 1));
+            }
+        }
+
+        static void Fuzzy(MB mb, Vector3 c, float r, Color32 a, Color32 b, System.Random rng, float rough)
+        {
+            int s0 = mb.VertCount;
+            mb.Sphere(c, r, a, 10, 14);
+            for (int i = s0; i < mb.V.Count; i++)
+            {
+                float n = (float)rng.NextDouble();
+                mb.V[i] = mb.V[i] + mb.N[i] * n * r * 0.12f * rough;
+                mb.C[i] = Color32.Lerp(a, b, n);
+            }
+        }
+
+        static void Cracks(MB mb, Vector3 at, System.Random rng)
+        {
+            Color32 k = C("120c08");
+            for (int i = 0; i < 3; i++)
+            {
+                var p = new List<Vector3>(); var r = new List<float>();
+                Vector3 cur = at;
+                for (int j = 0; j < 4; j++)
+                {
+                    p.Add(cur); r.Add(0.0025f);
+                    cur += new Vector3(((float)rng.NextDouble() - 0.5f) * 0.04f, ((float)rng.NextDouble() - 0.5f) * 0.04f, 0.0005f);
+                }
+                mb.Tube(p, r, 3, k, false);
+            }
+            mb.Sphere(at + new Vector3(0.02f, 0.02f, 0), 0.008f, C("1a1a1a"), 4, 5);
+        }
+
+        /// <summary>Approximate size of a prop for colliders/dirt volume.</summary>
+        public static Bounds GetBounds(PM m) => Get(m).bounds;
+    }
+}

@@ -1,0 +1,87 @@
+using System.Collections;
+using UnityEngine;
+
+namespace TF
+{
+    /// <summary>Scene entry point. Lives on the only GameObject in the Main scene.</summary>
+    public class GameRoot : MonoBehaviour
+    {
+        public static GameRoot I;
+        public Transform world;
+
+        void Awake()
+        {
+            if (I != null) { Destroy(gameObject); return; }
+            I = this;
+            DontDestroyOnLoad(gameObject);
+            Options.Load();
+            Boot.SetupRendering();
+            Options.ApplyDisplay(!Boot.HasArg("test"));
+            world = new GameObject("World").transform;
+            UIKit.EnsureEventSystem();
+            Sfx.Init();
+            Menus.Create();
+            Application.runInBackground = true;
+        }
+
+        void Update()
+        {
+            Boot.UpdateOutlineScale();
+        }
+
+        IEnumerator Start()
+        {
+            string test = Boot.Arg("test");
+            switch (test)
+            {
+                case "showcase": yield return RunShowcase(true); break;
+                case "fish": yield return RunFishGallery(); break;
+                case "title": yield return TestBot.Title(); break;
+                case "play": yield return TestBot.Play(); break;
+                case "host": yield return TestBot.Host(); break;
+                case "join": yield return TestBot.Join(); break;
+                case "shop": yield return TestBot.Shop(); break;
+                default: Menus.ShowTitle(); break;
+            }
+        }
+
+        IEnumerator RunShowcase(bool auto)
+        {
+            Boot.SetSky(Mats.Hex("5aa0e8"), Mats.Hex("cfe8ff"), Mats.Hex("8aa0b0"), 0.5f, 0);
+            Boot.SetLighting(new Color(1f, 0.93f, 0.82f), 1.3f, new Vector3(40, 60, 0), new Color(0.62f, 0.66f, 0.78f), new Color(0.4f, 0.34f, 0.3f));
+            var lt = Showcase.BuildLivingRoom(world, 7, Boot.HasArg("dirty"));
+            var tv = lt.tank;
+            Vector3 front = tv.transform.TransformPoint(new Vector3(0.1f, tv.glassBottom + 0.3f, 1.25f));
+            Boot.Cam.transform.position = front + Vector3.up * 0.25f;
+            Boot.Cam.transform.LookAt(tv.transform.TransformPoint(new Vector3(0, tv.glassBottom + 0.25f, 0)));
+            if (!auto) yield break;
+            yield return new WaitForSeconds(2.5f);
+            yield return Boot.Shot(Boot.Arg("shotname", "showcase"));
+            Boot.Cam.transform.position = tv.transform.TransformPoint(new Vector3(1.6f, 1.6f, 2.6f));
+            Boot.Cam.transform.LookAt(tv.transform.TransformPoint(new Vector3(0, 0.8f, 0)));
+            yield return new WaitForSeconds(0.5f);
+            yield return Boot.Shot(Boot.Arg("shotname", "showcase") + "_wide");
+            Application.Quit();
+        }
+
+        IEnumerator RunFishGallery()
+        {
+            Boot.SetSky(Mats.Hex("203040"), Mats.Hex("406080"), Mats.Hex("101820"), 0, 0);
+            Boot.SetLighting(Color.white, 1.2f, new Vector3(30, 150, 0), new Color(0.6f, 0.65f, 0.8f), new Color(0.35f, 0.32f, 0.3f));
+            int page = int.Parse(Boot.Arg("page", "0"));
+            int per = 36;
+            for (int p = page; p * per < FishDB.Count; p++)
+            {
+                foreach (Transform t in world) Destroy(t.gameObject);
+                yield return null;
+                Showcase.BuildFishGallery(world, p * per, per);
+                Boot.Cam.transform.position = new Vector3(0, 1.05f, -1.45f);
+                Boot.Cam.transform.rotation = Quaternion.identity;
+                Boot.Cam.fieldOfView = 50;
+                yield return new WaitForSeconds(0.8f);
+                yield return Boot.Shot("fish_" + p);
+            }
+            Application.Quit();
+        }
+    }
+}

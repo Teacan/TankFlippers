@@ -1,0 +1,391 @@
+using System.Collections;
+using UnityEngine;
+
+namespace TF
+{
+    /// <summary>Automated play-throughs used for screenshots and smoke tests (-tf_test title|play|host|join).</summary>
+    public static class TestBot
+    {
+        static void Log(string s) => Debug.Log("[TFTest] " + s);
+
+        static void Cmd(System.Action<W> f) { var w = new W(); f(w); NetGame.I.Cmd(w.ToArray()); }
+
+        public static IEnumerator Title()
+        {
+            Menus.ShowTitle();
+            yield return new WaitForSeconds(3f);
+            yield return Boot.Shot("title");
+            Application.Quit();
+        }
+
+        static IEnumerator WaitGame(float timeout = 20)
+        {
+            float t = 0;
+            while ((World.I == null || NetPlayer.Local == null || World.I.info == null || PlayerTools.I == null) && t < timeout) { t += Time.deltaTime; yield return null; }
+            yield return new WaitForSeconds(1.2f);
+            HUD.CloseAllPopups();
+        }
+
+        static IEnumerator LookFrom(Vector3 pos, Vector3 target)
+        {
+            var d = target - (pos + Vector3.up * 1.62f);
+            float yaw = Mathf.Atan2(d.x, d.z) * Mathf.Rad2Deg;
+            float pitch = -Mathf.Atan2(d.y, new Vector2(d.x, d.z).magnitude) * Mathf.Rad2Deg;
+            PlayerController.I.Teleport(pos, yaw, pitch);
+            yield return new WaitForSeconds(0.4f);
+        }
+
+        static TankRt FirstTank() { foreach (var t in World.I.tanks.Values) return t; return null; }
+
+        /// <summary>Stand in front of a tank, looking at it.</summary>
+        static IEnumerator FaceTank(TankRt t, float dist = 1.1f, float height = 0.25f, float side = 0)
+        {
+            var tv = t.v;
+            var front = tv.transform.TransformPoint(new Vector3(side, 0, tv.spec.size.z * 0.5f + dist));
+            front.y = World.I.root.position.y;
+            if (Physics.Raycast(front + Vector3.up * 2, Vector3.down, out var hit, 5, Layers.Solid, QueryTriggerInteraction.Ignore)) front.y = hit.point.y + 0.02f;
+            var target = tv.transform.TransformPoint(new Vector3(side * 0.5f, tv.glassBottom + tv.spec.size.y * 0.5f + height, 0));
+            yield return LookFrom(front, target);
+        }
+
+        public static IEnumerator Play()
+        {
+            Options.Name = "Tester"; Options.Char = int.Parse(Boot.Arg("char", "0"));
+            Session.Delete(9);
+            Session.Host(9, false);
+            yield return WaitGame();
+            Log("in shop, tanks " + World.I.tanks.Count + " props " + World.I.props.Count + " fish " + World.I.fish.Count);
+            yield return new WaitForSeconds(1.5f);
+            yield return Boot.Shot("p01_shop_spawn");
+            var t0 = FirstTank();
+            if (t0 != null) { yield return FaceTank(t0, 1.4f, 0.1f); yield return Boot.Shot("p02_shop_tank"); }
+            // wide shop shot from a corner
+            var info = World.I.info;
+            yield return LookFrom(World.I.root.TransformPoint(info.spawns[0]) + new Vector3(0, 0.6f, 0), World.I.root.TransformPoint(new Vector3(-2, 0.8f, -3)));
+            yield return Boot.Shot("p03_shop_wide");
+            // phone pages
+            Phone.Open(); yield return new WaitForSeconds(0.8f); yield return Boot.Shot("p04_phone_home");
+            Phone.I.GoPublic(1); yield return new WaitForSeconds(0.6f); yield return Boot.Shot("p05_phone_jobs");
+            Phone.I.GoPublic(2); yield return new WaitForSeconds(1.0f); yield return Boot.Shot("p06_phone_mart");
+            Phone.I.GoPublic(3); yield return new WaitForSeconds(1.0f); yield return Boot.Shot("p07_phone_fish");
+            Phone.I.GoPublic(4); yield return new WaitForSeconds(1.2f); yield return Boot.Shot("p08_phone_dex");
+            Phone.I.Close(); yield return new WaitForSeconds(0.5f);
+            // accept + go
+            Cmd(w => w.B(TF.Cmd.AcceptJob).I(0));
+            yield return new WaitForSeconds(0.5f);
+            Cmd(w => w.B(TF.Cmd.Travel).I(1));
+            yield return new WaitForSeconds(2.5f);
+            HUD.CloseAllPopups();
+            Log("at job loc " + World.I.locId + " tanks " + World.I.tanks.Count + " fish " + World.I.fish.Count);
+            yield return Boot.Shot("p10_job_spawn");
+            var jt = FirstTank();
+            if (jt != null)
+            {
+                yield return FaceTank(jt, 1.2f, 0.05f);
+                yield return Boot.Shot("p11_job_tank");
+                // net some fish
+                PlayerTools.I.SetTool(ToolId.Net);
+                yield return new WaitForSeconds(0.5f);
+                for (int i = 0; i < 12; i++)
+                {
+                    FishRt target = null;
+                    foreach (var f in World.I.fish.Values) if (f.c == FC.Tank && f.cid == jt.id) { target = f; break; }
+                    if (target == null) break;
+                    var cam = PlayerController.Cam.transform;
+                    var hp = target.v.transform.position;
+                    int tid = jt.id;
+                    Cmd(w => w.B(TF.Cmd.NetSwing).V(cam.position).V((hp - cam.position).normalized).I(tid).V(hp));
+                    if (PlayerTools.I.vm) PlayerTools.I.vm.Swing();
+                    yield return new WaitForSeconds(0.35f);
+                }
+                yield return Boot.Shot("p12_net_full");
+                // release in bucket
+                PropRt bucket = null; foreach (var p in World.I.props.Values) if (p.def.model == PM.Bucket) bucket = p;
+                if (bucket != null) { int bid = bucket.id; Cmd(w => w.B(TF.Cmd.NetRelease).B(0).I(bid).V(bucket.T.position)); }
+                yield return new WaitForSeconds(0.5f);
+                // drain
+                Cmd(w => w.B(TF.Cmd.Water).I(jt.id).F(-0.9f).B((byte)Water.Fresh));
+                yield return new WaitForSeconds(1f);
+                // scrape inside glass with the scraper
+                yield return FaceTank(jt, 0.75f, 0.0f, -0.15f);
+                PlayerTools.I.SetTool(ToolId.Scraper);
+                yield return new WaitForSeconds(0.5f);
+                In.FakeLMB = true;
+                float yaw0 = PlayerController.I.transform.eulerAngles.y;
+                var basePos = PlayerController.I.transform.position;
+                for (float t = 0; t < 2.4f; t += Time.deltaTime)
+                {
+                    var tgt = jt.v.transform.TransformPoint(new Vector3(Mathf.Sin(t * 5) * jt.v.spec.size.x * 0.35f - 0.15f, jt.v.glassBottom + jt.v.spec.size.y * (0.3f + 0.25f * Mathf.Sin(t * 1.3f)), jt.v.spec.size.z * 0.5f));
+                    PlayerController.I.LookAtPoint(tgt);
+                    yield return null;
+                }
+                yield return Boot.Shot("p13_scrape");
+                for (float t = 0; t < 2.0f; t += Time.deltaTime)
+                {
+                    var tgt = jt.v.transform.TransformPoint(new Vector3(Mathf.Sin(t * 5) * jt.v.spec.size.x * 0.35f + 0.2f, jt.v.glassBottom + jt.v.spec.size.y * (0.4f + 0.3f * Mathf.Sin(t * 1.7f)), jt.v.spec.size.z * 0.5f));
+                    PlayerController.I.LookAtPoint(tgt);
+                    yield return null;
+                }
+                In.FakeLMB = false;
+                // washer from a distance
+                PlayerTools.I.SetTool(ToolId.Sponge);
+                yield return FaceTank(jt, 0.8f, 0.0f, 0.2f);
+                In.FakeLMB = true;
+                for (float t = 0; t < 1.6f; t += Time.deltaTime)
+                {
+                    var tgt = jt.v.transform.TransformPoint(new Vector3(Mathf.Sin(t * 6) * 0.3f + 0.2f, jt.v.glassBottom + jt.v.spec.size.y * 0.6f, jt.v.spec.size.z * 0.5f));
+                    PlayerController.I.LookAtPoint(tgt);
+                    yield return null;
+                }
+                yield return Boot.Shot("p14_sponge");
+                In.FakeLMB = false;
+                PlayerTools.I.SetTool(ToolId.Hose);
+                yield return FaceTank(jt, 1.3f, 0.0f);
+                In.FakeRMB = true;
+                yield return new WaitForSeconds(1.2f);
+                yield return Boot.Shot("p15_hose");
+                In.FakeRMB = false;
+                // third person look at the whole room
+                yield return LookFrom(World.I.root.TransformPoint(World.I.info.spawns[0]), jt.v.transform.position + Vector3.up * 0.8f);
+                yield return Boot.Shot("p16_room");
+            }
+            Log("job progress " + string.Join(",", Meta.I.prog));
+            // pause menu
+            Menus.TogglePause(); yield return new WaitForSeconds(0.6f); yield return Boot.Shot("p17_pause");
+            Menus.TogglePause();
+            Cmd(w => w.B(TF.Cmd.Travel).I(0));
+            yield return new WaitForSeconds(2.5f);
+            yield return Boot.Shot("p18_payout");
+            HUD.CloseAllPopups();
+            yield return new WaitForSeconds(0.5f);
+            Log("back home money " + Meta.I.money + " xp " + Meta.I.xp);
+            Session.Leave(true);
+            yield return new WaitForSeconds(1.5f);
+            yield return Boot.Shot("p19_title_after");
+            Application.Quit();
+        }
+
+        public static IEnumerator Host()
+        {
+            Options.Name = "HostHank"; Options.Char = 0;
+            Session.Delete(8);
+            Session.Host(8, true);
+            yield return WaitGame();
+            float t = 0;
+            while (NetPlayer.All.Count < 2 && t < 40) { t += Time.deltaTime; yield return null; }
+            Log("players " + NetPlayer.All.Count);
+            yield return new WaitForSeconds(3f);
+            HUD.CloseAllPopups();
+            // look at the other player
+            foreach (var p in NetPlayer.All) if (!p.IsOwner) { PlayerController.I.LookAtPoint(p.transform.position + Vector3.up * 1.2f); }
+            yield return new WaitForSeconds(0.5f);
+            yield return Boot.Shot("h01_host_sees_client");
+            Cmd(w => w.B(TF.Cmd.AcceptJob).I(0));
+            yield return new WaitForSeconds(0.5f);
+            Cmd(w => w.B(TF.Cmd.Travel).I(1));
+            yield return new WaitForSeconds(4f);
+            HUD.CloseAllPopups();
+            var jt = FirstTank();
+            if (jt != null) yield return FaceTank(jt, 1.0f, 0.0f, -0.3f);
+            PlayerTools.I.SetTool(ToolId.Scraper);
+            In.FakeLMB = true;
+            for (float k = 0; k < 3f; k += Time.deltaTime)
+            {
+                if (jt == null) break;
+                var tgt = jt.v.transform.TransformPoint(new Vector3(Mathf.Sin(k * 4) * 0.4f - 0.2f, jt.v.glassBottom + jt.v.spec.size.y * 0.45f, jt.v.spec.size.z * 0.5f));
+                PlayerController.I.LookAtPoint(tgt);
+                yield return null;
+            }
+            In.FakeLMB = false;
+            yield return new WaitForSeconds(6f);
+            foreach (var p in NetPlayer.All) if (!p.IsOwner) { PlayerController.I.LookAtPoint(p.transform.position + Vector3.up * 1.2f); }
+            yield return new WaitForSeconds(0.4f);
+            yield return Boot.Shot("h02_host_job");
+            Log("host sums " + DirtSums());
+            yield return new WaitForSeconds(8f);
+            Session.Leave(true);
+            yield return new WaitForSeconds(1f);
+            Application.Quit();
+        }
+
+        public static IEnumerator Join()
+        {
+            Options.Name = "ClientCleo"; Options.Char = int.Parse(Boot.Arg("char", "1"));
+            yield return new WaitForSeconds(float.Parse(Boot.Arg("joindelay", "6"), System.Globalization.CultureInfo.InvariantCulture));
+            Session.Join("127.0.0.1");
+            yield return WaitGame(30);
+            Log("client joined, loc " + World.I.locId + " tanks " + World.I.tanks.Count + " fish " + World.I.fish.Count);
+            yield return new WaitForSeconds(2f);
+            HUD.CloseAllPopups();
+            foreach (var p in NetPlayer.All) if (!p.IsOwner) { PlayerController.I.LookAtPoint(p.transform.position + Vector3.up * 1.2f); }
+            yield return new WaitForSeconds(0.5f);
+            yield return Boot.Shot("j01_client_sees_host");
+            // wait for the host to drive to the job
+            float t = 0; while (World.I != null && World.I.locId == 0 && t < 30) { t += Time.deltaTime; yield return null; }
+            yield return new WaitForSeconds(3f);
+            HUD.CloseAllPopups();
+            Log("client at job loc " + (World.I != null ? World.I.locId : -1) + " tanks " + (World.I != null ? World.I.tanks.Count : 0));
+            var jt = World.I != null ? FirstTank() : null;
+            if (jt != null) yield return FaceTank(jt, 1.0f, 0.0f, 0.35f);
+            PlayerTools.I.SetTool(ToolId.Sponge);
+            In.FakeLMB = true;
+            for (float k = 0; k < 3f; k += Time.deltaTime)
+            {
+                if (jt == null) break;
+                var tgt = jt.v.transform.TransformPoint(new Vector3(Mathf.Sin(k * 4) * 0.3f + 0.3f, jt.v.glassBottom + jt.v.spec.size.y * 0.55f, jt.v.spec.size.z * 0.5f));
+                PlayerController.I.LookAtPoint(tgt);
+                yield return null;
+            }
+            In.FakeLMB = false;
+            yield return new WaitForSeconds(6f);
+            yield return Boot.Shot("j02_client_job");
+            Log("client sums " + DirtSums());
+            yield return new WaitForSeconds(10f);
+            Application.Quit();
+        }
+
+        static PropRt FindProp(System.Func<PropRt, bool> f) { foreach (var p in World.I.props.Values) if (f(p)) return p; return null; }
+
+        /// <summary>Shop systems: unbox, repair, install, decorate, buy, sell, release bagged fish, steal at a job.</summary>
+        public static IEnumerator Shop()
+        {
+            Options.Name = "Tester"; Options.Char = 1;
+            Session.Delete(7);
+            Session.Host(7, false);
+            yield return WaitGame();
+            var root = World.I.root; var info = World.I.info;
+            Meta.I.money = 2000;
+            // ---- repair the broken filter
+            var broken = FindProp(p => p.broken);
+            Log("broken part: " + (broken != null ? broken.def.name : "none") + " spare parts " + Meta.I.supplies[1]);
+            if (broken != null)
+            {
+                int bid = broken.id;
+                Cmd(w => w.B(TF.Cmd.Hold).I(bid)); yield return new WaitForSeconds(0.5f);
+                yield return LookFrom(root.TransformPoint(info.benchPos + new Vector3(0, 0, 1.6f)), root.TransformPoint(info.benchPos + new Vector3(0, 0.9f, 0)));
+                HUD.StartRepair(bid, broken.def.name);
+                yield return new WaitForSeconds(0.6f);
+                yield return Boot.Shot("s01_repair");
+                HUD.CloseRepairPublic();
+                Cmd(w => w.B(TF.Cmd.Repaired).I(bid)); yield return new WaitForSeconds(0.5f);
+                Log("after repair broken=" + broken.broken + " spare parts " + Meta.I.supplies[1]);
+                // install on the starter tank
+                var t0 = FirstTank();
+                int tid = t0.id;
+                Cmd(w => w.B(TF.Cmd.Install).I(bid).I(tid)); yield return new WaitForSeconds(0.5f);
+                Log("installed filter slot=" + broken.slot + " tank=" + broken.tank);
+            }
+            // ---- unbox the castle package and put it in the tank
+            var pkg = FindProp(p => p.def.model == PM.Package);
+            int before = World.I.props.Count;
+            if (pkg != null) { int pid = pkg.id; Cmd(w => w.B(TF.Cmd.Open).I(pid).F(0)); }
+            yield return new WaitForSeconds(0.6f);
+            var castle = FindProp(p => p.def.cat == ItemCat.Decor && p.tank < 0 && p.holder == World.NoOne);
+            Log("unboxed: " + (castle != null ? castle.def.name : "nothing") + " props " + before + " -> " + World.I.props.Count);
+            var tank = FirstTank();
+            // fill the tank so decor + fish can go in
+            for (int i = 0; i < 6; i++) { int tid2 = tank.id; Cmd(w => w.B(TF.Cmd.Water).I(tid2).F(0.2f).B((byte)Water.Fresh)); yield return null; }
+            yield return new WaitForSeconds(0.3f);
+            if (castle != null)
+            {
+                int cid = castle.id; int tid3 = tank.id;
+                Cmd(w => w.B(TF.Cmd.Hold).I(cid)); yield return new WaitForSeconds(0.3f);
+                var pos = tank.v.transform.TransformPoint(new Vector3(0.1f, tank.v.baseY, -0.05f));
+                Cmd(w => w.B(TF.Cmd.Place).I(cid).V(pos).Q(tank.v.transform.rotation).I(tid3)); yield return new WaitForSeconds(0.4f);
+                Log("castle in tank " + castle.tank);
+            }
+            // ---- buy plants + a fish bag
+            int m0 = Meta.I.money;
+            ItemDef plant = null; foreach (var d in ItemDB.InCat(ItemCat.Plant)) if (d.rep <= Meta.I.Level) { plant = d; break; }
+            if (plant != null) { int pid = plant.id; Cmd(w => w.B(TF.Cmd.Buy).I(pid).I(2)); }
+            int sp = -1; foreach (var f in FishDB.All) if (f.water == Water.Fresh && f.price < 60 && f.rarity == Rarity.Common) { sp = f.id; break; }
+            if (sp >= 0) { int s2 = sp; Cmd(w => w.B(TF.Cmd.BuyFish).I(s2).I(3)); }
+            int spareId = ItemDB.SpareParts; Cmd(w => w.B(TF.Cmd.Buy).I(spareId).I(2));
+            yield return new WaitForSeconds(0.6f);
+            Log("bought: money " + m0 + " -> " + Meta.I.money + " spare " + Meta.I.supplies[1] + " props " + World.I.props.Count);
+            yield return LookFrom(root.TransformPoint(info.deliveryPos + new Vector3(-1.6f, 0, 1.4f)), root.TransformPoint(info.deliveryPos + new Vector3(0, 0.3f, 0)));
+            yield return Boot.Shot("s02_delivery");
+            // open the plant packages and plant them
+            for (int k = 0; k < 4; k++)
+            {
+                var pk = FindProp(p => p.def.model == PM.Package);
+                if (pk == null) break;
+                int pid = pk.id; Cmd(w => w.B(TF.Cmd.Open).I(pid).F(0)); yield return new WaitForSeconds(0.3f);
+            }
+            int planted = 0;
+            for (int k = 0; k < 4; k++)
+            {
+                var pl = FindProp(p => p.def.cat == ItemCat.Plant && p.tank < 0 && p.holder == World.NoOne);
+                if (pl == null) break;
+                int plid = pl.id; int tid4 = tank.id;
+                Cmd(w => w.B(TF.Cmd.Hold).I(plid)); yield return new WaitForSeconds(0.25f);
+                var pos = tank.v.transform.TransformPoint(new Vector3(-0.25f + planted * 0.45f, tank.v.baseY, -0.08f));
+                Cmd(w => w.B(TF.Cmd.Place).I(plid).V(pos).Q(tank.v.transform.rotation).I(tid4)); yield return new WaitForSeconds(0.3f);
+                planted++;
+            }
+            // release the fish bag
+            var bag = FindProp(p => p.def.model == PM.FishBag);
+            int fishBefore = World.I.CountFish(FC.Tank, tank.id);
+            if (bag != null)
+            {
+                int bgid = bag.id; int tid5 = tank.id;
+                Cmd(w => w.B(TF.Cmd.Hold).I(bgid)); yield return new WaitForSeconds(0.3f);
+                Cmd(w => w.B(TF.Cmd.BagRelease).I(bgid).I(tid5)); yield return new WaitForSeconds(0.5f);
+            }
+            Log("planted " + planted + " fish in tank " + fishBefore + " -> " + World.I.CountFish(FC.Tank, tank.id));
+            yield return new WaitForSeconds(1.5f);
+            HUD.CloseAllPopups();
+            yield return FaceTank(tank, 1.1f, 0.05f);
+            yield return Boot.Shot("s03_decorated_tank");
+            // ---- sell the bucket? no: sell a junk item if any, otherwise buy+sell a decor
+            ItemDef deco = null; foreach (var d in ItemDB.InCat(ItemCat.Decor)) if (d.rep <= Meta.I.Level) { deco = d; break; }
+            if (deco != null) { int did = deco.id; Cmd(w => w.B(TF.Cmd.Buy).I(did).I(1)); yield return new WaitForSeconds(0.4f); }
+            var dp = FindProp(p => p.def.model == PM.Package);
+            if (dp != null) { int pid = dp.id; Cmd(w => w.B(TF.Cmd.Open).I(pid).F(0)); yield return new WaitForSeconds(0.4f); }
+            var dd = FindProp(p => p.def.cat == ItemCat.Decor && p.tank < 0 && p.holder == World.NoOne);
+            int m1 = Meta.I.money;
+            if (dd != null)
+            {
+                int ddid = dd.id;
+                Cmd(w => w.B(TF.Cmd.Hold).I(ddid)); yield return new WaitForSeconds(0.3f);
+                Cmd(w => w.B(TF.Cmd.Interact).B((byte)IK.SellBin).I(0)); yield return new WaitForSeconds(0.4f);
+            }
+            Log("sold " + (dd != null ? dd.def.name : "-") + " money " + m1 + " -> " + Meta.I.money);
+            // ---- steal at a job
+            Cmd(w => w.B(TF.Cmd.AcceptJob).I(0)); yield return new WaitForSeconds(0.4f);
+            Cmd(w => w.B(TF.Cmd.Travel).I(1)); yield return new WaitForSeconds(2.5f);
+            HUD.CloseAllPopups();
+            var jt = FirstTank();
+            yield return FaceTank(jt, 1.0f, 0.0f);
+            PlayerTools.I.SetTool(ToolId.Net);
+            for (int i = 0; i < 3; i++)
+            {
+                FishRt target = null;
+                foreach (var f in World.I.fish.Values) if (f.c == FC.Tank && f.cid == jt.id) { target = f; break; }
+                if (target == null) break;
+                var cam = PlayerController.Cam.transform; var hp = target.v.transform.position; int jid = jt.id;
+                Cmd(w => w.B(TF.Cmd.NetSwing).V(cam.position).V((hp - cam.position).normalized).I(jid).V(hp));
+                yield return new WaitForSeconds(0.3f);
+            }
+            int caught0 = Meta.I.timesCaught;
+            Cmd(w => w.B(TF.Cmd.NetPocket)); yield return new WaitForSeconds(0.6f);
+            yield return Boot.Shot("s04_pocket");
+            Log("pocket: stolen " + Meta.I.fishStolen + " caught " + (Meta.I.timesCaught - caught0) + " in pocket " + World.I.CountFish(FC.Pocket, (int)NetBoot.LocalId));
+            Cmd(w => w.B(TF.Cmd.Travel).I(0)); yield return new WaitForSeconds(2.5f);
+            yield return Boot.Shot("s05_payout_steal");
+            HUD.CloseAllPopups();
+            yield return new WaitForSeconds(0.5f);
+            Log("home: pocket " + World.I.CountFish(FC.Pocket, (int)NetBoot.LocalId) + " money " + Meta.I.money);
+            Session.Leave(true);
+            yield return new WaitForSeconds(1f);
+            Application.Quit();
+        }
+
+        static string DirtSums()
+        {
+            var sb = new System.Text.StringBuilder();
+            foreach (var kv in DirtSurface.Registry) if (kv.Value != null && kv.Value.layered) sb.Append(kv.Key).Append('=').Append(kv.Value.Checksum()).Append(' ');
+            return sb.ToString();
+        }
+    }
+}
