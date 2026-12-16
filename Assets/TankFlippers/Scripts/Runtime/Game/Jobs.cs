@@ -121,6 +121,7 @@ namespace TF
             var m = Meta.I;
             m.AddMsg("AquaCorp (Gillbert Sharkowitz)", "Congratulations on inheriting Barnaby's Bubbles! Unfortunately, so did his debt: $25,000 to AquaCorp. Pay it off, or the shop becomes my 47th AquaCorp MegaStore. Sincerely, Gillbert. P.S. I have a very big tank.");
             m.AddMsg("Great-Uncle Barnaby", "Kiddo! If you're reading this I'm off sailing forever (don't worry about me, I have snacks). The shop is yours. Clean tanks, save fish, make people happy. And NEVER let Sharkowitz get the shop. Your first client is Grandma Edna - she's a sweetheart. Open the phone with TAB, pick the job, then hop in the van. - B.");
+            m.AddMsg("Great-Uncle Barnaby", "P.S. The little tank's filter conked out. It's by the delivery door. Carry it to the REPAIR BENCH in the back (E), fix it, then look at the tank and press E to install it. There's a Spare Parts Kit in stock.");
             m.story = 1;
         }
 

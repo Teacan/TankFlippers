@@ -28,6 +28,7 @@ Tools/build.sh                         # batch-compile + build Build/TankFlipper
 Tools/build.sh TF.TFSetup.SetupProject # recreate layers / renderer / net prefabs / Main scene
 Tools/run.sh -tf_test play             # solo play-through, writes screenshots p01..p19
 Tools/run.sh -tf_test shop             # shop systems: repair, unbox, buy, plant, bag, sell, steal (s01..s05)
+Tools/run.sh -tf_test saveload         # save → title → load: prints SAVELOAD OK / DIFF
 Tools/run.sh -tf_test title            # title screen screenshot
 Tools/run.sh -tf_test showcase|fish    # tank showcase / fish gallery (-tf_page N)
 Tools/lan.sh                           # host + client on one PC; "sums" lines must be identical
@@ -105,6 +106,10 @@ Tools/lan.sh                           # host + client on one PC; "sums" lines m
 * Segoe UI fonts are copied locally by `TFSetup.EnsureFonts` and are git-ignored (licence). Never commit them.
 * Equipment must be installed via `Cmd.Install` (`Cmd.Place` refuses equipment). One per slot per tank.
 * A player can hold only one prop: a failed `Install`/`Place` leaves it in hand and blocks the next `Hold`.
+* Two cleanliness metrics: `DirtSurface.Clean01/LayerClean01` are **relative to the starting dirt** (job task
+  progress). `LayerAbsClean01` / `TankView.AvgGlassAbsClean` are **absolute** (display, shop sales, saves).
+* Shop save format is versioned (`ShopFormat` in `WorldServer`; first int negative = version). Bump it and
+  keep reading old versions when you change `SaveShop`/`LoadShop`.
 
 ## Git
 * Remote: `origin` → GitHub `Teacan/TankFlippers` (public). Branch `main`.

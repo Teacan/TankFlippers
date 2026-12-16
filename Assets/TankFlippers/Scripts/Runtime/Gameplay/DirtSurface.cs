@@ -37,6 +37,13 @@ namespace TF
         public float Clean01 => initialSum <= 0 ? 1f : 1f - (float)sum / initialSum;
         public float LayerClean01(int l) => layerInit[l] <= 0 ? 1f : 1f - (float)layerSum[l] / layerInit[l];
         public bool IsClean => sum <= 0;
+        /// <summary>Absolute cleanliness for display (a lightly dirty surface reads ~90%, a filthy one 0%).</summary>
+        public float LayerAbsClean01(int l)
+        {
+            long cells = (long)nx * ny * (layered ? 1 : nz);
+            if (cells <= 0) return 1f;
+            return 1f - Mathf.Clamp01(layerSum[l] / (cells * 255f) / 0.35f);
+        }
 
         public void Setup(Renderer r, Vector3 min, Vector3 size, int nx, int ny, int nz, bool layered = false)
         {
@@ -64,7 +71,8 @@ namespace TF
 
         // ------------------------------------------------------------------ generation
         /// <summary>Fill with a procedural dirt pattern. amount 0..1.</summary>
-        public void Generate(int seed, float amount, DirtKind k, int layer = -1)
+        /// <param name="accumulate">Add the new pattern on top of the existing dirt (daily regrowth) instead of replacing it.</param>
+        public void Generate(int seed, float amount, DirtKind k, int layer = -1, bool accumulate = false)
         {
             if (data == null) return;
             kind = k;
@@ -124,7 +132,8 @@ namespace TF
                             val = Mathf.Clamp01(baseAmt * amount);
                             if (val < 0.1f) val = 0;
                         }
-                        data[Idx(x, y, z)] = (byte)(val * 255f);
+                        int idx = Idx(x, y, z);
+                        data[idx] = accumulate ? (byte)Mathf.Min(255, data[idx] + (int)(val * 255f)) : (byte)(val * 255f);
                     }
             }
             Recount(true);

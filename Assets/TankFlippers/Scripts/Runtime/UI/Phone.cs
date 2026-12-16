@@ -564,7 +564,7 @@ namespace TF
                     int n = w.CountFish(FC.Tank, t.id);
                     var tc = Card(list, Mats.Hex("f4f1ea"), 130);
                     T(tc.transform, TankLabel(t.v.spec) + " #" + (t.id + 1), 22, UIKit.Ink, 20, 12, 400, 32, UIKit.Title);
-                    T(tc.transform, n + " fish · " + (t.type == Water.Salt ? "Salt" : t.type == Water.Brackish ? "Brackish" : "Fresh") + " · Glass " + Mathf.RoundToInt((t.v.AvgGlassClean(0) + t.v.AvgGlassClean(1)) * 50) + "% clean · Water " + Mathf.RoundToInt(t.level * 100) + "%", 17, UIKit.Navy3, 20, 46, 490, 50);
+                    T(tc.transform, n + " fish · " + (t.type == Water.Salt ? "Salt" : t.type == Water.Brackish ? "Brackish" : "Fresh") + " · Glass " + Mathf.RoundToInt((t.v.AvgGlassAbsClean(0) + t.v.AvgGlassAbsClean(1)) * 50) + "% clean · Water " + Mathf.RoundToInt(t.level * 100) + "%", 17, UIKit.Navy3, 20, 46, 490, 50);
                     int tid = t.id;
                     B(tc.transform, "Sell tank", () => Cmd(x => x.B(TF.Cmd.SellTank).I(tid)), UIKit.Coral, 14, 76, 150, 44, 20, true);
                 }

@@ -1101,10 +1101,11 @@ namespace TF
                 else if (f.stolen) { stolen++; stolenValue += f.a.sp.price; }
                 else if (f.c != FC.Tank && f.c != FC.Pocket) missing++;
             }
-            int pay = Mathf.RoundToInt(j.pay * (0.25f + 0.75f * comp));
+            int pay = Mathf.RoundToInt(j.pay * (0.1f + 0.9f * comp));
             var sb = new System.Text.StringBuilder();
             sb.Append("Completion: <b>" + Mathf.RoundToInt(comp * 100) + "%</b>\n");
-            sb.Append("Base pay: $" + pay + "\n");
+            sb.Append("Pay: $" + pay + "  <color=#8890b0>(job worth $" + j.pay + ")</color>\n");
+            if (comp < 0.35f) sb.Append("<color=#ff9a40>" + j.client + " is not impressed with the half-done job.</color>\n");
             int timeBonus = 0;
             float par = 240 + j.stars * 120;
             if (comp > 0.9f && Meta.I.jobTime < par) { timeBonus = Mathf.RoundToInt(j.pay * 0.2f); sb.Append("Speed bonus: +$" + timeBonus + "\n"); }
@@ -1194,7 +1195,7 @@ namespace TF
                 foreach (var t in tanks.Values)
                 {
                     if (!t.shop) continue;
-                    float clean = Mathf.Clamp01((t.v.AvgGlassClean(0) + t.v.AvgGlassClean(1)) * 0.5f);
+                    float clean = Mathf.Clamp01((t.v.AvgGlassAbsClean(0) + t.v.AvgGlassAbsClean(1)) * 0.5f);
                     int decor = 0; foreach (var p in props.Values) if (p.tank == t.id && (p.def.cat == ItemCat.Decor || p.def.cat == ItemCat.Plant)) decor += p.def.beauty;
                     float chance = Mathf.Clamp(0.15f + 0.35f * clean + decor * 0.01f, 0.05f, 0.75f);
                     foreach (var f in FishIn(FC.Tank, t.id))
@@ -1207,8 +1208,6 @@ namespace TF
                             S_RemoveFish(f);
                         }
                     }
-                    // tanks get dirty over time
-                    t.dirtAmt = (byte)Mathf.Clamp(t.dirtAmt + 25, 0, 200);
                     t.murk = Mathf.Clamp01(t.murk + 0.08f);
                 }
                 if (sold > 0)
@@ -1221,8 +1220,9 @@ namespace TF
                 foreach (var t in tanks.Values)
                 {
                     if (!t.shop) continue;
-                    for (int i = 0; i < 4; i++) { t.v.panes[i].Generate(Meta.I.day * 17 + t.id * 5 + i, 0.25f, DirtKind.Algae, 0); if (i != 1) t.v.panes[i].Generate(Meta.I.day * 19 + i, 0.25f, DirtKind.Smudge, 1); }
-                    if (t.v.gravel) t.v.gravel.Generate(Meta.I.day * 3, 0.25f, DirtKind.Debris);
+                    // dirt grows on top of whatever is left: neglected tanks get filthier every day
+                    for (int i = 0; i < 4; i++) { t.v.panes[i].Generate(Meta.I.day * 17 + t.id * 5 + i, 0.2f, DirtKind.Algae, 0, true); if (i != 1) t.v.panes[i].Generate(Meta.I.day * 19 + i, 0.18f, DirtKind.Smudge, 1, true); }
+                    if (t.v.gravel) t.v.gravel.Generate(Meta.I.day * 3, 0.2f, DirtKind.Debris, -1, true);
                 }
                 ResendShopDirt();
             }
@@ -1249,12 +1249,20 @@ namespace TF
         {
             if (locId != 0) return;
             var w = new W();
+            w.I(-ShopFormat); // negative = format version marker (v1 saves start with the tank count)
             w.I(tanks.Count);
             foreach (var t in tanks.Values)
             {
                 w.I(t.id); WriteSpec(w, t.v.spec); w.V(t.v.transform.localPosition).F(t.v.transform.localEulerAngles.y).F(t.level).F(t.murk).B((byte)t.type);
-                float clean = (t.v.AvgGlassClean(0) + t.v.AvgGlassClean(1)) * 0.5f;
+                float clean = (t.v.AvgGlassAbsClean(0) + t.v.AvgGlassAbsClean(1)) * 0.5f;
                 w.B((byte)Mathf.Clamp((1 - clean) * 255, 0, 255));
+                // v2: the exact dirt volumes (4 panes + gravel), RLE like the network snapshots
+                for (int i = 0; i < 5; i++)
+                {
+                    var ds = TankSurface(t, i);
+                    w.Bo(ds != null);
+                    if (ds != null) w.Bytes(ds.Snapshot());
+                }
             }
             int np = 0; foreach (var p in props.Values) if (p.holder == NoOne && !p.flying) np++;
             w.I(np);
@@ -1268,7 +1276,7 @@ namespace TF
             foreach (var f in fish.Values)
             {
                 if (f.c != FC.Tank && f.c != FC.Bucket) continue;
-                int tank = f.c == FC.Tank ? f.cid : -1;
+                int tank = f.c == FC.Tank ? f.cid : -2; // -2 = in the bucket
                 w.I(f.a.sp.id).I(tank).V(f.a.pos).F(f.a.sick).Bo(f.a.state == FishState.Dead);
             }
             shopData = w.ToArray();
@@ -1279,28 +1287,52 @@ namespace TF
             if (shopData == null) { NewShop(); return; }
             var r = new R(shopData);
             var map = new Dictionary<int, int>();
-            int nt = r.I();
+            int nt = r.I(), ver = 1;
+            if (nt < 0) { ver = -nt; nt = r.I(); }
+            bool exactDirt = false;
             for (int i = 0; i < nt; i++)
             {
                 int oldId = r.I(); var spec = ReadSpec(r); var pos = r.V(); float yaw = r.F(); float lvl = r.F(), murk = r.F(); var type = (Water)r.B(); byte dirt = r.B();
                 var t = S_SpawnTank(spec, pos, yaw, lvl, murk, type, Meta.I.day * 7 + i, dirt, true);
                 map[oldId] = t.id;
+                if (ver >= 2)
+                    for (int k = 0; k < 5; k++)
+                    {
+                        if (!r.Bo()) continue;
+                        var rle = r.Bytes();
+                        var ds = TankSurface(t, k);
+                        if (ds == null) continue;
+                        ds.LoadSnapshot(rle, 0, 0, 0);
+                        ds.Recount(true);
+                        ds.Apply();
+                        exactDirt = true;
+                    }
             }
             int np = r.I();
+            PropRt bucket = null;
             for (int i = 0; i < np; i++)
             {
                 int item = r.I(); var pos = r.V(); var rot = r.Q(); bool broken = r.Bo(); int tank = r.I(), slot = r.I(), content = r.I(), count = r.I();
                 if (tank >= 0 && !map.TryGetValue(tank, out tank)) tank = -1;
-                S_SpawnProp(item, root.TransformPoint(pos), root.rotation * rot, broken, tank, tank >= 0 ? slot : -1, 0, 0, content, count);
+                if (item == ItemDB.Bucket && bucket != null) continue; // old saves could hold duplicates
+                var p = S_SpawnProp(item, root.TransformPoint(pos), root.rotation * rot, broken, tank, tank >= 0 ? slot : -1, 0, 0, content, count);
+                if (item == ItemDB.Bucket) bucket = p;
             }
+            ShopExtras();
+            if (bucket == null) foreach (var p in props.Values) if (p.def.model == PM.Bucket) bucket = p;
             int nf = r.I();
             for (int i = 0; i < nf; i++)
             {
                 int sp = r.I(), tank = r.I(); var pos = r.V(); float sick = r.F(); bool dead = r.Bo();
                 if (tank >= 0 && map.TryGetValue(tank, out var nt2)) S_SpawnFish(sp, FC.Tank, nt2, pos, sick, dead, false);
+                else if (tank == -2 && bucket != null) S_SpawnFish(sp, FC.Bucket, bucket.id, Vector3.zero, sick, dead, false);
             }
-            ShopExtras();
+            if (exactDirt) ResendShopDirt();
         }
+
+        const int ShopFormat = 2;
+
+        static DirtSurface TankSurface(TankRt t, int i) => i < 4 ? t.v.panes[i] : t.v.gravel;
 
         void NewShop()
         {
@@ -1312,7 +1344,8 @@ namespace TF
             var t2 = S_SpawnTank(s2, new Vector3(-1.5f, 0, -4.5f), 0, 0.95f, 0.1f, Water.Fresh, 6, 60, true);
             foreach (var t in new[] { t1, t2 })
             {
-                S_SpawnProp(ItemDB.Equip(EquipType.Filter, 1).id, Vector3.zero, Quaternion.identity, false, t.id, (int)EquipType.Filter);
+                // the nano tank's filter is the broken one at the delivery spot: repairing it is the tutorial
+                if (t != t2) S_SpawnProp(ItemDB.Equip(EquipType.Filter, 1).id, Vector3.zero, Quaternion.identity, false, t.id, (int)EquipType.Filter);
                 S_SpawnProp(ItemDB.Equip(EquipType.Heater, 1).id, Vector3.zero, Quaternion.identity, false, t.id, (int)EquipType.Heater);
                 S_SpawnProp(ItemDB.Equip(EquipType.Light, 1).id, Vector3.zero, Quaternion.identity, false, t.id, (int)EquipType.Light);
             }
@@ -1329,6 +1362,7 @@ namespace TF
 
         void ShopExtras()
         {
+            foreach (var p in props.Values) if (p.def.model == PM.Bucket) return;
             S_SpawnProp(ItemDB.Bucket, root.TransformPoint(info.bucketPos), Quaternion.identity);
         }
     }

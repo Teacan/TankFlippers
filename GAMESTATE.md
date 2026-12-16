@@ -1,6 +1,6 @@
 # Tank Flippers: Game State and Roadmap
 
-_Last updated: 2026-12-16. **Update this file every time you push** (move items, add the date)._
+_Last updated: 2026-12-16 (shop systems + save fixes)._ **Update this file every time you push** (move items, add the date).
 
 Legend: ✅ done and verified in an automated run · 🟡 implemented, needs more testing or polish · ⬜ planned
 
@@ -59,9 +59,16 @@ Legend: ✅ done and verified in an automated run · 🟡 implemented, needs mor
 * ✅ Stealing: F pockets net fish. Caught immediately if the client watches (fine plus XP loss); otherwise
   there's a chance at payout to be noticed. Pocketed fish come home with you.
 * ✅ Fishdex: 91 species, 5 rarities, 4 flavours (normal, goofy, absurd, horror), seen/caught states, 3D icons.
-* 🟡 Shop display tanks sell fish to NPC shoppers while you're away (implemented; balance untested).
-* 🟡 `TestBot.Shop` (new) exercises repair, unbox, buy, plant, bag-release, sell and steal.
-  First run found a design gap (see section 4).
+* ✅ Shop display tanks sell fish overnight (chance from absolute glass cleanliness + decor beauty); shop report popup.
+* ✅ Daily dirt regrowth on shop tanks **accumulates** (neglected tanks get filthier instead of resetting).
+* ✅ Starter nano tank begins **without a filter**; the broken filter at the delivery spot is the repair tutorial
+  (Barnaby's P.S. message explains it).
+* ✅ `TestBot.Shop` verifies: repair → install → unbox → decorate → buy (plants, fish, spare parts) → plant →
+  pour fish bag → sell → buy and unbox a new tank → feed → sleep (overnight sales) → steal at a job → payout.
+* ✅ Saves store the **exact dirt volumes** (shop format v2, RLE; v1 saves still load). `TestBot.SaveLoad`
+  round-trips identically. Bucket no longer duplicates on load; bucket fish survive saving.
+* ✅ Payout: 10% floor plus 90% × completion, shows the job's full value, and the client complains below 35%.
+* ✅ Tank info shows **absolute** glass cleanliness (job tasks still use progress relative to the starting dirt).
 
 ### Locations and story
 * ✅ 12 locations (`Locations.Defs`): Shop, Grandma Edna, Dorm 4B, Dentist, Pemberton House, Sushi Zen,
@@ -90,26 +97,15 @@ Legend: ✅ done and verified in an automated run · 🟡 implemented, needs mor
 
 ## 3. In progress (where the last session stopped)
 
-Working on **Step 4 · Shop systems test** (`TestBot.Shop`, run with `Tools/run.sh -tf_test shop`).
-First run log:
-```
-broken part: Drip-Hang Filter  spare parts 1
-after repair broken=False      spare parts 0      ✅ repair works
-installed filter slot=-1                         ❌ both starter tanks already HAVE a filter
-→ player kept holding the filter, so every later Hold (castle, plants, fish bag) failed and the
-  "sell" step sold the filter instead.
-pocket: stolen 3 caught 0 in pocket 3            ✅ stealing works, fish come home
-```
-**Next action:** make the starter **nano tank start without a filter** (`WorldServer.NewShop`), so the repaired
-filter has a home and the repair tutorial makes sense. Add a Barnaby message on day 1 that points to it.
-Make the test pick the tank without a filter, re-run and verify every step, then look at the `s01`–`s05` screenshots.
-
----
+Shop systems are done and verified (section 2). **Next: step 2 of section 4** (phone / jobs / story /
+progression pass). Start by writing `TestBot.Tour`: travel to all 12 locations (set `Meta.I.xp` high, use
+`Cmd.AcceptJob` / `Cmd.Travel`, or call `World.S_LoadLocation` directly on the host) and screenshot each,
+then review them for layout bugs.
 
 ## 4. Next up (ordered)
 
-1. ⬜ Finish shop-systems verification (above). Also check: tank box → new tank placement, SellTank, Feed,
-   shoppers buying from display tanks, passive income at NewDay.
+1. ✅ Shop-systems verification (repair, buying, tank boxes, feed, sleep, overnight sales, stealing, save/load).
+   Still untested: `Cmd.SellTank`, getting caught stealing (customer watching), live NPC shoppers while you're in the shop.
 2. ⬜ Phone / jobs / story / progression pass: verify every phone app by screenshot, job variety across
    all 12 locations (run a test that travels to every location and screenshots it), level-up flow,
    tool unlock purchases, debt payment, ending.

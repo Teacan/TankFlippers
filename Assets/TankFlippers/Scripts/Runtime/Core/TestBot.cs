@@ -270,7 +270,8 @@ namespace TF
                 Cmd(w => w.B(TF.Cmd.Repaired).I(bid)); yield return new WaitForSeconds(0.5f);
                 Log("after repair broken=" + broken.broken + " spare parts " + Meta.I.supplies[1]);
                 // install on the starter tank
-                var t0 = FirstTank();
+                TankRt t0 = null; foreach (var t in World.I.tanks.Values) if (World.I.EquipIn(t, EquipType.Filter) == null) t0 = t;
+                if (t0 == null) t0 = FirstTank();
                 int tid = t0.id;
                 Cmd(w => w.B(TF.Cmd.Install).I(bid).I(tid)); yield return new WaitForSeconds(0.5f);
                 Log("installed filter slot=" + broken.slot + " tank=" + broken.tank);
@@ -351,6 +352,27 @@ namespace TF
                 Cmd(w => w.B(TF.Cmd.Interact).B((byte)IK.SellBin).I(0)); yield return new WaitForSeconds(0.4f);
             }
             Log("sold " + (dd != null ? dd.def.name : "-") + " money " + m1 + " -> " + Meta.I.money);
+            // ---- buy a new tank, carry the box onto the shop floor and set it up
+            int tanksBefore = World.I.tanks.Count;
+            int nanoId = ItemDB.TankNano; Cmd(w => w.B(TF.Cmd.Buy).I(nanoId).I(1)); yield return new WaitForSeconds(0.5f);
+            var box = FindProp(p => p.def.model == PM.TankBox);
+            if (box != null)
+            {
+                int bxid = box.id;
+                var spot = root.TransformPoint(new Vector3(2.5f, 0.05f, 1.6f));
+                Cmd(w => w.B(TF.Cmd.Hold).I(bxid)); yield return new WaitForSeconds(0.3f);
+                Cmd(w => w.B(TF.Cmd.Place).I(bxid).V(spot).Q(Quaternion.identity).I(-1)); yield return new WaitForSeconds(0.3f);
+                Cmd(w => w.B(TF.Cmd.Open).I(bxid).F(0)); yield return new WaitForSeconds(0.6f);
+            }
+            Log("new tank: box " + (box != null) + " tanks " + tanksBefore + " -> " + World.I.tanks.Count);
+            // feed + sleep: passive shop sales overnight
+            int food = Meta.I.supplies[2]; int ftid = tank.id;
+            Cmd(w => w.B(TF.Cmd.Feed).I(ftid)); yield return new WaitForSeconds(0.3f);
+            int fishShop = World.I.fish.Count, mSleep = Meta.I.money, day = Meta.I.day;
+            Cmd(w => w.B(TF.Cmd.Sleep)); yield return new WaitForSeconds(1.5f);
+            Log("fed (food " + food + " -> " + Meta.I.supplies[2] + "), slept day " + day + " -> " + Meta.I.day + " money " + mSleep + " -> " + Meta.I.money + " fish " + fishShop + " -> " + World.I.fish.Count);
+            yield return Boot.Shot("s06_morning");
+            HUD.CloseAllPopups();
             // ---- steal at a job
             Cmd(w => w.B(TF.Cmd.AcceptJob).I(0)); yield return new WaitForSeconds(0.4f);
             Cmd(w => w.B(TF.Cmd.Travel).I(1)); yield return new WaitForSeconds(2.5f);
@@ -376,6 +398,50 @@ namespace TF
             HUD.CloseAllPopups();
             yield return new WaitForSeconds(0.5f);
             Log("home: pocket " + World.I.CountFish(FC.Pocket, (int)NetBoot.LocalId) + " money " + Meta.I.money);
+            Session.Leave(true);
+            yield return new WaitForSeconds(1f);
+            Application.Quit();
+        }
+
+        static string ShopState()
+        {
+            var sb = new System.Text.StringBuilder();
+            sb.Append("money ").Append(Meta.I.money).Append(" day ").Append(Meta.I.day).Append(" props ").Append(World.I.props.Count).Append(" fish ").Append(World.I.fish.Count).Append(" | ");
+            var ids = new System.Collections.Generic.List<int>(World.I.tanks.Keys); ids.Sort();
+            foreach (var id in ids) { var t = World.I.tanks[id]; sb.Append("t").Append(id).Append(" clean ").Append(Mathf.RoundToInt((t.v.AvgGlassAbsClean(0) + t.v.AvgGlassAbsClean(1)) * 50)).Append("% lvl ").Append(t.level.ToString("0.00")).Append("; "); }
+            return sb.ToString();
+        }
+
+        /// <summary>Save, quit to title, load the same slot: the shop must come back identical.</summary>
+        public static IEnumerator SaveLoad()
+        {
+            Options.Name = "Tester"; Options.Char = 3;
+            Session.Delete(6);
+            Session.Host(6, false);
+            yield return WaitGame();
+            Meta.I.money = 777;
+            var t = FirstTank();
+            // clean a corner so the tank is partly clean
+            yield return FaceTank(t, 0.8f, 0.0f);
+            PlayerTools.I.SetTool(ToolId.Sponge);
+            In.FakeLMB = true;
+            for (float k = 0; k < 1.5f; k += Time.deltaTime)
+            {
+                PlayerController.I.LookAtPoint(t.v.transform.TransformPoint(new Vector3(Mathf.Sin(k * 6) * 0.3f, t.v.glassBottom + t.v.spec.size.y * 0.5f, t.v.spec.size.z * 0.5f)));
+                yield return null;
+            }
+            In.FakeLMB = false;
+            yield return new WaitForSeconds(0.5f);
+            string before = ShopState();
+            Log("before save: " + before);
+            Session.Leave(true);
+            yield return new WaitForSeconds(1.5f);
+            Session.Host(6, false);
+            yield return WaitGame();
+            string after = ShopState();
+            Log("after load:  " + after);
+            Log(before == after ? "SAVELOAD OK" : "SAVELOAD DIFF");
+            yield return Boot.Shot("v01_after_load");
             Session.Leave(true);
             yield return new WaitForSeconds(1f);
             Application.Quit();

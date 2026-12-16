@@ -379,7 +379,7 @@ namespace TF
         {
             int n = World.I.CountFish(FC.Tank, t.id);
             string water = t.type == Water.Salt ? "<color=#60c0ff>SALT</color>" : t.type == Water.Brackish ? "<color=#c0a060>BRACKISH</color>" : "<color=#80ffc0>FRESH</color>";
-            return "Water " + Mathf.RoundToInt(t.level * 100) + "% " + water + "   Fish: " + n + "   Glass: " + Mathf.RoundToInt((t.v.AvgGlassClean(0) + t.v.AvgGlassClean(1)) * 50) + "% clean";
+            return "Water " + Mathf.RoundToInt(t.level * 100) + "% " + water + "   Fish: " + n + "   Glass: " + Mathf.RoundToInt((t.v.AvgGlassAbsClean(0) + t.v.AvgGlassAbsClean(1)) * 50) + "% clean";
         }
 
         // ================================================================== NET

@@ -464,6 +464,13 @@ namespace TF
             return Mathf.Abs(l.x) < s.x * 0.5f - margin && Mathf.Abs(l.z) < s.z * 0.5f - margin && l.y > glassBottom && l.y < glassBottom + s.y + 0.1f;
         }
 
+        public float AvgGlassAbsClean(int layer)
+        {
+            float t = 0; int n = 0;
+            foreach (var p in panes) if (p != null) { t += p.LayerAbsClean01(layer); n++; }
+            return n > 0 ? t / n : 1;
+        }
+
         public float AvgGlassClean(int layer)
         {
             float t = 0; int n = 0;

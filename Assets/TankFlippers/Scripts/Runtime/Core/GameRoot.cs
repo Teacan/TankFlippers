@@ -41,6 +41,7 @@ namespace TF
                 case "host": yield return TestBot.Host(); break;
                 case "join": yield return TestBot.Join(); break;
                 case "shop": yield return TestBot.Shop(); break;
+                case "saveload": yield return TestBot.SaveLoad(); break;
                 default: Menus.ShowTitle(); break;
             }
         }
