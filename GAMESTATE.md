@@ -1,6 +1,6 @@
 # Tank Flippers: Game State and Roadmap
 
-_Last updated: 2026-12-16 (multiplayer pass)._ **Update this file every time you push** (move items, add the date).
+_Last updated: 2026-12-16 (polish + final regression)._ **Update this file every time you push** (move items, add the date).
 
 Legend: ✅ done and verified in an automated run · 🟡 implemented, needs more testing or polish · ⬜ planned
 
@@ -103,8 +103,9 @@ Legend: ✅ done and verified in an automated run · 🟡 implemented, needs mor
 
 ## 3. In progress (where the last session stopped)
 
-Multiplayer pass is done (section 4, item 3). **Next: item 4, polish** (4K UI check, options persistence,
-credits screen, first-time hints, sound mix).
+The planned passes (section 4) are all done. Pick the next work from section 6 (known issues) and then
+section 5 (backlog). Good first picks: name-tag overlap, a `tools` test that buys level-gated tools,
+then "client wish" rearrange jobs.
 
 ## 4. Next up (ordered)
 
@@ -118,9 +119,12 @@ credits screen, first-time hints, sound mix).
    job travel, client B leaves and rejoins at the job, client C joins late mid-job. All four end with
    identical dirt checksums (prints MATCH per client). Not covered yet: the host quitting mid-job
    (clients should return to the title with a message) and two PCs on a real network.
-4. ⬜ Polish: UI at 2560×1440 and 3840×2160 (screenshots), options persistence, menu transitions, title flow,
-   tutorial hints for first-time players, sound mix, a credits screen.
-5. ⬜ Final: full regression (`play`, `shop`, `lan`), save `Main.unity`, update docs, push.
+4. ✅ Polish: UI checked at 1080p, 1440p and 3840×1440 ultrawide (canvas scaler now uses Expand, so the
+   1920×1080 layout always fits; 4K 16:9 scales identically to 1080p). 1080p is the first-start default.
+   Credits screen (title, bottom right). Options save on Done / Esc. Title logo gradient fixed.
+   Not done: a sound-mix pass by ear; a real 3840×2160 screenshot (the dev monitor is 1440p).
+5. ✅ Final regression on 2026-12-16: `play`, `shop`, `saveload`, `progression`, `lan.sh`, `lan4.sh` all pass.
+   The public GitHub repo still has to be created and pushed: the owner approves that step (see CLAUDE.md).
 
 ## 5. Planned / ideas backlog
 * ⬜ Rearrange jobs with a "client wish" (target layout/theme) and a style score.
@@ -132,8 +136,8 @@ credits screen, first-time hints, sound mix).
 * ⬜ Optional Blender-made hero assets (Blender is available locally) where procedural art falls short.
 
 ## 6. Known issues
-* 🟡 Possible hard-edged light pool on floors in some rooms (toon diffuse from point lights). Specular was
-  restricted to the main light and to curved surfaces; verify in `p14_sponge` / `p16_room` shots.
-* 🟡 Job location spawn sometimes faces a wall (cosmetic).
-* 🟡 Sponge viewmodel sleeve looks a bit chunky.
+* 🟡 Name tags of players standing close together overlap (cosmetic).
+* 🟡 The tool hint text on tool switch sits mid-screen for a few seconds and can cover the view.
+* 🟡 No automated test for buying level-gated tools, for `Cmd.SellTank`, or for getting caught stealing.
+* Fixed: hard light pools on floors, job spawns facing a wall, chunky sponge sleeve.
 * The tutorial board shows one job only. This is by design.

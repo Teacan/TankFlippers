@@ -37,8 +37,9 @@ Up to **4 players** over LAN or direct IP (Netcode for GameObjects).
 | **Repair** | Broken filters, heaters and pumps can be fixed at the repair bench (timing minigame plus a Spare Parts Kit), then installed or sold. |
 | **Stealing** | Pocket a client's fish (F with the net). If the customer is watching you get fined on the spot; otherwise they might notice at payout. |
 | **Phone (TAB)** | Jobs board, AquaMart (equipment, decor, plants, supplies, tanks, tool unlocks), fish market, Fishdex, messages (story), bank (pay off the debt), shop management and crew. |
-| **Progression** | XP levels 1 to 11 unlock locations, gear and tools. 12 locations from easy freshwater flats to saltwater mega tanks. Story told through phone messages. |
-| **Multiplayer** | Host/join over LAN (auto-discovery) or IP. Event-sourced world replication with late-join snapshots, client-predicted cleaning with periodic checksum repair. 4 distinct characters. Fish slaps, hose fights, shoving, emotes, high fives, chat. |
+| **Progression** | XP levels 1 to 11 unlock locations, gear and tools. 12 locations from easy freshwater flats to saltwater mega tanks. Story told through phone messages: pay off the $25,000 AquaCorp debt, then beat the Splashtopia finale (level 9, 3+ stars) to win the shop for good. |
+| **Menus** | Title, save slots (3), character select, LAN browser, options (video / audio / controls; 1080p default, 1440p and 4K presets, UI scale), how to play, pause, credits. UI fits any aspect ratio. |
+| **Multiplayer** | Host/join over LAN (auto-discovery) or IP. Event-sourced world replication with late-join snapshots, client-predicted cleaning with periodic checksum repair. 4 distinct characters. Fish slaps, hose fights, shoving, emotes, high fives, chat. Tested with 4 players including late join and leave/rejoin mid-job. |
 | **Presentation** | Modern cartoony, artsy look: custom toon/glass/water shaders, a screen-space outline, synthesized audio (no audio files), a title screen with a live 3D aquarium, and full options (resolution 1080p / 1440p / 4K, display mode, quality, FOV, sensitivity, UI scale, volumes). |
 
 Everything visual (meshes, textures, fish, characters, props, UI icons) and every sound is **generated

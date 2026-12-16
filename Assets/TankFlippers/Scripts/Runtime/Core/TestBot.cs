@@ -482,7 +482,7 @@ namespace TF
         public static IEnumerator Ui()
         {
             string pre = Boot.Arg("shotname", "u") + "_";
-            foreach (int sc in new[] { 1, 2, 3, 4, 5, 9 })
+            foreach (int sc in new[] { 1, 2, 3, 4, 5, 9, 10 })
             {
                 Menus.ShowScreenPublic(sc); yield return new WaitForSeconds(1.0f);
                 yield return Boot.Shot(pre + "menu" + sc);

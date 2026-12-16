@@ -14,7 +14,7 @@ namespace TF
         public static Menus I;
         Canvas canvas;
         RectTransform root, panel;
-        enum Screen_ { None, Title, Slots, Chars, Join, Options, Pause, Error, Connecting, Help }
+        enum Screen_ { None, Title, Slots, Chars, Join, Options, Pause, Error, Connecting, Help, Credits }
         Screen_ cur = Screen_.None, optionsBack = Screen_.Title;
         bool joinMode, lanMode;
         int pendingSlot;
@@ -41,7 +41,7 @@ namespace TF
         }
 
         // ================================================================== static API
-        /// <summary>Test hook: show a menu screen by index (1 Title, 2 Slots, 3 Chars, 4 Join, 5 Options, 6 Pause, 9 Help).</summary>
+        /// <summary>Test hook: show a menu screen by index (1 Title, 2 Slots, 3 Chars, 4 Join, 5 Options, 6 Pause, 9 Help, 10 Credits).</summary>
         public static void ShowScreenPublic(int s) { Create(); if (I.backdrop == null) I.BuildBackdrop(); I.Show((Screen_)s); }
         public static void ShowTitle() { Create(); I.BuildBackdrop(); I.Show(Screen_.Title); Music.Play(6); }
         public static void Hide() { if (I == null) return; I.Show(Screen_.None); I.ClearBackdrop(); }
@@ -72,6 +72,7 @@ namespace TF
                 case Screen_.Error: BuildError(); break;
                 case Screen_.Connecting: BuildConnecting(); break;
                 case Screen_.Help: BuildHelp(); break;
+                case Screen_.Credits: BuildCredits(); break;
             }
         }
 
@@ -157,7 +158,7 @@ namespace TF
             }
             else if (esc)
             {
-                if (cur == Screen_.Slots || cur == Screen_.Join || cur == Screen_.Error) Show(Screen_.Title);
+                if (cur == Screen_.Slots || cur == Screen_.Join || cur == Screen_.Error || cur == Screen_.Credits) Show(Screen_.Title);
                 else if (cur == Screen_.Chars) Show(joinMode ? Screen_.Title : Screen_.Slots);
                 else if (cur == Screen_.Options) { Options.Save(); Show(optionsBack); }
                 else if (cur == Screen_.Connecting) { Session.Leave(false); }
@@ -241,6 +242,8 @@ namespace TF
                 ((RectTransform)b.transform).At(0, 1, new Vector2(118, -520 - i * 96), new Vector2(440, 80));
                 b.GetComponentInChildren<TextMeshProUGUI>().color = i <= 2 ? UIKit.Ink : Color.white;
             }
+            var cred = UIKit.Button(panel, "CREDITS", () => Show(Screen_.Credits), UIKit.Navy2, Color.white, 24);
+            ((RectTransform)cred.transform).At(1, 0, new Vector2(-30, 24), new Vector2(200, 56)); ((RectTransform)cred.transform).pivot = new Vector2(1, 0);
             var ver = UIKit.Text(panel, "v1.0 · LAN co-op for up to 4 cleaners", 20, new Color(1, 1, 1, 0.7f), UIKit.Body, TextAlignmentOptions.BottomLeft, "Ver");
             ver.rectTransform.At(0, 0, new Vector2(24, 18), new Vector2(800, 30));
             panel.localScale = Vector3.one * 0.97f;
@@ -460,6 +463,27 @@ namespace TF
             var r = UIKit.Text(card, right, 24, Color.white, UIKit.Body, TextAlignmentOptions.TopLeft, "R");
             r.rectTransform.At(1, 1, new Vector2(-50, -120), new Vector2(680, 660)); r.rectTransform.pivot = new Vector2(1, 1);
             var back = UIKit.Button(card, "‹ BACK", () => Show(Screen_.Pause), UIKit.Coral, Color.white, 28);
+            ((RectTransform)back.transform).At(0.5f, 0, new Vector2(0, 26), new Vector2(240, 66)); ((RectTransform)back.transform).pivot = new Vector2(0.5f, 0);
+        }
+
+        // ================================================================== credits
+        void BuildCredits()
+        {
+            Dim(0.6f);
+            var card = Card(1100, 940, UIKit.Navy2);
+            var h = UIKit.Heading(card, "CREDITS", 60, UIKit.Sun, TextAlignmentOptions.Center);
+            h.rectTransform.At(0.5f, 1, new Vector2(0, -20), new Vector2(1000, 80)); h.rectTransform.pivot = new Vector2(0.5f, 1);
+            string txt =
+                "<size=130%><color=#2ee6d6><b>TANK FLIPPERS</b></color></size>\n" +
+                "A co-op aquarium cleaning, fixing and flipping sim.\n\n" +
+                "<color=#ffd23f><b>DESIGN & DIRECTION</b></color>\nTeacan\n\n" +
+                "<color=#ffd23f><b>CODE, ART & AUDIO</b></color>\nBuilt with Claude (Anthropic). Every model, texture, fish, song and\nsound effect is generated in code at runtime.\n\n" +
+                "<color=#ffd23f><b>TECH</b></color>\nUnity 6 · Universal Render Pipeline · Netcode for GameObjects\n\n" +
+                "<color=#ffd23f><b>FONTS</b></color>\nChanga One by Eduardo Tunni (SIL Open Font License)\nSegoe UI by Microsoft (loaded from your Windows install)\n\n" +
+                "<color=#ff5a5f><b>SPECIAL THANKS</b></color>\nEvery goldfish that ever lived in a bowl that was too small.";
+            var t = UIKit.Text(card, txt, 24, Color.white, UIKit.Body, TextAlignmentOptions.Top, "Txt");
+            t.rectTransform.At(0.5f, 1, new Vector2(0, -110), new Vector2(980, 700)); t.rectTransform.pivot = new Vector2(0.5f, 1);
+            var back = UIKit.Button(card, "‹ BACK", () => Show(Screen_.Title), UIKit.Coral, Color.white, 28);
             ((RectTransform)back.transform).At(0.5f, 0, new Vector2(0, 26), new Vector2(240, 66)); ((RectTransform)back.transform).pivot = new Vector2(0.5f, 0);
         }
 

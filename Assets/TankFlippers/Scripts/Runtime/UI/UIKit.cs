@@ -57,7 +57,8 @@ namespace TF
             var cs = go.AddComponent<CanvasScaler>();
             cs.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
             cs.referenceResolution = new Vector2(1920, 1080) / Mathf.Clamp(Options.UiScale, 0.7f, 1.4f);
-            cs.matchWidthOrHeight = 0.5f;
+            // Expand: the 1920x1080 layout always fits (16:9 identical at 1080p/1440p/4K; ultrawide and 16:10 add margin)
+            cs.screenMatchMode = CanvasScaler.ScreenMatchMode.Expand;
             go.AddComponent<GraphicRaycaster>();
             Scalers.Add(cs);
             return c;
