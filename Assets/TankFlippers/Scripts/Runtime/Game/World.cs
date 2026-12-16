@@ -270,7 +270,8 @@ namespace TF
                 case Op.Meta:
                     {
                         var b = r.Bytes();
-                        if (!IsServer) Meta.I.Read(new R(b));
+                        string outList = r.Str();
+                        if (!IsServer) { Meta.I.Read(new R(b)); jobOut = outList; }
                         Meta.Changed();
                         break;
                     }

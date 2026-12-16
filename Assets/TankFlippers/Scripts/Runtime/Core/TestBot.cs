@@ -380,6 +380,98 @@ namespace TF
             Application.Quit();
         }
 
+        /// <summary>The client's decor / equipment must go back in before the van leaves (-tf_test putback).</summary>
+        public static IEnumerator PutBack()
+        {
+            Options.Name = "Tester"; Options.Char = 1;
+            Session.Delete(4);
+            Session.Host(4, false);
+            yield return WaitGame();
+            var w = World.I;
+            // part 1: the tutorial job - a decoration taken out blocks the van
+            Cmd(x => x.B(TF.Cmd.AcceptJob).I(0));
+            yield return new WaitForSeconds(0.5f);
+            Cmd(x => x.B(TF.Cmd.Travel).I(1));
+            yield return new WaitForSeconds(2.5f);
+            HUD.CloseAllPopups();
+            var jt = FirstTank();
+            PropRt deco = null; foreach (var kv in w.jobDecorOrig) if (w.props.TryGetValue(kv.Key, out var p)) { deco = p; break; }
+            Log("job loc " + w.locId + " client decor " + w.jobDecorOrig.Count + " slots " + w.jobSlotOrig.Count);
+            if (jt == null || deco == null) { Log("PUTBACK FAIL: nothing to take out"); Application.Quit(); yield break; }
+            int did = deco.id;
+            Cmd(x => x.B(TF.Cmd.Hold).I(did)); yield return new WaitForSeconds(0.3f);
+            var floorAt = jt.v.transform.TransformPoint(new Vector3(0.3f, 0, jt.v.spec.size.z * 0.5f + 0.6f)); floorAt.y = w.root.position.y;
+            Cmd(x => x.B(TF.Cmd.Place).I(did).V(floorAt).Q(Quaternion.identity).I(-1));
+            yield return new WaitForSeconds(1.2f);
+            Log("out list: '" + w.jobOut + "'");
+            Cmd(x => x.B(TF.Cmd.Travel).I(0));
+            yield return new WaitForSeconds(1.0f);
+            bool blocked = w.locId != 0;
+            Log(blocked ? "BLOCKED OK (still at the job)" : "PUTBACK FAIL: left with the decor on the floor");
+            yield return LookFrom(w.root.TransformPoint(w.info.spawns[0]), jt.v.transform.position + Vector3.up * 0.6f);
+            yield return Boot.Shot("b01_put_back_toast");
+            yield return new WaitForSeconds(4.5f); // let the warning toast fade: the hint under the job panel stays
+            yield return Boot.Shot("b02_put_back_hint");
+            // the van and the trash refuse the client's things
+            Cmd(x => x.B(TF.Cmd.Hold).I(did)); yield return new WaitForSeconds(0.3f);
+            Cmd(x => x.B(TF.Cmd.Interact).B((byte)IK.Van).I(0)); yield return new WaitForSeconds(0.3f);
+            Cmd(x => x.B(TF.Cmd.Interact).B((byte)IK.Trash).I(0)); yield return new WaitForSeconds(0.3f);
+            Log("after van stash + trash attempts the decor still exists: " + w.props.ContainsKey(did));
+            // put it back into the tank and leave
+            var inTank = jt.v.LocalToWorld(new Vector3(0.1f, jt.v.baseY, 0));
+            int tid = jt.id;
+            Cmd(x => x.B(TF.Cmd.Place).I(did).V(inTank).Q(Quaternion.identity).I(tid));
+            yield return new WaitForSeconds(1.2f);
+            Log("out list after putting it back: '" + w.jobOut + "'");
+            Cmd(x => x.B(TF.Cmd.Travel).I(0));
+            yield return new WaitForSeconds(2.5f);
+            HUD.CloseAllPopups();
+            Log(blocked && w.locId == 0 ? "PUTBACK OK" : "PUTBACK FAIL (loc " + w.locId + ")");
+
+            // part 2: a job with broken equipment - unmounting it means it must be replaced
+            Meta.I.xp = Meta.LevelXp[4];
+            JobOffer job = null; var rng = new System.Random(7);
+            for (int i = 0; i < 400 && job == null; i++) { var o = Jobs.Make(3, rng, Meta.I.Level); if (o.broken > 0) job = o; }
+            if (job == null) { Log("REPLACE SKIP: no broken job rolled"); Application.Quit(); yield break; }
+            Meta.I.board.Insert(0, job); w.S_Meta();
+            Cmd(x => x.B(TF.Cmd.AcceptJob).I(0));
+            yield return new WaitForSeconds(0.5f);
+            Cmd(x => x.B(TF.Cmd.Travel).I(1));
+            yield return new WaitForSeconds(2.5f);
+            HUD.CloseAllPopups();
+            PropRt broken = FindProp(p => p.broken && p.slot >= 0);
+            if (broken == null) { Log("REPLACE FAIL: no broken equipment"); Application.Quit(); yield break; }
+            int bid = broken.id, btank = broken.tank; var etype = broken.def.equip;
+            Cmd(x => x.B(TF.Cmd.Unmount).I(bid)); yield return new WaitForSeconds(0.3f);
+            Cmd(x => x.B(TF.Cmd.Interact).B((byte)IK.Van).I(0)); yield return new WaitForSeconds(0.3f); // broken: may go home in the van
+            yield return new WaitForSeconds(1.0f);
+            Log("broken " + etype + " stashed: " + !w.props.ContainsKey(bid) + ", out list: '" + w.jobOut + "'");
+            Cmd(x => x.B(TF.Cmd.Travel).I(0)); yield return new WaitForSeconds(1.0f);
+            bool blocked2 = w.locId != 0;
+            // unbox the replacement and install it
+            PropRt pkg = FindProp(p => p.def.model == PM.Package && ItemDB.Get(p.content) != null && ItemDB.Get(p.content).equip == etype);
+            if (pkg != null)
+            {
+                int pid = pkg.id;
+                Cmd(x => x.B(TF.Cmd.Hold).I(pid)); yield return new WaitForSeconds(0.3f);
+                Cmd(x => x.B(TF.Cmd.Open).I(pid).F(0)); yield return new WaitForSeconds(0.4f);
+                var rep = FindProp(p => p.def.equip == etype && !p.broken && p.tank < 0 && p.holder == World.NoOne);
+                if (rep != null)
+                {
+                    int rid = rep.id;
+                    Cmd(x => x.B(TF.Cmd.Hold).I(rid)); yield return new WaitForSeconds(0.3f);
+                    Cmd(x => x.B(TF.Cmd.Install).I(rid).I(btank)); yield return new WaitForSeconds(1.2f);
+                }
+            }
+            Log("out list after installing the replacement: '" + w.jobOut + "'");
+            Cmd(x => x.B(TF.Cmd.Travel).I(0)); yield return new WaitForSeconds(2.5f);
+            HUD.CloseAllPopups();
+            Log(blocked2 && w.locId == 0 ? "REPLACE OK" : "REPLACE FAIL (blocked " + blocked2 + ", loc " + w.locId + ")");
+            Session.Leave(false);
+            yield return new WaitForSeconds(0.5f);
+            Application.Quit();
+        }
+
         /// <summary>Sweeps a player-sized capsule from the shop floor through the back door into the back room.</summary>
         static string BackDoorCheck()
         {

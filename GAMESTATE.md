@@ -1,6 +1,6 @@
 # Tank Flippers: Game State and Roadmap
 
-_Last updated: 2026-12-16 (owner feedback round: bubbles, bonk, glass aim, shop back door, visible dirt, Fishdex collected)._ **Update this file every time you push** (move items, add the date).
+_Last updated: 2026-12-16 (owner feedback round: bubbles, bonk, glass aim, shop back door, visible dirt, Fishdex collected, put-back rule)._ **Update this file every time you push** (move items, add the date).
 
 Legend: ✅ done and verified in an automated run · 🟡 implemented, needs more testing or polish · ⬜ planned
 
@@ -147,7 +147,13 @@ Legend: ✅ done and verified in an automated run · 🟡 implemented, needs mor
    fish silently (old saves keep 2 = caught). Phone: Seen / Caught / Collected counts, gold star = collected,
    outlined star = caught; the detail card says what is missing. Save slots show "N collected".
    Tests: `shop` prints DEX SHOP OK, `play` prints DEX JOB OK.
-7. ⬜ Decor / equipment taken out of a job tank must go back in (broken gear replaced) to finish.
+7. ✅ The client's things go back in. `PopulateJob` records the client's decor and equipment slots; the van
+   (and `Cmd.Travel`) refuses to leave while any decor is out of a tank or an equipment slot the crew emptied has
+   no working item (broken gear: install the replacement from the van). The van and trash refuse the client's
+   intact items. The job panel shows a pulsing "Put back in the tank: …" row, and the van prompt says the same.
+   Items lost for good (fell out of the world) are fined at payout (1.5 × price + $10 each).
+   The list is a network-only tail on `Op.Meta` (`World.jobOut`). Test: `-tf_test putback` (slot 4) prints
+   BLOCKED OK, PUTBACK OK, REPLACE OK.
 8. ⬜ Hand-held scrubbing: hold a dirty object close, rotate it with the mouse, scrub it.
 9. ⬜ Human hands and arms (elbow, articulated fingers) instead of the stiff "broom" arm.
 10. 🟡 Customers react to tools (hose, washer, shove, fish slap, bonk): server side and lines done

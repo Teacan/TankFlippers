@@ -46,6 +46,7 @@ namespace TF
         // misc
         Image fade; float fadeT;
         TextMeshProUGUI fps, phoneHint, shopHint; float fpsAcc; int fpsN;
+        TextMeshProUGUI putBack; float jobBaseH = 96;
         TextMeshProUGUI netInfo;
         Image vignette;
         float cleanPulse;
@@ -502,14 +503,37 @@ namespace TF
                         taskRows.Add(((Task)t, lab, fill, check));
                         yy -= 38;
                     }
-                    jobPanel.sizeDelta = new Vector2(430, -yy + 16);
+                    jobBaseH = -yy + 16;
+                    jobPanel.sizeDelta = new Vector2(430, jobBaseH);
                 }
                 else
                 {
                     jobTitle.text = world.locId == 0 ? meta.shopName + "\n<size=20><color=#9fe8ff>Your shop</color></size>" : (world.info != null ? world.info.name : "");
+                    jobBaseH = 96;
                     jobPanel.sizeDelta = new Vector2(430, 96);
                 }
             }
+            // the client's things that are still out: a warning row at the bottom of the job panel
+            string outList = atJob ? world.jobOut : "";
+            if (putBack == null)
+            {
+                putBack = UIKit.Text(jobPanel, "", 19, Color.white, UIKit.Bold, TextAlignmentOptions.TopLeft, "PutBack");
+                putBack.rectTransform.At(0, 1, new Vector2(18, -96), new Vector2(394, 56));
+                putBack.textWrappingMode = TextWrappingModes.Normal; putBack.overflowMode = TextOverflowModes.Ellipsis;
+            }
+            bool showOut = !string.IsNullOrEmpty(outList);
+            putBack.gameObject.SetActive(showOut);
+            if (showOut)
+            {
+                float pulse = 0.75f + 0.25f * Mathf.Sin(Time.unscaledTime * 5f);
+                putBack.text = "<color=#ffb040>Put back in the tank:</color> " + outList;
+                putBack.color = new Color(1, 1, 1, pulse);
+                putBack.rectTransform.anchoredPosition = new Vector2(18, -jobBaseH + 6);
+                jobPanel.sizeDelta = new Vector2(430, jobBaseH + 54);
+            }
+            else if (jobPanel.sizeDelta.y != jobBaseH) jobPanel.sizeDelta = new Vector2(430, jobBaseH);
+            // the hint hangs under the job panel, whatever its height
+            shopHint.rectTransform.anchoredPosition = new Vector2(-30, -24 - jobPanel.sizeDelta.y - 16);
             if (atJob)
             {
                 int done = 0;
@@ -526,7 +550,7 @@ namespace TF
                 }
                 int sec = Mathf.FloorToInt(meta.jobTime);
                 jobTime.text = (sec / 60) + ":" + (sec % 60).ToString("00");
-                shopHint.text = done == taskRows.Count ? "<color=#8cff5a><b>All tasks done!</b></color> Go to the van and press <b>E</b> to finish." : "";
+                shopHint.text = done == taskRows.Count ? (showOut ? "<color=#ffb040><b>Almost!</b></color> Put the client's things back,\nthen drive home with the van." : "<color=#8cff5a><b>All tasks done!</b></color> Go to the van and press <b>E</b> to finish.") : "";
             }
             else
             {

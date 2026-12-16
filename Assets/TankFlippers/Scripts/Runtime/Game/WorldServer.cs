@@ -20,6 +20,13 @@ namespace TF
         public readonly HashSet<int> jobDecorNew = new HashSet<int>();
         public readonly HashSet<int> jobJunk = new HashSet<int>();
         public readonly Dictionary<int, int> jobSlotsNeeded = new Dictionary<int, int>(); // tank*8+slot -> 1
+        /// <summary>The client's own decor / plants (prop id -> item id) and equipment slots (tank*8+slot -> item id):
+        /// all of it must be back in a tank (working, for equipment) before the crew may drive home.</summary>
+        public readonly Dictionary<int, int> jobDecorOrig = new Dictionary<int, int>(), jobSlotOrig = new Dictionary<int, int>();
+        readonly HashSet<int> jobEquipIds = new HashSet<int>(), jobSlotTouched = new HashSet<int>();
+        bool IsClientEquipment(PropRt p) => p != null && jobEquipIds.Contains(p.id);
+        /// <summary>Replicated (network tail of Op.Meta): what still has to go back in, for the HUD and the van.</summary>
+        public string jobOut = "";
         bool latchedDrain, latchedRefill, allCaughtOnce;
         float taskTimer, fishStreamTimer, checksumTimer, waterSendTimer, npcTimer, shopperTimer;
         int customerNpc = -1;
@@ -42,14 +49,14 @@ namespace TF
             if (!metaDirty) return;
             metaDirty = false;
             var mw = new W(); Meta.I.Write(mw);
-            E(Op.Meta).Bytes(mw.ToArray());
+            E(Op.Meta).Bytes(mw.ToArray()).Str(jobOut ?? "");
         }
 
         public void S_LoadLocation(int loc, int seed)
         {
             E(Op.LoadLoc).I(epoch + 1).I(loc).I(seed);
             Commit();
-            jobFish.Clear(); jobDecorNew.Clear(); jobJunk.Clear(); jobSlotsNeeded.Clear();
+            jobFish.Clear(); jobDecorNew.Clear(); jobJunk.Clear(); jobSlotsNeeded.Clear(); jobDecorOrig.Clear(); jobSlotOrig.Clear(); jobEquipIds.Clear(); jobSlotTouched.Clear(); jobOut = "";
             latchedDrain = latchedRefill = allCaughtOnce = false; customerNpc = -1; shoppers.Clear(); shopperTimer = 8f;
             nextPropId = 10000; nextFishId = 1; nextTankId = 0; nextNpcId = 1;
             Discovery.Info.where = Locations.Def(loc).name;
@@ -275,7 +282,7 @@ namespace TF
                 w.B(Op.NpcGoal).I(n.id).V(n.goal).B(n.mood);
             }
             var mw = new W(); Meta.I.Write(mw);
-            w.B(Op.Meta).Bytes(mw.ToArray());
+            w.B(Op.Meta).Bytes(mw.ToArray()).Str(jobOut ?? "");
             w.B(Op.SnapEnd);
             return w.ToArray();
         }
@@ -476,6 +483,7 @@ namespace TF
                     {
                         int id = r.I();
                         if (!props.TryGetValue(id, out var p) || p.slot < 0 || HeldBy(from) != null) break;
+                        if (p.tank >= 0 && jobSlotOrig.ContainsKey(p.tank * 8 + p.slot)) jobSlotTouched.Add(p.tank * 8 + p.slot);
                         var pos = p.T.position;
                         E(Op.PropHold).I(id).U(from); Commit();
                         S_Sound(SfxId.Unscrew, pos);
@@ -576,7 +584,7 @@ namespace TF
                 case Cmd.Travel:
                     {
                         int where = r.I();
-                        if (where == 0 && locId != 0 && Meta.I.job != null) { FinishJob(); break; }
+                        if (where == 0 && locId != 0 && Meta.I.job != null) { if (MayLeaveJob(from)) FinishJob(); break; }
                         if (where == 1 && locId == 0 && Meta.I.job != null) { GoToJob(); break; }
                         break;
                     }
@@ -964,6 +972,11 @@ namespace TF
                     }
                     else
                     {
+                        if (held != null && !held.broken && (jobDecorOrig.ContainsKey(held.id) || held.def.cat == ItemCat.Equipment && IsClientEquipment(held)))
+                        {
+                            S_Toast("That's the client's " + held.def.name + "! It goes back in the tank.", ToastKind.Warn, from);
+                            return;
+                        }
                         if (held != null && (held.def.cat == ItemCat.Equipment || held.def.cat == ItemCat.Decor || held.def.cat == ItemCat.Plant))
                         {
                             // stash an item in the van to take it home
@@ -972,7 +985,7 @@ namespace TF
                             S_Toast("Stashed in the van. It will be at your shop.", ToastKind.Info, from);
                             return;
                         }
-                        FinishJob();
+                        if (MayLeaveJob(from)) FinishJob();
                     }
                     break;
                 case IK.SellBin:
@@ -990,6 +1003,11 @@ namespace TF
                     else S_Toast("Hold an item, or use the net (E) to sell fish here.", ToastKind.Info, from);
                     break;
                 case IK.Trash:
+                    if (held != null && !held.broken && (jobDecorOrig.ContainsKey(held.id) || IsClientEquipment(held)))
+                    {
+                        S_Toast("You can't throw away the client's " + held.def.name + "!", ToastKind.Warn, from);
+                        break;
+                    }
                     if (held != null)
                     {
                         var at = held.T.position;
@@ -1069,6 +1087,7 @@ namespace TF
                     bool broken = brokenLeft > 0 && (rng.NextDouble() < 0.5 || ti == info.tankSlots.Count - 1 && et == types[types.Count - 1] || brokenLeft >= types.Count);
                     if (broken) brokenLeft--;
                     var p = S_SpawnProp(ed.id, Vector3.zero, Quaternion.identity, broken, t.id, (int)et, rng.Next(), (byte)(j.dirt * 0.8f));
+                    jobSlotOrig[t.id * 8 + (int)et] = ed.id; jobEquipIds.Add(p.id);
                     if (broken)
                     {
                         jobSlotsNeeded[t.id * 8 + (int)et] = 1;
@@ -1085,7 +1104,8 @@ namespace TF
                     var d = decorPool[rng.Next(decorPool.Count)];
                     var lp = new Vector3(((float)rng.NextDouble() - 0.5f) * spec.size.x * 0.85f, 0, ((float)rng.NextDouble() - 0.5f) * spec.size.z * 0.7f - spec.size.z * 0.05f);
                     lp.y = t.v.baseY - 0.01f;
-                    S_SpawnProp(d.id, t.v.LocalToWorld(lp), t.v.transform.rotation * Quaternion.Euler(0, (float)rng.NextDouble() * 360, 0), false, t.id, -1, rng.Next(), (byte)Mathf.Clamp(j.dirt + 30, 0, 255));
+                    var dp = S_SpawnProp(d.id, t.v.LocalToWorld(lp), t.v.transform.rotation * Quaternion.Euler(0, (float)rng.NextDouble() * 360, 0), false, t.id, -1, rng.Next(), (byte)Mathf.Clamp(j.dirt + 30, 0, 255));
+                    jobDecorOrig[dp.id] = d.id;
                 }
                 // junk
                 int nJunk = ti == 0 ? j.junk : 0;
@@ -1177,7 +1197,52 @@ namespace TF
             pr[(int)Task.Junk] = jobJunk.Count == 0 ? 1 : 1 - junkLeft / (float)jobJunk.Count;
             int placed = 0; foreach (var id in jobDecorNew) if (props.TryGetValue(id, out var p) && p.tank >= 0) placed++;
             pr[(int)Task.Rearrange] = j.decorWanted == 0 ? 1 : Mathf.Clamp01(placed / (float)j.decorWanted);
+            var outNow = OutOfTankList();
+            if (outNow != jobOut) jobOut = outNow;
             S_Meta();
+        }
+
+        /// <summary>The client's things that are not (back) in a tank: decor taken out, equipment slots without a
+        /// working item (taken out, or broken and not replaced yet). Empty = the crew may leave.</summary>
+        public string OutOfTankList()
+        {
+            var names = new List<string>();
+            foreach (var kv in jobDecorOrig)
+            {
+                if (!props.TryGetValue(kv.Key, out var p)) continue; // gone (lost): fined at payout instead
+                if (p.tank < 0 || p.holder != NoOne || p.flying) names.Add(p.def.name);
+            }
+            foreach (var kv in jobSlotOrig)
+            {
+                // only slots the crew emptied: a broken original nobody touched just lowers the pay (Equip task)
+                if (!jobSlotTouched.Contains(kv.Key)) continue;
+                int tid = kv.Key / 8, slot = kv.Key % 8;
+                bool working = false;
+                foreach (var p in props.Values) if (p.tank == tid && p.slot == slot && !p.broken && p.holder == NoOne) { working = true; break; }
+                if (!working) { var d = ItemDB.Get(kv.Value); names.Add((d != null ? d.name : "Equipment") + (jobSlotsNeeded.ContainsKey(kv.Key) ? " (replace it)" : "")); }
+            }
+            if (names.Count == 0) return "";
+            if (names.Count > 3) return string.Join(", ", names.GetRange(0, 3)) + " +" + (names.Count - 3) + " more";
+            return string.Join(", ", names);
+        }
+
+        /// <summary>Server gate for leaving a job: everything of the client's must be back in its tank.</summary>
+        bool MayLeaveJob(ulong from)
+        {
+            if (Meta.I.job == null || locId == 0) return true;
+            jobOut = OutOfTankList();
+            if (jobOut.Length == 0) return true;
+            S_Toast("Put the client's things back in the tank first: " + jobOut, ToastKind.Warn, from);
+            S_Sound(SfxId.Error, root.TransformPoint(info.van));
+            S_Meta();
+            return false;
+        }
+
+        int LostClientItems(out int value)
+        {
+            int n = 0; value = 0;
+            foreach (var kv in jobDecorOrig) if (!props.ContainsKey(kv.Key)) { n++; var d = ItemDB.Get(kv.Value); value += d != null ? d.price : 20; }
+            return n;
         }
 
         public float JobCompletion()
@@ -1226,7 +1291,9 @@ namespace TF
                 }
                 else sb.Append("<color=#a0a0ff>Nobody noticed the " + stolen + " fish in your pockets...</color>\n");
             }
-            int total = Mathf.Max(0, pay + timeBonus - deathPenalty - missPenalty - stealPenalty);
+            int lost = LostClientItems(out int lostValue), lostPenalty = 0;
+            if (lost > 0) { lostPenalty = Mathf.RoundToInt(lostValue * 1.5f) + 10 * lost; sb.Append("<color=#ff9a40>Client's items lost (" + lost + "): -$" + lostPenalty + "</color>\n"); }
+            int total = Mathf.Max(0, pay + timeBonus - deathPenalty - missPenalty - stealPenalty - lostPenalty);
             int stars = Mathf.Clamp(Mathf.RoundToInt(comp * 5 - dead - (stealPenalty > 0 ? 2 : 0)), 1, 5);
             int xp = Mathf.RoundToInt((40 + j.pay * 0.15f) * (0.4f + stars * 0.12f) * (0.25f + 0.75f * comp));
             sb.Append("\n<size=140%>Total: <b>$" + total + "</b></size>\n");

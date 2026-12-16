@@ -463,6 +463,7 @@ namespace TF
                 case IK.Van:
                     if (world.locId == 0) return Meta.I.job != null ? "Drive to: " + Meta.I.job.title : "Van (accept a job on your phone first)";
                     if (held != null) return "Stash " + held.def.name + " in the van";
+                    if (!string.IsNullOrEmpty(world.jobOut)) return "Put back first: " + world.jobOut;
                     return "Finish job & drive home (" + Mathf.RoundToInt(world.JobCompletion() * 100) + "% done)";
                 case IK.SellBin:
                     if (held != null) return "Sell " + held.def.name + " for $" + SellPrice(held);
