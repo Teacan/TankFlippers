@@ -1,6 +1,6 @@
 # Tank Flippers: Game State and Roadmap
 
-_Last updated: 2026-12-16 (owner feedback round: bubbles, bonk, glass aim, shop back door, visible dirt, Fishdex collected, put-back rule, human arms)._ **Update this file every time you push** (move items, add the date).
+_Last updated: 2026-12-16 (owner feedback round: bubbles, bonk, glass aim, shop back door, visible dirt, Fishdex collected, put-back rule, human arms, in-hand cleaning)._ **Update this file every time you push** (move items, add the date).
 
 Legend: ✅ done and verified in an automated run · 🟡 implemented, needs more testing or polish · ⬜ planned
 
@@ -154,7 +154,13 @@ Legend: ✅ done and verified in an automated run · 🟡 implemented, needs mor
    Items lost for good (fell out of the world) are fined at payout (1.5 × price + $10 each).
    The list is a network-only tail on `Op.Meta` (`World.jobOut`). Test: `-tf_test putback` (slot 4) prints
    BLOCKED OK, PUTBACK OK, REPLACE OK.
-8. ⬜ Hand-held scrubbing: hold a dirty object close, rotate it with the mouse, scrub it.
+8. ✅ In-hand cleaning (`Gameplay/ToolsInspect.cs`): hold a dirty object and press **F**. It comes up close
+   (slight zoom, no walking), the left hand holds it from below and re-grips smoothly as it turns, a small hand
+   scrub brush sits in the right fist. **RMB + mouse** turns it, the mouse moves the brush, **LMB** scrubs (the brush
+   sticks to the object and slides along edges instead of slipping off), **wheel** zooms, **F / E / Esc** done,
+   **G** drops. Hits use the real mesh triangles (`MeshRay`), not the box collider, so every spot is reachable.
+   Scrubbing in hand is the strongest way to clean decor. The HUD moves the name/bar up and the prompts down
+   while inspecting. Test: `-tf_test handclean` prints HANDCLEAN OK (e.g. 0 → 0.78 → turned → 0.84).
 9. ✅ Human arms (`Art/ArmRig.cs`): shoulder → elbow → wrist two-bone IK, a shirt sleeve with a rolled-up cuff
    at the elbow, a bare tapered forearm and a hand whose fingers ease open / closed (hand meshes cached per
    quantized pose). Used by the world tools (sponge / magnet: palm flat on the back, fingers over the edge;

@@ -168,6 +168,29 @@ namespace TF
         }
         public static Vector3 BrushGrip(float len) => new Vector3(0, len - 0.14f, -0.065f);
 
+        /// <summary>Small hand scrub brush for cleaning objects in the hands: bristles touch at the origin (+z into the
+        /// surface), the handle runs back along +y towards the hand.</summary>
+        public static void HandBrush(MB mb, Color32 accent)
+        {
+            Color32 head = C("2a8ae0"), bristle = C("f4f4f4"), tip = C("d8e8f0");
+            mb.RoundBox(new Vector3(0, 0.005f, -0.034f), new Vector3(0.042f, 0.07f, 0.018f), 0.007f, head, 2);
+            for (int i = 0; i < 12; i++)
+            {
+                var c = new Vector3(((i % 3) - 1) * 0.012f, -0.022f + (i / 3) * 0.0135f, -0.013f);
+                mb.Box(c, new Vector3(0.008f, 0.008f, 0.026f), bristle);
+                mb.Box(c + new Vector3(0, 0, 0.0115f), new Vector3(0.0085f, 0.0085f, 0.003f), tip);
+            }
+            // handle: angled up and away from the bristles, with a grippy accent band
+            mb.Push(new Vector3(0, 0.035f, -0.04f), Quaternion.Euler(-18, 0, 0));
+            mb.Cylinder(Vector3.zero, 0.13f, 0.011f, 0.013f, 10, head);
+            mb.Cylinder(new Vector3(0, 0.05f, 0), 0.07f, 0.0145f, 0.0145f, 10, accent);
+            mb.Sphere(new Vector3(0, 0.13f, 0), 0.013f, head, 5, 8);
+            mb.Pop();
+        }
+        /// <summary>Where the fist closes on the hand brush's handle, and the handle's direction (both brush-local).</summary>
+        public static readonly Vector3 HandBrushGrip = new Vector3(0, 0.035f, -0.04f) + Quaternion.Euler(-18, 0, 0) * new Vector3(0, 0.085f, 0);
+        public static readonly Vector3 HandBrushAxis = Quaternion.Euler(-18, 0, 0) * Vector3.up;
+
         // ------------------------------------------------------------------ gravel vacuum
         /// <summary>Clear intake tube standing in the gravel: intake at the origin, tube up +y.</summary>
         public static void VacTube(MB mb, Color32 accent)

@@ -47,6 +47,7 @@ namespace TF
         Image fade; float fadeT;
         TextMeshProUGUI fps, phoneHint, shopHint; float fpsAcc; int fpsN;
         TextMeshProUGUI putBack; float jobBaseH = 96;
+        float inspShift, inspShiftShown;
         TextMeshProUGUI netInfo;
         Image vignette;
         float cleanPulse;
@@ -425,6 +426,18 @@ namespace TF
             var pt = PlayerTools.I;
             bool free = UIState.CursorFree;
             dot.enabled = !free; ring.enabled = !free && pt != null && (pt.aimTank != null || pt.aimProp != null || pt.aimStation != null);
+            // while an object is held up close, the name + bar move to the top and the prompts to the bottom
+            inspShift = Mathf.MoveTowards(inspShift, pt != null && pt.Inspecting ? 1f : 0f, dt * 5f);
+            if (Mathf.Abs(inspShift - inspShiftShown) > 0.001f)
+            {
+                inspShiftShown = inspShift;
+                float s = inspShift * inspShift * (3 - 2 * inspShift);
+                targetName.rectTransform.anchoredPosition = new Vector2(0, 46 + 330 * s);
+                pctBg.rectTransform.anchoredPosition = new Vector2(0, 30 + 330 * s);
+                targetPct.rectTransform.anchoredPosition = new Vector2(122, 30 + 330 * s);
+                prompt.rectTransform.anchoredPosition = new Vector2(0, -40 - 260 * s);
+                prompt2.rectTransform.anchoredPosition = new Vector2(0, -84 - 260 * s);
+            }
             if (pt != null && !free)
             {
                 prompt.text = pt.prompt; prompt2.text = pt.prompt2; targetName.text = pt.targetName;

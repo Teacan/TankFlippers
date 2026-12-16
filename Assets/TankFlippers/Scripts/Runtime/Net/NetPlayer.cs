@@ -286,6 +286,7 @@ namespace TF
 
         public (Vector3 pos, Quaternion rot) HoldPoint(PropRt p)
         {
+            if (IsOwner && PlayerTools.I != null && PlayerTools.I.InspectPose(p, out var ip, out var ir)) return (ip, ir);
             var b = p.v.mf != null && p.v.mf.sharedMesh != null ? p.v.mf.sharedMesh.bounds : new Bounds(Vector3.zero, Vector3.one * 0.3f);
             float size = b.extents.magnitude * p.def.scale;
             float dist = 0.7f + size * 1.2f;

@@ -9,7 +9,7 @@ namespace TF
     /// Contact tools (sponge, magnet scraper, brush, gravel vac) and the net exist in the world while in use:
     /// they touch the surface the player aims at, and the mouse moves them ("hand mode"), so the player does
     /// the scrubbing / chasing themselves.</summary>
-    public class PlayerTools : MonoBehaviour
+    public partial class PlayerTools : MonoBehaviour
     {
         public static PlayerTools I;
         public ToolId tool = ToolId.Hands;
@@ -93,6 +93,8 @@ namespace TF
             if (marker) Destroy(marker.gameObject);
             if (vm) Destroy(vm.gameObject);
             if (wt) Destroy(wt.gameObject);
+            if (leftArm) Destroy(leftArm.gameObject);
+            PlayerController.Frozen = false; PlayerController.FovMul = 1f;
             if (I == this) { I = null; PlayerController.LookFilter = null; }
             if (np != null) np.worldNetBag = null;
             Sfx.StopLoops();
@@ -124,6 +126,7 @@ namespace TF
         // ------------------------------------------------------------------ hand mode
         Vector2 FilterLook(Vector2 d)
         {
+            if (Inspecting) { inspLook += d; return Vector2.zero; } // the mouse turns / scrubs the object in hand
             if (!handMode) return d;
             handOff += d;
             var cl = new Vector2(Mathf.Clamp(handOff.x, -handMax.x, handMax.x), Mathf.Clamp(handOff.y, -handMax.y, handMax.y));
@@ -171,9 +174,10 @@ namespace TF
             netCd -= dt; gagCd -= dt; cleanedFlash -= dt; grimeWarnCd -= dt;
             var held = Held;
             int carry = Carrying;
+            if (Inspecting && (held == null || held.id != inspectId || carry >= 0 || In.Blocked)) StopInspect();
 
             // ---------------- tool selection (locked while carrying a trailer hose or with the net in the water)
-            if (!In.Blocked && carry < 0 && !netIn)
+            if (!In.Blocked && carry < 0 && !netIn && !Inspecting)
             {
                 var avail = Available();
                 int cur = avail.IndexOf(tool);
@@ -396,12 +400,18 @@ namespace TF
             }
 
             // ---- holding something
+            if (Inspecting) return InspectUpdate(held, dt);
             targetName = held.def.name + (held.broken ? " (BROKEN)" : "");
             if (In.Down(Key.Q)) np.holdYaw -= 45; if (In.Down(Key.R)) np.holdYaw += 45;
             if (In.Key(Key.Q)) np.holdYaw -= 90 * dt; if (In.Key(Key.R)) np.holdYaw += 90 * dt;
             string extra = "";
             bool isPackage = held.def.model == PM.Package || held.def.model == PM.TankBox;
             if (isPackage) extra = "[F] Open   ";
+            if (CanInspect(held))
+            {
+                extra = "[F] Clean it in your hands   ";
+                if (In.Down(Key.F)) { StartInspect(held); return false; }
+            }
             // context actions with E
             if (reelHandled) { }
             else if (aimStation != null)
@@ -1198,7 +1208,7 @@ namespace TF
         void UpdateLoops(bool using_)
         {
             float scrub = scrubIntensity;
-            bool rubbing = engaged && (tool == ToolId.Scraper || tool == ToolId.Sponge || tool == ToolId.Brush) && contactSpeed > 0.05f && !(tool == ToolId.Scraper && magnetLost);
+            bool rubbing = engaged && (tool == ToolId.Scraper || tool == ToolId.Sponge || tool == ToolId.Brush || Inspecting) && contactSpeed > 0.05f && !(tool == ToolId.Scraper && magnetLost);
             float rubAmt = Mathf.Clamp01(contactSpeed / 0.6f);
             Sfx.Loop(0, rubbing, 0.2f + rubAmt * 0.45f, (tool == ToolId.Scraper ? 1.25f : tool == ToolId.Brush ? 1.5f : 0.9f) + rubAmt * 0.25f);
             bool water = (Carrying >= 0 && using_) || (tool == ToolId.Hose && siphonFlow);

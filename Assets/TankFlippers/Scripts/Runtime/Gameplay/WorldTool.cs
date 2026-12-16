@@ -37,6 +37,7 @@ namespace TF
             switch (t)
             {
                 case ToolId.Sponge: w.SetGrime(0); g.localPosition = new Vector3(0, 0, -0.11f); break;
+                case HandBrushId: GearArt.HandBrush(mb, w.accent); w.mf.sharedMesh = mb.ToMesh("hand_brush"); g.localPosition = GearArt.HandBrushGrip; break;
                 case ToolId.Scraper:
                     GearArt.MagnetOuter(mb, w.accent); w.mf.sharedMesh = mb.ToMesh("magnet_out");
                     g.localPosition = GearArt.MagnetGrip;
@@ -70,6 +71,7 @@ namespace TF
                 // how the hand closes on this tool: around the sponge, flat on the magnet, a fist on poles
                 switch (t)
                 {
+                    case HandBrushId: w.arm.SetHand(0.9f, 0.75f); break;
                     case ToolId.Sponge: w.arm.SetHand(0.34f, 0.3f); break;
                     case ToolId.Scraper: w.arm.SetHand(0.4f, 0.35f); break;
                     default: w.arm.SetHand(0.86f, 0.72f); break;
@@ -80,7 +82,20 @@ namespace TF
             return w;
         }
 
+        /// <summary>The small scrub brush used for cleaning objects in the hands (not a selectable tool).</summary>
+        public const ToolId HandBrushId = (ToolId)30;
+
         public void Show(bool on) { if (gameObject.activeSelf != on) gameObject.SetActive(on); }
+
+        /// <summary>Hand brush on an object: bristles at p (n = surface normal towards the user), the handle pointing back
+        /// towards `from` (the hand); a little scrub wobble with `press`.</summary>
+        public void PoseHandBrush(Vector3 p, Vector3 n, Vector3 from, float press)
+        {
+            var back = Vector3.ProjectOnPlane(from - p, n);
+            if (back.sqrMagnitude < 1e-5f) back = UpOn(n);
+            model.SetPositionAndRotation(p + n * (0.002f + (1f - press) * 0.01f), Quaternion.LookRotation(-n, back.normalized));
+            model.localScale = Vector3.one * 0.8f;
+        }
 
         public void ShowArm(bool on) { if (arm != null) arm.Show(on); }
 

@@ -194,7 +194,7 @@ namespace TF
             yield return Boot.Shot("p18_payout");
             HUD.CloseAllPopups();
             yield return new WaitForSeconds(0.5f);
-            Log("back home money " + Meta.I.money + " xp " + Meta.I.xp);
+            Log("back home money " + Meta.I.money + " xp " + Meta.I.xp + " loc " + World.I.locId + (World.I.locId == 0 ? " HOME OK" : " STILL AT JOB (" + World.I.jobOut + ")"));
             Session.Leave(true);
             yield return new WaitForSeconds(1.5f);
             yield return Boot.Shot("p19_title_after");
@@ -449,6 +449,63 @@ namespace TF
             }
             yield return Boot.Shot("a14_vac");
             In.FakeLMB = false;
+            Session.Leave(false);
+            yield return new WaitForSeconds(0.5f);
+            Application.Quit();
+        }
+
+        /// <summary>In-hand cleaning: hold a dirty decoration up close, scrub, turn it, scrub the other side (-tf_test handclean).</summary>
+        public static IEnumerator HandClean()
+        {
+            Options.Name = "Tester"; Options.Char = 2;
+            Session.Delete(4);
+            Session.Host(4, false);
+            yield return WaitGame();
+            var w = World.I;
+            Cmd(x => x.B(TF.Cmd.AcceptJob).I(0));
+            yield return new WaitForSeconds(0.5f);
+            Cmd(x => x.B(TF.Cmd.Travel).I(1));
+            yield return new WaitForSeconds(2.5f);
+            HUD.CloseAllPopups();
+            var jt = FirstTank();
+            PropRt deco = null; float best = -1;
+            foreach (var kv in w.jobDecorOrig)
+                if (w.props.TryGetValue(kv.Key, out var p) && PlayerTools.CanInspect(p) && p.v.mf.sharedMesh.bounds.extents.magnitude > best) { deco = p; best = p.v.mf.sharedMesh.bounds.extents.magnitude; }
+            if (deco == null) { Log("HANDCLEAN FAIL: no client decor"); Application.Quit(); yield break; }
+            yield return FaceTank(jt, 0.9f, 0.1f);
+            int did = deco.id;
+            Cmd(x => x.B(TF.Cmd.Hold).I(did)); yield return new WaitForSeconds(0.5f);
+            PlayerTools.I.BeginInspect();
+            yield return new WaitForSeconds(0.6f);
+            var ds = deco.v.dirt;
+            float c0 = ds.Clean01;
+            Log("inspecting " + deco.def.name + " " + PlayerTools.I.Inspecting + ", left hand " + PlayerTools.I.LeftHandShown + ", clean " + c0.ToString("0.000"));
+            yield return Boot.Shot("h01_inspect");
+            In.FakeLMB = true;
+            for (float t = 0; t < 4f; t += Time.deltaTime)
+            {
+                // sweep the whole visible side: fast scrub circles drifting across a wide Lissajous path
+                In.FakeLook = new Vector2(Mathf.Cos(t * 9f) * 12f + Mathf.Cos(t * 1.3f) * 2.5f, Mathf.Sin(t * 6.5f) * 9f + Mathf.Sin(t * 1.9f) * 2.5f);
+                if (t > 2f && t - Time.deltaTime <= 2f) yield return Boot.Shot("h02_scrub");
+                yield return null;
+            }
+            float c1 = ds.Clean01;
+            In.FakeLMB = false; In.FakeRMB = true;
+            for (float t = 0; t < 0.9f; t += Time.deltaTime) { In.FakeLook = new Vector2(22f, 6f); yield return null; }
+            In.FakeRMB = false; In.FakeLook = Vector2.zero;
+            yield return new WaitForSeconds(0.3f);
+            yield return Boot.Shot("h03_turned");
+            In.FakeLMB = true;
+            for (float t = 0; t < 3f; t += Time.deltaTime) { In.FakeLook = new Vector2(Mathf.Cos(t * 8f) * 12f + Mathf.Cos(t * 1.4f) * 2.5f, Mathf.Sin(t * 5.5f) * 9f + Mathf.Sin(t * 2.1f) * 2.5f); yield return null; }
+            In.FakeLMB = false; In.FakeLook = Vector2.zero;
+            float c2 = ds.Clean01;
+            yield return new WaitForSeconds(0.3f);
+            yield return Boot.Shot("h04_after");
+            Log("scrub frames on the object: " + PlayerTools.I.inspHits);
+            Log("hand clean " + c0.ToString("0.000") + " -> " + c1.ToString("0.000") + " -> turned -> " + c2.ToString("0.000") + (c1 > c0 + 0.05f && c2 > c1 + 0.02f ? "  HANDCLEAN OK" : "  HANDCLEAN FAIL"));
+            PlayerTools.I.EndInspect();
+            yield return new WaitForSeconds(0.3f);
+            Log("after F: inspecting " + PlayerTools.I.Inspecting + ", frozen " + PlayerController.Frozen);
             Session.Leave(false);
             yield return new WaitForSeconds(0.5f);
             Application.Quit();

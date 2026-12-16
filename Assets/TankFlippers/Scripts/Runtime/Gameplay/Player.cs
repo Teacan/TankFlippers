@@ -21,7 +21,9 @@ namespace TF
         public static bool RMB => FakeRMB || (!Blocked && M != null && M.rightButton.isPressed);
         public static bool RMBDown => FakeRMBFrame == Time.frameCount || (!Blocked && M != null && M.rightButton.wasPressedThisFrame);
         public static bool AnyLMBDown => M != null && M.leftButton.wasPressedThisFrame;
-        public static Vector2 Look => Blocked || M == null ? Vector2.zero : M.delta.ReadValue();
+        public static Vector2 Look => (Blocked || M == null ? Vector2.zero : M.delta.ReadValue()) + FakeLook;
+        /// <summary>Test automation can move the mouse (pixels per frame).</summary>
+        public static Vector2 FakeLook;
         public static float Scroll => Blocked || M == null ? 0 : M.scroll.ReadValue().y;
         public static Vector2 Move
         {
@@ -144,6 +146,8 @@ namespace TF
         /// <summary>Lets tools steal mouse look (e.g. to move a sponge across glass): gets the look delta in
         /// degrees and returns what is left for the camera.</summary>
         public static System.Func<Vector2, Vector2> LookFilter;
+        /// <summary>Set while cleaning something in the hands: no walking, a slightly narrower view.</summary>
+        public static bool Frozen; public static float FovMul = 1f;
 
         /// <summary>Set every frame by PlayerTools while a hand-held tool (sponge, magnet scraper) is pressed on a surface:
         /// the camera leans towards that point so the arm stays arm-length. Null = stand upright.</summary>
@@ -172,7 +176,7 @@ namespace TF
             pitch = Mathf.Clamp(pitch, -86f, 86f);
             // move
             stunT -= dt;
-            var input = stunT > 0 ? Vector2.zero : In.Move;
+            var input = stunT > 0 || Frozen ? Vector2.zero : In.Move;
             if (In.GDown(Key.LeftCtrl) || In.GDown(Key.C)) crouching = !crouching;
             bool sprint = In.G(Key.LeftShift) && input.y > 0.1f && !crouching;
             float maxSpd = crouching ? 1.8f : sprint ? 5.8f : 3.5f;
@@ -185,7 +189,7 @@ namespace TF
             hv = Vector3.Lerp(hv, wish, 1 - Mathf.Exp(-accel * dt));
             vel.x = hv.x; vel.z = hv.z;
             if (grounded && vel.y < 0) vel.y = -2f;
-            if (grounded && In.GDown(Key.Space) && stunT <= 0) { vel.y = 5.2f; Sfx.Play(SfxId.Jump, 0.4f); crouching = false; }
+            if (grounded && In.GDown(Key.Space) && stunT <= 0 && !Frozen) { vel.y = 5.2f; Sfx.Play(SfxId.Jump, 0.4f); crouching = false; }
             vel.y -= 17f * dt;
             float targetH = crouching ? 1.2f : 1.75f;
             cc.height = Mathf.MoveTowards(cc.height, targetH, dt * 4f);
@@ -227,7 +231,7 @@ namespace TF
             camPivot.localRotation = Quaternion.Euler(pitch + shakeRot.x, shakeRot.y, shakeRot.z + Mathf.Clamp(-input.x * 1.2f, -2, 2));
             if (Cam != null)
             {
-                float targetFov = Options.Fov + (sprint && Speed > 4f ? 6f : 0f);
+                float targetFov = (Options.Fov + (sprint && Speed > 4f ? 6f : 0f)) * FovMul;
                 fov = Mathf.Lerp(fov, targetFov, 1 - Mathf.Exp(-8 * dt));
                 Cam.fieldOfView = fov;
             }
