@@ -13,6 +13,14 @@ namespace TF
         };
         public static readonly string[] TaskShort = { "Catch fish", "Drain", "Glass inside", "Glass outside", "Gravel", "Decor", "Equipment", "Refill", "Return fish", "Junk", "Decorate" };
 
+        /// <summary>Short task label for job cards (ponds have walls and a bottom, not glass and gravel).</summary>
+        public static string TaskShortName(int t, int loc)
+        {
+            if (Locations.IsPond(loc) && t == (int)Task.GlassIn) return "Pond walls";
+            if (Locations.IsPond(loc) && t == (int)Task.Gravel) return "Pond bottom";
+            return TaskShort[t];
+        }
+
         /// <summary>Task label for a location (ponds have walls, not glass).</summary>
         public static string TaskName(int t, int loc)
         {

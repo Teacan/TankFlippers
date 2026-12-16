@@ -335,7 +335,7 @@ namespace TF
                 var bt = T(card.transform, j.blurb, 18, ink * new Color(1, 1, 1, 0.85f), 20, y, 490, 40);
                 y += Fit(bt, 490) + 8;
                 string tasks = "";
-                for (int t = 0; t < (int)Task.Count; t++) if (j.Has((Task)t)) tasks += (tasks.Length > 0 ? " · " : "") + Jobs.TaskShort[t];
+                for (int t = 0; t < (int)Task.Count; t++) if (j.Has((Task)t)) tasks += (tasks.Length > 0 ? " · " : "") + Jobs.TaskShortName(t, j.loc);
                 var tk = T(card.transform, "<b>" + (j.water == Water.Salt ? "<color=#1e7fd8>SALTWATER</color>" : "<color=#1f9a5a>FRESHWATER</color>") + "</b> · " + j.fish + " fish · " + tasks, 17, ink, 20, y, 490, 40);
                 y += Fit(tk, 490) + 10;
                 T(card.transform, UIKit.Money(j.pay), 40, locked ? Color.white : Mats.Hex("1f9a5a"), 20, y, 220, 56, UIKit.Title);
