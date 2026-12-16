@@ -380,6 +380,80 @@ namespace TF
             Application.Quit();
         }
 
+        /// <summary>First-person arms: every tool's viewmodel, a grab, the sponge on glass, the brush on decor (-tf_test arms).</summary>
+        public static IEnumerator Arms()
+        {
+            Options.Name = "Tester"; Options.Char = 1;
+            Session.Delete(4);
+            Session.Host(4, false);
+            yield return WaitGame();
+            HUD.CloseAllPopups();
+            foreach (var up in ItemDB.All) if (up.cat == ItemCat.Tool && !Meta.I.upgrades.Contains(up.id) && up.tier == 1) Meta.I.upgrades.Add(up.id);
+            var t = FirstTank();
+            yield return FaceTank(t, 1.0f, 0.1f, 0.3f);
+            foreach (var tl in PlayerTools.I.Available())
+            {
+                PlayerTools.I.SetTool(tl);
+                yield return new WaitForSeconds(0.55f);
+                yield return Boot.Shot("a0" + (int)tl + "_" + tl);
+            }
+            PlayerTools.I.SetTool(ToolId.Hands);
+            yield return new WaitForSeconds(0.4f);
+            ViewModel.I.Grab();
+            yield return new WaitForSeconds(0.14f);
+            yield return Boot.Shot("a10_grab");
+            // sponge pressed on the glass, scrubbing
+            PlayerTools.I.SetTool(ToolId.Sponge);
+            yield return FaceTank(t, 0.7f, 0.0f, 0.1f);
+            In.FakeLMB = true;
+            for (float k = 0; k < 1.4f; k += Time.deltaTime)
+            {
+                var tgt = t.v.transform.TransformPoint(new Vector3(Mathf.Sin(k * 5) * 0.2f + 0.1f, t.v.glassBottom + t.v.spec.size.y * 0.55f, t.v.spec.size.z * 0.5f));
+                PlayerController.I.LookAtPoint(tgt);
+                yield return null;
+            }
+            yield return Boot.Shot("a11_sponge_glass");
+            // lower on the glass: the elbow has to bend more
+            for (float k = 0; k < 0.8f; k += Time.deltaTime)
+            {
+                var tgt = t.v.transform.TransformPoint(new Vector3(-0.15f, t.v.glassBottom + t.v.spec.size.y * 0.2f, t.v.spec.size.z * 0.5f));
+                PlayerController.I.LookAtPoint(tgt);
+                yield return null;
+            }
+            yield return Boot.Shot("a12_sponge_low");
+            In.FakeLMB = false;
+            yield return new WaitForSeconds(0.3f);
+            // brush on a decoration inside the tank
+            var deco = FindProp(p => p.tank == t.id && p.slot < 0 && p.v.dirt != null);
+            if (deco != null)
+            {
+                PlayerTools.I.SetTool(ToolId.Brush);
+                var c = deco.v.GetComponentInChildren<Renderer>().bounds.center;
+                var stand = c - t.v.transform.forward * -1f; // in front of the tank
+                stand = t.v.transform.TransformPoint(new Vector3(0, 0, t.v.spec.size.z * 0.5f + 0.75f)); stand.y = World.I.root.position.y;
+                yield return LookFrom(stand, c);
+                In.FakeLMB = true;
+                for (float k = 0; k < 1.2f; k += Time.deltaTime) { PlayerController.I.LookAtPoint(c + new Vector3(Mathf.Sin(k * 6) * 0.03f, 0.02f, 0)); yield return null; }
+                yield return Boot.Shot("a13_brush_decor");
+                In.FakeLMB = false;
+            }
+            else Log("arms: no decor in the shop tank");
+            // gravel vac pushed into the gravel
+            PlayerTools.I.SetTool(ToolId.GravelVac);
+            yield return FaceTank(t, 0.7f, -0.3f, -0.2f);
+            In.FakeLMB = true;
+            for (float k = 0; k < 1.0f; k += Time.deltaTime)
+            {
+                var g = t.v.transform.TransformPoint(new Vector3(Mathf.Sin(k * 4) * 0.15f - 0.1f, t.v.baseY + 0.01f, 0.05f));
+                PlayerController.I.LookAtPoint(g); yield return null;
+            }
+            yield return Boot.Shot("a14_vac");
+            In.FakeLMB = false;
+            Session.Leave(false);
+            yield return new WaitForSeconds(0.5f);
+            Application.Quit();
+        }
+
         /// <summary>The client's decor / equipment must go back in before the van leaves (-tf_test putback).</summary>
         public static IEnumerator PutBack()
         {

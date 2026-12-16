@@ -24,12 +24,27 @@ namespace TF
             sleeve = (Color32)l.shirt;
         }
 
-        /// <summary>First-person hand closed around a handle (view models only).</summary>
+        static Transform buildRoot;
+
+        /// <summary>First-person hand closed around a handle (view models only): a "Wrist" marker the animated arm
+        /// (ArmRig, driven by ViewModel) reaches to. The thumb points along +axis, the forearm leaves along `forearm`.</summary>
         static void Grip(MB mb, bool viewModel, Vector3 at, Vector3 axis, Vector3 forearm, float curl = 0.85f)
         {
-            if (!viewModel) return;
-            LocalColors(out var skin, out var sleeve);
-            BodyArt.GripHand(mb, at, axis, forearm, 1f, skin, sleeve, 0.4f, curl);
+            if (!viewModel || buildRoot == null) return;
+            var f = -forearm.normalized;
+            var a = Vector3.ProjectOnPlane(axis, f);
+            if (a.sqrMagnitude < 1e-5f) a = Vector3.ProjectOnPlane(Vector3.up, f);
+            a.Normalize();
+            var rot = Quaternion.LookRotation(f, Vector3.Cross(f, -a));
+            WristMarker(at - rot * ArmRig.FistCentre, rot, curl, 0.7f);
+        }
+
+        static void WristMarker(Vector3 pos, Quaternion rot, float curl, float thumb)
+        {
+            var w = new GameObject("Wrist");
+            w.transform.SetParent(buildRoot, false);
+            w.transform.localPosition = pos; w.transform.localRotation = rot;
+            var hp = w.AddComponent<HandPose>(); hp.curl = curl; hp.thumb = thumb;
         }
 
         static readonly Vector3 Forearm = new Vector3(0.45f, -0.55f, -0.7f);
@@ -38,6 +53,7 @@ namespace TF
         {
             var root = new GameObject("Tool_" + t);
             root.transform.SetParent(parent, false);
+            buildRoot = root.transform;
             var mat = viewModel ? ViewModelMat : Mats.Vertex;
             var mb = new MB();
             Color32 accent = tier >= 3 ? H("ffd040") : tier == 2 ? H("40e0ff") : H("ff6a3a");
@@ -46,10 +62,7 @@ namespace TF
                 case ToolId.Hands:
                     {
                         if (!viewModel) { Object.Destroy(root); return null; }
-                        LocalColors(out var skin, out var sleeve);
-                        var hr = Quaternion.Euler(8, 0, -20);
-                        BodyArt.Hand(mb, new Vector3(0, 0, -0.07f), hr, 1f, 0.28f, skin, true, null, 0.2f);
-                        BodyArt.Sleeve(mb, new Vector3(0, 0, -0.07f), hr, 0.45f, sleeve, Mats.Shade(sleeve, 0.85f));
+                        WristMarker(new Vector3(0, 0, -0.07f), Quaternion.Euler(8, 0, -20), 0.28f, 0.2f);
                         break;
                     }
                 case ToolId.Net:
@@ -187,6 +200,7 @@ namespace TF
                 var go = Mats.MakeObj("Mesh", mb.ToMesh("tool_" + t), mat, root.transform, !viewModel);
                 go.transform.SetSiblingIndex(0);
             }
+            buildRoot = null;
             return root;
         }
 

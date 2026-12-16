@@ -151,7 +151,7 @@ namespace TF
         Vector3 leanCur;
         /// <summary>Current world-space lean of the camera; aim rays start at the camera minus this so reach is unchanged.</summary>
         public Vector3 LeanOffset => leanCur;
-        const float LeanKeep = 0.8f, LeanMax = 0.45f;
+        const float LeanKeep = 0.46f, LeanMax = 0.6f; // keep the contact about an arm's length away
 
         public void LookAtPoint(Vector3 p)
         {

@@ -141,7 +141,8 @@ namespace TF
             return Quaternion.AngleAxis(handOff.x, cam.up) * Quaternion.AngleAxis(pitchOff, cam.right) * cam.forward;
         }
 
-        static Vector3 Shoulder(Transform cam) => cam.TransformPoint(new Vector3(0.24f, -0.44f, -0.02f));
+        /// <summary>The local player's right shoulder, beside and below the eye (never on screen).</summary>
+        static Vector3 Shoulder(Transform cam) => cam.TransformPoint(new Vector3(0.24f, -0.46f, -0.14f));
 
         WorldTool EnsureWorldTool(ToolId t)
         {
@@ -359,7 +360,7 @@ namespace TF
                         if (aimProp.def.model == PM.Bucket && world.CountFish(FC.Bucket, aimProp.id) > 0) prompt2 = world.CountFish(FC.Bucket, aimProp.id) + " fish inside";
                         if (aimProp.def.model == PM.Package || aimProp.def.model == PM.TankBox) { var c = ItemDB.Get(aimProp.content); if (c != null) prompt2 = "Contains: " + c.name; }
                         if (aimProp.def.model == PM.FishBag) prompt2 = Mathf.Max(1, aimProp.count) + "x " + FishDB.Get(aimProp.content).name;
-                        if (In.Down(Key.E)) { int id = aimProp.id; Cmd(w => w.B(TF.Cmd.Hold).I(id)); Sfx.Play(SfxId.Pick, 0.5f); }
+                        if (In.Down(Key.E)) { int id = aimProp.id; Cmd(w => w.B(TF.Cmd.Hold).I(id)); Sfx.Play(SfxId.Pick, 0.5f); if (vm) vm.Grab(); }
                     }
                     return false;
                 }
@@ -369,7 +370,7 @@ namespace TF
                 {
                     targetName = aimStation.kind == IK.Customer ? NpcName(aimStation.id) : "";
                     prompt = "[E] " + StationPrompt(aimStation, null);
-                    if (In.Down(Key.E)) UseStation(aimStation, null);
+                    if (In.Down(Key.E)) { UseStation(aimStation, null); if (vm) vm.Grab(); }
                     if (aimNpc != null && Vector3.Distance(origin(), aimNpc.transform.position) < 2.4f)
                     {
                         prompt += "   [RMB] Shove";
@@ -902,6 +903,12 @@ namespace TF
                             else tooFar = true;
                         }
                     }
+                    // rocks, plants and fish in the way: the vac works the gravel under them (it used to vanish)
+                    if (surf == null && !tooFar && aimTank != null && aimTank.v.gravel != null)
+                    {
+                        var gc = aimTank.v.gravel.GetComponent<Collider>();
+                        if (gc != null && gc.Raycast(new Ray(origin, dir), out var gh, maxDist)) { surf = aimTank.v.gravel; point = gh.point; normal = Vector3.up; tank = aimTank; }
+                    }
                     break;
                 case ToolId.Washer:
                     radius = tier >= 2 ? 0.16f : 0.12f; strength = Mathf.RoundToInt(30 * tierMul); maxDist = 6.5f;
@@ -1217,7 +1224,10 @@ namespace TF
         public Vector3 hitPoint;
         GameObject model;
         ToolId cur = (ToolId)255;
-        float equipT, swingT = 1, kick, wringT = 1, pumpT = 1;
+        float equipT, swingT = 1, kick, wringT = 1, pumpT = 1, grabT = 1;
+        ArmRig arm; Transform wrist; HandPose wristPose;
+        /// <summary>Camera-local right shoulder of the first-person arm.</summary>
+        static readonly Vector3 VmShoulder = new Vector3(0.22f, -0.3f, -0.15f);
         Vector3 pos; Quaternion rot = Quaternion.identity;
         Vector2 sway;
 
@@ -1242,6 +1252,8 @@ namespace TF
                 head = model.transform.Find("Head");
                 hoseIn = model.transform.Find("HoseIn");
             }
+            wrist = model != null ? model.transform.Find("Wrist") : null;
+            wristPose = wrist != null ? wrist.GetComponent<HandPose>() : null;
             equipT = 0;
         }
 
@@ -1252,6 +1264,8 @@ namespace TF
         public void Kick(float k) { kick = Mathf.Max(kick, k); }
         public void Wring() { wringT = 0; }
         public void Pump() { pumpT = 0; }
+        /// <summary>Quick grab: the hand darts forward and closes (picking something up, pressing a button).</summary>
+        public void Grab() { grabT = 0; }
 
         static bool IsNozzle(ToolId t) => (int)t == 20 || (int)t == 21;
 
@@ -1264,7 +1278,7 @@ namespace TF
                 case ToolId.Net: return new Vector3(0.24f, -0.3f, 0.2f);
                 case ToolId.Scraper: return new Vector3(0.2f, -0.24f, 0.3f);
                 case ToolId.Sponge: return new Vector3(0.19f, -0.22f, 0.34f);
-                case ToolId.GravelVac: return new Vector3(0.2f, -0.32f, 0.2f);
+                case ToolId.GravelVac: return new Vector3(0.2f, -0.28f, 0.24f);
                 case ToolId.Brush: return new Vector3(0.2f, -0.27f, 0.15f);
                 case ToolId.Hose: return new Vector3(0.2f, -0.24f, 0.36f);
                 case ToolId.Washer: return new Vector3(0.21f, -0.22f, 0.26f);
@@ -1277,7 +1291,7 @@ namespace TF
             switch (t)
             {
                 case ToolId.Net: return new Vector3(-14, -6, 0);
-                case ToolId.GravelVac: return new Vector3(28, -4, 0);
+                case ToolId.GravelVac: return new Vector3(10, -6, 0);
                 case ToolId.Brush: return new Vector3(8, -5, 0);
                 case ToolId.Scraper: return new Vector3(-4, -6, 0);
                 case ToolId.Hands: return new Vector3(10, -10, 0);
@@ -1294,6 +1308,7 @@ namespace TF
             swingT = Mathf.Min(1, swingT + dt * 2.8f);
             wringT = Mathf.Min(1, wringT + dt * 1.8f);
             pumpT = Mathf.Min(1, pumpT + dt * 4.5f);
+            grabT = Mathf.Min(1, grabT + dt * 3.2f);
             kick = Mathf.Max(0, kick - dt * 4f);
             var look = In.Look * Options.Sens * 0.002f;
             sway = Vector2.Lerp(sway, new Vector2(Mathf.Clamp(-look.x, -1, 1), Mathf.Clamp(-look.y, -1, 1)), 1 - Mathf.Exp(-10 * dt));
@@ -1340,6 +1355,7 @@ namespace TF
                 if (NetPlayer.Local.emote == 1) { p += new Vector3(0, 0.25f, 0.05f); r += new Vector3(-70, 0, Mathf.Sin(Time.time * 12) * 25); }
                 if (NetPlayer.Local.emote == 3) { p += new Vector3(-0.05f, 0.3f, 0.1f); r += new Vector3(-80, 0, 0); }
             }
+            if (grabT < 1) { float g = Mathf.Sin(grabT * Mathf.PI); p += new Vector3(-0.03f, 0.02f, 0.09f) * g; r += new Vector3(-12f, 0, 0) * g; }
             p.z -= kick * 0.08f; r.x -= kick * 18f;
             pos = Vector3.Lerp(pos, p, 1 - Mathf.Exp(-18 * dt));
             rot = Quaternion.Slerp(rot, Quaternion.Euler(r), 1 - Mathf.Exp(-16 * dt));
@@ -1348,6 +1364,41 @@ namespace TF
             model.transform.localScale = sc;
             bool hide = UIState.PhoneOpen || hideModel;
             if (model.activeSelf == hide) model.SetActive(!hide);
+            UpdateArm(hide);
+        }
+
+        /// <summary>The first-person arm reaches from the shoulder to the tool's wrist marker; the fingers live a little.</summary>
+        void UpdateArm(bool hide)
+        {
+            if (arm == null)
+            {
+                var look = CharArt.PlayerLook(NetPlayer.Local != null ? NetPlayer.Local.CharId : Options.Char);
+                arm = ArmRig.Create("VMArm", transform, look, true, ToolArt.ViewModelMat, Layers.ViewModel);
+            }
+            bool show = !hide && wrist != null && wristPose != null;
+            arm.Show(show);
+            if (!show) return;
+            float t = Time.time;
+            float c = wristPose.curl, th = wristPose.thumb;
+            if (cur == ToolId.Hands)
+            {
+                c = 0.3f + Mathf.Sin(t * 1.1f) * 0.05f; th = 0.25f + Mathf.Sin(t * 0.8f + 1f) * 0.05f; // relaxed, breathing
+                var lp = NetPlayer.Local;
+                if (World.I != null && World.I.HeldBy(NetBoot.LocalId) != null) { c = 0.16f; th = 0.1f; } // palm open under the load
+                if (lp != null && lp.emote == 1) { c = 0.02f; th = 0f; }                                  // wave
+                if (lp != null && lp.emote == 3) { c = 0f; th = 0f; }                                     // high five
+                if (lp != null && lp.emote == 2) { c = 0.5f + Mathf.Sin(t * 9f) * 0.35f; th = 0.6f; }      // dancing: snapping
+            }
+            else
+            {
+                if (using_) { c += 0.08f; th += 0.05f; } // squeeze the handle while working
+                if (cur == ToolId.Sponge && wringT < 1) c += Mathf.Sin(wringT * Mathf.PI) * 0.15f;
+            }
+            if (grabT < 1) { float g = Mathf.Sin(grabT * Mathf.PI); c = Mathf.Lerp(c, 0.95f, g); th = Mathf.Lerp(th, 0.85f, g); }
+            arm.SetHand(c, th);
+            var cam = transform.parent;
+            if (cam == null) return;
+            arm.Pose(cam.TransformPoint(VmShoulder), wrist.position, wrist.rotation, ArmRig.ElbowHint(cam, true));
         }
 
         static float Smooth(float t) => t * t * (3 - 2 * t);

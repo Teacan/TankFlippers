@@ -1,6 +1,6 @@
 # Tank Flippers: Game State and Roadmap
 
-_Last updated: 2026-12-16 (owner feedback round: bubbles, bonk, glass aim, shop back door, visible dirt, Fishdex collected, put-back rule)._ **Update this file every time you push** (move items, add the date).
+_Last updated: 2026-12-16 (owner feedback round: bubbles, bonk, glass aim, shop back door, visible dirt, Fishdex collected, put-back rule, human arms)._ **Update this file every time you push** (move items, add the date).
 
 Legend: ✅ done and verified in an automated run · 🟡 implemented, needs more testing or polish · ⬜ planned
 
@@ -155,13 +155,47 @@ Legend: ✅ done and verified in an automated run · 🟡 implemented, needs mor
    The list is a network-only tail on `Op.Meta` (`World.jobOut`). Test: `-tf_test putback` (slot 4) prints
    BLOCKED OK, PUTBACK OK, REPLACE OK.
 8. ⬜ Hand-held scrubbing: hold a dirty object close, rotate it with the mouse, scrub it.
-9. ⬜ Human hands and arms (elbow, articulated fingers) instead of the stiff "broom" arm.
+9. ✅ Human arms (`Art/ArmRig.cs`): shoulder → elbow → wrist two-bone IK, a shirt sleeve with a rolled-up cuff
+   at the elbow, a bare tapered forearm and a hand whose fingers ease open / closed (hand meshes cached per
+   quantized pose). Used by the world tools (sponge / magnet: palm flat on the back, fingers over the edge;
+   poles: a fist at a comfortable spot on the handle) and by every first-person viewmodel (tools only place a
+   "Wrist" marker; fingers breathe at idle, squeeze while working, snap shut on a grab, open for wave / high five).
+   Out of reach the shoulder slides forward before the arm stretches; the camera leans closer (0.46 m).
+   Also fixed: the gravel vac vanished while the aim crossed a rock or fish (now tests the gravel collider
+   directly), and its viewmodel sat below the screen edge. Test: `-tf_test arms` (shots a00–a14).
 10. 🟡 Customers react to tools (hose, washer, shove, fish slap, bonk): server side and lines done
     (`Op.NpcReact`, `Cmd.NpcGag`, annoyance that builds up and fades, fines); faces / animations to do.
 11. ⬜ Outdoor backyard pond jobs.
 
 New tests: `Tools/run.sh -tf_test fixes` (GLASSAIM / BUBBLES / BONK OK lines), `-tf_test dirt` (REVEAL OK + shots). `-tf_test inspect -tf_slot N`
 loads an existing slot without deleting it and logs the shop layout; the `shop` test prints `BACKDOOR OPEN`.
+
+### Owner feedback round 2 (received 2026-12-16), queued after round 1
+1. ⬜ Sponge grime has no effect and fills too fast; show it as a bar, not a percentage.
+2. ⬜ Unplugging the air pump with fish in the tank starts a timer until they suffocate.
+3. ⬜ Shop tanks stay clean for a few days (slower re-dirtying).
+4. ⬜ Shoving players through walls in multiplayer.
+5. ⬜ Thrown items sometimes fall through the floor.
+6. ⬜ While scrubbing: slower movement, the player sticks to the surface; scraping too wide must not abort.
+7. ⬜ Cleaning table: a folding desk to scrub objects from every angle, delivered in a fancy high-class suitcase.
+8. ⬜ Bucket: handle is misplaced and there is no water inside.
+9. ⬜ Move cleanliness / tank stats into a separate small, cute HUD.
+10. ⬜ You can climb inside a tank; with fish inside, every move may kill one.
+11. ⬜ Some objects have spots that can't be cleaned.
+12. ⬜ Gravel exchange as a job task.
+13. ⬜ Water drained with fish inside: they die after a short time, flopping like real fish on the ground.
+14. ⬜ Upgrades become perks / upgrades unlocked through the level system.
+15. ⬜ Customers walk through walls in the shop.
+16. ⬜ Room lighting.
+17. ⬜ Tank lighting: the tank gets darker when the LED is removed; the LED shines while plugged in.
+18. ⬜ Build tanks from the ground up: gravel, decor and fish.
+19. ⬜ Fish caught from tank 1, put back, then caught from tank 2 are not tracked correctly.
+20. ⬜ Different plants have different effects on the tank.
+21. ⬜ The shop shelf becomes a real shelf to put refurbished / bought equipment (pumps etc.) on.
+22. ⬜ Decoration table: cluster objects / stones into new decor objects for tanks.
+23. ⬜ FishBay: a phone website for replacement tank parts.
+24. ⬜ Night jobs: illegal lake fishing with a jet boat (get caught → flee) or a fish heist breaking into houses;
+    selling stolen fish too fast in your shop makes the police suspect you.
 
 ### Before that
 
@@ -171,7 +205,7 @@ on 2026-12-16: 0 compile errors; `play`, `shop` (fills from the trailer hose), `
 
 Still open from that work (feel tuning needs a human at the controls):
 * Rub speed, magnet slip speed, vac clog rate, sponge grime rate, net catch radius / hoop speed, hose length.
-* The sleeve is a plain toon cylinder; an elbow (two-segment arm) would read better.
+* ~~The sleeve is a plain toon cylinder~~ → replaced by `ArmRig` (2026-12-16).
 * Check the hose path around doors at every location (`-tf_test tour`).
 
 After that, pick from section 6 (known issues) and section 5 (backlog).

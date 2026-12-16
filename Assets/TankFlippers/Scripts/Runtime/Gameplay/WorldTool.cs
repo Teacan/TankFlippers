@@ -13,13 +13,11 @@ namespace TF
         public Transform model, inner, gravel, bag, grip;
         public HoseLine tail;
         public float hoopR = 0.14f;
-        Transform sleeve, hand;
+        ArmRig arm;
         MeshFilter mf;
         Color32 accent;
         float builtLen = -1f, builtGrime = -1f;
         readonly List<Vector3> tailPts = new List<Vector3>(8);
-        static readonly Vector3 FistCentre = new Vector3(0, -0.022f, 0.058f);
-        const float HandScale = 1.12f;
 
         public static WorldTool Create(ToolId t, int tier, CharLook arm, Transform parent)
         {
@@ -68,20 +66,15 @@ namespace TF
             }
             if (arm != null)
             {
-                Color32 shirt = (Color32)arm.shirt, skin = arm.robot ? Mats.C32("8a98a8") : (Color32)arm.skin;
-                var sb = new MB();
-                sb.Push(Vector3.zero, Quaternion.Euler(90, 0, 0));
-                sb.Cylinder(Vector3.zero, 1f, 0.055f, 0.046f, 12, shirt, false);
-                sb.Pop();
-                var so = Mats.MakeObj("Sleeve", sb.ToMesh("sleeve"), Mats.Vertex, go.transform, false);
-                w.sleeve = so.transform;
-                var hb = new MB();
-                BodyArt.Hand(hb, Vector3.zero, Quaternion.identity, HandScale, 0.85f, skin, true, null, 0.75f);
-                hb.Push(Vector3.zero, Quaternion.Euler(90, 0, 0));
-                hb.Cylinder(new Vector3(0, -0.05f, 0), 0.05f, 0.05f, 0.044f, 12, Mats.Shade(shirt, 0.85f), true);
-                hb.Pop();
-                var ho = Mats.MakeObj("Hand", hb.ToMesh("arm_hand"), Mats.Vertex, go.transform, false);
-                w.hand = ho.transform;
+                w.arm = ArmRig.Create("Arm", go.transform, arm, true, Mats.Vertex);
+                // how the hand closes on this tool: around the sponge, flat on the magnet, a fist on poles
+                switch (t)
+                {
+                    case ToolId.Sponge: w.arm.SetHand(0.34f, 0.3f); break;
+                    case ToolId.Scraper: w.arm.SetHand(0.4f, 0.35f); break;
+                    default: w.arm.SetHand(0.86f, 0.72f); break;
+                }
+                w.arm.SnapHand();
                 w.ShowArm(false); // shown by PoseArm
             }
             return w;
@@ -89,11 +82,10 @@ namespace TF
 
         public void Show(bool on) { if (gameObject.activeSelf != on) gameObject.SetActive(on); }
 
-        public void ShowArm(bool on)
-        {
-            if (hand != null && hand.gameObject.activeSelf != on) hand.gameObject.SetActive(on);
-            if (sleeve != null && sleeve.gameObject.activeSelf != on) sleeve.gameObject.SetActive(on);
-        }
+        public void ShowArm(bool on) { if (arm != null) arm.Show(on); }
+
+        /// <summary>Finger pose of the local arm (0 open … 1 fist), eased.</summary>
+        public void SetFingers(float curl, float thumb) { if (arm != null) arm.SetHand(curl, thumb); }
 
         /// <summary>Sponge colour shifts from fresh yellow to murky green-brown as it soaks up grime.</summary>
         public void SetGrime(float g)
@@ -208,7 +200,7 @@ namespace TF
         /// <summary>The local player's arm: from a shoulder point below the screen to the grip.</summary>
         public void PoseArm(Vector3 shoulder, Vector3 axisHint)
         {
-            if (hand == null) return;
+            if (arm == null) return;
             ShowArm(true);
             var gp = grip.position;
             var fwd = gp - shoulder;
@@ -219,11 +211,47 @@ namespace TF
             else up = Vector3.Cross(fwd, -Vector3.ProjectOnPlane(axisHint, fwd).normalized); // fist closed around the pole, thumb up
             if (up.sqrMagnitude < 1e-4f) up = Vector3.up;
             var rot = Quaternion.LookRotation(fwd, up.normalized);
-            hand.SetPositionAndRotation(gp - rot * (FistCentre * HandScale), rot);
-            var wrist = hand.position - fwd * 0.04f;
-            var d = wrist - shoulder;
-            sleeve.SetPositionAndRotation(shoulder, Quaternion.LookRotation(d.sqrMagnitude > 1e-6f ? d : fwd));
-            sleeve.localScale = new Vector3(1, 1, Mathf.Max(0.01f, d.magnitude));
+            var cam = PlayerController.Cam != null ? PlayerController.Cam.transform : null;
+            if (tool == ToolId.Sponge || tool == ToolId.Scraper)
+            {
+                // the palm lies flat on the back of the sponge / magnet (the side facing the user), fingers pointing
+                // away from the shoulder along the surface and curled over the edge
+                var n = -model.forward;
+                var back = model.TransformPoint(new Vector3(0, 0, tool == ToolId.Sponge ? -0.118f : -0.062f));
+                var along = Vector3.ProjectOnPlane(back - shoulder, n);
+                if (along.sqrMagnitude < 1e-4f) along = UpOn(n);
+                var prot = Quaternion.LookRotation(along.normalized, n);
+                var wrist = back + n * 0.004f - prot * (new Vector3(0, -0.016f, 0.046f) * ArmRig.HandScale);
+                arm.Pose(shoulder, wrist, prot, ArmRig.ElbowHint(cam, true));
+                return;
+            }
+            if (tool == ToolId.Brush || tool == ToolId.GravelVac || tool == ToolId.Net)
+            {
+                // hold long handles where a hand naturally is (in front of the chest), not at the very top by the face
+                var axis = model.up;
+                var top = gp;
+                float len = Vector3.Dot(top - model.position, axis);
+                var bottom = top - axis * Mathf.Max(0f, len - 0.3f); // never closer than 0.3 m to the working end
+                // pick the spot on the handle that is a comfortable arm's length from the shoulder and not above the chest
+                float best = float.MaxValue;
+                for (int i = 0; i <= 24; i++)
+                {
+                    var c = Vector3.Lerp(bottom, top, i / 24f);
+                    float cost = Mathf.Abs((c - shoulder).magnitude - 0.55f);
+                    if (cam != null)
+                    {
+                        var lc = cam.InverseTransformPoint(c);
+                        cost += Mathf.Max(0f, lc.y + 0.12f) * 2.5f;  // hand higher than the chest
+                        cost += Mathf.Max(0f, 0.25f - lc.z) * 2f;    // hand right in front of the face
+                    }
+                    if (cost < best) { best = cost; gp = c; }
+                }
+                fwd = gp - shoulder; if (fwd.sqrMagnitude < 1e-4f) fwd = Vector3.forward; fwd.Normalize();
+                up = Vector3.Cross(fwd, -Vector3.ProjectOnPlane(axisHint, fwd).normalized);
+                if (up.sqrMagnitude < 1e-4f) up = Vector3.up;
+                rot = Quaternion.LookRotation(fwd, up.normalized);
+            }
+            arm.Pose(shoulder, gp - rot * ArmRig.FistCentre, rot, ArmRig.ElbowHint(cam, true));
         }
 
         /// <summary>Direction of a long handle reaching from p (inside a tank) up and out through the top
