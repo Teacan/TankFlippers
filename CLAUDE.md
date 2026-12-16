@@ -29,6 +29,7 @@ Tools/build.sh TF.TFSetup.SetupProject # recreate layers / renderer / net prefab
 Tools/run.sh -tf_test play             # solo play-through, writes screenshots p01..p19
 Tools/run.sh -tf_test shop             # shop systems: repair, unbox, buy, plant, bag, sell, steal (s01..s05)
 Tools/run.sh -tf_test saveload         # save → title → load: prints SAVELOAD OK / DIFF
+Tools/lan4.sh                          # host + 3 clients: gags, late join, leave/rejoin; prints MATCH per client
 Tools/run.sh -tf_test progression      # debt → finale → refusal → ending: prints PROGRESSION OK / FAIL
 Tools/run.sh -tf_test tour             # visit every job location (-tf_from 1 -tf_to 11), 2 shots each
 TF_W=2560 TF_H=1440 Tools/run.sh -tf_test ui -tf_shotname r1440   # every menu + phone app

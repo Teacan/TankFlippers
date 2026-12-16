@@ -1,6 +1,6 @@
 # Tank Flippers: Game State and Roadmap
 
-_Last updated: 2026-12-16 (progression pass)._ **Update this file every time you push** (move items, add the date).
+_Last updated: 2026-12-16 (multiplayer pass)._ **Update this file every time you push** (move items, add the date).
 
 Legend: ✅ done and verified in an automated run · 🟡 implemented, needs more testing or polish · ⬜ planned
 
@@ -103,9 +103,8 @@ Legend: ✅ done and verified in an automated run · 🟡 implemented, needs mor
 
 ## 3. In progress (where the last session stopped)
 
-Phone/jobs/story/progression pass is done (section 4, item 2). **Next: item 3, the multiplayer pass.**
-`Tools/lan.sh` starts one host + one client; extend it (or add `lan4.sh`) for 3–4 instances and a
-late-join / leave / rejoin script.
+Multiplayer pass is done (section 4, item 3). **Next: item 4, polish** (4K UI check, options persistence,
+credits screen, first-time hints, sound mix).
 
 ## 4. Next up (ordered)
 
@@ -115,8 +114,10 @@ late-join / leave / rejoin script.
    the front door), `ui` screenshots every menu and phone app (identical layout at 1080p and 1440p),
    `progression` covers debt payment → finale job (level 9) → a half-done finale is refused → ending.
    Still to do: tool-unlock purchases (AquaMart, level-gated) aren't covered by a test yet.
-3. ⬜ Multiplayer pass: 3–4 player test, late join mid-job, client leaving and rejoining, host leaving,
-   gag interactions verified over the network, each character's look in game.
+3. ✅ Multiplayer pass: `Tools/lan4.sh` runs host + 3 clients on one PC: shove / hose / high-five in the shop,
+   job travel, client B leaves and rejoins at the job, client C joins late mid-job. All four end with
+   identical dirt checksums (prints MATCH per client). Not covered yet: the host quitting mid-job
+   (clients should return to the title with a message) and two PCs on a real network.
 4. ⬜ Polish: UI at 2560×1440 and 3840×2160 (screenshots), options persistence, menu transitions, title flow,
    tutorial hints for first-time players, sound mix, a credits screen.
 5. ⬜ Final: full regression (`play`, `shop`, `lan`), save `Main.unity`, update docs, push.
