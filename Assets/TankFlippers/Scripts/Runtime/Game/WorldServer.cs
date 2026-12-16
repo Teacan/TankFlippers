@@ -77,6 +77,7 @@ namespace TF
             E(Op.FishSpawn).I(uid).I(sp).B((byte)c).I(cid).V(pos).B(0).F(sick).Bo(dead).Bo(owned).Bo(stolen);
             Commit();
             Dex(sp, 1);
+            DexIfShop(sp, c, cid);
             return fish[uid];
         }
 
@@ -84,7 +85,17 @@ namespace TF
         {
             E(Op.FishMove).I(f.a.uid).B((byte)c).I(cid).V(pos).F(f.a.sick).Bo(f.a.state == FishState.Dead).Bo(f.stolen);
             Commit();
+            DexIfShop(f.a.sp.id, c, cid);
         }
+
+        /// <summary>A fish only counts as obtained (Fishdex level 3) once it lives in one of your shop tanks:
+        /// catching it on a job is level 2.</summary>
+        void DexIfShop(int sp, FC c, int cid)
+        {
+            if (c == FC.Tank && tanks.TryGetValue(cid, out var t) && t.shop) Dex(sp, 3);
+        }
+        /// <summary>Loading the shop re-registers its fish silently (old saves get their shop fish as obtained).</summary>
+        bool dexQuiet;
 
         public void S_RemoveFish(FishRt f) { E(Op.FishRemove).I(f.a.uid); Commit(); }
         public void S_RemoveProp(PropRt p) { E(Op.PropRemove).I(p.id); Commit(); }
@@ -97,7 +108,12 @@ namespace TF
             {
                 bool isNew = Meta.I.dex[sp] == 0;
                 Meta.I.dex[sp] = lvl;
-                if (lvl == 2) S_Toast("Fishdex: " + FishDB.Get(sp).name + " registered!", ToastKind.Dex);
+                if (!dexQuiet)
+                {
+                    var n = FishDB.Get(sp).name;
+                    if (lvl == 2) S_Toast("Fishdex: caught a " + n + "! Keep one in your shop to collect it.", ToastKind.Dex);
+                    else if (lvl == 3) S_Toast("Fishdex: " + n + " added to your collection!", ToastKind.Dex);
+                }
                 S_Meta();
             }
         }
@@ -602,7 +618,6 @@ namespace TF
                         for (int i = 0; i < Mathf.Max(1, p.count); i++)
                         {
                             var f = S_SpawnFish(p.content, FC.Tank, tid, t.v.WorldToLocal(t.v.transform.position + Vector3.up * (t.v.WaterTopWorld - t.v.transform.position.y - 0.08f)), 0, false, false);
-                            Dex(p.content, 2);
                         }
                         if (sp.water != t.type) S_Toast(sp.name + " needs " + sp.water + "water! It will get sick in here.", ToastKind.Warn, from);
                         S_Fx(0, t.v.transform.position + Vector3.up * (t.v.WaterTopWorld - t.v.transform.position.y), Vector3.up);
@@ -917,7 +932,7 @@ namespace TF
             Meta.I.money -= cost;
             if (locId == 0) S_SpawnProp(ItemDB.FishBag, DeliveryPoint(), Quaternion.identity, false, -1, -1, 0, 0, sp, count);
             else pendingDeliveries.Add((ItemDB.FishBag, sp, count));
-            Dex(sp, 2);
+            Dex(sp, 1);
             S_Toast("Bought " + count + "x " + s.name + ".", ToastKind.Money, from);
             S_Meta();
         }
@@ -1369,6 +1384,12 @@ namespace TF
         }
 
         public void LoadShop()
+        {
+            dexQuiet = true;
+            try { LoadShopInner(); } finally { dexQuiet = false; }
+        }
+
+        void LoadShopInner()
         {
             if (shopData == null) { NewShop(); return; }
             var r = new R(shopData);

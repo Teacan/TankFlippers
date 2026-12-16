@@ -268,7 +268,7 @@ namespace TF
                 if (s.exists)
                 {
                     Label(c.transform, s.shop, 32, ink, new Vector2(0, 118), new Vector2(330, 60), UIKit.Title);
-                    Label(c.transform, "Day " + s.day + " · Level " + s.level + "\n" + UIKit.Money(s.money) + " cash\nDebt: " + (s.debt > 0 ? UIKit.Money(s.debt) : "paid!") + "\nFishdex: " + s.dex + " caught\n<size=18><color=#00000088>" + s.when.ToString("g") + "</color></size>", 24, ink, new Vector2(0, 10), new Vector2(330, 180), UIKit.Bold);
+                    Label(c.transform, "Day " + s.day + " · Level " + s.level + "\n" + UIKit.Money(s.money) + " cash\nDebt: " + (s.debt > 0 ? UIKit.Money(s.debt) : "paid!") + "\nFishdex: " + s.dex + " collected\n<size=18><color=#00000088>" + s.when.ToString("g") + "</color></size>", 24, ink, new Vector2(0, 10), new Vector2(330, 180), UIKit.Bold);
                     Btn(c.transform, "CONTINUE", () => { pendingSlot = slot; Show(Screen_.Chars); }, UIKit.Coral, new Vector2(0, -120), new Vector2(300, 66), 30);
                     Btn(c.transform, "Delete", () => { Session.Delete(slot); Show(Screen_.Slots); }, new Color(0.5f, 0.1f, 0.15f), new Vector2(0, -180), new Vector2(160, 40), 20);
                 }

@@ -112,6 +112,12 @@ namespace TF
                     yield return new WaitForSeconds(0.35f);
                 }
                 yield return Boot.Shot("p12_net_full");
+                {
+                    // fish caught on a job are 'caught' (2), not 'collected' (3): that takes your shop
+                    int caught = 0, wrong = 0;
+                    foreach (var f in World.I.fish.Values) if (f.c == FC.Net) { caught++; if (Meta.I.dex[f.a.sp.id] != 2) wrong++; }
+                    Log("dex after netting " + caught + " fish: " + (caught > 0 && wrong == 0 ? "DEX JOB OK" : "DEX JOB CHECK (" + wrong + " not at level 2)"));
+                }
                 // release in bucket
                 PropRt bucket = null; foreach (var p in World.I.props.Values) if (p.def.model == PM.Bucket) bucket = p;
                 if (bucket != null) { int bid = bucket.id; Cmd(w => w.B(TF.Cmd.NetRelease).B(0).I(bid).V(bucket.T.position)); }
@@ -556,9 +562,11 @@ namespace TF
             int fishBefore = World.I.CountFish(FC.Tank, tank.id);
             if (bag != null)
             {
-                int bgid = bag.id; int tid5 = tank.id;
+                int bgid = bag.id; int tid5 = tank.id; int bsp = bag.content;
+                int dexBought = Meta.I.dex[bsp];
                 Cmd(w => w.B(TF.Cmd.Hold).I(bgid)); yield return new WaitForSeconds(0.3f);
                 Cmd(w => w.B(TF.Cmd.BagRelease).I(bgid).I(tid5)); yield return new WaitForSeconds(0.5f);
+                Log("dex " + FishDB.Get(bsp).name + ": bought " + dexBought + " -> in shop tank " + Meta.I.dex[bsp] + (Meta.I.dex[bsp] == 3 ? "  DEX SHOP OK" : "  DEX SHOP FAIL"));
             }
             Log("planted " + planted + " fish in tank " + fishBefore + " -> " + World.I.CountFish(FC.Tank, tank.id));
             yield return new WaitForSeconds(1.5f);

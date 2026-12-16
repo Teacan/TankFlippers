@@ -179,7 +179,7 @@ namespace TF
                 case App.Jobs: return m.board.Count + "|" + m.active + "|" + (m.job != null ? m.job.seed : 0) + "|" + m.Level + "|" + (w != null ? w.locId : -1) + "|" + m.day;
                 case App.AquaMart: return m.money / 1 + "|" + m.Level + "|" + m.upgrades.Count + "|" + martCat + "|" + string.Join(",", m.supplies);
                 case App.FishMart: return m.money + "|" + m.Level + "|" + fishFilter + "|" + m.DexCount(1);
-                case App.Dex: return m.DexCount(1) + "|" + m.DexCount(2) + "|" + dexSel;
+                case App.Dex: return m.DexCount(1) + "|" + m.DexCount(2) + "|" + m.DexCount(3) + "|" + dexSel;
                 case App.Messages: return m.inbox.Count + "|" + m.Unread;
                 case App.Bank: return m.money + "|" + m.debt + "|" + m.jobsDone;
                 case App.Shop: return m.shopName + "|" + (w != null ? w.tanks.Count + "|" + w.locId : "") + "|" + m.day;
@@ -437,8 +437,8 @@ namespace TF
         void BuildDex()
         {
             var m = Meta.I;
-            int seen = m.DexCount(1), caught = m.DexCount(2);
-            var top = UIKit.Text(page, "Seen <b>" + seen + "</b> · Caught <b>" + caught + "</b> / " + FishDB.Count, 22, Color.white, UIKit.Bold, TextAlignmentOptions.Center, "Top");
+            int seen = m.DexCount(1), caught = m.DexCount(2), owned = m.DexCount(3);
+            var top = UIKit.Text(page, "Seen <b>" + seen + "</b> · Caught <b>" + caught + "</b> · <color=#ffd040>Collected <b>" + owned + "</b></color> / " + FishDB.Count, 22, Color.white, UIKit.Bold, TextAlignmentOptions.Center, "Top");
             top.rectTransform.anchorMin = new Vector2(0, 1); top.rectTransform.anchorMax = new Vector2(1, 1); top.rectTransform.pivot = new Vector2(0.5f, 1); top.rectTransform.sizeDelta = new Vector2(0, 36); top.rectTransform.anchoredPosition = new Vector2(0, -6);
             if (dexSel >= 0)
             {
@@ -452,7 +452,12 @@ namespace TF
                 T(card.transform, s.name, 34, UIKit.Ink, 24, 326, 480, 46, UIKit.Title);
                 T(card.transform, "<i>" + s.latin + "</i>", 19, UIKit.Navy3, 24, 370, 480, 30);
                 T(card.transform, "<color=#" + UIKit.Hex(UIKit.RarityColor(s.rarity) * 0.75f) + "><b>" + s.rarity.ToString().ToUpper() + "</b></color>  ·  " + (s.water == Water.Salt ? "Saltwater" : s.water == Water.Brackish ? "Brackish" : "Freshwater") + "  ·  " + s.cat + "  ·  ~" + Mathf.RoundToInt(s.length * 100) + " cm  ·  " + UIKit.Money(s.price), 19, UIKit.Ink, 24, 402, 480, 56, UIKit.Bold);
-                T(card.transform, s.desc, 20, UIKit.Ink, 24, 460, 480, 220);
+                int dst = m.dex[s.id];
+                string status = dst >= 3 ? "<color=#1f8a4a><b>COLLECTED</b></color> - it has lived in your shop."
+                    : dst == 2 ? "<color=#c07a10><b>CAUGHT</b></color> on a job. Keep one in a shop tank to collect it."
+                    : "<color=#5a6478><b>SEEN</b></color> only. Catch one and bring it home.";
+                T(card.transform, status, 19, UIKit.Ink, 24, 458, 480, 30);
+                T(card.transform, s.desc, 20, UIKit.Ink, 24, 492, 480, 200);
                 B(card.transform, "‹ BACK", () => { dexSel = -1; Rebuild(true); }, UIKit.Navy3, 20, 0, 150, 50, 22).transform.GetComponent<RectTransform>().At(0.5f, 0, new Vector2(0, 16), new Vector2(180, 52));
                 return;
             }
@@ -465,16 +470,23 @@ namespace TF
             foreach (var s in FishDB.All)
             {
                 int st = m.dex[s.id];
-                var cell = UIKit.Panel(gridGo, st == 0 ? new Color(0, 0, 0, 0.35f) : UIKit.RarityColor(s.rarity) * new Color(1, 1, 1, st == 2 ? 0.85f : 0.4f), 16, "Cell");
+                var cell = UIKit.Panel(gridGo, st == 0 ? new Color(0, 0, 0, 0.35f) : UIKit.RarityColor(s.rarity) * new Color(1, 1, 1, st >= 3 ? 0.9f : st == 2 ? 0.6f : 0.4f), 16, "Cell");
                 UIKit.Outline(cell, new Color(0, 0, 0, 0.4f), 3);
                 var ri = UIKit.Node(cell.transform, "Icon").gameObject.AddComponent<RawImage>();
                 ri.rectTransform.Fill(6, 34, 6, 6); ri.texture = Icons.Fish(s); ri.raycastTarget = false;
                 ri.color = st == 0 ? new Color(0, 0, 0, 0.85f) : st == 1 ? new Color(0.55f, 0.6f, 0.7f, 1) : Color.white;
-                var l = UIKit.Text(cell.transform, st == 0 ? "???" : s.name, 16, st == 2 ? UIKit.Ink : Color.white, UIKit.Bold, TextAlignmentOptions.Center, "N");
+                var l = UIKit.Text(cell.transform, st == 0 ? "???" : s.name, 16, st >= 3 ? UIKit.Ink : Color.white, UIKit.Bold, TextAlignmentOptions.Center, "N");
                 l.rectTransform.anchorMin = new Vector2(0, 0); l.rectTransform.anchorMax = new Vector2(1, 0); l.rectTransform.pivot = new Vector2(0.5f, 0); l.rectTransform.sizeDelta = new Vector2(-8, 34); l.rectTransform.anchoredPosition = new Vector2(0, 2);
                 l.textWrappingMode = TextWrappingModes.NoWrap; l.overflowMode = TextOverflowModes.Ellipsis;
                 var num = UIKit.Text(cell.transform, "#" + (s.id + 1).ToString("000"), 13, new Color(1, 1, 1, 0.7f), UIKit.Bold, TextAlignmentOptions.TopLeft, "Num");
                 num.rectTransform.Fill(8, 0, 0, 4);
+                if (st >= 2)
+                {
+                    // collected = gold star, caught on a job (not home yet) = outlined star
+                    var badge = UIKit.Text(cell.transform, st >= 3 ? "★" : "☆", 22, st >= 3 ? UIKit.Sun : new Color(1, 1, 1, 0.75f), UIKit.Bold, TextAlignmentOptions.TopRight, "Badge");
+                    badge.rectTransform.Fill(0, 8, 2, 4);
+                    badge.outlineWidth = 0.2f; badge.outlineColor = new Color32(20, 20, 40, 255);
+                }
                 if (st >= 1)
                 {
                     var b = cell.gameObject.AddComponent<Button>();

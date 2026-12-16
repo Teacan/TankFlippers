@@ -1,6 +1,6 @@
 # Tank Flippers: Game State and Roadmap
 
-_Last updated: 2026-12-16 (owner feedback round: bubbles, bonk, glass aim, shop back door, visible dirt)._ **Update this file every time you push** (move items, add the date).
+_Last updated: 2026-12-16 (owner feedback round: bubbles, bonk, glass aim, shop back door, visible dirt, Fishdex collected)._ **Update this file every time you push** (move items, add the date).
 
 Legend: ✅ done and verified in an automated run · 🟡 implemented, needs more testing or polish · ⬜ planned
 
@@ -142,7 +142,11 @@ Legend: ✅ done and verified in an automated run · 🟡 implemented, needs mor
    and interior voxels counted (16-76 % of voxels per prop are real surface): `DirtSurface.MaskToMesh` keeps only
    voxels that shade the mesh; (c) the pane columns under the corner posts stay clean. At 88 % (relative) the
    remaining dirt of a layer gets a soft pulsing outline (`_DirtReveal`, toon + glass). Test: `-tf_test dirt`.
-6. ⬜ Fishdex: a fish only counts as *obtained* after it has been in your shop.
+6. ✅ Fishdex levels: 1 seen, 2 caught on a job, 3 **collected** = it has lived in one of your shop tanks
+   (`World.DexIfShop` on every fish spawn / move). Buying is no longer "caught"; loading a shop registers its
+   fish silently (old saves keep 2 = caught). Phone: Seen / Caught / Collected counts, gold star = collected,
+   outlined star = caught; the detail card says what is missing. Save slots show "N collected".
+   Tests: `shop` prints DEX SHOP OK, `play` prints DEX JOB OK.
 7. ⬜ Decor / equipment taken out of a job tank must go back in (broken gear replaced) to finish.
 8. ⬜ Hand-held scrubbing: hold a dirty object close, rotate it with the mouse, scrub it.
 9. ⬜ Human hands and arms (elbow, articulated fingers) instead of the stiff "broom" arm.

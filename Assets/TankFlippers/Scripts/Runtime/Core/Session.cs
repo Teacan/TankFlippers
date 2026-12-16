@@ -30,7 +30,7 @@ namespace TF
                 int ver = r.I();
                 if (ver != SaveVersion) return s;
                 var m = new Meta(); m.Read(new R(r.Bytes()));
-                s.exists = true; s.shop = m.shopName; s.day = m.day; s.money = m.money; s.level = m.Level; s.debt = m.debt; s.dex = m.DexCount(2);
+                s.exists = true; s.shop = m.shopName; s.day = m.day; s.money = m.money; s.level = m.Level; s.debt = m.debt; s.dex = m.DexCount(3);
                 s.when = File.GetLastWriteTime(p);
             }
             catch (Exception e) { Debug.LogWarning("[TF] save peek failed: " + e.Message); }
