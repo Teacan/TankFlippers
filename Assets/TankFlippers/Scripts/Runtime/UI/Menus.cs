@@ -41,6 +41,8 @@ namespace TF
         }
 
         // ================================================================== static API
+        /// <summary>Test hook: show a menu screen by index (1 Title, 2 Slots, 3 Chars, 4 Join, 5 Options, 6 Pause, 9 Help).</summary>
+        public static void ShowScreenPublic(int s) { Create(); if (I.backdrop == null) I.BuildBackdrop(); I.Show((Screen_)s); }
         public static void ShowTitle() { Create(); I.BuildBackdrop(); I.Show(Screen_.Title); Music.Play(6); }
         public static void Hide() { if (I == null) return; I.Show(Screen_.None); I.ClearBackdrop(); }
         public static void ShowError(string msg) { Create(); I.errorMsg = msg; if (I.backdrop == null) I.BuildBackdrop(); I.Show(Screen_.Error); }
@@ -212,9 +214,10 @@ namespace TF
         // ================================================================== title
         void BuildTitle()
         {
-            var grad = UIKit.Node(panel, "Grad"); grad.anchorMin = new Vector2(0, 0); grad.anchorMax = new Vector2(0.45f, 1); grad.offsetMin = grad.offsetMax = Vector2.zero;
-            var gi = grad.gameObject.AddComponent<Image>(); gi.color = new Color(0.04f, 0.06f, 0.16f, 0.55f);
-            var logo = UIKit.Heading(panel, "TANK\nFLIPPERS", 150, UIKit.Aqua, TextAlignmentOptions.Left);
+            var grad = UIKit.Node(panel, "Grad"); grad.anchorMin = new Vector2(0, 0); grad.anchorMax = new Vector2(0.55f, 1); grad.offsetMin = grad.offsetMax = Vector2.zero;
+            var gi = grad.gameObject.AddComponent<Image>(); gi.sprite = Tex.GradientH(new Color(0.04f, 0.06f, 0.16f, 0.7f), new Color(0.04f, 0.06f, 0.16f, 0f)); gi.color = Color.white;
+            // white base colour: TMP multiplies it with the vertex gradient (aqua x sun came out green)
+            var logo = UIKit.Heading(panel, "TANK\nFLIPPERS", 150, Color.white, TextAlignmentOptions.Left);
             logo.rectTransform.At(0, 1, new Vector2(110, -70), new Vector2(900, 360)); logo.lineSpacing = -28;
             logo.outlineWidth = 0.28f; logo.characterSpacing = 4;
             logo.colorGradient = new VertexGradient(UIKit.Sun, UIKit.Sun, UIKit.Coral, UIKit.Pink); logo.enableVertexGradient = true;

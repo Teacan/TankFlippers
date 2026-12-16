@@ -142,7 +142,12 @@ namespace TF
             if (m.Level >= 3 && (m.story & 2) == 0) { m.story |= 2; m.AddMsg("Dispatch", "You're getting famous! Saltwater clients are calling. Remember: saltwater tanks need Sea Salt Mix when you refill them (Hose: press R to switch to salt)."); }
             if (m.Level >= 5 && (m.story & 4) == 0) { m.story |= 4; m.AddMsg("Dr. Kraken", "I have... specimens. They need a cleaner who doesn't ask questions. Or scream. Mostly the screaming."); }
             if (m.Level >= 7 && (m.story & 8) == 0) { m.story |= 8; m.AddMsg("AquaCorp (Gillbert Sharkowitz)", "So, the little shop is doing well. Pay off the debt and I'll give you a shot at MY tank at Splashtopia. Nobody has ever cleaned it. Nobody has ever come BACK."); }
-            if (j.loc == 11)
+            if (j.loc == 11 && stars < 3)
+            {
+                m.AddMsg("AquaCorp (Gillbert Sharkowitz)", "HA! You call THAT clean? The Leviathan Guppy can't even see its own reflection. The deal stands until my tank SPARKLES. The job is back on your board.");
+                if (World.I != null) World.I.S_Popup("NOT GOOD ENOUGH", "Sharkowitz inspects the mega tank with a monocle and a sneer.\n<b>You need at least 3 stars to win the shop for good.</b>\nThe Splashtopia job is back on your board: try again!");
+            }
+            else if (j.loc == 11)
             {
                 m.ended = 1;
                 m.AddMsg("Great-Uncle Barnaby", "You did it, kiddo! Sharkowitz is speechless, the Leviathan Guppy is sparkling and the shop is free! I'm so proud I fell off my boat. Keep cleaning - the fish need you.");
@@ -156,7 +161,8 @@ namespace TF
             if (m.debt <= 0 && (m.story & 16) == 0)
             {
                 m.story |= 16;
-                m.AddMsg("AquaCorp (Gillbert Sharkowitz)", "Paid in full?! Impossible! ...Fine. A deal is a deal. But if you want the shop to be truly FREE of AquaCorp forever, clean my Splashtopia mega tank. The job is on your board. Good luck. You'll need it.");
+                m.AddMsg("AquaCorp (Gillbert Sharkowitz)", "Paid in full?! Impossible! ...Fine. A deal is a deal. But if you want the shop to be truly FREE of AquaCorp forever, clean my Splashtopia mega tank. The job is on your board. Good luck. You'll need it." +
+                    (m.Level < Locations.Def(11).level ? " (I don't let amateurs near my Leviathan. Come back when you're LEVEL " + Locations.Def(11).level + ".)" : ""));
                 Jobs.GenerateBoard(m, new System.Random(m.day * 99));
             }
         }

@@ -29,6 +29,10 @@ Tools/build.sh TF.TFSetup.SetupProject # recreate layers / renderer / net prefab
 Tools/run.sh -tf_test play             # solo play-through, writes screenshots p01..p19
 Tools/run.sh -tf_test shop             # shop systems: repair, unbox, buy, plant, bag, sell, steal (s01..s05)
 Tools/run.sh -tf_test saveload         # save → title → load: prints SAVELOAD OK / DIFF
+Tools/run.sh -tf_test progression      # debt → finale → refusal → ending: prints PROGRESSION OK / FAIL
+Tools/run.sh -tf_test tour             # visit every job location (-tf_from 1 -tf_to 11), 2 shots each
+TF_W=2560 TF_H=1440 Tools/run.sh -tf_test ui -tf_shotname r1440   # every menu + phone app
+python Tools/sheet.py Tools/out/sheet.png "Tools/out/shots/t*.png"  # contact sheet to review many shots at once
 Tools/run.sh -tf_test title            # title screen screenshot
 Tools/run.sh -tf_test showcase|fish    # tank showcase / fish gallery (-tf_page N)
 Tools/lan.sh                           # host + client on one PC; "sums" lines must be identical

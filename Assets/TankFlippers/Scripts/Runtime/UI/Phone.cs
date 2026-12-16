@@ -554,10 +554,10 @@ namespace TF
             B(card.transform, "RENAME", () => { var n = input.text; if (!string.IsNullOrWhiteSpace(n)) Cmd(x => x.B(TF.Cmd.RenameShop).Str(n)); }, UIKit.Navy, 20, 124, 200, 52, 24);
             if (w != null && w.locId == 0)
             {
-                var sleep = Card(list, Mats.Hex("3a2f6c"), 150);
+                var sleep = Card(list, Mats.Hex("3a2f6c"), 170);
                 T(sleep.transform, "END THE DAY", 20, UIKit.Sun, 20, 14, 400, 30, UIKit.Title);
-                T(sleep.transform, "Customers buy fish overnight, tanks get a bit dirty, new jobs appear.", 19, Color.white, 20, 46, 490, 60);
-                B(sleep.transform, "SLEEP ☾", () => { Cmd(x => x.B(TF.Cmd.Sleep)); Close(); }, UIKit.Purple, 20, 92, 200, 48, 24);
+                T(sleep.transform, "Customers buy fish overnight, tanks get a bit dirty, new jobs appear.", 19, Color.white, 20, 46, 490, 56);
+                B(sleep.transform, "SLEEP ☾", () => { Cmd(x => x.B(TF.Cmd.Sleep)); Close(); }, UIKit.Purple, 20, 108, 200, 48, 24);
                 foreach (var t in w.tanks.Values)
                 {
                     if (!t.shop) continue;

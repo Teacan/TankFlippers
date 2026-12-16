@@ -1127,7 +1127,7 @@ namespace TF
             }
             int total = Mathf.Max(0, pay + timeBonus - deathPenalty - missPenalty - stealPenalty);
             int stars = Mathf.Clamp(Mathf.RoundToInt(comp * 5 - dead - (stealPenalty > 0 ? 2 : 0)), 1, 5);
-            int xp = Mathf.RoundToInt((40 + j.pay * 0.15f) * (0.4f + stars * 0.12f));
+            int xp = Mathf.RoundToInt((40 + j.pay * 0.15f) * (0.4f + stars * 0.12f) * (0.25f + 0.75f * comp));
             sb.Append("\n<size=140%>Total: <b>$" + total + "</b></size>\n");
             sb.Append(new string('★', stars) + new string('☆', 5 - stars) + "   +" + xp + " XP");
             int oldLevel = Meta.I.Level;

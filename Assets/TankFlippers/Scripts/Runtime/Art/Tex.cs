@@ -246,6 +246,20 @@ namespace TF
             return s;
         }
 
+        /// <summary>Left-to-right gradient with a smooth (smoothstep) falloff, e.g. a menu side shade.</summary>
+        public static Sprite GradientH(Color left, Color right)
+        {
+            string key = "gradH" + ColorUtility.ToHtmlStringRGBA(left) + ColorUtility.ToHtmlStringRGBA(right);
+            if (spriteCache.TryGetValue(key, out var s)) return s;
+            var t = New(128, 4, key, false, TextureWrapMode.Clamp);
+            for (int x = 0; x < 128; x++)
+                for (int y = 0; y < 4; y++) t.SetPixel(x, y, Color.Lerp(left, right, Mathf.SmoothStep(0, 1, x / 127f)));
+            t.Apply();
+            s = Sprite.Create(t, new Rect(0, 0, 128, 4), new Vector2(0.5f, 0.5f), 100);
+            spriteCache[key] = s;
+            return s;
+        }
+
         // ------------------------------------------------------------ surfaces
         public static Texture2D Planks(Color baseC, Color dark, int seed = 1)
         {

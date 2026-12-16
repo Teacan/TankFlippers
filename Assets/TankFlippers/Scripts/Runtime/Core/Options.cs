@@ -39,9 +39,8 @@ namespace TF
             Char = PlayerPrefs.GetInt("char", 0);
             if (Res < 0)
             {
-                // first start: pick the best preset that fits the monitor (1080p default, 1440p on 2K screens)
-                var cr = Screen.currentResolution;
-                Res = cr.height >= 2160 ? 2 : cr.height >= 1440 ? 1 : 0;
+                // first start: 1920x1080 (owner's default); 2K and 4K are one click away in Options
+                Res = 0;
             }
         }
 

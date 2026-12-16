@@ -447,6 +447,108 @@ namespace TF
             Application.Quit();
         }
 
+        /// <summary>Visit every job location: screenshot the arrival view and the first tank, log contents.</summary>
+        public static IEnumerator Tour()
+        {
+            Options.Name = "Tester"; Options.Char = 2;
+            Session.Delete(5);
+            Session.Host(5, false);
+            yield return WaitGame();
+            Meta.I.tutorialDone = true; Meta.I.xp = 20000;
+            var rng = new System.Random(5);
+            int from = int.Parse(Boot.Arg("from", "1")), to = int.Parse(Boot.Arg("to", "11"));
+            for (int loc = from; loc <= to; loc++)
+            {
+                var j = Jobs.Make(loc, rng, Meta.I.Level);
+                Meta.I.board.Insert(0, j);
+                Cmd(w => w.B(TF.Cmd.AcceptJob).I(0)); yield return new WaitForSeconds(0.3f);
+                Cmd(w => w.B(TF.Cmd.Travel).I(1)); yield return new WaitForSeconds(2.5f);
+                HUD.CloseAllPopups();
+                int npc = World.I.npcs.Count;
+                Log("loc " + loc + " " + Locations.Def(loc).name + ": tanks " + World.I.tanks.Count + " fish " + World.I.fish.Count + " props " + World.I.props.Count + " npcs " + npc + " tasks 0x" + j.tasks.ToString("X"));
+                yield return new WaitForSeconds(0.5f);
+                yield return Boot.Shot("t" + loc.ToString("00") + "a_arrive");
+                var t = FirstTank();
+                if (t != null) { yield return FaceTank(t, 1.6f + t.v.spec.size.x * 0.4f, 0.1f); yield return Boot.Shot("t" + loc.ToString("00") + "b_tank"); }
+                Cmd(w => w.B(TF.Cmd.Abandon)); yield return new WaitForSeconds(2.5f);
+                HUD.CloseAllPopups();
+            }
+            Session.Leave(false);
+            yield return new WaitForSeconds(1f);
+            Application.Quit();
+        }
+
+        /// <summary>Every menu screen and phone app, for checking the UI at different resolutions (-tf_shotname prefix).</summary>
+        public static IEnumerator Ui()
+        {
+            string pre = Boot.Arg("shotname", "u") + "_";
+            foreach (int sc in new[] { 1, 2, 3, 4, 5, 9 })
+            {
+                Menus.ShowScreenPublic(sc); yield return new WaitForSeconds(1.0f);
+                yield return Boot.Shot(pre + "menu" + sc);
+            }
+            Options.Name = "Tester"; Options.Char = 1;
+            Session.Delete(4);
+            Session.Host(4, false);
+            yield return WaitGame();
+            Meta.I.tutorialDone = true; Meta.I.xp = 1300; Meta.I.money = 4321;
+            for (int d = 1; d <= 9; d++) { Meta.I.day = d; Story.OnNewDay(); }
+            Jobs.GenerateBoard(Meta.I, new System.Random(3));
+            yield return new WaitForSeconds(0.5f);
+            yield return Boot.Shot(pre + "hud");
+            Phone.Open(); yield return new WaitForSeconds(0.8f);
+            string[] names = { "home", "jobs", "mart", "fish", "dex", "msgs", "bank", "shop", "crew" };
+            for (int a = 0; a < names.Length; a++)
+            {
+                Phone.I.GoPublic(a); yield return new WaitForSeconds(1.2f);
+                yield return Boot.Shot(pre + "phone" + a + "_" + names[a]);
+            }
+            Phone.I.Close(); yield return new WaitForSeconds(0.4f);
+            Menus.TogglePause(); yield return new WaitForSeconds(0.6f);
+            yield return Boot.Shot(pre + "pause");
+            Menus.TogglePause();
+            Session.Leave(false);
+            yield return new WaitForSeconds(1f);
+            Application.Quit();
+        }
+
+        /// <summary>Progression: pay the debt, the finale appears, a half-done finale is refused, a 5-star one ends the story.</summary>
+        public static IEnumerator Progression()
+        {
+            Options.Name = "Tester"; Options.Char = 0;
+            Session.Delete(3);
+            Session.Host(3, false);
+            yield return WaitGame();
+            Meta.I.tutorialDone = true; Meta.I.xp = Meta.LevelXp[8]; Meta.I.money = 30000;
+            Log("level " + Meta.I.Level + " debt " + Meta.I.debt + " money " + Meta.I.money);
+            Cmd(w => w.B(TF.Cmd.PayDebt).I(25000)); yield return new WaitForSeconds(0.5f);
+            Log("paid: debt " + Meta.I.debt + " money " + Meta.I.money + " story " + Meta.I.story + " board0 loc " + (Meta.I.board.Count > 0 ? Meta.I.board[0].loc : -1));
+            var fin = Meta.I.board.Count > 0 ? Meta.I.board[0] : null;
+            if (fin == null || fin.loc != 11) { Log("PROGRESSION FAIL: no finale on board"); Application.Quit(); yield break; }
+            Cmd(w => w.B(TF.Cmd.AcceptJob).I(0)); yield return new WaitForSeconds(0.3f);
+            Cmd(w => w.B(TF.Cmd.Travel).I(1)); yield return new WaitForSeconds(3f);
+            HUD.CloseAllPopups();
+            Log("at " + World.I.locId + " tanks " + World.I.tanks.Count + " fish " + World.I.fish.Count);
+            if (World.I.locId != 11) { Log("PROGRESSION FAIL: did not travel to the finale"); Application.Quit(); yield break; }
+            var t = FirstTank();
+            if (t != null) { yield return FaceTank(t, 6f, 0.15f); yield return Boot.Shot("g01_leviathan"); }
+            // leave straight away: 0% done, Sharkowitz refuses
+            Cmd(w => w.B(TF.Cmd.Travel).I(0)); yield return new WaitForSeconds(3f);
+            yield return Boot.Shot("g02_refused");
+            HUD.CloseAllPopups();
+            bool back = Meta.I.board.Exists(b => b.loc == 11);
+            Log("after half-done finale: ended " + Meta.I.ended + " finale back on board " + back + " loc " + World.I.locId);
+            // the 5-star branch
+            Story.OnJobDone(fin, 5); World.I.Flush(); yield return new WaitForSeconds(1f);
+            yield return Boot.Shot("g03_ending");
+            Log("after 5-star finale: ended " + Meta.I.ended);
+            Log(Meta.I.ended == 1 && back && Meta.I.debt == 0 ? "PROGRESSION OK" : "PROGRESSION FAIL");
+            HUD.CloseAllPopups();
+            Session.Leave(false);
+            yield return new WaitForSeconds(1f);
+            Application.Quit();
+        }
+
         static string DirtSums()
         {
             var sb = new System.Text.StringBuilder();

@@ -233,17 +233,23 @@ namespace TF
         {
             info.spawnYaw = yaw;
             var right = Quaternion.Euler(0, yaw + 90, 0) * Vector3.forward;
-            for (int i = 0; i < 4; i++) info.spawns[i] = at + right * ((i - 1.5f) * 0.9f);
+            // host stands at the centre (in front of the door), others fan out beside them
+            float[] side = { 0f, 0.9f, -0.9f, 1.8f };
+            for (int i = 0; i < 4; i++) info.spawns[i] = at + right * side[i];
         }
 
-        static void HouseFront(Transform root, LocInfo info, System.Random rng, float roomD, Color grassA, Color grassB, bool night = false)
+        /// <param name="doorX">x of the front door (the wall-0 opening offset; rooms are centred on x = 0).</param>
+        static void HouseFront(Transform root, LocInfo info, System.Random rng, float roomD, Color grassA, Color grassB, bool night = false, float doorX = 0)
         {
             Outside(root, new Vector3(0, 0, roomD * 0.5f + 6f), new Vector2(46, 18 + roomD), grassA, grassB, rng, true, night);
-            info.van = new Vector3(-3.2f, 0, roomD * 0.5f + 5.5f); info.vanYaw = 90;
+            float vanX = doorX > 1.5f ? doorX - 4.6f : -3.2f;
+            info.van = new Vector3(vanX, 0, roomD * 0.5f + 5.5f); info.vanYaw = 90;
             Van(root, info.van, info.vanYaw);
-            Spawns(info, new Vector3(0.5f, 0.05f, roomD * 0.5f + 3.2f), 180);
-            info.bucketPos = new Vector3(1.6f, 0, roomD * 0.5f - 1.0f);
-            info.trashPos = new Vector3(2.6f, 0, roomD * 0.5f + 1.2f);
+            // the crew arrives on the path in front of the door, looking straight at it
+            Spawns(info, new Vector3(doorX, 0.05f, roomD * 0.5f + 2.6f), 180);
+            info.bucketPos = new Vector3(doorX + (doorX > 1.5f ? -1.4f : 1.4f), 0, roomD * 0.5f - 1.0f);
+            // trash next to the van: dump junk on the way out
+            info.trashPos = new Vector3(vanX - 2.6f, 0, roomD * 0.5f + 3.6f);
             Station(root, IK.Trash, TrashBin(C("3a7a4a")), info.trashPos, 0, "TRASH", H("c8ffc8"));
         }
 
@@ -352,7 +358,7 @@ namespace TF
             var st = new RoomStyle { wallA = H("f0d8d8"), wallB = H("e0b8c0"), wallPattern = 1, floorA = H("9a6a4a"), floorB = H("6a4630"), floorType = 0 };
             float D = 7;
             Room(root, new Vector3(-3.5f, 0, -D / 2), new Vector3(3.5f, 0, D / 2), st, new List<Vector4> { new Vector4(0, 1.6f, 1.1f, 2.2f) }, new List<Vector4> { new Vector4(2, 0, 1.6f, 1.2f) });
-            HouseFront(root, info, rng, D, H("7cc860"), H("62b050"));
+            HouseFront(root, info, rng, D, H("7cc860"), H("62b050"), false, 1.6f);
             EnvArt.Obj("Sofa", EnvArt.Sofa(C("c86a8a"), 2.0f), root, new Vector3(0.4f, 0, 1.9f), 180);
             EnvArt.Obj("Rug", EnvArt.Rug(new Vector2(2.4f, 1.6f), C("8a4a6a"), C("f0c870")), root, new Vector3(0.4f, 0, 0.4f), 0, false);
             EnvArt.Obj("Table", EnvArt.Table(new Vector3(0.7f, 0.45f, 0.7f), C("8a5a34"), true), root, new Vector3(0.4f, 0, 0.5f), 0);
@@ -375,7 +381,7 @@ namespace TF
             var st = new RoomStyle { wallA = H("c8d8a8"), wallB = H("a8b888"), wallPattern = 0, floorA = H("6a6a8a"), floorB = H("4a4a6a"), floorType = 3, height = 2.6f };
             float D = 5;
             Room(root, new Vector3(-2.5f, 0, -D / 2), new Vector3(2.5f, 0, D / 2), st, new List<Vector4> { new Vector4(0, 1.3f, 1.0f, 2.1f) }, new List<Vector4> { new Vector4(2, 0.5f, 1.2f, 1.0f) });
-            HouseFront(root, info, rng, D, H("5aa048"), H("4a8a3a"));
+            HouseFront(root, info, rng, D, H("5aa048"), H("4a8a3a"), false, 1.3f);
             EnvArt.Obj("Bed", EnvArt.Bed(C("5a7ac8"), C("4a3a2a")), root, new Vector3(-1.4f, 0, 0.3f), 90);
             EnvArt.Obj("Desk", EnvArt.Desk(C("9a7a5a"), true), root, new Vector3(1.7f, 0, -0.4f), -90);
             EnvArt.Obj("Chair", EnvArt.Chair(C("e04040")), root, new Vector3(1.1f, 0, -0.4f), 90);
@@ -424,7 +430,7 @@ namespace TF
             var st = new RoomStyle { wallA = H("f4e8c8"), wallB = H("e0d0a8"), wallPattern = 2, floorA = H("b88a5a"), floorB = H("8a603a"), floorType = 0, height = 2.8f };
             float D = 9;
             Room(root, new Vector3(-5, 0, -D / 2), new Vector3(5, 0, D / 2), st, new List<Vector4> { new Vector4(0, 2.5f, 1.2f, 2.2f) }, new List<Vector4> { new Vector4(0, -2, 2.4f, 1.3f), new Vector4(2, 0, 2.0f, 1.3f) });
-            HouseFront(root, info, rng, D, H("80d068"), H("68b858"));
+            HouseFront(root, info, rng, D, H("80d068"), H("68b858"), false, 2.5f);
             EnvArt.Obj("Sofa", EnvArt.Sofa(C("5a8ac8"), 2.6f), root, new Vector3(0, 0, 1.6f), 180);
             EnvArt.Obj("TV", EnvArt.TV(1.4f), root, new Vector3(0, 0, -4.2f), 0);
             EnvArt.Obj("Rug", EnvArt.Rug(new Vector2(3.0f, 2.2f), C("c86a3a"), C("f0e0a0")), root, new Vector3(0, 0, -0.5f), 0, false);
@@ -504,7 +510,7 @@ namespace TF
             var st = new RoomStyle { wallA = H("5a6a6a"), wallB = H("4a5858"), wallPattern = 0, floorA = H("4a4a50"), floorB = H("3a3a40"), floorType = 2, height = 3.0f, trim = H("2a2a30") };
             float D = 10;
             Room(root, new Vector3(-6, 0, -D / 2), new Vector3(6, 0, D / 2), st, new List<Vector4> { new Vector4(0, 4, 1.2f, 2.2f) }, null);
-            HouseFront(root, info, rng, D, H("3a5a3a"), H("2a4a30"), true);
+            HouseFront(root, info, rng, D, H("3a5a3a"), H("2a4a30"), true, 4.0f);
             for (int i = 0; i < 5; i++) EnvArt.Obj("Pipe" + i, EnvArt.Pipe(new Vector3(-6, 2.6f - i * 0.12f, -4.8f + i * 0.3f), new Vector3(6, 2.6f - i * 0.12f, -4.8f + i * 0.3f), 0.06f, C("6a7a6a")), root, Vector3.zero, 0, false);
             EnvArt.Obj("Desk", EnvArt.Desk(C("3a3a40"), true), root, new Vector3(4.6f, 0, 1.0f), -90);
             for (int i = 0; i < 4; i++)

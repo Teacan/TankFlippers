@@ -471,11 +471,13 @@ namespace TF
             return n > 0 ? t / n : 1;
         }
 
+        /// <summary>Cleaning progress of one glass layer, weighted by how dirty each pane started
+        /// (a pane that never had dirt, like the back pane's outside, doesn't count as "already done").</summary>
         public float AvgGlassClean(int layer)
         {
-            float t = 0; int n = 0;
-            foreach (var p in panes) if (p != null) { t += p.LayerClean01(layer); n++; }
-            return n > 0 ? t / n : 1;
+            long init = 0, left = 0;
+            foreach (var p in panes) if (p != null) { init += p.layerInit[layer]; left += System.Math.Min(p.layerSum[layer], p.layerInit[layer]); }
+            return init <= 0 ? 1f : 1f - (float)left / init;
         }
     }
 }

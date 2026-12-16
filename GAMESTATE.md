@@ -1,6 +1,6 @@
 # Tank Flippers: Game State and Roadmap
 
-_Last updated: 2026-12-16 (shop systems + save fixes)._ **Update this file every time you push** (move items, add the date).
+_Last updated: 2026-12-16 (progression pass)._ **Update this file every time you push** (move items, add the date).
 
 Legend: ✅ done and verified in an automated run · 🟡 implemented, needs more testing or polish · ⬜ planned
 
@@ -71,6 +71,12 @@ Legend: ✅ done and verified in an automated run · 🟡 implemented, needs mor
 * ✅ Tank info shows **absolute** glass cleanliness (job tasks still use progress relative to the starting dirt).
 
 ### Locations and story
+
+* ✅ Finale needs **3+ stars**: a half-done Splashtopia job gets a refusal from Sharkowitz and goes back on the board.
+* ✅ Paying the debt below level 9 explains the level gate in Sharkowitz's message.
+* ✅ XP scales with completion as well as stars (a 0% job gives about 13% XP instead of 52%).
+* ✅ Players arrive at job sites in front of the door, facing in (host in the middle); trash can sits next to the van.
+* ✅ Glass task progress is weighted by each pane's starting dirt (clean panes no longer show 25% done at start).
 * ✅ 12 locations (`Locations.Defs`): Shop, Grandma Edna, Dorm 4B, Dentist, Pemberton House, Sushi Zen,
   Villa Goldfinch, Dr. Kraken's Lab, BigFin Fish Farm, Oceanarium, Haunted Lighthouse, Splashtopia Mega Tank.
   Each is a procedurally dressed room or house with a client NPC, a van and tank slots.
@@ -97,18 +103,18 @@ Legend: ✅ done and verified in an automated run · 🟡 implemented, needs mor
 
 ## 3. In progress (where the last session stopped)
 
-Shop systems are done and verified (section 2). **Next: step 2 of section 4** (phone / jobs / story /
-progression pass). Start by writing `TestBot.Tour`: travel to all 12 locations (set `Meta.I.xp` high, use
-`Cmd.AcceptJob` / `Cmd.Travel`, or call `World.S_LoadLocation` directly on the host) and screenshot each,
-then review them for layout bugs.
+Phone/jobs/story/progression pass is done (section 4, item 2). **Next: item 3, the multiplayer pass.**
+`Tools/lan.sh` starts one host + one client; extend it (or add `lan4.sh`) for 3–4 instances and a
+late-join / leave / rejoin script.
 
 ## 4. Next up (ordered)
 
 1. ✅ Shop-systems verification (repair, buying, tank boxes, feed, sleep, overnight sales, stealing, save/load).
    Still untested: `Cmd.SellTank`, getting caught stealing (customer watching), live NPC shoppers while you're in the shop.
-2. ⬜ Phone / jobs / story / progression pass: verify every phone app by screenshot, job variety across
-   all 12 locations (run a test that travels to every location and screenshots it), level-up flow,
-   tool unlock purchases, debt payment, ending.
+2. ✅ Phone / jobs / story / progression pass: `tour` visits all 11 job locations (crew now arrives facing
+   the front door), `ui` screenshots every menu and phone app (identical layout at 1080p and 1440p),
+   `progression` covers debt payment → finale job (level 9) → a half-done finale is refused → ending.
+   Still to do: tool-unlock purchases (AquaMart, level-gated) aren't covered by a test yet.
 3. ⬜ Multiplayer pass: 3–4 player test, late join mid-job, client leaving and rejoining, host leaving,
    gag interactions verified over the network, each character's look in game.
 4. ⬜ Polish: UI at 2560×1440 and 3840×2160 (screenshots), options persistence, menu transitions, title flow,
