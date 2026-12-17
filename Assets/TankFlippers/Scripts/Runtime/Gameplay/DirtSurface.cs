@@ -152,8 +152,10 @@ namespace TF
 
         static readonly Dictionary<(Mesh, int, int, int), byte[]> maskCache = new Dictionary<(Mesh, int, int, int), byte[]>();
 
-        /// <summary>Restrict dirt to the voxels that the shader actually reads at the mesh surface: every voxel of
-        /// the trilinear footprint of points sampled densely over all triangles. Deterministic, so every peer agrees.</summary>
+        /// <summary>Restrict dirt to the voxels that the shader actually reads at the mesh surface, and only where that
+        /// surface can be seen (and so reached with a tool) from outside: points sampled densely over all triangles are
+        /// splatted into depth maps from 14 directions; a point that is not (nearly) the first surface along any of them
+        /// is inside the model or deep in a crack, and holds no dirt. Deterministic, so every peer agrees.</summary>
         public void MaskToMesh(Mesh mesh)
         {
             if (mesh == null || data == null) return;
@@ -163,7 +165,10 @@ namespace TF
                 m = new byte[nx * ny * nz];
                 var verts = mesh.vertices; var tris = mesh.triangles;
                 float vx = size.x / nx, vy = size.y / ny, vz = size.z / nz;
-                float step = Mathf.Max(0.0015f, 0.45f * Mathf.Min(vx, Mathf.Min(vy, vz)));
+                float vmin = Mathf.Min(vx, Mathf.Min(vy, vz));
+                float step = Mathf.Max(0.0015f, 0.45f * vmin);
+                // 1. dense surface samples
+                var pts = new List<Vector3>(4096);
                 for (int t = 0; t + 2 < tris.Length; t += 3)
                 {
                     Vector3 a = verts[tris[t]], b = verts[tris[t + 1]], c = verts[tris[t + 2]];
@@ -171,20 +176,64 @@ namespace TF
                     int k = Mathf.Clamp(Mathf.CeilToInt(longest / step), 1, 96);
                     for (int i = 0; i <= k; i++)
                         for (int j = 0; j <= k - i; j++)
+                            pts.Add(a + (b - a) * ((float)i / k) + (c - a) * ((float)j / k));
+                }
+                // 2. depth maps from 14 directions (6 axes, 8 diagonals)
+                var dirs = new List<Vector3>(14);
+                for (int ax = 0; ax < 3; ax++) for (int sg = -1; sg <= 1; sg += 2) { var d = Vector3.zero; d[ax] = sg; dirs.Add(d); }
+                for (int sx = -1; sx <= 1; sx += 2) for (int sy = -1; sy <= 1; sy += 2) for (int sz = -1; sz <= 1; sz += 2) dirs.Add(new Vector3(sx, sy, sz).normalized);
+                float px = Mathf.Max(0.002f, vmin * 0.7f);
+                float eps = Mathf.Max(0.006f, vmin * 1.3f);
+                var b0 = mesh.bounds; float ext = b0.extents.magnitude * 2f + px * 2f;
+                int res = Mathf.Clamp(Mathf.CeilToInt(ext / px), 8, 160);
+                float cell = ext / res;
+                var maps = new float[dirs.Count][];
+                var us = new Vector3[dirs.Count]; var vs = new Vector3[dirs.Count];
+                for (int di = 0; di < dirs.Count; di++)
+                {
+                    var d = dirs[di];
+                    var u = Vector3.Cross(d, Mathf.Abs(d.y) < 0.9f ? Vector3.up : Vector3.right).normalized;
+                    us[di] = u; vs[di] = Vector3.Cross(d, u);
+                    var map = new float[res * res];
+                    for (int i = 0; i < map.Length; i++) map[i] = float.MaxValue;
+                    maps[di] = map;
+                }
+                var cen = b0.center;
+                int Pix(int di, Vector3 p, out float depth)
+                {
+                    var q = p - cen;
+                    depth = Vector3.Dot(q, dirs[di]);
+                    int ix = Mathf.Clamp(Mathf.FloorToInt(Vector3.Dot(q, us[di]) / cell + res * 0.5f), 0, res - 1);
+                    int iy = Mathf.Clamp(Mathf.FloorToInt(Vector3.Dot(q, vs[di]) / cell + res * 0.5f), 0, res - 1);
+                    return iy * res + ix;
+                }
+                foreach (var p in pts)
+                    for (int di = 0; di < dirs.Count; di++)
+                    {
+                        int pi = Pix(di, p, out float dep);
+                        if (dep < maps[di][pi]) maps[di][pi] = dep;
+                    }
+                // 3. mark the trilinear footprint of every visible sample
+                foreach (var p in pts)
+                {
+                    bool vis = false;
+                    for (int di = 0; di < dirs.Count && !vis; di++)
+                    {
+                        int pi = Pix(di, p, out float dep);
+                        if (dep <= maps[di][pi] + eps) vis = true;
+                    }
+                    if (!vis) continue;
+                    float fx = (p.x - min.x) / vx - 0.5f, fy = (p.y - min.y) / vy - 0.5f, fz = (p.z - min.z) / vz - 0.5f;
+                    int x0 = Mathf.FloorToInt(fx), y0 = Mathf.FloorToInt(fy), z0 = Mathf.FloorToInt(fz);
+                    for (int dz = 0; dz < 2; dz++)
+                    {
+                        int z = Mathf.Clamp(z0 + dz, 0, nz - 1);
+                        for (int dy = 0; dy < 2; dy++)
                         {
-                            var p = a + (b - a) * ((float)i / k) + (c - a) * ((float)j / k);
-                            float fx = (p.x - min.x) / vx - 0.5f, fy = (p.y - min.y) / vy - 0.5f, fz = (p.z - min.z) / vz - 0.5f;
-                            int x0 = Mathf.FloorToInt(fx), y0 = Mathf.FloorToInt(fy), z0 = Mathf.FloorToInt(fz);
-                            for (int dz = 0; dz < 2; dz++)
-                            {
-                                int z = Mathf.Clamp(z0 + dz, 0, nz - 1);
-                                for (int dy = 0; dy < 2; dy++)
-                                {
-                                    int y = Mathf.Clamp(y0 + dy, 0, ny - 1);
-                                    for (int dx = 0; dx < 2; dx++) m[Idx(Mathf.Clamp(x0 + dx, 0, nx - 1), y, z)] = 1;
-                                }
-                            }
+                            int y = Mathf.Clamp(y0 + dy, 0, ny - 1);
+                            for (int dx = 0; dx < 2; dx++) m[Idx(Mathf.Clamp(x0 + dx, 0, nx - 1), y, z)] = 1;
                         }
+                    }
                 }
                 maskCache[key] = m;
             }
@@ -260,7 +309,7 @@ namespace TF
                 {
                     if (layerInit[l] > 0 && layerSum[l] > 0 && layerSum[l] < layerInit[l] * 0.012f) ClearLayer(l);
                 }
-                else if (initialSum > 0 && sum > 0 && sum < initialSum * 0.012f) ClearLayer(-1);
+                else if (initialSum > 0 && sum > 0 && sum < initialSum * (mask != null ? 0.025f : 0.012f)) ClearLayer(-1); // props: no hunting for the last specks
                 if (sum <= 0 && !cleanedFired)
                 {
                     cleanedFired = true;

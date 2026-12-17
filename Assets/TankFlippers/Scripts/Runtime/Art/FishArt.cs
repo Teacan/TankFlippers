@@ -68,7 +68,7 @@ namespace TF
             {
                 if (ray)
                 {
-                    float p = Mathf.Sin(Mathf.Clamp01(t) * Mathf.PI);
+                    float p = Mathf.Max(0f, Mathf.Sin(Mathf.Clamp01(t) * Mathf.PI)); // sin(PI) is a hair below 0: Pow would be NaN
                     return Mathf.Pow(p, 0.6f);
                 }
                 return Prof(t);
@@ -429,12 +429,12 @@ namespace TF
                 switch (s.dorsal)
                 {
                     case Dorsal.Small: shape = Mathf.Sin(Mathf.Pow(a, 0.7f) * Mathf.PI) * (0.6f + 0.4f * a); break;
-                    case Dorsal.Tall: shape = Mathf.Pow(Mathf.Sin(a * Mathf.PI), 0.8f) * (0.4f + 0.6f * a); break;
-                    case Dorsal.Sail: shape = Mathf.Pow(Mathf.Sin(a * Mathf.PI), 0.5f); break;
-                    case Dorsal.Spiky: shape = (i % 2 == 0 ? 1f : 0.45f) * Mathf.Pow(Mathf.Sin(a * Mathf.PI), 0.4f); break;
-                    case Dorsal.Long: shape = Mathf.Pow(Mathf.Sin(a * Mathf.PI), 0.4f); break;
-                    case Dorsal.Streamer: shape = Mathf.Pow(Mathf.Sin(a * Mathf.PI), 0.6f) * (0.5f + 0.5f * a); break;
-                    default: shape = Mathf.Pow(Mathf.Sin(a * Mathf.PI), 0.3f); break;
+                    case Dorsal.Tall: shape = Mathf.Pow(Mathf.Max(0f, Mathf.Sin(a * Mathf.PI)), 0.8f) * (0.4f + 0.6f * a); break;
+                    case Dorsal.Sail: shape = Mathf.Pow(Mathf.Max(0f, Mathf.Sin(a * Mathf.PI)), 0.5f); break;
+                    case Dorsal.Spiky: shape = (i % 2 == 0 ? 1f : 0.45f) * Mathf.Pow(Mathf.Max(0f, Mathf.Sin(a * Mathf.PI)), 0.4f); break;
+                    case Dorsal.Long: shape = Mathf.Pow(Mathf.Max(0f, Mathf.Sin(a * Mathf.PI)), 0.4f); break;
+                    case Dorsal.Streamer: shape = Mathf.Pow(Mathf.Max(0f, Mathf.Sin(a * Mathf.PI)), 0.6f) * (0.5f + 0.5f * a); break;
+                    default: shape = Mathf.Pow(Mathf.Max(0f, Mathf.Sin(a * Mathf.PI)), 0.3f); break;
                 }
                 // sweep back
                 Vector3 tp = b + new Vector3(0, hh * shape, -hh * shape * 0.45f);
@@ -475,7 +475,7 @@ namespace TF
                     float a = (float)i / M;
                     float t = Mathf.Lerp(0.18f, 0.42f, a);
                     Vector3 b = bm.S(t, Mathf.PI) + new Vector3(0, 0.005f, 0);
-                    float hh = Mathf.Max(bm.H, 0.06f) * aHMul * Mathf.Pow(Mathf.Sin(a * Mathf.PI), 0.7f);
+                    float hh = Mathf.Max(bm.H, 0.06f) * aHMul * Mathf.Pow(Mathf.Max(0f, Mathf.Sin(a * Mathf.PI)), 0.7f);
                     ab.Add(b); at.Add(b + new Vector3(0, -hh, -hh * 0.4f));
                 }
                 var c1 = new List<Color32>(); var c2 = new List<Color32>();

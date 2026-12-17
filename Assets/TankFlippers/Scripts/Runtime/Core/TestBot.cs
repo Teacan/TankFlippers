@@ -608,6 +608,178 @@ namespace TF
             Application.Quit();
         }
 
+        /// <summary>Cleaning feel (-tf_test cleanfeel): every prop can be cleaned to 100% from outside, a grimy sponge is
+        /// clearly slower, sweeping past the glass edge keeps the sponge on, scrubbing holds you at the glass, tank card.</summary>
+        public static IEnumerator CleanFeel()
+        {
+            Options.Name = "Tester"; Options.Char = 2;
+            Session.Delete(4);
+            Session.Host(4, false);
+            yield return WaitGame();
+            Meta.I.tutorialDone = true;
+            HUD.CloseAllPopups();
+
+            // ---- 1. reachability: brush every prop model from 26 directions, it must come fully clean
+            var seen = new System.Collections.Generic.HashSet<PM>();
+            int models = 0, bad = 0; var badList = new System.Text.StringBuilder();
+            var holder = new GameObject("ReachTest").transform; holder.position = new Vector3(0, -50, 0);
+            var t0 = Time.realtimeSinceStartup;
+            foreach (var d in ItemDB.All)
+            {
+                if (d.cat != ItemCat.Decor && d.cat != ItemCat.Plant && d.cat != ItemCat.Equipment) continue;
+                if (!seen.Add(d.model)) continue;
+                var pv = PropView.Create(d.model, holder);
+                if (pv.dirt == null) { Object.Destroy(pv.gameObject); continue; }
+                models++;
+                var ds = pv.dirt; ds.Generate(1234 + models, 0.9f, DirtKind.Algae); ds.MaskToMesh(pv.mf.sharedMesh);
+                var mesh = pv.mf.sharedMesh; var b = mesh.bounds;
+                float radius = Mathf.Clamp(b.extents.magnitude * 0.26f, 0.03f, 0.08f);
+                float stepR = radius * 0.6f;
+                var dirs = new System.Collections.Generic.List<Vector3>();
+                for (int x = -1; x <= 1; x++) for (int y = -1; y <= 1; y++) for (int z = -1; z <= 1; z++) if (x != 0 || y != 0 || z != 0) dirs.Add(new Vector3(x, y, z).normalized);
+                float ext = b.extents.magnitude + 0.02f;
+                foreach (var dir in dirs)
+                {
+                    var u = Vector3.Cross(dir, Mathf.Abs(dir.y) < 0.9f ? Vector3.up : Vector3.right).normalized; var v = Vector3.Cross(dir, u);
+                    int n = Mathf.CeilToInt(ext * 2 / stepR);
+                    for (int i = 0; i <= n; i++)
+                        for (int j = 0; j <= n; j++)
+                        {
+                            var o = b.center - dir * (ext + 0.05f) + u * (-ext + i * stepR) + v * (-ext + j * stepR);
+                            if (MeshRay.CastLocal(mesh, o, dir, ext * 3f, out float tt, out _)) ds.Stroke(o + dir * tt, radius, 255, -1);
+                        }
+                }
+                // then aim at whatever is left, like a player would: rays at each dirty voxel from every side
+                for (int pass = 0; pass < 2 && ds.Clean01 < 0.999f; pass++)
+                    for (int z = 0; z < ds.nz; z++) for (int y = 0; y < ds.ny; y++) for (int x = 0; x < ds.nx; x++)
+                    {
+                        int ii = x + ds.nx * (y + ds.ny * z);
+                        if (ds.data[ii] == 0) continue;
+                        var c = new Vector3(ds.min.x + (x + 0.5f) * ds.size.x / ds.nx, ds.min.y + (y + 0.5f) * ds.size.y / ds.ny, ds.min.z + (z + 0.5f) * ds.size.z / ds.nz);
+                        foreach (var dir in dirs)
+                        {
+                            var o = c - dir * (ext * 2f + 0.05f);
+                            if (MeshRay.CastLocal(mesh, o, dir, ext * 4f, out float tt, out _) && (o + dir * tt - c).magnitude < radius * 0.9f) { ds.Stroke(o + dir * tt, radius, 255, -1); if (ds.data[ii] == 0) break; }
+                        }
+                    }
+                if (ds.Clean01 < 0.999f)
+                {
+                    bad++; badList.Append(d.model + " " + (ds.Clean01 * 100).ToString("0.0") + "%  ");
+                    var sbx = new System.Text.StringBuilder("DEBUG " + d.model + " res " + ds.nx + "x" + ds.ny + "x" + ds.nz + " bounds " + b.size.ToString("0.000") + " r " + radius.ToString("0.000") + " left:");
+                    int shown = 0;
+                    for (int z = 0; z < ds.nz && shown < 8; z++) for (int y = 0; y < ds.ny && shown < 8; y++) for (int x = 0; x < ds.nx && shown < 8; x++)
+                    {
+                        int ii = x + ds.nx * (y + ds.ny * z);
+                        if (ds.data[ii] > 0) { shown++; sbx.Append(" " + new Vector3(ds.min.x + (x + 0.5f) * ds.size.x / ds.nx, ds.min.y + (y + 0.5f) * ds.size.y / ds.ny, ds.min.z + (z + 0.5f) * ds.size.z / ds.nz).ToString("0.000") + "=" + ds.data[ii]); }
+                    }
+                    Log(sbx.ToString());
+                    // probe the first leftover voxel from every side
+                    for (int ii = 0; ii < ds.data.Length; ii++)
+                    {
+                        if (ds.data[ii] == 0) continue;
+                        int x = ii % ds.nx, y = ii / ds.nx % ds.ny, z = ii / (ds.nx * ds.ny);
+                        var c = new Vector3(ds.min.x + (x + 0.5f) * ds.size.x / ds.nx, ds.min.y + (y + 0.5f) * ds.size.y / ds.ny, ds.min.z + (z + 0.5f) * ds.size.z / ds.nz);
+                        var pb = new System.Text.StringBuilder("DEBUG probe " + c.ToString("0.000") + " mask " + ds.mask[ii] + " tris " + mesh.triangles.Length / 3 + " subs " + mesh.subMeshCount + ":");
+                        foreach (var dir in dirs)
+                        {
+                            var o = c - dir * (ext * 2f + 0.05f);
+                            bool h = MeshRay.CastLocal(mesh, o, dir, ext * 4f, out float tt, out _);
+                            pb.Append(" " + (h ? ((o + dir * tt - c).magnitude * 100).ToString("0.0") : "-"));
+                        }
+                        Log(pb.ToString());
+                        break;
+                    }
+                }
+                Object.Destroy(pv.gameObject);
+                if (models % 6 == 0) yield return null;
+            }
+            Object.Destroy(holder.gameObject);
+            {
+                int nanFish = 0, fishWithNan = 0;
+                for (int i = 0; i < FishDB.All.Count; i++)
+                {
+                    var fm = FishArt.Get(FishDB.All[i]).mesh; int c = 0;
+                    foreach (var vv in fm.vertices) if (float.IsNaN(vv.x) || float.IsNaN(vv.y) || float.IsNaN(vv.z)) c++;
+                    if (c > 0) { fishWithNan++; nanFish += c; if (fishWithNan <= 5) Log("NaN verts in fish " + FishDB.All[i].name + ": " + c + " of " + fm.vertexCount); }
+                }
+                Log("fish meshes with NaN vertices: " + fishWithNan + (fishWithNan == 0 ? "  FISHMESH OK" : "  FISHMESH FAIL"));
+            }
+            Log("reach: " + models + " prop models brushed from 26 sides in " + (Time.realtimeSinceStartup - t0).ToString("0.0") + " s, not fully clean: " + bad + " " + badList + (bad == 0 ? "  REACH OK" : "  REACH FAIL"));
+
+            // ---- 2. a job tank for the sponge tests
+            Cmd(w => w.B(TF.Cmd.AcceptJob).I(0)); yield return new WaitForSeconds(0.5f);
+            Cmd(w => w.B(TF.Cmd.Travel).I(1)); yield return new WaitForSeconds(2.5f);
+            HUD.CloseAllPopups();
+            var tk = FirstTank();
+            if (tk == null) { Log("CLEANFEEL FAIL: no tank"); Application.Quit(); yield break; }
+            var tv = tk.v; var sz = tv.spec.size; var pane = tv.panes[0];
+            foreach (var ps in tv.panes) ps.Generate(99, 1f, DirtKind.Smudge, 1);
+            PlayerTools.I.SetTool(ToolId.Sponge);
+            yield return FaceTank(tk, 0.75f, 0.0f);
+            yield return Boot.Shot("c01_card");
+            // grime effect: same swipes with a fresh and a filthy sponge on fresh dirt
+            float[] removed = new float[2];
+            for (int k = 0; k < 2; k++)
+            {
+                PlayerTools.SpongeGrime = k == 0 ? 0f : 0.9f;
+                long before = pane.layerSum[1];
+                In.FakeLMB = true;
+                for (float t = 0; t < 1.6f; t += Time.deltaTime)
+                {
+                    PlayerController.I.LookAtPoint(tv.transform.TransformPoint(new Vector3((k == 0 ? -0.25f : 0.25f) * sz.x + Mathf.Sin(t * 7f) * sz.x * 0.12f, tv.glassBottom + sz.y * (0.4f + 0.15f * Mathf.Sin(t * 5f)), sz.z * 0.5f)));
+                    if (k == 0) PlayerTools.SpongeGrime = Mathf.Min(PlayerTools.SpongeGrime, 0.05f);
+                    else PlayerTools.SpongeGrime = 0.9f;
+                    yield return null;
+                }
+                In.FakeLMB = false;
+                yield return new WaitForSeconds(0.2f);
+                removed[k] = before - pane.layerSum[1];
+            }
+            Log("sponge: fresh removed " + removed[0] + ", filthy removed " + removed[1] + (removed[1] < removed[0] * 0.5f && removed[0] > 0 ? "  GRIME EFFECT OK" : "  GRIME EFFECT FAIL"));
+            // grime fill rate: a full 6 s of scrubbing on fresh dirt from zero
+            foreach (var ps in tv.panes) ps.Generate(7, 1f, DirtKind.Smudge, 1);
+            PlayerTools.SpongeGrime = 0;
+            In.FakeLMB = true;
+            for (float t = 0; t < 6f; t += Time.deltaTime)
+            {
+                PlayerController.I.LookAtPoint(tv.transform.TransformPoint(new Vector3(Mathf.Sin(t * 3f) * sz.x * 0.38f, tv.glassBottom + sz.y * (0.45f + 0.3f * Mathf.Sin(t * 1.7f)), sz.z * 0.5f)));
+                if (t > 4f && t < 4.05f) yield return Boot.Shot("c02_grime");
+                yield return null;
+            }
+            In.FakeLMB = false;
+            float g6 = PlayerTools.SpongeGrime;
+            Log("sponge grime after 6 s of scrubbing: " + g6.ToString("0.00") + (g6 > 0.1f && g6 < 0.8f ? "  GRIME RATE OK" : "  GRIME RATE FAIL"));
+            // sticky: sweep the aim well past the side of the tank while holding the sponge on
+            yield return FaceTank(tk, 0.75f, 0.0f);
+            PlayerTools.SpongeGrime = 0;
+            In.FakeLMB = true;
+            int engagedFrames = 0, frames = 0;
+            for (float t = 0; t < 1.5f; t += Time.deltaTime)
+            {
+                float x = Mathf.Lerp(0.2f, 0.85f, t / 1.5f) * sz.x; // to 35 % beyond the right edge
+                PlayerController.I.LookAtPoint(tv.transform.TransformPoint(new Vector3(x, tv.glassBottom + sz.y * 0.5f, sz.z * 0.5f)));
+                if (t > 0.3f) { frames++; if (PlayerTools.I.engaged) engagedFrames++; }
+                yield return null;
+            }
+            In.FakeLMB = false;
+            Log("sticky: sponge stayed on the glass " + engagedFrames + "/" + frames + " frames sweeping past the edge" + (engagedFrames > frames * 0.9f ? "  STICKY OK" : "  STICKY FAIL"));
+            // leash: walk backwards while scrubbing
+            yield return FaceTank(tk, 0.75f, 0.0f);
+            var startPos = PlayerController.I.transform.position;
+            In.FakeLMB = true;
+            for (float t = 0; t < 0.4f; t += Time.deltaTime) { PlayerController.I.LookAtPoint(tv.transform.TransformPoint(new Vector3(0, tv.glassBottom + sz.y * 0.5f, sz.z * 0.5f))); yield return null; }
+            In.FakeMove = new Vector2(0, -1);
+            for (float t = 0; t < 1.2f; t += Time.deltaTime) { PlayerController.I.LookAtPoint(tv.transform.TransformPoint(new Vector3(0, tv.glassBottom + sz.y * 0.5f, sz.z * 0.5f))); yield return null; }
+            In.FakeMove = Vector2.zero; In.FakeLMB = false;
+            float back = Vector3.Distance(Flat(startPos), Flat(PlayerController.I.transform.position));
+            Log("leash: backed off " + back.ToString("0.00") + " m while scrubbing" + (back < 0.3f ? "  SCRUBHOLD OK" : "  SCRUBHOLD FAIL"));
+            yield return new WaitForSeconds(0.2f);
+            Session.Leave(false);
+            yield return new WaitForSeconds(0.5f);
+            Application.Quit();
+        }
+        static Vector3 Flat(Vector3 v) { v.y = 0; return v; }
+
         /// <summary>Dirt visibility: prop masks, faint dirt film and the near-done outline (-tf_test dirt).</summary>
         public static IEnumerator Dirt()
         {

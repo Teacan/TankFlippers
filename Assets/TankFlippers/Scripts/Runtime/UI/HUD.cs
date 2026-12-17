@@ -28,6 +28,7 @@ namespace TF
         int jobKey = -999;
         // hotbar
         RectTransform hotbar;
+        Image grimeFill; TextMeshProUGUI grimeR; RectTransform grimeBadge;
         readonly List<(ToolId id, Image bg, TextMeshProUGUI txt)> slots = new List<(ToolId, Image, TextMeshProUGUI)>();
         string hotbarKey = "";
         TextMeshProUGUI toolName; float toolNameT; ToolId lastTool = (ToolId)255;
@@ -146,6 +147,8 @@ namespace TF
             toolName = UIKit.Text(root, "", 30, Color.white, UIKit.Title, TextAlignmentOptions.Bottom, "ToolName");
             toolName.rectTransform.At(0.5f, 0, new Vector2(0, 124), new Vector2(700, 44)); toolName.outlineWidth = 0.25f; toolName.outlineColor = new Color32(11, 15, 31, 255);
 
+            BuildTankCard();
+
             // ---- toasts (right side)
             toastRoot = UIKit.Node(root, "Toasts");
             toastRoot.At(1, 0.5f, new Vector2(-24, 120), new Vector2(520, 600)); toastRoot.pivot = new Vector2(1, 1);
@@ -176,7 +179,99 @@ namespace TF
             Meta.OnChanged += () => jobKey = -999;
         }
 
-        void OnLoc() { fadeT = 1; }
+        void OnLoc() { fadeT = 1; cardShown = null; cardLinger = 0; }
+
+        // ------------------------------------------------------------------ tank card (bottom-right)
+        // A small card with the stats of the tank you're looking at: water, glass, gravel, fish. It lingers a moment after
+        // you look away so it doesn't flicker while you work.
+        RectTransform card; CanvasGroup cardCg; Image cardBand; TextMeshProUGUI cardTitle, cardSize, cardFoot;
+        readonly (Image fill, TextMeshProUGUI label, TextMeshProUGUI value, RectTransform row)[] cardRows = new (Image, TextMeshProUGUI, TextMeshProUGUI, RectTransform)[3];
+        TankRt cardShown; float cardLinger, cardIn;
+
+        void BuildTankCard()
+        {
+            var p = UIKit.Panel(root, new Color(0.08f, 0.1f, 0.2f, 0.88f), 22, "TankCard");
+            card = p.rectTransform;
+            card.At(1, 0, new Vector2(-24, 40), new Vector2(330, 196)); card.pivot = new Vector2(1, 0);
+            UIKit.Outline(p, new Color(0, 0, 0, 0.5f), 3);
+            cardCg = p.gameObject.AddComponent<CanvasGroup>(); cardCg.alpha = 0; cardCg.blocksRaycasts = false; cardCg.interactable = false;
+            cardBand = UIKit.Panel(card, UIKit.Aqua, 22, "Band");
+            cardBand.rectTransform.anchorMin = new Vector2(0, 1); cardBand.rectTransform.anchorMax = new Vector2(1, 1);
+            cardBand.rectTransform.pivot = new Vector2(0.5f, 1); cardBand.rectTransform.offsetMin = new Vector2(0, -44); cardBand.rectTransform.offsetMax = Vector2.zero;
+            cardTitle = UIKit.Text(cardBand.transform, "", 24, UIKit.Ink, UIKit.Title, TextAlignmentOptions.Left, "Title");
+            cardTitle.rectTransform.Fill(18, 0, 150, 2);
+            cardSize = UIKit.Text(cardBand.transform, "", 18, new Color(0.04f, 0.06f, 0.12f, 0.75f), UIKit.Bold, TextAlignmentOptions.Right, "Size");
+            cardSize.rectTransform.Fill(0, 0, 16, 2);
+            cardTitle.textWrappingMode = TextWrappingModes.NoWrap; cardSize.textWrappingMode = TextWrappingModes.NoWrap;
+            for (int i = 0; i < 3; i++)
+            {
+                var row = UIKit.Node(card, "Row" + i);
+                row.At(0, 1, new Vector2(16, -56 - i * 34), new Vector2(298, 28)); row.pivot = new Vector2(0, 1);
+                var lab = UIKit.Text(row, "", 19, new Color(1, 1, 1, 0.9f), UIKit.Bold, TextAlignmentOptions.Left, "Label");
+                lab.rectTransform.At(0, 0.5f, Vector2.zero, new Vector2(80, 28)); lab.rectTransform.pivot = new Vector2(0, 0.5f);
+                lab.textWrappingMode = TextWrappingModes.NoWrap;
+                var bg = UIKit.Panel(row, new Color(0, 0, 0, 0.45f), 8, "Bar");
+                bg.rectTransform.At(0, 0.5f, new Vector2(84, 0), new Vector2(148, 16)); bg.rectTransform.pivot = new Vector2(0, 0.5f);
+                var fill = UIKit.Panel(bg.transform, UIKit.Aqua, 8, "Fill");
+                fill.rectTransform.anchorMin = Vector2.zero; fill.rectTransform.anchorMax = new Vector2(0.5f, 1); fill.rectTransform.offsetMin = new Vector2(2, 2); fill.rectTransform.offsetMax = new Vector2(-2, -2);
+                var val = UIKit.Text(row, "", 18, Color.white, UIKit.Bold, TextAlignmentOptions.Right, "Value");
+                val.rectTransform.At(1, 0.5f, Vector2.zero, new Vector2(62, 28)); val.rectTransform.pivot = new Vector2(1, 0.5f);
+                val.textWrappingMode = TextWrappingModes.NoWrap;
+                cardRows[i] = (fill, lab, val, row);
+            }
+            cardFoot = UIKit.Text(card, "", 19, new Color(1, 1, 1, 0.85f), UIKit.Body, TextAlignmentOptions.Left, "Foot");
+            cardFoot.rectTransform.At(0, 0, new Vector2(18, 9), new Vector2(300, 28)); cardFoot.rectTransform.pivot = new Vector2(0, 0);
+            cardFoot.textWrappingMode = TextWrappingModes.NoWrap;
+        }
+
+        void UpdateTankCard(PlayerTools pt, float dt)
+        {
+            var t = pt != null && !UIState.CursorFree && pt.cardTank != null && pt.cardTank.v != null ? pt.cardTank : null;
+            if (t != null) { cardShown = t; cardLinger = 1.4f; }
+            else cardLinger -= dt;
+            if (cardShown != null && (cardShown.v == null || World.I == null || !World.I.tanks.ContainsKey(cardShown.id))) { cardShown = null; cardLinger = 0; }
+            bool show = cardShown != null && cardLinger > 0 && !(pt != null && pt.Inspecting);
+            cardIn = Mathf.MoveTowards(cardIn, show ? 1 : 0, dt * (show ? 6f : 3.5f));
+            cardCg.alpha = cardIn;
+            float e = EaseOut(cardIn);
+            card.anchoredPosition = new Vector2(-24 + (1 - e) * 60, 40);
+            card.localScale = Vector3.one * (0.94f + 0.06f * e);
+            if (cardShown == null || cardIn <= 0) return;
+            var tk = cardShown; var v = tk.v; bool pond = v.spec.Pond;
+            // header: kind, colour by water, volume
+            cardTitle.text = tk.shop ? "Display tank" : pond ? "Pond" : "Tank";
+            Color wc = tk.type == Water.Salt ? UIKit.Sky : tk.type == Water.Brackish ? Mats.Hex("c0a060") : UIKit.Aqua;
+            cardBand.color = Color.Lerp(cardBand.color, wc, 1 - Mathf.Exp(-10 * dt));
+            var sz = v.spec.size; int litres = Mathf.RoundToInt(sz.x * sz.y * sz.z * 1000f / 10f) * 10;
+            string wt = tk.type == Water.Salt ? "Salt" : tk.type == Water.Brackish ? "Brackish" : "Fresh";
+            cardSize.text = wt + " · " + (litres >= 1000 ? (litres / 1000f).ToString("0.#") + " m³" : litres + " L");
+            // rows: water, glass / walls, gravel / bottom
+            SetRow(0, "Water", tk.level, wc, tk.level < 0.02f ? "empty" : Mathf.RoundToInt(tk.level * 100) + "%");
+            float glass = pond ? v.AvgGlassAbsClean(0) : (v.AvgGlassAbsClean(0) + v.AvgGlassAbsClean(1)) * 0.5f;
+            SetRow(1, pond ? "Walls" : "Glass", glass, Color.Lerp(UIKit.Coral, UIKit.Lime, glass), Mathf.FloorToInt(glass * 100) + "%");
+            float grav = v.gravel != null ? v.gravel.Clean01 : 1f;
+            SetRow(2, pond ? "Bottom" : "Gravel", grav, Color.Lerp(UIKit.Coral, UIKit.Lime, grav), Mathf.FloorToInt(grav * 100) + "%");
+            // footer: fish, health, murk
+            int n = 0, sick = 0, dead = 0;
+            foreach (var f in World.I.fish.Values) if (f.c == FC.Tank && f.cid == tk.id) { n++; if (f.a.state == FishState.Dead) dead++; else if (f.a.sick > 0.3f) sick++; }
+            string foot = "<b>" + n + "</b> fish";
+            if (dead > 0) foot += "  <color=#ff5a5f>" + dead + " dead</color>";
+            if (sick > 0) foot += "  <color=#ffd23f>" + sick + " sick</color>";
+            if (tk.murk > 0.15f) foot += "  <color=#c0b080>cloudy</color>";
+            if (n == 0 && dead == 0) foot = "<color=#ffffff99>no fish</color>" + (tk.murk > 0.15f ? "  <color=#c0b080>cloudy</color>" : "");
+            cardFoot.text = foot;
+        }
+
+        void SetRow(int i, string label, float v01, Color c, string value)
+        {
+            var r = cardRows[i];
+            r.label.text = label;
+            float want = Mathf.Lerp(0.06f, 1f, Mathf.Clamp01(v01));
+            var am = r.fill.rectTransform.anchorMax;
+            r.fill.rectTransform.anchorMax = new Vector2(Mathf.Lerp(am.x, want, 1 - Mathf.Exp(-12 * Time.unscaledDeltaTime)), 1);
+            r.fill.color = c;
+            r.value.text = value;
+        }
 
         void BuildPopup()
         {
@@ -457,8 +552,9 @@ namespace TF
             }
             else { prompt.text = prompt2.text = targetName.text = ""; pctBg.gameObject.SetActive(false); targetPct.gameObject.SetActive(false); holdRing.enabled = false; }
 
-            // hotbar
+            // hotbar + tank card
             if (pt != null) UpdateHotbar(pt, dt);
+            UpdateTankCard(pt, dt);
 
             // fps / net
             fpsAcc += dt; fpsN++;
@@ -585,6 +681,7 @@ namespace TF
             {
                 hotbarKey = key;
                 foreach (var s in slots) Destroy(s.bg.gameObject);
+                grimeFill = null; grimeR = null; grimeBadge = null;
                 slots.Clear();
                 for (int i = 0; i < avail.Count; i++)
                 {
@@ -600,6 +697,21 @@ namespace TF
                     var tr = UIKit.Text(bg.transform, tier > 1 ? new string('★', tier - 1) : "", 16, UIKit.Sun, UIKit.Bold, TextAlignmentOptions.Bottom, "Tier");
                     tr.rectTransform.Fill(0, 2, 0, 0);
                     slots.Add((id, bg, ic));
+                    if (id == ToolId.Sponge)
+                    {
+                        // how grimy the sponge is: a little bar along the bottom of its slot
+                        var gb = UIKit.Panel(bg.transform, new Color(0, 0, 0, 0.55f), 5, "Grime");
+                        gb.rectTransform.anchorMin = new Vector2(0, 0); gb.rectTransform.anchorMax = new Vector2(1, 0); gb.rectTransform.pivot = new Vector2(0.5f, 0);
+                        gb.rectTransform.offsetMin = new Vector2(10, 7); gb.rectTransform.offsetMax = new Vector2(-10, 17);
+                        grimeFill = UIKit.Panel(gb.transform, Mats.Hex("8a6a30"), 5, "Fill");
+                        grimeFill.rectTransform.anchorMin = Vector2.zero; grimeFill.rectTransform.anchorMax = new Vector2(0, 1); grimeFill.rectTransform.offsetMin = new Vector2(1.5f, 1.5f); grimeFill.rectTransform.offsetMax = new Vector2(-1.5f, -1.5f);
+                        // "R" badge: wring it out
+                        grimeBadge = UIKit.Panel(bg.transform, UIKit.Sun, 9, "WringBadge").rectTransform;
+                        grimeBadge.At(1, 1, new Vector2(-4, -4), new Vector2(26, 24)); grimeBadge.pivot = new Vector2(1, 1);
+                        grimeR = UIKit.Text(grimeBadge, "R", 18, UIKit.Ink, UIKit.Title, TextAlignmentOptions.Center, "Key");
+                        grimeR.rectTransform.Fill(0, 0, 0, 0);
+                        tr.gameObject.SetActive(false); // the tier stars would sit on the bar
+                    }
                 }
                 hotbar.sizeDelta = new Vector2(avail.Count * 94, 92);
             }
@@ -610,6 +722,15 @@ namespace TF
                 var tgt = sel ? new Vector2(96, 96) : new Vector2(80, 80);
                 s.bg.rectTransform.sizeDelta = Vector2.Lerp(s.bg.rectTransform.sizeDelta, tgt, 1 - Mathf.Exp(-16 * dt));
                 s.txt.color = sel ? UIKit.Ink : Color.white;
+            }
+            if (grimeFill != null)
+            {
+                float g = PlayerTools.SpongeGrime;
+                grimeFill.rectTransform.anchorMax = new Vector2(Mathf.Clamp01(g), 1);
+                grimeFill.color = Color.Lerp(Mats.Hex("e8d070"), Mats.Hex("5a4020"), g);
+                bool nag = g >= 0.5f;
+                grimeBadge.gameObject.SetActive(nag);
+                if (nag) grimeBadge.localScale = Vector3.one * (g >= 0.85f ? 1f + 0.15f * Mathf.Abs(Mathf.Sin(Time.unscaledTime * 6f)) : 1f);
             }
             if (pt.tool != lastTool) { lastTool = pt.tool; toolNameT = 2.2f; toolName.text = ItemDB.ToolNames[(int)pt.tool] + (Meta.I.ToolTier(pt.tool) > 1 ? " <color=#ffd23f>Mk" + Meta.I.ToolTier(pt.tool) + "</color>" : ""); }
             toolNameT -= dt;

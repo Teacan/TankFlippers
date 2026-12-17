@@ -168,7 +168,7 @@ namespace TF
             float dt = Time.deltaTime;
             var world = World.I;
             var cam = PlayerController.Cam;
-            prompt = ""; prompt2 = ""; targetName = ""; targetClean = -1;
+            prompt = ""; prompt2 = ""; targetName = ""; targetClean = -1; cardTank = null;
             aimTank = null; aimProp = null; aimStation = null; aimPlayer = null; aimNpc = null; aimValid = false;
             if (world == null || cam == null || world.root == null) { Busy = false; handMode = false; return; }
             netCd -= dt; gagCd -= dt; cleanedFlash -= dt; grimeWarnCd -= dt;
@@ -258,7 +258,7 @@ namespace TF
 
             bool using_ = false, alt = false;
             bool wasEngaged = engaged;
-            engaged = false; handMode = false;
+            scrubbedLast = engaged; engaged = false; handMode = false;
             if (PlayerController.I != null) PlayerController.I.LeanTo = null;
             if (!In.Blocked)
             {
@@ -276,6 +276,7 @@ namespace TF
                 }
             }
             if (reelHandled) { prompt = reelPrompt; prompt2 = reelPrompt2; targetName = reelName; }
+            if (cardTank == null && aimTank != null && carry < 0) cardTank = aimTank; // the HUD tank card follows whatever tank you look at
             if (tool != ToolId.Net && netIn) LiftNet();
             if (tool != ToolId.Hose || carry >= 0) { siphonFlow = false; pumps = 0; }
             if (tool != ToolId.Scraper) magnetLost = false;
@@ -534,12 +535,15 @@ namespace TF
             HUD.Toast("Hand up! Another player near you presses H too.", ToastKind.Info);
         }
 
+        static string Lines(string a, string b) => a.Length == 0 ? b : b.Length == 0 ? a : a + "\n" + b;
+        /// <summary>The tank whose stats the HUD's tank card shows this frame (null = none).</summary>
+        public TankRt cardTank;
+        /// <summary>Shows <paramref name="t"/> on the HUD tank card; returns a hint line for the prompt (usually empty).</summary>
         string TankInfo(TankRt t)
         {
-            int n = World.I.CountFish(FC.Tank, t.id);
-            string water = t.type == Water.Salt ? "<color=#60c0ff>SALT</color>" : t.type == Water.Brackish ? "<color=#c0a060>BRACKISH</color>" : "<color=#80ffc0>FRESH</color>";
-            if (t.v.spec.Pond) return "Water " + Mathf.RoundToInt(t.level * 100) + "% " + water + "   Fish: " + n + "   Walls: " + Mathf.RoundToInt(t.v.AvgGlassAbsClean(0) * 100) + "% clean" + (t.level < 0.2f && !t.v.LocalInPond ? "\nDrained: climb in to scrub the walls (steps in the corner)" : "");
-            return "Water " + Mathf.RoundToInt(t.level * 100) + "% " + water + "   Fish: " + n + "   Glass: " + Mathf.RoundToInt((t.v.AvgGlassAbsClean(0) + t.v.AvgGlassAbsClean(1)) * 50) + "% clean";
+            cardTank = t;
+            if (t.v.spec.Pond && t.level < 0.2f && !t.v.LocalInPond) return "Drained: climb in to scrub the walls (steps in the corner)";
+            return "";
         }
 
         // ================================================================== NET
@@ -564,7 +568,7 @@ namespace TF
                     NetDrive(origin, dt);
                     targetName = netTank.shop ? "Display tank" : netTank.v.spec.Pond ? "Pond" : "Tank";
                     prompt = inNet >= cap ? "Net is full! Release LMB to lift it out" : "Move the mouse to sweep the net through the fish   [Scroll] depth";
-                    prompt2 = TankInfo(netTank) + "\n" + prompt2;
+                    prompt2 = Lines(TankInfo(netTank), prompt2);
                     return true;
                 }
             }
@@ -573,7 +577,7 @@ namespace TF
             {
                 targetName = aimTank.shop ? "Display tank" : aimTank.v.spec.Pond ? "Pond" : "Tank";
                 prompt = (canDip ? "[Hold LMB] Dip the net in" : aimTank.level <= 0.12f ? "No water to fish in" : "Step closer to the tank") + (inNet > 0 ? "   [E] Release into tank" : "");
-                prompt2 = TankInfo(aimTank) + "\n" + prompt2;
+                prompt2 = Lines(TankInfo(aimTank), prompt2);
             }
             else if (aimBucket)
             {
@@ -741,7 +745,7 @@ namespace TF
             if (aimTank != null)
             {
                 targetName = aimTank.shop ? "Display tank" : aimTank.v.spec.Pond ? "Pond" : "Tank";
-                prompt2 = TankInfo(aimTank) + "\n" + prompt2;
+                prompt2 = Lines(TankInfo(aimTank), prompt2);
                 bool close = Vector3.Distance(origin, aimTank.v.transform.position) < 3.2f;
                 if (aimTank.level <= 0.001f) prompt = "Tank is empty";
                 else if (!close) prompt = "Step closer to the tank";
@@ -802,7 +806,7 @@ namespace TF
             {
                 targetName = aimTank.shop ? "Display tank" : aimTank.v.spec.Pond ? "Pond" : "Tank";
                 prompt = aimTank.level >= 0.999f ? "Tank is full" : "[LMB] Fill with " + wn + " water";
-                prompt2 = TankInfo(aimTank) + "\n" + prompt2;
+                prompt2 = Lines(TankInfo(aimTank), prompt2);
                 if (waterTank != aimTank.id && waterTank >= 0) { waterAcc = 0; murkAcc = 0; }
                 waterTank = aimTank.id;
                 if (In.LMB)
@@ -845,6 +849,9 @@ namespace TF
 
         // ================================================================== CLEANING
         bool pondWall; // the scraper is on a pond liner (no magnet: there is no outside)
+        // sticky contact (see CleanUpdate)
+        DirtSurface stickSurf; Collider stickCol; Vector3 stickPoint, stickNormal; int stickLayer; TankRt stickTank; float stickAt;
+        bool scrubbedLast; float engageLen;
         const float PondReach = 2.0f; // hand tools on pond walls: the walls are below your waist, you bend down
         static bool ContactTool(ToolId t) => t == ToolId.Sponge || t == ToolId.Scraper || t == ToolId.Brush || t == ToolId.GravelVac;
 
@@ -958,6 +965,35 @@ namespace TF
                     if (aimNpc != null && In.LMB && gagCd <= 0) { gagCd = 0.3f; NpcGag(aimNpc, NpcHit.Wash); }
                     break;
             }
+            // sticky contact: while LMB keeps a contact tool on a surface, sweeping past its edge (or across a fish or a
+            // plant in the way) keeps the tool on that surface, sliding along the edge, instead of dropping the stroke
+            if (ContactTool(tool) && In.LMB)
+            {
+                if (surf == null && stickSurf != null && stickSurf.isActiveAndEnabled && Time.time - stickAt < 0.75f)
+                {
+                    var ray = new Ray(origin, dir);
+                    Vector3 p;
+                    if (stickCol is BoxCollider || stickSurf.layered || stickSurf == (stickTank != null ? stickTank.v.gravel : null))
+                    {
+                        // flat surfaces: follow the aim across the surface's plane, then clamp onto it
+                        var plane = new Plane(stickNormal, stickPoint);
+                        p = plane.Raycast(ray, out var enter) && enter < maxDist + 0.6f ? ray.GetPoint(enter) : stickPoint;
+                    }
+                    else p = ray.GetPoint(Vector3.Dot(stickPoint - origin, dir)); // round things: the aim point nearest the last contact
+                    if (stickCol != null) p = stickCol.ClosestPoint(p);
+                    if ((p - stickPoint).magnitude < 0.5f)
+                    {
+                        surf = stickSurf; layer = stickLayer; normal = stickNormal; tank = stickTank; point = p; tooFar = false;
+                        if (tool == ToolId.Scraper) pondWall = tank != null && tank.v.spec.Pond;
+                    }
+                }
+                if (surf != null)
+                {
+                    if (stickSurf != surf) stickCol = surf.GetComponent<Collider>();
+                    stickSurf = surf; stickPoint = point; stickNormal = normal; stickLayer = layer; stickTank = tank; stickAt = Time.time;
+                }
+            }
+            else { stickSurf = null; stickCol = null; }
             bool contact = ContactTool(tool);
             bool magnetOff = tool == ToolId.Scraper && magnetLost && !pondWall;
             bool clogged = tool == ToolId.GravelVac && vacClog >= 1f;
@@ -980,7 +1016,8 @@ namespace TF
             }
             if (tool == ToolId.Sponge)
             {
-                prompt2 = (prompt2.Length > 0 ? prompt2 + "\n" : "") + "Sponge " + Mathf.RoundToInt(SpongeGrime * 100) + "% grimy" + (SpongeGrime > 0.05f ? "   [R] Wring it out" : "");
+                // the grime itself is a bar on the sponge's hotbar slot; nag only once it really slows you down
+                if (SpongeGrime >= 0.5f) prompt2 = Lines(prompt2, SpongeGrime >= 0.85f ? "<color=#ff9a40>Your sponge is filthy and barely cleans.</color>  [R] Wring it out" : "[R] Wring out the sponge");
                 if (In.Down(Key.R) && SpongeGrime > 0.05f) Wring();
             }
             if (magnetOff) prompt = "The inner magnet slipped off! Hold the scraper still on the glass to pull it back";
@@ -994,6 +1031,15 @@ namespace TF
             {
                 engaged = true;
                 handMode = true; handMax = tool == ToolId.Brush || tool == ToolId.GravelVac ? new Vector2(10f, 8f) : new Vector2(8f, 6f);
+                // while scrubbing you stay at the surface: walking away is held at the distance you started from
+                // (sideways is free, the contact slides along with you)
+                if (PlayerController.I != null)
+                {
+                    var feet = PlayerController.I.transform.position;
+                    var off = point - feet; off.y = 0;
+                    if (!scrubbedLast) engageLen = Mathf.Max(0.55f, off.magnitude + 0.12f);
+                    PlayerController.I.SetLeash(new Vector3(point.x, feet.y, point.z), engageLen);
+                }
                 if (lastContactValid) contactSpeed = Mathf.Lerp(contactSpeed, (point - lastContact).magnitude / Mathf.Max(dt, 0.001f), 1 - Mathf.Exp(-14f * dt));
                 else contactSpeed = 0;
                 lastContact = point; lastContactValid = true;
@@ -1012,7 +1058,8 @@ namespace TF
             if (!active || surf == null || magnetOff || clogged) { lastValid = false; return active; }
             // how hard the player is actually scrubbing (contact tools only clean while moving)
             float rub = contact ? Mathf.Lerp(0.12f, 1.4f, Mathf.Clamp01(contactSpeed / 0.45f)) : 1f;
-            float eff = tool == ToolId.Sponge ? 1f - 0.7f * SpongeGrime * SpongeGrime : tool == ToolId.GravelVac ? 1f - 0.3f * vacClog : 1f;
+            // a grimy sponge cleans noticeably worse (and a filthy one hardly at all), so wringing it out is worth it
+            float eff = tool == ToolId.Sponge ? 1f - 0.82f * Mathf.SmoothStep(0, 1, SpongeGrime) : tool == ToolId.GravelVac ? 1f - 0.3f * vacClog : 1f;
             int str = Mathf.Max(1, Mathf.RoundToInt(strength * rub * eff));
             // fixed-rate stamping, interpolated along the swipe
             strokeTick += dt;
@@ -1042,7 +1089,9 @@ namespace TF
                 scrubIntensity = Mathf.Clamp01(scrubIntensity + removedTotal / 800f);
                 if (tool == ToolId.Sponge)
                 {
-                    SpongeGrime = Mathf.Min(1f, SpongeGrime + removedTotal / (2400f * tierMul));
+                    // grime by the area of dirt soaked up: a sponge holds about 0.3 m² of thick dirt (a tank side or two of smudges)
+                    float cellArea = surf.size.x / surf.nx * (surf.size.y / surf.ny);
+                    SpongeGrime = Mathf.Min(1f, SpongeGrime + removedTotal / 255f * cellArea / (0.3f * tierMul));
                     if (SpongeGrime >= 0.95f && grimeWarnCd <= 0) { grimeWarnCd = 6f; HUD.Toast("Your sponge is filthy! Press R to wring it out.", ToastKind.Warn); }
                 }
                 var n = normal.sqrMagnitude > 0.01f ? normal : (PlayerController.Cam.transform.position - point).normalized;

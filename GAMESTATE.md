@@ -1,6 +1,6 @@
 # Tank Flippers: Game State and Roadmap
 
-_Last updated: 2026-12-17 (owner feedback round: bubbles, bonk, glass aim, shop back door, visible dirt, Fishdex collected, put-back rule, human arms, in-hand cleaning, customer faces and reactions, backyard ponds, round-2 bug batch)._ **Update this file every time you push** (move items, add the date).
+_Last updated: 2026-12-17 (owner feedback round: bubbles, bonk, glass aim, shop back door, visible dirt, Fishdex collected, put-back rule, human arms, in-hand cleaning, customer faces and reactions, backyard ponds, round-2 bug batch, cleaning feel)._ **Update this file every time you push** (move items, add the date).
 
 Legend: ✅ done and verified in an automated run · 🟡 implemented, needs more testing or polish · ⬜ planned
 
@@ -198,7 +198,9 @@ New tests: `Tools/run.sh -tf_test fixes` (GLASSAIM / BUBBLES / BONK OK lines), `
 loads an existing slot without deleting it and logs the shop layout; the `shop` test prints `BACKDOOR OPEN`.
 
 ### Owner feedback round 2 (received 2026-12-16), queued after round 1
-1. ⬜ Sponge grime has no effect and fills too fast; show it as a bar, not a percentage.
+1. ✅ Sponge grime (2026-12-17): fills by the area of dirt soaked up (~0.3 m² of thick dirt per sponge, so a
+   tank side or two of smudges), and a grimy sponge cleans clearly worse (a filthy one at ~20 %). Shown as a
+   bar on the sponge's hotbar slot with a yellow [R] badge from 50 % (pulsing when filthy).
 2. ⬜ Unplugging the air pump with fish in the tank starts a timer until they suffocate.
 3. ⬜ Shop tanks stay clean for a few days (slower re-dirtying).
 4. ✅ Shoving players through walls in multiplayer (2026-12-17): after every move the controller checks the line
@@ -207,13 +209,20 @@ loads an existing slot without deleting it and logs the shop layout; the `shop` 
 5. ✅ Thrown items sometimes fall through the floor (2026-12-17): `World.SafeGround` keeps throws, landings, drops
    and bounces on this side of walls (checked from the thrower's chest) and on a floor, with a fallback under the
    thrower. A throw that starts with the hand through a wall starts in front of it.
-6. ⬜ While scrubbing: slower movement, the player sticks to the surface; scraping too wide must not abort.
+6. ✅ Scrubbing (2026-12-17): you move at 45 % speed while a contact tool is on a surface and are held at the
+   distance you started from (sideways is free). Sweeping past a pane's edge (or across a fish) keeps the tool
+   on the surface, sliding along the edge, instead of dropping the stroke.
 7. ⬜ Cleaning table: a folding desk to scrub objects from every angle, delivered in a fancy high-class suitcase.
 8. ✅ Bucket (2026-12-17): wire bail on two ears with a grip (was a full ring through the bucket), and water inside
    (tank water shader, foam rim), so the fish swim in it.
-9. ⬜ Move cleanliness / tank stats into a separate small, cute HUD.
+9. ✅ Tank card (2026-12-17): bottom-right card for the tank you look at: kind, water type and volume in a
+   coloured header, bars for water / glass (walls) / gravel (bottom), fish count with sick, dead and cloudy.
+   It lingers 1.4 s after you look away. The prompt lines no longer carry tank stats.
 10. ⬜ You can climb inside a tank; with fish inside, every move may kill one.
-11. ⬜ Some objects have spots that can't be cleaned.
+11. ✅ Unreachable spots (2026-12-17): prop dirt is masked to surface points visible from outside (depth maps from
+    14 directions), so faces hidden inside a model or deep in cracks hold no dirt; props auto-finish at 97.5 %.
+    The `cleanfeel` test brushes all 56 prop models from 26 sides: all reach 100 %. Found on the way: 84 fish
+    meshes had NaN vertices (`Pow(sin(PI), x)` at fin ends), fixed.
 12. ⬜ Gravel exchange as a job task.
 13. ⬜ Water drained with fish inside: they die after a short time, flopping like real fish on the ground.
 14. ⬜ Upgrades become perks / upgrades unlocked through the level system.

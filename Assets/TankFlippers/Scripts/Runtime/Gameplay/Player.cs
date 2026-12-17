@@ -125,7 +125,7 @@ namespace TF
             transform.position = pos + Vector3.up * 0.05f;
             cc.enabled = true;
             yaw = info.spawnYaw + World.I.root.eulerAngles.y;
-            pitch = 0; vel = Vector3.zero;
+            pitch = 0; vel = Vector3.zero; leashFrame = -10;
         }
 
         public void Teleport(Vector3 pos, float yaw_, float pitch_)
@@ -133,7 +133,7 @@ namespace TF
             cc.enabled = false;
             transform.position = pos;
             cc.enabled = true;
-            yaw = yaw_; pitch = pitch_; vel = Vector3.zero;
+            yaw = yaw_; pitch = pitch_; vel = Vector3.zero; leashFrame = -10; // a teleport drops any hose / scrub leash
         }
 
         public void Knock(Vector3 impulse)
@@ -184,6 +184,7 @@ namespace TF
             bool sprint = In.G(Key.LeftShift) && input.y > 0.1f && !crouching;
             float maxSpd = crouching ? 1.8f : sprint ? 5.8f : 3.5f;
             if (PlayerTools.I != null && PlayerTools.I.Busy) maxSpd *= 0.75f;
+            if (PlayerTools.I != null && PlayerTools.I.engaged) maxSpd *= 0.45f; // scrubbing: shuffle along the glass
             var fwd = Quaternion.Euler(0, yaw, 0);
             var wish = fwd * new Vector3(input.x, 0, input.y) * maxSpd;
             bool grounded = cc.isGrounded;
