@@ -16,7 +16,7 @@ namespace TF
         RectTransform frame, screen, page, dim;
         TextMeshProUGUI clock, header;
         Image headerBar;
-        enum App { Home, Jobs, AquaMart, FishMart, Dex, Messages, Bank, Shop, Crew, Perks }
+        enum App { Home, Jobs, AquaMart, FishMart, Dex, Messages, Bank, Shop, Crew, Perks, FishBay }
         App app = App.Home;
         string pageKey = "";
         float open01;
@@ -32,6 +32,7 @@ namespace TF
             (App.Jobs, "Jobs", "✉", "ff8a2a"), (App.AquaMart, "AquaMart", "⛁", "2ee6d6"), (App.FishMart, "FishMart", "◒", "5ab4ff"),
             (App.Dex, "Fishdex", "◆", "9a5aff"), (App.Messages, "Messages", "✆", "8cff5a"), (App.Bank, "Bank", "$", "ffd23f"),
             (App.Shop, "My Shop", "⌂", "ff4fa0"), (App.Crew, "Crew", "☺", "40d0ff"), (App.Perks, "Perks", "★", "ffb020"),
+            (App.FishBay, "FishBay", "⚓", "ff6a8a"),
         };
 
         public static void Create()
@@ -185,6 +186,7 @@ namespace TF
                 case App.Shop: return m.shopName + "|" + (w != null ? w.tanks.Count + "|" + w.locId : "") + "|" + m.day;
                 case App.Crew: return NetPlayer.All.Count + "|" + string.Join(",", NetPlayer.All.Select(p => p.PlayerName));
                 case App.Perks: return m.Level + "|" + string.Join(",", m.perks);
+                case App.FishBay: return m.day + "|" + m.bayDay + "|" + m.bayBought + "|" + m.money;
             }
             return "";
         }
@@ -208,6 +210,7 @@ namespace TF
                 case App.Shop: header.text = "MY SHOP"; BuildShop(); break;
                 case App.Crew: header.text = "CREW"; BuildCrew(); break;
                 case App.Perks: header.text = "PERKS"; BuildPerks(); break;
+                case App.FishBay: header.text = "FISHBAY"; BuildBay(); break;
             }
             if (scroll != null && keepScroll) { Canvas.ForceUpdateCanvases(); scroll.verticalNormalizedPosition = sp; }
         }
@@ -230,18 +233,18 @@ namespace TF
             var grid = UIKit.Node(page, "Grid");
             grid.At(0.5f, 1, new Vector2(0, -80), new Vector2(510, 700)); grid.pivot = new Vector2(0.5f, 1);
             var gl = grid.gameObject.AddComponent<GridLayoutGroup>();
-            gl.cellSize = new Vector2(150, 170); gl.spacing = new Vector2(20, 18); gl.childAlignment = TextAnchor.UpperCenter; gl.constraint = GridLayoutGroup.Constraint.FixedColumnCount; gl.constraintCount = 3;
+            gl.cellSize = new Vector2(150, 150); gl.spacing = new Vector2(20, 12); gl.childAlignment = TextAnchor.UpperCenter; gl.constraint = GridLayoutGroup.Constraint.FixedColumnCount; gl.constraintCount = 3;
             foreach (var a in Apps)
             {
                 var cell = UIKit.Node(grid, a.label);
                 var icon = UIKit.Panel(cell, Mats.Hex(a.col), 30, "Icon");
-                icon.rectTransform.At(0.5f, 1, Vector2.zero, new Vector2(118, 118)); icon.rectTransform.pivot = new Vector2(0.5f, 1);
+                icon.rectTransform.At(0.5f, 1, Vector2.zero, new Vector2(106, 106)); icon.rectTransform.pivot = new Vector2(0.5f, 1);
                 UIKit.Outline(icon, UIKit.Ink, 4);
                 var btn = icon.gameObject.AddComponent<Button>();
                 var target = a.app;
                 btn.onClick.AddListener(() => Go(target));
                 icon.gameObject.AddComponent<UIHover>();
-                var g = UIKit.Text(icon.transform, a.glyph, 64, Color.white, UIKit.Bold, TextAlignmentOptions.Center, "G");
+                var g = UIKit.Text(icon.transform, a.glyph, 58, Color.white, UIKit.Bold, TextAlignmentOptions.Center, "G");
                 g.rectTransform.Fill(); g.outlineWidth = 0.2f; g.outlineColor = new Color32(11, 15, 31, 255);
                 var l = UIKit.Text(cell, a.label, 22, Color.white, UIKit.Bold, TextAlignmentOptions.Top, "L");
                 l.rectTransform.At(0.5f, 0, new Vector2(0, 0), new Vector2(160, 40)); l.rectTransform.pivot = new Vector2(0.5f, 0);
@@ -640,6 +643,50 @@ namespace TF
                     B(card.transform, "+", () => Cmd(x => x.B(TF.Cmd.Perk).B((byte)perk)), can ? UIKit.Coral : new Color(0.5f, 0.5f, 0.55f), 14, 34, 64, 60, 38, true);
                 }
             }
+        }
+
+        // ---------------------------------------------------------------- FishBay
+        void BuildBay()
+        {
+            var m = Meta.I;
+            var top = UIKit.Panel(page, Mats.Hex("ff6a8a"), 18, "Banner");
+            top.rectTransform.anchorMin = new Vector2(0, 1); top.rectTransform.anchorMax = new Vector2(1, 1); top.rectTransform.pivot = new Vector2(0.5f, 1);
+            top.rectTransform.sizeDelta = new Vector2(-24, 74); top.rectTransform.anchoredPosition = new Vector2(0, -8);
+            UIKit.Outline(top, UIKit.Ink, 3);
+            var logo = UIKit.Text(top.transform, "<color=#fff4d0>Fish</color><color=#1e3a6a>Bay</color> <size=70%>⚓</size>", 34, Color.white, UIKit.Title, TextAlignmentOptions.Center, "Logo");
+            logo.rectTransform.Fill(10, 24, 10, 0); logo.outlineWidth = 0.15f; logo.outlineColor = new Color32(11, 15, 31, 255);
+            var tag = UIKit.Text(top.transform, "Pre-loved aquarium stuff · new listings every morning · no refunds", 15, UIKit.Ink, UIKit.Body, TextAlignmentOptions.Center, "Tag");
+            tag.rectTransform.Fill(10, 4, 10, 48);
+            var list = List(92);
+            var today = FishBay.Today(m.day);
+            for (int i = 0; i < today.Count; i++)
+            {
+                var l = today[i];
+                var d = ItemDB.Get(l.item);
+                bool sold = FishBay.Bought(m, i);
+                var card = Card(list, sold ? Mats.Hex("d8d4cc") : Mats.Hex("f4f1ea"), 160);
+                var iconBg = UIKit.Panel(card.transform, new Color(0, 0, 0, 0.1f), 16, "IconBg");
+                iconBg.rectTransform.At(0, 1, new Vector2(12, -12), new Vector2(120, 120));
+                var ri = UIKit.Node(iconBg.transform, "Icon").gameObject.AddComponent<RawImage>();
+                ri.rectTransform.Fill(4, 4, 4, 4); ri.raycastTarget = false;
+                ri.texture = Icons.Item(l.cond == BayCond.Mystery ? ItemDB.Get(ItemDB.Package) : d);
+                if (l.cond == BayCond.Filthy || l.cond == BayCond.ForParts) ri.color = new Color(0.72f, 0.66f, 0.5f);
+                if (sold) ri.color = new Color(0.5f, 0.5f, 0.5f, 0.6f);
+                var title = T(card.transform, "<b>" + l.title + "</b>", 19, UIKit.Ink, 144, 10, 360, 48);
+                string extra = d != null && d.cat == ItemCat.Equipment ? " · Mk" + d.tier + (d.rep > m.Level ? " <color=#9a5aff>(AquaMart: lvl " + d.rep + ")</color>" : "") : "";
+                T(card.transform, "<color=#" + FishBay.CondCol(l.cond) + "><b>" + FishBay.CondName(l.cond) + "</b></color>" + extra, 16, UIKit.Ink, 144, 58, 360, 24);
+                string stars = ""; for (int s = 1; s <= 5; s++) stars += l.rating >= s ? "★" : l.rating >= s - 0.5f ? "☆" : "<color=#c8c4bc>★</color>";
+                T(card.transform, "<color=#b07a20>" + stars + "</color> " + l.seller + (l.rating < 2.5f ? " <color=#d04030>(dodgy)</color>" : ""), 15, new Color(0.05f, 0.06f, 0.12f, 0.8f), 144, 84, 360, 24);
+                string was = d != null && l.cond != BayCond.Mystery && l.cond != BayCond.PartsLot ? " <size=60%><color=#8890b0><s>" + UIKit.Money(d.price) + "</s></color></size>" : "";
+                T(card.transform, sold ? "<color=#8890b0>SOLD</color>" : UIKit.Money(l.price) + was, 28, Mats.Hex("1f9a5a"), 144, 110, 220, 40, UIKit.Title);
+                if (!sold)
+                {
+                    int idx = i;
+                    B(card.transform, "BUY IT NOW", () => Cmd(x => x.B(TF.Cmd.BayBuy).I(idx)), m.money >= l.price ? UIKit.Coral : new Color(0.5f, 0.5f, 0.55f), 14, 106, 150, 44, 19, true);
+                }
+            }
+            var note = Card(list, new Color(0, 0, 0, 0.25f), 92);
+            T(note.transform, "Used gear arrives as it is: clean it, or repair broken parts at the bench (spare parts kit), then sell it on your shelf. Gear above your level is fair game here. Sellers under 2.5★ sometimes ship junk.", 16, Color.white, 16, 10, 500, 80);
         }
 
         void BuildCrew()

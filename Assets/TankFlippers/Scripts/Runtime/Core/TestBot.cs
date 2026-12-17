@@ -1048,6 +1048,55 @@ namespace TF
             Application.Quit();
         }
 
+        /// <summary>FishBay (-tf_test fishbay): the phone app, buying new / used / broken listings, what arrives.</summary>
+        public static IEnumerator FishBayTest()
+        {
+            Options.Name = "Tester"; Options.Char = 0;
+            Session.Delete(4);
+            Session.Host(4, false);
+            yield return WaitGame();
+            var w = World.I;
+            Meta.I.tutorialDone = true; Meta.I.gifts = 1; Meta.I.money = 3000;
+            w.S_Meta();
+            yield return new WaitForSeconds(0.4f);
+            HUD.CloseAllPopups();
+            Phone.Open(); yield return new WaitForSeconds(0.6f);
+            yield return Boot.Shot("b01_home");
+            Phone.I.GoPublic(10); yield return new WaitForSeconds(0.9f);
+            yield return Boot.Shot("b02_fishbay");
+            var today = FishBay.Today(Meta.I.day);
+            int before = w.props.Count, money0 = Meta.I.money, bought = 0, spent = 0, delivered = 0; bool brokenOk = true, dirtyOk = true;
+            var seen = new System.Collections.Generic.HashSet<int>(w.props.Keys);
+            for (int i = 0; i < today.Count; i++)
+            {
+                var l = today[i];
+                int idx = i; int spares0 = Meta.I.supplies[1];
+                Cmd(x => x.B(TF.Cmd.BayBuy).I(idx)); yield return new WaitForSeconds(0.3f);
+                if (!FishBay.Bought(Meta.I, i)) continue;
+                bought++; spent += l.price;
+                PropRt got = null; foreach (var p in w.props.Values) if (!seen.Contains(p.id)) { got = p; seen.Add(p.id); }
+                if (l.cond == BayCond.PartsLot) { if (Meta.I.supplies[1] == spares0 + 3) delivered++; Log("  " + l.title + " -> spare parts " + spares0 + " -> " + Meta.I.supplies[1]); continue; }
+                if (got != null) delivered++;
+                string what = got == null ? "nothing" : got.def.name + (got.broken ? " BROKEN" : "") + (got.v.dirt != null ? " clean " + got.v.dirt.LayerAbsClean01(0).ToString("0.00") : "") + (got.def.model == PM.Package ? " (box of " + ItemDB.Get(got.content)?.name + ")" : "");
+                Log("  [" + FishBay.CondName(l.cond) + (l.scam ? ", SCAM" : "") + "] " + l.title + " $" + l.price + " by " + l.seller + " " + l.rating + "* -> " + what);
+                if (got != null && l.cond == BayCond.ForParts && !got.broken) brokenOk = false;
+                if (got != null && l.cond == BayCond.Filthy && got.v.dirt != null && got.v.dirt.LayerAbsClean01(0) > 0.6f) dirtyOk = false;
+            }
+            yield return new WaitForSeconds(0.5f);
+            yield return Boot.Shot("b03_sold");
+            Phone.I.Close(); yield return new WaitForSeconds(0.3f);
+            var info = w.info;
+            yield return LookFrom(w.root.TransformPoint(info.deliveryPos + new Vector3(-1.6f, 0, 1.4f)), w.root.TransformPoint(info.deliveryPos));
+            yield return Boot.Shot("b04_delivered");
+            Log("fishbay: bought " + bought + "/" + today.Count + ", spent $" + spent + " (money " + money0 + " -> " + Meta.I.money + "), delivered " + delivered + ", broken ok " + brokenOk + ", dirty ok " + dirtyOk
+                + (bought == today.Count && delivered == bought && money0 - Meta.I.money == spent && brokenOk && dirtyOk ? "  FISHBAY OK" : "  FISHBAY FAIL"));
+            Cmd(x => x.B(TF.Cmd.BayBuy).I(0)); yield return new WaitForSeconds(0.3f);
+            Log("rebuy refused: money " + Meta.I.money + (money0 - Meta.I.money == spent ? "  REBUY OK" : "  REBUY FAIL"));
+            Session.Leave(false);
+            yield return new WaitForSeconds(0.5f);
+            Application.Quit();
+        }
+
         /// <summary>Lighting (-tf_test lighting): tank LED on/off, the shop light switch.</summary>
         public static IEnumerator Lighting()
         {

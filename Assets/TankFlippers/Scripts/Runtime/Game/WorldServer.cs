@@ -10,7 +10,7 @@ namespace TF
             NetScoop = 9, Water = 10, Murk = 11, Unmount = 12, Install = 13, Repaired = 14, Interact = 15, Buy = 16, AcceptJob = 17,
             PayDebt = 18, Spray = 37, Shove = 38, Chat = 19, BagRelease = 20, Feed = 21, Strokes = 22, DropAll = 23, NetDrop = 24, ReadMsg = 25, Sleep = 26,
             RenameShop = 27, SellTank = 28, Travel = 29, NetSlap = 30, Abandon = 31, PlaceTank = 32, BuyFish = 33, HighFive = 34, Emote = 35, DirtReq = 36,
-            NetCatch = 39, HoseGrab = 40, HoseDrop = 41, NpcGag = 42, Stomp = 43, Perk = 44, Scoop = 45, Pour = 46, Unfold = 47, Fold = 48, TableTurn = 49, Shelve = 50;
+            NetCatch = 39, HoseGrab = 40, HoseDrop = 41, NpcGag = 42, Stomp = 43, Perk = 44, Scoop = 45, Pour = 46, Unfold = 47, Fold = 48, TableTurn = 49, Shelve = 50, BayBuy = 51;
     }
 
     public partial class World
@@ -371,6 +371,25 @@ namespace TF
             S_Fx(5, origin + Vector3.up * 0.1f, Vector3.up);
             Meta.I.xp += 10; S_Meta();
             S_Toast("You made: " + Workshop.CreationName(parts) + "! Worth about $" + Workshop.Value(c2) + ", beauty " + Workshop.Beauty(c2) + ". Shoppers love handmade decor.", ToastKind.Good);
+        }
+
+        /// <summary>FishBay orders ship straight away: new gear in its box, used gear as it is (grime and all).</summary>
+        void BayDeliver(FishBay.Listing l)
+        {
+            var d = ItemDB.Get(l.item);
+            if (d == null) return;
+            if (l.cond == BayCond.PartsLot) { Meta.I.supplies[1] += 3; return; }
+            bool broken = l.cond == BayCond.ForParts || (l.scam && d.cat == ItemCat.Equipment);
+            int dirt = l.scam ? 255 : l.dirt;
+            if (l.cond == BayCond.New && !l.scam || l.cond == BayCond.Mystery)
+            {
+                if (locId == 0) S_SpawnProp(ItemDB.Package, DeliveryPoint(), Quaternion.identity, false, -1, -1, 0, 0, d.id, 1);
+                else pendingDeliveries.Add((ItemDB.Package, d.id, 1));
+            }
+            else if (locId == 0) S_SpawnProp(d.id, DeliveryPoint(), Quaternion.Euler(0, srng.Next(0, 360), 0), broken, -1, -1, srng.Next(1, 9999), (byte)dirt);
+            else pendingDeliveries.Add((-2, d.id, broken ? 1 : 0));
+            if (l.scam)
+                Meta.I.AddMsg(l.seller, Pick("lol it worked when i packed it. no refunds", "item was perfect when it left me!! 1 star for YOU", "pls dont leave bad feedback my cat ate the instructions", "sold as seen. what you see is what you get :)"));
         }
 
         /// <summary>One-off presents from Great-Uncle Barnaby as you level up.</summary>
@@ -835,6 +854,21 @@ namespace TF
                             if (price <= 0) S_Toast(p.broken ? "Nobody buys broken gear. Repair it at the bench first." : "Shoppers won't pay for that.", ToastKind.Warn, from);
                             else S_Toast("On sale for $" + price + (price < Workshop.Value(p) ? " (clean it to sell for more)" : "") + ". Shoppers browse the shelf.", ToastKind.Good, from);
                         }
+                        break;
+                    }
+                case Cmd.BayBuy:
+                    {
+                        int idx = r.I();
+                        var today = FishBay.Today(Meta.I.day);
+                        if (idx < 0 || idx >= today.Count || FishBay.Bought(Meta.I, idx)) { S_Toast("Sorry, that listing has ended.", ToastKind.Info, from); break; }
+                        var l = today[idx];
+                        if (Meta.I.money < l.price) { S_Toast("Not enough money!", ToastKind.Bad, from); break; }
+                        Meta.I.money -= l.price;
+                        if (Meta.I.bayDay != Meta.I.day) { Meta.I.bayDay = Meta.I.day; Meta.I.bayBought = 0; }
+                        Meta.I.bayBought |= 1 << idx;
+                        BayDeliver(l);
+                        S_Toast("FishBay: you bought \"" + l.title + "\" for $" + l.price + (locId == 0 ? ". It's on the delivery pad!" : ". It'll be at your shop."), ToastKind.Money);
+                        S_Meta();
                         break;
                     }
                 case Cmd.Perk:

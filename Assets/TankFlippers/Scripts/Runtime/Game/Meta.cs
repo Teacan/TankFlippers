@@ -73,6 +73,8 @@ namespace TF
         public byte[] perks = new byte[16];
         /// <summary>One-off gifts already sent (bit 0: Barnaby's cleaning table).</summary>
         public int gifts;
+        /// <summary>FishBay: listings bought today (bit per listing), valid while bayDay == day.</summary>
+        public int bayDay = -1, bayBought;
 
         public int Rank(Perk p) => perks[(int)p];
         public int PerksSpent { get { int n = 0; foreach (var b in perks) n += b; return n; } }
@@ -126,6 +128,7 @@ namespace TF
             w.Bytes(perks);
             w.U16((ushort)(prog.Length - LegacyTasks)); for (int i = LegacyTasks; i < prog.Length; i++) w.F(prog[i]);
             w.I(gifts);
+            w.I(bayDay).I(bayBought);
         }
 
         /// <summary>Tasks that existed when the save format was fixed; newer ones are written at the end.</summary>
@@ -150,6 +153,7 @@ namespace TF
             if (r.More) { var pk = r.Bytes(); Array.Copy(pk, perks, Mathf.Min(pk.Length, perks.Length)); }
             if (r.More) { int nx = r.U16(); for (int i = 0; i < nx; i++) { float v = r.F(); if (LegacyTasks + i < prog.Length) prog[LegacyTasks + i] = v; } }
             gifts = r.More ? r.I() : 0;
+            if (r.More) { bayDay = r.I(); bayBought = r.I(); } else { bayDay = -1; bayBought = 0; }
         }
 
         public int Unread { get { int n = 0; foreach (var m in inbox) if (!m.read) n++; return n; } }

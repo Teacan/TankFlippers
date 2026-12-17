@@ -48,6 +48,7 @@ namespace TF
                 case "lighting": yield return TestBot.Lighting(); break;
                 case "perks": yield return TestBot.PerksTest(); break;
                 case "workshop": yield return TestBot.WorkshopTest(); break;
+                case "fishbay": yield return TestBot.FishBayTest(); break;
                 case "dirt": yield return TestBot.Dirt(); break;
                 case "putback": yield return TestBot.PutBack(); break;
                 case "arms": yield return TestBot.Arms(); break;

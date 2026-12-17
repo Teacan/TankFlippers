@@ -276,7 +276,12 @@ loads an existing slot without deleting it and logs the shop layout; the `shop` 
     parts ("Lava Castle", "Triple Rock", "Booted Shipwreck"), worth 1.25x the parts with a beauty bonus. Glue won't
     stick to grime: pieces must be 80 %+ clean. Creations go in tanks, get dirty and clean like any decor, sell, and
     are saved and sent to late joiners (`Op.PropParts`).
-23. ⬜ FishBay: a phone website for replacement tank parts.
+23. ✅ FishBay (2026-12-17): a phone marketplace app (⚓, tenth icon). Seven new listings every morning, the same on
+    every peer (seeded by the day): gear in four conditions (new in box ~90 %, used and working ~55 %, filthy ~30 %,
+    for parts ~10 % and broken), a pre-owned decor piece, and a mystery box or a bundle of spare parts kits. Titles
+    are written by the sellers ("Smart Heater L@@K barely used"), who have star ratings. Gear above your level can be
+    bought here. Orders arrive on the delivery pad as described: grimy, broken, or boxed. Sellers under 2.5★ sometimes
+    ship a wreck and then message you "no refunds". Bought listings show SOLD (`Cmd.BayBuy`, saved in Meta).
 24. ⬜ Night jobs: illegal lake fishing with a jet boat (get caught → flee) or a fish heist breaking into houses;
     selling stolen fish too fast in your shop makes the police suspect you.
 

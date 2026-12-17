@@ -38,6 +38,7 @@ Tools/run.sh -tf_test fishlife         # air pump timer, stranded fish flopping 
 Tools/run.sh -tf_test lighting         # tank LED on/off (caustic spot light), shop light switch (l01..l06)
 Tools/run.sh -tf_test perks            # perk buy + level gate, Haggler price, plant effects, gravel swap shop + job (k01..k07)
 Tools/run.sh -tf_test workshop         # gift, cleaning table unfold/clamp/scrub/fold, Decor Studio glue, shelf sale, save (w00..w11)
+Tools/run.sh -tf_test fishbay          # FishBay app: buy every listing, check conditions / scams / deliveries (b01..b04)
 Tools/run.sh -tf_test tour             # visit every job location (-tf_from 1 -tf_to 13), 2 shots each
 TF_W=2560 TF_H=1440 Tools/run.sh -tf_test ui -tf_shotname r1440   # every menu + phone app
 python Tools/sheet.py Tools/out/sheet.png "Tools/out/shots/t*.png"  # contact sheet to review many shots at once
@@ -108,7 +109,7 @@ Tools/lan.sh                           # host + client on one PC; "sums" lines m
   a pole), `ToolArt` (viewmodels), `GearArt` (world tools, water trailer, nozzles), `TankView`, `Fx` (particles).
   `MB.Clear()` + `MB.Fill(mesh)` rebuild a mesh in place (the hose tube is rebuilt every frame).
 * **UI** (`UI/`): `UIKit` (code-built uGUI, palette, fonts, `Panel`, `Text`, `Button`, `At`, `Size`),
-  `HUD`, `Phone` (apps enum: Home, Jobs, AquaMart, FishMart, Dex, Messages, Bank, Shop, Crew), `Menus`
+  `HUD`, `Phone` (apps enum: Home, Jobs, AquaMart, FishMart, Dex, Messages, Bank, Shop, Crew, Perks, FishBay), `Menus`
   (title, slots, character select, join, options, pause), `Icons` (3D → RenderTexture icons).
   Canvas reference resolution 1920×1080 (`ScaleWithScreenSize`, match 0.5) scaled by `Options.UiScale`.
 
