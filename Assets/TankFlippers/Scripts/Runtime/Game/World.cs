@@ -12,7 +12,7 @@ namespace TF
             PropSpawn = 7, PropPlace = 8, PropHold = 9, PropRemove = 10, PropBroken = 11, PropThrow = 12,
             FishSpawn = 13, FishMove = 14, FishRemove = 15, Strokes = 16, DirtSnap = 17, Fx = 18, Toast = 19,
             Chat = 20, Meta = 21, NpcSpawn = 22, NpcGoal = 23, NpcRemove = 24, NpcSay = 25, PropContent = 26,
-            Sound = 27, Popup = 28, DirtClear = 29, Caught = 30, Hose = 31, NpcReact = 32, Air = 33, Lights = 34, Gravel = 35, PropParts = 36, Night = 37;
+            Sound = 27, Popup = 28, DirtClear = 29, Caught = 30, Hose = 31, NpcReact = 32, Air = 33, Lights = 34, Gravel = 35, PropParts = 36, Night = 37, Van = 38;
     }
 
     public class TankRt
@@ -213,6 +213,7 @@ namespace TF
                         break;
                     }
                 case Op.Night: ApplyNight(r); break;
+                case Op.Van: ApplyTown(r); break;
                 case Op.Lights:
                     {
                         lightsOff = r.Bo();
@@ -429,10 +430,11 @@ namespace TF
             root = new GameObject("Location_" + loc).transform;
             lightsOff = Locations.StartsDark(loc);
             night = new NightState();
-            PlayerController.InBoat = false;
+            PlayerController.InBoat = false; PlayerController.CamOverride = false;
             info = Locations.Build(loc, seed, root);
             Locations.SetRoomLights(!lightsOff, true);
             if (Locations.IsNight(loc)) NightView.Attach(this);
+            ResetTown();
             for (int i = 0; i < hoseHolder.Length; i++) hoseHolder[i] = NoOne;
             Hoses.Build(root, info);
             Debug.Log("[TF] Loaded location " + loc + " seed " + seed + " epoch " + ep);

@@ -32,6 +32,7 @@ namespace TF
                     else S_RemoveFish(f);
                 }
             }
+            VanPlayerLeft(id);
             S_Toast("A crew member left.", ToastKind.Info);
             Discovery.Info.players = NetBoot.NM != null ? Mathf.Max(1, NetBoot.NM.ConnectedClientsIds.Count - 1) : 1;
         }

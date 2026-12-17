@@ -10,7 +10,8 @@ namespace TF
             NetScoop = 9, Water = 10, Murk = 11, Unmount = 12, Install = 13, Repaired = 14, Interact = 15, Buy = 16, AcceptJob = 17,
             PayDebt = 18, Spray = 37, Shove = 38, Chat = 19, BagRelease = 20, Feed = 21, Strokes = 22, DropAll = 23, NetDrop = 24, ReadMsg = 25, Sleep = 26,
             RenameShop = 27, SellTank = 28, Travel = 29, NetSlap = 30, Abandon = 31, PlaceTank = 32, BuyFish = 33, HighFive = 34, Emote = 35, DirtReq = 36,
-            NetCatch = 39, HoseGrab = 40, HoseDrop = 41, NpcGag = 42, Stomp = 43, Perk = 44, Scoop = 45, Pour = 46, Unfold = 47, Fold = 48, TableTurn = 49, Shelve = 50, BayBuy = 51, Night = 52, Unboard = 53, Poach = 54;
+            NetCatch = 39, HoseGrab = 40, HoseDrop = 41, NpcGag = 42, Stomp = 43, Perk = 44, Scoop = 45, Pour = 46, Unfold = 47, Fold = 48, TableTurn = 49, Shelve = 50, BayBuy = 51, Night = 52, Unboard = 53, Poach = 54,
+            VanSeat = 55, VanLeave = 56, VanPose = 57, VanHonk = 58, StoreBuy = 59, CustomOrder = 60;
     }
 
     public partial class World
@@ -155,6 +156,7 @@ namespace TF
             var rng = srng;
             Gifts();
             if (Locations.IsNight(locId)) NightTick(dt);
+            TownTick(dt);
             // tanks: water level animation & fish
             foreach (var t in tanks.Values)
             {
@@ -484,6 +486,7 @@ namespace TF
                 w.B(Op.NpcGoal).I(n.id).V(n.goal).B(n.mood);
             }
             WriteNightSnapshot(w);
+            WriteTownSnapshot(w);
             var mw = new W(); Meta.I.Write(mw);
             w.B(Op.Meta).Bytes(mw.ToArray()).Str(jobOut ?? "");
             w.B(Op.SnapEnd);
@@ -886,6 +889,12 @@ namespace TF
                     }
                 case Cmd.Unboard: { var pos = r.V(); float yaw = r.F(); UnboardBoat(from, pos, yaw); break; }
                 case Cmd.Poach: { int spot = r.I(); Poach(from, spot); break; }
+                case Cmd.VanSeat: { int seat = r.B(); VanBoard(from, seat); break; }
+                case Cmd.VanLeave: { var pos = r.V(); float yaw = r.F(), tyaw = r.F(); VanLeave(from, pos, yaw, tyaw); break; }
+                case Cmd.VanPose: { var pos = r.V(); float yaw = r.F(), tyaw = r.F(); VanPose(from, pos, yaw, tyaw); break; }
+                case Cmd.VanHonk: VanHonk(from); break;
+                case Cmd.StoreBuy: { int slot = r.I(); StoreBuy(from, slot); break; }
+                case Cmd.CustomOrder: { int spec = r.I(); CustomOrder(from, spec); break; }
                 case Cmd.BayBuy:
                     {
                         int idx = r.I();
@@ -1083,6 +1092,7 @@ namespace TF
                         if (idx < 0 || idx >= hoseHolder.Length || np == null || info == null || info.hoseReels == null) break;
                         if (hoseHolder[idx] != NoOne && hoseHolder[idx] != from) { S_Toast(NetPlayer.Get(hoseHolder[idx]) != null ? NetPlayer.Get(hoseHolder[idx]).PlayerName + " has that hose." : "Someone has that hose.", ToastKind.Info, from); break; }
                         if (HeldBy(from) != null) { S_Toast("Put down what you're holding first.", ToastKind.Info, from); break; }
+                        if (vanSeat[0] != NoOne || VanSeatOf(from) >= 0) { S_Toast("Not while the van is on the move!", ToastKind.Info, from); break; }
                         var reel = root.TransformPoint(info.hoseReels[idx]);
                         var flat = np.transform.position - reel; flat.y = 0;
                         if (flat.magnitude > 4.5f) break;
@@ -1282,7 +1292,7 @@ namespace TF
             {
                 if (locId != 0) { S_Toast("Set up new tanks in your shop.", ToastKind.Warn, from); return; }
                 var pos = p.T.position; pos.y = 0;
-                var spec = ItemDB.TankSpecFor(p.content, srng.Next());
+                var spec = ItemDB.BoxSpec(p.def.id, p.content, srng.Next());
                 if (!info.placeArea.Contains(new Vector3(pos.x, 1, pos.z))) { S_Toast("Open the tank box on the shop floor.", ToastKind.Warn, from); return; }
                 if (info.BlocksDoor(ToLocalRoot(pos), Mathf.Max(spec.size.x, spec.size.z) * 0.5f + 0.15f)) { S_Toast("Keep the doorway clear! Open the box somewhere else.", ToastKind.Warn, from); return; }
                 foreach (var t in tanks.Values)
@@ -1367,6 +1377,8 @@ namespace TF
                 case IK.Van:
                     if (locId == 0)
                     {
+                        if (held != null) { VanStash(from, held); return; }
+                        if (vanSeat[0] != NoOne) { S_Toast("Someone's driving the van! Wait until it's parked.", ToastKind.Info, from); return; }
                         if (Meta.I.job != null) GoToJob();
                         else S_Toast("No job accepted. Open your phone (TAB) > Jobs.", ToastKind.Info, from);
                     }
@@ -1433,6 +1445,7 @@ namespace TF
                     if (locId == 0) NewDay(true);
                     break;
                 case IK.Boat: BoardBoat(from, id); break;
+                case IK.RepairDesk: RepairService(from, held); break;
                 case IK.LightSwitch:
                     E(Op.Lights).Bo(!lightsOff); Commit();
                     S_Sound(SfxId.Click, NetPlayer.Get(from) != null ? NetPlayer.Get(from).transform.position : Vector3.zero);
@@ -1458,6 +1471,7 @@ namespace TF
         {
             var j = Meta.I.job;
             if (j == null) return;
+            CargoToShop();
             // anything still in someone's hands stays in the shop, set down where they stood (it used to vanish)
             foreach (var p in new List<PropRt>(props.Values))
             {
@@ -1848,6 +1862,7 @@ namespace TF
                 if (d.item == ItemDB.FishBag) S_SpawnProp(ItemDB.FishBag, DeliveryPoint(), Quaternion.identity, false, -1, -1, 0, 0, d.content, d.count);
                 else if (d.item == -2) S_SpawnProp(d.content, DeliveryPoint(), Quaternion.identity, d.count == 1);
                 else if (d.item == -1) S_SpawnProp(d.content, DeliveryPoint(), Quaternion.identity, false, -1, -1, 0, 0, d.content, 1);
+                else if (d.item == -3) S_SpawnProp(ItemDB.CustomTank, DeliveryPoint(), Quaternion.identity, false, -1, -1, 0, 0, d.content, 1);
                 else S_SpawnProp(ItemDB.Package, DeliveryPoint(), Quaternion.identity, false, -1, -1, 0, 0, d.content, d.count);
             }
             pendingDeliveries.Clear();
@@ -1979,8 +1994,9 @@ namespace TF
                     if (ds != null) w.Bytes(ds.Snapshot());
                 }
             }
-            int np = 0; foreach (var p in props.Values) if (p.holder == NoOne && !p.flying) np++;
+            int np = CargoSaveCount; foreach (var p in props.Values) if (p.holder == NoOne && !p.flying) np++;
             w.I(np);
+            WriteCargoSave(w);
             foreach (var p in props.Values)
             {
                 if (p.holder != NoOne || p.flying) continue;

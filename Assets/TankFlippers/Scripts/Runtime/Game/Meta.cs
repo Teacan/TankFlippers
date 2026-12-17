@@ -85,6 +85,8 @@ namespace TF
         /// <summary>Career counters (see <see cref="Stat"/>), for trophies and the stats page.</summary>
         public int[] stats = new int[(int)Stat.Count];
         public int Get(Stat s) => stats[(int)s];
+        /// <summary>Glass Act: the custom tank being built (packed spec, -1 = none) and seconds left / in total.</summary>
+        public int orderSpec = -1; public float orderLeft, orderTotal;
 
         public int Rank(Perk p) => perks[(int)p];
         public int PerksSpent { get { int n = 0; foreach (var b in perks) n += b; return n; } }
@@ -141,6 +143,7 @@ namespace TF
             w.I(bayDay).I(bayBought);
             w.F(heat).I(hotSold);
             w.U16((ushort)stats.Length); foreach (var v in stats) w.I(v);
+            w.I(orderSpec).F(orderLeft).F(orderTotal);
         }
 
         /// <summary>Tasks that existed when the save format was fixed; newer ones are written at the end.</summary>
@@ -169,6 +172,7 @@ namespace TF
             if (r.More) { heat = r.F(); hotSold = r.I(); } else { heat = 0; hotSold = 0; }
             Array.Clear(stats, 0, stats.Length);
             if (r.More) { int ns = r.U16(); for (int i = 0; i < ns; i++) { int v = r.I(); if (i < stats.Length) stats[i] = v; } }
+            if (r.More) { orderSpec = r.I(); orderLeft = r.F(); orderTotal = r.F(); } else { orderSpec = -1; orderLeft = orderTotal = 0; }
         }
 
         public int Unread { get { int n = 0; foreach (var m in inbox) if (!m.read) n++; return n; } }

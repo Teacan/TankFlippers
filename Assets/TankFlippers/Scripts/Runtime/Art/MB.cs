@@ -480,6 +480,16 @@ namespace TF
             Sub(prevSub);
         }
 
+        /// <summary>Copies another builder's geometry (all of it into the current sub-mesh) at a position and yaw.</summary>
+        public void Add(MB o, Vector3 pos, float yaw)
+        {
+            Push(pos, Quaternion.Euler(0, yaw, 0));
+            int b = V.Count;
+            for (int i = 0; i < o.V.Count; i++) Vert(o.V[i], o.N[i], o.UV[i], o.C[i]);
+            foreach (var s in o.subs) for (int i = 0; i + 2 < s.Count; i += 3) Tri(b + s[i], b + s[i + 1], b + s[i + 2]);
+            Pop();
+        }
+
         public static Color32 Mul(Color32 a, Color32 b) => new Color32((byte)(a.r * b.r / 255), (byte)(a.g * b.g / 255), (byte)(a.b * b.b / 255), (byte)(a.a * b.a / 255));
 
         /// <summary>Empties the builder so it can be reused (e.g. for a mesh rebuilt every frame).</summary>

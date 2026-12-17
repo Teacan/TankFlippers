@@ -114,7 +114,7 @@ namespace TF
 
         Vector3 ReelOut(int i) => root.TransformPoint(info.hoseReels[i]);
         /// <summary>The side of the trailer the reels face (van-local +x).</summary>
-        Vector3 ReelSide => root.TransformDirection(Quaternion.Euler(0, info.vanYaw, 0) * Vector3.right);
+        Vector3 ReelSide => root.TransformDirection(Quaternion.Euler(0, info.trailerYaw, 0) * Vector3.right);
 
         Vector3 Floor(Vector3 p)
         {

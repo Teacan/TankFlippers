@@ -152,7 +152,7 @@ namespace TF
                        || (In.PadBack && (!Session.InGame || cur == Screen_.Pause || cur == Screen_.Options || cur == Screen_.Help));
             if (Session.InGame && NetPlayer.Local != null)
             {
-                bool busy = UIState.PhoneOpen || UIState.ChatOpen || UIState.PopupOpen || UIState.RepairOpen;
+                bool busy = UIState.PhoneOpen || UIState.ChatOpen || UIState.PopupOpen || UIState.RepairOpen || UIState.BuilderOpen;
                 if (esc && !busy && !prevBusy)
                 {
                     if (cur == Screen_.Options) { Options.Save(); Show(Screen_.Pause); }
@@ -184,7 +184,7 @@ namespace TF
             Session.Tick(Time.deltaTime);
         }
 
-        void LateUpdate() { prevBusy = UIState.PhoneOpen || UIState.ChatOpen || UIState.PopupOpen || UIState.RepairOpen; }
+        void LateUpdate() { prevBusy = UIState.PhoneOpen || UIState.ChatOpen || UIState.PopupOpen || UIState.RepairOpen || UIState.BuilderOpen; }
 
         // ================================================================== helpers
         RectTransform Card(float w, float h, Color c, float y = 0)

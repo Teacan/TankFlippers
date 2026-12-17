@@ -8,7 +8,7 @@ namespace TF
     {
         Click, Hover, Bonk, Bubble, Coin, Ding, Equip, HighFive, Jump, Pick, Place, Pocket, Pop, Sad, Screw, Unscrew,
         Whoosh, Splash, Sparkle, Slap, Thud, Step, Talk, Error, LevelUp, Notify, Open, Close, Catch, Cash,
-        Squish, Clack, Tug, Reel, Gravel, Pump, Count
+        Squish, Clack, Tug, Reel, Gravel, Pump, Horn, Door, Count
     }
 
     /// <summary>All sound effects are synthesized at startup (no audio assets needed).</summary>
@@ -299,6 +299,24 @@ namespace TF
                         float n = Rnd(); float hit = rng.NextDouble() < 0.004 ? 1f : 0f;
                         lp = lp * 0.97f + hit * (0.5f + (float)rng.NextDouble() * 0.5f);
                         return n * lp * 0.8f * Env(t, 0.01f, 0.3f);
+                    }));
+                case SfxId.Horn: // a two-tone van horn: "meep meep"
+                    return Clip("horn", Render(0.55f, (t, i) =>
+                    {
+                        float on = (t < 0.2f ? 1f : 0f) + (t > 0.27f && t < 0.5f ? 1f : 0f);
+                        float g = Mathf.Clamp01(Mathf.Min(t, Mathf.Abs(t - 0.27f)) * 200f) * on;
+                        float w = 2 * Mathf.PI * t;
+                        float v = Saw(w * 392f) * 0.3f + Saw(w * 494f) * 0.26f + Mathf.Sin(w * 196f) * 0.2f;
+                        lp += (v - lp) * 0.35f;
+                        return lp * g * 0.9f;
+                    }));
+                case SfxId.Door: // a car door: latch click + thunk
+                    return Clip("door", Render(0.3f, (t, i) =>
+                    {
+                        float n = Rnd(); lp += (n - lp) * 0.12f;
+                        ph += 2 * Mathf.PI * (110 - t * 120) / SR;
+                        float latch = Mathf.Sin(2 * Mathf.PI * 2400 * t) * Env(t, 0.001f, 0.006f) * 0.3f;
+                        return lp * Env(t, 0.002f, 0.05f) * 1.4f + Mathf.Sin(ph) * Env(t, 0.003f, 0.07f) * 0.7f + latch;
                     }));
                 case SfxId.Pump: // squeezing a rubber priming bulb
                     return Clip("pump", Render(0.25f, (t, i) =>

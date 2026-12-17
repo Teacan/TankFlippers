@@ -141,8 +141,8 @@ namespace TF
     /// <summary>Who currently owns the cursor.</summary>
     public static class UIState
     {
-        public static bool PhoneOpen, PauseOpen, ChatOpen, PopupOpen, MenuOpen, RepairOpen;
-        public static bool CursorFree => PhoneOpen || PauseOpen || ChatOpen || PopupOpen || MenuOpen || RepairOpen;
+        public static bool PhoneOpen, PauseOpen, ChatOpen, PopupOpen, MenuOpen, RepairOpen, BuilderOpen;
+        public static bool CursorFree => PhoneOpen || PauseOpen || ChatOpen || PopupOpen || MenuOpen || RepairOpen || BuilderOpen;
         public static void ApplyCursor()
         {
             bool free = CursorFree || NetPlayer.Local == null;
@@ -291,6 +291,8 @@ namespace TF
         float viewK;
         /// <summary>Driving a jet boat (night lake job): NightView sets the seat every frame and how far the boat turned.</summary>
         public static bool InBoat; public static Vector3 BoatSeat; public static float BoatTurn, BoatSpeed;
+        /// <summary>A chase camera (driving the van): the camera sits exactly here this frame (camera shake still applies).</summary>
+        public static bool CamOverride; public static Vector3 CamPos; public static Quaternion CamRot = Quaternion.identity;
         bool wasBoat;
 
         /// <summary>Set every frame by PlayerTools while a hand-held tool (sponge, magnet scraper) is pressed on a surface:
@@ -408,6 +410,7 @@ namespace TF
                 float k = Mathf.SmoothStep(0f, 1f, viewK);
                 camPivot.SetPositionAndRotation(Vector3.Lerp(camPivot.position, ViewPos, k), Quaternion.Slerp(camPivot.rotation, ViewRot, k));
             }
+            if (CamOverride) camPivot.SetPositionAndRotation(CamPos + CamRot * shake, CamRot * Quaternion.Euler(shakeRot));
             if (Cam != null)
             {
                 float targetFov = (Options.Fov + (sprint && Speed > 4f ? 6f : 0f) + (InBoat ? Mathf.Clamp01((Speed - 8f) / 6f) * 9f : 0f)) * FovMul;

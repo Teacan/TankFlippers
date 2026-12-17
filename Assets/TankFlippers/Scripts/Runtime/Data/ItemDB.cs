@@ -195,10 +195,72 @@ namespace TF
             TableCase = Add("Pro Cleaning Table", ItemCat.Tank, PM.TableCase, 240, 1, 0, "A folding work table in a very fancy suitcase. Unfold it [F], clamp a dirty ornament in the gimbal and scrub it from every angle, twice as fast as by hand.").id;
             CleanTable = Add("Cleaning Table", ItemCat.Part, PM.CleanTable, 0, 0, 0, "Put a dirty ornament on it, then work at it with E.").Hide().id;
             Creation = Add("Creation", ItemCat.Decor, PM.Creation, 0, 0, 0, "Handmade at the Decor Studio.").Hide().id;
+            // Glass Act: a tank built to order (content = the packed spec, see PackSpec)
+            CustomTank = Add("Custom Tank", ItemCat.Tank, PM.TankBox, 0, 0, 0, "Built to order at Glass Act. Open the box on your shop floor.").Hide().id;
             SaltMix = ByModel(PM.SaltBag).id; SpareParts = ByModel(PM.NewPart).id;
         }
 
-        public static int TankNano, TankStd, TankBig, TankReef, Bucket, Package, FishBag, Boot, Can, Sock, SaltMix, SpareParts, GravelFirst, TableCase, CleanTable, Creation;
+        public static int TankNano, TankStd, TankBig, TankReef, Bucket, Package, FishBag, Boot, Can, Sock, SaltMix, SpareParts, GravelFirst, TableCase, CleanTable, Creation, CustomTank;
+
+        // ---------------------------------------------------------------- custom tanks (Glass Act)
+        public const float CustomW0 = 0.6f, CustomWStep = 0.1f, CustomH0 = 0.4f, CustomHStep = 0.05f, CustomD0 = 0.35f, CustomDStep = 0.05f;
+        public const int CustomWN = 19, CustomHN = 11, CustomDN = 10;
+        public static readonly string[] FrameNames = { "Matte Black", "Oak Wood", "Chrome", "Gold Ornate", "Industrial", "Neon Sci-Fi", "White Modern" };
+        public static readonly string[] StandNames = { "No Stand", "Wood Cabinet", "Metal Stand", "Ornate Stand", "Concrete Plinth" };
+        public static readonly string[] BackgroundNames = { "Clear", "Ocean Blue", "Rock Wall", "Midnight", "Jungle", "Deep Space" };
+
+        /// <summary>Custom tank options packed into one int: width, height, depth steps, frame, stand, background.</summary>
+        public static int PackSpec(int wi, int hi, int di, int frame, int stand, int bg)
+            => Mathf.Clamp(wi, 0, CustomWN - 1) | Mathf.Clamp(hi, 0, CustomHN - 1) << 5 | Mathf.Clamp(di, 0, CustomDN - 1) << 9
+               | Mathf.Clamp(frame, 0, 6) << 13 | Mathf.Clamp(stand, 0, 4) << 16 | Mathf.Clamp(bg, 0, 5) << 19;
+
+        public static void UnpackSpec(int packed, out int wi, out int hi, out int di, out int frame, out int stand, out int bg)
+        {
+            wi = Mathf.Clamp(packed & 31, 0, CustomWN - 1); hi = Mathf.Clamp(packed >> 5 & 15, 0, CustomHN - 1); di = Mathf.Clamp(packed >> 9 & 15, 0, CustomDN - 1);
+            frame = Mathf.Clamp(packed >> 13 & 7, 0, 6); stand = Mathf.Clamp(packed >> 16 & 7, 0, 4); bg = Mathf.Clamp(packed >> 19 & 7, 0, 5);
+        }
+
+        public static TankSpec CustomSpec(int packed, int seed)
+        {
+            UnpackSpec(packed, out int wi, out int hi, out int di, out int frame, out int stand, out int bg);
+            var s = new TankSpec { seed = seed };
+            s.size = new Vector3(CustomW0 + wi * CustomWStep, CustomH0 + hi * CustomHStep, CustomD0 + di * CustomDStep);
+            s.frame = frame; s.stand = stand; s.background = bg;
+            s.standHeight = stand == 0 ? 0f : stand == 4 ? 0.5f : stand == 3 ? 0.62f : 0.72f;
+            s.water = Water.Fresh; s.substrate = 0;
+            return s;
+        }
+
+        /// <summary>The spec of whatever a tank box holds (a stock tank or a custom build).</summary>
+        public static TankSpec BoxSpec(int item, int content, int seed) => item == CustomTank ? CustomSpec(content, seed) : TankSpecFor(content, seed);
+
+        public static float Litres(TankSpec s) => s.size.x * s.size.y * s.size.z * 1000f;
+
+        public static int CustomPrice(int packed)
+        {
+            var s = CustomSpec(packed, 1);
+            float p = 60f + Litres(s) * 0.75f;
+            float[] fm = { 1f, 1.1f, 1.2f, 1.6f, 1.1f, 1.3f, 1.1f };
+            int[] sp = { 0, 40, 30, 140, 90 };
+            p = p * fm[s.frame] + sp[s.stand] + (s.background > 0 ? 25 : 0);
+            return Mathf.Max(50, Mathf.RoundToInt(p / 5f) * 5);
+        }
+
+        /// <summary>Seconds Glass Act needs to build it.</summary>
+        public static float CustomBuildTime(int packed) => Mathf.Clamp(30f + Litres(CustomSpec(packed, 1)) / 20f, 30f, 75f);
+
+        /// <summary>Level needed for a tank this big.</summary>
+        public static int CustomLevel(int packed)
+        {
+            float l = Litres(CustomSpec(packed, 1));
+            return l <= 300f ? 1 : l <= 450f ? 2 : l <= 700f ? 3 : l <= 1000f ? 4 : 5;
+        }
+
+        public static string CustomName(int packed)
+        {
+            var s = CustomSpec(packed, 1);
+            return Mathf.RoundToInt(s.size.x * 100) + "x" + Mathf.RoundToInt(s.size.y * 100) + "x" + Mathf.RoundToInt(s.size.z * 100) + " cm " + FrameNames[s.frame] + " tank";
+        }
         public static bool IsJunk(int id) => id == Boot || id == Can || id == Sock;
 
         public static TankSpec TankSpecFor(int item, int seed)

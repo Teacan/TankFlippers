@@ -62,7 +62,32 @@ namespace TF
             return res;
         }
 
-        public static MB Build()
+        public const float WheelX = 0.9f, WheelR = 0.38f, WheelZF = 1.65f, WheelZR = -1.5f;
+
+        /// <summary>One wheel centred on the origin, axle along x (sd = which side: +1 right, -1 left).</summary>
+        public static void Wheel(MB mb, int sd)
+        {
+            Color32 chrome = C("d4d8de"), tire = C("1c1c22");
+            mb.Push(Vector3.zero, Quaternion.Euler(0, 0, 90));
+            mb.Cylinder(new Vector3(0, -0.13f, 0), 0.26f, 0.38f, 0.38f, 20, tire);
+            mb.Torus(new Vector3(0, sd * -0.13f, 0), 0.35f, 0.035f, 20, 5, tire);
+            mb.Torus(new Vector3(0, sd * 0.13f, 0), 0.35f, 0.035f, 20, 5, tire);
+            float face = sd * -0.137f;
+            mb.Disc(new Vector3(0, face, 0), 0.31f, 20, new Vector3(0, -sd, 0), C("2e2e36"));
+            mb.Disc(new Vector3(0, face - sd * 0.004f, 0), 0.21f, 18, new Vector3(0, -sd, 0), chrome);
+            mb.Disc(new Vector3(0, face - sd * 0.008f, 0), 0.1f, 14, new Vector3(0, -sd, 0), C("a8acb4"));
+            for (int k = 0; k < 5; k++)
+            {
+                float a = k * Mathf.PI * 2f / 5f;
+                mb.Sphere(new Vector3(Mathf.Cos(a) * 0.14f, face - sd * 0.01f, Mathf.Sin(a) * 0.14f), 0.018f, C("70747c"), 4, 6);
+            }
+            // a tread stripe so you can see it roll
+            mb.Box(new Vector3(0.36f, -0.13f, 0), new Vector3(0.04f, 0.27f, 0.08f), C("3a3a44"));
+            mb.Box(new Vector3(-0.36f, -0.13f, 0), new Vector3(0.04f, 0.27f, 0.08f), C("3a3a44"));
+            mb.Pop();
+        }
+
+        public static MB Build(bool wheels = true)
         {
             var mb = new MB();
             Color32 body = C("f6f2e6"), stripe = C("2fb8d8"), stripe2 = C("ff8a2a"), dark = C("2a2c36"), trim = C("3a3e4a");
@@ -211,26 +236,15 @@ namespace TF
             for (int sd = -1; sd <= 1; sd += 2) mb.Box(new Vector3(0.38f + sd * 0.15f, 2.24f, 0.55f), new Vector3(0.03f, 0.22f, 0.12f), dark);
             Mascot(mb, new Vector3(0, 2.62f, -1.35f));
 
-            // ---- wheels: tyre, sidewall, steel rim with lug nuts and a hub cap
-            foreach (var wz in new[] { 1.65f, -1.5f })
-                foreach (var sd in new[] { 1, -1 })
-                {
-                    float wx = sd * 0.9f;
-                    mb.Push(new Vector3(wx, 0.38f, wz), Quaternion.Euler(0, 0, 90));
-                    mb.Cylinder(new Vector3(0, -0.13f, 0), 0.26f, 0.38f, 0.38f, 20, tire);
-                    mb.Torus(new Vector3(0, sd * -0.13f, 0), 0.35f, 0.035f, 20, 5, tire);
-                    mb.Torus(new Vector3(0, sd * 0.13f, 0), 0.35f, 0.035f, 20, 5, tire);
-                    float face = sd * -0.137f;
-                    mb.Disc(new Vector3(0, face, 0), 0.31f, 20, new Vector3(0, -sd, 0), C("2e2e36"));
-                    mb.Disc(new Vector3(0, face - sd * 0.004f, 0), 0.21f, 18, new Vector3(0, -sd, 0), chrome);
-                    mb.Disc(new Vector3(0, face - sd * 0.008f, 0), 0.1f, 14, new Vector3(0, -sd, 0), C("a8acb4"));
-                    for (int k = 0; k < 5; k++)
+            // ---- wheels: tyre, sidewall, steel rim with lug nuts and a hub cap (separate objects on a drivable van)
+            if (wheels)
+                foreach (var wz in new[] { WheelZF, WheelZR })
+                    foreach (var sd in new[] { 1, -1 })
                     {
-                        float a = k * Mathf.PI * 2f / 5f;
-                        mb.Sphere(new Vector3(Mathf.Cos(a) * 0.14f, face - sd * 0.01f, Mathf.Sin(a) * 0.14f), 0.018f, C("70747c"), 4, 6);
+                        mb.Push(new Vector3(sd * WheelX, WheelR, wz));
+                        Wheel(mb, sd);
+                        mb.Pop();
                     }
-                    mb.Pop();
-                }
             return mb;
         }
 

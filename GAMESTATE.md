@@ -1,6 +1,6 @@
 # Tank Flippers: Game State and Roadmap
 
-_Last updated: 2026-12-17 (local Unity run: the cloud session's code compiles and every test passes, new `pad` test, culture, NPC label and trophy-dot fixes; cloud session: tool hint, name tags, hand-mode dead zone, host-quit message, four new tests, trophies + career stats, controller support; before that the owner feedback round: bubbles, bonk, glass aim, shop back door, visible dirt, Fishdex collected, put-back rule, human arms, in-hand cleaning, customer faces and reactions, backyard ponds, round-2 bug batch, cleaning feel, fish life, lighting, perks, plant effects, gravel swap, workshop: cleaning table, Decor Studio, shelves, FishBay, setup jobs, night jobs: lake poaching and the fish heist; visual polish pass: house exteriors, yards and streets, phone redesign, characters, van, paintings, hedges). Round 2 is complete._ **Update this file every time you push** (move items, add the date).
+_Last updated: 2026-12-17 (town update: a whole town around the shop with traffic, pedestrians, a park and three stores you drive to in the van: Reef & Ripple fish store, Sparky's Spares electronics + repair, Glass Act custom tanks; local Unity run: the cloud session's code compiles and every test passes, new `pad` test, culture, NPC label and trophy-dot fixes; cloud session: tool hint, name tags, hand-mode dead zone, host-quit message, four new tests, trophies + career stats, controller support; before that the owner feedback round: bubbles, bonk, glass aim, shop back door, visible dirt, Fishdex collected, put-back rule, human arms, in-hand cleaning, customer faces and reactions, backyard ponds, round-2 bug batch, cleaning feel, fish life, lighting, perks, plant effects, gravel swap, workshop: cleaning table, Decor Studio, shelves, FishBay, setup jobs, night jobs: lake poaching and the fish heist; visual polish pass: house exteriors, yards and streets, phone redesign, characters, van, paintings, hedges). Round 2 is complete._ **Update this file every time you push** (move items, add the date).
 
 Legend: ✅ done and verified in an automated run · 🟡 implemented, needs more testing or polish · ⬜ planned
 
@@ -351,6 +351,53 @@ down where you stood and saved.
    Barnaby in his captain's hat) in gilt, wood or black frames with a mat board. Hedges are clipped box hedges with a
    tileable leaf texture (`HouseArt.HedgeMat`) instead of sphere bumps that the outline pass inked into bubbles.
 
+### Town, drivable van and stores (owner request 2026-12-17: "make the world prettier and fill it, make the van drivable, add shops you can drive to: fish store, electronics store, custom aquarium builder")
+
+Verified on 2026-12-17 with the new `-tf_test town` (TOWN OK, screenshots t01..t16) and the full regression run below.
+
+* ✅ **Town** (`Game/Town.cs`, art in `Art/TownArt.cs`): the shop now sits on Main Street, a 280 m long two-lane road with
+  sidewalks, kerbs, crosswalks and a roundabout with a fish statue at each end. Neighbours on both sides (bubble tea house,
+  laundromat, bakery, diner, barbers, bookshop, bait & tackle, post office, apartments, houses with yards, mailboxes and
+  parked cars), a Mega Mart with a car park, a gas station, Guppy Park (fountain with a spitting fish, playground, flower
+  beds, benches), street lamps, hydrants, bus stops, bike racks, billboards, street trees, a forest belt and hills.
+  Decor is batched into a few big meshes; colliders are plain boxes; invisible walls keep everyone in town.
+* ✅ **Street life** (`Gameplay/TownView.cs`, simulated on every peer, not replicated): 9 cars drive the loop, brake for
+  each other, players and the van, and honk when blocked; 16 pedestrians stroll the sidewalks and the park, stop for you,
+  chat in speech bubbles, jump when you honk and go flying ("My hip!") when the van hits them; shopkeepers greet you,
+  wave and look at you. Store display tanks only simulate fish within 50 m of the camera.
+* ✅ **Drivable van** (`Gameplay/VanDrive.cs`, in town only): [F] at the van gets in (driver first, up to 3 passengers),
+  [W]/[S] drive and reverse, [A]/[D] steer, [Shift] boost, [Space] handbrake drift with tyre smoke, [LMB] honk, [F] get out
+  (when slow). Chase camera with mouse orbit and wall avoidance; the water trailer follows on its hitch (jackknife clamp).
+  Box collision with slide-along, crash thud + camera shake. The driver streams the pose (`Cmd.VanPose`, server
+  validated and clamped); everyone else sees it through `Op.Van`. Leaving a job still uses the phone (job travel is
+  unchanged); the van is parked back home when you come back.
+* ✅ **Van cargo**: [E] on the van while holding something stashes it (up to 12, not buckets / tables / parts); parking
+  back at the shop unloads everything onto the delivery pad. Cargo survives saves and job travel.
+* ✅ **Reef & Ripple** (fish store, east): 10 display tanks with live fish (fresh + salt, a featured "fish of the week"),
+  gondolas with plants, decor, gravel, salt and food, bubble columns, mobiles. [E] on a tank buys a fish into a bag you
+  carry (more of the same species go into the same bag, up to 10); [E] on a shelf item buys it into your hands.
+  15% cheaper than the phone, and it stocks one rarity tier above FishMart for your level.
+* ✅ **Sparky's Spares** (electronics, west): every equipment type plus Spare Parts Kits, tool upgrades on a pegboard
+  shelf, a TV wall, a neon OPEN sign. The **repair desk** fixes a broken filter / heater / pump you hold on the spot for a
+  fee (a quarter of its price, min $8).
+* ✅ **Glass Act** (custom aquariums, far east): showroom tanks, a stock plinth with the standard tank boxes, and the
+  **custom-tank designer** at the counter ([E]): width 60–240 cm, height 40–90 cm, depth 35–80 cm, 7 frames, 5 stands,
+  6 backdrops, live preview on a podium, litres / price / build time / level shown. Ordering costs money and takes
+  30–75 s; the tank grows on the build bay behind the glass partition and lands on the pick-up pad (or is delivered to
+  the shop if you're away). The box unpacks into a bare tank of exactly that size (`ItemDB.CustomSpec`).
+* ✅ Prices on yellow shelf tags (refreshed live: "Lv 4" when locked, "OWNED" for tools you have).
+* ✅ Two players in the van: `Tools/lan.sh` now starts with the host driving and the client riding along; the client
+  prints `VAN SYNC OK` (its van, the server's van and its own seat agree; gap 0.00 m). Fixed on the way: the server took
+  the driver's pose but never sent it on, so the van would have jumped back home for everyone else once the driver got out.
+* ✅ Fixed: the shop's driveway was blocked (the street sign, a bench, a lamp and the store signpost were in the van's
+  turning circle); speech bubbles scale with distance and fade right in front of the camera; shelf price tags sat behind
+  the shelf lip.
+* Regression on 2026-12-17 after the town work: `town`, `play`, `shop`, `saveload`, `progression`, `tools`, `selltank`,
+  `caught`, `perks`, `workshop`, `fishbay`, `setup`, `night`, `pad`, `lighting`, `fishlife`, `cleanfeel`, `ui` (1440p),
+  `lan.sh` (sums identical + VAN SYNC OK), `lan4.sh` (a, b, c MATCH), `hostquit.sh`: all pass.
+* 🟡 Traffic and pedestrians differ slightly between peers (they're per-client ambience). Driving feel (speed, steering,
+  drift) needs tuning by hand. Two PCs on a real network not tested yet.
+
 ### Cloud session 2026-12-17: verified locally in Unity on 2026-12-17
 
 The cloud work was built and run on a second Windows PC (Unity 6000.7.0f1 from the Hub): **0 compile errors** (the
@@ -418,7 +465,8 @@ After that, pick from section 6 (known issues) and section 5 (backlog).
 ## 5. Planned / ideas backlog
 * ⬜ Rearrange jobs with a "client wish" (target layout/theme) and a style score.
 * ⬜ More job modifiers: time pressure, VIP fish, escaped fish on the floor, a dirty-water flood.
-* ⬜ Shop customisation (wallpaper, floor, sign), more tank sizes / shapes (bow-front, cylinder, wall tank).
+* ⬜ Shop customisation (wallpaper, floor, sign), more tank shapes (bow-front, cylinder, wall tank). Custom sizes: ✅ Glass Act (2026-12-17).
+* ⬜ Drive the van to jobs (currently the phone travels); more town: weather, day/night street lights, a car wash.
 * ⬜ Fish breeding / rare variants in the shop; Fishdex completion rewards.
 * ✅ Achievements (crew trophies, saved with the game) and a statistics page: verified 2026-12-17, see section 3.
 * ✅ Controller support: verified with a virtual pad 2026-12-17 (`-tf_test pad`), see section 3. Not yet: chat and emotes (Z / X) on the pad.

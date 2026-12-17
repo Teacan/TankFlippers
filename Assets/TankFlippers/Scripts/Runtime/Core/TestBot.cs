@@ -43,7 +43,7 @@ namespace TF
         static IEnumerator GrabHose(int idx)
         {
             var reel = World.I.root.TransformPoint(World.I.info.hoseReels[idx]);
-            var stand = reel + World.I.root.TransformDirection(Quaternion.Euler(0, World.I.info.vanYaw, 0) * Vector3.right) * 1.4f;
+            var stand = reel + World.I.root.TransformDirection(Quaternion.Euler(0, World.I.info.trailerYaw, 0) * Vector3.right) * 1.4f;
             stand.y = World.I.root.position.y;
             if (Physics.Raycast(stand + Vector3.up * 2, Vector3.down, out var hit, 5, Layers.Solid, QueryTriggerInteraction.Ignore)) stand.y = hit.point.y + 0.02f;
             yield return LookFrom(stand, reel);
@@ -1699,6 +1699,23 @@ namespace TF
             foreach (var p in NetPlayer.All) if (!p.IsOwner) { PlayerController.I.LookAtPoint(p.transform.position + Vector3.up * 1.2f); }
             yield return new WaitForSeconds(0.5f);
             yield return Boot.Shot("h01_host_sees_client");
+            // ---- the van with two players: the host drives, the client rides along
+            if (World.I.info.town)
+            {
+                yield return BoardVan();
+                ulong cid = World.NoOne; foreach (var p in NetPlayer.All) if (!p.IsOwner) cid = p.OwnerClientId;
+                float tw = 0; while (World.I.VanSeatOf(cid) < 1 && tw < 15f) { tw += Time.deltaTime; yield return null; }
+                Log("van: host seat " + World.I.VanSeatOf(NetBoot.LocalId) + " client seat " + World.I.VanSeatOf(cid));
+                In.FakeMove = new Vector2(0, 1f); yield return new WaitForSeconds(0.9f);
+                In.FakeMove = new Vector2(-0.8f, 1f); yield return new WaitForSeconds(1.4f);
+                In.FakeMove = new Vector2(0, -0.6f); yield return new WaitForSeconds(0.8f);
+                In.FakeMove = Vector2.zero; yield return new WaitForSeconds(2.0f);
+                Log("VAN host pos " + V2(VanDrive.I.Pos) + " yaw " + VanDrive.I.Yaw.ToString("F0") + " server " + V2(World.I.vanPos));
+                yield return Boot.Shot("h01b_host_drives");
+                tw = 0; while (World.I.VanSeatOf(cid) >= 0 && tw < 10f) { tw += Time.deltaTime; yield return null; }
+                VanDrive.I.TestHopOut(); yield return new WaitForSeconds(0.8f);
+                Log("van: host out " + !VanDrive.Seated + ", seats free " + (World.I.vanSeat[0] == World.NoOne));
+            }
             Cmd(w => w.B(TF.Cmd.AcceptJob).I(0));
             yield return new WaitForSeconds(0.5f);
             Cmd(w => w.B(TF.Cmd.Travel).I(1));
@@ -1739,6 +1756,22 @@ namespace TF
             foreach (var p in NetPlayer.All) if (!p.IsOwner) { PlayerController.I.LookAtPoint(p.transform.position + Vector3.up * 1.2f); }
             yield return new WaitForSeconds(0.5f);
             yield return Boot.Shot("j01_client_sees_host");
+            // ---- ride along in the van while the host drives
+            if (World.I.info.town)
+            {
+                float tw = 0; while (World.I.vanSeat[0] == World.NoOne && tw < 15f) { tw += Time.deltaTime; yield return null; }
+                yield return BoardVan();
+                int seat = World.I.VanSeatOf(NetBoot.LocalId);
+                Log("van: client seat " + seat + " (driver " + World.I.vanSeat[0] + ")");
+                yield return new WaitForSeconds(4.6f);
+                var vis = VanDrive.I.Pos; var srv = World.I.vanPos;
+                float d = Vector3.Distance(vis, srv), dme = Vector3.Distance(PlayerController.I.transform.position, VanDrive.I.Pos);
+                Log("VAN client sees " + V2(vis) + " yaw " + VanDrive.I.Yaw.ToString("F0") + " server " + V2(srv) + " | gap " + d.ToString("F2") + " m, me to van " + dme.ToString("F2") + " m");
+                Log(seat >= 1 && d < 0.6f && dme < 2.5f ? "VAN SYNC OK" : "VAN SYNC FAIL");
+                yield return Boot.Shot("j01b_client_rides");
+                VanDrive.I.TestHopOut(); yield return new WaitForSeconds(1.0f);
+                Log("van: client out " + !VanDrive.Seated);
+            }
             // wait for the host to drive to the job
             float t = 0; while (World.I != null && World.I.locId == 0 && t < 30) { t += Time.deltaTime; yield return null; }
             yield return new WaitForSeconds(3f);
@@ -1762,6 +1795,8 @@ namespace TF
             yield return new WaitForSeconds(10f);
             Application.Quit();
         }
+
+        static string V2(Vector3 v) => "(" + v.x.ToString("F2") + ", " + v.z.ToString("F2") + ")";
 
         static PropRt FindProp(System.Func<PropRt, bool> f) { foreach (var p in World.I.props.Values) if (f(p)) return p; return null; }
 
@@ -2119,6 +2154,220 @@ namespace TF
             Session.Leave(false);
             yield return new WaitForSeconds(1f);
             Application.Quit();
+        }
+
+        // ================================================================== town: drive, shop, repair, custom tank
+        static IEnumerator Aerial(Vector3 pos, Vector3 target, string shot)
+        {
+            PlayerController.ViewPos = pos; PlayerController.ViewRot = Quaternion.LookRotation(target - pos); PlayerController.ViewOn = true;
+            yield return new WaitForSeconds(1.0f);
+            yield return Boot.Shot(shot);
+            PlayerController.ViewOn = false;
+            yield return new WaitForSeconds(0.5f);
+        }
+
+        static int StoreSlot(System.Func<StoreSlot, bool> f) { var l = World.I.info.storeSlots; for (int i = 0; i < l.Count; i++) if (f(l[i])) return i; return -1; }
+
+        /// <summary>Stand in front of a store slot (shelf item or display tank), looking at it.</summary>
+        static IEnumerator FaceSlot(int slot, float dist = 1.5f)
+        {
+            var s = World.I.info.storeSlots[slot]; var root = World.I.root;
+            var at = root.TransformPoint(s.pos);
+            var front = at + root.TransformDirection(Quaternion.Euler(0, s.yaw, 0) * Vector3.forward) * dist; front.y = root.position.y + 0.02f;
+            yield return LookFrom(front, at + Vector3.up * (s.fish >= 0 ? 1.1f : 0.15f));
+        }
+
+        static IEnumerator BoardVan()
+        {
+            var w = World.I;
+            var vp = w.vanPos + Quaternion.Euler(0, w.vanYaw, 0) * new Vector3(-2.2f, 0, 1f);
+            yield return LookFrom(vp, w.vanPos + Vector3.up);
+            Cmd(x => x.B(TF.Cmd.VanSeat).B(255));
+            for (int k = 0; k < 30 && !VanDrive.Seated; k++) yield return new WaitForSeconds(0.1f);
+            yield return new WaitForSeconds(0.3f);
+        }
+
+        static IEnumerator DriveTo(Vector3 pos, float yaw)
+        {
+            VanDrive.I.TestPlace(pos, yaw);
+            yield return new WaitForSeconds(0.7f);
+            VanDrive.I.TestHopOut();
+            yield return new WaitForSeconds(0.8f);
+        }
+
+        public static IEnumerator TownTest()
+        {
+            Options.Name = "Tester"; Options.Char = 1;
+            Session.Delete(3);
+            Session.Host(3, false);
+            yield return WaitGame();
+            var w = World.I; var root = w.root; var info = w.info;
+            Meta.I.tutorialDone = true; Meta.I.xp = Meta.LevelXp[4]; Meta.I.money = 50000; w.S_Meta(); w.Flush();
+            yield return new WaitForSeconds(0.4f);
+            bool ok = info.town && VanDrive.I != null && TownView.I != null;
+            Log("town built: " + info.town + " slots " + info.storeSlots.Count + " keepers " + info.keepers.Count + " traffic pts " + info.trafficPath.Count + " level " + Meta.I.Level);
+            // ---- overview shots
+            yield return Aerial(root.TransformPoint(new Vector3(-14f, 16f, 40f)), root.TransformPoint(new Vector3(8f, 0, 8f)), "t01_town_over_shop");
+            yield return Aerial(root.TransformPoint(new Vector3(30f, 9f, 26f)), root.TransformPoint(new Vector3(70f, 0, 6f)), "t02_street_east");
+            yield return LookFrom(root.TransformPoint(new Vector3(3f, 0.05f, 21.2f)), root.TransformPoint(new Vector3(0f, 1.6f, 34f)));
+            yield return new WaitForSeconds(0.5f);
+            yield return Boot.Shot("t03_park");
+
+            // ---- the van: get in, drive, steer
+            yield return BoardVan();
+            bool seated = VanDrive.Driving && w.vanSeat[0] == NetBoot.LocalId;
+            Log("boarded the van: driving " + VanDrive.Driving + " server seat0 " + w.vanSeat[0]);
+            var start = VanDrive.I.Pos;
+            In.FakeMove = new Vector2(0, 1f);
+            for (int k = 0; k < 3; k++) { yield return new WaitForSeconds(0.3f); Log("  t" + k + " van " + root.InverseTransformPoint(VanDrive.I.Pos) + " spd " + VanDrive.I.TestSpeed.ToString("F1") + " hit " + VanDrive.LastHit + " blocked " + In.Blocked + " seated " + VanDrive.Driving); }
+            In.FakeMove = new Vector2(-0.8f, 1f);
+            for (int k = 0; k < 6; k++) { yield return new WaitForSeconds(0.3f); Log("  s" + k + " van " + root.InverseTransformPoint(VanDrive.I.Pos) + " spd " + VanDrive.I.TestSpeed.ToString("F1") + " hit " + VanDrive.LastHit); }
+            In.FakeMove = new Vector2(0.15f, 1f); yield return new WaitForSeconds(1.2f);
+            yield return Boot.Shot("t04_driving");
+            In.FakeMove = new Vector2(0, 1f); yield return new WaitForSeconds(1.0f);
+            In.FakeMove = new Vector2(0, -1f); yield return new WaitForSeconds(1.2f);
+            In.FakeMove = Vector2.zero; yield return new WaitForSeconds(0.8f);
+            var vEnd = root.InverseTransformPoint(VanDrive.I.Pos);
+            float moved = Vector3.Distance(start, VanDrive.I.Pos);
+            Log("van last hit: " + VanDrive.LastHit);
+            Log("drove " + moved.ToString("F1") + " m to " + vEnd + ", speed now " + VanDrive.I.TestSpeed.ToString("F1") + ", server van at " + w.vanPos);
+            Cmd(x => x.B(TF.Cmd.VanHonk)); yield return new WaitForSeconds(0.3f);
+            bool drove = seated && moved > 8f && vEnd.z > Locations.StreetZ - Locations.StreetHalf - 1f; // (traffic may get in the way)
+            // park at the fish store and hop out
+            yield return DriveTo(root.TransformPoint(new Vector3(46f, 0, 14.75f)), 90f);
+            bool hopped = !VanDrive.Seated && w.vanSeat[0] == World.NoOne;
+            Log("hopped out at Reef & Ripple: seated " + VanDrive.Seated + " server seat0 " + w.vanSeat[0] + " van " + w.vanPos);
+            yield return Aerial(root.TransformPoint(new Vector3(40f, 4.5f, 22f)), root.TransformPoint(new Vector3(46f, 1.5f, 6f)), "t05_van_at_fishstore");
+
+            // ---- Reef & Ripple: two fish into one bag, then decor
+            int fslot = StoreSlot(x => x.fish >= 0 && World.StoreFishOk(FishDB.Get(x.fish)));
+            bool fishOk = false;
+            if (fslot >= 0)
+            {
+                yield return FaceSlot(fslot, 1.6f);
+                yield return new WaitForSeconds(0.4f);
+                yield return Boot.Shot("t06_fishstore_tanks");
+                int m0 = Meta.I.money;
+                Cmd(x => x.B(TF.Cmd.StoreBuy).I(fslot)); yield return new WaitForSeconds(0.4f);
+                Cmd(x => x.B(TF.Cmd.StoreBuy).I(fslot)); yield return new WaitForSeconds(0.4f);
+                var bag = w.HeldBy(NetBoot.LocalId);
+                int sp = info.storeSlots[fslot].fish;
+                fishOk = bag != null && bag.def.model == PM.FishBag && bag.content == sp && bag.count == 2 && Meta.I.money == m0 - 2 * World.StorePrice(FishDB.Get(sp).price);
+                Log("fish store: bag " + (bag != null ? bag.def.name + " x" + bag.count + " of " + FishDB.Get(bag.content).name : "none") + " money " + m0 + " -> " + Meta.I.money + " ok " + fishOk);
+            }
+            yield return LookFrom(root.TransformPoint(new Vector3(48.5f, 0.05f, 2.6f)), root.TransformPoint(new Vector3(43f, 0.9f, -1f)));
+            yield return Boot.Shot("t07_fishstore_inside");
+            // stash the bag in the van
+            yield return LookFrom(w.vanPos + Quaternion.Euler(0, w.vanYaw, 0) * new Vector3(-2.3f, 0, 0), w.vanPos + Vector3.up);
+            Cmd(x => x.B(TF.Cmd.Interact).B((byte)IK.Van).I(0)); yield return new WaitForSeconds(0.4f);
+            int dslot = StoreSlot(x => x.item >= 0 && ItemDB.Get(x.item).cat == ItemCat.Decor && ItemDB.Get(x.item).rep <= Meta.I.Level);
+            bool decorOk = false;
+            if (dslot >= 0)
+            {
+                yield return FaceSlot(dslot, 1.3f);
+                Cmd(x => x.B(TF.Cmd.StoreBuy).I(dslot)); yield return new WaitForSeconds(0.4f);
+                var held = w.HeldBy(NetBoot.LocalId);
+                decorOk = held != null && held.def.id == info.storeSlots[dslot].item;
+                Log("bought decor in store: " + (held != null ? held.def.name : "nothing") + " ok " + decorOk);
+                yield return LookFrom(w.vanPos + Quaternion.Euler(0, w.vanYaw, 0) * new Vector3(-2.3f, 0, 0), w.vanPos + Vector3.up);
+                Cmd(x => x.B(TF.Cmd.Interact).B((byte)IK.Van).I(0)); yield return new WaitForSeconds(0.4f);
+            }
+            Log("van cargo after the fish store: " + w.vanCargoCount);
+
+            // ---- Sparky's Spares: a tool, spare parts, the repair desk
+            int tslot = StoreSlot(x => x.item >= 0 && ItemDB.Get(x.item).cat == ItemCat.Tool && ItemDB.Get(x.item).rep <= Meta.I.Level && !Meta.I.upgrades.Contains(x.item));
+            int pslot = StoreSlot(x => x.item == ItemDB.SpareParts);
+            bool toolOk = false, partsOk = false, repairOk = false;
+            if (tslot >= 0)
+            {
+                yield return FaceSlot(tslot, 1.3f);
+                yield return Boot.Shot("t08_electro_tools");
+                int tid = info.storeSlots[tslot].item;
+                Cmd(x => x.B(TF.Cmd.StoreBuy).I(tslot)); yield return new WaitForSeconds(0.4f);
+                toolOk = Meta.I.upgrades.Contains(tid);
+            }
+            if (pslot >= 0)
+            {
+                int p0 = Meta.I.supplies[1];
+                yield return FaceSlot(pslot, 1.3f);
+                Cmd(x => x.B(TF.Cmd.StoreBuy).I(pslot)); yield return new WaitForSeconds(0.4f);
+                partsOk = Meta.I.supplies[1] == p0 + 1;
+            }
+            var eq = ItemDB.Equip(EquipType.Filter, 1);
+            var desk = root.TransformPoint(info.repairDesk);
+            yield return LookFrom(desk + root.TransformDirection(Vector3.back) * 1.4f, desk + Vector3.up * 1f);
+            var broken = w.S_SpawnProp(eq.id, PlayerController.I.transform.position + Vector3.up * 1.2f, Quaternion.identity, true, -1, -1, 0, 0, -1, 0, NetBoot.LocalId);
+            yield return new WaitForSeconds(0.3f);
+            int mr = Meta.I.money;
+            Cmd(x => x.B(TF.Cmd.Interact).B((byte)IK.RepairDesk).I(0)); yield return new WaitForSeconds(0.4f);
+            repairOk = broken != null && !broken.broken && Meta.I.money == mr - World.RepairFee(eq);
+            Log("electro store: tool " + toolOk + " parts " + partsOk + " repair " + repairOk + " (money " + mr + " -> " + Meta.I.money + ")");
+            yield return Boot.Shot("t09_repair_desk");
+            if (broken != null) { int bid = broken.id; Cmd(x => x.B(TF.Cmd.DropAll)); yield return new WaitForSeconds(0.3f); }
+
+            // ---- Glass Act: design and order a custom tank
+            var counter = root.TransformPoint(info.tankCounter);
+            yield return LookFrom(counter + root.TransformDirection(Vector3.right) * 1.5f, counter + Vector3.up * 1.1f);
+            yield return Boot.Shot("t10_glassact");
+            TankBuilderUI.Open(); yield return new WaitForSeconds(0.3f);
+            TankBuilderUI.TestSet(9, 5, 4, 3, 3, 4); yield return new WaitForSeconds(1.4f);
+            yield return Boot.Shot("t11_tank_designer");
+            int packed = TankBuilderUI.Packed, mo = Meta.I.money;
+            TankBuilderUI.Close(); yield return new WaitForSeconds(0.3f);
+            Cmd(x => x.B(TF.Cmd.CustomOrder).I(packed)); yield return new WaitForSeconds(0.6f);
+            bool ordered = Meta.I.orderSpec == packed && Meta.I.money == mo - Meta.I.Price(ItemDB.CustomPrice(packed));
+            Log("custom order " + ItemDB.CustomName(packed) + ": ordered " + ordered + " left " + Meta.I.orderLeft.ToString("F0") + " s, money " + mo + " -> " + Meta.I.money);
+            yield return new WaitForSeconds(3f);
+            yield return Aerial(root.TransformPoint(new Vector3(118.5f, 2.6f, -4.5f)), root.TransformPoint(new Vector3(122f, 0.6f, -10.6f)), "t12_build_bay");
+            Meta.I.orderLeft = 0.5f; yield return new WaitForSeconds(1.2f);
+            var crate = FindProp(p => p.def.id == ItemDB.CustomTank);
+            bool built = crate != null && crate.content == packed && Meta.I.orderSpec < 0;
+            Log("custom tank built: " + built + (crate != null ? " at " + crate.T.position : ""));
+            if (crate != null)
+            {
+                int cid = crate.id;
+                yield return LookFrom(crate.T.position + root.TransformDirection(Vector3.left) * 1.4f, crate.T.position);
+                Cmd(x => x.B(TF.Cmd.Hold).I(cid)); yield return new WaitForSeconds(0.4f);
+                yield return Boot.Shot("t13_holding_custom_tank");
+                yield return LookFrom(w.vanPos + Quaternion.Euler(0, w.vanYaw, 0) * new Vector3(-2.3f, 0, 0), w.vanPos + Vector3.up);
+                Cmd(x => x.B(TF.Cmd.Interact).B((byte)IK.Van).I(0)); yield return new WaitForSeconds(0.4f);
+            }
+            int cargo = w.vanCargoCount;
+            Log("van cargo before driving home: " + cargo);
+
+            // ---- drive home: the van unloads at the shop
+            int padBefore = 0; var pad = root.TransformPoint(info.deliveryPos);
+            foreach (var p in w.props.Values) if (p.holder == World.NoOne && Vector3.Distance(p.T.position, pad) < 2.5f) padBefore++;
+            yield return BoardVan();
+            yield return DriveTo(w.VanHome, info.vanHomeYaw);
+            yield return new WaitForSeconds(0.5f);
+            int padAfter = 0; foreach (var p in w.props.Values) if (p.holder == World.NoOne && Vector3.Distance(p.T.position, pad) < 2.5f) padAfter++;
+            bool unloaded = cargo >= 3 && w.vanCargoCount == 0 && padAfter - padBefore == cargo;
+            Log("unloaded at home: pad " + padBefore + " -> " + padAfter + " cargo " + w.vanCargoCount + " ok " + unloaded);
+            // ---- open the custom tank on the shop floor
+            var box = FindProp(p => p.def.id == ItemDB.CustomTank);
+            bool setUp = false;
+            if (box != null)
+            {
+                int bxid = box.id, tanks0 = w.tanks.Count;
+                var spot = root.TransformPoint(new Vector3(1.5f, 0.05f, 1.2f));
+                Cmd(x => x.B(TF.Cmd.Hold).I(bxid)); yield return new WaitForSeconds(0.3f);
+                Cmd(x => x.B(TF.Cmd.Place).I(bxid).V(spot).Q(Quaternion.identity).I(-1)); yield return new WaitForSeconds(0.3f);
+                Cmd(x => x.B(TF.Cmd.Open).I(bxid).F(0)); yield return new WaitForSeconds(0.8f);
+                var want = ItemDB.CustomSpec(packed, 1).size;
+                foreach (var t in w.tanks.Values) if ((t.v.spec.size - want).sqrMagnitude < 0.0001f) setUp = true;
+                Log("custom tank set up: tanks " + tanks0 + " -> " + w.tanks.Count + " match " + setUp);
+                yield return LookFrom(root.TransformPoint(new Vector3(1.5f, 0.05f, 4.2f)), root.TransformPoint(new Vector3(1.5f, 0.9f, 1.2f)));
+                yield return Boot.Shot("t14_custom_tank_home");
+            }
+            // ---- street life
+            yield return LookFrom(root.TransformPoint(new Vector3(14f, 0.05f, 11.9f)), root.TransformPoint(new Vector3(44f, 1.0f, 15.5f)));
+            yield return new WaitForSeconds(1.5f);
+            yield return Boot.Shot("t15_street_life");
+            yield return Aerial(root.TransformPoint(new Vector3(-60f, 7f, 14f)), root.TransformPoint(new Vector3(-56f, 1.5f, 30f)), "t16_electro_front");
+            // ---- save + reload keeps the order fields
+            ok &= drove && hopped && fishOk && decorOk && toolOk && partsOk && repairOk && ordered && built && unloaded && setUp;
+            yield return Finish(ok ? "TOWN OK" : "TOWN FAIL (drove " + drove + " hopped " + hopped + " fish " + fishOk + " decor " + decorOk + " tool " + toolOk + " parts " + partsOk + " repair " + repairOk + " ordered " + ordered + " built " + built + " unloaded " + unloaded + " setup " + setUp + ")");
         }
 
         /// <summary>Level-gated tool unlocks in AquaMart: refused below the level, bought once at the level,

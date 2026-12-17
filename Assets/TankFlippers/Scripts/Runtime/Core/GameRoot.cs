@@ -78,6 +78,7 @@ namespace TF
                 case "hostquit": yield return TestBot.HostQuit(); break;
                 case "joinquit": yield return TestBot.JoinQuit(); break;
                 case "pad": yield return TestBot.PadTest(); break;
+                case "town": yield return TestBot.TownTest(); break;
                 case "mp4host": yield return TestBot.Mp4Host(); break;
                 case "mp4client": yield return TestBot.Mp4Client(); break;
                 default: Menus.ShowTitle(); break;

@@ -181,8 +181,9 @@ namespace TF
             if (Inspecting && (held == null || held.id != inspectId || carry >= 0 || In.Blocked)) StopInspect();
 
             // ---------------- tool selection (locked while carrying a trailer hose or with the net in the water)
-            if (NightView.Driving && tool != ToolId.Hands) SetTool(ToolId.Hands);
-            if (!In.Blocked && carry < 0 && !netIn && !Inspecting && !AtTable && !NightView.Driving)
+            bool seated = NightView.Driving || VanDrive.Seated;
+            if (seated && tool != ToolId.Hands) SetTool(ToolId.Hands);
+            if (!In.Blocked && carry < 0 && !netIn && !Inspecting && !AtTable && !seated)
             {
                 var avail = Available();
                 int cur = avail.IndexOf(tool);
@@ -268,6 +269,7 @@ namespace TF
             TableAutoStart(held, dt);
             if (AtTable) using_ = TableUpdate(dt);
             else if (NightView.Driving) { if (!In.Blocked) NightView.I.DriveInput(dt, out prompt, out prompt2); targetName = ""; aimTank = null; aimProp = null; aimStation = null; }
+            else if (VanDrive.Seated) { if (!In.Blocked) VanDrive.I.DriveInput(dt, out prompt, out prompt2); targetName = ""; aimTank = null; aimProp = null; aimStation = null; }
             else if (!In.Blocked)
             {
                 if (carry >= 0) using_ = CarryUpdate(carry, dt, out alt);
@@ -300,7 +302,7 @@ namespace TF
             if (vm != null)
             {
                 vm.using_ = using_; vm.alt = alt; vm.hit = hitAny; vm.hitPoint = aimPoint;
-                vm.hideModel = engaged || netIn || AtTable || NightView.Driving;
+                vm.hideModel = engaged || netIn || AtTable || NightView.Driving || VanDrive.Seated;
             }
             if (tool == ToolId.Sponge && Mathf.Abs(SpongeGrime - grimeShown) >= 0.2f && vm != null) { grimeShown = SpongeGrime; vm.Rebuild(); }
             // stroke batches + water deltas to the server
@@ -407,7 +409,8 @@ namespace TF
                     {
                         prompt = "[E] Pick up " + Workshop.Name(aimProp);
                         if (aimProp.def.model == PM.Bucket && world.CountFish(FC.Bucket, aimProp.id) > 0) prompt2 = world.CountFish(FC.Bucket, aimProp.id) + " fish inside";
-                        if (aimProp.def.model == PM.Package || aimProp.def.model == PM.TankBox) { var c = ItemDB.Get(aimProp.content); if (c != null) prompt2 = "Contains: " + c.name; }
+                        if (aimProp.def.id == ItemDB.CustomTank) prompt2 = "Contains: " + ItemDB.CustomName(aimProp.content);
+                        else if (aimProp.def.model == PM.Package || aimProp.def.model == PM.TankBox) { var c = ItemDB.Get(aimProp.content); if (c != null) prompt2 = "Contains: " + c.name; }
                         if (aimProp.def.model == PM.FishBag) prompt2 = Mathf.Max(1, aimProp.count) + "x " + FishDB.Get(aimProp.content).name;
                         if (In.Down(Key.E)) { int id = aimProp.id; Cmd(w => w.B(TF.Cmd.Hold).I(id)); Sfx.Play(SfxId.Pick, 0.5f); if (vm) vm.Grab(); }
                     }
@@ -420,6 +423,13 @@ namespace TF
                     targetName = aimStation.kind == IK.Customer ? NpcName(aimStation.id) : "";
                     prompt = "[E] " + StationPrompt(aimStation, null);
                     if (In.Down(Key.E)) { UseStation(aimStation, null); if (vm) vm.Grab(); }
+                    if (aimStation.kind == IK.Van && VanDrive.I != null)
+                    {
+                        prompt2 = VanDrive.I.EnterPrompt();
+                        if (In.Down(Key.F)) VanDrive.I.RequestSeat();
+                    }
+                    else if (aimStation.kind == IK.StoreItem || aimStation.kind == IK.StoreFish || aimStation.kind == IK.TankCounter || aimStation.kind == IK.RepairDesk)
+                        prompt2 = StoreInfo(aimStation, null);
                     if (aimNpc != null && Vector3.Distance(origin(), aimNpc.transform.position) < 2.4f)
                     {
                         prompt += "   [RMB] Shove";
@@ -472,7 +482,7 @@ namespace TF
 
             // ---- holding something
             if (Inspecting) return InspectUpdate(held, dt);
-            targetName = Workshop.Name(held) + (held.broken ? " (BROKEN)" : "");
+            targetName = (held.def.id == ItemDB.CustomTank ? ItemDB.CustomName(held.content) : Workshop.Name(held)) + (held.broken ? " (BROKEN)" : "");
             if (In.Down(Key.Q)) np.holdYaw -= 45; if (In.Down(Key.R)) np.holdYaw += 45;
             if (In.Key(Key.Q)) np.holdYaw -= 90 * dt; if (In.Key(Key.R)) np.holdYaw += 90 * dt;
             string extra = "";
@@ -510,6 +520,7 @@ namespace TF
             {
                 prompt = "[E] " + StationPrompt(aimStation, held);
                 if (In.Down(Key.E)) UseStation(aimStation, held);
+                if (aimStation.kind == IK.StoreItem || aimStation.kind == IK.StoreFish || aimStation.kind == IK.RepairDesk) prompt2 = StoreInfo(aimStation, held);
             }
             else if (aimTank != null && held.def.cat == ItemCat.Equipment)
             {
@@ -594,6 +605,7 @@ namespace TF
             switch (st.kind)
             {
                 case IK.Van:
+                    if (world.locId == 0 && held != null) return "Stash the " + (held.def.id == ItemDB.CustomTank ? "custom tank" : Workshop.Name(held)) + " in the van";
                     if (world.locId == 0) return Meta.I.job != null ? "Drive to: " + Meta.I.job.title : "Van (accept a job on your phone first)";
                     if (Meta.I.job != null && Meta.I.job.Night)
                     {
@@ -611,6 +623,12 @@ namespace TF
                     if (held != null && held.def.cat == ItemCat.Equipment && held.broken) return "Repair " + held.def.name + " (spare parts: " + Meta.I.supplies[1] + ")";
                     return "Repair bench (bring broken equipment)";
                 case IK.Computer: return "Use shop PC";
+                case IK.StoreItem:
+                case IK.StoreFish: return TownView.BuyPrompt(st.kind, st.id, held);
+                case IK.RepairDesk:
+                    if (held != null && held.def.cat == ItemCat.Equipment && held.broken) return "Repair the " + held.def.name + " ($" + World.RepairFee(held.def) + ")";
+                    return "Repair service (hold broken equipment)";
+                case IK.TankCounter: return Meta.I.orderSpec >= 0 ? "Check on your custom tank" : "Design a custom tank";
                 case IK.Customer: return "Talk";
                 case IK.Bed: return "Sleep (next day)";
                 case IK.LightSwitch: return world.lightsOff ? "Switch the lights on" : "Switch the lights off (show off the tank LEDs)";
@@ -649,11 +667,29 @@ namespace TF
             return 1;
         }
 
+        /// <summary>Second prompt line in the town stores (price, level, what happens).</summary>
+        string StoreInfo(Interact st, PropRt held)
+        {
+            switch (st.kind)
+            {
+                case IK.StoreItem:
+                case IK.StoreFish: return TownView.BuyInfo(st.kind, st.id);
+                case IK.RepairDesk: return "Fixed on the spot for a fee: no spare parts needed";
+                case IK.TankCounter:
+                    if (Meta.I.orderSpec >= 0) return "Building: " + ItemDB.CustomName(Meta.I.orderSpec) + " (" + Mathf.CeilToInt(World.I.OrderLeftNow) + " s left)";
+                    return "Pick the size, frame, stand and backdrop. Built while you wait";
+            }
+            return "";
+        }
+
         void UseStation(Interact st, PropRt held)
         {
             switch (st.kind)
             {
                 case IK.Computer: Phone.Open(); return;
+                case IK.StoreItem:
+                case IK.StoreFish: { int sid = st.id; Cmd(w => w.B(TF.Cmd.StoreBuy).I(sid)); if (vm) vm.Grab(); return; }
+                case IK.TankCounter: TankBuilderUI.Open(); return;
                 case IK.Shelf:
                     if (held != null && Workshop.Shelvable(held)) { int hid = held.id, sh = st.id; var at = aimPoint; Cmd(w => w.B(TF.Cmd.Shelve).I(hid).I(sh).V(at)); if (vm) vm.Kick(0.3f); }
                     else if (held == null) HUD.Toast(st.id == 0 ? "Hold a clean, working item and press E to put it up for sale." : "Hold something and press E to store it here.", ToastKind.Info);

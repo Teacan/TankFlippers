@@ -49,11 +49,12 @@ Tools/run.sh -tf_test tools            # level-gated tool purchase: refused, bou
 Tools/run.sh -tf_test selltank         # sell an empty display tank (v01..v02): SELLTANK OK / FAIL
 Tools/run.sh -tf_test caught           # pocket a fish while a customer watches (w01): CAUGHT OK / FAIL
 Tools/hostquit.sh                      # host quits mid-job, the client lands on the error screen (x01): HOSTQUIT OK / FAIL
+Tools/run.sh -tf_test town             # town: drive the van, buy in all 3 stores, repair desk, custom tank order, cargo unload (t01..t16): TOWN OK / FAIL
 Tools/run.sh -tf_test pad              # virtual gamepad: walk, look, RB tool, pad prompts, View phone, stick cursor, A click, scroll, B, Menu (pd01..pd03): PAD OK / FAIL
 Tools/run.sh -tf_test title            # title screen screenshot
 Tools/run.sh -tf_test showcase|fish    # tank showcase / fish gallery (-tf_page N)
 Tools/run.sh -tf_test chars            # every player and NPC look: front, side, three-quarter, close-up, walking (ch0..ch6)
-Tools/lan.sh                           # host + client on one PC; "sums" lines must be identical
+Tools/lan.sh                           # host + client on one PC: van ride (VAN SYNC OK), then a job; "sums" lines must be identical
 ```
 * Output goes to `Tools/out/` (git-ignored): `build.log`, `run.log`, `host.log`, `join.log`, `shots/*.png`.
 * **Batch mode fails if the Unity editor has the project open.** Close it, or test inside the editor.
@@ -88,6 +89,12 @@ Tools/lan.sh                           # host + client on one PC; "sums" lines m
   (`FishRt` → `FishView`, container `FC`: Tank, Bucket, Net, Pocket, Floor, Bag, Gone), `npcs`.
   `World.cs` holds state + apply, `WorldServer.cs` holds commands, jobs, payout, shop and stations,
   `WorldNet.cs` holds ticking, sync and checksums.
+* **Town** (`Game/Town.cs` builds it, called from `Locations.Shop`; `Game/WorldTown.cs` = van seats / pose / cargo, store
+  purchases, repair desk, custom orders; `Gameplay/VanDrive.cs` = driving + chase cam; `Gameplay/TownView.cs` = per-client
+  traffic, pedestrians, keepers, price tags, build bay; `UI/TankBuilderUI.cs` = custom-tank designer). `LocInfo.town` is
+  true at loc 0 only. Store shelves/tanks are `Interact` IK.StoreItem / IK.StoreFish with `id` = index into
+  `info.storeSlots`. Custom tanks are `ItemDB.CustomTank` boxes whose `content` is a packed spec (`ItemDB.PackSpec`).
+  Van seat 0 = driver; the driver streams `Cmd.VanPose`, peers read `World.vanPos/vanYaw` (`Op.Van`).
 * **Locations** (`Game/Locations.cs`): `Defs` (16 `LocDef`s: 0 the shop, 1–13 day jobs, 14–15 night jobs) plus a builder per location (`Shop`, `Edna`, `Dorm`, …)
   that builds rooms deterministically from a seed on every peer and fills a `LocInfo` (spawns, van, tank
   slots, stations, delivery / sell / bench positions). Use the `Room(...)` wrapper (records footprints so outdoor
@@ -158,6 +165,8 @@ Tools/lan.sh                           # host + client on one PC; "sums" lines m
   progress). `LayerAbsClean01` / `TankView.AvgGlassAbsClean` are **absolute** (display, shop sales, saves).
 * Shop save format is versioned (`ShopFormat` in `WorldServer`; first int negative = version). Bump it and
   keep reading old versions when you change `SaveShop`/`LoadShop`.
+* Town colliders: the van's box test hits everything on Default / Glass / Interact / PlayerBlock. Keep the driveway in
+  front of the shop (x −14…8, z 8…13) free of solids, or the van can't swing out (a sign and a lamp there blocked it).
 * **New items go at the END of `ItemDB`'s constructor** (and new `PM` values at the end of the enum): saves store
   item ids by position. Inserting in the middle shifts every later id.
 

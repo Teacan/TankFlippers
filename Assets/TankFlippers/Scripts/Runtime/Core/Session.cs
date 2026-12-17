@@ -170,7 +170,7 @@ namespace TF
             NetBoot.Shutdown();
             if (HUD.I != null) HUD.Destroy_();
             if (Phone.I != null) UnityEngine.Object.Destroy(Phone.I.gameObject);
-            UIState.PhoneOpen = UIState.PauseOpen = UIState.ChatOpen = UIState.PopupOpen = UIState.RepairOpen = false;
+            UIState.PhoneOpen = UIState.PauseOpen = UIState.ChatOpen = UIState.PopupOpen = UIState.RepairOpen = UIState.BuilderOpen = false;
             if (PlayerController.Cam != null)
             {
                 PlayerController.Cam.transform.SetParent(null);

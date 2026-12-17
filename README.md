@@ -35,6 +35,7 @@ Up to **4 players** over LAN or direct IP (Netcode for GameObjects).
 | **Water trailer** | The van tows a trailer with a FRESH and a SALT water tank. Grab the right hose off its reel, drag it into the house (it follows you around corners and has a limited length) and fill the tank. |
 | **Fish** | 97 procedurally modelled species. Fresh, salt and brackish water. Rarities from Common to Legendary, including goofy (top-hat aristocrat, business carp), absurd (quantum guppy, bread fish) and horror (The Gazer, Void Tetra, Tentacled Horror) fish. |
 | **Job loop** | Catch fish (net → bucket) → drain (siphon: pump 3×, hold) → scrape inside → wipe outside → vacuum gravel → fix equipment / redecorate / remove junk → refill with the right water (green FRESH or blue SALT hose from the van's trailer) → return fish → drive home for the payout. |
+| **Town** | The shop sits on Main Street: neighbours, a park with a fountain, a Mega Mart, a gas station, traffic and people walking around. Drive the van (with its water trailer) to three stores: **Reef & Ripple** (fish and decor, live display tanks), **Sparky's Spares** (equipment, spare parts, tool upgrades, a repair desk) and **Glass Act** (design a custom tank: size, frame, stand, backdrop; it's built while you wait). Stash what you buy in the van; it unloads when you park at home. |
 | **Shop** | Your own aquarium store: display tanks that sell fish while you're away, a repair bench, a sell bin, a trash can, a delivery area and a shop PC. Buy new tanks of different sizes and stock them. |
 | **Repair** | Broken filters, heaters and pumps can be fixed at the repair bench (timing minigame plus a Spare Parts Kit), then installed or sold. |
 | **Stealing** | Pocket a client's fish (F with the net). If the customer is watching you get fined on the spot; otherwise they might notice at payout. |
@@ -65,6 +66,8 @@ in code at runtime**. The repo contains almost no binary assets.
 | Q / R (holding an item) | Rotate the held item |
 | E (tap / hold) | Interact: release fish from the net into bucket/tank, place items, use stations, open packages, install equipment. Hold E on installed equipment to remove it |
 | F | Net: pocket the fish (steal 🤫). In a jet boat: hop out at the dock |
+| F at the van (town) | Get in (driver first, up to 3 passengers). Driving: W/S drive / reverse, A/D steer, Shift boost, Space handbrake, LMB honk, mouse look around, F get out. E on the van while holding something: stash it |
+| E in the town stores | Buy what you look at (fish go into a bag you carry). Glass Act counter: design a custom tank. Sparky's repair desk: fix the broken equipment you hold |
 | Jet boat (night lake job) | W/S throttle, A/D steer, Shift boost, hold E at bubbling spots to haul in the net |
 | G | Drop what you hold / drop the net's fish |
 | TAB | Phone (apps include Trophies: 21 crew trophies with bronze / silver / gold tiers, and career stats) |

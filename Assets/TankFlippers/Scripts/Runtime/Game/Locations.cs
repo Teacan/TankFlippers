@@ -51,7 +51,25 @@ namespace TF
         public Bounds dock;
         /// <summary>Night heist: the house interior (root-local x/z), where the owner comes down, the rooms she checks.</summary>
         public Rect house; public Vector3 ownerDoor; public List<Vector3> searchRoute = new List<Vector3>();
+        /// <summary>The water trailer's current yaw (it swings behind the van while driving).</summary>
+        public float trailerYaw;
+        /// <summary>Where the van may drive (root-local x/z). Empty = a box around where it was parked.</summary>
+        public Rect driveArea;
+        /// <summary>Town (the shop location only): the stores' buy spots, counters, the van's home spot, traffic and walkers.</summary>
+        public bool town;
+        public Vector3 vanHome; public float vanHomeYaw;
+        public readonly List<StoreSlot> storeSlots = new List<StoreSlot>();
+        public Vector3 repairDesk, tankCounter, glassBay, glassPreview, buildBay;
+        public readonly List<Vector3> trafficPath = new List<Vector3>();
+        public readonly List<Vector4> walkLanes = new List<Vector4>();   // x0, z0, x1, z1 (root-local sidewalk segments)
+        public readonly List<Keeper> keepers = new List<Keeper>();
+        public readonly List<Transform> storeTanks = new List<Transform>();
     }
+
+    /// <summary>Something for sale in a town store: an item on a shelf or the fish in a display tank (root-local position).</summary>
+    public class StoreSlot { public int store, item = -1, fish = -1; public Vector3 pos; public float yaw; public TextMeshPro tag; public string label; }
+    /// <summary>A shop assistant behind a counter (built and animated locally by TownView).</summary>
+    public class Keeper { public Vector3 pos; public float yaw; public int look, store; public string[] lines; }
 
     public class LocDef
     {
@@ -59,7 +77,7 @@ namespace TF
         public bool salt => water == Water.Salt;
     }
 
-    public enum IK : byte { Van, SellBin, Bench, Trash, Customer, Computer, Door, SupplyShelf, Bed, Hose, LightSwitch, DecoTable, Shelf, Boat }
+    public enum IK : byte { Van, SellBin, Bench, Trash, Customer, Computer, Door, SupplyShelf, Bed, Hose, LightSwitch, DecoTable, Shelf, Boat, StoreItem, StoreFish, RepairDesk, TankCounter }
 
     public class Interact : MonoBehaviour
     {
@@ -82,6 +100,10 @@ namespace TF
                     case IK.DecoTable: return "Decor Studio";
                     case IK.Shelf: return "Shelf";
                     case IK.Boat: return "Jet boat";
+                    case IK.StoreItem: return "Buy";
+                    case IK.StoreFish: return "Buy fish";
+                    case IK.RepairDesk: return "Repair service: bring broken equipment";
+                    case IK.TankCounter: return "Design a custom tank";
                     case IK.Hose: return id == 1 ? "Grab the SALT water hose" : "Grab the FRESH water hose";
                     default: return "Use";
                 }
@@ -89,7 +111,7 @@ namespace TF
         }
     }
 
-    public static class Locations
+    public static partial class Locations
     {
         public static readonly List<LocDef> Defs = new List<LocDef>
         {
@@ -150,6 +172,8 @@ namespace TF
                 default: Splashtopia(root, info, rng); break;
             }
             info.hoseReels = new[] { TrailerReel(info.van, info.vanYaw, 0), TrailerReel(info.van, info.vanYaw, 1) };
+            info.trailerYaw = info.vanYaw;
+            if (info.driveArea.width < 1f) info.driveArea = new Rect(info.van.x - 28f, info.van.z - 22f, 56f, 44f);
             float far = 0;
             foreach (var ts in info.tankSlots) far = Mathf.Max(far, Vector3.Distance(ts.pos, info.hoseReels[0]));
             if (loc == 0)
@@ -248,8 +272,17 @@ namespace TF
 
         public static GameObject Van(Transform root, Vector3 pos, float yaw)
         {
-            var go = EnvArt.Obj("Van", VanArt.Build(), root, pos, yaw, false);
+            var go = EnvArt.Obj("Van", VanArt.Build(false), root, pos, yaw, false);
             var bc = go.AddComponent<BoxCollider>(); bc.center = new Vector3(0, 1.16f, 0.23f); bc.size = new Vector3(2.02f, 2.32f, 5.08f);
+            // wheels are their own objects so they can roll and steer (VanDrive)
+            int wi = 0;
+            foreach (var wz in new[] { VanArt.WheelZF, VanArt.WheelZR })
+                foreach (var sd in new[] { -1, 1 })
+                {
+                    var wm = new MB(); VanArt.Wheel(wm, sd);
+                    var w = Mats.MakeObj("Wheel" + wi++, wm.ToMesh("vanwheel"), Mats.Vertex, go.transform);
+                    w.transform.localPosition = new Vector3(sd * VanArt.WheelX, VanArt.WheelR, wz);
+                }
             var it = go.AddComponent<Interact>(); it.kind = IK.Van;
             Label(go.transform, "BARNABY'S BUBBLES", new Vector3(1.012f, 1.06f, 0.45f), 90, 0.3f, H("1a6a90"));
             Label(go.transform, "BARNABY'S BUBBLES", new Vector3(-1.012f, 1.06f, 0.45f), -90, 0.3f, H("1a6a90"));
@@ -450,6 +483,7 @@ namespace TF
             var r = new System.Random(rng.Next());
             const float L = 40f;
             float front = hmax.z + 0.16f, walk0 = roadZ - 4.3f, far1 = roadZ + 4.3f, back = hmin.z - 14f;
+            info.driveArea = Rect.MinMaxRect(-L + 2f, back + 2f, L - 2f, roadZ + 3.2f);
             float farEnd = yard == 3 ? far1 + 0.4f : roadZ + 30f;
             // the world goes on past the lot: lawn either side, behind the house and across the road
             Ground(root, Rect.MinMaxRect(-L, back, lawn.xMin, lawn.yMax), grassA, grassB);
@@ -843,7 +877,6 @@ namespace TF
             back.ext = new ExtStyle { wall = 1, wallC = H("b8644a"), wallC2 = H("d8d0c4"), trim = H("e8e0d4"), roof = 1, skip = 1 << 0, porchLight = false, canopy = false, plinth = H("7a7468") };
             Room(root, new Vector3(-7, 0, -10.2f), new Vector3(7, 0, -5.2f), back,
                 new List<Vector4> { new Vector4(0, 4.5f, 1.4f, 2.3f) }, null);
-            Outside(root, new Vector3(0, 0, 8.5f), new Vector2(50, 22), H("6fc05a"), H("58a848"), rng);
             // shop sign over the door
             var sign = EnvArt.Obj("ShopSign", EnvArt.Sign("", new Vector2(5.2f, 1.0f), C("2f8fb0"), C("ffd040")), root, new Vector3(0, 3.38f, 5.22f), 0, false);
             Label(sign.transform, Meta.I.shopName.ToUpper(), new Vector3(0, 0.05f, 0.04f), 0, 0.6f, H("fff8e0"));
@@ -910,7 +943,8 @@ namespace TF
             info.van = new Vector3(-6.5f, 0, 9.5f); info.vanYaw = 90;
             Van(root, info.van, info.vanYaw);
             Spawns(info, new Vector3(0, 0.05f, 2.2f), 180);
-            Yard(root, info, rng, new Vector3(-7, 0, -10.2f), new Vector3(7, 0, 5), Rect.MinMaxRect(-25, -2.5f, 25, 19.5f), 16.5f, H("6fc05a"), H("58a848"), false, 0, 1);
+            info.vanHome = info.van; info.vanHomeYaw = info.vanYaw;
+            Town(root, info, new System.Random(rng.Next()));
             info.placeArea = new Bounds(new Vector3(-1.0f, 0, -0.5f), new Vector3(11.5f, 4, 8.5f));
             info.keepClear.Add(new Bounds(new Vector3(4.5f, 1, -4.0f), new Vector3(1.9f, 4, 2.2f)));   // back-room door
             info.keepClear.Add(new Bounds(new Vector3(0f, 1, 4.0f), new Vector3(2.8f, 4, 2.2f)));      // front door
