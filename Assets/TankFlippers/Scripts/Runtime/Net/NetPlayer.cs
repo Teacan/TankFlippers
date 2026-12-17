@@ -40,6 +40,10 @@ namespace TF
         public CharRig rig;
         int builtChar = -1;
         TextMeshPro tag;
+        float tagLift, tagLiftTarget; // name tag raised so it doesn't overlap a nearer player's tag
+        static int declutterFrame = -1;
+        static readonly List<NetPlayer> tagList = new List<NetPlayer>();
+        static readonly List<Rect> tagRects = new List<Rect>();
         GameObject handTool; int handToolId = -1;
         float sendT;
         ParticleSystem sprayFx;
@@ -110,6 +114,41 @@ namespace TF
             handToolId = -1;
         }
 
+        /// <summary>Once per frame: nearer players keep their tag where it is, farther ones whose tag would
+        /// overlap on screen get theirs lifted just above it (stacked like a little sign post).</summary>
+        static void DeclutterTags(Camera cam)
+        {
+            if (declutterFrame == Time.frameCount) return;
+            declutterFrame = Time.frameCount;
+            var list = tagList; list.Clear();
+            foreach (var p in All)
+                if (p != null && !p.IsOwner && p.tag != null && p.rig != null && p.tag.gameObject.activeInHierarchy) { p.tagLiftTarget = 0; list.Add(p); }
+            if (list.Count < 2) return;
+            var cp = cam.transform.position;
+            list.Sort((a, b) => (a.transform.position - cp).sqrMagnitude.CompareTo((b.transform.position - cp).sqrMagnitude));
+            var placed = tagRects; placed.Clear();
+            float tanHalf = Mathf.Tan(cam.fieldOfView * 0.5f * Mathf.Deg2Rad);
+            foreach (var p in list)
+            {
+                var basePos = p.transform.position + Vector3.up * (p.rig.height + 0.4f);
+                var sp = cam.WorldToScreenPoint(basePos);
+                if (sp.z <= 0.2f) continue;
+                float ppm = Screen.height / (2f * sp.z * tanHalf); // pixels per metre at that distance
+                var b = p.tag.textBounds.size;
+                float w = Mathf.Max(0.4f, b.x + 0.1f) * ppm, h = Mathf.Max(0.22f, b.y + 0.05f) * ppm;
+                float lift = 0;
+                for (int pass = 0; pass < 6; pass++)
+                {
+                    var r = new Rect(sp.x - w * 0.5f, sp.y + lift * ppm - h * 0.5f, w, h);
+                    bool moved = false;
+                    foreach (var q in placed)
+                        if (r.Overlaps(q)) { lift += (q.yMax - r.yMin) / ppm + 0.02f; moved = true; break; }
+                    if (!moved) { placed.Add(r); break; }
+                }
+                p.tagLiftTarget = Mathf.Min(lift, 1.5f);
+            }
+        }
+
         void Update()
         {
             float dt = Time.deltaTime;
@@ -129,7 +168,16 @@ namespace TF
                 if (tag)
                 {
                     var cam = Camera.main;
-                    if (cam) tag.transform.rotation = Quaternion.LookRotation(cam.transform.forward);
+                    if (cam)
+                    {
+                        tag.transform.rotation = Quaternion.LookRotation(cam.transform.forward);
+                        DeclutterTags(cam);
+                        tagLift = Mathf.Lerp(tagLift, tagLiftTarget, 1 - Mathf.Exp(-12f * dt));
+                        if (rig != null) tag.transform.localPosition = new Vector3(0, rig.height + 0.4f + tagLift, 0);
+                        // fade out right in your face, like the NPC tags
+                        float a = Mathf.Clamp01((Vector3.Distance(cam.transform.position, tag.transform.position) - 1.0f) / 0.8f);
+                        if (Mathf.Abs(tag.alpha - a) > 0.01f) tag.alpha = a;
+                    }
                 }
                 UpdateRemoteFx(dt);
             }

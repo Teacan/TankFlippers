@@ -31,7 +31,7 @@ namespace TF
         Image grimeFill; TextMeshProUGUI grimeR; RectTransform grimeBadge;
         readonly List<(ToolId id, Image bg, TextMeshProUGUI txt)> slots = new List<(ToolId, Image, TextMeshProUGUI)>();
         string hotbarKey = "";
-        TextMeshProUGUI toolName; float toolNameT; ToolId lastTool = (ToolId)255;
+        TextMeshProUGUI toolName, toolHint; float toolNameT, toolHintT; ToolId lastTool = (ToolId)255;
         // toasts
         RectTransform toastRoot;
         readonly List<(RectTransform rt, CanvasGroup cg, float t)> toasts = new List<(RectTransform, CanvasGroup, float)>();
@@ -146,6 +146,10 @@ namespace TF
             hl.spacing = 10; hl.childAlignment = TextAnchor.LowerCenter; hl.childControlWidth = false; hl.childControlHeight = false; hl.childForceExpandWidth = false;
             toolName = UIKit.Text(root, "", 30, Color.white, UIKit.Title, TextAlignmentOptions.Bottom, "ToolName");
             toolName.rectTransform.At(0.5f, 0, new Vector2(0, 124), new Vector2(700, 44)); toolName.outlineWidth = 0.25f; toolName.outlineColor = new Color32(11, 15, 31, 255);
+            // how-to line for the selected tool: sits above its name for a few seconds, never over the view
+            toolHint = UIKit.Text(root, "", 21, new Color(1, 1, 1, 0.9f), UIKit.Body, TextAlignmentOptions.Bottom, "ToolHint");
+            toolHint.rectTransform.At(0.5f, 0, new Vector2(0, 170), new Vector2(980, 56)); toolHint.outlineWidth = 0.28f; toolHint.outlineColor = new Color32(11, 15, 31, 255);
+            toolHint.textWrappingMode = TextWrappingModes.Normal;
 
             BuildTankCard();
 
@@ -778,9 +782,17 @@ namespace TF
                 grimeBadge.gameObject.SetActive(nag);
                 if (nag) grimeBadge.localScale = Vector3.one * (g >= 0.85f ? 1f + 0.15f * Mathf.Abs(Mathf.Sin(Time.unscaledTime * 6f)) : 1f);
             }
-            if (pt.tool != lastTool) { lastTool = pt.tool; toolNameT = 2.2f; toolName.text = ItemDB.ToolNames[(int)pt.tool] + (Meta.I.ToolTier(pt.tool) > 1 ? " <color=#ffd23f>Mk" + Meta.I.ToolTier(pt.tool) + "</color>" : ""); }
+            if (pt.tool != lastTool)
+            {
+                lastTool = pt.tool; toolNameT = 2.2f; toolHintT = 6f;
+                toolName.text = ItemDB.ToolNames[(int)pt.tool] + (Meta.I.ToolTier(pt.tool) > 1 ? " <color=#ffd23f>Mk" + Meta.I.ToolTier(pt.tool) + "</color>" : "");
+                toolHint.text = (int)pt.tool < ItemDB.ToolHints.Length ? ItemDB.ToolHints[(int)pt.tool] : "";
+            }
             toolNameT -= dt;
             toolName.alpha = Mathf.Clamp01(toolNameT * 2);
+            // the hint fades early once the tool is in use (the crosshair prompts take over)
+            toolHintT -= dt * (pt.Busy ? 4f : 1f);
+            toolHint.alpha = Mathf.Clamp01(toolHintT * 1.5f) * (pt.Inspecting ? 0f : 1f);
         }
 
         public static string ToolGlyph(ToolId t)

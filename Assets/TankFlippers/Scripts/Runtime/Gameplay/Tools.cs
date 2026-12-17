@@ -1161,7 +1161,8 @@ namespace TF
             else
             {
                 if (highlighted) { highlighted.SetHighlight(0); highlighted = null; }
-                prompt = tooFar ? "Step closer, you can't reach from here" : ItemDB.ToolHints[(int)tool];
+                // the how-to text lives above the hotbar (HUD.toolHint); here only what matters right now
+                prompt = tooFar ? "Step closer, you can't reach from here" : "";
                 if (aimTank != null) prompt2 = TankInfo(aimTank);
             }
             if (tool == ToolId.Sponge)
