@@ -3,7 +3,7 @@
 # c (joins late, mid-job). Prints each log and checks that everyone's last dirt checksums match the host's.
 source "$(dirname "$0")/env.sh"
 [ -z "$TF_KEEP" ] && rm -f "$SHOT_DIR/"*.png
-run() { timeout ${TF_TIMEOUT:-150} "$GAME_EXE" -screen-width 960 -screen-height 540 -screen-fullscreen 0 -tf_shotdir "$(winpath "$SHOT_DIR")" -logFile "$(winpath "$OUT_DIR/$1.log")" "${@:2}" > /dev/null 2>&1; }
+run() { timeout ${TF_TIMEOUT:-150} "$GAME_EXE" $PORT_ARG -screen-width 960 -screen-height 540 -screen-fullscreen 0 -tf_shotdir "$(winpath "$SHOT_DIR")" -logFile "$(winpath "$OUT_DIR/$1.log")" "${@:2}" > /dev/null 2>&1; }
 run mp_host -tf_test mp4host & H=$!
 run mp_a -tf_test mp4client -tf_role a & A=$!
 run mp_b -tf_test mp4client -tf_role b & B=$!

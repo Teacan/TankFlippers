@@ -720,7 +720,7 @@ namespace TF
             desk.Torus(new Vector3(0.6f, 1.5f, 0.05f), 0.12f, 0.02f, 14, 4, C("5a5e66"));
             desk.Disc(new Vector3(0.6f, 1.5f, 0.05f), 0.11f, 14, Vector3.up, G("fff0c0"));
             for (int i = 0; i < 4; i++) desk.Sphere(new Vector3(0.1f + i * 0.12f, 1.0f, 0.2f), 0.03f, TownArt.CarColors[i], 4, 6);
-            Station(root, IK.RepairDesk, desk, info.repairDesk, 180, "REPAIR SERVICE", H("ffd040"));
+            Station(root, IK.RepairDesk, desk, info.repairDesk, 180, "PARTS COUNTER", H("ffd040"));
             info.keepers.Add(new Keeper { pos = info.repairDesk + new Vector3(0, 0, 1.0f), yaw = 180, look = 5, store = StoreElectro,
                 lines = new[] { "Broken pump? Hand it over.", "I fix anything that hums.", "Bring broken gear here, I'll fix it on the spot.", "Don't lick the batteries." } });
             // till by the door

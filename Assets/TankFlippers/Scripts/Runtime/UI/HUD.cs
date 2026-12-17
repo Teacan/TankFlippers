@@ -8,7 +8,7 @@ namespace TF
 {
     public enum ToastKind : byte { Info, Good, Bad, Warn, Money, Dex, Sneaky }
 
-    /// <summary>In-game overlay: crosshair, prompts, hotbar, job checklist, toasts, chat, popups, repair minigame.</summary>
+    /// <summary>In-game overlay: crosshair, prompts, hotbar, job checklist, toasts, chat, popups.</summary>
     public class HUD : MonoBehaviour
     {
         public static HUD I;
@@ -44,8 +44,6 @@ namespace TF
         // popup
         RectTransform popup; TextMeshProUGUI popTitle, popBody;
         readonly Queue<(string, string)> popQueue = new Queue<(string, string)>();
-        // repair
-        RectTransform repair; RectTransform repairMarker, repairZone; TextMeshProUGUI repairInfo; int repairId; int repairHits, repairMiss; float repairT, repairZonePos, repairSpeed;
         // misc
         Image fade; float fadeT;
         TextMeshProUGUI fps, phoneHint, shopHint; float fpsAcc; int fpsN;
@@ -176,7 +174,6 @@ namespace TF
             netInfo.rectTransform.At(0, 0, new Vector2(14, 8), new Vector2(600, 26));
 
             BuildPopup();
-            BuildRepair();
 
             fade = UIKit.Node(root, "Fade").gameObject.AddComponent<Image>();
             fade.rectTransform.Fill(); fade.color = new Color(0.05f, 0.07f, 0.15f, 1); fade.raycastTarget = false;
@@ -334,29 +331,6 @@ namespace TF
             popup.gameObject.SetActive(false);
         }
 
-        void BuildRepair()
-        {
-            var dim = UIKit.Node(root, "Repair"); dim.Fill();
-            dim.gameObject.AddComponent<Image>().color = new Color(0, 0, 0.05f, 0.5f);
-            repair = dim;
-            var card = UIKit.Panel(dim, UIKit.Navy2, 28, "Card");
-            card.rectTransform.At(0.5f, 0.5f, new Vector2(0, -40), new Vector2(900, 360)); card.rectTransform.pivot = new Vector2(0.5f, 0.5f);
-            UIKit.Outline(card, UIKit.Ink, 6);
-            var h = UIKit.Heading(card.transform, "REPAIR BENCH", 44, UIKit.Sun, TextAlignmentOptions.Center);
-            h.rectTransform.At(0.5f, 1, new Vector2(0, -16), new Vector2(800, 60)); h.rectTransform.pivot = new Vector2(0.5f, 1);
-            repairInfo = UIKit.Text(card.transform, "", 24, Color.white, UIKit.Bold, TextAlignmentOptions.Center, "Info");
-            repairInfo.rectTransform.At(0.5f, 1, new Vector2(0, -84), new Vector2(820, 70)); repairInfo.rectTransform.pivot = new Vector2(0.5f, 1);
-            var bar = UIKit.Panel(card.transform, new Color(0, 0, 0, 0.5f), 14, "Bar");
-            bar.rectTransform.At(0.5f, 0, new Vector2(0, 110), new Vector2(760, 60)); bar.rectTransform.pivot = new Vector2(0.5f, 0);
-            repairZone = UIKit.Panel(bar.transform, UIKit.Lime, 10, "Zone").rectTransform;
-            repairZone.anchorMin = new Vector2(0, 0); repairZone.anchorMax = new Vector2(0, 1); repairZone.pivot = new Vector2(0.5f, 0.5f); repairZone.sizeDelta = new Vector2(110, -10);
-            repairMarker = UIKit.Panel(bar.transform, Color.white, 4, "Marker").rectTransform;
-            repairMarker.anchorMin = new Vector2(0, 0); repairMarker.anchorMax = new Vector2(0, 1); repairMarker.pivot = new Vector2(0.5f, 0.5f); repairMarker.sizeDelta = new Vector2(12, 20);
-            var hint = UIKit.Text(card.transform, "Press <b>SPACE</b> or <b>LMB</b> when the marker is in the green!   <b>Esc</b> cancel", 22, new Color(1, 1, 1, 0.8f), UIKit.Body, TextAlignmentOptions.Center, "Hint");
-            hint.rectTransform.At(0.5f, 0, new Vector2(0, 40), new Vector2(820, 40)); hint.rectTransform.pivot = new Vector2(0.5f, 0);
-            repair.gameObject.SetActive(false);
-        }
-
         // ================================================================== static API
         public static void Toast(string text, ToastKind kind)
         {
@@ -403,19 +377,6 @@ namespace TF
             I.chatOpenFrame = Time.frameCount;
         }
         int chatOpenFrame;
-
-        public static void StartRepair(int propId, string name)
-        {
-            if (I == null) return;
-            I.repairId = propId; I.repairHits = 0; I.repairMiss = 0; I.repairT = 0;
-            int tier = Meta.I.Level;
-            I.repairSpeed = 0.9f;
-            I.repairZonePos = Random.Range(0.25f, 0.85f);
-            I.repairInfo.text = "Fixing: <color=#ffd23f>" + name + "</color>\nHits: 0 / 3";
-            I.repair.gameObject.SetActive(true);
-            UIState.RepairOpen = true; UIState.ApplyCursor();
-            Sfx.Play(SfxId.Open, 0.5f);
-        }
 
         // ================================================================== toast / chat / popup impl
         string lastToast; float lastToastT;
@@ -554,7 +515,6 @@ namespace TF
                 tt.cg.alpha = Mathf.Clamp01((6 - tt.t) * 2);
                 y += tt.rt.sizeDelta.y + 10;
             }
-            UpdateRepair(dt);
 
             canvasGroupVisible(inGame);
             if (!inGame) return;
@@ -624,7 +584,7 @@ namespace TF
             lastVis = v;
             foreach (Transform c in root)
             {
-                if (c == popup || c == fade.transform || c == toastRoot || c == repair || c == chatLog || c == chatInput.transform) continue;
+                if (c == popup || c == fade.transform || c == toastRoot || c == chatLog || c == chatInput.transform) continue;
                 c.gameObject.SetActive(v);
             }
         }
@@ -819,53 +779,6 @@ namespace TF
                 case ToolId.Washer: return "➹";
             }
             return "?";
-        }
-
-        void UpdateRepair(float dt)
-        {
-            if (!repair.gameObject.activeSelf) return;
-            repairT += dt * repairSpeed;
-            float x = Mathf.PingPong(repairT, 1);
-            float w = 760;
-            repairMarker.anchoredPosition = new Vector2(x * w, 0);
-            repairZone.anchoredPosition = new Vector2(repairZonePos * w, 0);
-            float zoneHalf = 55f / w;
-            var kb = Keyboard.current; var m = Mouse.current;
-            if (kb != null && kb.escapeKey.wasPressedThisFrame) { CloseRepair(); return; }
-            bool press = (kb != null && kb.spaceKey.wasPressedThisFrame) || (m != null && m.leftButton.wasPressedThisFrame);
-            if (press)
-            {
-                if (Mathf.Abs(x - repairZonePos) <= zoneHalf + 0.01f)
-                {
-                    repairHits++;
-                    Sfx.Play(SfxId.Screw, 0.7f, 1 + repairHits * 0.1f);
-                    repairZonePos = Random.Range(0.12f, 0.88f);
-                    repairSpeed += 0.35f;
-                    if (repairHits >= 3)
-                    {
-                        var w2 = new W(); w2.B(Cmd.Repaired).I(repairId);
-                        if (NetGame.I != null) NetGame.I.Cmd(w2.ToArray());
-                        CloseRepair();
-                        return;
-                    }
-                }
-                else
-                {
-                    repairMiss++;
-                    Sfx.Play(SfxId.Bonk, 0.6f);
-                    CamShake.Add(0.2f);
-                    repairSpeed = Mathf.Max(0.8f, repairSpeed - 0.1f);
-                }
-            }
-            repairInfo.text = "Hits: <color=#8cff5a>" + repairHits + " / 3</color>" + (repairMiss > 0 ? "   <color=#ff5a5f>Misses: " + repairMiss + "</color>" : "");
-        }
-
-        public static void CloseRepairPublic() { if (I != null) I.CloseRepair(); }
-
-        void CloseRepair()
-        {
-            repair.gameObject.SetActive(false);
-            UIState.RepairOpen = false; UIState.ApplyCursor();
         }
     }
 }

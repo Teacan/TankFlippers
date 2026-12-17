@@ -53,7 +53,7 @@ namespace TF
             Slot = slot;
             NetBoot.LocalName = NetBoot.Sanitize(Options.Name);
             NetBoot.LocalChar = Options.Char;
-            if (!NetBoot.StartHost(lan)) { Menus.ShowError(NetBoot.LastError ?? "Could not start the game."); return; }
+            if (!NetBoot.StartHost(lan, NetBoot.GamePort)) { Menus.ShowError(NetBoot.LastError ?? "Could not start the game."); return; }
             Menus.Hide();
         }
 
@@ -62,7 +62,7 @@ namespace TF
             Hook();
             NetBoot.LocalName = NetBoot.Sanitize(Options.Name);
             NetBoot.LocalChar = Options.Char;
-            if (!NetBoot.StartClient(ip)) { Menus.ShowError(NetBoot.LastError ?? "Could not connect."); return; }
+            if (!NetBoot.StartClient(ip, NetBoot.GamePort)) { Menus.ShowError(NetBoot.LastError ?? "Could not connect."); return; }
             Menus.ShowConnecting(ip);
         }
 

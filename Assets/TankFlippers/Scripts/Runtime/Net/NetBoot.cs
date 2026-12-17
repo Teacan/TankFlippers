@@ -15,6 +15,9 @@ namespace TF
         public const string Version = "TF-1.0.3";
         public const ushort DefaultPort = 47770;
         public const int DiscoveryPort = 47777;
+        /// <summary>The game port: <c>-tf_port N</c> moves test instances off the default so they can run next to a game
+        /// someone is playing.</summary>
+        public static ushort GamePort => ushort.TryParse(Boot.Arg("port", ""), out var p) && p > 0 ? p : DefaultPort;
         public const int MaxPlayers = 4;
 
         public static NetworkManager NM;

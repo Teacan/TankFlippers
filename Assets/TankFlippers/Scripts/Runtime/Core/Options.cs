@@ -74,7 +74,18 @@ namespace TF
                 urp.shadowDistance = Quality >= 3 ? 60 : Quality == 2 ? 40 : Quality == 1 ? 28 : 18;
             }
             if (Boot.Sun) Boot.Sun.shadows = Quality == 0 ? LightShadows.Hard : LightShadows.Soft;
-            Shader.SetGlobalFloat("_TF_OutlineOn", Outline);
+            // post-process edge smoothing: the screen-space outline is aliased (MSAA can't reach it) and its stair steps
+            // crawl along slanted edges while you move. SMAA smooths them; FXAA on the lowest setting.
+            if (Boot.Cam != null)
+            {
+                var cd = Boot.Cam.GetComponent<UnityEngine.Rendering.Universal.UniversalAdditionalCameraData>();
+                if (cd != null)
+                {
+                    cd.antialiasing = Quality == 0 ? UnityEngine.Rendering.Universal.AntialiasingMode.FastApproximateAntialiasing : UnityEngine.Rendering.Universal.AntialiasingMode.SubpixelMorphologicalAntiAliasing;
+                    cd.antialiasingQuality = Quality >= 2 ? UnityEngine.Rendering.Universal.AntialiasingQuality.High : UnityEngine.Rendering.Universal.AntialiasingQuality.Medium;
+                }
+            }
+            Shader.SetGlobalFloat("_TF_OutlineOff", Outline != 0 ? 0f : 1f);
             Boot.UpdateOutlineScale();
             UIKit.ApplyScale();
         }

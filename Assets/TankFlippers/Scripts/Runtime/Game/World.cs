@@ -12,7 +12,7 @@ namespace TF
             PropSpawn = 7, PropPlace = 8, PropHold = 9, PropRemove = 10, PropBroken = 11, PropThrow = 12,
             FishSpawn = 13, FishMove = 14, FishRemove = 15, Strokes = 16, DirtSnap = 17, Fx = 18, Toast = 19,
             Chat = 20, Meta = 21, NpcSpawn = 22, NpcGoal = 23, NpcRemove = 24, NpcSay = 25, PropContent = 26,
-            Sound = 27, Popup = 28, DirtClear = 29, Caught = 30, Hose = 31, NpcReact = 32, Air = 33, Lights = 34, Gravel = 35, PropParts = 36, Night = 37, Van = 38;
+            Sound = 27, Popup = 28, DirtClear = 29, Caught = 30, Hose = 31, NpcReact = 32, Air = 33, Lights = 34, Gravel = 35, PropParts = 36, Night = 37, Van = 38, Bench = 39;
     }
 
     public class TankRt
@@ -214,6 +214,7 @@ namespace TF
                     }
                 case Op.Night: ApplyNight(r); break;
                 case Op.Van: ApplyTown(r); break;
+                case Op.Bench: ApplyBench(r); break;
                 case Op.Lights:
                     {
                         lightsOff = r.Bo();
@@ -444,6 +445,7 @@ namespace TF
 
         public void ClearWorld()
         {
+            ResetBench();
             foreach (var t in tanks.Values) if (t.v) Destroy(t.v.gameObject);
             foreach (var p in props.Values) if (p.v) Destroy(p.v.gameObject);
             foreach (var f in fish.Values) if (f.v) Destroy(f.v.gameObject);
@@ -470,7 +472,7 @@ namespace TF
             {
                 if (amt > 0)
                 {
-                    tv.panes[i].Generate(ds * 7 + i, amt, DirtKind.Algae, 0);
+                    if (!(i == 1 && tv.RockWall)) tv.panes[i].Generate(ds * 7 + i, amt, DirtKind.Algae, 0); // the rocks hide the back glass inside
                     if (i != 1 && !spec.Pond) tv.panes[i].Generate(ds * 13 + i, Mathf.Clamp01(amt * 1.1f), DirtKind.Smudge, 1); // back outside faces the wall; ponds have no outside
                 }
                 tv.panes[i].owner = t;

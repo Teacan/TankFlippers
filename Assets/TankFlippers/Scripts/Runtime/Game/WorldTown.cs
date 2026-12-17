@@ -37,7 +37,8 @@ namespace TF
             return 99;
         }
         public static bool StoreFishOk(FishSpecies s) => Meta.I.Level >= StoreFishLevel(s) || Meta.I.dex[s.id] >= 2 && s.rarity != Rarity.Legendary;
-        public static int RepairFee(ItemDef d) => Mathf.Max(8, Meta.I.Price(d.price) / 4);
+        /// <summary>Sparky's parts counter sells Spare Parts Kits over the counter (repairs happen at your own bench).</summary>
+        public static int KitPrice => Meta.I.Price(ItemDB.Get(ItemDB.SpareParts).price);
 
         // ------------------------------------------------------------------ every peer
         void ResetTown()
@@ -267,21 +268,18 @@ namespace TF
             S_Meta();
         }
 
-        void RepairService(ulong from, PropRt held)
+        void PartsCounter(ulong from, PropRt held)
         {
             if (!InTown) return;
             var np = NetPlayer.Get(from);
             if (np == null || Vector3.Distance(np.transform.position, root.TransformPoint(info.repairDesk)) > 4.5f) return;
-            if (held == null || held.def.cat != ItemCat.Equipment) { S_Toast("Hold a broken pump, filter, heater or light and I'll fix it on the spot.", ToastKind.Info, from); return; }
-            if (!held.broken) { S_Toast("That " + held.def.name + " works fine. No fee!", ToastKind.Info, from); return; }
-            int fee = RepairFee(held.def);
-            if (Meta.I.money < fee) { S_Toast("The repair costs $" + fee + ". Not enough money!", ToastKind.Bad, from); return; }
-            Meta.I.money -= fee; S_Stat(Stat.Spent, fee);
-            E(Op.PropBroken).I(held.id).Bo(false); Commit();
+            int price = KitPrice;
+            if (Meta.I.money < price) { S_Toast("A Spare Parts Kit is $" + price + ". Not enough money!", ToastKind.Bad, from); return; }
+            Meta.I.money -= price; S_Stat(Stat.Spent, price);
+            Meta.I.supplies[1]++;
             var at = root.TransformPoint(info.repairDesk) + Vector3.up * 1.1f;
-            S_Sound(SfxId.Screw, at);
-            S_Fx(5, at, Vector3.up);
-            S_Toast("Good as new! " + held.def.name + " repaired for $" + fee + ".", ToastKind.Money, from);
+            S_Sound(SfxId.Cash, at);
+            S_Toast(held != null && held.broken ? "One Spare Parts Kit. Fix that " + held.def.name + " yourself at your shop's repair bench!" : "Spare Parts Kit bought (" + Meta.I.supplies[1] + " in stock). Repairs happen at your own bench.", ToastKind.Money, from);
             S_Meta();
         }
 

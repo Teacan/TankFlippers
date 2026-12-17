@@ -95,6 +95,7 @@ namespace TF
             if (wt) Destroy(wt.gameObject);
             if (leftArm) Destroy(leftArm.gameObject);
             PlayerController.Frozen = false; PlayerController.FovMul = 1f;
+            if (AtBench || AtTable) PlayerController.ViewOn = false;
             if (I == this) { I = null; PlayerController.LookFilter = null; }
             if (np != null) np.worldNetBag = null;
             Sfx.StopLoops();
@@ -126,7 +127,7 @@ namespace TF
         // ------------------------------------------------------------------ hand mode
         Vector2 FilterLook(Vector2 d)
         {
-            if (Inspecting || AtTable) { inspLook += d; return Vector2.zero; } // the mouse turns / scrubs the object in hand or on the table
+            if (Inspecting || AtTable || AtBench) { inspLook += d; return Vector2.zero; } // the mouse turns / scrubs the object in hand or on the table
             if (!handMode) return d;
             handOff += d;
             var cl = new Vector2(Mathf.Clamp(handOff.x, -handMax.x, handMax.x), Mathf.Clamp(handOff.y, -handMax.y, handMax.y));
@@ -183,7 +184,7 @@ namespace TF
             // ---------------- tool selection (locked while carrying a trailer hose or with the net in the water)
             bool seated = NightView.Driving || VanDrive.Seated;
             if (seated && tool != ToolId.Hands) SetTool(ToolId.Hands);
-            if (!In.Blocked && carry < 0 && !netIn && !Inspecting && !AtTable && !seated)
+            if (!In.Blocked && carry < 0 && !netIn && !Inspecting && !AtTable && !AtBench && !seated)
             {
                 var avail = Available();
                 int cur = avail.IndexOf(tool);
@@ -267,7 +268,9 @@ namespace TF
             scrubbedLast = engaged; engaged = false; handMode = false;
             if (PlayerController.I != null) PlayerController.I.LeanTo = null;
             TableAutoStart(held, dt);
+            BenchAutoStart(held, dt);
             if (AtTable) using_ = TableUpdate(dt);
+            else if (AtBench) using_ = BenchUpdate(dt);
             else if (NightView.Driving) { if (!In.Blocked) NightView.I.DriveInput(dt, out prompt, out prompt2); targetName = ""; aimTank = null; aimProp = null; aimStation = null; }
             else if (VanDrive.Seated) { if (!In.Blocked) VanDrive.I.DriveInput(dt, out prompt, out prompt2); targetName = ""; aimTank = null; aimProp = null; aimStation = null; }
             else if (!In.Blocked)
@@ -302,7 +305,7 @@ namespace TF
             if (vm != null)
             {
                 vm.using_ = using_; vm.alt = alt; vm.hit = hitAny; vm.hitPoint = aimPoint;
-                vm.hideModel = engaged || netIn || AtTable || NightView.Driving || VanDrive.Seated;
+                vm.hideModel = engaged || netIn || AtTable || AtBench || NightView.Driving || VanDrive.Seated;
             }
             if (tool == ToolId.Sponge && Mathf.Abs(SpongeGrime - grimeShown) >= 0.2f && vm != null) { grimeShown = SpongeGrime; vm.Rebuild(); }
             // stroke batches + water deltas to the server
@@ -620,14 +623,13 @@ namespace TF
                     return "Sell bin (hold an item, or E with fish in the net)";
                 case IK.Trash: return held != null ? "Trash " + held.def.name : "Trash can";
                 case IK.Bench:
-                    if (held != null && held.def.cat == ItemCat.Equipment && held.broken) return "Repair " + held.def.name + " (spare parts: " + Meta.I.supplies[1] + ")";
-                    return "Repair bench (bring broken equipment)";
+                    if (world.bench.prop >= 0 && world.props.TryGetValue(world.bench.prop, out var onb)) return held != null ? "The bench is busy (" + onb.def.name + ")" : "Work on the " + onb.def.name;
+                    if (held != null && held.def.cat == ItemCat.Equipment) return (held.broken ? "Take the " + held.def.name + " apart and fix it" : "Service the " + held.def.name + " (take it apart, clean it)") + " (Spare Parts Kits: " + Meta.I.supplies[1] + ")";
+                    return "Repair bench: bring broken equipment and take it apart here";
                 case IK.Computer: return "Use shop PC";
                 case IK.StoreItem:
                 case IK.StoreFish: return TownView.BuyPrompt(st.kind, st.id, held);
-                case IK.RepairDesk:
-                    if (held != null && held.def.cat == ItemCat.Equipment && held.broken) return "Repair the " + held.def.name + " ($" + World.RepairFee(held.def) + ")";
-                    return "Repair service (hold broken equipment)";
+                case IK.RepairDesk: return "Buy a Spare Parts Kit ($" + World.KitPrice + ")";
                 case IK.TankCounter: return Meta.I.orderSpec >= 0 ? "Check on your custom tank" : "Design a custom tank";
                 case IK.Customer: return "Talk";
                 case IK.Bed: return "Sleep (next day)";
@@ -674,7 +676,7 @@ namespace TF
             {
                 case IK.StoreItem:
                 case IK.StoreFish: return TownView.BuyInfo(st.kind, st.id);
-                case IK.RepairDesk: return "Fixed on the spot for a fee: no spare parts needed";
+                case IK.RepairDesk: return "You have " + Meta.I.supplies[1] + ". Fix broken gear yourself at your shop's repair bench";
                 case IK.TankCounter:
                     if (Meta.I.orderSpec >= 0) return "Building: " + ItemDB.CustomName(Meta.I.orderSpec) + " (" + Mathf.CeilToInt(World.I.OrderLeftNow) + " s left)";
                     return "Pick the size, frame, stand and backdrop. Built while you wait";
@@ -695,12 +697,13 @@ namespace TF
                     else if (held == null) HUD.Toast(st.id == 0 ? "Hold a clean, working item and press E to put it up for sale." : "Hold something and press E to store it here.", ToastKind.Info);
                     return;
                 case IK.Bench:
-                    if (held != null && held.def.cat == ItemCat.Equipment && held.broken)
+                    if (World.I.bench.prop >= 0 && World.I.props.ContainsKey(World.I.bench.prop))
                     {
-                        if (Meta.I.supplies[1] <= 0) { HUD.Toast("You need a Spare Parts Kit (AquaMart > Supplies).", ToastKind.Warn); return; }
-                        HUD.StartRepair(held.id, held.def.name);
+                        if (held == null) StartBench();
+                        else HUD.Toast("The bench is busy: put that down and finish the job on it first.", ToastKind.Info);
                     }
-                    else HUD.Toast("Bring broken equipment here to repair it.", ToastKind.Info);
+                    else if (held != null && held.def.cat == ItemCat.Equipment) { int hid = held.id; Cmd(w => w.B(TF.Cmd.Bench).B(0).I(hid).F(0)); benchAutoT = 1.5f; if (vm) vm.Kick(0.3f); }
+                    else HUD.Toast("Bring broken (or grubby) equipment here and press [E] to take it apart.", ToastKind.Info);
                     return;
             }
             byte k = (byte)st.kind; int id = st.id;

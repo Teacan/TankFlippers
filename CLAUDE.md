@@ -52,11 +52,15 @@ Tools/hostquit.sh                      # host quits mid-job, the client lands on
 Tools/run.sh -tf_test town             # town: drive the van, clipped trailer, buy in all 3 stores, repair desk, custom tank order, cargo unload, city aerials, traffic turns (t01..t22): TOWN OK / FAIL
 Tools/run.sh -tf_test shapes           # custom tank shapes: spec io, all 8 shapes in the shop, bent-glass dirt + sponge, designer (z01..z06, zs0..zs7): SHAPES OK / FAIL
 Tools/run.sh -tf_test pad              # virtual gamepad: walk, look, RB tool, pad prompts, View phone, stick cursor, A click, scroll, B, Menu (pd01..pd03): PAD OK / FAIL
+Tools/run.sh -tf_test bench            # repair bench: unscrew, hand scrub, BZZZT with a bad part in, scrap, kit, rebuild; 4 devices + a service (rb01..rb07, rh01..rh07): BENCH OK / FAIL
+Tools/run.sh -tf_test outline          # 4 views x 6 shots, camera nudged 4 mm per shot; python Tools/flicker.py prints the % of pixels flipping
 Tools/run.sh -tf_test title            # title screen screenshot
 Tools/run.sh -tf_test showcase|fish    # tank showcase / fish gallery (-tf_page N)
 Tools/run.sh -tf_test chars            # every player and NPC look: front, side, three-quarter, close-up, walking (ch0..ch6)
 Tools/lan.sh                           # host + client on one PC: van ride (VAN SYNC OK), then a job; "sums" lines must be identical
 ```
+* `TF_BUILD_DIR=<dir>` builds / runs a separate copy (e.g. `Build/Test`) and `TF_PORT=<port>` moves the game port (`-tf_port`), so
+  tests can run while someone plays the normal build on port 47770.
 * Output goes to `Tools/out/` (git-ignored): `build.log`, `run.log`, `host.log`, `join.log`, `shots/*.png`.
 * **Batch mode fails if the Unity editor has the project open.** Close it, or test inside the editor.
 * Always **look at the screenshots** (Read the PNGs) after visual changes. Bugs hide there.
@@ -179,6 +183,9 @@ Tools/lan.sh                           # host + client on one PC: van ride (VAN 
 * Custom tank specs (`ItemDB.PackSpec`) use bit 30 as the v2 flag: index arrays with an unsigned modulo
   (`(uint)packed % n`), never `packed * k`. The tank shape rides in the high nibble of the spec's frame byte
   (`World.WriteSpec`), so old saves read as shape 0.
+* Automated tests ignore real Esc / pad Start (except `pad`): someone using the PC must not pause a test run.
+* Glass and water are transparent with ZWrite Off: anything inside a tank is only seen through them, so keep backdrops and
+  rock walls high-contrast and clean water clear, or they vanish into the haze.
 * **New items go at the END of `ItemDB`'s constructor** (and new `PM` values at the end of the enum): saves store
   item ids by position. Inserting in the middle shifts every later id.
 

@@ -11,7 +11,7 @@ namespace TF
             PayDebt = 18, Spray = 37, Shove = 38, Chat = 19, BagRelease = 20, Feed = 21, Strokes = 22, DropAll = 23, NetDrop = 24, ReadMsg = 25, Sleep = 26,
             RenameShop = 27, SellTank = 28, Travel = 29, NetSlap = 30, Abandon = 31, PlaceTank = 32, BuyFish = 33, HighFive = 34, Emote = 35, DirtReq = 36,
             NetCatch = 39, HoseGrab = 40, HoseDrop = 41, NpcGag = 42, Stomp = 43, Perk = 44, Scoop = 45, Pour = 46, Unfold = 47, Fold = 48, TableTurn = 49, Shelve = 50, BayBuy = 51, Night = 52, Unboard = 53, Poach = 54,
-            VanSeat = 55, VanLeave = 56, VanPose = 57, VanHonk = 58, StoreBuy = 59, CustomOrder = 60;
+            VanSeat = 55, VanLeave = 56, VanPose = 57, VanHonk = 58, StoreBuy = 59, CustomOrder = 60, Bench = 61;
     }
 
     public partial class World
@@ -157,6 +157,7 @@ namespace TF
             Gifts();
             if (Locations.IsNight(locId)) NightTick(dt);
             TownTick(dt);
+            BenchTick(dt);
             // tanks: water level animation & fish
             foreach (var t in tanks.Values)
             {
@@ -487,6 +488,7 @@ namespace TF
             }
             WriteNightSnapshot(w);
             WriteTownSnapshot(w);
+            if (bench.prop >= 0) WriteBench(w.B(Op.Bench));
             var mw = new W(); Meta.I.Write(mw);
             w.B(Op.Meta).Bytes(mw.ToArray()).Str(jobOut ?? "");
             w.B(Op.SnapEnd);
@@ -533,6 +535,8 @@ namespace TF
                         if (HoseOf(from) >= 0) { S_Toast("Your hands are full of hose. [G] puts it back.", ToastKind.Info, from); break; }
                         if (p.def.cat == ItemCat.Equipment && p.slot >= 0) break; // must unmount first
                         if (p.def.model == PM.CleanTable) break; // fold it up first (hold F)
+                        if (BenchLocked(id)) { S_Toast("It's in pieces! Put it back together first.", ToastKind.Info, from); break; }
+                        if (bench.prop == id) { bench = new BenchState(); SendBench(); }
                         if (p.def.model == PM.Bucket && CountFish(FC.Bucket, p.id) > 0 && false) break;
                         E(Op.PropHold).I(id).U(from); Commit();
                         S_Sound(SfxId.Pick, p.T.position);
@@ -733,18 +737,7 @@ namespace TF
                         else S_Toast("Installed " + p.def.name + "!", ToastKind.Good, from);
                         break;
                     }
-                case Cmd.Repaired:
-                    {
-                        int id = r.I();
-                        if (!props.TryGetValue(id, out var p) || !p.broken) break;
-                        if (Meta.I.supplies[1] <= 0) { S_Toast("No Spare Parts Kit! Order one on the Shop PC or phone.", ToastKind.Warn, from); break; }
-                        Meta.I.supplies[1]--;
-                        E(Op.PropBroken).I(id).Bo(false); Commit();
-                        S_Fx(1, p.T.position, Vector3.up);
-                        S_Toast("Repaired " + p.def.name + "! Install it or sell it.", ToastKind.Good);
-                        Meta.I.xp += 15; S_Meta();
-                        break;
-                    }
+                case Cmd.Bench: BenchCmd(from, r); break;
                 case Cmd.Interact:
                     {
                         byte kind = r.B(); int id = r.I();
@@ -1461,7 +1454,7 @@ namespace TF
                     if (locId == 0) NewDay(true);
                     break;
                 case IK.Boat: BoardBoat(from, id); break;
-                case IK.RepairDesk: RepairService(from, held); break;
+                case IK.RepairDesk: PartsCounter(from, held); break;
                 case IK.LightSwitch:
                     E(Op.Lights).Bo(!lightsOff); Commit();
                     S_Sound(SfxId.Click, NetPlayer.Get(from) != null ? NetPlayer.Get(from).transform.position : Vector3.zero);
@@ -1962,7 +1955,7 @@ namespace TF
                     float grow = glass > 0.95f ? 0.035f : glass > 0.85f ? 0.07f : glass > 0.7f ? 0.12f : 0.2f;
                     var dfx = Plants.In(this, t.id);
                     float algae = grow * (1f - 0.35f * Plants.Stack(dfx[(int)PlantFx.LessAlgae]) / 1.6f);
-                    for (int i = 0; i < 4; i++) { t.v.panes[i].Generate(Meta.I.day * 17 + t.id * 5 + i, algae, DirtKind.Algae, 0, true); if (i != 1) t.v.panes[i].Generate(Meta.I.day * 19 + i, grow * 0.9f, DirtKind.Smudge, 1, true); }
+                    for (int i = 0; i < 4; i++) { if (!(i == 1 && t.v.RockWall)) t.v.panes[i].Generate(Meta.I.day * 17 + t.id * 5 + i, algae, DirtKind.Algae, 0, true); if (i != 1) t.v.panes[i].Generate(Meta.I.day * 19 + i, grow * 0.9f, DirtKind.Smudge, 1, true); }
                     if (t.v.gravel)
                     {
                         float gc = t.v.gravel.Clean01;

@@ -91,7 +91,7 @@ namespace TF
                 {
                     case IK.Van: return World.I != null && World.I.locId == 0 ? "Van: travel to a job" : "Van: finish job & drive home";
                     case IK.SellBin: return "Sell bin: drop items or fish to sell";
-                    case IK.Bench: return "Repair bench: put a broken part here";
+                    case IK.Bench: return "Repair bench: take broken equipment apart here";
                     case IK.Trash: return "Trash: throw junk away";
                     case IK.Customer: return "Talk";
                     case IK.Computer: return "Shop computer: order supplies";
@@ -103,7 +103,7 @@ namespace TF
                     case IK.Boat: return "Jet boat";
                     case IK.StoreItem: return "Buy";
                     case IK.StoreFish: return "Buy fish";
-                    case IK.RepairDesk: return "Repair service: bring broken equipment";
+                    case IK.RepairDesk: return "Parts counter: Spare Parts Kits";
                     case IK.TankCounter: return "Design a custom tank";
                     case IK.Hose: return id == 1 ? "Grab the SALT water hose" : "Grab the FRESH water hose";
                     default: return "Use";
@@ -917,9 +917,32 @@ namespace TF
             foreach (var x in new[] { -1f, 1f }) foreach (var z in new[] { -0.38f, 0.38f }) bench.Box(new Vector3(x, 0.44f, z), new Vector3(0.08f, 0.88f, 0.08f), C("5a5a64"));
             bench.Box(new Vector3(0, 1.5f, -0.42f), new Vector3(2.2f, 1.1f, 0.05f), C("8a7a6a"));
             for (int i = 0; i < 6; i++) bench.Box(new Vector3(-0.9f + i * 0.35f, 1.6f, -0.37f), new Vector3(0.05f, 0.3f, 0.04f), C("a0a0aa"));
-            bench.Cylinder(new Vector3(0.7f, 0.92f, 0.1f), 0.5f, 0.02f, 0.02f, 6, C("5a5a64"));
-            bench.Sphere(new Vector3(0.7f, 1.42f, 0.1f), 0.08f, G("fff0b0"));
+            // rubber work mat with a grid, a lamp at the back, the Spare Parts Kit organiser (left) and the scrap bin (right)
+            bench.Box(new Vector3(0, 0.922f, 0.04f), new Vector3(1.96f, 0.004f, 0.78f), C("2e5a46"));
+            for (int i = 0; i <= 12; i++) bench.Box(new Vector3(-0.96f + i * 0.16f, 0.9245f, 0.04f), new Vector3(0.004f, 0.001f, 0.76f), C("4a8068"));
+            for (int i = 0; i <= 4; i++) bench.Box(new Vector3(0, 0.9245f, -0.34f + i * 0.19f), new Vector3(1.94f, 0.001f, 0.004f), C("4a8068"));
+            bench.Cylinder(new Vector3(0.42f, 0.92f, -0.36f), 0.55f, 0.018f, 0.018f, 8, C("5a5a64"));
+            bench.Box(new Vector3(0.42f, 1.46f, -0.25f), new Vector3(0.03f, 0.03f, 0.24f), C("5a5a64"));
+            bench.Cylinder(new Vector3(0.42f, 1.38f, -0.14f), 0.08f, 0.09f, 0.05f, 14, C("e8c040"));
+            bench.Disc(new Vector3(0.42f, 1.379f, -0.14f), 0.085f, 14, Vector3.down, G("fff4c8"));
+            var kit = Bench.Kit; var ks = Bench.KitSize;
+            bench.Box(kit + new Vector3(0, ks.y * 0.5f, 0), ks, C("e8a030"));
+            for (int i = 0; i < 3; i++) for (int j = 0; j < 2; j++)
+            {
+                var cpos = kit + new Vector3(-0.09f + i * 0.09f, ks.y + 0.001f, -0.045f + j * 0.09f);
+                bench.Box(cpos, new Vector3(0.078f, 0.004f, 0.078f), C("8a5a18"));
+                bench.Box(cpos + new Vector3(0, 0.006f, 0), new Vector3(0.03f, 0.01f, 0.03f), i == 1 ? C("c8ccd4") : j == 0 ? C("2a2a2e") : C("f0f0f0"));
+            }
+            var sb = Bench.Scrap; var ss = Bench.ScrapSize;
+            bench.Box(sb + new Vector3(0, 0.006f, 0), new Vector3(ss.x, 0.012f, ss.z), C("8a2a2a"));
+            bench.Box(sb + new Vector3(0, ss.y * 0.5f, ss.z * 0.5f - 0.006f), new Vector3(ss.x, ss.y, 0.012f), C("c83a3a"));
+            bench.Box(sb + new Vector3(0, ss.y * 0.5f, -ss.z * 0.5f + 0.006f), new Vector3(ss.x, ss.y, 0.012f), C("c83a3a"));
+            bench.Box(sb + new Vector3(ss.x * 0.5f - 0.006f, ss.y * 0.5f, 0), new Vector3(0.012f, ss.y, ss.z), C("c83a3a"));
+            bench.Box(sb + new Vector3(-ss.x * 0.5f + 0.006f, ss.y * 0.5f, 0), new Vector3(0.012f, ss.y, ss.z), C("c83a3a"));
+            bench.Box(sb + new Vector3(0, ss.y * 0.62f, ss.z * 0.5f + 0.001f), new Vector3(ss.x * 0.7f, 0.035f, 0.004f), C("f4e8d0"));
             Station(root, IK.Bench, bench, info.benchPos, 0, "REPAIR BENCH", H("ffd040"));
+            Label(root, "SCRAP", info.benchPos + Bench.Scrap + new Vector3(0, ss.y * 0.62f, ss.z * 0.5f + 0.004f), 0, 0.05f, C("8a2a2a"));
+            Label(root, "SPARE PARTS", info.benchPos + Bench.Kit + new Vector3(0, ks.y * 0.55f, ks.z * 0.5f + 0.004f), 0, 0.035f, C("5a3a08"));
             info.sellPos = new Vector3(-0.5f, 0, -9.3f);
             var bin = new MB();
             bin.Box(new Vector3(0, 0.45f, 0), new Vector3(1.3f, 0.9f, 0.9f), C("40a060"));

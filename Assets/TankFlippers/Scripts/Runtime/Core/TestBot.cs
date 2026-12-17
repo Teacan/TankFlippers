@@ -1817,14 +1817,10 @@ namespace TF
             if (broken != null)
             {
                 int bid = broken.id;
+                bool benchOk = false;
+                yield return BenchRepair(broken, "s01_repair", ok => benchOk = ok);
+                Log("after repair broken=" + broken.broken + " spare parts " + Meta.I.supplies[1] + " bench " + benchOk);
                 Cmd(w => w.B(TF.Cmd.Hold).I(bid)); yield return new WaitForSeconds(0.5f);
-                yield return LookFrom(root.TransformPoint(info.benchPos + new Vector3(0, 0, 1.6f)), root.TransformPoint(info.benchPos + new Vector3(0, 0.9f, 0)));
-                HUD.StartRepair(bid, broken.def.name);
-                yield return new WaitForSeconds(0.6f);
-                yield return Boot.Shot("s01_repair");
-                HUD.CloseRepairPublic();
-                Cmd(w => w.B(TF.Cmd.Repaired).I(bid)); yield return new WaitForSeconds(0.5f);
-                Log("after repair broken=" + broken.broken + " spare parts " + Meta.I.supplies[1]);
                 // install on the starter tank
                 TankRt t0 = null; foreach (var t in World.I.tanks.Values) if (World.I.EquipIn(t, EquipType.Filter) == null) t0 = t;
                 if (t0 == null) t0 = FirstTank();
@@ -2198,6 +2194,147 @@ namespace TF
 
         /// <summary>Glass Act tank shapes: spec save round trip, old order format, every shape built in the shop (z01, z02),
         /// rays hit bent glass from outside and inside, the unrolled dirt mapping, sponging a bow front, the designer (z03..z06).</summary>
+        /// <summary>Outline shimmer: the camera creeps sideways a few millimetres per shot with the world frozen; the
+        /// shots are compared by Tools/flicker.py (pixels that change between neighbouring shots).</summary>
+        /// <summary>Runs a device through the repair bench like a player: unscrew it with the hand (hold LMB), scrub a
+        /// piece by hand, the rest by command, put a broken one back together with the bad piece still in (BZZZT, it
+        /// bursts apart), scrap the bad pieces, fit new ones from a kit and put it back together. Shots: prefix + 1..7.</summary>
+        public static IEnumerator BenchRepair(PropRt dev, string shots, System.Action<bool> done)
+        {
+            var w = World.I; var tools = PlayerTools.I;
+            int id = dev.id; bool wasBroken = dev.broken;
+            if (dev.holder != NetBoot.LocalId) { Cmd(x => x.B(TF.Cmd.Hold).I(id)); yield return new WaitForSeconds(0.4f); }
+            yield return LookFrom(w.BenchPoint(new Vector3(0, 0, 1.3f)), w.BenchPoint(new Vector3(0, 0.9f, 0)));
+            Cmd(x => x.B(TF.Cmd.Bench).B(0).I(id).F(0)); yield return new WaitForSeconds(0.5f);
+            bool put = w.bench.prop == id && w.bench.stage == 1;
+            tools.BeginBench(); yield return new WaitForSeconds(0.9f);
+            if (shots != null) yield return Boot.Shot(shots + "1_on_bench");
+            // unscrew with the hand: hold LMB on the device until everything is off
+            tools.benchAim = 0; In.FakeLMB = true;
+            for (float t = 0; t < 8f && w.bench.stage == 1; t += Time.deltaTime) yield return null;
+            In.FakeLMB = false; tools.benchAim = -1;
+            yield return new WaitForSeconds(0.8f);
+            bool apart = w.bench.stage == 2 && Bench.TopPiece(w.bench) < 0;
+            if (shots != null) yield return Boot.Shot(shots + "2_apart");
+            // scrub piece 1 by hand
+            int s0 = tools.benchScrubs;
+            tools.benchAim = 1; In.FakeLMB = true;
+            for (float t = 0; t < 7f && w.bench.pieces[1].dirt >= Bench.CleanDirt; t += Time.deltaTime)
+            {
+                if (shots != null && t < 0.9f && t + Time.deltaTime >= 0.9f) yield return Boot.Shot(shots + "3_scrub");
+                yield return null;
+            }
+            In.FakeLMB = false; tools.benchAim = -1;
+            bool hand = w.bench.pieces[1].dirt < Bench.CleanDirt && tools.benchScrubs > s0;
+            for (int i = 0; i < w.bench.pieces.Count; i++)
+            {
+                int k = i;
+                for (int n = 0; n < 8 && w.bench.pieces[k].dirt >= Bench.CleanDirt; n++) { Cmd(x => x.B(TF.Cmd.Bench).B(2).I(k).F(0.3f)); yield return new WaitForSeconds(0.06f); }
+            }
+            yield return new WaitForSeconds(0.8f);
+            bool clean = Bench.Grimiest(w.bench) < 0;
+            int bad = 0; foreach (var pc in w.bench.pieces) if (pc.bad) bad++;
+            if (shots != null) yield return Boot.Shot(shots + "4_clean");
+            bool fail = true;
+            if (bad > 0)
+            {
+                // put it back together with the bad piece still in: the power test blows it apart
+                byte f0 = w.bench.fails;
+                for (int n = 0; n < 10 && Bench.NextFit(w.bench) >= 0 && w.bench.fails == f0; n++) { int nx = Bench.NextFit(w.bench); Cmd(x => x.B(TF.Cmd.Bench).B(5).I(nx).F(0)); yield return new WaitForSeconds(0.25f); }
+                yield return new WaitForSeconds(0.15f);
+                if (shots != null) yield return Boot.Shot(shots + "5_bzzzt");
+                yield return new WaitForSeconds(0.8f);
+                fail = w.bench.fails == f0 + 1 && w.bench.prop == id && Bench.NextFit(w.bench) == 1 && dev.broken;
+                // scrap the bad pieces, fit new ones
+                for (int i = 1; i < w.bench.pieces.Count; i++) if (w.bench.pieces[i].bad) { int k = i; Cmd(x => x.B(TF.Cmd.Bench).B(3).I(k).F(0)); yield return new WaitForSeconds(0.3f); }
+                yield return new WaitForSeconds(0.6f);
+                if (shots != null) yield return Boot.Shot(shots + "6_scrapped");
+                for (int i = 1; i < w.bench.pieces.Count; i++) if (w.bench.pieces[i].state == Bench.Scrapped) { int k = i; Cmd(x => x.B(TF.Cmd.Bench).B(4).I(k).F(0)); yield return new WaitForSeconds(0.3f); }
+                yield return new WaitForSeconds(0.6f);
+            }
+            for (int n = 0; n < 10 && w.bench.prop == id && Bench.NextFit(w.bench) >= 0; n++) { int nx = Bench.NextFit(w.bench); Cmd(x => x.B(TF.Cmd.Bench).B(5).I(nx).F(0)); yield return new WaitForSeconds(0.3f); }
+            yield return new WaitForSeconds(0.6f);
+            if (shots != null) yield return Boot.Shot(shots + "7_fixed");
+            tools.EndBench();
+            yield return new WaitForSeconds(0.3f);
+            bool fixedOk = w.bench.prop < 0 && !dev.broken && dev.v != null && dev.v.GetComponentInChildren<Renderer>().enabled;
+            Log("bench: put " + put + " apart " + apart + " hand scrub " + hand + " clean " + clean + " bad " + bad + " failed test " + fail + " fixed " + fixedOk + " (was broken " + wasBroken + ", kits " + Meta.I.supplies[1] + ")");
+            done(put && apart && hand && clean && fail && fixedOk && (!wasBroken || bad > 0));
+        }
+
+        /// <summary>The repair bench on its own: a broken filter, heater, light, air pump (full run with shots for the filter).</summary>
+        public static IEnumerator BenchTest()
+        {
+            Options.Name = "Tester"; Options.Char = 2;
+            Session.Delete(3);
+            Session.Host(3, false);
+            yield return WaitGame();
+            var w = World.I;
+            HUD.CloseAllPopups();
+            Meta.I.supplies[1] = 5;
+            bool all = true;
+            var types = new[] { EquipType.Filter, EquipType.Heater, EquipType.Light, EquipType.AirPump };
+            for (int i = 0; i < types.Length; i++)
+            {
+                var eq = ItemDB.Equip(types[i], 1);
+                var dev = w.S_SpawnProp(eq.id, PlayerController.I.transform.position + Vector3.up * 1.2f, Quaternion.identity, true, -1, -1, 0, 0, -1, 0, NetBoot.LocalId);
+                yield return new WaitForSeconds(0.4f);
+                bool ok = false;
+                yield return BenchRepair(dev, i == 0 ? "rb0" : i == 1 ? "rh0" : null, r => ok = r);
+                Log(eq.name + ": " + (ok ? "OK" : "FAIL"));
+                all &= ok;
+                int did = dev.id; Cmd(x => x.B(TF.Cmd.Hold).I(did)); yield return new WaitForSeconds(0.3f);
+                Cmd(x => x.B(TF.Cmd.DropAll)); yield return new WaitForSeconds(0.3f);
+            }
+            // a working one gets a service: no bad parts, comes back clean
+            {
+                var eq = ItemDB.Equip(EquipType.Filter, 2);
+                var dev = w.S_SpawnProp(eq.id, PlayerController.I.transform.position + Vector3.up * 1.2f, Quaternion.identity, false, -1, -1, 0, 0, -1, 0, NetBoot.LocalId);
+                yield return new WaitForSeconds(0.4f);
+                bool ok = false;
+                yield return BenchRepair(dev, null, r => ok = r);
+                Log("service " + eq.name + ": " + (ok ? "OK" : "FAIL"));
+                all &= ok;
+            }
+            yield return Finish(all ? "BENCH OK" : "BENCH FAIL");
+        }
+
+        public static IEnumerator OutlineTest()
+        {
+            Options.Name = "Tester"; Options.Char = 2;
+            Session.Delete(3);
+            Session.Host(3, false);
+            yield return WaitGame();
+            var root = World.I.root;
+            Meta.I.tutorialDone = true; World.I.S_Meta(); World.I.Flush();
+            yield return new WaitForSeconds(2f);
+            HUD.CloseAllPopups();
+            var views = new (Vector3 p, Vector3 t, string n)[]
+            {
+                (new Vector3(8f, 1.7f, 13.6f), new Vector3(70f, 1.0f, 16.5f), "street"),
+                (new Vector3(-31.5f, 1.7f, -2f), new Vector3(-31.5f, 0.4f, 45f), "avenue"),
+                (new Vector3(-20f, 7f, 8f), new Vector3(30f, 0f, 30f), "high"),
+                (new Vector3(1.5f, 1.6f, 4.0f), new Vector3(-2f, 0.9f, -2.5f), "shop"),
+            };
+            foreach (var v in views)
+            {
+                var p = root.TransformPoint(v.p); var t = root.TransformPoint(v.t);
+                var rot = Quaternion.LookRotation(t - p); var right = rot * Vector3.right;
+                PlayerController.ViewPos = p; PlayerController.ViewRot = rot; PlayerController.ViewOn = true;
+                yield return new WaitForSeconds(1.0f);
+                Time.timeScale = 0f;
+                for (int i = 0; i < 6; i++)
+                {
+                    PlayerController.ViewPos = p + right * (i * 0.004f) + Vector3.up * (i * 0.0015f);
+                    for (int f = 0; f < 3; f++) yield return null;
+                    yield return Boot.Shot("o_" + v.n + "_" + i);
+                }
+                Time.timeScale = 1f;
+            }
+            PlayerController.ViewOn = false;
+            yield return Finish("OUTLINE SHOTS DONE");
+        }
+
         public static IEnumerator ShapesTest()
         {
             Options.Name = "Tester"; Options.Char = 2;
@@ -2277,6 +2414,38 @@ namespace TF
             Log("bow sponge outer layer " + c0.ToString("F3") + " -> " + c1.ToString("F3"));
             PlayerTools.I.SetTool(ToolId.Hands);
 
+            // ---- the rock wall backdrop: real rocks inside, fish kept clear, no hidden algae behind them
+            foreach (var m in made) { w.E(Op.TankRemove).I(m.id); w.Commit(); }
+            var rspec = ItemDB.CustomSpec(ItemDB.PackSpec(1.5f, 0.7f, 0.6f, 1, 1, 2, TankShape.Rect), 77);
+            var rock = w.S_SpawnTank(rspec, new Vector3(-1.5f, 0, -2.4f), 0, 0.9f, 0.05f, Water.Fresh, 91, 160, true);
+            var rspec2 = ItemDB.CustomSpec(ItemDB.PackSpec(1.2f, 0.65f, 0.5f, 3, 2, 2, TankShape.Round), 78);
+            var rock2 = w.S_SpawnTank(rspec2, new Vector3(1.6f, 0, -2.2f), 0, 0.9f, 0.02f, Water.Fresh, 92, 0, true);
+            yield return new WaitForSeconds(1.2f);
+            var rv = rock.v;
+            bool rockOk = rv.RockWall && rv.backInset > 0.03f && rv.SwimBoundsLocal.min.z > -rv.spec.size.z * 0.5f + rv.backInset * 0.9f && rv.panes[1].layerInit[0] == 0 && rv.panes[0].layerInit[0] > 0 && rock2.v.RockWall;
+            Log("rock wall: built " + rv.RockWall + " inset " + rv.backInset.ToString("F3") + " swim z " + rv.SwimBoundsLocal.min.z.ToString("F3") + " back algae " + rv.panes[1].layerInit[0] + " front algae " + rv.panes[0].layerInit[0] + " round " + rock2.v.RockWall);
+            var rc = rv.transform.TransformPoint(new Vector3(0, rv.glassBottom + rv.spec.size.y * 0.42f, -0.1f));
+            yield return LookFrom(rv.transform.TransformPoint(new Vector3(0.35f, 0, rv.spec.size.z * 0.5f + 1.15f)), rc);
+            yield return new WaitForSeconds(0.4f);
+            yield return Boot.Shot("z07_rockwall");
+            {
+                // eye level, straight through clean glass
+                var eye = rv.transform.TransformPoint(new Vector3(0.25f, 0, rv.spec.size.z * 0.5f + 0.6f));
+                var tgt = rv.transform.TransformPoint(new Vector3(0f, rv.glassBottom + rv.spec.size.y * 0.4f, -rv.spec.size.z * 0.5f));
+                PlayerController.ViewPos = eye + Vector3.up * (rv.glassBottom + rv.spec.size.y * 0.55f); PlayerController.ViewRot = Quaternion.LookRotation(tgt - PlayerController.ViewPos); PlayerController.ViewOn = true;
+                foreach (var pn in rv.panes) { pn.ClearLayer(0); pn.ClearLayer(1); }
+                yield return new WaitForSeconds(0.6f);
+                yield return Boot.Shot("z07c_rockwall_eye");
+                PlayerController.ViewOn = false;
+            }
+            yield return LookFrom(rv.transform.TransformPoint(new Vector3(-rv.spec.size.x * 0.5f - 0.9f, 0, 0.5f)), rc);
+            yield return new WaitForSeconds(0.3f);
+            yield return Boot.Shot("z08_rockwall_side");
+            var r2c = rock2.v.transform.TransformPoint(new Vector3(0, rock2.v.glassBottom + 0.25f, -0.1f));
+            yield return LookFrom(rock2.v.transform.TransformPoint(new Vector3(-0.2f, 0, 1.25f)), r2c);
+            yield return new WaitForSeconds(0.3f);
+            yield return Boot.Shot("z09_rockwall_round");
+
             // ---- the designer at Glass Act
             var counter = root.TransformPoint(w.info.tankCounter);
             yield return LookFrom(counter + root.TransformDirection(Vector3.right) * 1.5f, counter + Vector3.up * 1.1f);
@@ -2289,8 +2458,8 @@ namespace TF
             yield return Boot.Shot("z06_designer_huge");
             TankBuilderUI.Close(); yield return new WaitForSeconds(0.3f);
 
-            bool ok = io && oldOk && bigOk && hitOut && hitIn && mapOk && sponged;
-            Log(ok ? "SHAPES OK" : "SHAPES FAIL io " + io + " v1 " + oldOk + " big " + bigOk + " out " + hitOut + " in " + hitIn + " map " + mapOk + " sponge " + sponged);
+            bool ok = io && oldOk && bigOk && hitOut && hitIn && mapOk && sponged && rockOk;
+            Log(ok ? "SHAPES OK" : "SHAPES FAIL io " + io + " v1 " + oldOk + " big " + bigOk + " out " + hitOut + " in " + hitIn + " map " + mapOk + " sponge " + sponged + " rock " + rockOk);
             Application.Quit();
         }
 
@@ -2422,10 +2591,11 @@ namespace TF
             yield return LookFrom(desk + root.TransformDirection(Vector3.back) * 1.4f, desk + Vector3.up * 1f);
             var broken = w.S_SpawnProp(eq.id, PlayerController.I.transform.position + Vector3.up * 1.2f, Quaternion.identity, true, -1, -1, 0, 0, -1, 0, NetBoot.LocalId);
             yield return new WaitForSeconds(0.3f);
-            int mr = Meta.I.money;
+            int mr = Meta.I.money, kr = Meta.I.supplies[1];
             Cmd(x => x.B(TF.Cmd.Interact).B((byte)IK.RepairDesk).I(0)); yield return new WaitForSeconds(0.4f);
-            repairOk = broken != null && !broken.broken && Meta.I.money == mr - World.RepairFee(eq);
-            Log("electro store: tool " + toolOk + " parts " + partsOk + " repair " + repairOk + " (money " + mr + " -> " + Meta.I.money + ")");
+            // the counter only sells kits now: the repair itself happens at the shop's bench
+            repairOk = broken != null && broken.broken && Meta.I.money == mr - World.KitPrice && Meta.I.supplies[1] == kr + 1;
+            Log("electro store: tool " + toolOk + " parts " + partsOk + " kit counter " + repairOk + " (money " + mr + " -> " + Meta.I.money + ")");
             yield return Boot.Shot("t09_repair_desk");
             if (broken != null) { int bid = broken.id; Cmd(x => x.B(TF.Cmd.DropAll)); yield return new WaitForSeconds(0.3f); }
 

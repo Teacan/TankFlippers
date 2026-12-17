@@ -150,6 +150,8 @@ namespace TF
             var kb = Keyboard.current;
             bool esc = (kb != null && kb.escapeKey.wasPressedThisFrame) || In.PadStart
                        || (In.PadBack && (!Session.InGame || cur == Screen_.Pause || cur == Screen_.Options || cur == Screen_.Help));
+            // automated runs: someone at the PC (or their pad) must not pause the bot; the pad test drives a virtual pad
+            if (esc && Boot.HasArg("test") && Boot.Arg("test") != "pad") esc = false;
             if (Session.InGame && NetPlayer.Local != null)
             {
                 bool busy = UIState.PhoneOpen || UIState.ChatOpen || UIState.PopupOpen || UIState.RepairOpen || UIState.BuilderOpen;

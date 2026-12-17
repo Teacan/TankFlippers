@@ -80,6 +80,8 @@ namespace TF
                 case "pad": yield return TestBot.PadTest(); break;
                 case "town": yield return TestBot.TownTest(); break;
                 case "shapes": yield return TestBot.ShapesTest(); break;
+                case "outline": yield return TestBot.OutlineTest(); break;
+                case "bench": yield return TestBot.BenchTest(); break;
                 case "mp4host": yield return TestBot.Mp4Host(); break;
                 case "mp4client": yield return TestBot.Mp4Client(); break;
                 default: Menus.ShowTitle(); break;

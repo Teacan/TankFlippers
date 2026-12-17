@@ -6,7 +6,11 @@ PROJECT_DIR="$(cd "$TOOLS_DIR/.." && pwd)"
 UNITY_EXE="${UNITY_EXE:-/e/Unity_Projekte/hub/6000.7.0f1/Editor/Unity.exe}"
 OUT_DIR="${TF_OUT:-$TOOLS_DIR/out}"
 SHOT_DIR="$OUT_DIR/shots"
-GAME_EXE="$PROJECT_DIR/Build/TankFlippers.exe"
+# TF_BUILD_DIR = where build.sh writes and the test scripts run the game (default Build/). Use e.g. Build/Test to test
+# while someone is playing the Build/ copy. TF_PORT = game port for the test instances (default 47770).
+BUILD_DIR="${TF_BUILD_DIR:-$PROJECT_DIR/Build}"
+GAME_EXE="$BUILD_DIR/TankFlippers.exe"
+PORT_ARG=""; [ -n "$TF_PORT" ] && PORT_ARG="-tf_port $TF_PORT"
 mkdir -p "$OUT_DIR" "$SHOT_DIR"
 # Windows-style path for Unity arguments (Git Bash /e/... -> E:/...)
 winpath() { if command -v cygpath >/dev/null 2>&1; then cygpath -m "$1"; else echo "$1"; fi; }

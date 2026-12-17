@@ -107,8 +107,9 @@ Shader "TF/Water"
                     float t = _Time.y;
                     float w = Wave(i.positionWS.xz * 1.7, t * 1.3);
                     half band = smoothstep(0.62, 0.7, w * 0.5 + 0.5);
-                    col = lerp(col, half3(1,1,1), band * 0.35 * (1.0 - _Murk));
-                    alpha = max(alpha, 0.35);
+                    col = lerp(col, half3(1,1,1), band * 0.28 * (1.0 - _Murk));
+                    // a floor, not a lid: from standing height you look down through the surface into the tank
+                    alpha = max(alpha, 0.2 + band * 0.12);
                     float2 e = min(i.uv, 1.0 - i.uv);
                     half rimFoam = 1.0 - smoothstep(0.0, 0.035, min(e.x, e.y));
                     col = lerp(col, _FoamColor.rgb, rimFoam * _FoamColor.a);

@@ -1,6 +1,6 @@
 # Tank Flippers: Game State and Roadmap
 
-_Last updated: 2026-12-17 (town round 2: the town is now a street grid with traffic-light crossings, a roundabout and a curvy ring road, cars turn and obey the lights, the van no longer gets stuck when a car clips the trailer, custom tanks have free sizes and 8 shapes; town update: a whole town around the shop with traffic, pedestrians, a park and three stores you drive to in the van: Reef & Ripple fish store, Sparky's Spares electronics + repair, Glass Act custom tanks; local Unity run: the cloud session's code compiles and every test passes, new `pad` test, culture, NPC label and trophy-dot fixes; cloud session: tool hint, name tags, hand-mode dead zone, host-quit message, four new tests, trophies + career stats, controller support; before that the owner feedback round: bubbles, bonk, glass aim, shop back door, visible dirt, Fishdex collected, put-back rule, human arms, in-hand cleaning, customer faces and reactions, backyard ponds, round-2 bug batch, cleaning feel, fish life, lighting, perks, plant effects, gravel swap, workshop: cleaning table, Decor Studio, shelves, FishBay, setup jobs, night jobs: lake poaching and the fish heist; visual polish pass: house exteriors, yards and streets, phone redesign, characters, van, paintings, hedges). Round 2 is complete._ **Update this file every time you push** (move items, add the date).
+_Last updated: 2026-12-17 (owner round 3: outline flicker fixed (stable edge detection + SMAA, the Outline option works again), stone backdrops are real 3D rock walls, repairs happen hands-on at the shop's repair bench (take apart, scrub, scrap, replace, put back together) and Sparky's sells Spare Parts Kits instead of repairing; shrink gun in progress; town round 2: the town is now a street grid with traffic-light crossings, a roundabout and a curvy ring road, cars turn and obey the lights, the van no longer gets stuck when a car clips the trailer, custom tanks have free sizes and 8 shapes; town update: a whole town around the shop with traffic, pedestrians, a park and three stores you drive to in the van: Reef & Ripple fish store, Sparky's Spares electronics + repair, Glass Act custom tanks; local Unity run: the cloud session's code compiles and every test passes, new `pad` test, culture, NPC label and trophy-dot fixes; cloud session: tool hint, name tags, hand-mode dead zone, host-quit message, four new tests, trophies + career stats, controller support; before that the owner feedback round: bubbles, bonk, glass aim, shop back door, visible dirt, Fishdex collected, put-back rule, human arms, in-hand cleaning, customer faces and reactions, backyard ponds, round-2 bug batch, cleaning feel, fish life, lighting, perks, plant effects, gravel swap, workshop: cleaning table, Decor Studio, shelves, FishBay, setup jobs, night jobs: lake poaching and the fish heist; visual polish pass: house exteriors, yards and streets, phone redesign, characters, van, paintings, hedges). Round 2 is complete._ **Update this file every time you push** (move items, add the date).
 
 Legend: ✅ done and verified in an automated run · 🟡 implemented, needs more testing or polish · ⬜ planned
 
@@ -434,6 +434,31 @@ the new `-tf_test shapes` (SHAPES OK, z01..z06 + zs0..zs7) and the regression ru
   rerun was identical.
 * 🟡 Not looked at by hand yet: driving through the new junctions with the van at speed (kerbs are flat, lamps and
   signs are solid), traffic at the roundabout during rush (cars squeeze through after 5 s if jammed).
+
+### Owner feedback round 3 (2026-12-17: "the outlines flicker", "a shrink gun: shoot a player, carry them, put them in the tank, they clean it from inside and swim, remove snails and rock that grows over time, also in single player", "repairs not by a repair service but by working at the table in the shop: lay a device out in parts, clean them, sort out and replace defective ones, put it back together", "a stone tank's walls should really stick out like a rock face")
+* ✅ **Outline flicker.** The outline pass now only draws an edge where the depth or normal jump holds over two pixels in the
+  same direction (`Held()`), so thin road markings, zebra stripes and kerb joints no longer pop in and out; normal edges fade
+  out sooner than depth edges; SMAA (Medium / High by quality) replaces FXAA. Measured with `-tf_test outline` + `Tools/flicker.py`
+  (pixels flipping per 4 mm camera step): 0.58 % → 0.32 %. The **Outline** option did nothing before (the shader never read
+  `_TF_OutlineOn`): now `_TF_OutlineOff`.
+* ✅ **Rock wall backdrops.** Backdrop 2 ("Stone") builds a faceted 3D rock face (`TankView.BuildRockWall`): boulders, ledges,
+  cracks, moss on the tops, a jagged top line, slate / sandstone / basalt by seed. It follows bent back panes (round, bow, …)
+  and sticks up to 30 cm into the tank; fish swim in front of it (`backInset` shrinks the swim bounds). The back glass grows no
+  algae behind it. Clean fresh / salt water is clearer (alpha 0.42 deep) so the rocks keep their colour. Checked in `shapes`
+  (z07–z09).
+* ✅ **Repair bench** (`Game/Bench.cs`, `Game/WorldBench.cs`, `Gameplay/BenchView.cs`, `Gameplay/ToolsBench.cs`, `Art/BenchArt.cs`).
+  Put any equipment on the shop's repair bench ([E]); the view leans over the mat and the mouse moves your hand.
+  [Hold LMB] on the device unscrews its pieces one by one (lid, tube, seal, sponge, impeller, motor …; 5–7 per device, five
+  device layouts), they fly onto the mat. [Hold LMB] + rub scrubs a piece; the gunk shrinks blob by blob. Once clean, the
+  bad pieces show it: cracks, scorch marks with smoke, torn rubber, sparking electrics, and the label says what's wrong.
+  [RMB] throws a piece into the scrap bin, [LMB] on the glowing "+" pad fits a new one from a Spare Parts Kit (one kit per
+  device). [LMB] puts the clean pieces back on in order (the next one glows). A bad piece put back in fails the power test:
+  BZZZT, smoke, and the lot bursts back onto the mat. A working device gets a "service" (comes back spotless). Co-op: everyone
+  can work at the bench at once. Server-validated (`Cmd.Bench` 61, `Op.Bench` 39, in the snapshot). Test: `-tf_test bench`
+  (filter, heater, light, air pump, a service): BENCH OK; `shop` repairs its broken filter this way.
+* ✅ Sparky's **repair service is gone**: the desk is now a parts counter selling Spare Parts Kits. The old timing minigame
+  is removed.
+* ⬜ Shrink gun, tiny diver inside the tank, snails and mineral crust growing over time (in progress).
 
 ### Cloud session 2026-12-17: verified locally in Unity on 2026-12-17
 
