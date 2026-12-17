@@ -1053,7 +1053,7 @@ namespace TF
         void UpdateLocalInTank()
         {
             var pc = PlayerController.I;
-            if (pc == null || spec.Pond) { LocalInTank = false; return; }
+            if (pc == null || spec.Pond || pc.TinyS < 0.99f) { LocalInTank = false; return; }
             var lp = transform.InverseTransformPoint(pc.transform.position);
             var s = spec.size;
             LocalInTank = Mathf.Abs(lp.x) < s.x * 0.5f && Mathf.Abs(lp.z) < s.z * 0.5f && lp.y > glassBottom - 0.15f && lp.y < glassBottom + s.y * 0.85f;

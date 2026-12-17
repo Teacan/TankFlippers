@@ -90,6 +90,9 @@ namespace TF
             c.color = g;
         }
 
+        /// <summary>Size and speed of the next bursts (a shrunk player sees tiny bubbles and crumbs). Reset it after.</summary>
+        public static float Scale = 1f;
+
         static void Emit(ParticleSystem ps, Vector3 pos, Vector3 dir, int count, float spread, Color? col = null)
         {
             if (ps == null) return;
@@ -97,10 +100,11 @@ namespace TF
             var main = ps.main;
             for (int i = 0; i < count; i++)
             {
-                ep.position = pos + Random.insideUnitSphere * 0.01f;
+                ep.position = pos + Random.insideUnitSphere * 0.01f * Scale;
                 Vector3 d = (dir + Random.insideUnitSphere * spread).normalized;
                 float sp = Random.Range(main.startSpeed.constantMin, main.startSpeed.constantMax);
-                ep.velocity = d * sp;
+                ep.velocity = d * sp * Scale;
+                if (Scale != 1f) ep.startSize = Random.Range(main.startSize.constantMin, main.startSize.constantMax) * Scale;
                 if (col.HasValue) ep.startColor = col.Value;
                 ps.Emit(ep, 1);
             }

@@ -1,6 +1,6 @@
 # Tank Flippers: Game State and Roadmap
 
-_Last updated: 2026-12-17 (owner round 3: outline flicker fixed (stable edge detection + SMAA, the Outline option works again), stone backdrops are real 3D rock walls, repairs happen hands-on at the shop's repair bench (take apart, scrub, scrap, replace, put back together) and Sparky's sells Spare Parts Kits instead of repairing; shrink gun in progress; town round 2: the town is now a street grid with traffic-light crossings, a roundabout and a curvy ring road, cars turn and obey the lights, the van no longer gets stuck when a car clips the trailer, custom tanks have free sizes and 8 shapes; town update: a whole town around the shop with traffic, pedestrians, a park and three stores you drive to in the van: Reef & Ripple fish store, Sparky's Spares electronics + repair, Glass Act custom tanks; local Unity run: the cloud session's code compiles and every test passes, new `pad` test, culture, NPC label and trophy-dot fixes; cloud session: tool hint, name tags, hand-mode dead zone, host-quit message, four new tests, trophies + career stats, controller support; before that the owner feedback round: bubbles, bonk, glass aim, shop back door, visible dirt, Fishdex collected, put-back rule, human arms, in-hand cleaning, customer faces and reactions, backyard ponds, round-2 bug batch, cleaning feel, fish life, lighting, perks, plant effects, gravel swap, workshop: cleaning table, Decor Studio, shelves, FishBay, setup jobs, night jobs: lake poaching and the fish heist; visual polish pass: house exteriors, yards and streets, phone redesign, characters, van, paintings, hedges). Round 2 is complete._ **Update this file every time you push** (move items, add the date).
+_Last updated: 2026-12-17 (owner round 3: outline flicker fixed (stable edge detection + SMAA, the Outline option works again), stone backdrops are real 3D rock walls, repairs happen hands-on at the shop's repair bench (take apart, scrub, scrap, replace, put back together) and Sparky's sells Spare Parts Kits instead of repairing; shrink ray: zap a friend (or yourself when solo), carry them to a tank, they swim inside and scrub, pull snails and chip lime crust that grows over time; town round 2: the town is now a street grid with traffic-light crossings, a roundabout and a curvy ring road, cars turn and obey the lights, the van no longer gets stuck when a car clips the trailer, custom tanks have free sizes and 8 shapes; town update: a whole town around the shop with traffic, pedestrians, a park and three stores you drive to in the van: Reef & Ripple fish store, Sparky's Spares electronics + repair, Glass Act custom tanks; local Unity run: the cloud session's code compiles and every test passes, new `pad` test, culture, NPC label and trophy-dot fixes; cloud session: tool hint, name tags, hand-mode dead zone, host-quit message, four new tests, trophies + career stats, controller support; before that the owner feedback round: bubbles, bonk, glass aim, shop back door, visible dirt, Fishdex collected, put-back rule, human arms, in-hand cleaning, customer faces and reactions, backyard ponds, round-2 bug batch, cleaning feel, fish life, lighting, perks, plant effects, gravel swap, workshop: cleaning table, Decor Studio, shelves, FishBay, setup jobs, night jobs: lake poaching and the fish heist; visual polish pass: house exteriors, yards and streets, phone redesign, characters, van, paintings, hedges). Round 2 is complete._ **Update this file every time you push** (move items, add the date).
 
 Legend: ✅ done and verified in an automated run · 🟡 implemented, needs more testing or polish · ⬜ planned
 
@@ -458,7 +458,22 @@ the new `-tf_test shapes` (SHAPES OK, z01..z06 + zs0..zs7) and the regression ru
   (filter, heater, light, air pump, a service): BENCH OK; `shop` repairs its broken filter this way.
 * ✅ Sparky's **repair service is gone**: the desk is now a parts counter selling Spare Parts Kits. The old timing minigame
   is removed.
-* ⬜ Shrink gun, tiny diver inside the tank, snails and mineral crust growing over time (in progress).
+* ✅ **Shrink ray + tiny diver** (`Game/WorldTiny.cs`, `Gameplay/ToolsShrink.cs`, `Art/ShrinkBeam.cs`, `Art/GrowthView.cs`,
+  tiny modes in `PlayerController`, scaling in `NetPlayer`). New tool 9 "Shrink Ray" (retro ray gun, everyone has it).
+  [LMB] zaps another player down to 7 % size (zap again to undo; a tiny player can also [Hold R] to grow back). [E] picks a
+  tiny player up (they sit on your palm and see the world from there), [E] at a tank with water drops them in, [G] puts
+  them down. In the tank the tiny player **swims** in 3D ([W/S] [A/D] + mouse, [Space] up, [Ctrl] down, a little inertia,
+  bubbles, teal underwater tint), scrubs the inner glass, decor and gravel with [Hold LMB], **pulls snails** off (0.5 s,
+  they stretch and tumble away) and **chips lime crust** (bigger lumps take longer, crumbs fly), and climbs out at the
+  surface with [E] (lands beside the tank, never inside another player). **Solo:** [RMB] with the ray at a tank shrinks
+  yourself and dives in. Snails and crust (`Op.Growth` 41) **grow over time** in shop tanks (one every ~45–85 s per tank
+  now and then, more overnight, caps 6 snails / 8 crust per tank, crust lumps also grow bigger), neglected job tanks come
+  with some ($6 per snail, $4 per crust at a job). Saved with the shop (format 5). The tank card lists them. Server rules:
+  `Cmd.Tiny` 62 (zap needs the ray in hand and ≤ 16 m, pick up ≤ 3 m with free hands, dive / drop needs water and to be
+  near the tank, removal ≤ 35 cm from the lump), `Op.Tiny` 40, both in the snapshot; tiny players can't hold props or hoses,
+  their capsule is off (they never block aiming at the tank they swim in). Tests: `-tf_test shrink` (solo: dive, 2 snails
+  + 2 crust removed, inner glass scrubbed, climb out, growth, save/load: SHRINK OK) and `Tools/shrinklan.sh` (host zaps,
+  picks up, drops into a tank; the client clears it and climbs out: SHRINKLAN OK + SHRINKJOIN OK).
 
 ### Cloud session 2026-12-17: verified locally in Unity on 2026-12-17
 

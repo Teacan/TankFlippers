@@ -57,7 +57,7 @@ in code at runtime**. The repo contains almost no binary assets.
 |---|---|
 | WASD / Space / Shift / C or Ctrl | Move / jump / sprint / crouch toggle |
 | Mouse | Look |
-| 1 – 8, mouse wheel | Tools: Hands, Net, Magnet Scraper, Sponge, Gravel Vac, Algae Brush, Siphon Hose, Pressure Washer (locked tools are bought in AquaMart) |
+| 1 – 9, mouse wheel | Tools: Hands, Net, Magnet Scraper, Sponge, Gravel Vac, Algae Brush, Siphon Hose, Pressure Washer, Shrink Ray (locked tools are bought in AquaMart) |
 | Hold LMB + move mouse | Scrub / scrape / vacuum / brush: the tool stays on the surface and the mouse moves it (faster = cleaner). Net: dip it into the tank and sweep it through the fish (mouse wheel = depth) |
 | LMB | Siphon: click 3× to pump, then hold to drain. Trailer hose: hold to fill. Washer: blast. With hands: pick up |
 | RMB | Hands shove, net slaps, take a fish out of your pocket |
@@ -67,9 +67,13 @@ in code at runtime**. The repo contains almost no binary assets.
 | E (tap / hold) | Interact: release fish from the net into bucket/tank, place items, use stations, open packages, install equipment. Hold E on installed equipment to remove it |
 | F | Net: pocket the fish (steal 🤫). In a jet boat: hop out at the dock |
 | F at the van (town) | Get in (driver first, up to 3 passengers). Driving: W/S drive / reverse, A/D steer, Shift boost, Space handbrake, LMB honk, mouse look around, F get out. E on the van while holding something: stash it |
-| E in the town stores | Buy what you look at (fish go into a bag you carry). Glass Act counter: design a custom tank. Sparky's repair desk: fix the broken equipment you hold |
+| E in the town stores | Buy what you look at (fish go into a bag you carry). Glass Act counter: design a custom tank. Sparky's parts counter: buy a Spare Parts Kit |
+| E at the repair bench (shop) | Put equipment on the bench. Hold LMB: unscrew the pieces, hold LMB + rub: scrub one, RMB: scrap it, LMB on the "+" pad: fit a new part (Spare Parts Kit), LMB on a clean piece: put it back. E / Esc: step away |
 | Jet boat (night lake job) | W/S throttle, A/D steer, Shift boost, hold E at bubbling spots to haul in the net |
-| G | Drop what you hold / drop the net's fish |
+| G | Drop what you hold / drop the net's fish / put a tiny friend down |
+| Shrink Ray: LMB / RMB | Zap a player to pocket size (again: back to normal). Solo: RMB at a tank shrinks you and dives in |
+| E at a tiny player / E at a tank | Pick them up (they ride on your palm) / drop them into the tank |
+| Tiny: WASD + mouse, Space / Ctrl | Swim in the tank, up / down. Hold LMB: scrub the glass from inside, pull snails, chip lime crust. E at the surface: climb out. Hold R on the floor: grow back |
 | TAB | Phone (apps include Trophies: 21 crew trophies with bronze / silver / gold tiers, and career stats) |
 | T | Chat |
 | Z / X / H | Wave / dance / high five (with a nearby player) |

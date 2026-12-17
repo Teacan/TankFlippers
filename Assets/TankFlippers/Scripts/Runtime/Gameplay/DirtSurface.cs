@@ -42,6 +42,7 @@ namespace TF
         Vector2 reveal, revealShown;
 
         public float Clean01 => initialSum <= 0 ? 1f : 1f - (float)sum / initialSum;
+        public long LayerSum(int l) => layerSum[l];
         public float LayerClean01(int l) => layerInit[l] <= 0 ? 1f : 1f - (float)layerSum[l] / layerInit[l];
         public bool IsClean => sum <= 0;
         /// <summary>Absolute cleanliness for display (a lightly dirty surface reads ~90%, a filthy one 0%).</summary>

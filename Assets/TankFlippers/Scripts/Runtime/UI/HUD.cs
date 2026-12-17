@@ -139,6 +139,10 @@ namespace TF
             shopHint = UIKit.Text(root, "", 21, new Color(1, 1, 1, 0.85f), UIKit.Body, TextAlignmentOptions.TopRight, "ShopHint");
             shopHint.rectTransform.At(1, 1, new Vector2(-30, -160), new Vector2(520, 200)); shopHint.outlineWidth = 0.25f; shopHint.outlineColor = new Color32(11, 15, 31, 255);
 
+            // ---- underwater tint (a shrunk diver inside a tank)
+            uwTint = UIKit.Panel(root, new Color(0.1f, 0.55f, 0.62f, 0f), 0, "Underwater");
+            uwTint.rectTransform.Fill(0, 0, 0, 0); uwTint.raycastTarget = false; uwTint.transform.SetAsFirstSibling();
+
             // ---- hotbar
             hotbar = UIKit.Node(root, "Hotbar");
             hotbar.At(0.5f, 0, new Vector2(0, 22), new Vector2(900, 92));
@@ -195,6 +199,7 @@ namespace TF
         // ------------------------------------------------------------------ tank card (bottom-right)
         // A small card with the stats of the tank you're looking at: water, glass, gravel, fish. It lingers a moment after
         // you look away so it doesn't flicker while you work.
+        Image uwTint;
         RectTransform card; CanvasGroup cardCg; Image cardBand; TextMeshProUGUI cardTitle, cardSize, cardFoot, cardPlants;
         readonly (Image fill, TextMeshProUGUI label, TextMeshProUGUI value, RectTransform row)[] cardRows = new (Image, TextMeshProUGUI, TextMeshProUGUI, RectTransform)[4];
         TankRt cardShown; float cardLinger, cardIn;
@@ -272,8 +277,13 @@ namespace TF
             bool air = tk.airOut || tk.oxygen < 0.995f;
             if (cardRows[3].row.gameObject.activeSelf != air) cardRows[3].row.gameObject.SetActive(air);
             string plants = Plants.Summary(Plants.In(World.I, tk.id));
-            if (cardPlants.text != plants) cardPlants.text = plants.Length > 0 ? "<color=#8cff5a>✿</color> " + plants : "";
-            float ch = 196 + (air ? 34 : 0) + (plants.Length > 0 ? 26 : 0);
+            int sn = World.I.GrowthCount(tk.id, World.Snail), cr = World.I.GrowthCount(tk.id, World.Crust);
+            string grow = sn + cr > 0 ? "<color=#ffb060>" + (sn > 0 ? sn + " snail" + (sn > 1 ? "s" : "") : "") + (sn > 0 && cr > 0 ? " · " : "") + (cr > 0 ? cr + " crust" : "") + "</color> <color=#ffffffa0>inside (shrink ray!)</color>" : "";
+            string pl = (plants.Length > 0 ? "<color=#8cff5a>✿</color> " + plants : "") + (plants.Length > 0 && grow.Length > 0 ? "\n" : "") + grow;
+            if (cardPlants.text != pl) cardPlants.text = pl;
+            int plLines = (plants.Length > 0 ? 1 : 0) + (grow.Length > 0 ? 1 : 0);
+            cardPlants.rectTransform.sizeDelta = new Vector2(300, Mathf.Max(24, plLines * 24));
+            float ch = 196 + (air ? 34 : 0) + plLines * 26;
             if (Mathf.Abs(card.sizeDelta.y - ch) > 0.5f) card.sizeDelta = new Vector2(330, ch);
             if (air)
             {
@@ -566,6 +576,11 @@ namespace TF
             }
             else { prompt.text = prompt2.text = targetName.text = ""; pctBg.gameObject.SetActive(false); targetPct.gameObject.SetActive(false); holdRing.enabled = false; }
 
+            // underwater: a soft teal wash, gently pulsing
+            float uw = PlayerController.Underwater ? 0.2f + 0.03f * Mathf.Sin(Time.time * 1.7f) : 0f;
+            var uc = uwTint.color; uc.a = Mathf.Lerp(uc.a, uw, 1 - Mathf.Exp(-8f * dt)); uwTint.color = uc;
+            if (uwTint.enabled != uc.a > 0.003f) uwTint.enabled = uc.a > 0.003f;
+
             // hotbar + tank card
             if (pt != null) UpdateHotbar(pt, dt);
             UpdateTankCard(pt, dt);
@@ -574,7 +589,7 @@ namespace TF
             fpsAcc += dt; fpsN++;
             if (fpsAcc > 0.5f) { fps.text = Options.ShowFps ? Mathf.RoundToInt(fpsN / fpsAcc) + " FPS" : ""; fpsAcc = 0; fpsN = 0; }
             netInfo.text = NetBoot.IsSolo ? "" : (NetBoot.IsServer ? "HOST · " + NetPlayer.All.Count + "/4 players · LAN " + NetBoot.HostAddress() : "CLIENT · " + NetPlayer.All.Count + " players · ping " + NetBoot.Rtt() + " ms");
-            vignette.color = Color.Lerp(vignette.color, new Color(0, 0, 0, 0.35f), dt * 2);
+            vignette.color = Color.Lerp(vignette.color, PlayerController.Underwater ? new Color(0.02f, 0.2f, 0.26f, 0.85f) : new Color(0, 0, 0, 0.35f), dt * 2);
         }
 
         bool lastVis = true;
@@ -762,7 +777,8 @@ namespace TF
             toolName.alpha = Mathf.Clamp01(toolNameT * 2);
             // the hint fades early once the tool is in use (the crosshair prompts take over)
             toolHintT -= dt * (pt.Busy ? 4f : 1f);
-            toolHint.alpha = Mathf.Clamp01(toolHintT * 1.5f) * (pt.Inspecting ? 0f : 1f);
+            toolHint.alpha = Mathf.Clamp01(toolHintT * 1.5f) * (pt.Inspecting || PlayerTools.LocalTiny ? 0f : 1f);
+            toolName.alpha *= PlayerTools.LocalTiny ? 0f : 1f;
         }
 
         public static string ToolGlyph(ToolId t)
@@ -777,6 +793,7 @@ namespace TF
                 case ToolId.Brush: return "♆";
                 case ToolId.Hose: return "∿";
                 case ToolId.Washer: return "➹";
+                case ToolId.Shrink: return "✺";
             }
             return "?";
         }

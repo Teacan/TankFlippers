@@ -52,6 +52,8 @@ Tools/hostquit.sh                      # host quits mid-job, the client lands on
 Tools/run.sh -tf_test town             # town: drive the van, clipped trailer, buy in all 3 stores, repair desk, custom tank order, cargo unload, city aerials, traffic turns (t01..t22): TOWN OK / FAIL
 Tools/run.sh -tf_test shapes           # custom tank shapes: spec io, all 8 shapes in the shop, bent-glass dirt + sponge, designer (z01..z06, zs0..zs7): SHAPES OK / FAIL
 Tools/run.sh -tf_test pad              # virtual gamepad: walk, look, RB tool, pad prompts, View phone, stick cursor, A click, scroll, B, Menu (pd01..pd03): PAD OK / FAIL
+Tools/run.sh -tf_test shrink           # shrink ray solo: dive in, pull snails, chip crust, scrub inside glass, climb out, growth + save (sh00..sh08): SHRINK OK / FAIL
+Tools/shrinklan.sh                     # host zaps the client, carries them to a tank, drops them in; client clears it and climbs out: SHRINKLAN OK + SHRINKJOIN OK
 Tools/run.sh -tf_test bench            # repair bench: unscrew, hand scrub, BZZZT with a bad part in, scrap, kit, rebuild; 4 devices + a service (rb01..rb07, rh01..rh07): BENCH OK / FAIL
 Tools/run.sh -tf_test outline          # 4 views x 6 shots, camera nudged 4 mm per shot; python Tools/flicker.py prints the % of pixels flipping
 Tools/run.sh -tf_test title            # title screen screenshot
@@ -134,6 +136,12 @@ Tools/lan.sh                           # host + client on one PC: van ride (VAN 
     Every peer traces the hose itself from the holder's position (floor crumbs + string-pulling) and the holder is
     leashed with `PlayerController.SetLeash`. While carrying, `np.tool = 20 + idx` and the viewmodel is the nozzle
     gun `(ToolId)20/21`. The server only accepts a positive `Cmd.Water` from the holder of the matching hose.
+  * **Shrink ray / tiny divers** (`Game/WorldTiny.cs`, `Gameplay/ToolsShrink.cs`): `World.tiny[id]` = TinyRt state
+    (1 floor, 2 carried by `holder`, 3 swimming in `tank`), set only by the server (`Cmd.Tiny` 62 sub-actions, `Op.Tiny` 40).
+    Every peer scales the body (`NetPlayer.scale`, log-space animation) and places carried players at
+    `NetPlayer.HoldPoint(holder)`; the tiny owner runs `PlayerController.Swim` (cc off, clamped inside the glass) and
+    `PlayerTools.TinyUpdate` instead of tools. Snails / crust = `World.growths` (`GrowthRt`, `Op.Growth` 41: 0 spawn, 1 size,
+    2 remove), drawn by `GrowthView` (no colliders: picked by a ray-sphere test). `Fx.Scale` shrinks particle bursts.
   * **Net minigame:** `NetUpdate` dips the hoop into the tank (`np.NetInWorld`, `worldNetBag`), the client sends
     `Cmd.NetCatch` (39) per fish and the server validates distance to the hoop.
 * **Art:** `MB` mesh builder (transform stack, primitives, rounded boxes), `Mats` (material cache, `Toon`,
@@ -186,6 +194,10 @@ Tools/lan.sh                           # host + client on one PC: van ride (VAN 
 * Automated tests ignore real Esc / pad Start (except `pad`): someone using the PC must not pause a test run.
 * Glass and water are transparent with ZWrite Off: anything inside a tank is only seen through them, so keep backdrops and
   rock walls high-contrast and clean water clear, or they vanish into the haze.
+* Shrunk players have their capsule collider switched off (a carried friend in front of the camera ate the aim ray at the
+  tank). Pick tiny players with `PlayerTools.PlayerOnRay`, not physics.
+* `ToolId` values are not saved (tools are derived from upgrades), so `Shrink` could go before `Count`; `ToolNames` /
+  `ToolHints` are indexed by it.
 * **New items go at the END of `ItemDB`'s constructor** (and new `PM` values at the end of the enum): saves store
   item ids by position. Inserting in the middle shifts every later id.
 

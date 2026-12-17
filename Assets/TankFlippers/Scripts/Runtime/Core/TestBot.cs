@@ -2299,6 +2299,252 @@ namespace TF
             yield return Finish(all ? "BENCH OK" : "BENCH FAIL");
         }
 
+        // ================================================================== shrink ray + tiny diver (solo)
+        static IEnumerator TinyLook(Vector3 eye, Vector3 target)
+        {
+            var d = target - eye;
+            float yaw = Mathf.Atan2(d.x, d.z) * Mathf.Rad2Deg;
+            float pitch = -Mathf.Atan2(d.y, new Vector2(d.x, d.z).magnitude) * Mathf.Rad2Deg;
+            PlayerController.I.Teleport(eye - Vector3.up * 1.62f * PlayerController.I.TinyS, yaw, pitch);
+            yield return new WaitForSeconds(0.25f);
+        }
+
+        /// <summary>The local tiny diver swims up to every snail / crust lump in tank `t` and holds LMB until it's gone.</summary>
+        static IEnumerator ClearGrowths(TankRt t, string shotSnail, string shotCrust, System.Action<int> done)
+        {
+            var w = World.I; var tv = t.v;
+            int removed = 0, snailShot = 0, crustShot = 0;
+            var list = new List<GrowthRt>(); foreach (var g in w.growths.Values) if (g.tank == t.id) list.Add(g);
+            foreach (var g in list)
+            {
+                if (g.v == null) continue;
+                var c = g.v.Centre; var n = tv.transform.TransformDirection(g.nrm).normalized;
+                var eye = c + n * 0.085f + Vector3.up * 0.015f;
+                yield return TinyLook(eye, c);
+                yield return TinyLook(eye, g.v != null ? g.v.Centre : c);
+                bool snail = g.kind == World.Snail;
+                In.FakeLMB = true;
+                float tt = 0; bool shot = false;
+                while (w.growths.ContainsKey(g.id) && tt < 4f)
+                {
+                    tt += Time.deltaTime;
+                    if (g.v != null) PlayerController.I.LookAtPoint(g.v.Centre);
+                    if (!shot && tt > 0.35f && (snail ? snailShot == 0 : crustShot == 0)) { shot = true; yield return Boot.Shot(snail ? shotSnail : shotCrust); if (snail) snailShot++; else crustShot++; }
+                    yield return null;
+                }
+                In.FakeLMB = false;
+                bool gone = !w.growths.ContainsKey(g.id);
+                if (gone) removed++;
+                Log((snail ? "snail " : "crust ") + g.id + (gone ? " removed in " + tt.ToString("0.00") + " s" : " STILL THERE (target " + PlayerTools.I.TinyTarget + ")"));
+                yield return new WaitForSeconds(0.3f);
+            }
+            done(removed);
+        }
+
+        // ---- multiplayer: the host shrinks the client, carries them to a tank and drops them in; the client cleans
+        static TankRt WetTank()
+        {
+            TankRt t = null;
+            foreach (var tk in World.I.tanks.Values) if (tk.v != null && !tk.v.spec.Pond && tk.level > 0.5f && (t == null || tk.v.spec.size.x > t.v.spec.size.x)) t = tk;
+            return t;
+        }
+
+        public static IEnumerator ShrinkHost()
+        {
+            Options.Name = "HostHank"; Options.Char = 0;
+            Session.Delete(8);
+            Session.Host(8, true);
+            yield return WaitGame();
+            float t0 = 0;
+            while (NetPlayer.All.Count < 2 && t0 < 40) { t0 += Time.deltaTime; yield return null; }
+            yield return new WaitForSeconds(3f);
+            var w = World.I;
+            NetPlayer friend = null; foreach (var p in NetPlayer.All) if (p != NetPlayer.Local) friend = p;
+            var t = WetTank();
+            if (friend == null || t == null) { yield return Finish("SHRINKLAN FAIL (no friend / tank)"); yield break; }
+            ulong fid = friend.OwnerClientId;
+            w.S_SpawnGrowth(t, World.Snail, 1f); w.S_SpawnGrowth(t, World.Snail, 1f); w.S_SpawnGrowth(t, World.Crust, 0.7f);
+            int g0 = w.GrowthCount(t.id);
+            // stand 2.5 m from the friend and zap
+            var fp = friend.transform.position;
+            var me = fp + (NetPlayer.Local.transform.position - fp).normalized * 2.5f; me.y = fp.y;
+            yield return LookFrom(me, fp + Vector3.up * 1.0f);
+            PlayerTools.I.SetTool(ToolId.Shrink);
+            yield return new WaitForSeconds(0.8f);
+            In.FakeLMBFrame = Time.frameCount + 1;
+            yield return new WaitForSeconds(0.1f);
+            yield return Boot.Shot("mp01_zap");
+            yield return new WaitForSeconds(1.0f);
+            bool zapped = w.TinyState(fid) == World.TinyFloor;
+            // walk up and pick them up
+            var fp2 = friend.transform.position;
+            var me2 = fp2 + (me - fp2).normalized * 1.0f; me2.y = fp2.y;
+            yield return LookFrom(me2, fp2 + Vector3.up * 0.05f);
+            yield return new WaitForSeconds(0.3f);
+            string pickPrompt = PlayerTools.I.prompt;
+            yield return Boot.Shot("mp02_tiny_on_floor");
+            Cmd(x => x.B(TF.Cmd.Tiny).B(2).U(fid).I(0).F(0));
+            yield return new WaitForSeconds(0.8f);
+            bool carried = w.TinyState(fid) == World.TinyCarried && w.CarriedBy(NetBoot.LocalId) == fid;
+            yield return Boot.Shot("mp03_carry");
+            // to the tank and in
+            yield return FaceTank(t, 0.9f, 0.1f);
+            yield return new WaitForSeconds(0.4f);
+            string dropPrompt = PlayerTools.I.prompt;
+            yield return Boot.Shot("mp04_at_tank");
+            int tid = t.id;
+            Cmd(x => x.B(TF.Cmd.Tiny).B(3).U(0).I(tid).F(0));
+            yield return new WaitForSeconds(1.0f);
+            bool inTank = w.TinyState(fid) == World.TinyTank;
+            Log("zapped " + zapped + " pick prompt '" + pickPrompt + "' carried " + carried + " drop prompt '" + dropPrompt + "' in tank " + inTank);
+            // watch them work
+            float t1 = 0; bool watched = false;
+            while (w.GrowthCount(t.id) > 0 && t1 < 30)
+            {
+                t1 += Time.deltaTime;
+                if (!watched && t1 > 2.2f)
+                {
+                    watched = true;
+                    // look straight at the diver through the glass
+                    var fpos = friend.transform.position + Vector3.up * 0.06f;
+                    var fl = t.v.transform.InverseTransformPoint(fpos);
+                    var eye = t.v.transform.TransformPoint(new Vector3(fl.x * 0.6f, fl.y + 0.1f, t.v.spec.size.z * 0.5f + 0.45f));
+                    var d = fpos - eye;
+                    PlayerController.I.Teleport(new Vector3(eye.x, NetPlayer.Local.transform.position.y, eye.z), Mathf.Atan2(d.x, d.z) * Mathf.Rad2Deg, -Mathf.Atan2(d.y, new Vector2(d.x, d.z).magnitude) * Mathf.Rad2Deg);
+                    yield return new WaitForSeconds(0.3f);
+                    Log("friend at " + friend.transform.position + " scale " + friend.scale.ToString("0.000") + " inside " + t.v.InsideTank(friend.transform.position, 0f));
+                    yield return Boot.Shot("mp05_watch");
+                }
+                yield return null;
+            }
+            int left = w.GrowthCount(t.id);
+            t1 = 0; while (w.TinyState(fid) != 0 && t1 < 20) { t1 += Time.deltaTime; yield return null; }
+            bool outAgain = w.TinyState(fid) == 0;
+            yield return new WaitForSeconds(1.5f);
+            yield return Boot.Shot("mp06_out");
+            Log("growths " + g0 + " -> " + left + ", climbed out " + outAgain);
+            yield return new WaitForSeconds(3f);
+            yield return Finish(zapped && carried && inTank && left == 0 && outAgain && pickPrompt.Contains("Pick up") && dropPrompt.Contains("Drop") ? "SHRINKLAN OK" : "SHRINKLAN FAIL");
+        }
+
+        public static IEnumerator ShrinkJoin()
+        {
+            Options.Name = "ClientCleo"; Options.Char = int.Parse(Boot.Arg("char", "2"));
+            yield return new WaitForSeconds(float.Parse(Boot.Arg("joindelay", "6"), System.Globalization.CultureInfo.InvariantCulture));
+            Session.Join("127.0.0.1");
+            yield return WaitGame(30);
+            var w = World.I; ulong me = NetBoot.LocalId;
+            float t = 0;
+            while (w.TinyState(me) != World.TinyFloor && t < 40) { t += Time.deltaTime; yield return null; }
+            yield return new WaitForSeconds(0.9f);
+            yield return Boot.Shot("mpc1_tiny");
+            t = 0; while (w.TinyState(me) != World.TinyCarried && t < 20) { t += Time.deltaTime; yield return null; }
+            yield return new WaitForSeconds(0.6f);
+            yield return Boot.Shot("mpc2_carried");
+            t = 0; while (w.TinyState(me) != World.TinyTank && t < 20) { t += Time.deltaTime; yield return null; }
+            yield return new WaitForSeconds(1.2f);
+            bool inTank = w.TinyState(me) == World.TinyTank;
+            yield return Boot.Shot("mpc3_in_tank");
+            TankRt tank = null;
+            if (inTank) w.tanks.TryGetValue(w.TinyOf(me).tank, out tank);
+            int removed = 0;
+            if (tank != null) yield return ClearGrowths(tank, "mpc4_snail", "mpc5_crust", n => removed = n);
+            yield return new WaitForSeconds(1.5f);
+            Cmd(x => x.B(TF.Cmd.Tiny).B(5).U(0).I(0).F(0));
+            yield return new WaitForSeconds(1.5f);
+            bool outOk = w.TinyState(me) == 0;
+            yield return Boot.Shot("mpc6_out");
+            Log("client in tank " + inTank + " removed " + removed + " out " + outOk);
+            Log(inTank && removed >= 3 && outOk ? "SHRINKJOIN OK" : "SHRINKJOIN FAIL");
+            t = 0; while (World.I != null && t < 20) { t += Time.deltaTime; yield return null; }
+            Application.Quit();
+        }
+
+        public static IEnumerator ShrinkTest()
+        {
+            Options.Name = "Tester"; Options.Char = 1;
+            Session.Delete(3);
+            Session.Host(3, false);
+            yield return WaitGame();
+            var w = World.I;
+            HUD.CloseAllPopups();
+            TankRt t = null;
+            foreach (var tk in w.tanks.Values) if (tk.v != null && !tk.v.spec.Pond && tk.level > 0.5f && (t == null || tk.v.spec.size.x > t.v.spec.size.x)) t = tk;
+            if (t == null) { yield return Finish("SHRINK FAIL (no tank)"); yield break; }
+            var tv = t.v;
+            // the front glass (the side FaceTank looks at) gets algae on the inside
+            var frontP = tv.transform.TransformPoint(new Vector3(0, tv.glassBottom + tv.spec.size.y * 0.5f, tv.spec.size.z * 0.5f));
+            DirtSurface pane = null; float pd = 99;
+            foreach (var pn in tv.panes) if (pn != null && Vector3.Distance(pn.transform.position, frontP) < pd) { pd = Vector3.Distance(pn.transform.position, frontP); pane = pn; }
+            pane.ClearLayer(1);
+            pane.Generate(4242, 0.45f, DirtKind.Algae, 0, true);
+            for (int i = 0; i < 2; i++) w.S_SpawnGrowth(t, World.Snail, 1f);
+            for (int i = 0; i < 2; i++) w.S_SpawnGrowth(t, World.Crust, 0.8f);
+            int g0 = w.GrowthCount(t.id);
+            Log("growths " + g0 + " in tank " + t.id + " size " + tv.spec.size);
+            yield return FaceTank(t, 1.2f, -0.05f);
+            yield return Boot.Shot("sh00_growth");
+            PlayerTools.I.SetTool(ToolId.Shrink);
+            yield return new WaitForSeconds(0.8f);
+            yield return Boot.Shot("sh01_gun");
+            // solo: RMB at the tank shrinks you and dives in
+            In.FakeRMBFrame = Time.frameCount + 1;
+            yield return new WaitForSeconds(0.12f);
+            yield return Boot.Shot("sh02_zap");
+            yield return new WaitForSeconds(1.2f);
+            bool dove = w.TinyState(NetBoot.LocalId) == World.TinyTank;
+            Log("dove " + dove + " scale " + PlayerController.I.TinyS.ToString("0.000") + " underwater " + PlayerController.Underwater + " eye " + PlayerController.Cam.transform.position);
+            yield return Boot.Shot("sh03_inside");
+            // pull every snail, chip every crust
+            int removed = 0;
+            yield return ClearGrowths(t, "sh04_snail", "sh05_crust", n => removed = n);
+            // scrub the front glass from inside
+            long before = pane.LayerSum(0);
+            var pc0 = tv.transform.TransformPoint(new Vector3(0, tv.glassBottom + tv.spec.size.y * 0.42f, tv.spec.size.z * 0.5f));
+            var inward = -tv.transform.forward;
+            yield return TinyLook(pc0 + inward * 0.075f, pc0);
+            In.FakeLMB = true;
+            float st = 0; bool sshot = false;
+            while (st < 4f)
+            {
+                st += Time.deltaTime;
+                var tgt = pc0 + tv.transform.right * Mathf.Sin(st * 2.2f) * 0.07f + Vector3.up * Mathf.Sin(st * 3.1f) * 0.04f;
+                PlayerController.I.LookAtPoint(tgt);
+                if (!sshot && st > 1.5f) { sshot = true; yield return Boot.Shot("sh06_scrub"); }
+                yield return null;
+            }
+            In.FakeLMB = false;
+            long after = pane.LayerSum(0);
+            Log("inner glass dirt " + before + " -> " + after);
+            yield return new WaitForSeconds(0.5f);
+            yield return Boot.Shot("sh06b_scrubbed");
+            // swim up and climb out
+            var top = tv.transform.TransformPoint(new Vector3(0, tv.WaterTopLocal + 0.05f, 0));
+            PlayerController.I.Teleport(top, tv.transform.eulerAngles.y, 0);
+            yield return new WaitForSeconds(0.4f);
+            bool surf = PlayerController.I.AtSurface;
+            yield return Boot.Shot("sh07_surface");
+            Cmd(x => x.B(TF.Cmd.Tiny).B(5).U(0).I(0).F(0));
+            yield return new WaitForSeconds(1.2f);
+            var pos = PlayerController.I.transform.position;
+            bool outOk = w.TinyState(NetBoot.LocalId) == 0 && PlayerController.I.TinyS > 0.99f && !tv.InsideTank(pos + Vector3.up * 0.3f, 0f);
+            Log("surface " + surf + " out " + outOk + " pos " + pos + " tank " + tv.transform.position + " camfwd " + PlayerController.Cam.transform.forward + " campos " + PlayerController.Cam.transform.position);
+            yield return Boot.Shot("sh08_out");
+            // growth over time + the save keeps it
+            w.S_GrowNow(t, 3);
+            int grown = w.GrowthCount(t.id);
+            Log("grown " + grown);
+            int tankId = t.id;
+            Session.Leave(true);
+            yield return new WaitForSeconds(1f);
+            Session.Host(3, false);
+            yield return WaitGame();
+            int loaded = 0; foreach (var g in World.I.growths.Values) loaded++;
+            Log("after reload " + loaded);
+            bool ok = dove && removed == g0 && after < before * 0.97f && surf && outOk && grown > 0 && loaded == grown;
+            yield return Finish(ok ? "SHRINK OK" : "SHRINK FAIL");
+        }
+
         public static IEnumerator OutlineTest()
         {
             Options.Name = "Tester"; Options.Char = 2;

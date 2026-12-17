@@ -12,7 +12,7 @@ namespace TF
             PropSpawn = 7, PropPlace = 8, PropHold = 9, PropRemove = 10, PropBroken = 11, PropThrow = 12,
             FishSpawn = 13, FishMove = 14, FishRemove = 15, Strokes = 16, DirtSnap = 17, Fx = 18, Toast = 19,
             Chat = 20, Meta = 21, NpcSpawn = 22, NpcGoal = 23, NpcRemove = 24, NpcSay = 25, PropContent = 26,
-            Sound = 27, Popup = 28, DirtClear = 29, Caught = 30, Hose = 31, NpcReact = 32, Air = 33, Lights = 34, Gravel = 35, PropParts = 36, Night = 37, Van = 38, Bench = 39;
+            Sound = 27, Popup = 28, DirtClear = 29, Caught = 30, Hose = 31, NpcReact = 32, Air = 33, Lights = 34, Gravel = 35, PropParts = 36, Night = 37, Van = 38, Bench = 39, Tiny = 40, Growth = 41;
     }
 
     public class TankRt
@@ -215,6 +215,8 @@ namespace TF
                 case Op.Night: ApplyNight(r); break;
                 case Op.Van: ApplyTown(r); break;
                 case Op.Bench: ApplyBench(r); break;
+                case Op.Tiny: ApplyTiny(r); break;
+                case Op.Growth: ApplyGrowth(r); break;
                 case Op.Lights:
                     {
                         lightsOff = r.Bo();
@@ -231,6 +233,8 @@ namespace TF
                     {
                         int id = r.I();
                         if (tanks.TryGetValue(id, out var t)) { UnregisterTankDirt(t); Destroy(t.v.gameObject); tanks.Remove(id); }
+                        var gone = new List<int>(); foreach (var g in growths.Values) if (g.tank == id) gone.Add(g.id);
+                        foreach (var gid in gone) growths.Remove(gid);
                         break;
                     }
                 case Op.PropSpawn:
@@ -446,6 +450,7 @@ namespace TF
         public void ClearWorld()
         {
             ResetBench();
+            ClearTiny();
             foreach (var t in tanks.Values) if (t.v) Destroy(t.v.gameObject);
             foreach (var p in props.Values) if (p.v) Destroy(p.v.gameObject);
             foreach (var f in fish.Values) if (f.v) Destroy(f.v.gameObject);
@@ -632,6 +637,7 @@ namespace TF
                 case 6: Fx.Bubbles(p, 8); Sfx.At(SfxId.Bubble, p); break;
                 case 7: Fx.Stars(p, 18); Fx.Sparkle(p, 12); Sfx.At(SfxId.HighFive, p); break;
                 case 8: Fx.Splash(p, d, 6); Sfx.At(SfxId.Slap, p); break;
+                case 9: ShrinkBeam.Play(p, d); break;
             }
         }
 

@@ -184,7 +184,8 @@ namespace TF
             // ---------------- tool selection (locked while carrying a trailer hose or with the net in the water)
             bool seated = NightView.Driving || VanDrive.Seated;
             if (seated && tool != ToolId.Hands) SetTool(ToolId.Hands);
-            if (!In.Blocked && carry < 0 && !netIn && !Inspecting && !AtTable && !AtBench && !seated)
+            bool tinyLock = LocalTiny || world.CarriedBy(NetBoot.LocalId) != World.NoOne;
+            if (!In.Blocked && carry < 0 && !netIn && !Inspecting && !AtTable && !AtBench && !seated && !tinyLock)
             {
                 var avail = Available();
                 int cur = avail.IndexOf(tool);
@@ -202,7 +203,7 @@ namespace TF
             if (!handMode) handOff = Vector2.Lerp(handOff, Vector2.zero, 1 - Mathf.Exp(-10 * dt));
             // aim from the upright eye: leaning in (PlayerController.LeanTo) must not extend the reach
             var origin = cam.transform.position - (PlayerController.I != null ? PlayerController.I.LeanOffset : Vector3.zero); var dir = HandDir(cam.transform);
-            float reach = carry >= 0 ? 6f : tool == ToolId.Washer ? 6.5f : tool == ToolId.Net ? 3.2f : 2.8f;
+            float reach = carry >= 0 ? 6f : tool == ToolId.Washer ? 6.5f : tool == ToolId.Net ? 3.2f : tool == ToolId.Shrink ? 4f : 2.8f;
             bool hitG = Physics.Raycast(origin, dir, out var hg, reach, Layers.Aim, QueryTriggerInteraction.Ignore);
             bool hitN = Physics.Raycast(origin, dir, out var hn, reach, Layers.AimNoGlass, QueryTriggerInteraction.Ignore);
             // the glass-ignoring ray may only reach INTO a tank through one pane: never out through a second pane
@@ -234,7 +235,8 @@ namespace TF
                 if (In.Down(Key.H)) HighFive();
                 if (In.Down(Key.G))
                 {
-                    if (carry >= 0) { int idx = carry; Cmd(w => w.B(TF.Cmd.HoseDrop).B((byte)idx)); }
+                    if (world.CarriedBy(NetBoot.LocalId) != World.NoOne) Cmd(w => w.B(TF.Cmd.Tiny).B(4).U(0).I(0).F(0));
+                    else if (carry >= 0) { int idx = carry; Cmd(w => w.B(TF.Cmd.HoseDrop).B((byte)idx)); }
                     else if (held != null) Cmd(w => w.B(TF.Cmd.DropAll));
                     else if (world.CountFish(FC.Net, (int)NetBoot.LocalId) > 0) Cmd(w => w.B(TF.Cmd.NetDrop).V(aimPoint));
                 }
@@ -275,7 +277,11 @@ namespace TF
             else if (VanDrive.Seated) { if (!In.Blocked) VanDrive.I.DriveInput(dt, out prompt, out prompt2); targetName = ""; aimTank = null; aimProp = null; aimStation = null; }
             else if (!In.Blocked)
             {
-                if (carry >= 0) using_ = CarryUpdate(carry, dt, out alt);
+                ulong carriedTiny = world.CarriedBy(NetBoot.LocalId);
+                if (LocalTiny) using_ = TinyUpdate(cam.transform, dt);
+                else if (carriedTiny != World.NoOne) using_ = TinyCarryUpdate(carriedTiny, dt);
+                else if (carry >= 0) using_ = CarryUpdate(carry, dt, out alt);
+                else if (TinyPickUpdate(held, carry, origin, dir)) using_ = false;
                 else switch (tool)
                 {
                     case ToolId.Hands: using_ = HandsUpdate(held, hitG, hg, hitN, hn, dt, reelHandled); break;
@@ -286,6 +292,7 @@ namespace TF
                     case ToolId.GravelVac:
                     case ToolId.Washer: using_ = CleanUpdate(hitG, hg, hitN, hn, dt, origin, dir); break;
                     case ToolId.Hose: using_ = SiphonUpdate(origin, dt, out alt); break;
+                    case ToolId.Shrink: using_ = ShrinkUpdate(origin, dir, dt); break;
                 }
             }
             if (reelHandled) { prompt = reelPrompt; prompt2 = reelPrompt2; targetName = reelName; }
@@ -1543,6 +1550,7 @@ namespace TF
                 case ToolId.Brush: return new Vector3(0.2f, -0.27f, 0.15f);
                 case ToolId.Hose: return new Vector3(0.2f, -0.24f, 0.36f);
                 case ToolId.Washer: return new Vector3(0.21f, -0.22f, 0.26f);
+                case ToolId.Shrink: return new Vector3(0.19f, -0.2f, 0.36f);
             }
             return new Vector3(0.2f, -0.25f, 0.35f);
         }
@@ -1614,6 +1622,8 @@ namespace TF
             {
                 if (World.I != null && World.I.HeldBy(NetBoot.LocalId) != null) { p += new Vector3(-0.08f, 0.04f, 0.05f); r += new Vector3(-20, 0, 0); }
                 if (NetPlayer.Local.emote == 1) { p += new Vector3(0, 0.25f, 0.05f); r += new Vector3(-70, 0, Mathf.Sin(Time.time * 12) * 25); }
+                if (PlayerTools.TinyScrubbing) { float a = Time.time * 16f; p += new Vector3(-0.07f + Mathf.Cos(a) * 0.03f, 0.08f + Mathf.Sin(a) * 0.025f, 0.12f); r += new Vector3(-45, 0, 0); }
+                if (World.I != null && World.I.CarriedBy(NetBoot.LocalId) != World.NoOne) { p += new Vector3(-0.115f, 0.075f, -0.075f); r += new Vector3(-15, 0, 25); }
                 if (NetPlayer.Local.emote == 3) { p += new Vector3(-0.05f, 0.3f, 0.1f); r += new Vector3(-80, 0, 0); }
             }
             if (grabT < 1) { float g = Mathf.Sin(grabT * Mathf.PI); p += new Vector3(-0.03f, 0.02f, 0.09f) * g; r += new Vector3(-12f, 0, 0) * g; }

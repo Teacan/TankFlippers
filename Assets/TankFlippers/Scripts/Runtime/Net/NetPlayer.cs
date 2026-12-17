@@ -36,6 +36,9 @@ namespace TF
         WorldTool remoteWt;
         Vector3 lastAim, aimVel;
         public float eyeHeight = 1.62f;
+        /// <summary>Body scale on every peer: 1 normally, World.TinyScale when shrunk (animated in between).</summary>
+        public float scale = 1f;
+        CapsuleCollider capsule;
 
         public CharRig rig;
         int builtChar = -1;
@@ -71,6 +74,7 @@ namespace TF
                 gameObject.layer = Layers.Player;
                 var cc = gameObject.AddComponent<CapsuleCollider>();
                 cc.center = new Vector3(0, 0.9f, 0); cc.height = 1.8f; cc.radius = 0.32f;
+                capsule = cc;
             }
             nvChar.OnValueChanged += (a, b) => BuildBody();
             nvName.OnValueChanged += (a, b) => { if (tag) tag.text = PlayerName; };
@@ -165,6 +169,13 @@ namespace TF
             else
             {
                 Interpolate();
+                // carried in someone's hand: sit on that hand on every screen
+                var tr = World.I != null ? World.I.TinyOf(OwnerClientId) : null;
+                if (tr != null && tr.state == World.TinyCarried)
+                {
+                    var h = Get(tr.holder);
+                    if (h != null) transform.position = HoldPoint(h);
+                }
                 if (tag)
                 {
                     var cam = Camera.main;
@@ -173,7 +184,8 @@ namespace TF
                         tag.transform.rotation = Quaternion.LookRotation(cam.transform.forward);
                         DeclutterTags(cam);
                         tagLift = Mathf.Lerp(tagLift, tagLiftTarget, 1 - Mathf.Exp(-12f * dt));
-                        if (rig != null) tag.transform.localPosition = new Vector3(0, rig.height + 0.4f + tagLift, 0);
+                        if (rig != null) tag.transform.localPosition = new Vector3(0, scale < 0.99f ? rig.height * scale + 0.1f : rig.height + 0.4f + tagLift, 0);
+                        tag.transform.localScale = Vector3.one * Mathf.Lerp(0.3f, 1f, Mathf.InverseLerp(World.TinyScale, 1f, scale));
                         // fade out right in your face, like the NPC tags
                         float a = Mathf.Clamp01((Vector3.Distance(cam.transform.position, tag.transform.position) - 1.0f) / 0.8f);
                         // the crosshair label already names the player you aim at: don't show it twice
@@ -183,15 +195,24 @@ namespace TF
                 }
                 UpdateRemoteFx(dt);
             }
+            UpdateScale(dt);
             if (rig != null)
             {
-                rig.speed = speed;
+                rig.speed = scale < 0.99f ? speed / Mathf.Lerp(0.22f, 1f, Mathf.InverseLerp(World.TinyScale, 1f, scale)) : speed;
                 rig.grounded = grounded;
                 rig.scrub = 0;
                 if (rig.emote != emote) { rig.emote = emote; rig.emoteT = 0; }
                 rig.hasLook = !IsOwner;
                 rig.lookAt = EyePos + Aim * 3f;
                 if (!IsOwner && rig.body) rig.transform.localRotation = Quaternion.identity;
+                if (!IsOwner && World.I != null && World.I.TinyState(OwnerClientId) == World.TinyTank)
+                {
+                    // swimming: lie flat when moving, a little kick
+                    swimK = Mathf.Lerp(swimK, Mathf.Clamp01(speed / 0.15f), 1 - Mathf.Exp(-5f * dt));
+                    rig.transform.localRotation = Quaternion.Euler(75f * swimK, 0, Mathf.Sin(Time.time * 7f) * 8f * swimK);
+                    rig.transform.localPosition = Vector3.up * (0.06f * swimK * scale);
+                }
+                else if (swimK > 0) { swimK = 0; rig.transform.localPosition = Vector3.zero; }
                 // tool in hand (remote only - local has a view model)
                 if (!IsOwner && handToolId != tool && rig.handR != null)
                 {
@@ -213,6 +234,11 @@ namespace TF
                     var q = Quaternion.FromToRotation(Vector3.down, dl);
                     if (!usingTool && !worldTool) q = Quaternion.Euler(-80 + Mathf.Clamp(pitch, -60, 60), 0, 0);
                     rig.armTarget = q; rig.armOverride = true;
+                }
+                else if (!IsOwner && World.I != null && World.I.CarriedBy(OwnerClientId) != World.NoOne)
+                {
+                    // a tiny friend on the palm: arm out in front
+                    rig.armTarget = Quaternion.Euler(-75 + Mathf.Clamp(pitch, -40, 40), 0, 0); rig.armOverride = true;
                 }
                 else rig.armOverride = false;
             }
@@ -331,7 +357,40 @@ namespace TF
         }
 
         // ------------------------------------------------------------------ geometry helpers
-        public Vector3 EyePos => transform.position + Vector3.up * (crouch ? 1.1f : eyeHeight);
+        public Vector3 EyePos => transform.position + Vector3.up * ((crouch ? 1.1f : eyeHeight) * scale);
+
+        float swimK;
+        /// <summary>Shrinks / grows the body towards what the world says (log-space, about half a second).</summary>
+        void UpdateScale(float dt)
+        {
+            float want = World.I != null ? World.I.ScaleOf(OwnerClientId) : 1f;
+            if (Mathf.Abs(scale - want) > 1e-4f)
+            {
+                float l = Mathf.MoveTowards(Mathf.Log(scale), Mathf.Log(want), dt * 6f);
+                scale = Mathf.Exp(l);
+                if (Mathf.Abs(scale - want) < 1e-3f) scale = want;
+            }
+            if (rig != null && Mathf.Abs(rig.transform.localScale.x - scale) > 1e-5f) rig.transform.localScale = Vector3.one * scale;
+            // shrunk players have no collider: they are picked by PlayerOnRay, and must not block aiming at the tank
+            // they sit in (or the one their carrier looks at)
+            if (capsule != null && capsule.enabled != (want > 0.99f)) capsule.enabled = want > 0.99f;
+            if (capsule != null && Mathf.Abs(capsule.height - 1.8f * scale) > 1e-4f)
+            {
+                capsule.center = new Vector3(0, 0.9f * scale, 0); capsule.height = 1.8f * scale; capsule.radius = 0.32f * scale;
+            }
+        }
+
+        /// <summary>Where a tiny player carried by `h` sits (their feet): on the palm, in front of the holder.</summary>
+        public static Vector3 HoldPoint(NetPlayer h)
+        {
+            if (h.IsOwner && PlayerController.Cam != null)
+            {
+                var c = PlayerController.Cam.transform;
+                return c.TransformPoint(new Vector3(0.075f, -0.15f, 0.33f));
+            }
+            if (h.rig != null && h.rig.handR != null) return h.rig.handR.position + Vector3.up * 0.04f;
+            return h.EyePos + h.Aim * 0.45f - Vector3.up * 0.35f;
+        }
         public Vector3 Aim => Quaternion.Euler(pitch, yaw, 0) * Vector3.forward;
 
         public (Vector3 pos, Quaternion rot) HoldPoint(PropRt p)

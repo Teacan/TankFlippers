@@ -1,0 +1,325 @@
+using System.Collections.Generic;
+using UnityEngine;
+
+namespace TF
+{
+    /// <summary>A shrunk player: on the floor, carried in someone's hand, or swimming inside a tank.</summary>
+    public class TinyRt { public byte state; public ulong holder = World.NoOne; public int tank = -1; }
+
+    /// <summary>A snail or a lump of mineral crust growing on the inside of a tank (tank-local position and normal).</summary>
+    public class GrowthRt
+    {
+        public int id, tank; public byte kind; public Vector3 pos, nrm; public float size, hp;
+        public GrowthView v;
+    }
+
+    /// <summary>Shrink ray, tiny divers and the critters / crust they clean out of tanks. Server rules + replication.</summary>
+    public partial class World
+    {
+        public const float TinyScale = 0.07f;
+        public const byte TinyFloor = 1, TinyCarried = 2, TinyTank = 3;
+        public const byte Snail = 0, Crust = 1;
+        public readonly Dictionary<ulong, TinyRt> tiny = new Dictionary<ulong, TinyRt>();
+        public readonly Dictionary<int, GrowthRt> growths = new Dictionary<int, GrowthRt>();
+        int nextGrowthId = 1;
+        float growthT = 30f;
+        /// <summary>(player, old state, new state) on every peer.</summary>
+        public static event System.Action<ulong, byte, byte> OnTiny;
+
+        public TinyRt TinyOf(ulong id) => tiny.TryGetValue(id, out var t) ? t : null;
+        public byte TinyState(ulong id) => tiny.TryGetValue(id, out var t) ? t.state : (byte)0;
+        public float ScaleOf(ulong id) => tiny.ContainsKey(id) ? TinyScale : 1f;
+        public ulong CarriedBy(ulong holder)
+        {
+            foreach (var kv in tiny) if (kv.Value.state == TinyCarried && kv.Value.holder == holder) return kv.Key;
+            return NoOne;
+        }
+        public int GrowthCount(int tank, int kind = -1) { int n = 0; foreach (var g in growths.Values) if (g.tank == tank && (kind < 0 || g.kind == kind)) n++; return n; }
+
+        // ------------------------------------------------------------------ replication
+        void ApplyTiny(R r)
+        {
+            ulong id = r.U(); byte st = r.B(); ulong h = r.U(); int tank = r.I();
+            byte old = TinyState(id);
+            if (st == 0) tiny.Remove(id);
+            else tiny[id] = new TinyRt { state = st, holder = h, tank = tank };
+            OnTiny?.Invoke(id, old, st);
+        }
+
+        void ApplyGrowth(R r)
+        {
+            byte sub = r.B();
+            switch (sub)
+            {
+                case 0:
+                    {
+                        int id = r.I(), tank = r.I(); byte kind = r.B(); var pos = r.V(); var nrm = r.V(); float size = r.F();
+                        if (!synced) break;
+                        if (growths.TryGetValue(id, out var old) && old.v != null) Destroy(old.v.gameObject);
+                        var g = new GrowthRt { id = id, tank = tank, kind = kind, pos = pos, nrm = nrm, size = size, hp = GrowthHp(kind, size) };
+                        if (tanks.TryGetValue(tank, out var t) && t.v != null) g.v = GrowthView.Create(g, t.v, JustAppeared);
+                        growths[id] = g;
+                        nextGrowthId = Mathf.Max(nextGrowthId, id + 1);
+                        break;
+                    }
+                case 1:
+                    {
+                        int id = r.I(); float size = r.F();
+                        if (growths.TryGetValue(id, out var g)) { g.size = size; if (g.v != null) g.v.SetSize(size); }
+                        break;
+                    }
+                case 2:
+                    {
+                        int id = r.I(); byte how = r.B();
+                        if (growths.TryGetValue(id, out var g))
+                        {
+                            if (g.v != null) g.v.Remove(how);
+                            growths.Remove(id);
+                        }
+                        break;
+                    }
+            }
+        }
+
+        static float GrowthHp(byte kind, float size) => kind == Snail ? 1f : 1f + size * 1.6f;
+
+        void WriteTinySnapshot(W w)
+        {
+            foreach (var kv in tiny) w.B(Op.Tiny).U(kv.Key).B(kv.Value.state).U(kv.Value.holder).I(kv.Value.tank);
+            foreach (var g in growths.Values) w.B(Op.Growth).B(0).I(g.id).I(g.tank).B(g.kind).V(g.pos).V(g.nrm).F(g.size);
+        }
+
+        void ClearTiny()
+        {
+            foreach (var g in growths.Values) if (g.v != null) Destroy(g.v.gameObject);
+            growths.Clear();
+            var ids = new List<ulong>(tiny.Keys);
+            tiny.Clear();
+            foreach (var id in ids) OnTiny?.Invoke(id, TinyTank, 0);
+        }
+
+        void S_Tiny(ulong id, byte st, ulong holder = NoOne, int tank = -1) { E(Op.Tiny).U(id).B(st).U(holder).I(tank); Commit(); }
+
+        // ------------------------------------------------------------------ server: commands
+        void TinyCmd(ulong from, R r)
+        {
+            byte sub = r.B(); ulong target = r.U(); int a = r.I(); float f = r.F();
+            var np = NetPlayer.Get(from);
+            if (np == null) return;
+            var me = TinyOf(from);
+            switch (sub)
+            {
+                case 0: // zap someone with the shrink ray
+                    {
+                        if (me != null || np.tool != (int)ToolId.Shrink || target == from) return;
+                        var tp = NetPlayer.Get(target);
+                        if (tp == null || Vector3.Distance(tp.transform.position, np.transform.position) > 16f) return;
+                        var tt = TinyOf(target);
+                        var at = tp.transform.position + Vector3.up * (tt != null ? 0.06f : 1f);
+                        S_Fx(9, np.EyePos + np.Aim * 0.5f, at);
+                        if (tt == null)
+                        {
+                            DropAllOf(target);
+                            S_Tiny(target, TinyFloor);
+                            S_Toast(np.PlayerName + " shrank " + tp.PlayerName + "!", ToastKind.Info);
+                        }
+                        else if (tt.state == TinyFloor) { S_Tiny(target, 0); S_Fx(4, tp.transform.position + Vector3.up * 0.6f, Vector3.up); }
+                        return;
+                    }
+                case 1: // solo: shrink yourself and dive into a tank
+                    {
+                        if (me != null || np.tool != (int)ToolId.Shrink) return;
+                        if (NetPlayer.All.Count > 1) { S_Toast("In multiplayer a friend has to shrink you and carry you to the tank!", ToastKind.Info, from); return; }
+                        if (!tanks.TryGetValue(a, out var t) || !DiveOk(t, np.transform.position, from)) return;
+                        DropAllOf(from);
+                        S_Tiny(from, TinyTank, NoOne, t.id);
+                        S_Fx(0, t.v.transform.TransformPoint(new Vector3(0, t.v.WaterTopLocal, 0)), Vector3.up);
+                        return;
+                    }
+                case 2: // pick a tiny player up
+                    {
+                        var tt = TinyOf(target); var tp = NetPlayer.Get(target);
+                        if (me != null || tt == null || tt.state != TinyFloor || tp == null) return;
+                        if (HeldBy(from) != null || CarriedBy(from) != NoOne || HoseOf(from) >= 0) { S_Toast("Free your hands first.", ToastKind.Info, from); return; }
+                        if (Vector3.Distance(tp.transform.position, np.transform.position) > 3f) return;
+                        S_Tiny(target, TinyCarried, from);
+                        S_Sound(SfxId.Pick, tp.transform.position);
+                        return;
+                    }
+                case 3: // drop the tiny player you carry into a tank
+                    {
+                        ulong c = CarriedBy(from);
+                        if (c == NoOne || !tanks.TryGetValue(a, out var t) || !DiveOk(t, np.transform.position, from)) return;
+                        S_Tiny(c, TinyTank, NoOne, t.id);
+                        S_Fx(0, t.v.transform.TransformPoint(new Vector3(0, t.v.WaterTopLocal, 0)), Vector3.up);
+                        var cp = NetPlayer.Get(c);
+                        if (cp != null) S_Toast(np.PlayerName + " dropped " + cp.PlayerName + " into the tank. Scrub away, tiny!", ToastKind.Info);
+                        return;
+                    }
+                case 4: // put them down on the floor
+                    {
+                        ulong c = CarriedBy(from);
+                        if (c != NoOne) S_Tiny(c, TinyFloor);
+                        return;
+                    }
+                case 5: // climb out of the tank, grow back
+                    {
+                        if (me == null || me.state != TinyTank) return;
+                        S_Tiny(from, 0);
+                        S_Fx(4, np.transform.position + Vector3.up * 0.5f, Vector3.up);
+                        return;
+                    }
+                case 6: // on the floor: wear off
+                    {
+                        if (me == null || me.state != TinyFloor) return;
+                        S_Tiny(from, 0);
+                        S_Fx(4, np.transform.position + Vector3.up * 0.5f, Vector3.up);
+                        return;
+                    }
+                case 7: // pull a snail / chip crust (a little per message)
+                    {
+                        if (me == null || me.state != TinyTank || !growths.TryGetValue(a, out var g) || g.tank != me.tank) return;
+                        if (!tanks.TryGetValue(g.tank, out var t) || t.v == null) return;
+                        var gp = t.v.transform.TransformPoint(g.pos);
+                        if (Vector3.Distance(gp, np.transform.position) > 0.35f) return;
+                        g.hp -= Mathf.Clamp(f, 0, 0.5f);
+                        if (g.hp > 0) return;
+                        E(Op.Growth).B(2).I(g.id).B(1); Commit();
+                        Meta.I.xp += 2;
+                        bool job = !t.shop && Meta.I.job != null;
+                        if (job) { int fee = g.kind == Snail ? 6 : 4; Meta.I.money += fee; S_Stat(Stat.Earned, fee); S_Toast((g.kind == Snail ? "Snail evicted" : "Crust chipped off") + ": +$" + fee, ToastKind.Money, from); }
+                        S_Meta();
+                        if (GrowthCount(t.id) == 0) S_Toast("Tank " + (t.id + 1) + ": no more snails or crust!", ToastKind.Good);
+                        return;
+                    }
+            }
+        }
+
+        bool DiveOk(TankRt t, Vector3 from, ulong who)
+        {
+            if (t.v == null) return false;
+            var c = t.v.transform.TransformPoint(new Vector3(0, t.v.glassBottom, 0));
+            var d = from - c; d.y = 0;
+            if (d.magnitude > Mathf.Max(t.v.spec.size.x, t.v.spec.size.z) * 0.5f + 2.6f) { S_Toast("Get closer to the tank.", ToastKind.Info, who); return false; }
+            if (t.level < 0.15f) { S_Toast("There's no water in that tank to swim in!", ToastKind.Warn, who); return false; }
+            return true;
+        }
+
+        void DropAllOf(ulong id)
+        {
+            var held = HeldBy(id);
+            if (held != null) { var pos = SafeGround(held.T.position, ChestOf(id, held.T.position)); E(Op.PropPlace).I(held.id).V(pos).Q(Quaternion.Euler(0, held.T.eulerAngles.y, 0)).I(-1).I(-1); Commit(); }
+            int hose = HoseOf(id);
+            if (hose >= 0) { E(Op.Hose).B((byte)hose).U(NoOne); Commit(); }
+            ulong c = CarriedBy(id);
+            if (c != NoOne) S_Tiny(c, TinyFloor);
+        }
+
+        // ------------------------------------------------------------------ server: tick, growth
+        void TinyTick(float dt)
+        {
+            if (tiny.Count > 0)
+            {
+                var ids = new List<ulong>(tiny.Keys);
+                foreach (var id in ids)
+                {
+                    var t = tiny[id];
+                    if (NetPlayer.Get(id) == null) { S_Tiny(id, 0); continue; }
+                    if (t.state == TinyCarried && NetPlayer.Get(t.holder) == null) { S_Tiny(id, TinyFloor); continue; }
+                    if (t.state == TinyTank && (!tanks.TryGetValue(t.tank, out var tk) || tk.level < 0.1f))
+                    {
+                        S_Tiny(id, 0);
+                        S_Toast("The water's gone! Out you pop.", ToastKind.Info, id);
+                    }
+                }
+            }
+            if (locId != 0) return;
+            growthT -= dt;
+            if (growthT > 0) return;
+            growthT = 45f + (float)srng.NextDouble() * 40f;
+            foreach (var t in new List<TankRt>(tanks.Values))
+            {
+                if (!t.shop || t.level < 0.3f || srng.NextDouble() < 0.45) continue;
+                GrowSome(t, 1);
+            }
+        }
+
+        /// <summary>Tests: grow `n` things in a tank right now.</summary>
+        public void S_GrowNow(TankRt t, int n) => GrowSome(t, n);
+
+        /// <summary>A new snail or crust lump, or an existing crust lump grows.</summary>
+        void GrowSome(TankRt t, int n)
+        {
+            for (int k = 0; k < n; k++)
+            {
+                int snails = GrowthCount(t.id, Snail), crust = GrowthCount(t.id, Crust);
+                if (crust > 0 && srng.NextDouble() < 0.4)
+                {
+                    foreach (var g in growths.Values)
+                        if (g.tank == t.id && g.kind == Crust && g.size < 1f && srng.NextDouble() < 0.5)
+                        {
+                            g.size = Mathf.Min(1f, g.size + 0.25f); g.hp = GrowthHp(g.kind, g.size);
+                            E(Op.Growth).B(1).I(g.id).F(g.size); Commit();
+                            break;
+                        }
+                    continue;
+                }
+                byte kind = srng.NextDouble() < 0.4 ? Snail : Crust;
+                if (kind == Snail && snails >= 6) kind = Crust;
+                if (kind == Crust && crust >= 8) { if (snails >= 6) return; kind = Snail; }
+                S_SpawnGrowth(t, kind, kind == Snail ? 1f : 0.35f + (float)srng.NextDouble() * 0.4f);
+            }
+        }
+
+        public GrowthRt S_SpawnGrowth(TankRt t, byte kind, float size)
+        {
+            if (t.v == null || !GrowthSpot(t, kind, out var lp, out var ln)) return null;
+            int id = nextGrowthId++;
+            E(Op.Growth).B(0).I(id).I(t.id).B(kind).V(lp).V(ln).F(size); Commit();
+            return growths.TryGetValue(id, out var g) ? g : null;
+        }
+
+        static readonly RaycastHit[] growHits = new RaycastHit[8];
+        /// <summary>A spot on the inside of the tank: glass, decor, the rock wall or the floor. Crust likes the
+        /// waterline and the floor, snails anywhere.</summary>
+        bool GrowthSpot(TankRt t, byte kind, out Vector3 lp, out Vector3 ln)
+        {
+            lp = ln = Vector3.zero;
+            var tv = t.v; var tr = tv.transform;
+            Physics.SyncTransforms();
+            var sb = tv.SwimBoundsLocal;
+            int mask = Layers.M(Layers.Glass, Layers.Prop, Layers.Default);
+            for (int tries = 0; tries < 16; tries++)
+            {
+                float u = (float)srng.NextDouble(), v = (float)srng.NextDouble();
+                var start = new Vector3(Mathf.Lerp(sb.min.x, sb.max.x, 0.2f + 0.6f * u), Mathf.Lerp(sb.min.y, sb.max.y, 0.3f + 0.5f * v), sb.center.z);
+                Vector3 dir;
+                double pick = srng.NextDouble();
+                if (kind == Crust && pick < 0.35) dir = Vector3.down;
+                else
+                {
+                    float ang = (float)srng.NextDouble() * Mathf.PI * 2f;
+                    dir = new Vector3(Mathf.Cos(ang), kind == Crust ? 0.05f : ((float)srng.NextDouble() - 0.5f) * 0.6f, Mathf.Sin(ang)).normalized;
+                    if (kind == Crust && pick < 0.75) start.y = Mathf.Max(sb.min.y, tv.WaterTopLocal - 0.04f - (float)srng.NextDouble() * 0.05f); // the lime line under the surface
+                }
+                var o = tr.TransformPoint(start); var d = tr.TransformDirection(dir);
+                int n = Physics.RaycastNonAlloc(o, d, growHits, 3f, mask, QueryTriggerInteraction.Ignore);
+                RaycastHit best = default; float bd = 99f;
+                for (int i = 0; i < n; i++)
+                {
+                    var h = growHits[i];
+                    if (h.distance < bd && h.collider.transform.IsChildOf(tr)) { bd = h.distance; best = h; }
+                }
+                if (bd > 50f) continue;
+                var p = tr.InverseTransformPoint(best.point);
+                if (p.y > tv.WaterTopLocal - 0.015f) continue;
+                bool crowded = false;
+                foreach (var g in growths.Values) if (g.tank == t.id && (g.pos - p).sqrMagnitude < 0.05f * 0.05f) crowded = true;
+                if (crowded) continue;
+                lp = p; ln = tr.InverseTransformDirection(best.normal).normalized;
+                return true;
+            }
+            return false;
+        }
+    }
+}

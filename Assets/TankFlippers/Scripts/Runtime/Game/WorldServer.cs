@@ -11,7 +11,7 @@ namespace TF
             PayDebt = 18, Spray = 37, Shove = 38, Chat = 19, BagRelease = 20, Feed = 21, Strokes = 22, DropAll = 23, NetDrop = 24, ReadMsg = 25, Sleep = 26,
             RenameShop = 27, SellTank = 28, Travel = 29, NetSlap = 30, Abandon = 31, PlaceTank = 32, BuyFish = 33, HighFive = 34, Emote = 35, DirtReq = 36,
             NetCatch = 39, HoseGrab = 40, HoseDrop = 41, NpcGag = 42, Stomp = 43, Perk = 44, Scoop = 45, Pour = 46, Unfold = 47, Fold = 48, TableTurn = 49, Shelve = 50, BayBuy = 51, Night = 52, Unboard = 53, Poach = 54,
-            VanSeat = 55, VanLeave = 56, VanPose = 57, VanHonk = 58, StoreBuy = 59, CustomOrder = 60, Bench = 61;
+            VanSeat = 55, VanLeave = 56, VanPose = 57, VanHonk = 58, StoreBuy = 59, CustomOrder = 60, Bench = 61, Tiny = 62;
     }
 
     public partial class World
@@ -158,6 +158,7 @@ namespace TF
             if (Locations.IsNight(locId)) NightTick(dt);
             TownTick(dt);
             BenchTick(dt);
+            TinyTick(dt);
             // tanks: water level animation & fish
             foreach (var t in tanks.Values)
             {
@@ -489,6 +490,7 @@ namespace TF
             WriteNightSnapshot(w);
             WriteTownSnapshot(w);
             if (bench.prop >= 0) WriteBench(w.B(Op.Bench));
+            WriteTinySnapshot(w);
             var mw = new W(); Meta.I.Write(mw);
             w.B(Op.Meta).Bytes(mw.ToArray()).Str(jobOut ?? "");
             w.B(Op.SnapEnd);
@@ -536,6 +538,8 @@ namespace TF
                         if (p.def.cat == ItemCat.Equipment && p.slot >= 0) break; // must unmount first
                         if (p.def.model == PM.CleanTable) break; // fold it up first (hold F)
                         if (BenchLocked(id)) { S_Toast("It's in pieces! Put it back together first.", ToastKind.Info, from); break; }
+                        if (TinyOf(from) != null) { S_Toast("You're far too small to lift that!", ToastKind.Info, from); break; }
+                        if (CarriedBy(from) != NoOne) { S_Toast("Your hands are full of tiny friend. [G] puts them down.", ToastKind.Info, from); break; }
                         if (bench.prop == id) { bench = new BenchState(); SendBench(); }
                         if (p.def.model == PM.Bucket && CountFish(FC.Bucket, p.id) > 0 && false) break;
                         E(Op.PropHold).I(id).U(from); Commit();
@@ -738,6 +742,7 @@ namespace TF
                         break;
                     }
                 case Cmd.Bench: BenchCmd(from, r); break;
+                case Cmd.Tiny: TinyCmd(from, r); break;
                 case Cmd.Interact:
                     {
                         byte kind = r.B(); int id = r.I();
@@ -1083,6 +1088,7 @@ namespace TF
                     {
                         int idx = r.B();
                         if (idx < 0 || idx >= hoseHolder.Length || np == null || info == null || info.hoseReels == null) break;
+                        if (TinyOf(from) != null || CarriedBy(from) != NoOne) break;
                         if (hoseHolder[idx] != NoOne && hoseHolder[idx] != from) { S_Toast(NetPlayer.Get(hoseHolder[idx]) != null ? NetPlayer.Get(hoseHolder[idx]).PlayerName + " has that hose." : "Someone has that hose.", ToastKind.Info, from); break; }
                         if (HeldBy(from) != null) { S_Toast("Put down what you're holding first.", ToastKind.Info, from); break; }
                         if (vanSeat[0] != NoOne || VanSeatOf(from) >= 0) { S_Toast("Not while the van is on the move!", ToastKind.Info, from); break; }
@@ -1609,6 +1615,13 @@ namespace TF
             E(Op.NpcGoal).I(customerNpc).V(root.TransformPoint(info.customerPos)).B(0);
             Commit();
             customerStateT = 6f; customerWatching = false;
+            // the neglected tanks have snails and lime crust inside: a job for a shrunk diver (paid per critter)
+            foreach (var t in new List<TankRt>(tanks.Values))
+                if (!t.shop && t.level > 0.3f && !t.v.spec.Pond)
+                {
+                    int n = Mathf.Clamp(j.dirt / 70 + rng.Next(0, 3), 1, 6);
+                    for (int k = 0; k < n; k++) S_SpawnGrowth(t, rng.NextDouble() < 0.45 ? Snail : Crust, 0.4f + (float)rng.NextDouble() * 0.6f);
+                }
         }
 
         float TotalWidth() { float w = 0; foreach (var s in info.tankSlots) w += s.spec.size.x; return Mathf.Max(0.1f, w); }
@@ -1956,6 +1969,7 @@ namespace TF
                     var dfx = Plants.In(this, t.id);
                     float algae = grow * (1f - 0.35f * Plants.Stack(dfx[(int)PlantFx.LessAlgae]) / 1.6f);
                     for (int i = 0; i < 4; i++) { if (!(i == 1 && t.v.RockWall)) t.v.panes[i].Generate(Meta.I.day * 17 + t.id * 5 + i, algae, DirtKind.Algae, 0, true); if (i != 1) t.v.panes[i].Generate(Meta.I.day * 19 + i, grow * 0.9f, DirtKind.Smudge, 1, true); }
+                    if (t.level > 0.3f) GrowSome(t, 1 + srng.Next(0, 3));
                     if (t.v.gravel)
                     {
                         float gc = t.v.gravel.Clean01;
@@ -2022,6 +2036,10 @@ namespace TF
                 int tank = f.c == FC.Tank ? f.cid : -2; // -2 = in the bucket
                 w.I(f.a.sp.id).I(tank).V(f.a.pos).F(f.a.sick).Bo(f.a.state == FishState.Dead).Bo(f.hot);
             }
+            // v5: snails and mineral crust inside the tanks
+            int ng = 0; foreach (var g in growths.Values) if (tanks.ContainsKey(g.tank)) ng++;
+            w.I(ng);
+            foreach (var g in growths.Values) if (tanks.ContainsKey(g.tank)) w.I(g.tank).B(g.kind).V(g.pos).V(g.nrm).F(g.size);
             shopData = w.ToArray();
         }
 
@@ -2085,10 +2103,19 @@ namespace TF
                 if (tank >= 0 && map.TryGetValue(tank, out var nt2)) S_SpawnFish(sp, FC.Tank, nt2, pos, sick, dead, false, false, hot);
                 else if (tank == -2 && bucket != null) S_SpawnFish(sp, FC.Bucket, bucket.id, Vector3.zero, sick, dead, false, false, hot);
             }
+            if (ver >= 5)
+            {
+                int ng = r.I();
+                for (int i = 0; i < ng; i++)
+                {
+                    int tank = r.I(); byte kind = r.B(); var gp = r.V(); var gn = r.V(); float size = r.F();
+                    if (map.TryGetValue(tank, out var nt3)) { E(Op.Growth).B(0).I(nextGrowthId++).I(nt3).B(kind).V(gp).V(gn).F(size); Commit(); }
+                }
+            }
             if (exactDirt) ResendShopDirt();
         }
 
-        const int ShopFormat = 4;
+        const int ShopFormat = 5;
 
         static DirtSurface TankSurface(TankRt t, int i) => i < 4 ? t.v.panes[i] : t.v.gravel;
 

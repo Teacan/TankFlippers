@@ -179,6 +179,42 @@ namespace TF
                         var hi = new GameObject("HoseIn").transform; hi.SetParent(root.transform, false); hi.localPosition = GearArt.NozzleHoseIn;
                         break;
                     }
+                case ToolId.Shrink:
+                    {
+                        // a retro ray gun: chrome barrel, magenta rings, a flared emitter dish and a glowing tip
+                        var chrome = H("dfe4ee"); var dark = H("2c2440"); var pink = H("ff4ac8"); var cyan = H("40f0ff");
+                        mb.Push(new Vector3(0, -0.07f, -0.035f), Quaternion.Euler(-14, 0, 0));
+                        mb.RoundBox(Vector3.zero, new Vector3(0.036f, 0.12f, 0.046f), 0.016f, dark, 2);
+                        for (int i = 0; i < 3; i++) mb.Box(new Vector3(0, -0.035f + i * 0.03f, 0.024f), new Vector3(0.038f, 0.008f, 0.006f), H("4a3a6a"));
+                        mb.Pop();
+                        mb.Box(new Vector3(0, -0.035f, 0.02f), new Vector3(0.012f, 0.03f, 0.012f), pink); // trigger
+                        mb.Push(new Vector3(0, 0.015f, -0.085f), Quaternion.Euler(90, 0, 0));
+                        mb.Cylinder(Vector3.zero, 0.04f, 0.022f, 0.036f, 16, dark);
+                        mb.Cylinder(new Vector3(0, 0.04f, 0), 0.16f, 0.036f, 0.028f, 16, chrome);
+                        mb.Torus(new Vector3(0, 0.07f, 0), 0.038f, 0.007f, 18, 6, pink);
+                        mb.Torus(new Vector3(0, 0.11f, 0), 0.034f, 0.007f, 18, 6, pink);
+                        mb.Torus(new Vector3(0, 0.15f, 0), 0.031f, 0.006f, 18, 6, pink);
+                        mb.Cylinder(new Vector3(0, 0.2f, 0), 0.045f, 0.022f, 0.058f, 18, chrome);
+                        mb.Torus(new Vector3(0, 0.245f, 0), 0.058f, 0.006f, 22, 6, cyan);
+                        mb.Torus(new Vector3(0, 0.238f, 0), 0.04f, 0.005f, 20, 6, Mats.Glow(cyan));
+                        mb.Torus(new Vector3(0, 0.232f, 0), 0.024f, 0.004f, 16, 6, Mats.Glow(pink));
+                        mb.Cylinder(new Vector3(0, 0.2f, 0), 0.07f, 0.006f, 0.004f, 8, chrome);
+                        mb.Sphere(new Vector3(0, 0.275f, 0), 0.013f, Mats.Glow(H("b0ffff")), 8, 10);
+                        // fins
+                        mb.Box(new Vector3(0.04f, 0.03f, 0), new Vector3(0.03f, 0.05f, 0.006f), pink);
+                        mb.Box(new Vector3(-0.04f, 0.03f, 0), new Vector3(0.03f, 0.05f, 0.006f), pink);
+                        mb.Pop();
+                        // a glowing vial on top: the "shrink juice"
+                        mb.Push(new Vector3(0, 0.055f, -0.02f), Quaternion.Euler(90, 0, 0));
+                        mb.Cylinder(new Vector3(0, -0.04f, 0), 0.08f, 0.014f, 0.014f, 12, Mats.Glow(H("70ff90")));
+                        mb.Cylinder(new Vector3(0, -0.048f, 0), 0.01f, 0.017f, 0.017f, 12, chrome);
+                        mb.Cylinder(new Vector3(0, 0.04f, 0), 0.01f, 0.017f, 0.017f, 12, chrome);
+                        mb.Pop();
+                        mb.Box(new Vector3(0, 0.036f, -0.02f), new Vector3(0.012f, 0.014f, 0.07f), chrome);
+                        Grip(mb, viewModel, new Vector3(0, -0.06f, -0.03f), new Vector3(0, -1f, 0.25f), new Vector3(0.3f, -0.3f, -0.9f));
+                        Nozzle(root, new Vector3(0, 0.015f, 0.2f));
+                        break;
+                    }
                 case ToolId.Washer:
                     {
                         mb.RoundBox(new Vector3(0, -0.07f, -0.04f), new Vector3(0.055f, 0.16f, 0.07f), 0.02f, H("2a2a36"), 2);
