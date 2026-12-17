@@ -248,38 +248,13 @@ namespace TF
 
         public static GameObject Van(Transform root, Vector3 pos, float yaw)
         {
-            var mb = new MB();
-            Color32 body = C("f4f0e4"), stripe = C("2fb8d8"), dark = C("2a2a34"), glass = C("a8d8ec");
-            mb.RoundBox(new Vector3(0, 1.15f, 0), new Vector3(2.0f, 1.7f, 4.6f), 0.18f, body, 3);
-            mb.RoundBox(new Vector3(0, 0.75f, 2.45f), new Vector3(1.96f, 0.9f, 0.5f), 0.15f, body, 3);
-            mb.Box(new Vector3(0, 0.95f, 0), new Vector3(2.02f, 0.28f, 4.4f), stripe);
-            mb.Box(new Vector3(0, 1.62f, 1.75f), new Vector3(1.8f, 0.6f, 0.9f), glass);
-            mb.Box(new Vector3(1.005f, 1.55f, 1.5f), new Vector3(0.02f, 0.5f, 0.8f), glass);
-            mb.Box(new Vector3(-1.005f, 1.55f, 1.5f), new Vector3(0.02f, 0.5f, 0.8f), glass);
-            mb.Box(new Vector3(0, 0.45f, 2.72f), new Vector3(1.9f, 0.25f, 0.1f), dark);
-            mb.Box(new Vector3(0.7f, 0.82f, 2.71f), new Vector3(0.3f, 0.15f, 0.05f), G("fff4c0"));
-            mb.Box(new Vector3(-0.7f, 0.82f, 2.71f), new Vector3(0.3f, 0.15f, 0.05f), G("fff4c0"));
-            mb.Box(new Vector3(0.75f, 1.0f, -2.31f), new Vector3(0.2f, 0.3f, 0.05f), G("ff4030"));
-            mb.Box(new Vector3(-0.75f, 1.0f, -2.31f), new Vector3(0.2f, 0.3f, 0.05f), G("ff4030"));
-            // fish logo on the side
-            mb.Sphere(new Vector3(1.03f, 1.45f, -0.6f), new Vector3(0.05f, 0.32f, 0.5f), C("ff8a2a"), 6, 10);
-            mb.Cone(new Vector3(1.03f, 1.45f, -1.05f), 0.0f, 0.3f, 6, C("ff8a2a"));
-            mb.Sphere(new Vector3(-1.03f, 1.45f, 0.6f), new Vector3(0.05f, 0.32f, 0.5f), C("ff8a2a"), 6, 10);
-            // ladder & hose reel on roof
-            mb.Box(new Vector3(0, 2.05f, -0.5f), new Vector3(0.6f, 0.08f, 2.6f), C("9aa0a8"));
-            mb.Torus(new Vector3(0, 2.25f, 0.9f), 0.25f, 0.07f, 16, 6, C("40c060"));
-            foreach (var wz in new[] { 1.6f, -1.5f })
-                foreach (var wx in new[] { 0.95f, -0.95f })
-                {
-                    mb.Push(new Vector3(wx, 0.38f, wz), Quaternion.Euler(0, 0, 90));
-                    mb.Cylinder(new Vector3(0, -0.14f, 0), 0.28f, 0.38f, 0.38f, 14, dark);
-                    mb.Cylinder(new Vector3(0, -0.15f, 0), 0.3f, 0.2f, 0.2f, 10, C("c8c8d0"));
-                    mb.Pop();
-                }
-            var go = EnvArt.Obj("Van", mb, root, pos, yaw);
+            var go = EnvArt.Obj("Van", VanArt.Build(), root, pos, yaw, false);
+            var bc = go.AddComponent<BoxCollider>(); bc.center = new Vector3(0, 1.16f, 0.23f); bc.size = new Vector3(2.02f, 2.32f, 5.08f);
             var it = go.AddComponent<Interact>(); it.kind = IK.Van;
-            Label(go.transform, "BARNABY'S BUBBLES", new Vector3(1.04f, 1.1f, 0.2f), 90, 0.32f, H("1a6a90"));
-            Label(go.transform, "BARNABY'S BUBBLES", new Vector3(-1.04f, 1.1f, -0.2f), -90, 0.32f, H("1a6a90"));
+            Label(go.transform, "BARNABY'S BUBBLES", new Vector3(1.012f, 1.06f, 0.45f), 90, 0.3f, H("1a6a90"));
+            Label(go.transform, "BARNABY'S BUBBLES", new Vector3(-1.012f, 1.06f, 0.45f), -90, 0.3f, H("1a6a90"));
+            Label(go.transform, "aquarium cleaning · fixing · flipping", new Vector3(1.012f, 1.34f, 0.45f), 90, 0.11f, H("3a4a5a"));
+            Label(go.transform, "aquarium cleaning · fixing · flipping", new Vector3(-1.012f, 1.34f, 0.45f), -90, 0.11f, H("3a4a5a"));
             WaterTrailer(root, pos, yaw);
             return go;
         }
@@ -516,7 +491,7 @@ namespace TF
                 foreach (var (x0, x1) in new[] { (hmin.x + 0.25f, doorX - gap), (doorX + gap, hmax.x - 0.25f) })
                 {
                     if (x1 - x0 < 0.8f) continue;
-                    EnvArt.Obj("Hedge", HouseArt.Hedge(x1 - x0, yard == 0 ? 0.62f : 0.5f, 0.55f, r, leaf), root, new Vector3((x0 + x1) * 0.5f, 0, hz), 0, false);
+                    EnvArt.Obj("Hedge", HouseArt.Hedge(x1 - x0, yard == 0 ? 0.62f : 0.5f, 0.55f, r, leaf), root, new Vector3((x0 + x1) * 0.5f, 0, hz), 0, false, HouseArt.HedgeMat);
                     if (yard == 0) HouseArt.Flowers(mb, new Vector3((x0 + x1) * 0.5f, 0, hz + 0.5f), x1 - x0 - 0.2f, 0.3f, r);
                 }
             }
@@ -561,7 +536,7 @@ namespace TF
                     EnvArt.Obj("Neighbor", HouseArt.NeighborHouse(r, night, out float ndx), root, new Vector3(x, 0, z), 180);
                     float dx = x - ndx;
                     for (float pz = far1 + 0.35f; pz < z - 0.85f; pz += 0.62f) mb.Box(new Vector3(dx, 0.008f, pz), new Vector3(1.0f, 0.04f, 0.5f), Mats.Shade(pave, 0.92f + (float)r.NextDouble() * 0.1f));
-                    foreach (var k in new[] { -1f, 1f }) EnvArt.Obj("Hedge", HouseArt.Hedge(2.0f, 0.55f, 0.5f, r, leaf), root, new Vector3(dx + k * 1.9f, 0, z - 0.5f), 0, false);
+                    foreach (var k in new[] { -1f, 1f }) EnvArt.Obj("Hedge", HouseArt.Hedge(2.0f, 0.55f, 0.5f, r, leaf), root, new Vector3(dx + k * 1.9f, 0, z - 0.5f), 0, false, HouseArt.HedgeMat);
                     for (int t = 0; t < 2; t++) EnvArt.Obj("Tree", Tree(r, night), root, new Vector3(x + ((float)r.NextDouble() - 0.5f) * 9f, 0, z + 9f + (float)r.NextDouble() * 8f), (float)r.NextDouble() * 360);
                 }
             }

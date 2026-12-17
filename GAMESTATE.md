@@ -1,6 +1,6 @@
 # Tank Flippers: Game State and Roadmap
 
-_Last updated: 2026-12-17 (owner feedback round: bubbles, bonk, glass aim, shop back door, visible dirt, Fishdex collected, put-back rule, human arms, in-hand cleaning, customer faces and reactions, backyard ponds, round-2 bug batch, cleaning feel, fish life, lighting, perks, plant effects, gravel swap, workshop: cleaning table, Decor Studio, shelves, FishBay, setup jobs, night jobs: lake poaching and the fish heist; visual polish pass: house exteriors, yards and streets, phone redesign). Round 2 is complete._ **Update this file every time you push** (move items, add the date).
+_Last updated: 2026-12-17 (owner feedback round: bubbles, bonk, glass aim, shop back door, visible dirt, Fishdex collected, put-back rule, human arms, in-hand cleaning, customer faces and reactions, backyard ponds, round-2 bug batch, cleaning feel, fish life, lighting, perks, plant effects, gravel swap, workshop: cleaning table, Decor Studio, shelves, FishBay, setup jobs, night jobs: lake poaching and the fish heist; visual polish pass: house exteriors, yards and streets, phone redesign, characters, van, paintings, hedges). Round 2 is complete._ **Update this file every time you push** (move items, add the date).
 
 Legend: ✅ done and verified in an automated run · 🟡 implemented, needs more testing or polish · ⬜ planned
 
@@ -333,6 +333,23 @@ down where you stood and saved.
    light, a camera notch and a glass sheen. The home screen has a big clock, the weekday, and a widget with money,
    level, XP and today's job. The status bar has drawn signal and battery icons. App headers take the app's colour
    and icon. Checked at 1080p and 1440p.
+4. ✅ Characters (2026-12-17): the box torso is now a lofted body (`CharArt.Loft`, superellipse rings): hips and
+   seat in the trouser colour, a belt with a buckle, a waist, chest and sloped shoulders, with belly support. Arms and
+   legs taper, with a shoulder cap; trousers have turned-up hems; sneakers and shoes have soles, toe caps and laces.
+   `CharLook.top` picks the clothing: t-shirt with short sleeves and a pocket (Finn), button shirt with collar and
+   placket (Gus, police, ranger, …), sweater with ribbed hem and a chest stripe (Edna, chef), or a wetsuit with a zip
+   and a contrast stripe (Coral). Lab coats are a second loft that hangs open; aprons have straps and ties. Idle arms
+   hang slightly away from the hips and breathe. New gallery: `-tf_test chars` (ch0..ch6: all looks, front, side,
+   three-quarter, close-up, walking).
+5. ✅ Van (2026-12-17): `Art/VanArt.cs` replaces the stacked boxes with an extruded side profile (sloped windshield,
+   short hood, bevelled edges), tinted glass with sheen, door seams and handles, mirrors, wipers, a grille with chrome
+   bars, round headlights, indicators, bumpers and plates, split rear doors with tall tail lights, wheel wells,
+   detailed wheels (sidewall, steel rim, lug nuts), a roof rack with ladder and hose reel, the shop logo badge, a
+   slogan, and a big goldfish mascot on the roof. Same collider as before. Tour `-tf_ext 1` adds a van close-up (`f_van`).
+6. ✅ Paintings and hedges (2026-12-17): `EnvArt.Painting` draws real pictures with vertex-colour gradients
+   (mountain sunset, seascape with sailboat, goldfish portrait, abstract, flowers in a vase; seed 77 is Great-Uncle
+   Barnaby in his captain's hat) in gilt, wood or black frames with a mat board. Hedges are clipped box hedges with a
+   tileable leaf texture (`HouseArt.HedgeMat`) instead of sphere bumps that the outline pass inked into bubbles.
 
 ### Before that
 

@@ -456,17 +456,153 @@ namespace TF
             return mb;
         }
 
+        /// <summary>A framed picture (origin centre, facing +Z). Vertex-coloured shapes with gradients make a small
+        /// painting: a mountain landscape, a seascape with a sailboat, a goldfish portrait, an abstract or flowers in a
+        /// vase. Seed 77 is the portrait of Great-Uncle Barnaby.</summary>
         public static MB Painting(Vector2 size, int seed)
         {
             var mb = new MB();
-            mb.Box(new Vector3(0, 0, 0.02f), new Vector3(size.x + 0.08f, size.y + 0.08f, 0.04f), C("8a5a2a"));
             var rng = new System.Random(seed);
-            Color32 bg = Color.HSVToRGB((float)rng.NextDouble(), 0.4f, 0.85f);
-            mb.Box(new Vector3(0, 0, 0.041f), new Vector3(size.x, size.y, 0.002f), bg);
-            for (int i = 0; i < 4; i++)
+            float w = size.x, h = size.y, hw = w * 0.5f, hh = h * 0.5f;
+            // frame: four bevelled bars (gilt or wood) and a cream mat board
+            bool gilt = seed == 77 || rng.Next(3) == 0;
+            Color32 fr = gilt ? C("c89a3a") : rng.Next(2) == 0 ? C("6a4424") : C("2a2a30");
+            float fw = 0.05f;
+            mb.RoundBox(new Vector3(0, hh + fw * 0.5f, 0.025f), new Vector3(w + fw * 2, fw, 0.05f), 0.012f, fr, 1);
+            mb.RoundBox(new Vector3(0, -hh - fw * 0.5f, 0.025f), new Vector3(w + fw * 2, fw, 0.05f), 0.012f, fr, 1);
+            mb.RoundBox(new Vector3(-hw - fw * 0.5f, 0, 0.025f), new Vector3(fw, h, 0.05f), 0.012f, fr, 1);
+            mb.RoundBox(new Vector3(hw + fw * 0.5f, 0, 0.025f), new Vector3(fw, h, 0.05f), 0.012f, fr, 1);
+            mb.Box(new Vector3(0, 0, 0.02f), new Vector3(w, h, 0.04f), C("f2ecdc"));
+            float m = Mathf.Min(w, h) * 0.07f;
+            float x0 = -hw + m, x1 = hw - m, y0 = -hh + m, y1 = hh - m;
+            float z = 0.041f;
+            float cw = x1 - x0, ch = y1 - y0;
+            Vector3 Pt(float u, float v) => new Vector3(Mathf.Lerp(x1, x0, u), Mathf.Lerp(y0, y1, v), z);   // the picture faces +Z, so u runs to -x
+            void Grad(float u0, float v0, float u1, float v1, Color32 top, Color32 bot)
             {
-                Color32 c = Color.HSVToRGB((float)rng.NextDouble(), 0.6f, 0.7f);
-                mb.Box(new Vector3(((float)rng.NextDouble() - 0.5f) * size.x * 0.6f, ((float)rng.NextDouble() - 0.5f) * size.y * 0.6f, 0.043f), new Vector3(size.x * (0.15f + (float)rng.NextDouble() * 0.3f), size.y * (0.15f + (float)rng.NextDouble() * 0.3f), 0.002f), c);
+                int st = mb.V.Count;
+                mb.Vert(Pt(u0, v0), Vector3.forward, Vector2.zero, bot); mb.Vert(Pt(u1, v0), Vector3.forward, Vector2.zero, bot);
+                mb.Vert(Pt(u1, v1), Vector3.forward, Vector2.zero, top); mb.Vert(Pt(u0, v1), Vector3.forward, Vector2.zero, top);
+                mb.Tri(st, st + 2, st + 1); mb.Tri(st, st + 3, st + 2);
+                z += 0.0015f;
+            }
+            void Poly(Color32 c, params Vector2[] uv)
+            {
+                int st = mb.V.Count;
+                Vector2 cen = Vector2.zero; foreach (var q in uv) cen += q; cen /= uv.Length;
+                mb.Vert(Pt(cen.x, cen.y), Vector3.forward, Vector2.zero, c);
+                foreach (var q in uv) mb.Vert(Pt(q.x, q.y), Vector3.forward, Vector2.zero, c);
+                for (int i = 0; i < uv.Length; i++)
+                {
+                    int a = st + 1 + i, bb = st + 1 + (i + 1) % uv.Length;
+                    if (Vector3.Cross(mb.V[a] - mb.V[st], mb.V[bb] - mb.V[st]).z > 0) mb.Tri(st, a, bb); else mb.Tri(st, bb, a);
+                }
+                z += 0.0015f;
+            }
+            void Dot(float u, float v, float r, Color32 c) { mb.Disc(Pt(u, v), r * Mathf.Min(cw, ch), 20, Vector3.forward, c); z += 0.0015f; }
+            void Oval(float u, float v, float rx, float ry, Color32 c, float rot = 0)
+            {
+                var pts = new Vector2[18];
+                float k = Mathf.Min(cw, ch);
+                for (int i = 0; i < 18; i++)
+                {
+                    float a = i / 18f * Mathf.PI * 2f;
+                    var d = new Vector2(Mathf.Cos(a) * rx * k, Mathf.Sin(a) * ry * k);
+                    d = new Vector2(d.x * Mathf.Cos(rot) - d.y * Mathf.Sin(rot), d.x * Mathf.Sin(rot) + d.y * Mathf.Cos(rot));
+                    pts[i] = new Vector2(u + d.x / cw, v + d.y / ch);
+                }
+                Poly(c, pts);
+            }
+            Vector2 V(float u, float v) => new Vector2(u, v);
+
+            int style = seed == 77 ? 5 : rng.Next(5);
+            float hue = (float)rng.NextDouble();
+            switch (style)
+            {
+                case 0: // mountains at sunset over a lake
+                {
+                    Grad(0, 0.45f, 1, 1, (Color32)Color.HSVToRGB(0.6f, 0.45f, 0.85f), (Color32)Color.HSVToRGB(0.07f, 0.5f, 1f));
+                    Dot(0.7f, 0.62f, 0.1f, C("fff0b0"));
+                    Poly((Color32)Color.HSVToRGB(0.7f, 0.25f, 0.6f), V(0, 0.45f), V(0.25f, 0.82f), V(0.42f, 0.6f), V(0.58f, 0.88f), V(0.85f, 0.55f), V(1, 0.65f), V(1, 0.45f));
+                    Poly(C("f4f4f8"), V(0.2f, 0.75f), V(0.25f, 0.82f), V(0.3f, 0.75f), V(0.26f, 0.73f));
+                    Poly(C("f4f4f8"), V(0.53f, 0.8f), V(0.58f, 0.88f), V(0.63f, 0.8f), V(0.58f, 0.78f));
+                    Poly((Color32)Color.HSVToRGB(0.38f, 0.45f, 0.45f), V(0, 0.45f), V(0, 0.58f), V(0.3f, 0.5f), V(0.6f, 0.56f), V(1, 0.48f), V(1, 0.45f));
+                    Grad(0, 0, 1, 0.45f, (Color32)Color.HSVToRGB(0.55f, 0.5f, 0.8f), (Color32)Color.HSVToRGB(0.6f, 0.6f, 0.5f));
+                    for (int i = 0; i < 4; i++) Grad(0.45f + i * 0.04f, 0.38f - i * 0.07f, 0.95f - i * 0.04f, 0.385f - i * 0.07f, C("fff0b0"), C("fff0b0"));
+                    for (int i = 0; i < 5; i++) { float u = 0.05f + i * 0.08f; Poly((Color32)Color.HSVToRGB(0.36f, 0.6f, 0.3f), V(u - 0.04f, 0.44f), V(u, 0.62f + (i % 2) * 0.05f), V(u + 0.04f, 0.44f)); }
+                    break;
+                }
+                case 1: // seascape with a sailboat
+                {
+                    Grad(0, 0.5f, 1, 1, (Color32)Color.HSVToRGB(0.57f, 0.5f, 0.95f), (Color32)Color.HSVToRGB(0.55f, 0.15f, 1f));
+                    Oval(0.25f, 0.82f, 0.12f, 0.05f, C("ffffff")); Oval(0.33f, 0.85f, 0.08f, 0.05f, C("ffffff")); Oval(0.75f, 0.75f, 0.1f, 0.04f, C("ffffff"));
+                    Grad(0, 0, 1, 0.5f, (Color32)Color.HSVToRGB(0.55f, 0.7f, 0.75f), (Color32)Color.HSVToRGB(0.6f, 0.8f, 0.4f));
+                    for (int i = 0; i < 6; i++) Grad(0.05f + (i % 3) * 0.3f, 0.12f + i * 0.06f, 0.2f + (i % 3) * 0.3f, 0.125f + i * 0.06f, C("e8f4ff"), C("e8f4ff"));
+                    Poly(C("8a4a2a"), V(0.38f, 0.42f), V(0.64f, 0.42f), V(0.6f, 0.34f), V(0.42f, 0.34f));
+                    Grad(0.505f, 0.42f, 0.515f, 0.82f, C("5a3a1a"), C("5a3a1a"));
+                    Poly(C("fffaf0"), V(0.52f, 0.46f), V(0.52f, 0.8f), V(0.66f, 0.46f));
+                    Poly((Color32)Color.HSVToRGB(hue, 0.7f, 0.9f), V(0.5f, 0.48f), V(0.5f, 0.74f), V(0.4f, 0.48f));
+                    break;
+                }
+                case 2: // goldfish portrait
+                {
+                    Grad(0, 0, 1, 1, (Color32)Color.HSVToRGB(0.52f, 0.35f, 0.9f), (Color32)Color.HSVToRGB(0.58f, 0.6f, 0.55f));
+                    for (int i = 0; i < 6; i++) Grad(0.1f + i * 0.16f, 0, 0.12f + i * 0.16f, 0.25f + (i % 3) * 0.1f, (Color32)Color.HSVToRGB(0.35f, 0.6f, 0.55f), (Color32)Color.HSVToRGB(0.38f, 0.7f, 0.35f));
+                    Poly(C("ff6a1a"), V(0.57f, 0.5f), V(0.86f, 0.72f), V(0.78f, 0.5f), V(0.86f, 0.28f));
+                    Oval(0.45f, 0.5f, 0.24f, 0.16f, C("ff8a2a"));
+                    Oval(0.42f, 0.45f, 0.17f, 0.09f, C("ffb050"));
+                    Poly(C("ff6a1a"), V(0.38f, 0.62f), V(0.5f, 0.76f), V(0.58f, 0.62f));
+                    Dot(0.3f, 0.54f, 0.045f, C("ffffff")); Dot(0.29f, 0.54f, 0.025f, C("1a1a22"));
+                    Dot(0.18f, 0.7f, 0.03f, C("e8f8ff")); Dot(0.15f, 0.82f, 0.02f, C("e8f8ff")); Dot(0.2f, 0.9f, 0.014f, C("e8f8ff"));
+                    break;
+                }
+                case 3: // abstract: bands and circles
+                {
+                    Grad(0, 0, 1, 1, (Color32)Color.HSVToRGB(hue, 0.15f, 0.97f), (Color32)Color.HSVToRGB(hue, 0.25f, 0.9f));
+                    for (int i = 0; i < 3; i++)
+                    {
+                        float v = 0.15f + i * 0.28f;
+                        Poly((Color32)Color.HSVToRGB((hue + 0.3f * i) % 1f, 0.6f, 0.85f), V(0, v), V(1, v + 0.12f), V(1, v + 0.2f), V(0, v + 0.08f));
+                    }
+                    Dot(0.3f, 0.65f, 0.2f, (Color32)Color.HSVToRGB((hue + 0.5f) % 1f, 0.7f, 0.9f));
+                    Dot(0.3f, 0.65f, 0.11f, (Color32)Color.HSVToRGB((hue + 0.15f) % 1f, 0.8f, 0.95f));
+                    Dot(0.72f, 0.3f, 0.13f, C("2a2a3a"));
+                    Grad(0.6f, 0.55f, 0.63f, 0.95f, C("2a2a3a"), C("2a2a3a"));
+                    break;
+                }
+                case 4: // flowers in a vase
+                {
+                    Grad(0, 0, 1, 1, (Color32)Color.HSVToRGB(hue, 0.2f, 0.75f), (Color32)Color.HSVToRGB(hue, 0.3f, 0.5f));
+                    Grad(0, 0, 1, 0.22f, C("8a5a3a"), C("6a4024"));
+                    Poly((Color32)Color.HSVToRGB((hue + 0.5f) % 1f, 0.5f, 0.85f), V(0.4f, 0.18f), V(0.6f, 0.18f), V(0.64f, 0.32f), V(0.58f, 0.45f), V(0.42f, 0.45f), V(0.36f, 0.32f));
+                    for (int i = 0; i < 6; i++)
+                    {
+                        float a = Mathf.Lerp(-0.9f, 0.9f, i / 5f);
+                        float u = 0.5f + Mathf.Sin(a) * 0.25f, v = 0.45f + Mathf.Cos(a) * 0.38f;
+                        Grad(Mathf.Min(0.5f, u) - 0.005f, 0.45f, Mathf.Max(0.5f, u) + 0.005f, v, C("3a7a3a"), C("3a7a3a"));
+                        Dot(u, v, 0.07f, (Color32)Color.HSVToRGB((hue + i * 0.13f) % 1f, 0.7f, 0.95f));
+                        Dot(u, v, 0.025f, C("ffd040"));
+                    }
+                    break;
+                }
+                default: // Great-Uncle Barnaby: captain's hat, white beard, pipe
+                {
+                    Grad(0, 0, 1, 1, C("2a5a7a"), C("12283a"));
+                    Poly(C("1a2a4a"), V(0.12f, 0), V(0.2f, 0.3f), V(0.8f, 0.3f), V(0.88f, 0));
+                    for (int i = 0; i < 3; i++) Dot(0.5f, 0.24f - i * 0.08f, 0.018f, C("e0c060"));
+                    Oval(0.5f, 0.55f, 0.21f, 0.25f, C("f0c0a0"));
+                    Oval(0.5f, 0.38f, 0.23f, 0.15f, C("f4f4f4"));
+                    Oval(0.5f, 0.47f, 0.13f, 0.04f, C("f4f4f4"));
+                    Oval(0.5f, 0.52f, 0.045f, 0.06f, C("e8a888"));
+                    Dot(0.43f, 0.6f, 0.025f, C("1a1a22")); Dot(0.57f, 0.6f, 0.025f, C("1a1a22"));
+                    Grad(0.38f, 0.65f, 0.47f, 0.67f, C("f4f4f4"), C("f4f4f4")); Grad(0.53f, 0.65f, 0.62f, 0.67f, C("f4f4f4"), C("f4f4f4"));
+                    Poly(C("f4f4f4"), V(0.27f, 0.72f), V(0.73f, 0.72f), V(0.7f, 0.86f), V(0.3f, 0.86f));
+                    Grad(0.25f, 0.69f, 0.75f, 0.74f, C("1a1a2a"), C("1a1a2a"));
+                    Dot(0.5f, 0.8f, 0.035f, C("e0c060"));
+                    Poly(C("6a3a1a"), V(0.58f, 0.42f), V(0.74f, 0.4f), V(0.74f, 0.37f), V(0.58f, 0.39f));
+                    Poly(C("6a3a1a"), V(0.71f, 0.37f), V(0.78f, 0.37f), V(0.78f, 0.47f), V(0.71f, 0.47f));
+                    break;
+                }
             }
             return mb;
         }

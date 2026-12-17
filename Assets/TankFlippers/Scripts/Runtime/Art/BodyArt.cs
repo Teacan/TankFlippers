@@ -14,6 +14,7 @@ namespace TF
         public float jaw = 1f;      // 0.85 soft/narrow .. 1.15 square
         public float nose = 1f;     // nose size
         public bool robot;
+        public int top = -1;        // clothing: -1 auto, 0 t-shirt (short sleeves), 1 button shirt, 2 sweater, 3 wetsuit (zip)
         public string name;
     }
 

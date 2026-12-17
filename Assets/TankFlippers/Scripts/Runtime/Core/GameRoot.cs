@@ -36,6 +36,7 @@ namespace TF
             {
                 case "showcase": yield return RunShowcase(true); break;
                 case "fish": yield return RunFishGallery(); break;
+                case "chars": yield return RunCharGallery(); break;
                 case "title": yield return TestBot.Title(); break;
                 case "play": yield return TestBot.Play(); break;
                 case "inspect": yield return TestBot.Inspect(); break;
@@ -84,6 +85,56 @@ namespace TF
             Boot.Cam.transform.LookAt(tv.transform.TransformPoint(new Vector3(0, 0.8f, 0)));
             yield return new WaitForSeconds(0.5f);
             yield return Boot.Shot(Boot.Arg("shotname", "showcase") + "_wide");
+            Application.Quit();
+        }
+
+        /// <summary>-tf_test chars: the four player characters and every NPC look in a row (front, three-quarter and
+        /// close-up shots), to review body art.</summary>
+        IEnumerator RunCharGallery()
+        {
+            Boot.SetSky(Mats.Hex("8ab8e0"), Mats.Hex("c8e0f0"), Mats.Hex("506070"), 0, 0);
+            Boot.SetLighting(new Color(1f, 0.96f, 0.9f), 1.25f, new Vector3(40, 160, 0), new Color(0.62f, 0.68f, 0.8f), new Color(0.4f, 0.38f, 0.34f));
+            var floor = GameObject.CreatePrimitive(PrimitiveType.Plane); floor.transform.SetParent(world, false); floor.transform.localScale = new Vector3(6, 1, 3);
+            floor.GetComponent<MeshRenderer>().sharedMaterial = Mats.Toon(Mats.Hex("d8d0c4"));
+            var looks = new System.Collections.Generic.List<CharLook>();
+            for (int i = 0; i < 4; i++) looks.Add(CharArt.PlayerLook(i));
+            for (int i = 1; i <= 15; i++) looks.Add(CharArt.NpcLook(i, 7));
+            for (int i = 0; i < 4; i++) looks.Add(CharArt.NpcLook(0, 20 + i));
+            var rigs = new System.Collections.Generic.List<CharRig>();
+            for (int i = 0; i < looks.Count; i++)
+            {
+                var holder = new GameObject("C" + i).transform; holder.SetParent(world, false);
+                holder.localPosition = new Vector3((i % 8 - 3.5f) * 0.95f, 0, (i / 8) * 1.6f);
+                holder.localRotation = Quaternion.Euler(0, 180, 0);
+                rigs.Add(CharArt.Build(holder, looks[i], 0));
+            }
+            Boot.Cam.fieldOfView = 40;
+            for (int row = 0; row < 3; row++)
+            {
+                float z = row * 1.6f;
+                Boot.Cam.transform.position = new Vector3(0, 1.1f, z - 5.6f);
+                Boot.Cam.transform.rotation = Quaternion.Euler(4, 0, 0);
+                yield return new WaitForSeconds(0.6f);
+                yield return Boot.Shot("ch" + row + "_front");
+            }
+            // three-quarter view of the players, then a close-up of the first two (body detail)
+            Boot.Cam.transform.position = new Vector3(-0.2f, 1.25f, -2.6f);
+            Boot.Cam.transform.rotation = Quaternion.Euler(8, 32, 0);
+            yield return new WaitForSeconds(0.3f);
+            yield return Boot.Shot("ch3_threequarter");
+            Boot.Cam.transform.position = new Vector3(-2.85f, 1.0f, -1.5f);
+            Boot.Cam.transform.rotation = Quaternion.Euler(4, 0, 0);
+            yield return new WaitForSeconds(0.3f);
+            yield return Boot.Shot("ch4_close");
+            // side view (silhouette) and walking
+            foreach (var r in rigs) r.transform.parent.localRotation = Quaternion.Euler(0, 90, 0);
+            Boot.Cam.transform.position = new Vector3(0, 1.1f, -5.6f);
+            Boot.Cam.transform.rotation = Quaternion.Euler(4, 0, 0);
+            yield return new WaitForSeconds(0.3f);
+            yield return Boot.Shot("ch5_side");
+            foreach (var r in rigs) r.speed = 2.2f;
+            yield return new WaitForSeconds(0.45f);
+            yield return Boot.Shot("ch6_walk");
             Application.Quit();
         }
 

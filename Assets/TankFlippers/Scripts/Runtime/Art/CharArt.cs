@@ -25,7 +25,7 @@ namespace TF
         public int react = -1;
         public float reactAge;
         public Vector3 reactFrom = Vector3.forward;
-        float phase, blinkT = 2f;
+        float phase, blinkT = 2f, breathPhase = -1f;
         Quaternion headBase;
 
         void Start() { if (head) headBase = head.localRotation; }
@@ -125,9 +125,12 @@ namespace TF
             float bob = Mathf.Abs(Mathf.Cos(phase)) * Mathf.Clamp01(sp / 3f) * 0.05f;
             if (!grounded) { swing = 0; s = 0; }
             emoteT += dt;
-            Vector3 aL = new Vector3(s * swing, 0, 0), aR = new Vector3(-s * swing, 0, 0);
+            // arms hang a little away from the hips and breathe; a slight bend forward reads as relaxed
+            if (breathPhase < 0) breathPhase = Random.value * 10f;
+            float breathe = Mathf.Sin(Time.time * 1.7f + breathPhase);
+            Vector3 aL = new Vector3(s * swing - 4f, 0, -6f - breathe * 1.2f), aR = new Vector3(-s * swing - 4f, 0, 6f + breathe * 1.2f);
             Vector3 lL = new Vector3(-s * swing, 0, 0), lR = new Vector3(s * swing, 0, 0);
-            float bodyTilt = 0, bodyYaw = 0, bodyY = bob;
+            float bodyTilt = 0, bodyYaw = 0, bodyY = bob + breathe * 0.004f;
             switch (emote)
             {
                 case 1: aR = new Vector3(-160, 0, Mathf.Sin(emoteT * 12) * 25); break;
@@ -208,9 +211,9 @@ namespace TF
         {
             switch (i)
             {
-                case 0: return new CharLook { skin = Mats.Hex("e8b088"), shirt = Mats.Hex("28b8c8"), pants = Mats.Hex("f0d8a0"), hair = Mats.Hex("f0c860"), hair_ = 2, hat = 1, accent = Mats.Hex("ff8a2a"), shoes = Mats.Hex("40a0ff"), height = 1.02f, eye = Mats.Hex("3a7ad8"), jaw = 0.95f };
-                case 1: return new CharLook { skin = Mats.Hex("c8906a"), shirt = Mats.Hex("2a2a36"), pants = Mats.Hex("2a2a36"), hair = Mats.Hex("ff4fa0"), hair_ = 3, extra = 2, accent = Mats.Hex("20e0c0"), shoes = Mats.Hex("20e0c0"), height = 0.97f, width = 0.92f, eye = Mats.Hex("5a3418"), jaw = 0.9f, nose = 0.9f };
-                case 2: return new CharLook { skin = Mats.Hex("f0c0a0"), shirt = Mats.Hex("ffd040"), pants = Mats.Hex("2a3a5a"), hair = Mats.Hex("f4f4f4"), hair_ = 0, hat = 2, extra = 1, accent = Mats.Hex("2a3a5a"), shoes = Mats.Hex("3a2a20"), height = 0.95f, width = 1.12f, belly = 0.6f, eye = Mats.Hex("4a80c0"), jaw = 1.12f, nose = 1.18f };
+                case 0: return new CharLook { skin = Mats.Hex("e8b088"), shirt = Mats.Hex("28b8c8"), pants = Mats.Hex("f0d8a0"), hair = Mats.Hex("f0c860"), hair_ = 2, hat = 1, accent = Mats.Hex("ff8a2a"), shoes = Mats.Hex("40a0ff"), height = 1.02f, eye = Mats.Hex("3a7ad8"), jaw = 0.95f, top = 0 };
+                case 1: return new CharLook { skin = Mats.Hex("c8906a"), shirt = Mats.Hex("2a2a36"), pants = Mats.Hex("2a2a36"), hair = Mats.Hex("ff4fa0"), hair_ = 3, extra = 2, accent = Mats.Hex("20e0c0"), shoes = Mats.Hex("20e0c0"), height = 0.97f, width = 0.92f, eye = Mats.Hex("5a3418"), jaw = 0.9f, nose = 0.9f, top = 3 };
+                case 2: return new CharLook { skin = Mats.Hex("f0c0a0"), shirt = Mats.Hex("ffd040"), pants = Mats.Hex("2a3a5a"), hair = Mats.Hex("f4f4f4"), hair_ = 0, hat = 2, extra = 1, accent = Mats.Hex("2a3a5a"), shoes = Mats.Hex("3a2a20"), height = 0.95f, width = 1.12f, belly = 0.6f, eye = Mats.Hex("4a80c0"), jaw = 1.12f, nose = 1.18f, top = 1 };
                 default: return new CharLook { skin = Mats.Hex("b8c4d0"), shirt = Mats.Hex("d8e0e8"), pants = Mats.Hex("8a98a8"), hair = Mats.Hex("40d0ff"), hair_ = 0, hat = 5, accent = Mats.Hex("40d0ff"), shoes = Mats.Hex("5a6878"), robot = true, height = 1.0f };
             }
         }
@@ -243,6 +246,10 @@ namespace TF
                 case 14: l.shirt = Mats.Hex("8a7a4a"); l.pants = Mats.Hex("4a4a30"); l.hat = 1; l.accent = Mats.Hex("3a6a2a"); l.width = 1.08f; break; // Ranger Rick
                 case 15: l.shirt = Mats.Hex("1a2a5a"); l.pants = Mats.Hex("141a30"); l.hat = 1; l.accent = Mats.Hex("ffd040"); break; // police
             }
+            int[] tops = { -1, 2, 0, 1, 0, 2, 1, 1, 1, 1, 1, 1, 0, 2, 1, 1 };
+            l.top = look >= 0 && look < tops.Length && tops[look] >= 0 ? tops[look] : rng.Next(3);
+            Color[] shoeC = { Mats.Hex("3a3030"), Mats.Hex("5a3a24"), Mats.Hex("f0ece4"), Mats.Hex("2a3040"), Mats.Hex("8a4a2a") };
+            l.shoes = shoeC[rng.Next(shoeC.Length)];
             return l;
         }
 
@@ -266,14 +273,7 @@ namespace TF
             }
             else
             {
-                mb.RoundBox(new Vector3(0, 1.02f * H, 0), new Vector3(0.46f * Wd, 0.52f * H, 0.28f + l.belly * 0.08f), 0.11f, shirt, 3);
-                if (l.belly > 0) mb.Sphere(new Vector3(0, 0.92f * H, 0.08f), new Vector3(0.22f * Wd, 0.2f, 0.14f + l.belly * 0.06f), shirt, 7, 10);
-                mb.RoundBox(new Vector3(0, 0.72f * H, 0), new Vector3(0.44f * Wd, 0.16f, 0.27f), 0.06f, pants, 2);
-                mb.Cylinder(new Vector3(0, 1.27f * H, 0), 0.08f, 0.08f, 0.075f, 8, skin);
-                if (l.extra == 4) mb.RoundBox(new Vector3(0, 0.9f * H, 0.15f), new Vector3(0.36f * Wd, 0.5f * H, 0.02f), 0.01f, acc, 1);
-                if (l.extra == 5) { mb.RoundBox(new Vector3(0, 0.88f * H, 0), new Vector3(0.5f * Wd, 0.7f * H, 0.31f), 0.1f, (Color32)Color.white, 2); mb.Box(new Vector3(0.12f, 1.05f * H, 0.16f), new Vector3(0.08f, 0.1f, 0.01f), acc); }
-                if (l.extra == 6) for (int i = 0; i < 9; i++) { float a = Mathf.Lerp(-1.2f, 1.2f, i / 8f); mb.Sphere(new Vector3(Mathf.Sin(a) * 0.11f, 1.24f * H - Mathf.Cos(a) * 0.05f, 0.1f + Mathf.Cos(a) * 0.02f), 0.018f, (Color32)Mats.Hex("f8f4ec"), 4, 6); }
-                if (l.hat == 1 || l.hat == 6 || (l.hat == 0 && l.extra == 0)) mb.Box(new Vector3(0, 1.15f * H, 0.142f), new Vector3(0.05f, 0.05f, 0.01f), acc);
+                Torso(mb, l, H, Wd, shirt, pants, acc, skin);
             }
             var torso = Mats.MakeObj("Torso", mb.ToMesh("torso"), Mats.Vertex, body); torso.layer = layer;
             // head
@@ -322,28 +322,247 @@ namespace TF
             }
             // arms
             Color32 handC = l.robot ? (Color32)Mats.Hex("8a98a8") : skin;
-            rig.armL = Limb(body, "ArmL", new Vector3(-0.27f * Wd, 1.2f * H, 0), 0.6f * H, 0.065f, shirt, handC, layer, true, out rig.handL);
-            rig.armR = Limb(body, "ArmR", new Vector3(0.27f * Wd, 1.2f * H, 0), 0.6f * H, 0.065f, shirt, handC, layer, true, out rig.handR);
+            rig.armL = Limb(body, "ArmL", new Vector3(-0.27f * Wd, 1.2f * H, 0), 0.6f * H, 0.065f, shirt, handC, layer, true, out rig.handL, l);
+            rig.armR = Limb(body, "ArmR", new Vector3(0.27f * Wd, 1.2f * H, 0), 0.6f * H, 0.065f, shirt, handC, layer, true, out rig.handR, l);
             rig.gripR = rig.armR.Find("ArmRGrip") ? rig.armR.Find("ArmRGrip").gameObject : null;
             rig.openR = rig.armR.Find("ArmROpen") ? rig.armR.Find("ArmROpen").gameObject : null;
-            rig.legL = Limb(root.transform, "LegL", new Vector3(-0.11f * Wd, 0.72f * H, 0), 0.72f * H, 0.085f, pants, shoes, layer, false, out _);
-            rig.legR = Limb(root.transform, "LegR", new Vector3(0.11f * Wd, 0.72f * H, 0), 0.72f * H, 0.085f, pants, shoes, layer, false, out _);
+            rig.legL = Limb(root.transform, "LegL", new Vector3(-0.11f * Wd, 0.72f * H, 0), 0.72f * H, 0.085f, pants, shoes, layer, false, out _, l);
+            rig.legR = Limb(root.transform, "LegR", new Vector3(0.11f * Wd, 0.72f * H, 0), 0.72f * H, 0.085f, pants, shoes, layer, false, out _, l);
             rig.height = 1.75f * H;
             if (l.extra == 7) foreach (var r in root.GetComponentsInChildren<MeshRenderer>(true)) { var m = r.material; m.SetFloat("_Pale", 0.6f); }
             rig.rends = root.GetComponentsInChildren<Renderer>(true);
             return rig;
         }
 
-        static Transform Limb(Transform parent, string name, Vector3 pivot, float len, float r, Color32 c, Color32 end, int layer, bool arm, out Transform hand)
+        // ---------------------------------------------------------------- body
+        struct Ring { public float y, hw, dF, dB, ex; public Ring(float y, float hw, float dF, float dB, float ex = 2.5f) { this.y = y; this.hw = hw; this.dF = dF; this.dB = dB; this.ex = ex; } }
+
+        /// <summary>A smooth body section lofted through superellipse rings (rounded-square cross sections with separate
+        /// front and back depth). Each band between two rings gets its own colour and can be pushed out (belt, coat), and
+        /// normals come from the whole grid so colour seams don't show as shading seams.</summary>
+        static void Loft(MB mb, Ring[] r, Color32[] bandC, float[] inflate, int seg = 22, bool capBottom = false)
+        {
+            int n = r.Length;
+            var P = new Vector3[n, seg + 1];
+            for (int j = 0; j < n; j++)
+                for (int i = 0; i <= seg; i++)
+                {
+                    float a = (float)i / seg * Mathf.PI * 2f;
+                    float c = Mathf.Cos(a), sn = Mathf.Sin(a), e = 2f / r[j].ex;
+                    float x = Mathf.Sign(c) * Mathf.Pow(Mathf.Abs(c), e) * r[j].hw;
+                    float z = Mathf.Sign(sn) * Mathf.Pow(Mathf.Abs(sn), e) * (sn > 0 ? r[j].dF : r[j].dB);
+                    P[j, i] = new Vector3(x, r[j].y, z);
+                }
+            var Nn = new Vector3[n, seg + 1];
+            for (int j = 0; j < n; j++)
+                for (int i = 0; i <= seg; i++)
+                {
+                    int ip = i == seg ? 1 : i + 1, im = i == 0 ? seg - 1 : i - 1;
+                    var tu = P[j, ip] - P[j, im];
+                    var tv = P[Mathf.Min(n - 1, j + 1), i] - P[Mathf.Max(0, j - 1), i];
+                    var nn = Vector3.Cross(tv, tu).normalized;
+                    if (nn.sqrMagnitude < 0.5f) nn = new Vector3(P[j, i].x, 0, P[j, i].z).normalized;
+                    Nn[j, i] = nn;
+                }
+            for (int j = 0; j < n - 1; j++)
+            {
+                int st = mb.V.Count;
+                float inf = inflate != null ? inflate[j] : 0f;
+                for (int k = 0; k < 2; k++)
+                    for (int i = 0; i <= seg; i++)
+                        mb.Vert(P[j + k, i] + Nn[j + k, i] * inf, Nn[j + k, i], new Vector2((float)i / seg, j + k), bandC[j]);
+                for (int i = 0; i < seg; i++) mb.Quad(st + i, st + seg + 1 + i, st + seg + 2 + i, st + i + 1);
+            }
+            if (capBottom)
+            {
+                int st = mb.V.Count;
+                var cc = new Vector3(0, r[0].y, (r[0].dF - r[0].dB) * 0.3f);
+                mb.Vert(cc, Vector3.down, Vector2.zero, bandC[0]);
+                for (int i = 0; i <= seg; i++) mb.Vert(P[0, i], Vector3.down, Vector2.zero, bandC[0]);
+                for (int i = 0; i < seg; i++) mb.Tri(st, st + 1 + i, st + 2 + i);
+            }
+        }
+
+        static float FrontAt(Ring[] r, float y)
+        {
+            for (int j = 0; j < r.Length - 1; j++)
+                if (y >= r[j].y && y <= r[j + 1].y) return Mathf.Lerp(r[j].dF, r[j + 1].dF, (y - r[j].y) / Mathf.Max(1e-4f, r[j + 1].y - r[j].y));
+            return r[r.Length - 1].dF;
+        }
+
+        /// <summary>Human torso: hips and seat in the trouser colour, a belt with a buckle, a waist, chest and sloped
+        /// shoulders up to the neck, plus the collar and clothing details for the look's top.</summary>
+        static void Torso(MB mb, CharLook l, float H, float Wd, Color32 shirt, Color32 pants, Color32 acc, Color32 skin)
+        {
+            float b = l.belly;
+            int top = l.top < 0 ? 1 : l.top;
+            Color32 belt = top == 3 ? acc : (Color32)Mats.Hex("3a2a22");
+            var r = new[]
+            {
+                new Ring(0.6f * H, 0.13f * Wd, 0.08f, 0.09f, 2.3f),
+                new Ring(0.64f * H, 0.198f * Wd, 0.118f, 0.128f, 2.5f),
+                new Ring(0.72f * H, 0.213f * Wd, 0.13f, 0.14f, 2.6f),
+                new Ring(0.785f * H, 0.207f * Wd, 0.13f + b * 0.03f, 0.13f, 2.6f),
+                new Ring(0.825f * H, 0.203f * Wd, 0.13f + b * 0.06f, 0.125f, 2.6f),
+                new Ring(0.90f * H, 0.203f * Wd, 0.135f + b * 0.1f, 0.12f, 2.6f),
+                new Ring(0.98f * H, 0.218f * Wd, 0.145f + b * 0.1f, 0.123f, 2.7f),
+                new Ring(1.06f * H, 0.235f * Wd, 0.152f + b * 0.05f, 0.13f, 2.8f),
+                new Ring(1.15f * H, 0.245f * Wd, 0.142f, 0.13f, 2.8f),
+                new Ring(1.205f * H, 0.238f * Wd, 0.122f, 0.116f, 2.6f),
+                new Ring(1.24f * H, 0.185f * Wd, 0.098f, 0.094f, 2.3f),
+                new Ring(1.262f * H, 0.11f * Wd, 0.072f, 0.072f, 2.1f),
+                new Ring(1.272f * H, 0.07f, 0.062f, 0.062f, 2f),
+            };
+            var bc = new Color32[r.Length - 1];
+            var inf = new float[r.Length - 1];
+            for (int j = 0; j < bc.Length; j++) bc[j] = j < 3 ? pants : j == 3 ? belt : shirt;
+            inf[3] = 0.006f;
+            if (top == 3) { bc[3] = belt; }
+            Loft(mb, r, bc, inf, 22, true);
+            // belt buckle and loops
+            float fz = FrontAt(r, 0.805f * H) + 0.006f;
+            if (top != 3)
+            {
+                mb.RoundBox(new Vector3(0, 0.805f * H, fz + 0.004f), new Vector3(0.06f, 0.042f * H, 0.012f), 0.006f, (Color32)Mats.Hex("d8c070"), 1);
+                mb.Box(new Vector3(0, 0.805f * H, fz + 0.011f), new Vector3(0.028f, 0.02f * H, 0.004f), Mats.Shade(belt, 0.9f));
+            }
+            Color32 dark = Mats.Shade(shirt, 0.78f);
+            // collar
+            if (top == 1)
+            {
+                // shirt collar: two flaps meeting in a V at the front, and a button placket
+                for (int sd = -1; sd <= 1; sd += 2)
+                {
+                    var p0 = new Vector3(sd * 0.012f, 1.215f * H, FrontAt(r, 1.215f * H) + 0.006f);
+                    var p1 = new Vector3(sd * 0.085f, 1.262f * H, 0.035f);
+                    var p2 = new Vector3(sd * 0.075f, 1.275f * H, -0.01f);
+                    var p3 = new Vector3(sd * 0.085f, 1.222f * H, 0.085f);
+                    mb.QuadFace(p0, p3, p1, p2, Mats.Shade(shirt, 1.08f), true);
+                }
+                mb.Torus(new Vector3(0, 1.268f * H, -0.004f), 0.068f, 0.012f, 16, 6, Mats.Shade(shirt, 0.92f));
+                for (int i = 0; i < 4; i++)
+                {
+                    float y = (1.17f - i * 0.1f) * H;
+                    if (y < 0.85f * H) break;
+                    mb.Sphere(new Vector3(0, y, FrontAt(r, y) + 0.002f), new Vector3(0.011f, 0.011f, 0.006f), Mats.Shade(shirt, 0.62f), 4, 6);
+                }
+                mb.Box(new Vector3(0, 1.0f * H, FrontAt(r, 1.0f * H) - 0.001f), new Vector3(0.004f, 0.36f * H, 0.004f), dark);
+            }
+            else if (top == 3)
+            {
+                // wetsuit: high collar and a zip down the front in the accent colour
+                mb.Cylinder(new Vector3(0, 1.255f * H, 0), 0.045f * H, 0.08f, 0.074f, 14, shirt);
+                for (int i = 0; i < 10; i++)
+                {
+                    float y = Mathf.Lerp(0.84f * H, 1.215f * H, i / 9f);
+                    mb.Box(new Vector3(0, y, FrontAt(r, y) - 0.001f), new Vector3(0.012f, 0.046f * H, 0.008f), acc);
+                }
+                mb.RoundBox(new Vector3(0, 1.2f * H, FrontAt(r, 1.2f * H) + 0.004f), new Vector3(0.022f, 0.036f, 0.01f), 0.004f, (Color32)Mats.Hex("c8c8d0"), 1);
+                // contrast stripe across the chest and down the outside of each arm (arms add their own)
+                var cs = new[] { new Ring(1.1f * H, 0.24f * Wd, 0.148f, 0.13f, 2.8f), new Ring(1.13f * H, 0.243f * Wd, 0.145f, 0.13f, 2.8f) };
+                Loft(mb, cs, new[] { acc }, new[] { 0.003f });
+            }
+            else
+            {
+                // ribbed crew neck (t-shirt / sweater)
+                mb.Torus(new Vector3(0, 1.262f * H, 0.002f), 0.07f, top == 2 ? 0.017f : 0.012f, 18, 6, top == 2 ? Mats.Shade(shirt, 0.86f) : Mats.Shade(shirt, 0.9f));
+                if (top == 2)
+                {
+                    // sweater: a ribbed hem band over the belt and a cable stripe across the chest
+                    var rr = new[] { new Ring(0.8f * H, 0.212f * Wd, 0.137f + b * 0.04f, 0.132f, 2.6f), new Ring(0.86f * H, 0.21f * Wd, 0.14f + b * 0.08f, 0.126f, 2.6f) };
+                    Loft(mb, rr, new[] { Mats.Shade(shirt, 0.86f) }, new[] { 0.004f });
+                    var st = new[] { new Ring(1.03f * H, 0.233f * Wd, 0.152f + b * 0.06f, 0.13f, 2.8f), new Ring(1.07f * H, 0.237f * Wd, 0.152f + b * 0.045f, 0.131f, 2.8f) };
+                    Loft(mb, st, new[] { Mats.Shade(acc, 1f) }, new[] { 0.003f });
+                }
+                else
+                {
+                    // t-shirt: a chest pocket with a little print
+                    float y = 1.1f * H;
+                    mb.RoundBox(new Vector3(-0.1f * Wd, y, FrontAt(r, y) - 0.002f), new Vector3(0.075f, 0.08f, 0.008f), 0.008f, Mats.Shade(shirt, 0.9f), 1);
+                }
+            }
+            if (l.extra == 4)
+            {
+                // apron with neck strap and waist ties
+                float z = FrontAt(r, 0.92f * H) + 0.01f;
+                mb.RoundBox(new Vector3(0, 0.9f * H, z), new Vector3(0.34f * Wd, 0.52f * H, 0.014f), 0.012f, acc, 1);
+                mb.RoundBox(new Vector3(0, 0.84f * H, z + 0.01f), new Vector3(0.16f * Wd, 0.09f * H, 0.008f), 0.006f, Mats.Shade(acc, 0.88f), 1);
+                for (int sd = -1; sd <= 1; sd += 2)
+                {
+                    var a0 = new Vector3(sd * 0.14f * Wd, 1.15f * H, z - 0.004f); var a1 = new Vector3(sd * 0.06f, 1.27f * H, 0.03f);
+                    mb.Tube(new[] { a0, a1 }, new[] { 0.008f, 0.008f }, 4, acc);
+                    mb.Box(new Vector3(sd * 0.205f * Wd, 0.82f * H, 0.02f), new Vector3(0.012f, 0.02f, 0.18f), acc);
+                }
+            }
+            if (l.extra == 5)
+            {
+                // lab coat: hangs open from the shoulders to mid thigh
+                var c = new[]
+                {
+                    new Ring(0.5f * H, 0.245f * Wd, 0.16f + b * 0.08f, 0.17f, 2.4f),
+                    new Ring(0.62f * H, 0.232f * Wd, 0.15f + b * 0.08f, 0.16f, 2.5f),
+                    new Ring(0.72f * H, 0.228f * Wd, 0.148f + b * 0.08f, 0.158f, 2.6f),
+                    new Ring(0.86f * H, 0.216f * Wd, 0.15f + b * 0.11f, 0.135f, 2.6f),
+                    new Ring(0.98f * H, 0.229f * Wd, 0.158f + b * 0.11f, 0.135f, 2.7f),
+                    new Ring(1.06f * H, 0.246f * Wd, 0.164f + b * 0.06f, 0.142f, 2.8f),
+                    new Ring(1.15f * H, 0.256f * Wd, 0.154f, 0.142f, 2.8f),
+                    new Ring(1.205f * H, 0.249f * Wd, 0.134f, 0.128f, 2.6f),
+                    new Ring(1.24f * H, 0.196f * Wd, 0.11f, 0.106f, 2.3f),
+                    new Ring(1.262f * H, 0.12f * Wd, 0.082f, 0.082f, 2.1f),
+                };
+                var cc = new Color32[c.Length - 1]; for (int j = 0; j < cc.Length; j++) cc[j] = (Color32)Mats.Hex("f4f6f8");
+                Loft(mb, c, cc, null);
+                // the open front shows the shirt; lapels, pockets and a pen
+                for (int sd = -1; sd <= 1; sd += 2)
+                {
+                    var q0 = new Vector3(sd * 0.012f, 0.95f * H, FrontAt(c, 0.95f * H) + 0.003f);
+                    var q1 = new Vector3(sd * 0.1f, 1.2f * H, FrontAt(c, 1.2f * H) + 0.004f);
+                    var q2 = new Vector3(sd * 0.06f, 1.25f * H, 0.09f);
+                    mb.QuadFace(q0, q1, q2, new Vector3(sd * 0.012f, 1.2f * H, 0.11f), (Color32)Mats.Hex("e4e8ec"), true);
+                    mb.RoundBox(new Vector3(sd * 0.13f * Wd, 0.66f * H, FrontAt(c, 0.66f * H) + 0.003f), new Vector3(0.09f, 0.08f, 0.008f), 0.006f, (Color32)Mats.Hex("e4e8ec"), 1);
+                }
+                mb.Box(new Vector3(0, 0.75f * H, FrontAt(c, 0.75f * H) + 0.002f), new Vector3(0.026f, 0.5f * H, 0.006f), shirt);
+                mb.Box(new Vector3(0.12f, 1.07f * H, FrontAt(c, 1.07f * H) + 0.01f), new Vector3(0.012f, 0.1f, 0.012f), acc);
+            }
+            if (l.extra == 6) for (int i = 0; i < 11; i++) { float a = Mathf.Lerp(-1.25f, 1.25f, i / 10f); mb.Sphere(new Vector3(Mathf.Sin(a) * 0.1f, 1.235f * H - Mathf.Cos(a) * 0.035f, Mathf.Cos(a) * 0.1f), 0.016f, (Color32)Mats.Hex("f8f4ec"), 4, 6); }
+            // name badge in the character's accent colour
+            if (l.hat == 1 || l.hat == 6 || (l.hat == 0 && l.extra == 0))
+            {
+                float y = 1.12f * H;
+                mb.RoundBox(new Vector3(0.1f * Wd, y, FrontAt(r, y) + 0.003f), new Vector3(0.05f, 0.032f, 0.008f), 0.004f, acc, 1);
+            }
+            // neck
+            mb.Cylinder(new Vector3(0, 1.235f * H, -0.004f), 0.125f * H + 0.012f, 0.072f, 0.064f, 12, skin);
+        }
+
+        static Transform Limb(Transform parent, string name, Vector3 pivot, float len, float r, Color32 c, Color32 end, int layer, bool arm, out Transform hand, CharLook l)
         {
             var t = new GameObject(name).transform; t.SetParent(parent, false); t.localPosition = pivot;
             var mb = new MB();
-            mb.Capsule(new Vector3(0, -len * 0.45f, 0), len * 0.9f, r, c, 8);
+            bool robot = l != null && l.robot;
+            int top = l == null ? 1 : l.top;
             if (arm)
             {
-                // a cuff at the end of the sleeve, then a real hand (relaxed, and a gripping one for held things)
+                // tapered arm: shoulder cap (deltoid), upper arm, elbow, forearm, wrist
                 float wristY = -len * 0.88f;
-                mb.Cylinder(new Vector3(0, wristY - 0.004f, 0), 0.03f, r * 1.04f, r * 0.98f, 10, Mats.Shade(c, 0.85f));
+                bool shortSleeve = !robot && top == 0;
+                Color32 armC = shortSleeve ? end : c;
+                var path = new[] { new Vector3(0, -0.035f, 0), new Vector3(0, -len * 0.25f, 0.002f), new Vector3(0, -len * 0.48f, 0.006f), new Vector3(0, -len * 0.7f, 0.01f), new Vector3(0, wristY + 0.01f, 0.006f) };
+                var rad = new[] { r * 1.0f, r * 1.02f, r * 0.9f, r * 0.86f, r * 0.72f };
+                mb.Tube(path, rad, 12, armC);
+                mb.Sphere(new Vector3(0, -0.03f, 0), new Vector3(r * 1.16f, r * 1.08f, r * 1.14f), robot ? (Color32)Mats.Hex("5a6878") : c, 8, 12);
+                if (robot) mb.Sphere(new Vector3(0, -len * 0.48f, 0.006f), r * 1.0f, (Color32)Mats.Hex("5a6878"), 6, 10);
+                if (shortSleeve)
+                {
+                    var sp = new[] { new Vector3(0, -0.01f, 0), new Vector3(0, -len * 0.22f, 0.003f), new Vector3(0, -len * 0.4f, 0.006f) };
+                    mb.Tube(sp, new[] { r * 1.2f, r * 1.24f, r * 1.24f }, 14, c, false);
+                    mb.Torus(new Vector3(0, -len * 0.4f, 0.006f), r * 1.24f, 0.007f, 16, 4, Mats.Shade(c, 0.85f));
+                }
+                else
+                {
+                    // a cuff at the end of the sleeve
+                    mb.Cylinder(new Vector3(0, wristY - 0.004f, 0), 0.032f, r * 0.84f, r * 0.8f, 12, Mats.Shade(c, robot ? 0.7f : 0.85f));
+                }
                 bool right = pivot.x > 0;
                 var rot = Quaternion.LookRotation(Vector3.down, right ? Vector3.right : Vector3.left);
                 var wrist = new Vector3(0, wristY - 0.012f, 0);
@@ -352,7 +571,29 @@ namespace TF
                 var og = Mats.MakeObj(name + "Open", open.ToMesh(name + "Open"), Mats.Vertex, t); og.layer = layer;
                 var gg = Mats.MakeObj(name + "Grip", grip.ToMesh(name + "Grip"), Mats.Vertex, t); gg.layer = layer; gg.SetActive(false);
             }
-            else mb.RoundBox(new Vector3(0, -len + 0.03f, 0.05f), new Vector3(r * 2.4f, 0.08f, r * 3.6f), 0.03f, end, 2);
+            else
+            {
+                // tapered trouser leg with a turned-up hem, then a sneaker / shoe with a sole and laces
+                float ank = -len + 0.1f;
+                var path = new[] { new Vector3(0, 0.02f, 0), new Vector3(0, -len * 0.3f, 0.004f), new Vector3(0, -len * 0.55f, 0.01f), new Vector3(0, ank, 0.004f) };
+                var rad = new[] { r * 1.2f, r * 1.06f, r * 0.94f, r * 0.9f };
+                mb.Tube(path, rad, 12, c);
+                if (robot) mb.Sphere(new Vector3(0, -len * 0.55f, 0.01f), r * 1.0f, (Color32)Mats.Hex("5a6878"), 6, 10);
+                else mb.Cylinder(new Vector3(0, ank - 0.006f, 0.004f), 0.03f, r * 0.95f, r * 0.95f, 12, Mats.Shade(c, 0.86f));
+                Color32 shoe = end;
+                float lum = (shoe.r * 0.3f + shoe.g * 0.59f + shoe.b * 0.11f) / 255f;
+                Color32 sole = lum > 0.75f ? Mats.Shade(shoe, 0.72f) : lum > 0.32f ? new Color32(242, 238, 230, 255) : Mats.Shade(shoe, 0.55f);
+                float fy = -len;
+                mb.RoundBox(new Vector3(0, fy + 0.017f, 0.034f), new Vector3(r * 2.18f, 0.034f, r * 3.3f), 0.016f, sole, 2);
+                mb.RoundBox(new Vector3(0, fy + 0.058f, 0.03f), new Vector3(r * 2.05f, 0.07f, r * 3.0f), 0.032f, shoe, 3);
+                mb.Sphere(new Vector3(0, fy + 0.046f, 0.03f + r * 1.32f), new Vector3(r * 1.02f, 0.048f, r * 0.62f), shoe, 7, 10);
+                mb.Cylinder(new Vector3(0, fy + 0.05f, 0.004f), 0.06f, r * 0.98f, r * 0.92f, 12, shoe);
+                if (!robot)
+                {
+                    Color32 lace = lum > 0.75f ? Mats.Shade(shoe, 0.6f) : new Color32(248, 246, 240, 255);
+                    for (int i = 0; i < 3; i++) mb.Box(new Vector3(0, fy + 0.094f - i * 0.008f, 0.055f + i * 0.026f), new Vector3(r * 0.9f, 0.006f, 0.008f), lace);
+                }
+            }
             var go = Mats.MakeObj(name + "Mesh", mb.ToMesh(name), Mats.Vertex, t); go.layer = layer;
             // attach point for held things: the middle of the palm
             hand = new GameObject("Hand").transform; hand.SetParent(t, false); hand.localPosition = new Vector3(0, -len * 0.88f - 0.075f, 0.012f);

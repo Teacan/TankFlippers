@@ -611,19 +611,56 @@ namespace TF
         }
 
         // ================================================================== yard & street pieces (origin bottom centre)
+        /// <summary>A clipped box hedge: a slightly flared, softly rounded block. The leaves come from
+        /// <see cref="HedgeMat"/>'s texture (tinted by the vertex colour) instead of geometry bumps, which the outline
+        /// pass used to ink into a row of bubbles.</summary>
         public static MB Hedge(float len, float hgt, float depth, System.Random rng, Color32 leaf)
         {
             var mb = new MB();
-            mb.RoundBox(new Vector3(0, hgt * 0.5f, 0), new Vector3(len, hgt, depth), 0.18f, leaf, 2);
-            int n = Mathf.Max(2, Mathf.RoundToInt(len / 0.32f));
-            for (int i = 0; i < n; i++)
-            {
-                float x = -len * 0.5f + 0.15f + (len - 0.3f) * i / Mathf.Max(1, n - 1);
-                var c = Mats.Shade(leaf, 0.86f + (float)rng.NextDouble() * 0.28f);
-                mb.Sphere(new Vector3(x, hgt - 0.04f + (float)rng.NextDouble() * 0.05f, ((float)rng.NextDouble() - 0.5f) * depth * 0.4f), new Vector3(0.24f, 0.17f, depth * 0.42f), c, 5, 7);
-                if (i % 2 == 0) mb.Sphere(new Vector3(x + 0.1f, hgt * 0.55f, depth * 0.42f), new Vector3(0.2f, 0.22f, 0.12f), Mats.Shade(leaf, 0.9f + (float)rng.NextDouble() * 0.2f), 4, 6);
-            }
+            var c = Mats.Shade(leaf, 0.95f + (float)rng.NextDouble() * 0.1f);
+            mb.RoundBox(new Vector3(0, hgt * 0.42f, 0), new Vector3(len, hgt * 0.84f, depth * 0.92f), 0.06f, Mats.Shade(c, 0.86f), 2);
+            mb.RoundBox(new Vector3(0, hgt * 0.62f, 0), new Vector3(len + 0.04f, hgt * 0.76f, depth), 0.09f, c, 2);
+            WorldUV(mb);
+            for (int i = 0; i < mb.UV.Count; i++) mb.UV[i] *= 1.6f;
             return mb;
+        }
+
+        static Material hedgeMat;
+        /// <summary>Toon material with a tileable leaf texture (grey, so the vertex colour sets the green).</summary>
+        public static Material HedgeMat
+        {
+            get
+            {
+                if (hedgeMat != null) return hedgeMat;
+                var t = NewTex("hedgeleaves", out bool cached);
+                if (!cached)
+                {
+                    const int P = 256;
+                    var px = new Color[P * P];
+                    float Noise(float x, float y, int per, int seed)
+                    {
+                        int xi = Mathf.FloorToInt(x), yi = Mathf.FloorToInt(y);
+                        float fx = x - xi, fy = y - yi;
+                        fx = fx * fx * (3 - 2 * fx); fy = fy * fy * (3 - 2 * fy);
+                        float H(int i, int j) => Tex.Hash(((i % per) + per) % per, ((j % per) + per) % per, seed);
+                        return Mathf.Lerp(Mathf.Lerp(H(xi, yi), H(xi + 1, yi), fx), Mathf.Lerp(H(xi, yi + 1), H(xi + 1, yi + 1), fx), fy);
+                    }
+                    for (int y = 0; y < P; y++)
+                        for (int x = 0; x < P; x++)
+                        {
+                            float u = x / (float)P, v = y / (float)P;
+                            float clumps = Noise(u * 8, v * 8, 8, 3) * 0.6f + Noise(u * 16, v * 16, 16, 5) * 0.4f;
+                            float leaves = Noise(u * 48, v * 48, 48, 9);
+                            float g = 0.62f + clumps * 0.28f + (leaves - 0.5f) * 0.22f;
+                            if (leaves > 0.82f) g += 0.12f;          // sunlit leaf tips
+                            if (leaves < 0.18f) g -= 0.14f;          // gaps between leaves
+                            px[y * P + x] = new Color(g, g * 1.02f, g * 0.96f, 1);
+                        }
+                    t.SetPixels(px); t.Apply(true);
+                }
+                hedgeMat = Mats.Toon(Color.white, t, false, 0.18f, 0.02f, "hedge");
+                return hedgeMat;
+            }
         }
 
         public static void Flowers(MB mb, Vector3 at, float len, float depth, System.Random rng)

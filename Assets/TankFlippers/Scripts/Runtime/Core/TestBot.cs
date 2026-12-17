@@ -2003,6 +2003,10 @@ namespace TF
                     yield return Boot.Shot("t" + loc.ToString("00") + "d_corner");
                     yield return LookFrom(W(sp.x, 0, sp.z + 1f), W(sp.x - 4f, 1.6f, sp.z + 22f)); yield return new WaitForSeconds(0.3f);
                     yield return Boot.Shot("t" + loc.ToString("00") + "e_across");
+                    // the van close up, from the front corner
+                    var vq = Quaternion.Euler(0, World.I.info.vanYaw, 0); var vp = World.I.info.van;
+                    yield return LookFrom(rt.TransformPoint(vp + vq * new Vector3(3.2f, 0, 5.2f)), rt.TransformPoint(vp + vq * new Vector3(0, 1.1f, 0.6f))); yield return new WaitForSeconds(0.3f);
+                    yield return Boot.Shot("t" + loc.ToString("00") + "f_van");
                 }
                 else
                 {
