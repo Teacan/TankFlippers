@@ -331,6 +331,7 @@ namespace TF
             {
                 w.B(Op.FishSpawn).I(f.a.uid).I(f.a.sp.id).B((byte)f.c).I(f.cid).V(f.c == FC.Tank ? f.a.pos : f.v.transform.localPosition).B(f.a.flags).F(f.a.sick).Bo(f.a.state == FishState.Dead).Bo(f.a.owned).Bo(f.stolen);
             }
+            if (lightsOff) w.B(Op.Lights).Bo(true);
             foreach (var t in tanks.Values)
                 if (t.oxygen < 1f || t.airOut) w.B(Op.Air).I(t.id).B((byte)Mathf.RoundToInt(t.oxygen * 255)).Bo(t.airOut).U16((ushort)(t.airSecondsLeft < 0 ? 65535 : Mathf.Clamp(Mathf.RoundToInt(t.airSecondsLeft), 0, 65534)));
             foreach (var kv in DirtSurface.Registry)
@@ -1127,6 +1128,10 @@ namespace TF
                     break;
                 case IK.Bed:
                     if (locId == 0) NewDay(true);
+                    break;
+                case IK.LightSwitch:
+                    E(Op.Lights).Bo(!lightsOff); Commit();
+                    S_Sound(SfxId.Click, NetPlayer.Get(from) != null ? NetPlayer.Get(from).transform.position : Vector3.zero);
                     break;
             }
         }

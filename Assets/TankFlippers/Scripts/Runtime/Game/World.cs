@@ -12,7 +12,7 @@ namespace TF
             PropSpawn = 7, PropPlace = 8, PropHold = 9, PropRemove = 10, PropBroken = 11, PropThrow = 12,
             FishSpawn = 13, FishMove = 14, FishRemove = 15, Strokes = 16, DirtSnap = 17, Fx = 18, Toast = 19,
             Chat = 20, Meta = 21, NpcSpawn = 22, NpcGoal = 23, NpcRemove = 24, NpcSay = 25, PropContent = 26,
-            Sound = 27, Popup = 28, DirtClear = 29, Caught = 30, Hose = 31, NpcReact = 32, Air = 33;
+            Sound = 27, Popup = 28, DirtClear = 29, Caught = 30, Hose = 31, NpcReact = 32, Air = 33, Lights = 34;
     }
 
     public class TankRt
@@ -148,6 +148,12 @@ namespace TF
                     {
                         int id = r.I(); float lvl = r.F(), murk = r.F(); var type = (Water)r.B();
                         if (tanks.TryGetValue(id, out var t)) { t.level = lvl; t.murk = murk; t.type = type; t.v.SetWater(lvl, murk, type); }
+                        break;
+                    }
+                case Op.Lights:
+                    {
+                        lightsOff = r.Bo();
+                        if (synced) Locations.SetRoomLights(!lightsOff, false);
                         break;
                     }
                 case Op.Air:
@@ -358,7 +364,9 @@ namespace TF
             epoch = ep; locId = loc; locSeed = seed;
             synced = true;
             root = new GameObject("Location_" + loc).transform;
+            lightsOff = false;
             info = Locations.Build(loc, seed, root);
+            Locations.SetRoomLights(true, true);
             for (int i = 0; i < hoseHolder.Length; i++) hoseHolder[i] = NoOne;
             Hoses.Build(root, info);
             Debug.Log("[TF] Loaded location " + loc + " seed " + seed + " epoch " + ep);
@@ -558,21 +566,44 @@ namespace TF
 
         // ------------------------------------------------------------------ per frame
         float airT;
+        readonly Dictionary<int, ItemDef> ledTmp = new Dictionary<int, ItemDef>();
+        readonly MaterialPropertyBlock glowMpb = new MaterialPropertyBlock();
+        static readonly int _GlowStrength = Shader.PropertyToID("_GlowStrength");
+        /// <summary>The room lights were switched off with a light switch (resets on every location load).</summary>
+        public bool lightsOff;
         /// <summary>Bubble rate per tank from its installed, working air gear (every peer derives it itself).</summary>
         void UpdateAir()
         {
-            foreach (var t in tanks.Values) if (t.v != null) t.v.airRate = 3f;
+            foreach (var t in tanks.Values) if (t.v != null) { t.v.airRate = 3f; ledTmp[t.id] = null; }
             foreach (var p in props.Values)
             {
+                // an LED only shines while it's plugged into a tank
+                if (p.def != null && p.def.equip == EquipType.Light && p.v != null && p.v.rend != null)
+                {
+                    bool shine = p.tank >= 0 && p.slot >= 0 && !p.broken;
+                    p.v.rend.GetPropertyBlock(glowMpb);
+                    glowMpb.SetFloat(_GlowStrength, shine ? 2.5f : 0.25f);
+                    p.v.rend.SetPropertyBlock(glowMpb);
+                }
                 if (p.tank < 0 || p.slot < 0 || p.broken || p.def == null || !tanks.TryGetValue(p.tank, out var t) || t.v == null) continue;
                 if (p.def.equip == EquipType.AirPump) t.v.airRate += 26f;
                 else if (p.def.equip == EquipType.Filter) t.v.airRate += 9f;
+                else if (p.def.equip == EquipType.Light) ledTmp[t.id] = p.def;
             }
+            foreach (var t in tanks.Values)
+            {
+                if (t.v == null) continue;
+                var d = ledTmp.TryGetValue(t.id, out var ld) ? ld : null;
+                if (d != null) { var (c, k) = TankLight.Look(d.model); t.v.SetLed(true, c, k); }
+                else t.v.SetLed(false, Color.white, 1f);
+            }
+            ledTmp.Clear();
         }
 
         void Update()
         {
             float dt = Time.deltaTime;
+            Locations.TickLights(dt);
             airT -= dt;
             if (airT <= 0) { airT = 0.5f; UpdateAir(); }
             // held props follow their holder's hand

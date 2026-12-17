@@ -51,6 +51,7 @@ Shader "TF/Glass"
             CBUFFER_END
 
             float3 _TF_AmbientSky;
+            float _TF_RoomLight;
 
             struct Attributes { float4 positionOS : POSITION; float3 normalOS : NORMAL; float2 uv : TEXCOORD0; };
             struct Varyings
@@ -112,6 +113,8 @@ Shader "TF/Glass"
                 half edge = 1.0 - smoothstep(0.0, 0.025, min(e.x, e.y));
                 col = lerp(col, _EdgeColor.rgb, edge);
                 alpha = max(alpha, edge * _EdgeColor.a);
+                // clean glass only shows the light around it: in a dark room it must not glow grey
+                col *= lerp(0.12, 1.0, saturate(_TF_RoomLight));
 
                 if (_DirtEnabled > 0.5)
                 {

@@ -35,6 +35,7 @@ Tools/run.sh -tf_test pond -tf_loc 12  # pond job: block, climb in, scrape, clim
 Tools/run.sh -tf_test bugs2            # wall push, throw through wall, NPC path, two-tank job
 Tools/run.sh -tf_test cleanfeel        # prop reachability, fish mesh NaNs, sponge grime, sticky scrub, scrub hold
 Tools/run.sh -tf_test fishlife         # air pump timer, stranded fish flopping and dying, wading squashes fish
+Tools/run.sh -tf_test lighting         # tank LED on/off (caustic spot light), shop light switch (l01..l06)
 Tools/run.sh -tf_test tour             # visit every job location (-tf_from 1 -tf_to 13), 2 shots each
 TF_W=2560 TF_H=1440 Tools/run.sh -tf_test ui -tf_shotname r1440   # every menu + phone app
 python Tools/sheet.py Tools/out/sheet.png "Tools/out/shots/t*.png"  # contact sheet to review many shots at once

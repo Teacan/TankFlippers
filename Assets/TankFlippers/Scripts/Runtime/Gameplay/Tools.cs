@@ -487,6 +487,7 @@ namespace TF
                 case IK.Computer: return "Use shop PC";
                 case IK.Customer: return "Talk";
                 case IK.Bed: return "Sleep (next day)";
+                case IK.LightSwitch: return world.lightsOff ? "Switch the lights on" : "Switch the lights off (show off the tank LEDs)";
                 default: return st.Prompt;
             }
         }

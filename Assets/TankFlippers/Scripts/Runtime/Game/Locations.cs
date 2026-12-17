@@ -48,7 +48,7 @@ namespace TF
         public bool salt => water == Water.Salt;
     }
 
-    public enum IK : byte { Van, SellBin, Bench, Trash, Customer, Computer, Door, SupplyShelf, Bed, Hose }
+    public enum IK : byte { Van, SellBin, Bench, Trash, Customer, Computer, Door, SupplyShelf, Bed, Hose, LightSwitch }
 
     public class Interact : MonoBehaviour
     {
@@ -67,6 +67,7 @@ namespace TF
                     case IK.Computer: return "Shop computer: order supplies";
                     case IK.SupplyShelf: return "Supply shelf";
                     case IK.Bed: return "Sleep until tomorrow";
+                    case IK.LightSwitch: return "Light switch";
                     case IK.Hose: return id == 1 ? "Grab the SALT water hose" : "Grab the FRESH water hose";
                     default: return "Use";
                 }
@@ -105,7 +106,7 @@ namespace TF
         public static LocInfo Build(int loc, int seed, Transform root)
         {
             var rng = new System.Random(seed * 31 + loc);
-            roomRects.Clear();
+            roomRects.Clear(); roomLights.Clear(); roomLamps.Clear();
             var info = new LocInfo { name = Def(loc).name };
             switch (loc)
             {
@@ -133,6 +134,8 @@ namespace TF
                 foreach (var cx in new[] { pa.min.x, pa.max.x }) foreach (var cz in new[] { pa.min.z, pa.max.z }) far = Mathf.Max(far, Vector3.Distance(new Vector3(cx, 0, cz), info.hoseReels[0]));
             }
             info.hoseLen = Mathf.Clamp(far * 1.6f + 10f, 26f, 75f);
+            foreach (var r in root.GetComponentsInChildren<MeshRenderer>(true))
+                if (r.name.Contains("Lamp") || r.name.Contains("Chandelier")) roomLamps.Add(r);
             return info;
         }
 
@@ -349,12 +352,63 @@ namespace TF
             go.transform.localPosition = pos;
             var l = go.AddComponent<Light>();
             l.type = LightType.Point; l.color = c; l.range = range; l.intensity = intensity; l.shadows = LightShadows.None;
+            roomLights.Add((l, intensity));
+        }
+
+        // ------------------------------------------------------------------ room lights + light switch
+        static readonly List<(Light l, float on)> roomLights = new List<(Light, float)>();
+        static readonly List<Renderer> roomLamps = new List<Renderer>();
+        static float lightsK = 1f, lightsTarget = 1f;
+        static readonly MaterialPropertyBlock lampMpb = new MaterialPropertyBlock();
+        static readonly int _GlowStrength = Shader.PropertyToID("_GlowStrength");
+
+        /// <summary>A wall switch for the room lights: off, the room goes dim and the tank LEDs carry the scene.</summary>
+        static void LightSwitch(Transform root, Vector3 pos, float yaw)
+        {
+            var mb = new MB();
+            mb.RoundBox(new Vector3(0, 0, 0.008f), new Vector3(0.09f, 0.13f, 0.016f), 0.006f, C("f4f0e8"));
+            mb.RoundBox(new Vector3(0, 0, 0.02f), new Vector3(0.032f, 0.055f, 0.014f), 0.006f, C("e0d8cc"));
+            mb.Box(new Vector3(0, -0.045f, 0.017f), new Vector3(0.012f, 0.006f, 0.002f), G("ffd040"));
+            Station(root, IK.LightSwitch, mb, pos, yaw);
+        }
+
+        /// <summary>Switch every room light of the loaded location (and the bulbs in the lamp models).</summary>
+        public static void SetRoomLights(bool on, bool instant)
+        {
+            lightsTarget = on ? 1f : 0f;
+            if (instant) lightsK = lightsTarget;
+            if (instant) ApplyLights();
+        }
+
+        /// <summary>Called every frame by World: fades the room lights after a switch flick.</summary>
+        public static void TickLights(float dt)
+        {
+            if (Mathf.Approximately(lightsK, lightsTarget)) return;
+            // a quick flicker on the way up, like a fluorescent tube catching
+            lightsK = Mathf.MoveTowards(lightsK, lightsTarget, dt * (lightsTarget > lightsK ? 3f : 6f));
+            ApplyLights();
+        }
+
+        static void ApplyLights()
+        {
+            float k = lightsK;
+            if (lightsTarget > 0.5f && k < 0.98f && Mathf.Sin(Time.time * 60f) > 0.3f) k *= 0.35f;
+            roomLights.RemoveAll(x => x.l == null);
+            foreach (var (l, on) in roomLights) l.intensity = on * Mathf.Lerp(0.04f, 1f, k);
+            roomLamps.RemoveAll(r => r == null);
+            foreach (var r in roomLamps)
+            {
+                r.GetPropertyBlock(lampMpb); lampMpb.SetFloat(_GlowStrength, Mathf.Lerp(0.1f, 2.5f, k)); r.SetPropertyBlock(lampMpb);
+            }
+            Boot.SetDim(Mathf.Lerp(0f, 1f, k));
         }
 
         // ------------------------------------------------------------------ 0: the shop
         static void Shop(Transform root, LocInfo info, System.Random rng)
         {
             Lights(H("fff0dc"), 1.25f, new Vector3(48, 35, 0), H("a8b8d8"), H("6a5a50"), H("4f9ae8"), H("cfe8ff"), H("8aa0b0"));
+            // light switch by the front door (inside, right of the door)
+            LightSwitch(root, new Vector3(-1.75f, 1.3f, 4.97f), 180);
             // sales floor 14 x 10, back room 14 x 5 behind (-z)
             var st = new RoomStyle { wallA = H("bfe6e8"), wallB = H("9fd4d8"), wallPattern = 3, floorA = H("e8e0d0"), floorB = H("c8bca8"), floorType = 4, height = 3.4f, trim = H("2f8fb0") };
             Room(root, new Vector3(-7, 0, -5), new Vector3(7, 0, 5), st,

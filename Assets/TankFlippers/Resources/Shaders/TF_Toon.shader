@@ -60,6 +60,7 @@ Shader "TF/Toon"
             #pragma multi_compile_fragment _ _SHADOWS_SOFT _SHADOWS_SOFT_LOW _SHADOWS_SOFT_MEDIUM _SHADOWS_SOFT_HIGH
             #pragma multi_compile_fragment _ _SCREEN_SPACE_OCCLUSION
             #pragma multi_compile _ _FORWARD_PLUS _CLUSTER_LIGHT_LOOP
+            #pragma multi_compile_fragment _ _LIGHT_COOKIES
             #pragma multi_compile_fog
 
             #include "TF_ToonCommon.hlsl"
@@ -117,7 +118,8 @@ Shader "TF/Toon"
                 }
                 else
                 {
-                    half soft = smoothstep(0.35, 0.6, hl) * band;
+                    // a little wrap so a light from above (tank LED) still reaches the sides of a fish
+                    half soft = smoothstep(0.22, 0.62, hl) * lerp(0.55, 1.0, band);
                     lit = albedo * light.color * saturate(atten) * soft;
                 }
                 float3 H = SafeNormalize(light.direction + V);

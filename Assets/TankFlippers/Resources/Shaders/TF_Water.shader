@@ -11,6 +11,8 @@ Shader "TF/Water"
         _WaveAmp ("Wave Amp", Float) = 0.008
         _WaveFreq ("Wave Freq", Float) = 9
         _Highlight ("Highlight", Float) = 0
+        _Lit ("LED on", Range(0,1)) = 1
+        _LedColor ("LED colour", Color) = (0,0,0,0)
     }
 
     SubShader
@@ -42,9 +44,12 @@ Shader "TF/Water"
                 half _WaveAmp;
                 half _WaveFreq;
                 half _Highlight;
+                half _Lit;
+                half4 _LedColor;
             CBUFFER_END
 
             float3 _TF_AmbientSky;
+            float _TF_RoomLight; // 1 = room lights on, ~0 = switched off (Boot.SetDim)
 
             struct Attributes { float4 positionOS : POSITION; float3 normalOS : NORMAL; float2 uv : TEXCOORD0; half4 color : COLOR; };
             struct Varyings
@@ -124,6 +129,15 @@ Shader "TF/Water"
                 col += fres * 0.15;
                 col *= (0.75 + 0.25 * ml.color) ;
                 col += _TF_AmbientSky * 0.05;
+                // hood LED: without it the water looks dim and murky-blue; with it, it glows from the top down
+                half vert = up > 0.5 ? 1.0 : saturate(i.uv.y);
+                half room = saturate(_TF_RoomLight);
+                // dark room + LED: the water itself stays dark and clear so the lit fish and gravel shine through
+                half bright = room * lerp(0.6, 1.0, _Lit) + _Lit * (1.0 - room) * 0.3 + 0.04;
+                col *= bright;
+                col = lerp(col, col * half3(0.78, 0.88, 1.08), 1.0 - _Lit);
+                alpha = saturate(alpha * lerp(1.0, 0.6, _Lit * (1.0 - room)) + (1.0 - _Lit) * 0.07);
+                col += _LedColor.rgb * (0.02 + 0.08 * vert * vert) * (0.6 + 0.6 * (1.0 - room));
                 col += _Highlight * half3(0.2, 0.18, 0.05);
                 return half4(col, saturate(alpha));
             }

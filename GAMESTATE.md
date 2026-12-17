@@ -1,6 +1,6 @@
 # Tank Flippers: Game State and Roadmap
 
-_Last updated: 2026-12-17 (owner feedback round: bubbles, bonk, glass aim, shop back door, visible dirt, Fishdex collected, put-back rule, human arms, in-hand cleaning, customer faces and reactions, backyard ponds, round-2 bug batch, cleaning feel, fish life)._ **Update this file every time you push** (move items, add the date).
+_Last updated: 2026-12-17 (owner feedback round: bubbles, bonk, glass aim, shop back door, visible dirt, Fishdex collected, put-back rule, human arms, in-hand cleaning, customer faces and reactions, backyard ponds, round-2 bug batch, cleaning feel, fish life, lighting)._ **Update this file every time you push** (move items, add the date).
 
 Legend: ✅ done and verified in an automated run · 🟡 implemented, needs more testing or polish · ⬜ planned
 
@@ -234,8 +234,12 @@ loads an existing slot without deleting it and logs the shop layout; the `shop` 
 14. ⬜ Upgrades become perks / upgrades unlocked through the level system.
 15. ✅ Customers walk through walls (2026-12-17): `NavGrid`, a lazily probed 0.25 m grid with A* and string-pulling;
     NPCs walk the path, a goal inside furniture walks to the closest free spot.
-16. ⬜ Room lighting.
-17. ⬜ Tank lighting: the tank gets darker when the LED is removed; the LED shines while plugged in.
+16. ✅ Room lighting (2026-12-17): a light switch by the shop's front door. Switched off, the room lights and
+    lamp bulbs fade out, sun and ambient drop to a blue evening, and the glass and water only show the light
+    around them, so the tank LEDs light the shop. Replicated with `Op.Lights` (snapshots too); resets per location.
+17. ✅ Tank LEDs (2026-12-17): a plugged-in LED is a spot light in the hood with animated water caustics (a
+    procedural cookie masked to the tank floor), coloured by model (warm bar, pink spectrum, blue reef). Without
+    one the water looks dim and bluish. The LED model only glows while installed and flickers when plugged in.
 18. ⬜ Build tanks from the ground up: gravel, decor and fish.
 19. ✅ Multi-tank jobs (2026-12-17): catch, drain, refill and return are tracked per fish and per tank, so one tank
     after the other works (each fish counts as caught once, even if put straight back).

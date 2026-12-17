@@ -447,6 +447,61 @@ namespace TF
         }
 
         // ------------------------------------------------------------------ runtime state
+        // ------------------------------------------------------------------ LED hood light
+        Light led; Texture2D[] ledCookies;
+        bool ledOn, ledKnown; Color ledCol = Color.white; float ledK = 1f, ledShown = -1f, ledFlick;
+        static readonly int _Lit = Shader.PropertyToID("_Lit"), _LedColor = Shader.PropertyToID("_LedColor");
+
+        /// <summary>Whether a working LED is plugged into this tank (World derives it from the equipment).</summary>
+        public void SetLed(bool on, Color c, float k)
+        {
+            if (!ledKnown) { ledKnown = true; ledShown = on ? 1f : 0f; } // already on when you arrive
+            else if (on && !ledOn) ledFlick = 0.35f;                     // plugged in: a little start-up flicker
+            ledOn = on; if (on) { ledCol = c; ledK = k; }
+        }
+        public bool LedOn => ledOn;
+        public static bool NoCookie; public static float LedBoost = 1f; // test switches
+
+        void UpdateLed()
+        {
+            if (spec.Pond || !ledKnown) return; // ponds are lit by the sky
+            float target = ledOn ? 1f : 0f;
+            if (ledShown < 0) ledShown = target;
+            ledShown = Mathf.MoveTowards(ledShown, target, Time.deltaTime * (ledOn ? 2.5f : 4f));
+            float shown = ledShown;
+            if (ledFlick > 0) { ledFlick -= Time.deltaTime; shown *= (Mathf.Sin(ledFlick * 70f) > -0.2f ? 1f : 0.15f); }
+            float depth = spec.size.y + 0.02f;
+            if (shown > 0.001f && led == null)
+            {
+                var go = new GameObject("LedLight");
+                go.transform.SetParent(transform, false);
+                go.transform.localPosition = new Vector3(0, glassBottom + depth, 0);
+                go.transform.localRotation = Quaternion.Euler(90, 0, 0);
+                led = go.AddComponent<Light>();
+                led.type = LightType.Spot; led.shadows = LightShadows.None; led.renderMode = LightRenderMode.ForcePixel;
+                led.spotAngle = TankLight.SpotAngle(spec.size, depth);
+                led.innerSpotAngle = led.spotAngle * 0.8f;
+                led.range = depth + 0.35f;
+                ledCookies = TankLight.Cookies(spec.size);
+            }
+            if (led != null)
+            {
+                bool on = shown > 0.001f;
+                if (led.enabled != on) led.enabled = on;
+                // inverse-square falloff: scale with depth so a deep tank's gravel gets as much light as a nano's
+                // the toon shader caps distance falloff at 1 and side faces get a third: in a dark room the LED has
+                // to carry the whole tank
+                led.intensity = shown * ledK * Mathf.Lerp(3.6f, 1.4f, Boot.RoomLight) * LedBoost;
+                led.color = ledCol;
+                led.cookie = NoCookie ? null : ledCookies[(int)(Time.time * 9f + index * 3) % TankLight.Frames];
+            }
+            if (waterMat != null)
+            {
+                waterMat.SetFloat(_Lit, shown);
+                waterMat.SetColor(_LedColor, ledCol * shown * ledK);
+            }
+        }
+
         public void SetWater(float lvl, float murkiness, Water type)
         {
             level = Mathf.Clamp01(lvl); murk = Mathf.Clamp01(murkiness); waterType = type;
@@ -480,6 +535,7 @@ namespace TF
                 waterMat.SetColor(Mats._DeepColor, new Color(0.1f, 0.5f, 0.55f, 0.55f));
             }
             UpdateBubbles();
+            UpdateLed();
             UpdatePondBlocker();
             UpdateLocalInTank();
             if (lilies != null)

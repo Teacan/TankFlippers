@@ -780,6 +780,65 @@ namespace TF
         }
         static Vector3 Flat(Vector3 v) { v.y = 0; return v; }
 
+        /// <summary>Lighting (-tf_test lighting): tank LED on/off, the shop light switch.</summary>
+        public static IEnumerator Lighting()
+        {
+            Options.Name = "Tester"; Options.Char = 0;
+            Session.Delete(4);
+            Session.Host(4, false);
+            yield return WaitGame();
+            Meta.I.tutorialDone = true;
+            HUD.CloseAllPopups();
+            var t = FirstTank();
+            var old = World.I.EquipIn(t, EquipType.Light);
+            if (old != null) World.I.S_RemoveProp(old);
+            var reef = ItemDB.All.Find(d => d.model == PM.LightReef);
+            World.I.S_SpawnProp(reef.id, t.v.transform.position, Quaternion.identity, false, t.id, (int)EquipType.Light);
+            if (t.level < 0.5f) { t.level = 1f; t.type = Water.Fresh; t.v.SetWater(1f, 0f, Water.Fresh); }
+            var frng = new System.Random(3);
+            for (int k = 0; k < 6; k++) World.I.S_SpawnFish(FishDB.Roll(frng, t.type, 0.5f, false, false).id, FC.Tank, t.id, t.v.SwimBoundsLocal.center + new Vector3((k - 2.5f) * 0.08f, 0, 0));
+            yield return new WaitForSeconds(1.5f);
+            bool ledOn = t.v.LedOn;
+            var led = t.v.GetComponentInChildren<Light>();
+            Log("LED installed: on " + ledOn + ", light " + (led != null ? led.type + " " + led.intensity.ToString("0.00") + " cookie " + (led.cookie != null) : "none"));
+            yield return FaceTank(t, 1.3f, 0.1f);
+            yield return new WaitForSeconds(0.3f);
+            yield return Boot.Shot("l01_lit");
+            float sun0 = Boot.Sun.intensity;
+            // flick the switch by the door
+            Interact sw = null; foreach (var it in World.I.root.GetComponentsInChildren<Interact>()) if (it.kind == IK.LightSwitch) sw = it;
+            yield return LookFrom(sw.transform.position + sw.transform.forward * 1.2f + Vector3.down * 1.3f, sw.transform.position);
+            yield return new WaitForSeconds(0.2f);
+            yield return Boot.Shot("l02_switch");
+            Cmd(w => w.B(TF.Cmd.Interact).B((byte)IK.LightSwitch).I(0));
+            yield return new WaitForSeconds(1.2f);
+            float sun1 = Boot.Sun.intensity;
+            yield return FaceTank(t, 1.3f, 0.1f);
+            yield return new WaitForSeconds(0.3f);
+            yield return Boot.Shot("l03_dark_room");
+            Log("led light: pos " + led.transform.position + " fwd " + led.transform.forward + " angle " + led.spotAngle.ToString("0") + " range " + led.range.ToString("0.00") + " int " + led.intensity.ToString("0.00") + " tank top " + t.v.transform.TransformPoint(new Vector3(0, t.v.glassBottom + t.v.spec.size.y, 0)));
+            yield return LookFrom(new Vector3(0, 0.05f, 3.6f) + World.I.root.position, t.v.transform.position + Vector3.up * 0.6f);
+            yield return new WaitForSeconds(0.2f);
+            yield return Boot.Shot("l04_dark_wide");
+            // unplug the LED: the tank goes dim
+            int lid = World.I.EquipIn(t, EquipType.Light).id;
+            yield return FaceTank(t, 1.3f, 0.1f);
+            Cmd(w => w.B(TF.Cmd.Unmount).I(lid)); yield return new WaitForSeconds(0.8f);
+            bool offAfter = !t.v.LedOn && (led == null || !led.enabled);
+            Cmd(w => w.B(TF.Cmd.DropAll)); yield return new WaitForSeconds(0.4f);
+            yield return FaceTank(t, 1.3f, 0.1f);
+            yield return Boot.Shot("l05_no_led");
+            Cmd(w => w.B(TF.Cmd.Interact).B((byte)IK.LightSwitch).I(0));
+            yield return new WaitForSeconds(1.2f);
+            float sun2 = Boot.Sun.intensity;
+            yield return Boot.Shot("l06_lights_on_no_led");
+            Log("switch: sun " + sun0.ToString("0.00") + " -> " + sun1.ToString("0.00") + " -> " + sun2.ToString("0.00") + (sun1 < sun0 * 0.4f && Mathf.Abs(sun2 - sun0) < 0.01f ? "  SWITCH OK" : "  SWITCH FAIL"));
+            Log("LED: on when installed " + ledOn + ", off when unplugged " + offAfter + (ledOn && led != null && led.cookie != null && offAfter ? "  LED OK" : "  LED FAIL"));
+            Session.Leave(false);
+            yield return new WaitForSeconds(0.5f);
+            Application.Quit();
+        }
+
         /// <summary>Fish life (-tf_test fishlife): an unplugged air pump runs a timer the fish die at, fish in a drained
         /// tank flop on the gravel and die, wading through a big tank squashes fish.</summary>
         public static IEnumerator FishLife()

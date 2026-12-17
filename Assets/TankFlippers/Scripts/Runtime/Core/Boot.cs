@@ -104,6 +104,7 @@ namespace TF
                 Physics.IgnoreLayerCollision(Layers.PlayerBlock, i, i != Layers.LocalPlayer && i != Layers.Player);
             }
             UpdateOutlineScale();
+            Shader.SetGlobalFloat("_TF_RoomLight", 1f);
             RenderSettings.ambientMode = AmbientMode.Flat;
             RenderSettings.ambientLight = new Color(0.5f, 0.52f, 0.6f);
             RenderSettings.fog = false;
@@ -127,11 +128,30 @@ namespace TF
             Cam.clearFlags = CameraClearFlags.Skybox;
         }
 
+        static float baseSun = 1.25f; static Color baseSky = Color.gray, baseGround = Color.gray; static float dim = 1f;
+        /// <summary>1 = room lights on, 0 = switched off.</summary>
+        public static float RoomLight => dim;
         public static void SetLighting(Color sunCol, float sunInt, Vector3 sunEuler, Color ambSky, Color ambGround)
         {
+            baseSun = sunInt; baseSky = ambSky; baseGround = ambGround; dim = 1f;
+            Shader.SetGlobalFloat("_TF_RoomLight", 1f);
             Sun.color = sunCol; Sun.intensity = sunInt; Sun.transform.rotation = Quaternion.Euler(sunEuler);
             Mats.SetAmbient(ambSky, ambGround);
             RenderSettings.ambientLight = Color.Lerp(ambSky, ambGround, 0.5f);
+        }
+
+        /// <summary>Room lights switched off (k → 0): sun and ambient go down, the blue of the evening creeps in.</summary>
+        public static void SetDim(float k)
+        {
+            if (Mathf.Approximately(k, dim) || Sun == null) return;
+            dim = k;
+            Shader.SetGlobalFloat("_TF_RoomLight", k);
+            Sun.intensity = baseSun * Mathf.Lerp(0.05f, 1f, k);
+            var night = new Color(0.36f, 0.42f, 0.75f);
+            var sky = Color.Lerp(baseSky * night, baseSky, k) * Mathf.Lerp(0.42f, 1f, k);
+            var ground = Color.Lerp(baseGround * night, baseGround, k) * Mathf.Lerp(0.3f, 1f, k);
+            Mats.SetAmbient(sky, ground);
+            RenderSettings.ambientLight = Color.Lerp(sky, ground, 0.5f);
         }
 
         // ------------------------------------------------------------------ screenshots for automated tests
