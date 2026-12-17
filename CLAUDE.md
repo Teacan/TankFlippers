@@ -53,6 +53,7 @@ Tools/run.sh -tf_test town             # town: drive the van, clipped trailer, b
 Tools/run.sh -tf_test shapes           # custom tank shapes: spec io, all 8 shapes in the shop, bent-glass dirt + sponge, designer (z01..z06, zs0..zs7): SHAPES OK / FAIL
 Tools/run.sh -tf_test pad              # virtual gamepad: walk, look, RB tool, pad prompts, View phone, stick cursor, A click, scroll, B, Menu (pd01..pd03): PAD OK / FAIL
 Tools/run.sh -tf_test shrink           # shrink ray solo: dive in, pull snails, chip crust, scrub inside glass, climb out, growth + save (sh00..sh08): SHRINK OK / FAIL
+Tools/run.sh -tf_test decor            # the 13 crystal / mineral / shell / coral / rock models in a tank, outside + tiny shots (de01..de06): DECOR OK / FAIL
 Tools/shrinklan.sh                     # host zaps the client, carries them to a tank, drops them in; client clears it and climbs out: SHRINKLAN OK + SHRINKJOIN OK
 Tools/run.sh -tf_test bench            # repair bench: unscrew, hand scrub, BZZZT with a bad part in, scrap, kit, rebuild; 4 devices + a service (rb01..rb07, rh01..rh07): BENCH OK / FAIL
 Tools/run.sh -tf_test outline          # 4 views x 6 shots, camera nudged 4 mm per shot; python Tools/flicker.py prints the % of pixels flipping
@@ -142,6 +143,12 @@ Tools/lan.sh                           # host + client on one PC: van ride (VAN 
     `NetPlayer.HoldPoint(holder)`; the tiny owner runs `PlayerController.Swim` (cc off, clamped inside the glass) and
     `PlayerTools.TinyUpdate` instead of tools. Snails / crust = `World.growths` (`GrowthRt`, `Op.Growth` 41: 0 spawn, 1 size,
     2 remove), drawn by `GrowthView` (no colliders: picked by a ray-sphere test). `Fx.Scale` shrinks particle bursts.
+    In a tank the diver keeps `TinyToolOk` tools (`TinyStats` per tool). `Art/Underwater.cs` adds a
+    `FullScreenPassRendererFeature` (TF_Underwater shader) to the renderer **at runtime** and enables it only while the
+    local player is under water; it gets the tank's world→local matrix and water box as `_UW_*` globals.
+  * **Pandazole decor (optional):** `Scripts/Editor/TFPandazole.cs` bakes prefabs of a locally imported Asset Store
+    pack into `Resources/Pandazole/<PM>.asset` meshes, fitted to the procedural model's bounds; `PropArt.Get` prefers
+    them. Both the pack and the baked meshes are git-ignored (EULA): never commit them.
   * **Net minigame:** `NetUpdate` dips the hoop into the tank (`np.NetInWorld`, `worldNetBag`), the client sends
     `Cmd.NetCatch` (39) per fish and the server validates distance to the hoop.
 * **Art:** `MB` mesh builder (transform stack, primitives, rounded boxes), `Mats` (material cache, `Toon`,
@@ -196,6 +203,10 @@ Tools/lan.sh                           # host + client on one PC: van ride (VAN 
   rock walls high-contrast and clean water clear, or they vanish into the haze.
 * Shrunk players have their capsule collider switched off (a carried friend in front of the camera ate the aim ray at the
   tank). Pick tiny players with `PlayerTools.PlayerOnRay`, not physics.
+* Never add renderer features by editing `PC_Renderer.asset` for runtime-only effects: batch builds rewrite the Settings
+  assets and they are not committed. Add the feature in code (see `Underwater.AddFeature`) and remove it in `OnDestroy`.
+* A mesh that replaces a procedural prop model must keep its exact bounds (box collider and the prop's 3D dirt map are
+  built from them; peers without the replacement must stay in sync).
 * `ToolId` values are not saved (tools are derived from upgrades), so `Shrink` could go before `Count`; `ToolNames` /
   `ToolHints` are indexed by it.
 * **New items go at the END of `ItemDB`'s constructor** (and new `PM` values at the end of the enum): saves store

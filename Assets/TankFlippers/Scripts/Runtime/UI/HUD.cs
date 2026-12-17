@@ -577,7 +577,7 @@ namespace TF
             else { prompt.text = prompt2.text = targetName.text = ""; pctBg.gameObject.SetActive(false); targetPct.gameObject.SetActive(false); holdRing.enabled = false; }
 
             // underwater: a soft teal wash, gently pulsing
-            float uw = PlayerController.Underwater ? 0.2f + 0.03f * Mathf.Sin(Time.time * 1.7f) : 0f;
+            float uw = PlayerController.Underwater ? (Underwater.PassActive ? 0.04f : 0.2f) + 0.02f * Mathf.Sin(Time.time * 1.7f) : 0f; // the full-screen pass does the real work
             var uc = uwTint.color; uc.a = Mathf.Lerp(uc.a, uw, 1 - Mathf.Exp(-8f * dt)); uwTint.color = uc;
             if (uwTint.enabled != uc.a > 0.003f) uwTint.enabled = uc.a > 0.003f;
 

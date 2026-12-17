@@ -1,6 +1,6 @@
 # Tank Flippers: Game State and Roadmap
 
-_Last updated: 2026-12-17 (owner round 3: outline flicker fixed (stable edge detection + SMAA, the Outline option works again), stone backdrops are real 3D rock walls, repairs happen hands-on at the shop's repair bench (take apart, scrub, scrap, replace, put back together) and Sparky's sells Spare Parts Kits instead of repairing; shrink ray: zap a friend (or yourself when solo), carry them to a tank, they swim inside and scrub, pull snails and chip lime crust that grows over time; town round 2: the town is now a street grid with traffic-light crossings, a roundabout and a curvy ring road, cars turn and obey the lights, the van no longer gets stuck when a car clips the trailer, custom tanks have free sizes and 8 shapes; town update: a whole town around the shop with traffic, pedestrians, a park and three stores you drive to in the van: Reef & Ripple fish store, Sparky's Spares electronics + repair, Glass Act custom tanks; local Unity run: the cloud session's code compiles and every test passes, new `pad` test, culture, NPC label and trophy-dot fixes; cloud session: tool hint, name tags, hand-mode dead zone, host-quit message, four new tests, trophies + career stats, controller support; before that the owner feedback round: bubbles, bonk, glass aim, shop back door, visible dirt, Fishdex collected, put-back rule, human arms, in-hand cleaning, customer faces and reactions, backyard ponds, round-2 bug batch, cleaning feel, fish life, lighting, perks, plant effects, gravel swap, workshop: cleaning table, Decor Studio, shelves, FishBay, setup jobs, night jobs: lake poaching and the fish heist; visual polish pass: house exteriors, yards and streets, phone redesign, characters, van, paintings, hedges). Round 2 is complete._ **Update this file every time you push** (move items, add the date).
+_Last updated: 2026-12-17 (owner round 4: tiny divers take sponge / scraper / brush / gravel vac into the tank, a real underwater look (fog, caustics, light shafts, the surface from below, low-pass sound), swim animations in first and third person, 13 new crystal / mineral / shell / coral / rock decor items and an optional Pandazole pack importer; owner round 3: outline flicker fixed (stable edge detection + SMAA, the Outline option works again), stone backdrops are real 3D rock walls, repairs happen hands-on at the shop's repair bench (take apart, scrub, scrap, replace, put back together) and Sparky's sells Spare Parts Kits instead of repairing; shrink ray: zap a friend (or yourself when solo), carry them to a tank, they swim inside and scrub, pull snails and chip lime crust that grows over time; town round 2: the town is now a street grid with traffic-light crossings, a roundabout and a curvy ring road, cars turn and obey the lights, the van no longer gets stuck when a car clips the trailer, custom tanks have free sizes and 8 shapes; town update: a whole town around the shop with traffic, pedestrians, a park and three stores you drive to in the van: Reef & Ripple fish store, Sparky's Spares electronics + repair, Glass Act custom tanks; local Unity run: the cloud session's code compiles and every test passes, new `pad` test, culture, NPC label and trophy-dot fixes; cloud session: tool hint, name tags, hand-mode dead zone, host-quit message, four new tests, trophies + career stats, controller support; before that the owner feedback round: bubbles, bonk, glass aim, shop back door, visible dirt, Fishdex collected, put-back rule, human arms, in-hand cleaning, customer faces and reactions, backyard ponds, round-2 bug batch, cleaning feel, fish life, lighting, perks, plant effects, gravel swap, workshop: cleaning table, Decor Studio, shelves, FishBay, setup jobs, night jobs: lake poaching and the fish heist; visual polish pass: house exteriors, yards and streets, phone redesign, characters, van, paintings, hedges). Round 2 is complete._ **Update this file every time you push** (move items, add the date).
 
 Legend: ✅ done and verified in an automated run · 🟡 implemented, needs more testing or polish · ⬜ planned
 
@@ -474,6 +474,42 @@ the new `-tf_test shapes` (SHAPES OK, z01..z06 + zs0..zs7) and the regression ru
   their capsule is off (they never block aiming at the tank they swim in). Tests: `-tf_test shrink` (solo: dive, 2 snails
   + 2 crust removed, inner glass scrubbed, climb out, growth, save/load: SHRINK OK) and `Tools/shrinklan.sh` (host zaps,
   picks up, drops into a tank; the client clears it and climbs out: SHRINKLAN OK + SHRINKJOIN OK).
+
+### Owner feedback round 4 (2026-12-17: "I can't use my tools in the tank", "make it look like you're under water", "are there swim animations?", "add assets from the Pandazole Nature Environment pack: corals, minerals, crystals, rocks, shells")
+
+* ✅ **Tools in the tank.** A tiny diver keeps the cleaning tools: Hands, Sponge, Magnet Scraper, Algae Brush and Gravel
+  Vac (`PlayerTools.TinyToolOk`; the hotbar shows only those, [1–5] / wheel switch). Each works its own way at tiny size
+  (`TinyStats`): sponge = wide wipe on glass and decor but slides off snails and crust; scraper = strongest on glass and
+  chips crust twice as fast as hands; brush = glass, decor and gravel, good on both growths; gravel vac = gravel only and
+  sucks snails up. Tool tiers scale the strength. The view model shows the tool (scaled with the player) and rubs in
+  small circles while working; the scrub / vac loop sounds play.
+* ✅ **Underwater look** (`Art/Underwater.cs`, `Resources/Shaders/TF_Underwater.shader`). A full-screen pass added to the
+  URP renderer **at runtime** (the renderer asset in the repo is unchanged; the editor removes it again on exit) and
+  switched on only while the local player is under water in a tank. Worked out in tank space (world→tank matrix + water
+  box): depth fog only over the in-water part of each view ray, coloured from that tank's water (fresh teal, salt blue,
+  murky green, dark when the LED and room light are off), Voronoi **caustics** on everything that faces up, **light
+  shafts** marched from the surface, the **surface from below** (Snell's window inside ~49°, a silvery mirror outside
+  it, a bright rim), the room seen through the glass tinted, a gentle wobble and darker corners. Plus drifting specks
+  around the camera and a low-pass filter on all sound (800 Hz). Bug fix on the way: the swim bounds kept the diver out
+  of the front instead of the rock wall at the back.
+* ✅ **Swim animations.** First person: breaststroke with both arms (a mirrored left arm appears), a little surge and a
+  puff of bubbles per stroke, sculling circles while treading water (`PlayerController.StrokePhase / StrokeAmt`,
+  `ViewModel.SwimStroke`). Third person: `CharRig.swim` = front crawl (arms wheel round, body rolls, flutter kick) when
+  moving, sculling + eggbeater legs when not; `NetPlayer` lies the rig forward around the hips. `ArmRig` now scales with
+  a shrunk player.
+* ✅ **13 new decor items** (end of `ItemDB`, `PM.Geode … PM.WhaleBones`, procedural in `PropArt`): Amethyst Geode,
+  Crystal Cluster (glowing tips), Quartz Spire, Ore Rock (gold, malachite, ruby and sapphire points), Giant Clam (blue
+  mantle, pearl), Conch Shell, Scallop Shells, Starfish, Table Coral and Tube Coral (salt water), Basalt Columns, Mossy
+  Boulder, Whale Bones. AquaMart lists them by level. Test: `-tf_test decor` (de01..de06: DECOR OK).
+* ✅ **Pandazole pack (optional, local only).** The pack is free but under the Asset Store EULA, so it never goes into
+  this public repo (git-ignored). In the editor: get it in Package Manager → My Assets, then **Tank Flippers → Import
+  Pandazole Decor** (`Scripts/Editor/TFPandazole.cs`) bakes matching corals, crystals, gem nodes, rocks and bones into
+  vertex-coloured meshes in `Resources/Pandazole/` (also git-ignored); `PropArt.Get` uses them for those models. Each
+  baked mesh is fitted to the procedural model's exact bounds, so colliders and prop dirt match players without the pack.
+  Not tried with the real pack yet (it wasn't downloaded on this PC).
+* Tests: `shrink` now also checks the tools in the tank, swimming and the underwater pass (on in the tank, off after
+  climbing out); `chars` adds swim shots (ch7, ch8); regression `saveload`, `shop`, `workshop`, `tools`,
+  `Tools/shrinklan.sh` all OK.
 
 ### Cloud session 2026-12-17: verified locally in Unity on 2026-12-17
 

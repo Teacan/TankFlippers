@@ -2445,6 +2445,10 @@ namespace TF
             yield return new WaitForSeconds(1.2f);
             bool inTank = w.TinyState(me) == World.TinyTank;
             yield return Boot.Shot("mpc3_in_tank");
+            // swim a lap so the host sees the stroke animation
+            In.FakeMove = new Vector2(0.35f, 1f);
+            yield return new WaitForSeconds(2.4f);
+            In.FakeMove = Vector2.zero;
             TankRt tank = null;
             if (inTank) w.tanks.TryGetValue(w.TinyOf(me).tank, out tank);
             int removed = 0;
@@ -2495,9 +2499,40 @@ namespace TF
             bool dove = w.TinyState(NetBoot.LocalId) == World.TinyTank;
             Log("dove " + dove + " scale " + PlayerController.I.TinyS.ToString("0.000") + " underwater " + PlayerController.Underwater + " eye " + PlayerController.Cam.transform.position);
             yield return Boot.Shot("sh03_inside");
-            // pull every snail, chip every crust
+            // the cleaning tools come along into the tank
+            var av = PlayerTools.I.Available();
+            bool toolsOk = av.Contains(ToolId.Sponge) && av.Contains(ToolId.Scraper) && av.Contains(ToolId.Brush) && av.Contains(ToolId.GravelVac) && !av.Contains(ToolId.Shrink);
+            Log("tiny tools " + string.Join(",", av));
+            bool uwOk = Underwater.PassActive && Underwater.Amount > 0.9f;
+            Log("underwater pass " + Underwater.PassActive + " amount " + Underwater.Amount.ToString("0.00"));
+            // swim forward a bit: arm strokes
+            In.FakeMove = new Vector2(0, 1f);
+            yield return new WaitForSeconds(0.9f);
+            yield return Boot.Shot("sh03b_swim");
+            yield return new WaitForSeconds(0.35f);
+            yield return Boot.Shot("sh03c_swim");
+            In.FakeMove = Vector2.zero;
+            // the look: up at the surface from below, and across the tank
+            {
+                var midL = new Vector3(0, tv.glassBottom + 0.12f, 0.05f);
+                var eyeW = tv.transform.TransformPoint(midL);
+                yield return TinyLook(eyeW, tv.transform.TransformPoint(midL + new Vector3(0.12f, 0.5f, -0.1f)));
+                yield return new WaitForSeconds(0.3f);
+                yield return Boot.Shot("sh03d_up");
+                yield return TinyLook(tv.transform.TransformPoint(new Vector3(tv.spec.size.x * 0.4f, tv.glassBottom + 0.16f, 0.1f)), tv.transform.TransformPoint(new Vector3(-tv.spec.size.x * 0.4f, tv.glassBottom + 0.1f, -0.05f)));
+                yield return new WaitForSeconds(0.3f);
+                yield return Boot.Shot("sh03e_across");
+            }
+            Log("swimming " + PlayerController.I.Swimming + " stroke " + PlayerController.I.StrokeAmt.ToString("0.00"));
+            // pull every snail, chip every crust (with the scraper)
+            PlayerTools.I.SetTool(ToolId.Scraper);
+            yield return new WaitForSeconds(0.4f);
+            toolsOk &= PlayerTools.I.tool == ToolId.Scraper;
             int removed = 0;
             yield return ClearGrowths(t, "sh04_snail", "sh05_crust", n => removed = n);
+            PlayerTools.I.SetTool(ToolId.Sponge);
+            yield return new WaitForSeconds(0.4f);
+            toolsOk &= PlayerTools.I.tool == ToolId.Sponge;
             // scrub the front glass from inside
             long before = pane.LayerSum(0);
             var pc0 = tv.transform.TransformPoint(new Vector3(0, tv.glassBottom + tv.spec.size.y * 0.42f, tv.spec.size.z * 0.5f));
@@ -2541,8 +2576,84 @@ namespace TF
             yield return WaitGame();
             int loaded = 0; foreach (var g in World.I.growths.Values) loaded++;
             Log("after reload " + loaded);
-            bool ok = dove && removed == g0 && after < before * 0.97f && surf && outOk && grown > 0 && loaded == grown;
+            bool uwOff = !Underwater.PassActive;
+            Log("tools ok " + toolsOk + " underwater on " + uwOk + " off after " + uwOff);
+            bool ok = dove && toolsOk && uwOk && uwOff && removed == g0 && after < before * 0.97f && surf && outOk && grown > 0 && loaded == grown;
             yield return Finish(ok ? "SHRINK OK" : "SHRINK FAIL");
+        }
+
+        /// <summary>The crystal / mineral / shell / coral / rock decor: every new model in the biggest shop tank, seen
+        /// from outside and by a tiny diver (de01..de06), and listed in the shop.</summary>
+        public static IEnumerator DecorTest()
+        {
+            Options.Name = "Tester"; Options.Char = 0;
+            Session.Delete(3);
+            Session.Host(3, false);
+            yield return WaitGame();
+            var w = World.I;
+            HUD.CloseAllPopups();
+            var t = WetTank();
+            if (t == null) { yield return Finish("DECOR FAIL (no tank)"); yield break; }
+            var tv = t.v;
+            PM[] models = { PM.Geode, PM.CrystalCluster, PM.QuartzSpire, PM.MineralRock, PM.ClamShell, PM.Conch, PM.Scallops, PM.Starfish, PM.TableCoral, PM.TubeCoral, PM.PillarRocks, PM.MossyBoulder, PM.WhaleBones };
+            int listed = 0, magenta = 0;
+            foreach (var m in models)
+            {
+                foreach (var d in ItemDB.All) if (d.model == m && !d.hidden && d.cat == ItemCat.Decor) { listed++; break; }
+                var mesh = PropArt.Get(m);
+                foreach (var c in mesh.colors32) if (c.r == 255 && c.g == 0 && c.b == 255) { magenta++; break; }
+                var b = mesh.bounds;
+                Log(m + " bounds " + b.size.ToString("0.000") + " verts " + mesh.vertexCount);
+            }
+            // hide what's in there and lay the new decor out in two rows
+            foreach (Transform c in tv.decorRoot) c.gameObject.SetActive(false);
+            var hx = tv.spec.size.x * 0.5f - 0.09f;
+            for (int i = 0; i < models.Length; i++)
+            {
+                int row = i < 7 ? 0 : 1, col = row == 0 ? i : i - 7, n = row == 0 ? 7 : 6;
+                var pv = PropView.Create(models[i], tv.decorRoot, false, false);
+                float x = Mathf.Lerp(-hx, hx, n == 1 ? 0.5f : col / (float)(n - 1));
+                pv.transform.localPosition = new Vector3(x, tv.baseY, row == 0 ? -tv.spec.size.z * 0.18f : tv.spec.size.z * 0.17f);
+                pv.transform.localRotation = Quaternion.Euler(0, row == 0 ? -10f + i * 7f : 15f - i * 5f, 0);
+            }
+            // close-ups from outside through the front glass (free camera)
+            var shotsOut = new (Vector3 eye, Vector3 at, string n)[]
+            {
+                (new Vector3(0, tv.baseY + 0.2f, tv.spec.size.z * 0.5f + 0.75f), new Vector3(0, tv.baseY + 0.05f, 0), "de01_front"),
+                (new Vector3(-hx * 0.55f, tv.baseY + 0.12f, tv.spec.size.z * 0.5f + 0.1f), new Vector3(-hx * 0.55f, tv.baseY + 0.04f, -0.02f), "de02_left"),
+                (new Vector3(hx * 0.55f, tv.baseY + 0.12f, tv.spec.size.z * 0.5f + 0.1f), new Vector3(hx * 0.55f, tv.baseY + 0.04f, -0.02f), "de03_right"),
+            };
+            PlayerTools.I.SetTool(ToolId.Hands);
+            if (ViewModel.I != null) ViewModel.I.hideModel = true;
+            foreach (var v in shotsOut)
+            {
+                var pe = tv.transform.TransformPoint(v.eye); var pa = tv.transform.TransformPoint(v.at);
+                PlayerController.ViewPos = pe; PlayerController.ViewRot = Quaternion.LookRotation(pa - pe); PlayerController.ViewOn = true;
+                yield return new WaitForSeconds(1.1f);
+                yield return Boot.Shot(v.n);
+            }
+            PlayerController.ViewOn = false;
+            if (ViewModel.I != null) ViewModel.I.hideModel = false;
+            yield return new WaitForSeconds(0.6f);
+            // tiny: see it all from the gravel
+            yield return FaceTank(t, 1.2f, -0.05f);
+            PlayerTools.I.SetTool(ToolId.Shrink);
+            yield return new WaitForSeconds(0.6f);
+            In.FakeRMBFrame = Time.frameCount + 1;
+            yield return new WaitForSeconds(1.6f);
+            bool dove = w.TinyState(NetBoot.LocalId) == World.TinyTank;
+            float gy = tv.baseY + 0.07f;
+            yield return TinyLook(tv.transform.TransformPoint(new Vector3(-hx * 0.2f, gy, tv.spec.size.z * 0.42f)), tv.transform.TransformPoint(new Vector3(-hx * 0.75f, tv.baseY + 0.04f, -tv.spec.size.z * 0.15f)));
+            yield return new WaitForSeconds(0.4f);
+            yield return Boot.Shot("de04_tiny_left");
+            yield return TinyLook(tv.transform.TransformPoint(new Vector3(hx * 0.2f, gy, tv.spec.size.z * 0.42f)), tv.transform.TransformPoint(new Vector3(hx * 0.75f, tv.baseY + 0.04f, -tv.spec.size.z * 0.1f)));
+            yield return new WaitForSeconds(0.4f);
+            yield return Boot.Shot("de05_tiny_right");
+            yield return TinyLook(tv.transform.TransformPoint(new Vector3(0, tv.baseY + 0.03f, 0.02f)), tv.transform.TransformPoint(new Vector3(hx * 0.3f, tv.baseY + 0.12f, -tv.spec.size.z * 0.3f)));
+            yield return new WaitForSeconds(0.4f);
+            yield return Boot.Shot("de06_tiny_up");
+            Log("listed " + listed + "/" + models.Length + " placeholder meshes " + magenta + " dove " + dove);
+            yield return Finish(listed == models.Length && magenta == 0 && dove ? "DECOR OK" : "DECOR FAIL");
         }
 
         public static IEnumerator OutlineTest()

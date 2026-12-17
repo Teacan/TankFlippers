@@ -205,12 +205,17 @@ namespace TF
                 rig.hasLook = !IsOwner;
                 rig.lookAt = EyePos + Aim * 3f;
                 if (!IsOwner && rig.body) rig.transform.localRotation = Quaternion.identity;
-                if (!IsOwner && World.I != null && World.I.TinyState(OwnerClientId) == World.TinyTank)
+                bool inTank = World.I != null && World.I.TinyState(OwnerClientId) == World.TinyTank;
+                rig.swim = inTank ? 1f : 0f;
+                if (!IsOwner && inTank)
                 {
                     // swimming: lie flat when moving, a little kick
                     swimK = Mathf.Lerp(swimK, Mathf.Clamp01(speed / 0.15f), 1 - Mathf.Exp(-5f * dt));
-                    rig.transform.localRotation = Quaternion.Euler(75f * swimK, 0, Mathf.Sin(Time.time * 7f) * 8f * swimK);
-                    rig.transform.localPosition = Vector3.up * (0.06f * swimK * scale);
+                    // lie forward around the hips (the rig rolls and kicks by itself: CharRig.swim)
+                    var rot = Quaternion.Euler(75f * swimK, 0, 0);
+                    var pivot = Vector3.up * 0.95f;
+                    rig.transform.localRotation = rot;
+                    rig.transform.localPosition = pivot - rot * pivot;
                 }
                 else if (swimK > 0) { swimK = 0; rig.transform.localPosition = Vector3.zero; }
                 // tool in hand (remote only - local has a view model)

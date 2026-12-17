@@ -38,6 +38,14 @@ crashlytics-build.properties
 /Assets/TankFlippers/Resources/Fonts/segui*.ttf
 /Assets/TankFlippers/Resources/Fonts/segui*.ttf.meta
 
+# Asset Store packs (EULA: not redistributable) and what TFPandazole bakes from them
+/Assets/Pandazole*/
+/Assets/Pandazole*.meta
+/Assets/**/Pandazole*/
+/Assets/**/Pandazole*.meta
+/Assets/TankFlippers/Resources/Pandazole/
+/Assets/TankFlippers/Resources/Pandazole.meta
+
 # Local test output of the Tools/ scripts
 /Tools/out/
 

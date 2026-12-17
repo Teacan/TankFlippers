@@ -18,6 +18,7 @@ namespace TF
         public float emoteT;
         public Vector3 lookAt; public bool hasLook;
         public float scrub;            // 0..1 arm working
+        public float swim;             // 0..1 swimming (a shrunk player in a tank): crawl when moving, treading water when not
         public GameObject[] faces;     // one per BodyArt expression (null for robots)
         public int expr;               // expression to show (BodyArt.Expr*)
         int exprShown;
@@ -25,7 +26,7 @@ namespace TF
         public int react = -1;
         public float reactAge;
         public Vector3 reactFrom = Vector3.forward;
-        float phase, blinkT = 2f, breathPhase = -1f;
+        float phase, blinkT = 2f, breathPhase = -1f, swimPhase, swimBlend;
         Quaternion headBase;
 
         void Start() { if (head) headBase = head.localRotation; }
@@ -145,6 +146,27 @@ namespace TF
                 case 8: bodyTilt = Mathf.Sin(emoteT * 20) * 8; aL = new Vector3(-30, 0, -60); aR = new Vector3(-30, 0, 60); break;
             }
             float bodyRoll = 0; Vector3 bodyOff = Vector3.zero; Quaternion headAdd = Quaternion.identity;
+            swimBlend = Mathf.MoveTowards(swimBlend, swim, dt * 3f);
+            if (swimBlend > 0.01f)
+            {
+                // front crawl when moving (arms wheel round, body rolls, legs flutter), sculling and an eggbeater kick when not
+                float mk = Mathf.Clamp01(sp / 0.8f);
+                swimPhase += dt * Mathf.Lerp(0.6f, 1.25f, mk);
+                float a = swimPhase * 360f;
+                var cL = new Vector3(-180f + Mathf.Repeat(a, 360f), 0, -14f);
+                var cR = new Vector3(-180f + Mathf.Repeat(a + 180f, 360f), 0, 14f);
+                float tt = Time.time * 3f;
+                var tL = new Vector3(-35f + Mathf.Sin(tt) * 20f, 0, -58f + Mathf.Cos(tt) * 16f);
+                var tR = new Vector3(-35f + Mathf.Sin(tt + 1.5f) * 20f, 0, 58f - Mathf.Cos(tt + 1.5f) * 16f);
+                aL = Vector3.Lerp(aL, Vector3.Lerp(tL, cL, mk), swimBlend);
+                aR = Vector3.Lerp(aR, Vector3.Lerp(tR, cR, mk), swimBlend);
+                float kick = Mathf.Sin(swimPhase * Mathf.PI * 2f * 2.5f) * Mathf.Lerp(16f, 26f, mk);
+                lL = Vector3.Lerp(lL, new Vector3(kick, 0, -4f - (1 - mk) * 10f), swimBlend);
+                lR = Vector3.Lerp(lR, new Vector3(-kick, 0, 4f + (1 - mk) * 10f), swimBlend);
+                bodyY = Mathf.Lerp(bodyY, 0, swimBlend);
+                bodyRoll += Mathf.Sin(swimPhase * Mathf.PI * 2f) * 16f * mk * swimBlend;
+                headAdd = Quaternion.Euler(-35f * mk * swimBlend, 0, 0); // look ahead, not at the floor
+            }
             bool reacting = react >= 0;
             if (reacting) ReactPose(ref aL, ref aR, ref lL, ref lR, ref bodyTilt, ref bodyYaw, ref bodyRoll, ref bodyY, ref bodyOff, ref headAdd);
             float limbK = 1 - Mathf.Exp(-(reacting ? 24 : 14) * dt);

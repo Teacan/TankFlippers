@@ -116,7 +116,15 @@ namespace TF
         public List<ToolId> Available()
         {
             var l = new List<ToolId>();
-            for (int i = 0; i < (int)ToolId.Count; i++) if (Meta.I.HasTool((ToolId)i)) l.Add((ToolId)i);
+            byte ts = World.I != null ? World.I.TinyState(NetBoot.LocalId) : (byte)0;
+            for (int i = 0; i < (int)ToolId.Count; i++)
+            {
+                var t = (ToolId)i;
+                if (!Meta.I.HasTool(t)) continue;
+                if (ts == World.TinyTank && !TinyToolOk(t)) continue; // tiny in a tank: the cleaning tools come along
+                if (ts != 0 && ts != World.TinyTank && t != ToolId.Hands) continue;
+                l.Add(t);
+            }
             return l;
         }
 
@@ -184,7 +192,7 @@ namespace TF
             // ---------------- tool selection (locked while carrying a trailer hose or with the net in the water)
             bool seated = NightView.Driving || VanDrive.Seated;
             if (seated && tool != ToolId.Hands) SetTool(ToolId.Hands);
-            bool tinyLock = LocalTiny || world.CarriedBy(NetBoot.LocalId) != World.NoOne;
+            bool tinyLock = (LocalTiny && world.TinyState(NetBoot.LocalId) != World.TinyTank) || world.CarriedBy(NetBoot.LocalId) != World.NoOne;
             if (!In.Blocked && carry < 0 && !netIn && !Inspecting && !AtTable && !AtBench && !seated && !tinyLock)
             {
                 var avail = Available();
@@ -1468,11 +1476,12 @@ namespace TF
             float scrub = scrubIntensity;
             bool rubbing = engaged && (tool == ToolId.Scraper || tool == ToolId.Sponge || tool == ToolId.Brush || Inspecting) && contactSpeed > 0.05f && !(tool == ToolId.Scraper && magnetLost);
             float rubAmt = Mathf.Clamp01(contactSpeed / 0.6f);
+            if (TinyScrubbing && tool != ToolId.GravelVac) { rubbing = true; rubAmt = 0.55f; }
             Sfx.Loop(0, rubbing, 0.2f + rubAmt * 0.45f, (tool == ToolId.Scraper ? 1.25f : tool == ToolId.Brush ? 1.5f : 0.9f) + rubAmt * 0.25f);
             bool water = (Carrying >= 0 && using_) || (tool == ToolId.Hose && siphonFlow);
             Sfx.Loop(1, water, 0.5f, Carrying >= 0 ? 1.1f : 0.7f);
             Sfx.Loop(2, tool == ToolId.Washer && using_ && Carrying < 0, 0.6f, 1f + scrub * 0.15f);
-            Sfx.Loop(3, tool == ToolId.GravelVac && engaged && vacClog < 1f, 0.4f, 1f + scrub * 0.3f - vacClog * 0.35f);
+            Sfx.Loop(3, tool == ToolId.GravelVac && (engaged && vacClog < 1f || TinyScrubbing), 0.4f, (1f + scrub * 0.3f - vacClog * 0.35f) * (TinyScrubbing ? 1.6f : 1f));
             Sfx.Loop(4, netIn, 0.15f + scrub * 0.5f, 0.8f + scrub * 0.5f);
         }
 
@@ -1622,10 +1631,17 @@ namespace TF
             {
                 if (World.I != null && World.I.HeldBy(NetBoot.LocalId) != null) { p += new Vector3(-0.08f, 0.04f, 0.05f); r += new Vector3(-20, 0, 0); }
                 if (NetPlayer.Local.emote == 1) { p += new Vector3(0, 0.25f, 0.05f); r += new Vector3(-70, 0, Mathf.Sin(Time.time * 12) * 25); }
-                if (PlayerTools.TinyScrubbing) { float a = Time.time * 16f; p += new Vector3(-0.07f + Mathf.Cos(a) * 0.03f, 0.08f + Mathf.Sin(a) * 0.025f, 0.12f); r += new Vector3(-45, 0, 0); }
                 if (World.I != null && World.I.CarriedBy(NetBoot.LocalId) != World.NoOne) { p += new Vector3(-0.115f, 0.075f, -0.075f); r += new Vector3(-15, 0, 25); }
                 if (NetPlayer.Local.emote == 3) { p += new Vector3(-0.05f, 0.3f, 0.1f); r += new Vector3(-80, 0, 0); }
             }
+            if (PlayerTools.TinyScrubbing)
+            {
+                // the tiny diver works with the whole arm: quick little circles
+                float a = Time.time * (cur == ToolId.Scraper ? 11f : 16f);
+                if (cur == ToolId.Hands) { p += new Vector3(-0.07f + Mathf.Cos(a) * 0.03f, 0.08f + Mathf.Sin(a) * 0.025f, 0.12f); r += new Vector3(-45, 0, 0); }
+                else { p += new Vector3(-0.05f + Mathf.Cos(a) * 0.025f, 0.05f + Mathf.Sin(a) * 0.02f, 0.06f); r += new Vector3(-20f + Mathf.Sin(a) * 6f, 0, Mathf.Cos(a) * 8f); }
+            }
+            else if (cur == ToolId.Hands && PlayerController.I != null && PlayerController.I.Swimming) SwimStroke(ref p, ref r, ref sc);
             if (grabT < 1) { float g = Mathf.Sin(grabT * Mathf.PI); p += new Vector3(-0.03f, 0.02f, 0.09f) * g; r += new Vector3(-12f, 0, 0) * g; }
             p.z -= kick * 0.08f; r.x -= kick * 18f;
             pos = Vector3.Lerp(pos, p, 1 - Mathf.Exp(-18 * dt));
@@ -1638,6 +1654,56 @@ namespace TF
             UpdateArm(hide);
         }
 
+        // ---- swimming (tiny diver, empty hands): breaststroke with both arms
+        ArmRig armL;
+        bool stroking;
+        static readonly Vector3[] StrokeKeys =
+        {
+            new Vector3(0.05f, -0.1f, 0.5f),   // glide: hands together, reaching forward
+            new Vector3(0.3f, -0.11f, 0.4f),   // sweep out
+            new Vector3(0.19f, -0.24f, 0.2f),  // pull in under the chest
+            new Vector3(0.05f, -0.17f, 0.27f), // hands meet under the chin
+        };
+        static readonly float[] StrokeTimes = { 0f, 0.34f, 0.6f, 0.82f, 1f };
+        static readonly Vector3[] StrokeRots = { new Vector3(-8, 0, -70), new Vector3(-12, 20, -85), new Vector3(-35, 30, -20), new Vector3(-55, 0, 10) };
+
+        void SwimStroke(ref Vector3 p, ref Vector3 r, ref Vector3 sc)
+        {
+            var pc = PlayerController.I;
+            float ph = Mathf.Repeat(pc.StrokePhase, 1f), amt = pc.StrokeAmt;
+            int k = 0; while (k < 3 && ph >= StrokeTimes[k + 1]) k++;
+            float u = Mathf.InverseLerp(StrokeTimes[k], StrokeTimes[k + 1], ph); u = u * u * (3 - 2 * u);
+            var a = StrokeKeys[k]; var b = StrokeKeys[(k + 1) % 4];
+            var ra = StrokeRots[k]; var rb = StrokeRots[(k + 1) % 4];
+            var sp = Vector3.Lerp(a, b, u); var sr = Vector3.Lerp(ra, rb, u);
+            // treading water: small sculling circles
+            float t = Time.time * 2.6f;
+            var idle = new Vector3(0.17f + Mathf.Cos(t) * 0.035f, -0.2f + Mathf.Sin(t * 2f) * 0.012f, 0.34f + Mathf.Sin(t) * 0.035f);
+            var idleR = new Vector3(-20f, 0, -55f + Mathf.Sin(t) * 25f);
+            p = Vector3.Lerp(idle, sp, amt);
+            r = Vector3.Lerp(idleR, sr, amt);
+            stroking = true;
+        }
+
+        /// <summary>The left arm mirrors the right one while swimming.</summary>
+        void UpdateLeftArm(bool show)
+        {
+            if (!show) { if (armL != null) armL.Show(false); return; }
+            if (armL == null)
+            {
+                var look = CharArt.PlayerLook(NetPlayer.Local != null ? NetPlayer.Local.CharId : Options.Char);
+                armL = ArmRig.Create("VMArmL", transform, look, false, ToolArt.ViewModelMat, Layers.ViewModel);
+            }
+            armL.Show(true);
+            armL.SetHand(0.25f, 0.2f);
+            // mirror the right wrist across the view's centre line (in view-model space)
+            var lp = transform.InverseTransformPoint(wrist.position); lp.x = -lp.x;
+            var lr = Quaternion.Inverse(transform.rotation) * wrist.rotation; lr = new Quaternion(lr.x, -lr.y, -lr.z, lr.w);
+            var sh = VmShoulder; sh.x = -sh.x;
+            var cam = transform;
+            armL.Pose(cam.TransformPoint(sh), cam.TransformPoint(lp), cam.rotation * lr, ArmRig.ElbowHint(cam, false));
+        }
+
         /// <summary>The first-person arm reaches from the shoulder to the tool's wrist marker; the fingers live a little.</summary>
         void UpdateArm(bool hide)
         {
@@ -1648,7 +1714,9 @@ namespace TF
             }
             bool show = !hide && wrist != null && wristPose != null;
             arm.Show(show);
-            if (!show) return;
+            bool swimArms = show && stroking;
+            stroking = false;
+            if (!show) { UpdateLeftArm(false); return; }
             float t = Time.time;
             float c = wristPose.curl, th = wristPose.thumb;
             if (cur == ToolId.Hands)
@@ -1666,10 +1734,13 @@ namespace TF
                 if (cur == ToolId.Sponge && wringT < 1) c += Mathf.Sin(wringT * Mathf.PI) * 0.15f;
             }
             if (grabT < 1) { float g = Mathf.Sin(grabT * Mathf.PI); c = Mathf.Lerp(c, 0.95f, g); th = Mathf.Lerp(th, 0.85f, g); }
+            if (swimArms) { c = 0.22f; th = 0.15f; } // flat hands paddle
             arm.SetHand(c, th);
             var cam = transform.parent;
             if (cam == null) return;
-            arm.Pose(cam.TransformPoint(VmShoulder), wrist.position, wrist.rotation, ArmRig.ElbowHint(cam, true));
+            // shoulder in view-model space (it shrinks with a tiny player)
+            arm.Pose(transform.TransformPoint(VmShoulder), wrist.position, wrist.rotation, ArmRig.ElbowHint(cam, true));
+            UpdateLeftArm(swimArms);
         }
 
         static float Smooth(float t) => t * t * (3 - 2 * t);

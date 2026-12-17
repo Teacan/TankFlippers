@@ -141,13 +141,34 @@ namespace TF
             return false;
         }
 
+        static float TierMul(ToolId t) { int tier = t == ToolId.Hands ? 1 : Meta.I.ToolTier(t); return tier >= 3 ? 1.8f : tier == 2 ? 1.35f : 1f; }
+
+        /// <summary>Tools a tiny diver can take into a tank.</summary>
+        public static bool TinyToolOk(ToolId t) => t == ToolId.Hands || t == ToolId.Sponge || t == ToolId.Scraper || t == ToolId.Brush || t == ToolId.GravelVac;
+
+        /// <summary>How a tool works at tiny size: scrub radius / strength, which surfaces, crust damage per chip,
+        /// whether it gets snails off.</summary>
+        struct TinyTool { public float rad, str, chip, pull; public bool glass, decor, gravel; public string verb; }
+        static TinyTool TinyStats(ToolId t)
+        {
+            switch (t)
+            {
+                case ToolId.Sponge: return new TinyTool { rad = 0.055f, str = 120, chip = 0.2f, pull = 0f, glass = true, decor = true, verb = "Wipe" };
+                case ToolId.Scraper: return new TinyTool { rad = 0.045f, str = 170, chip = 1.0f, pull = 1.6f, glass = true, verb = "Scrape" };
+                case ToolId.Brush: return new TinyTool { rad = 0.05f, str = 120, chip = 0.65f, pull = 1.2f, glass = true, decor = true, gravel = true, verb = "Brush" };
+                case ToolId.GravelVac: return new TinyTool { rad = 0.07f, str = 150, chip = 0f, pull = 3f, gravel = true, verb = "Vacuum" };
+                default: return new TinyTool { rad = 0.034f, str = 60, chip = 0.5f, pull = 1f, glass = true, decor = true, gravel = true, verb = "Scrub" };
+            }
+        }
+
         // ------------------------------------------------------------------ the tiny player
         bool TinyUpdate(Transform cam, float dt)
         {
             TinyScrubbing = false;
-            if (tool != ToolId.Hands) SetTool(ToolId.Hands);
             var me = World.I.TinyOf(NetBoot.LocalId);
             if (me == null) return false;
+            if (me.state != World.TinyTank ? tool != ToolId.Hands : !TinyToolOk(tool)) SetTool(ToolId.Hands);
+            var ts = TinyStats(tool);
             if (me.state == World.TinyCarried)
             {
                 var h = NetPlayer.Get(me.holder);
@@ -192,22 +213,24 @@ namespace TF
             if (bestG != null)
             {
                 bool snail = bestG.kind == World.Snail;
+                float rate = snail ? ts.pull : ts.chip; // damage per second x 2 (0.5 per quarter second at 1)
                 targetName = snail ? "Snail" : "Lime crust";
-                prompt = snail ? "[Hold LMB] Pull it off" : "[Hold LMB] Chip it off";
+                if (rate <= 0) prompt = snail ? "The sponge just slides off it. Hands, scraper or brush!" : "That won't touch it. Try the scraper!";
+                else prompt = snail ? (tool == ToolId.GravelVac ? "[Hold LMB] Suck it up" : "[Hold LMB] Pull it off") : tool == ToolId.Scraper ? "[Hold LMB] Scrape it off" : "[Hold LMB] Chip it off";
                 aimPoint = bestG.v.Centre;
-                if (In.LMB)
+                if (In.LMB && rate > 0)
                 {
                     if (tinyWorkId != bestG.id) { tinyWorkId = bestG.id; tinyWorkT = 0; }
-                    tinyWorkT += dt;
+                    tinyWorkT += dt * rate;
                     if (snail) bestG.v.Pull(Mathf.Clamp01(tinyWorkT / 0.5f));
                     TinyScrubbing = true;
-                    if (tinyWorkT >= 0.25f)
+                    while (tinyWorkT >= 0.25f)
                     {
                         tinyWorkT -= 0.25f;
                         int gid = bestG.id;
                         Cmd(w => w.B(TF.Cmd.Tiny).B(7).U(0).I(gid).F(0.5f));
                         if (!snail) bestG.v.Chip();
-                        else Sfx.Play(SfxId.Tug, 0.4f, 1.8f);
+                        else Sfx.Play(tool == ToolId.GravelVac ? SfxId.Pump : SfxId.Tug, 0.4f, 1.8f);
                     }
                     return true;
                 }
@@ -217,16 +240,17 @@ namespace TF
             tinyWorkId = -1; tinyWorkT = 0;
             // the glass (inside), decor and gravel: scrub with your whole body
             if (!Physics.Raycast(o, d, out var hit, reach, Layers.M(Layers.Glass, Layers.Prop, Layers.Default), QueryTriggerInteraction.Ignore)) { if (prompt.Length == 0) prompt = "Swim: [W/S] [A/D] + mouse, [Space] up, [Ctrl] down"; return false; }
-            DirtSurface ds = null; int layer = -1;
+            DirtSurface ds = null; int layer = -1; bool ok = false;
             var pr = World.I.PropAt(hit.collider);
-            if (hit.collider.gameObject.layer == Layers.Glass) { ds = hit.collider.GetComponent<DirtSurface>(); layer = ds != null && ds.layered ? 0 : -1; targetName = "Glass (inside)"; }
-            else if (pr != null && pr.v != null && pr.v.dirt != null) { ds = pr.v.dirt; targetName = pr.def.name; }
-            else if (tank.v.gravel != null && hit.collider.GetComponent<DirtSurface>() == tank.v.gravel) { ds = tank.v.gravel; targetName = "Gravel"; }
+            if (hit.collider.gameObject.layer == Layers.Glass) { ds = hit.collider.GetComponent<DirtSurface>(); layer = ds != null && ds.layered ? 0 : -1; targetName = "Glass (inside)"; ok = ts.glass; }
+            else if (pr != null && pr.v != null && pr.v.dirt != null) { ds = pr.v.dirt; targetName = pr.def.name; ok = ts.decor; }
+            else if (tank.v.gravel != null && hit.collider.GetComponent<DirtSurface>() == tank.v.gravel) { ds = tank.v.gravel; targetName = "Gravel"; ok = ts.gravel; }
             if (ds == null) return false;
             aimPoint = hit.point;
+            if (!ok) { if (prompt.Length == 0) prompt = tool == ToolId.GravelVac ? "The vac only works on the gravel (and snails)" : "This tool can't clean that"; return false; }
             var local = ds.ToLocal(hit.point);
             float dirt = layer >= 0 ? ds.SampleAt(local, layer) : 1f;
-            if (prompt.Length == 0) prompt = "[Hold LMB] Scrub";
+            if (prompt.Length == 0) prompt = "[Hold LMB] " + ts.verb;
             if (!In.LMB) { tinyStampT = 0; return false; }
             TinyScrubbing = true;
             tinyStampT += dt;
@@ -237,7 +261,7 @@ namespace TF
                 // the whole tiny body rubs: a wobbly circle around the aim point
                 float a = Time.time * 14f;
                 var wob = ds.ToLocal(hit.point + (cam.right * Mathf.Cos(a) + cam.up * Mathf.Sin(a)) * 0.012f);
-                removed += Stamp(ds, wob, 0.034f, Mathf.RoundToInt(60 * Meta.I.CleanMul), layer);
+                removed += Stamp(ds, wob, ts.rad, Mathf.RoundToInt(ts.str * Meta.I.CleanMul * TierMul(tool)), layer);
             }
             if (removed > 0)
             {

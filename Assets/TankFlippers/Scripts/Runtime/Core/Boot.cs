@@ -58,6 +58,7 @@ namespace TF
                 data.requiresDepthTexture = true;
                 data.renderShadows = true;
             }
+            Underwater.Ensure(Cam);
             if (Sun == null)
             {
                 var sg = new GameObject("Sun");

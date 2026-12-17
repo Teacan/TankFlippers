@@ -311,6 +311,10 @@ namespace TF
         /// <summary>Swimming with the eye right at the water surface (can climb out).</summary>
         public bool AtSurface { get; private set; }
         public static bool Underwater;
+        /// <summary>Swimming in a tank (tiny diver): the stroke cycle (0..1 repeating) and how hard (0 treading water, 1 swimming).</summary>
+        public bool Swimming { get; private set; }
+        public float StrokePhase { get; private set; }
+        public float StrokeAmt { get; private set; }
 
         void UpdateTinyScale(byte ts, float dt)
         {
@@ -411,7 +415,7 @@ namespace TF
             float bottom = Mathf.Min(sb.min.y - 0.01f, top);
             var before = lp;
             lp.x = Mathf.Clamp(lp.x, -half.x + m, half.x - m);
-            lp.z = Mathf.Clamp(lp.z, -half.z + m, half.z - m - tv.backInset);
+            lp.z = Mathf.Clamp(lp.z, -half.z + m + tv.backInset, half.z - m); // the rock wall stands at the back (-z)
             lp.y = Mathf.Clamp(lp.y, bottom, top);
             if (Mathf.Abs(before.x - lp.x) > 1e-5f) swimVel -= tv.transform.right * Vector3.Dot(swimVel, tv.transform.right);
             if (Mathf.Abs(before.z - lp.z) > 1e-5f) swimVel -= tv.transform.forward * Vector3.Dot(swimVel, tv.transform.forward);
@@ -419,6 +423,16 @@ namespace TF
             AtSurface = lp.y >= top - 0.01f;
             transform.position = tv.transform.TransformPoint(lp);
             Speed = swimVel.magnitude;
+            Swimming = true;
+            StrokeAmt = Mathf.Lerp(StrokeAmt, Mathf.Clamp01(wish.magnitude / 0.26f), 1 - Mathf.Exp(-4f * dt));
+            float phBefore = StrokePhase;
+            StrokePhase += dt * Mathf.Lerp(0.35f, fast ? 1.35f : 0.95f, StrokeAmt);
+            // the push of each stroke: a little surge forward and a puff of bubbles from the hands
+            if (Mathf.Repeat(phBefore, 1f) < 0.45f && Mathf.Repeat(StrokePhase, 1f) >= 0.45f && StrokeAmt > 0.4f)
+            {
+                swimVel += look * Vector3.forward * 0.05f * StrokeAmt;
+                Fx.Scale = 0.25f; Fx.Bubbles(transform.position + Vector3.up * eyeL * 0.85f + look * Vector3.forward * 0.03f, 3); Fx.Scale = 1f;
+            }
             vel = Vector3.zero;
             // bubbles from the mouth, little strokes
             bubbleT -= dt;
@@ -455,6 +469,7 @@ namespace TF
             if (ts != lastTs) TinyChanged(lastTs, ts);
             UpdateTinyScale(ts, dt);
             float S = tinyS;
+            if (ts != World.TinyTank) { Swimming = false; StrokeAmt = 0; }
             if (ts == World.TinyCarried || ts == World.TinyTank)
             {
                 cc.enabled = false; crouching = false; wasBoat = false;

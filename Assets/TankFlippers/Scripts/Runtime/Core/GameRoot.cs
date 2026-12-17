@@ -45,6 +45,7 @@ namespace TF
             {
                 case "showcase": yield return RunShowcase(true); break;
                 case "fish": yield return RunFishGallery(); break;
+                case "decor": yield return TestBot.DecorTest(); break;
                 case "chars": yield return RunCharGallery(); break;
                 case "title": yield return TestBot.Title(); break;
                 case "play": yield return TestBot.Play(); break;
@@ -157,6 +158,25 @@ namespace TF
             foreach (var r in rigs) r.speed = 2.2f;
             yield return new WaitForSeconds(0.45f);
             yield return Boot.Shot("ch6_walk");
+            // swimming (a tiny diver in a tank, at full size here): the crawl, then treading water
+            for (int i = 0; i < rigs.Count; i++)
+            {
+                var r = rigs[i];
+                r.swim = 1f; r.speed = 0.7f;
+                r.transform.parent.localPosition += Vector3.up * 0.55f;
+                r.transform.localPosition = Vector3.up * 0.9f;
+                r.transform.localRotation = Quaternion.Euler(75f, 0, 0);
+                r.transform.localPosition -= r.transform.localRotation * Vector3.up * 0.9f;
+            }
+            Boot.Cam.transform.position = new Vector3(-1.9f, 1.75f, -3.4f);
+            Boot.Cam.transform.rotation = Quaternion.Euler(10, 0, 0);
+            yield return new WaitForSeconds(1.2f);
+            yield return Boot.Shot("ch7_swim");
+            yield return new WaitForSeconds(0.37f);
+            yield return Boot.Shot("ch7b_swim");
+            foreach (var r in rigs) { r.speed = 0f; r.transform.localRotation = Quaternion.Euler(12f, 0, 0); r.transform.localPosition = Vector3.zero; }
+            yield return new WaitForSeconds(1.2f);
+            yield return Boot.Shot("ch8_tread");
             Application.Quit();
         }
 

@@ -101,26 +101,27 @@ namespace TF
         public void Pose(Vector3 shoulder, Vector3 wrist, Quaternion handRot, Vector3 elbowHint)
         {
             float dt = Time.deltaTime;
+            float s = transform.lossyScale.x; if (s <= 1e-4f) s = 1f; // a shrunk player's arms
             curl = Mathf.MoveTowards(curl, tCurl, dt * 6f);
             thumb = Mathf.MoveTowards(thumb, tThumb, dt * 6f);
             RebuildHand();
             hand.SetPositionAndRotation(wrist, handRot);
-            var wristBack = wrist - handRot * Vector3.forward * 0.012f; // the forearm ends inside the wrist
+            var wristBack = wrist - handRot * Vector3.forward * 0.012f * s; // the forearm ends inside the wrist
             var d = wristBack - shoulder;
             float L = d.magnitude;
             var dn = L > 1e-5f ? d / L : Vector3.forward;
-            float a = UpperLen, b = ForeLen;
+            float a = UpperLen * s, b = ForeLen * s;
             Vector3 el;
             if (L > a + b)
             {
                 // out of reach: the shoulder comes forward first (the body leans in), only then does the arm stretch
-                float slide = Mathf.Min(L - (a + b), 0.2f);
+                float slide = Mathf.Min(L - (a + b), 0.2f * s);
                 shoulder += dn * slide; L -= slide;
             }
-            if (L >= a + b - 0.003f) el = shoulder + dn * (a * L / (a + b));
+            if (L >= a + b - 0.003f * s) el = shoulder + dn * (a * L / (a + b));
             else
             {
-                float lc = Mathf.Max(L, Mathf.Abs(a - b) + 0.03f);
+                float lc = Mathf.Max(L, Mathf.Abs(a - b) + 0.03f * s);
                 float cosA = Mathf.Clamp((a * a + lc * lc - b * b) / (2f * a * lc), -1f, 1f);
                 float sinA = Mathf.Sqrt(Mathf.Max(0f, 1f - cosA * cosA));
                 var h = Vector3.ProjectOnPlane(elbowHint, dn);
@@ -128,18 +129,18 @@ namespace TF
                 h.Normalize();
                 el = shoulder + (dn * cosA + h * sinA) * a;
             }
-            Bone(upper, shoulder, el);
-            Bone(fore, el, wristBack);
+            Bone(upper, shoulder, el, s);
+            Bone(fore, el, wristBack, s);
             var fd = wristBack - el;
             elbow.SetPositionAndRotation(el, Quaternion.LookRotation(fd.sqrMagnitude > 1e-6f ? fd : dn));
         }
 
-        static void Bone(Transform t, Vector3 from, Vector3 to)
+        static void Bone(Transform t, Vector3 from, Vector3 to, float s)
         {
             var d = to - from;
             float l = d.magnitude;
             t.SetPositionAndRotation(from, Quaternion.LookRotation(l > 1e-5f ? d / l : Vector3.forward));
-            t.localScale = new Vector3(1f, 1f, Mathf.Max(0.001f, l));
+            t.localScale = new Vector3(1f, 1f, Mathf.Max(0.001f, l / s));
         }
 
         /// <summary>The usual first-person elbow direction: down and out to the side of the arm, a little back.</summary>

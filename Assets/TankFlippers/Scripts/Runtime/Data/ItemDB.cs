@@ -24,7 +24,9 @@ namespace TF
         // gravel bags (substrate 0..5, same order as TankSpec.substrate)
         GravelRiver, GravelSand, GravelBlack, GravelNeon, GravelWhite, GravelSoil,
         // workshop: the cleaning table packed / unfolded, and glued-together decor (mesh built from its parts)
-        TableCase, CleanTable, Creation
+        TableCase, CleanTable, Creation,
+        // minerals, crystals, shells, corals, rocks (appended: keep new values at the end)
+        Geode, CrystalCluster, QuartzSpire, MineralRock, ClamShell, Conch, Scallops, Starfish, TableCoral, TubeCoral, PillarRocks, MossyBoulder, WhaleBones
     }
 
     public class ItemDef
@@ -197,6 +199,20 @@ namespace TF
             Creation = Add("Creation", ItemCat.Decor, PM.Creation, 0, 0, 0, "Handmade at the Decor Studio.").Hide().id;
             // Glass Act: a tank built to order (content = the packed spec, see PackSpec)
             CustomTank = Add("Custom Tank", ItemCat.Tank, PM.TankBox, 0, 0, 0, "Built to order at Glass Act. Open the box on your shop floor.").Hide().id;
+            // crystals and minerals, shells, more corals and rocks
+            Add("Amethyst Geode", ItemCat.Decor, PM.Geode, 55, 2, 6, "Cracked open, purple inside. The fish think it's a disco.").Th("fantasy");
+            Add("Crystal Cluster", ItemCat.Decor, PM.CrystalCluster, 45, 1, 5, "Glows a little. Nobody knows why.").Th("fantasy");
+            Add("Quartz Spire", ItemCat.Decor, PM.QuartzSpire, 30, 0, 4, "A clear crystal tower. Good vibes, apparently.").Th("zen");
+            Add("Ore Rock", ItemCat.Decor, PM.MineralRock, 28, 0, 4, "Gold veins and gems. Not real gold. Stop asking.").Th("nature");
+            Add("Giant Clam", ItemCat.Decor, PM.ClamShell, 70, 2, 6, "Comes with one (fake) pearl. Mind your fingers.").Th("luxury");
+            Add("Conch Shell", ItemCat.Decor, PM.Conch, 16, 0, 3, "Hold it to your ear and you hear... the filter.").Th("nature");
+            Add("Scallop Shells", ItemCat.Decor, PM.Scallops, 10, 0, 2, "Three shells from a beach nobody remembers.").Th("nature");
+            Add("Starfish", ItemCat.Decor, PM.Starfish, 8, 0, 2, "Dried, plastic and extremely relaxed.").Th("reef");
+            Add("Table Coral", ItemCat.Decor, PM.TableCoral, 50, 2, 6, "A flat coral table. Fish hold meetings under it.").W(Water.Salt).Th("reef");
+            Add("Tube Coral", ItemCat.Decor, PM.TubeCoral, 42, 1, 5, "Orange tubes with glowing tips.").W(Water.Salt).Th("reef");
+            Add("Basalt Columns", ItemCat.Decor, PM.PillarRocks, 34, 1, 5, "Hexagons. Nature's favourite shape.").Th("zen");
+            Add("Mossy Boulder", ItemCat.Decor, PM.MossyBoulder, 22, 0, 3, "A rock wearing a green sweater.").Th("nature");
+            Add("Whale Bones", ItemCat.Decor, PM.WhaleBones, 60, 3, 6, "A very small whale. Very sad. Very decorative.").Th("spooky");
             SaltMix = ByModel(PM.SaltBag).id; SpareParts = ByModel(PM.NewPart).id;
         }
 

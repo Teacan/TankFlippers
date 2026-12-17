@@ -74,6 +74,7 @@ in code at runtime**. The repo contains almost no binary assets.
 | Shrink Ray: LMB / RMB | Zap a player to pocket size (again: back to normal). Solo: RMB at a tank shrinks you and dives in |
 | E at a tiny player / E at a tank | Pick them up (they ride on your palm) / drop them into the tank |
 | Tiny: WASD + mouse, Space / Ctrl | Swim in the tank, up / down. Hold LMB: scrub the glass from inside, pull snails, chip lime crust. E at the surface: climb out. Hold R on the floor: grow back |
+| Tiny: 1 – 5, mouse wheel | Tools you take into the tank: Hands, Scraper (glass, crust), Sponge (glass, decor), Gravel Vac (gravel, snails), Brush (all-rounder) |
 | TAB | Phone (apps include Trophies: 21 crew trophies with bronze / silver / gold tiers, and career stats) |
 | T | Chat |
 | Z / X / H | Wave / dance / high five (with a nearby player) |
