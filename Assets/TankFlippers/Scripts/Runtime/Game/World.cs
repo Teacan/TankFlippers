@@ -414,11 +414,12 @@ namespace TF
         // ------------------------------------------------------------------ spec io
         public static void WriteSpec(W w, TankSpec s)
         {
-            w.V(s.size).B((byte)s.frame).B((byte)s.stand).F(s.standHeight).B((byte)s.water).B((byte)s.substrate).B((byte)s.background).I(s.seed).Bo(s.glassBottomVisible);
+            w.V(s.size).B((byte)((s.frame & 15) | (s.shape & 15) << 4)).B((byte)s.stand).F(s.standHeight).B((byte)s.water).B((byte)s.substrate).B((byte)s.background).I(s.seed).Bo(s.glassBottomVisible);
         }
         public static TankSpec ReadSpec(R r)
         {
-            return new TankSpec { size = r.V(), frame = r.B(), stand = r.B(), standHeight = r.F(), water = (Water)r.B(), substrate = r.B(), background = r.B(), seed = r.I(), glassBottomVisible = r.Bo() };
+            var size = r.V(); int fb = r.B();
+            return new TankSpec { size = size, frame = fb & 15, shape = fb >> 4, stand = r.B(), standHeight = r.F(), water = (Water)r.B(), substrate = r.B(), background = r.B(), seed = r.I(), glassBottomVisible = r.Bo() };
         }
 
         // ------------------------------------------------------------------ location

@@ -1,4 +1,5 @@
 using System.Collections;
+using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.InputSystem;
 using UnityEngine.InputSystem.LowLevel;
@@ -2195,6 +2196,104 @@ namespace TF
             yield return new WaitForSeconds(0.8f);
         }
 
+        /// <summary>Glass Act tank shapes: spec save round trip, old order format, every shape built in the shop (z01, z02),
+        /// rays hit bent glass from outside and inside, the unrolled dirt mapping, sponging a bow front, the designer (z03..z06).</summary>
+        public static IEnumerator ShapesTest()
+        {
+            Options.Name = "Tester"; Options.Char = 2;
+            Session.Delete(3);
+            Session.Host(3, false);
+            yield return WaitGame();
+            var w = World.I; var root = w.root;
+            Meta.I.tutorialDone = true; Meta.I.money = 50000; w.S_Meta(); w.Flush();
+            // ---- save round trip + both order formats
+            bool io = true;
+            for (int sh = 0; sh < TankShape.Count; sh++)
+            {
+                var s0 = ItemDB.CustomSpec(ItemDB.PackSpec(1.35f, 0.65f, 0.55f, 2, 1, 3, sh), 5);
+                var wr = new W(); World.WriteSpec(wr, s0);
+                var back = World.ReadSpec(new R(wr.ToArray()));
+                if (back.shape != sh || back.frame != 2 || Mathf.Abs(back.size.x - 1.35f) > 0.01f || Mathf.Abs(back.size.z - 0.55f) > 0.01f) io = false;
+            }
+            var v1 = ItemDB.CustomSpec(6 | 3 << 5 | 2 << 9 | 1 << 13 | 1 << 16 | 1 << 19, 1); // a first-format order (1.2 x 0.55 x 0.45)
+            bool oldOk = Mathf.Abs(v1.size.x - 1.2f) < 0.01f && Mathf.Abs(v1.size.y - 0.55f) < 0.01f && Mathf.Abs(v1.size.z - 0.45f) < 0.01f && v1.shape == 0;
+            var huge = ItemDB.CustomSpec(ItemDB.PackSpec(5.5f, 2.2f, 2.6f, 0, 1, 0, TankShape.Round), 1);
+            bool bigOk = huge.size.x > 5.4f && huge.standHeight + huge.size.y < 3.3f && ItemDB.Litres(huge) > 20000f;
+            Log("shapes io " + io + " v1 " + oldOk + " big " + bigOk + " (" + Mathf.RoundToInt(ItemDB.Litres(huge)) + " l, $" + ItemDB.CustomPrice(ItemDB.PackSpec(5.5f, 2.2f, 2.6f, 0, 1, 0, TankShape.Round)) + ")");
+
+            // ---- every shape in the shop
+            foreach (var id in new List<int>(w.tanks.Keys)) { w.E(Op.TankRemove).I(id); w.Commit(); }
+            var made = new List<TankRt>();
+            float[] xs = { -5.0f, -2.3f, 0.4f, 3.1f };
+            for (int sh = 1; sh < TankShape.Count + 1; sh++)
+            {
+                int shape = sh % TankShape.Count;
+                int k = (sh - 1) % 4; float z = sh <= 4 ? -2.6f : 1.2f;
+                var spec = ItemDB.CustomSpec(ItemDB.PackSpec(1.05f, 0.55f, 0.42f, (sh * 3) % 7, 1 + sh % 4, 1 + sh % 5, shape), 10 + sh);
+                spec.substrate = sh % 6;
+                made.Add(w.S_SpawnTank(spec, new Vector3(xs[k], 0, z), 0, 0.9f, 0.05f, Water.Fresh, 40 + sh, 150, true));
+            }
+            yield return new WaitForSeconds(1.2f);
+            yield return Aerial(root.TransformPoint(new Vector3(-0.9f, 2.9f, 4.6f)), root.TransformPoint(new Vector3(-0.9f, 0.6f, -2.2f)), "z01_shapes_shop");
+            yield return Aerial(root.TransformPoint(new Vector3(-6.2f, 2.2f, -0.6f)), root.TransformPoint(new Vector3(0.5f, 0.7f, -0.6f)), "z02_shapes_side");
+            for (int i = 0; i < made.Count; i++)
+            {
+                var t = made[i].v; var c = t.transform.position + Vector3.up * (t.glassBottom + t.spec.size.y * 0.3f);
+                var e = TankShape.Extents(t.spec.shape, t.spec.size);
+                var stand = t.transform.position + new Vector3(0.5f, 0, 0.95f).normalized * (Mathf.Max(e.x, e.y) + 0.75f);
+                yield return LookFrom(stand, c);
+                yield return new WaitForSeconds(0.3f);
+                yield return Boot.Shot("zs" + i + "_" + TankShape.Names[t.spec.shape].Replace(" ", ""));
+            }
+
+            // ---- the bow front: rays, mapping, sponge
+            var bow = made[0]; var tv = bow.v; var front = tv.panes[0];
+            var apex = tv.transform.TransformPoint(new Vector3(0, tv.glassBottom + tv.spec.size.y * 0.5f, TankShape.Extents(TankShape.Bow, tv.spec.size).y));
+            var outDir = tv.transform.forward;
+            bool hitOut = Physics.Raycast(apex + outDir * 0.8f, -outDir, out var ho, 1.5f, 1 << Layers.Glass, QueryTriggerInteraction.Ignore) && ho.collider.GetComponent<DirtSurface>() == front && ho.point.z > apex.z - 0.05f;
+            bool hitIn = Physics.Raycast(tv.transform.TransformPoint(new Vector3(0, tv.glassBottom + 0.3f, 0)), outDir, out var hi, 1.5f, 1 << Layers.Glass, QueryTriggerInteraction.Ignore) && hi.collider.GetComponent<DirtSurface>() == front;
+            float midX = front.ToLocal(apex).x;
+            var corner = tv.transform.TransformPoint(new Vector3(tv.spec.size.x * 0.5f, tv.glassBottom + 0.2f, tv.spec.size.z * 0.5f));
+            float endX = front.ToLocal(corner).x;
+            bool mapOk = Mathf.Abs(midX) < 0.03f && Mathf.Abs(endX - front.size.x * 0.5f) < 0.04f && front.size.x > tv.spec.size.x + 0.01f;
+            var nrm = TankView.GlassOutward(front, tv.transform.TransformPoint(new Vector3(tv.spec.size.x * 0.4f, tv.glassBottom + 0.3f, 0.3f)));
+            Log("bow rays out " + hitOut + " in " + hitIn + " map mid " + midX.ToString("F3") + " end " + endX.ToString("F3") + "/" + (front.size.x * 0.5f).ToString("F3") + " normal " + nrm);
+            float c0 = front.LayerClean01(1);
+            yield return LookFrom(tv.transform.TransformPoint(new Vector3(0.1f, 0, tv.spec.size.z * 0.5f + 1.0f)), apex);
+            PlayerTools.I.SetTool(ToolId.Sponge);
+            yield return new WaitForSeconds(0.4f);
+            In.FakeLMB = true;
+            for (float t = 0; t < 2.2f; t += Time.deltaTime)
+            {
+                float x = Mathf.Sin(t * 5f) * 0.4f;
+                var p = tv.transform.TransformPoint(new Vector3(x, tv.glassBottom + tv.spec.size.y * (0.45f + 0.2f * Mathf.Sin(t * 1.7f)), tv.spec.size.z * 0.5f + 0.18f * (1f - x * x / 0.3f)));
+                PlayerController.I.LookAtPoint(p);
+                yield return null;
+            }
+            yield return Boot.Shot("z03_bow_sponge");
+            In.FakeLMB = false;
+            float c1 = front.LayerClean01(1);
+            bool sponged = c1 > c0 + 0.02f;
+            Log("bow sponge outer layer " + c0.ToString("F3") + " -> " + c1.ToString("F3"));
+            PlayerTools.I.SetTool(ToolId.Hands);
+
+            // ---- the designer at Glass Act
+            var counter = root.TransformPoint(w.info.tankCounter);
+            yield return LookFrom(counter + root.TransformDirection(Vector3.right) * 1.5f, counter + Vector3.up * 1.1f);
+            TankBuilderUI.Open(); yield return new WaitForSeconds(0.3f);
+            TankBuilderUI.TestSet(1.6f, 0.7f, 0.9f, 3, 3, 5, TankShape.Hex); yield return new WaitForSeconds(1.4f);
+            yield return Boot.Shot("z04_designer_hex");
+            TankBuilderUI.TestSet(1.2f, 1.1f, 1.2f, 5, 4, 3, TankShape.Round); yield return new WaitForSeconds(1.4f);
+            yield return Boot.Shot("z05_designer_round");
+            TankBuilderUI.TestSet(5.5f, 2.2f, 2.6f, 2, 1, 1, TankShape.Capsule); yield return new WaitForSeconds(1.4f);
+            yield return Boot.Shot("z06_designer_huge");
+            TankBuilderUI.Close(); yield return new WaitForSeconds(0.3f);
+
+            bool ok = io && oldOk && bigOk && hitOut && hitIn && mapOk && sponged;
+            Log(ok ? "SHAPES OK" : "SHAPES FAIL io " + io + " v1 " + oldOk + " big " + bigOk + " out " + hitOut + " in " + hitIn + " map " + mapOk + " sponge " + sponged);
+            Application.Quit();
+        }
+
         public static IEnumerator TownTest()
         {
             Options.Name = "Tester"; Options.Char = 1;
@@ -2205,7 +2304,7 @@ namespace TF
             Meta.I.tutorialDone = true; Meta.I.xp = Meta.LevelXp[4]; Meta.I.money = 50000; w.S_Meta(); w.Flush();
             yield return new WaitForSeconds(0.4f);
             bool ok = info.town && VanDrive.I != null && TownView.I != null;
-            Log("town built: " + info.town + " slots " + info.storeSlots.Count + " keepers " + info.keepers.Count + " traffic pts " + info.trafficPath.Count + " level " + Meta.I.Level);
+            Log("town built: " + info.town + " slots " + info.storeSlots.Count + " keepers " + info.keepers.Count + " roads " + (info.roads != null ? info.roads.edges.Count : 0) + " lots " + Locations.LotShops + "/" + Locations.LotFlats + "/" + Locations.LotHouses + " level " + Meta.I.Level);
             // ---- overview shots
             yield return Aerial(root.TransformPoint(new Vector3(-14f, 16f, 40f)), root.TransformPoint(new Vector3(8f, 0, 8f)), "t01_town_over_shop");
             yield return Aerial(root.TransformPoint(new Vector3(30f, 9f, 26f)), root.TransformPoint(new Vector3(70f, 0, 6f)), "t02_street_east");
@@ -2233,6 +2332,31 @@ namespace TF
             Log("drove " + moved.ToString("F1") + " m to " + vEnd + ", speed now " + VanDrive.I.TestSpeed.ToString("F1") + ", server van at " + w.vanPos);
             Cmd(x => x.B(TF.Cmd.VanHonk)); yield return new WaitForSeconds(0.3f);
             bool drove = seated && moved > 8f && vEnd.z > Locations.StreetZ - Locations.StreetHalf - 1f; // (traffic may get in the way)
+            // ---- a car clipped into the trailer must not trap the van (it may drive out, just not deeper in)
+            bool unstuck = false;
+            {
+                VanDrive.I.TestPlace(root.TransformPoint(new Vector3(22f, 0, Locations.StreetZ - Locations.LaneOff)), root.eulerAngles.y + 90f);
+                yield return new WaitForSeconds(0.3f);
+                var clip = new GameObject("TestClipCar"); clip.transform.position = VanDrive.I.TrailerPoint(0.3f) + Vector3.up * 0.75f + root.TransformDirection(Vector3.forward) * 0.9f;
+                clip.transform.rotation = root.rotation * Quaternion.Euler(0, 25, 0);
+                var cb = clip.AddComponent<BoxCollider>(); cb.size = new Vector3(1.8f, 1.5f, 4.2f);
+                yield return new WaitForSeconds(0.2f);
+                var p0 = VanDrive.I.Pos;
+                In.FakeMove = new Vector2(0.2f, 1f); yield return new WaitForSeconds(1.6f);
+                In.FakeMove = Vector2.zero; yield return new WaitForSeconds(0.6f);
+                float out1 = Vector3.Distance(p0, VanDrive.I.Pos);
+                // and backing straight into a wall right behind the trailer stays blocked
+                clip.transform.position = VanDrive.I.TrailerPoint(-1.7f) + Vector3.up * 0.75f; clip.transform.rotation = root.rotation * Quaternion.Euler(0, 90f, 0);
+                yield return new WaitForSeconds(0.2f);
+                var p1 = VanDrive.I.Pos;
+                In.FakeMove = new Vector2(0, -1f); yield return new WaitForSeconds(1.0f);
+                In.FakeMove = Vector2.zero; yield return new WaitForSeconds(0.4f);
+                float back = Vector3.Distance(p1, VanDrive.I.Pos);
+                Object.Destroy(clip);
+                unstuck = out1 > 3f && back < 1.2f;
+                Log("clipped trailer: drove out " + out1.ToString("F1") + " m, reversed into the car " + back.ToString("F2") + " m (hit " + VanDrive.LastHit + ")");
+                drove &= unstuck;
+            }
             // park at the fish store and hop out
             yield return DriveTo(root.TransformPoint(new Vector3(46f, 0, 14.75f)), 90f);
             bool hopped = !VanDrive.Seated && w.vanSeat[0] == World.NoOne;
@@ -2310,7 +2434,7 @@ namespace TF
             yield return LookFrom(counter + root.TransformDirection(Vector3.right) * 1.5f, counter + Vector3.up * 1.1f);
             yield return Boot.Shot("t10_glassact");
             TankBuilderUI.Open(); yield return new WaitForSeconds(0.3f);
-            TankBuilderUI.TestSet(9, 5, 4, 3, 3, 4); yield return new WaitForSeconds(1.4f);
+            TankBuilderUI.TestSet(1.5f, 0.65f, 0.55f, 3, 3, 4, TankShape.Bow); yield return new WaitForSeconds(1.4f);
             yield return Boot.Shot("t11_tank_designer");
             int packed = TankBuilderUI.Packed, mo = Meta.I.money;
             TankBuilderUI.Close(); yield return new WaitForSeconds(0.3f);
@@ -2365,9 +2489,22 @@ namespace TF
             yield return new WaitForSeconds(1.5f);
             yield return Boot.Shot("t15_street_life");
             yield return Aerial(root.TransformPoint(new Vector3(-60f, 7f, 14f)), root.TransformPoint(new Vector3(-56f, 1.5f, 30f)), "t16_electro_front");
+            // ---- the street grid: an overview, a crossing with lights, the roundabout, the bends of the ring road
+            yield return Aerial(root.TransformPoint(new Vector3(35f, 105f, -70f)), root.TransformPoint(new Vector3(35f, 0, 22f)), "t17_city_overview");
+            yield return Aerial(root.TransformPoint(new Vector3(-30f, 12f, -2f)), root.TransformPoint(new Vector3(-30f, 1f, 16.5f)), "t18_crossing_lights");
+            yield return Aerial(root.TransformPoint(new Vector3(80f, 17f, -8f)), root.TransformPoint(new Vector3(80f, 0, 16.5f)), "t19_roundabout");
+            yield return Aerial(root.TransformPoint(new Vector3(128f, 18f, -20f)), root.TransformPoint(new Vector3(158f, 0, 0f)), "t20_s_bend");
+            yield return Aerial(root.TransformPoint(new Vector3(-3f, 22f, 92f)), root.TransformPoint(new Vector3(-3f, 0, 66f)), "t21_park_bend");
+            yield return LookFrom(root.TransformPoint(new Vector3(-36f, 0.05f, 9.6f)), root.TransformPoint(new Vector3(-30f, 2.5f, 16.5f)));
+            yield return new WaitForSeconds(1.0f);
+            yield return Boot.Shot("t22_corner_view");
+            int cars = TownView.I != null ? TownView.I.CarCount : 0;
+            bool traffic = cars >= 15 && TownView.TurnsDone >= 10;
+            Log("traffic: " + cars + " cars, " + TownView.TurnsDone + " turns through junctions so far");
+            ok &= traffic;
             // ---- save + reload keeps the order fields
             ok &= drove && hopped && fishOk && decorOk && toolOk && partsOk && repairOk && ordered && built && unloaded && setUp;
-            yield return Finish(ok ? "TOWN OK" : "TOWN FAIL (drove " + drove + " hopped " + hopped + " fish " + fishOk + " decor " + decorOk + " tool " + toolOk + " parts " + partsOk + " repair " + repairOk + " ordered " + ordered + " built " + built + " unloaded " + unloaded + " setup " + setUp + ")");
+            yield return Finish(ok ? "TOWN OK" : "TOWN FAIL (drove " + drove + " hopped " + hopped + " fish " + fishOk + " decor " + decorOk + " tool " + toolOk + " parts " + partsOk + " repair " + repairOk + " ordered " + ordered + " built " + built + " unloaded " + unloaded + " setup " + setUp + " traffic " + traffic + ")");
         }
 
         /// <summary>Level-gated tool unlocks in AquaMart: refused below the level, bought once at the level,

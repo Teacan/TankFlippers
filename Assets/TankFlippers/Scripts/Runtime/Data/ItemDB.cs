@@ -203,30 +203,51 @@ namespace TF
         public static int TankNano, TankStd, TankBig, TankReef, Bucket, Package, FishBag, Boot, Can, Sock, SaltMix, SpareParts, GravelFirst, TableCase, CleanTable, Creation, CustomTank;
 
         // ---------------------------------------------------------------- custom tanks (Glass Act)
-        public const float CustomW0 = 0.6f, CustomWStep = 0.1f, CustomH0 = 0.4f, CustomHStep = 0.05f, CustomD0 = 0.35f, CustomDStep = 0.05f;
-        public const int CustomWN = 19, CustomHN = 11, CustomDN = 10;
+        /// <summary>Sizes come in 5 cm steps. The limits are only what fits through the shop and under its ceiling.</summary>
+        public const float CustomStep = 0.05f, CustomBase = 0.2f;
+        public const float CustomWMin = 0.3f, CustomWMax = 6.0f, CustomHMin = 0.25f, CustomHMax = 2.5f, CustomDMin = 0.25f, CustomDMax = 3.0f;
         public static readonly string[] FrameNames = { "Matte Black", "Oak Wood", "Chrome", "Gold Ornate", "Industrial", "Neon Sci-Fi", "White Modern" };
         public static readonly string[] StandNames = { "No Stand", "Wood Cabinet", "Metal Stand", "Ornate Stand", "Concrete Plinth" };
         public static readonly string[] BackgroundNames = { "Clear", "Ocean Blue", "Rock Wall", "Midnight", "Jungle", "Deep Space" };
 
-        /// <summary>Custom tank options packed into one int: width, height, depth steps, frame, stand, background.</summary>
-        public static int PackSpec(int wi, int hi, int di, int frame, int stand, int bg)
-            => Mathf.Clamp(wi, 0, CustomWN - 1) | Mathf.Clamp(hi, 0, CustomHN - 1) << 5 | Mathf.Clamp(di, 0, CustomDN - 1) << 9
-               | Mathf.Clamp(frame, 0, 6) << 13 | Mathf.Clamp(stand, 0, 4) << 16 | Mathf.Clamp(bg, 0, 5) << 19;
-
-        public static void UnpackSpec(int packed, out int wi, out int hi, out int di, out int frame, out int stand, out int bg)
+        /// <summary>Custom tank options packed into one int. Bit 30 marks this format: bits 0-6 width, 7-12 height,
+        /// 13-18 depth (5 cm steps from 20 cm), 19-21 frame, 22-26 stand*6+backdrop, 27-29 shape (TankShape).
+        /// Values without bit 30 are the first format (fixed size steps, no shape) and still unpack.</summary>
+        public static int PackSpec(float w, float h, float d, int frame, int stand, int bg, int shape)
         {
-            wi = Mathf.Clamp(packed & 31, 0, CustomWN - 1); hi = Mathf.Clamp(packed >> 5 & 15, 0, CustomHN - 1); di = Mathf.Clamp(packed >> 9 & 15, 0, CustomDN - 1);
-            frame = Mathf.Clamp(packed >> 13 & 7, 0, 6); stand = Mathf.Clamp(packed >> 16 & 7, 0, 4); bg = Mathf.Clamp(packed >> 19 & 7, 0, 5);
+            int wi = Mathf.Clamp(Mathf.RoundToInt((w - CustomBase) / CustomStep), 0, 127);
+            int hi = Mathf.Clamp(Mathf.RoundToInt((h - CustomBase) / CustomStep), 0, 63);
+            int di = Mathf.Clamp(Mathf.RoundToInt((d - CustomBase) / CustomStep), 0, 63);
+            int sb = Mathf.Clamp(stand, 0, 4) * 6 + Mathf.Clamp(bg, 0, 5);
+            return wi | hi << 7 | di << 13 | Mathf.Clamp(frame, 0, 6) << 19 | sb << 22 | Mathf.Clamp(shape, 0, TankShape.Count - 1) << 27 | 1 << 30;
+        }
+
+        public static void UnpackSpec(int packed, out float w, out float h, out float d, out int frame, out int stand, out int bg, out int shape)
+        {
+            if ((packed & 1 << 30) != 0)
+            {
+                w = CustomBase + (packed & 127) * CustomStep; h = CustomBase + (packed >> 7 & 63) * CustomStep; d = CustomBase + (packed >> 13 & 63) * CustomStep;
+                frame = Mathf.Clamp(packed >> 19 & 7, 0, 6);
+                int sb = Mathf.Clamp(packed >> 22 & 31, 0, 29); stand = sb / 6; bg = sb % 6;
+                shape = Mathf.Clamp(packed >> 27 & 7, 0, TankShape.Count - 1);
+            }
+            else
+            {
+                // first format (2026-12-17 morning): 10 cm / 5 cm steps from 60 x 40 x 35 cm
+                w = 0.6f + Mathf.Clamp(packed & 31, 0, 18) * 0.1f; h = 0.4f + Mathf.Clamp(packed >> 5 & 15, 0, 10) * 0.05f; d = 0.35f + Mathf.Clamp(packed >> 9 & 15, 0, 9) * 0.05f;
+                frame = Mathf.Clamp(packed >> 13 & 7, 0, 6); stand = Mathf.Clamp(packed >> 16 & 7, 0, 4); bg = Mathf.Clamp(packed >> 19 & 7, 0, 5); shape = 0;
+            }
+            w = Mathf.Clamp(w, CustomWMin, CustomWMax); h = Mathf.Clamp(h, CustomHMin, CustomHMax); d = Mathf.Clamp(d, CustomDMin, CustomDMax);
         }
 
         public static TankSpec CustomSpec(int packed, int seed)
         {
-            UnpackSpec(packed, out int wi, out int hi, out int di, out int frame, out int stand, out int bg);
+            UnpackSpec(packed, out float w, out float h, out float d, out int frame, out int stand, out int bg, out int shape);
             var s = new TankSpec { seed = seed };
-            s.size = new Vector3(CustomW0 + wi * CustomWStep, CustomH0 + hi * CustomHStep, CustomD0 + di * CustomDStep);
-            s.frame = frame; s.stand = stand; s.background = bg;
-            s.standHeight = stand == 0 ? 0f : stand == 4 ? 0.5f : stand == 3 ? 0.62f : 0.72f;
+            s.size = new Vector3(w, h, d);
+            s.frame = frame; s.stand = stand; s.background = bg; s.shape = shape;
+            float sh = stand == 0 ? 0f : stand == 4 ? 0.5f : stand == 3 ? 0.62f : 0.72f;
+            s.standHeight = stand == 0 ? 0f : Mathf.Clamp(3.25f - h - 0.06f, 0.25f, sh); // tall tanks get a lower stand: the shop ceiling is 3.4 m
             s.water = Water.Fresh; s.substrate = 0;
             return s;
         }
@@ -234,32 +255,29 @@ namespace TF
         /// <summary>The spec of whatever a tank box holds (a stock tank or a custom build).</summary>
         public static TankSpec BoxSpec(int item, int content, int seed) => item == CustomTank ? CustomSpec(content, seed) : TankSpecFor(content, seed);
 
-        public static float Litres(TankSpec s) => s.size.x * s.size.y * s.size.z * 1000f;
+        public static float Litres(TankSpec s) => TankShape.Litres(s.shape, s.size);
 
         public static int CustomPrice(int packed)
         {
             var s = CustomSpec(packed, 1);
-            float p = 60f + Litres(s) * 0.75f;
+            float l = Litres(s);
+            float p = 60f + Mathf.Min(l, 1000f) * 0.75f + Mathf.Max(0f, l - 1000f) * 0.4f;
             float[] fm = { 1f, 1.1f, 1.2f, 1.6f, 1.1f, 1.3f, 1.1f };
             int[] sp = { 0, 40, 30, 140, 90 };
-            p = p * fm[s.frame] + sp[s.stand] + (s.background > 0 ? 25 : 0);
+            var ext = TankShape.Extents(s.shape, s.size);
+            float standScale = Mathf.Max(1f, ext.x * ext.y * 4f / 0.5f);  // big footprints need big stands
+            p = p * fm[s.frame] * TankShape.PriceMul[s.shape] + sp[s.stand] * Mathf.Sqrt(standScale) + (s.background > 0 ? 25 : 0);
             return Mathf.Max(50, Mathf.RoundToInt(p / 5f) * 5);
         }
 
         /// <summary>Seconds Glass Act needs to build it.</summary>
-        public static float CustomBuildTime(int packed) => Mathf.Clamp(30f + Litres(CustomSpec(packed, 1)) / 20f, 30f, 75f);
-
-        /// <summary>Level needed for a tank this big.</summary>
-        public static int CustomLevel(int packed)
-        {
-            float l = Litres(CustomSpec(packed, 1));
-            return l <= 300f ? 1 : l <= 450f ? 2 : l <= 700f ? 3 : l <= 1000f ? 4 : 5;
-        }
+        public static float CustomBuildTime(int packed) => Mathf.Clamp(30f + Litres(CustomSpec(packed, 1)) / 40f, 30f, 150f);
 
         public static string CustomName(int packed)
         {
             var s = CustomSpec(packed, 1);
-            return Mathf.RoundToInt(s.size.x * 100) + "x" + Mathf.RoundToInt(s.size.y * 100) + "x" + Mathf.RoundToInt(s.size.z * 100) + " cm " + FrameNames[s.frame] + " tank";
+            string shape = s.shape == 0 ? "" : TankShape.Names[s.shape] + " ";
+            return Mathf.RoundToInt(s.size.x * 100) + "x" + Mathf.RoundToInt(s.size.y * 100) + "x" + Mathf.RoundToInt(s.size.z * 100) + " cm " + shape + FrameNames[s.frame] + " tank";
         }
         public static bool IsJunk(int id) => id == Boot || id == Can || id == Sock;
 

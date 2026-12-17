@@ -1,6 +1,6 @@
 # Tank Flippers: Game State and Roadmap
 
-_Last updated: 2026-12-17 (town update: a whole town around the shop with traffic, pedestrians, a park and three stores you drive to in the van: Reef & Ripple fish store, Sparky's Spares electronics + repair, Glass Act custom tanks; local Unity run: the cloud session's code compiles and every test passes, new `pad` test, culture, NPC label and trophy-dot fixes; cloud session: tool hint, name tags, hand-mode dead zone, host-quit message, four new tests, trophies + career stats, controller support; before that the owner feedback round: bubbles, bonk, glass aim, shop back door, visible dirt, Fishdex collected, put-back rule, human arms, in-hand cleaning, customer faces and reactions, backyard ponds, round-2 bug batch, cleaning feel, fish life, lighting, perks, plant effects, gravel swap, workshop: cleaning table, Decor Studio, shelves, FishBay, setup jobs, night jobs: lake poaching and the fish heist; visual polish pass: house exteriors, yards and streets, phone redesign, characters, van, paintings, hedges). Round 2 is complete._ **Update this file every time you push** (move items, add the date).
+_Last updated: 2026-12-17 (town round 2: the town is now a street grid with traffic-light crossings, a roundabout and a curvy ring road, cars turn and obey the lights, the van no longer gets stuck when a car clips the trailer, custom tanks have free sizes and 8 shapes; town update: a whole town around the shop with traffic, pedestrians, a park and three stores you drive to in the van: Reef & Ripple fish store, Sparky's Spares electronics + repair, Glass Act custom tanks; local Unity run: the cloud session's code compiles and every test passes, new `pad` test, culture, NPC label and trophy-dot fixes; cloud session: tool hint, name tags, hand-mode dead zone, host-quit message, four new tests, trophies + career stats, controller support; before that the owner feedback round: bubbles, bonk, glass aim, shop back door, visible dirt, Fishdex collected, put-back rule, human arms, in-hand cleaning, customer faces and reactions, backyard ponds, round-2 bug batch, cleaning feel, fish life, lighting, perks, plant effects, gravel swap, workshop: cleaning table, Decor Studio, shelves, FishBay, setup jobs, night jobs: lake poaching and the fish heist; visual polish pass: house exteriors, yards and streets, phone redesign, characters, van, paintings, hedges). Round 2 is complete._ **Update this file every time you push** (move items, add the date).
 
 Legend: ✅ done and verified in an automated run · 🟡 implemented, needs more testing or polish · ⬜ planned
 
@@ -398,6 +398,43 @@ Verified on 2026-12-17 with the new `-tf_test town` (TOWN OK, screenshots t01..t
 * 🟡 Traffic and pedestrians differ slightly between peers (they're per-client ambience). Driving feel (speed, steering,
   drift) needs tuning by hand. Two PCs on a real network not tested yet.
 
+### Town round 2 (owner feedback 2026-12-17: "the car gets stuck as soon as the tanks behind get clipped into cars", "the city should be built more like a city, not in the length but with crossroads, curves and such", "custom tanks should not have limits on the size directly, quite some freedom as well as unusual shapes")
+
+Verified on 2026-12-17: `-tf_test town` (TOWN OK, t01..t22: 20 cars, 100 junction turns in the run, clipped-trailer check),
+the new `-tf_test shapes` (SHAPES OK, z01..z06 + zs0..zs7) and the regression run below.
+
+* ✅ **Van never locks up** (`VanDrive.Blocked`): a move is refused only if it pushes the van or the trailer *deeper* into
+  something (`Physics.ComputePenetration` with two trigger proxies on the ViewModel layer). A car that drove into the
+  trailer, or anything the van spawned against, no longer pins it: driving away is always allowed. Traffic now also
+  brakes for three points along the trailer (`VanDrive.TrailerPoint`). Test: a box is dropped over the trailer, the van
+  must drive out (10.8 m in the run), then reversing into a box behind must still stop it (0.64 m).
+* ✅ **The town is a real street grid** (`Game/RoadNet.cs` + `Game/Town.cs`), about 320 × 165 m: Main Street crossed by
+  six avenues, two crossings with **traffic lights** (poles with arms, lit lenses switched by `RoadNet.LightState`, 22 s
+  cycle with amber), **T-junctions** with give-way lines where the avenues meet the ring, a **roundabout** with the fish
+  statue, and a **ring road with rounded corners, an S-bend in the east and a bump round the north park**. Junction
+  patches get zebra crossings, stop lines, kerbs and corner sidewalks. Lots along every road fill themselves
+  (`Buildings`: 34 shops, 30 of them with fish-pun names and signs, apartment blocks, houses with paths, mailboxes, hedges
+  and cars; footprints never overlap roads or each other), then back-garden trees, a forest belt and hills. Street
+  furniture follows the roads: lamps on alternating sides, hydrants, bins, bollards, street trees, 3 bus stops, give-way
+  signs at side roads, billboards by the ring. The shop, park, three stores, Mega Mart and gas station keep their places.
+* ✅ **Traffic drives the network** (`TownView`): 20 cars follow lanes (right-hand traffic) to the stop line, pick a way
+  on (never a U-turn), turn on Bezier paths (arcs round the roundabout), stop at red, go on amber only when too close to
+  stop, give way to cars on the roundabout and on the main road at T-junctions, keep their distance, slow for junctions,
+  squeeze through a jam after 5 s. Pedestrians (26) walk the sidewalks of the whole grid, a third near the shop.
+* ✅ **Custom tanks: free sizes and shapes** (`Art/TankShape.cs`, `UI/TankBuilderUI.cs`): sliders in 5 cm steps,
+  width 30–600 cm, height 25–250 cm, depth 25–300 cm (no level gate). Eight shapes: Classic, Bow Front, Round,
+  Hexagon, Octagon, Capsule, Diamond, Triangle. The glass, frame rails, stand, water body and backdrop follow the
+  outline; bent glass is one pane whose dirt is "unrolled" along its length (`DirtSurface.mapper`), so sponges and
+  scrapers work on curves. Price by litres × frame × shape, build time by litres (30–150 s), a fun size label
+  ("Is that a swimming pool?") and a warning for huge footprints; the bay shows a scale model for big tanks.
+  Unpacking checks the real footprint against the room. Saves keep old tanks (v1 packed specs still decode).
+* Regression on 2026-12-17 after round 2: `town`, `shapes`, `play`, `shop`, `saveload`, `workshop`, `selltank`, `setup`,
+  `tools`, `caught`, `lan.sh` (VAN SYNC OK, sums identical), `lan4.sh` (a, b, c MATCH): all pass. One `lan.sh` run had a
+  different pane-0 sum on the client: the host prints its sums before the client's last strokes arrive (test timing); the
+  rerun was identical.
+* 🟡 Not looked at by hand yet: driving through the new junctions with the van at speed (kerbs are flat, lamps and
+  signs are solid), traffic at the roundabout during rush (cars squeeze through after 5 s if jammed).
+
 ### Cloud session 2026-12-17: verified locally in Unity on 2026-12-17
 
 The cloud work was built and run on a second Windows PC (Unity 6000.7.0f1 from the Hub): **0 compile errors** (the
@@ -465,8 +502,9 @@ After that, pick from section 6 (known issues) and section 5 (backlog).
 ## 5. Planned / ideas backlog
 * ⬜ Rearrange jobs with a "client wish" (target layout/theme) and a style score.
 * ⬜ More job modifiers: time pressure, VIP fish, escaped fish on the floor, a dirty-water flood.
-* ⬜ Shop customisation (wallpaper, floor, sign), more tank shapes (bow-front, cylinder, wall tank). Custom sizes: ✅ Glass Act (2026-12-17).
-* ⬜ Drive the van to jobs (currently the phone travels); more town: weather, day/night street lights, a car wash.
+* ⬜ Shop customisation (wallpaper, floor, sign), wall tanks. Custom sizes and 8 shapes: ✅ Glass Act (2026-12-17).
+* ⬜ Drive the van to jobs (currently the phone travels); more town: weather, day/night street lights, a car wash,
+  pedestrians that use the zebra crossings, traffic that reacts to the player's van at lights.
 * ⬜ Fish breeding / rare variants in the shop; Fishdex completion rewards.
 * ✅ Achievements (crew trophies, saved with the game) and a statistics page: verified 2026-12-17, see section 3.
 * ✅ Controller support: verified with a virtual pad 2026-12-17 (`-tf_test pad`), see section 3. Not yet: chat and emotes (Z / X) on the pad.

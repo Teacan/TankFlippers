@@ -50,6 +50,7 @@ namespace TF
             }
             visPos = pos = w.vanPos; visYaw = yaw = lastVisYaw = chaseYaw = w.vanYaw; visTYaw = w.vanTrailerYaw;
             visAxle = axle = AxleOf(visPos, visYaw, visTYaw);
+            proxyVan = MakeProxy("VanProxy", VanHalf); proxyTrailer = MakeProxy("TrailerProxy", TrailerHalf);
             I = this;
             Apply();
         }
@@ -177,22 +178,61 @@ namespace TF
             }
         }
 
-        bool Blocked(Vector3 p, float y)
+        /// <summary>Van and trailer boxes for a van pose (the trailer swings behind on its hitch).</summary>
+        void Boxes(Vector3 p, float y, Vector3 ax, out Vector3 vc, out Quaternion vr, out Vector3 tc, out Quaternion tr)
         {
-            var rot = Quaternion.Euler(0, y, 0);
-            if (Hit(p + rot * VanCenter, VanHalf, rot)) return true;
-            var ax = axle; float ty = Trail(p, y, ref ax);
-            var trot = Quaternion.Euler(0, ty, 0);
-            var tp = Hitch(p, y) - trot * new Vector3(0, 0, HitchZ);
-            return Hit(tp + trot * TrailerCenter, TrailerHalf, trot);
+            vr = Quaternion.Euler(0, y, 0); vc = p + vr * VanCenter;
+            float ty = Trail(p, y, ref ax);
+            tr = Quaternion.Euler(0, ty, 0);
+            var tp = Hitch(p, y) - tr * new Vector3(0, 0, HitchZ);
+            tc = tp + tr * TrailerCenter;
         }
 
-        bool Hit(Vector3 c, Vector3 half, Quaternion rot)
+        /// <summary>A move is blocked only if it pushes the van or trailer deeper into something. Anything already
+        /// overlapping (a car that drove into the trailer, a hedge we spawned against) never locks the van in place:
+        /// driving away from it is always allowed.</summary>
+        bool Blocked(Vector3 p, float y)
         {
-            int n = Physics.OverlapBoxNonAlloc(c, half, hits, rot, Mask, QueryTriggerInteraction.Ignore);
-            for (int i = 0; i < n; i++) if (!Own(hits[i].transform)) { LastHit = hits[i].name + " L" + hits[i].gameObject.layer + " @" + hits[i].bounds.center; return true; }
+            Boxes(p, y, axle, out var vc, out var vr, out var tc, out var tr);
+            Boxes(pos, yaw, axle, out var ovc, out var ovr, out var otc, out var otr);
+            return Deeper(proxyVan, VanHalf, vc, vr, ovc, ovr) || Deeper(proxyTrailer, TrailerHalf, tc, tr, otc, otr);
+        }
+
+        bool Deeper(BoxCollider proxy, Vector3 half, Vector3 c, Quaternion r, Vector3 oc, Quaternion or)
+        {
+            int n = Physics.OverlapBoxNonAlloc(c, half, hits, r, Mask, QueryTriggerInteraction.Ignore);
+            for (int i = 0; i < n; i++)
+            {
+                var h = hits[i];
+                if (Own(h.transform)) continue;
+                float now = Pen(proxy, c, r, h);
+                if (now < 0.002f) continue;                       // only touching
+                if (now <= Pen(proxy, oc, or, h) + 0.003f) continue; // already inside it and not getting deeper: let it go
+                LastHit = h.name + " L" + h.gameObject.layer + " @" + h.bounds.center;
+                return true;
+            }
             return false;
         }
+
+        static float Pen(BoxCollider proxy, Vector3 c, Quaternion r, Collider other)
+        {
+            if (proxy == null) return 1f;
+            var ot = other.transform;
+            return Physics.ComputePenetration(proxy, c, r, other, ot.position, ot.rotation, out _, out float d) ? d : 0f;
+        }
+
+        BoxCollider proxyVan, proxyTrailer;
+        BoxCollider MakeProxy(string name, Vector3 half)
+        {
+            var go = new GameObject(name);
+            go.transform.SetParent(transform, false);
+            go.layer = Layers.ViewModel; // hits nothing, nothing hits it
+            var bc = go.AddComponent<BoxCollider>(); bc.isTrigger = true; bc.size = half * 2f; bc.center = Vector3.zero;
+            return bc;
+        }
+
+        /// <summary>Points along the trailer for traffic to keep clear of.</summary>
+        public Vector3 TrailerPoint(float along) => trailer != null ? trailer.TransformPoint(new Vector3(0, 0, GearArt.TrailerZ + along)) : visPos;
 
         public static string LastHit = "";
         bool Own(Transform t) => t.IsChildOf(van) || trailer != null && t.IsChildOf(trailer);

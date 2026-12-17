@@ -1294,19 +1294,35 @@ namespace TF
                 var pos = p.T.position; pos.y = 0;
                 var spec = ItemDB.BoxSpec(p.def.id, p.content, srng.Next());
                 if (!info.placeArea.Contains(new Vector3(pos.x, 1, pos.z))) { S_Toast("Open the tank box on the shop floor.", ToastKind.Warn, from); return; }
-                if (info.BlocksDoor(ToLocalRoot(pos), Mathf.Max(spec.size.x, spec.size.z) * 0.5f + 0.15f)) { S_Toast("Keep the doorway clear! Open the box somewhere else.", ToastKind.Warn, from); return; }
+                float snapYaw = Mathf.Round(yaw / 90f) * 90f + 180;
+                var half = FootHalf(spec, snapYaw);
+                // big builds: slide it in from the walls so the whole footprint stands in the room
+                var pa = info.placeArea;
+                if (half.x * 2f + 0.1f > pa.size.x || half.y * 2f + 0.1f > pa.size.z) { S_Toast("This tank is too big for the room! Try turning it (it faces you when you open it).", ToastKind.Warn, from); return; }
+                pos.x = Mathf.Clamp(pos.x, pa.min.x + half.x + 0.05f, pa.max.x - half.x - 0.05f);
+                pos.z = Mathf.Clamp(pos.z, pa.min.z + half.y + 0.05f, pa.max.z - half.y - 0.05f);
+                if (info.BlocksDoor(ToLocalRoot(pos), Mathf.Max(half.x, half.y) + 0.15f)) { S_Toast("Keep the doorway clear! Open the box somewhere else.", ToastKind.Warn, from); return; }
                 foreach (var t in tanks.Values)
                 {
-                    if (Vector3.Distance(t.v.transform.position, pos) < (t.v.spec.size.x + spec.size.x) * 0.5f + 0.3f) { S_Toast("Too close to another tank.", ToastKind.Warn, from); return; }
+                    var th = FootHalf(t.v.spec, t.v.transform.eulerAngles.y);
+                    var tp = t.v.transform.position;
+                    if (Mathf.Abs(tp.x - pos.x) < th.x + half.x + 0.3f && Mathf.Abs(tp.z - pos.z) < th.y + half.y + 0.3f) { S_Toast("Too close to another tank.", ToastKind.Warn, from); return; }
                 }
                 S_RemoveProp(p);
-                float snapYaw = Mathf.Round(yaw / 90f) * 90f + 180;
                 spec.substrate |= 64; // comes bare: build it up from the glass
                 var nt = S_SpawnTank(spec, ToLocalRoot(pos), snapYaw, 0f, 0f, spec.water, 0, 0, true);
                 nt.gravelOut = 1f;
                 S_Fx(5, pos + Vector3.up * 0.5f, Vector3.up);
                 S_Toast("New tank set up! It's bare: pour in a bag of gravel (AquaMart > Tanks), add decor, fill it with a hose, then add fish.", ToastKind.Good, from);
             }
+        }
+
+        /// <summary>Half extents (x, z) of a tank's footprint (frame and stand included) turned to a 90-degree yaw.</summary>
+        static Vector2 FootHalf(TankSpec s, float yaw)
+        {
+            var e = TankShape.Extents(s.shape, s.size) + new Vector2(0.06f, 0.06f);
+            int q = Mathf.RoundToInt(yaw / 90f) & 1;
+            return q == 1 ? new Vector2(e.y, e.x) : e;
         }
 
         void Buy(ulong from, int item, int count)

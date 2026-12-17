@@ -15,6 +15,8 @@ namespace TF
         public int background;  // 0 none, 1 blue gradient, 2 rock wall, 3 black, 4 jungle, 5 space
         public int seed = 1;
         public bool glassBottomVisible;
+        /// <summary>Footprint shape (TankShape: 0 classic box, bow front, round, hexagon, ...). Saved in the frame byte's high bits.</summary>
+        public int shape;
         /// <summary>frame 7 = a sunken garden pond: stone edge instead of glass, opaque liner walls, no stand.</summary>
         public bool Pond => frame == 7;
     }
@@ -80,9 +82,12 @@ namespace TF
             float rim = spec.frame == 4 ? 0.045f : spec.frame == 3 ? 0.05f : 0.028f;
             glassBottom = pond ? 0.03f : sh + rim;
             var rng = new System.Random(spec.seed);
+            shaped = spec.shape > 0 && spec.shape < TankShape.Count && !pond;
+            outline = shaped ? TankShape.Outline(spec.shape, s) : null;
 
             // ------------------------------------------------ stand
-            if (spec.stand != 0 && !pond)
+            if (spec.stand != 0 && shaped) BuildShapedStand(sh, rng);
+            else if (spec.stand != 0 && !pond)
             {
                 var mb = new MB();
                 BuildStand(mb, s, sh, rng);
@@ -93,6 +98,7 @@ namespace TF
 
             // ------------------------------------------------ frame (bottom + top rims, corner posts)
             if (pond) BuildPondEdge(s, rng);
+            else if (shaped) BuildShapedFrame(sh, rim);
             else
             {
                 var mb = new MB();
@@ -199,6 +205,7 @@ namespace TF
                     Mathf.Clamp(Mathf.RoundToInt(s.x * 70), 16, 128), 1, Mathf.Clamp(Mathf.RoundToInt(s.z * 70), 12, 96));
                 g.layer = Layers.Prop;
                 if ((spec.substrate & 64) != 0) ApplyGravelOut(1f);
+                if (shaped) BuildBulgeFloor(baseH);
             }
 
             // ------------------------------------------------ background
@@ -206,6 +213,7 @@ namespace TF
             {
                 var mb = new MB();
                 Texture2D bgTex;
+                var backLine = shaped ? TankShape.Pane(spec.shape, s, 1) : null;
                 switch (spec.background)
                 {
                     case 2: bgTex = Tex.Noisy(Mats.Hex("5a6a7a"), Mats.Hex("2a3440"), 4f, 3, "bgrock"); break;
@@ -216,11 +224,36 @@ namespace TF
                 }
                 Color32 top = spec.background == 1 ? C("1a5a9a") : spec.background == 3 ? C("08080a") : new Color32(255, 255, 255, 255);
                 Color32 bot = spec.background == 1 ? C("0a2040") : spec.background == 3 ? C("08080a") : new Color32(200, 200, 200, 255);
-                int a = mb.Vert(new Vector3(-s.x * 0.5f, glassBottom, -s.z * 0.5f - 0.012f), Vector3.forward, new Vector2(0, 0), bot);
-                int b = mb.Vert(new Vector3(s.x * 0.5f, glassBottom, -s.z * 0.5f - 0.012f), Vector3.forward, new Vector2(s.x, 0), bot);
-                int c = mb.Vert(new Vector3(s.x * 0.5f, glassBottom + s.y, -s.z * 0.5f - 0.012f), Vector3.forward, new Vector2(s.x, s.y), top);
-                int d = mb.Vert(new Vector3(-s.x * 0.5f, glassBottom + s.y, -s.z * 0.5f - 0.012f), Vector3.forward, new Vector2(0, s.y), top);
-                mb.Quad(a, b, c, d);
+                if (backLine != null)
+                {
+                    // follows the curved / bent back glass, just outside it
+                    var off = new List<Vector2>();
+                    for (int i = 0; i < backLine.Count; i++)
+                    {
+                        var p0 = backLine[Mathf.Max(0, i - 1)]; var p1 = backLine[Mathf.Min(backLine.Count - 1, i + 1)];
+                        var dd = (p1 - p0).normalized; off.Add(backLine[i] + new Vector2(-dd.y, dd.x) * 0.014f);
+                    }
+                    float u = 0;
+                    for (int i = 0; i < off.Count - 1; i++)
+                    {
+                        var p = off[i]; var q = off[i + 1]; float len = (q - p).magnitude;
+                        var nn = -new Vector3(-(q - p).normalized.y, 0, (q - p).normalized.x);
+                        int a = mb.Vert(new Vector3(p.x, glassBottom, p.y), nn, new Vector2(u, 0), bot);
+                        int b = mb.Vert(new Vector3(q.x, glassBottom, q.y), nn, new Vector2(u + len, 0), bot);
+                        int c = mb.Vert(new Vector3(q.x, glassBottom + s.y, q.y), nn, new Vector2(u + len, s.y), top);
+                        int d = mb.Vert(new Vector3(p.x, glassBottom + s.y, p.y), nn, new Vector2(u, s.y), top);
+                        mb.Quad(a, d, c, b);
+                        u += len;
+                    }
+                }
+                else
+                {
+                    int a = mb.Vert(new Vector3(-s.x * 0.5f, glassBottom, -s.z * 0.5f - 0.012f), Vector3.forward, new Vector2(0, 0), bot);
+                    int b = mb.Vert(new Vector3(s.x * 0.5f, glassBottom, -s.z * 0.5f - 0.012f), Vector3.forward, new Vector2(s.x, 0), bot);
+                    int c = mb.Vert(new Vector3(s.x * 0.5f, glassBottom + s.y, -s.z * 0.5f - 0.012f), Vector3.forward, new Vector2(s.x, s.y), top);
+                    int d = mb.Vert(new Vector3(-s.x * 0.5f, glassBottom + s.y, -s.z * 0.5f - 0.012f), Vector3.forward, new Vector2(0, s.y), top);
+                    mb.Quad(a, b, c, d);
+                }
                 var mat = Mats.Toon(Color.white, bgTex, true, 0f, 0f, "bg" + spec.background);
                 Mats.MakeObj("Background", mb.ToMesh("bg"), mat, transform, false);
             }
@@ -230,6 +263,7 @@ namespace TF
                 var mb = new MB();
                 Color32 surf = new Color32(255, 255, 255, 255), body = new Color32(255, 255, 255, 0);
                 float w = s.x - 0.006f, d = s.z - 0.006f;
+                if (shaped) ShapedWater(mb, surf, body); else {
                 // unit-height box (scaled in y by level), top verts flagged with alpha 1
                 Vector3[] p =
                 {
@@ -253,6 +287,7 @@ namespace TF
                 SideQuad(mb, p[1], p[0], p[4], p[5], Vector3.back, body, surf);
                 SideQuad(mb, p[0], p[3], p[7], p[4], Vector3.left, body, surf);
                 SideQuad(mb, p[2], p[1], p[5], p[6], Vector3.right, body, surf);
+                }
                 var wgo = new GameObject("Water");
                 wgo.transform.SetParent(transform, false);
                 waterTf = wgo.transform;
@@ -309,14 +344,19 @@ namespace TF
                     int c = mb.Vert(new Vector3(pw / 2, ph / 2, qz), qn, new Vector2(us, vs), new Color32(255, 255, 255, 255));
                     int d = mb.Vert(new Vector3(-pw / 2, ph / 2, qz), qn, new Vector2(0, vs), new Color32(255, 255, 255, 255));
                     if (pond) mb.Quad(a, d, c, b); else mb.Quad(a, b, c, d);
-                    var mf = pg.AddComponent<MeshFilter>(); mf.sharedMesh = mb.ToMesh("pane");
+                    Mesh paneMesh; List<Vector2> bent = null;
+                    if (shaped) { paneMesh = ShapedPane(i, pg.transform, ph, out bent, out float len); pw = len; }
+                    else paneMesh = mb.ToMesh("pane");
+                    var mf = pg.AddComponent<MeshFilter>(); mf.sharedMesh = paneMesh;
                     var mr = pg.AddComponent<MeshRenderer>(); mr.sharedMaterial = glassMat; mr.shadowCastingMode = ShadowCastingMode.Off;
-                    var bc = pg.AddComponent<BoxCollider>(); bc.size = new Vector3(pw, ph, t);
+                    if (shaped) { var mc = pg.AddComponent<MeshCollider>(); mc.sharedMesh = DoubleSided(paneMesh); }
+                    else { var bc = pg.AddComponent<BoxCollider>(); bc.size = new Vector3(pw, ph, t); }
                     var ds = pg.AddComponent<DirtSurface>();
                     ds.label = pond ? (i == 0 ? "Pond wall (near)" : i == 1 ? "Pond wall (far)" : "Pond wall (side)")
                         : i == 0 ? "Front glass" : i == 1 ? "Back glass" : i == 2 ? "Left glass" : "Right glass";
                     ds.owner = this;
-                    ds.Setup(mr, new Vector3(-pw / 2, -ph / 2, -t / 2), new Vector3(pw, ph, t), Mathf.Clamp(Mathf.RoundToInt(pw * 110), 24, 220), Mathf.Clamp(Mathf.RoundToInt(ph * 110), 16, 160), 2, true);
+                    if (bent != null) ds.mapper = Unroller(pg.transform, bent, pw);
+                    ds.Setup(mr, new Vector3(-pw / 2, -ph / 2, -t / 2), new Vector3(pw, ph, t), Mathf.Clamp(Mathf.RoundToInt(pw * 110), 24, 256), Mathf.Clamp(Mathf.RoundToInt(ph * 110), 16, 200), 2, true);
                     panes[i] = ds;
                 }
             }
@@ -336,6 +376,16 @@ namespace TF
             if (spec.stand != 0) slots[(int)EquipType.AirPump].localPosition = new Vector3(s.x * 0.5f + 0.16f, 0f, -s.z * 0.5f + 0.05f);
             slots[(int)EquipType.Skimmer].localPosition = new Vector3(-s.x * 0.5f + 0.08f, baseY + 0.02f, -s.z * 0.5f + 0.07f);
             slots[(int)EquipType.Light].localScale = new Vector3(s.x + 0.04f, 1, Mathf.Clamp(s.z / 0.45f, 0.8f, 2.5f));
+            if (shaped)
+            {
+                // gear hangs on the real (bulged) back glass, the hood covers the whole footprint
+                var ext = TankShape.Extents(spec.shape, s);
+                float fx = slots[(int)EquipType.Filter].localPosition.x;
+                slots[(int)EquipType.Filter].localPosition = new Vector3(fx, topY - 0.12f, TankShape.BackZ(outline, fx) - 0.06f);
+                slots[(int)EquipType.Light].localScale = new Vector3(ext.x * 2f + 0.04f, 1, Mathf.Clamp(ext.y * 2f / 0.45f, 0.8f, 3.5f));
+                if (spec.stand != 0) slots[(int)EquipType.AirPump].localPosition = new Vector3(ext.x + 0.16f, 0f, -s.z * 0.5f + 0.05f);
+                else { float ax = s.x * 0.5f - 0.1f; slots[(int)EquipType.AirPump].localPosition = new Vector3(ax, 0, TankShape.BackZ(outline, ax) - 0.08f); }
+            }
             if (pond)
             {
                 // pond gear sits on the coping / lawn behind the pond
@@ -354,6 +404,184 @@ namespace TF
             if (pond) BuildLilies(s, rng);
 
             SetWater(level, murk, waterType);
+        }
+
+        // ------------------------------------------------------------------ unusual shapes (Glass Act)
+        bool shaped; List<Vector2> outline;
+
+        /// <summary>The glass of pane i along the shape's outline, in the pane's own space (x along its chord, z outward).
+        /// Dirt maps by local x/y, so the usual pane dirt / cleaning works on the bent glass too.</summary>
+        Mesh ShapedPane(int i, Transform pane, float ph, out List<Vector2> local, out float total)
+        {
+            var line = TankShape.Pane(spec.shape, spec.size, i);
+            var mb = new MB();
+            local = new List<Vector2>();
+            var white = new Color32(255, 255, 255, 255);
+            var parentToPane = Quaternion.Inverse(pane.localRotation);
+            Vector3 L(Vector2 p, float y) => parentToPane * (new Vector3(p.x, glassBottom + y, p.y) - pane.localPosition);
+            total = 0; for (int k = 0; k < line.Count - 1; k++) total += (line[k + 1] - line[k]).magnitude;
+            foreach (var p in line) { var lp = L(p, 0); local.Add(new Vector2(lp.x, lp.z)); }
+            float u = 0;
+            for (int k = 0; k < line.Count - 1; k++)
+            {
+                var p = line[k]; var q = line[k + 1];
+                var dd = (q - p).normalized; var nw = new Vector3(-dd.y, 0, dd.x);
+                var n = parentToPane * nw;
+                float len = (q - p).magnitude;
+                int a = mb.Vert(L(p, 0), n, new Vector2(u / total, 0), white);
+                int b = mb.Vert(L(q, 0), n, new Vector2((u + len) / total, 0), white);
+                int c = mb.Vert(L(q, ph), n, new Vector2((u + len) / total, 1), white);
+                int d = mb.Vert(L(p, ph), n, new Vector2(u / total, 1), white);
+                mb.Quad(a, b, c, d);
+                u += len;
+            }
+            return mb.ToMesh("pane");
+        }
+
+        /// <summary>A collider copy of a bent pane that rays hit from inside the tank too (brush, net, fish view).</summary>
+        static Mesh DoubleSided(Mesh m)
+        {
+            var v = m.vertices; var t = m.triangles;
+            var t2 = new int[t.Length * 2];
+            for (int i = 0; i < t.Length; i += 3) { t2[i] = t[i]; t2[i + 1] = t[i + 1]; t2[i + 2] = t[i + 2]; t2[t.Length + i] = t[i]; t2[t.Length + i + 1] = t[i + 2]; t2[t.Length + i + 2] = t[i + 1]; }
+            var c = new Mesh { name = "panecol" }; c.vertices = v; c.triangles = t2; c.RecalculateBounds();
+            return c;
+        }
+
+        /// <summary>The outward normal of a pane at a world point (bent panes turn along their length).</summary>
+        public static Vector3 GlassOutward(DirtSurface ds, Vector3 world)
+        {
+            if (ds == null) return Vector3.forward;
+            if (ds.mapper == null) return ds.transform.forward;
+            var tv = ds.GetComponentInParent<TankView>();
+            var c = ds.GetComponent<Collider>();
+            if (tv != null && c != null)
+            {
+                var mid = tv.transform.position; mid.y = world.y;
+                var dir = world - mid; dir.y = 0;
+                if (dir.sqrMagnitude > 1e-6f)
+                {
+                    dir.Normalize();
+                    if (c.Raycast(new Ray(world + dir * 0.6f, -dir), out var h, 1.2f)) return Vector3.Dot(h.normal, dir) > 0 ? h.normal : -h.normal;
+                    return dir;
+                }
+            }
+            return ds.transform.forward;
+        }
+
+        /// <summary>World point → unrolled pane coordinates: x = distance along the bent glass (centred), y as usual.</summary>
+        static System.Func<Vector3, Vector3> Unroller(Transform pane, List<Vector2> line, float total)
+        {
+            var cum = new float[line.Count];
+            for (int k = 1; k < line.Count; k++) cum[k] = cum[k - 1] + (line[k] - line[k - 1]).magnitude;
+            return world =>
+            {
+                var lp = pane.InverseTransformPoint(world);
+                var q = new Vector2(lp.x, lp.z);
+                float best = float.MaxValue, at = 0;
+                for (int k = 0; k < line.Count - 1; k++)
+                {
+                    var a = line[k]; var ab = line[k + 1] - a; float l2 = ab.sqrMagnitude;
+                    float f = l2 > 1e-8f ? Mathf.Clamp01(Vector2.Dot(q - a, ab) / l2) : 0f;
+                    float d = (a + ab * f - q).sqrMagnitude;
+                    if (d < best) { best = d; at = cum[k] + Mathf.Sqrt(l2) * f; }
+                }
+                return new Vector3(at - total * 0.5f, lp.y, lp.z);
+            };
+        }
+
+        void ShapedWater(MB mb, Color32 surf, Color32 body)
+        {
+            var o = TankShape.Offset(outline, -0.004f);
+            var c = Vector2.zero; foreach (var p in o) c += p; c /= o.Count;
+            var ext = TankShape.Extents(spec.shape, spec.size);
+            Vector2 UV(Vector2 p) => new Vector2(p.x / (ext.x * 2f) + 0.5f, p.y / (ext.y * 2f) + 0.5f);
+            // top: rings from the middle out to the glass, so the waves have vertices to move
+            const int rings = 6;
+            int ct = mb.Vert(new Vector3(c.x, 1, c.y), Vector3.up, UV(c), surf);
+            int prev = -1;
+            for (int r = 1; r <= rings; r++)
+            {
+                float f = (float)r / rings;
+                int st = mb.VertCount;
+                foreach (var p in o) { var q = Vector2.Lerp(c, p, f); mb.Vert(new Vector3(q.x, 1, q.y), Vector3.up, UV(q), surf); }
+                for (int i = 0; i < o.Count; i++)
+                {
+                    int i1 = (i + 1) % o.Count;
+                    if (r == 1) mb.Tri(ct, st + i, st + i1);
+                    else mb.Quad(prev + i, st + i, st + i1, prev + i1);
+                }
+                prev = st;
+            }
+            for (int i = 0; i < o.Count; i++)
+            {
+                var p = o[i]; var q = o[(i + 1) % o.Count];
+                var dd = (q - p).normalized; var n = new Vector3(-dd.y, 0, dd.x);
+                SideQuad(mb, new Vector3(p.x, 0, p.y), new Vector3(q.x, 0, q.y), new Vector3(q.x, 1, q.y), new Vector3(p.x, 1, p.y), n, body, surf);
+            }
+        }
+
+        /// <summary>The floor of the bulges outside the gravel bed (same colours as the substrate).</summary>
+        void BuildBulgeFloor(float baseH)
+        {
+            var (ca, cb, cc) = SubstrateColors(spec.substrate & 63);
+            var mb = new MB();
+            TankShape.Prism(mb, TankShape.Offset(outline, -0.004f), glassBottom, glassBottom + baseH * 0.45f, (Color32)cb, (Color32)Color.Lerp(ca, cc, 0.3f), false);
+            Mats.MakeObj("BulgeFloor", mb.ToMesh("bulgefloor"), Mats.Vertex, transform, false);
+        }
+
+        void BuildShapedStand(float h, System.Random rng)
+        {
+            var mb = new MB();
+            var o = TankShape.Offset(outline, 0.035f);
+            Color32 body, trim;
+            switch (spec.stand)
+            {
+                case 2: body = C("2c2f34"); trim = C("4a4e54"); break;
+                case 3: body = C("4a2a1a"); trim = C("d8a830"); break;
+                case 4: body = C("9a9a96"); trim = C("f0c020"); break;
+                default: body = (rng.Next(3)) switch { 0 => C("8a5a34"), 1 => C("3a2a20"), _ => C("e8e0d4") }; trim = Mats.Shade(body, 0.8f); break;
+            }
+            TankShape.Prism(mb, TankShape.Offset(outline, 0.01f), 0f, 0.07f, Mats.Shade(body, 0.6f), Mats.Shade(body, 0.6f));
+            TankShape.Prism(mb, o, 0.07f, h - 0.035f, body, body, false);
+            TankShape.Prism(mb, TankShape.Offset(outline, 0.05f), h - 0.035f, h, trim, Mats.Shade(body, 0.92f));
+            if (spec.stand == 3 || spec.stand == 4) TankShape.Rail(mb, TankShape.Offset(outline, 0.04f), h * 0.5f, 0.012f, 0.008f, trim);
+            var st = Mats.MakeObj("Stand", mb.ToMesh("stand"), Mats.Vertex, transform);
+            var hull = new MB(); TankShape.Prism(hull, o, 0f, h, body, body);
+            var mc = st.AddComponent<MeshCollider>(); mc.sharedMesh = hull.ToMesh("standhull"); mc.convex = true;
+        }
+
+        void BuildShapedFrame(float sh, float rim)
+        {
+            var s = spec.size;
+            Color32 fc = FrameColor(0), fc2 = FrameColor(1);
+            float t = 0.02f;
+            var mb = new MB();
+            var outer = TankShape.Offset(outline, t);
+            TankShape.Prism(mb, outer, sh, sh + rim, fc, fc);                               // bottom plate
+            TankShape.Rail(mb, TankShape.Offset(outline, t * 0.5f), glassBottom + s.y + rim * 0.35f, rim * 0.7f, t, fc); // top rim
+            var sharp = TankShape.SharpCorners(outline);
+            if (spec.frame != 6)
+                foreach (int i in sharp)
+                {
+                    var p = TankShape.Offset(outline, t * 0.3f)[i];
+                    mb.Box(new Vector3(p.x, glassBottom + s.y * 0.5f, p.y), new Vector3(t * 0.8f, s.y, t * 0.8f), spec.frame == 0 ? C("1d1f22") : spec.frame == 4 ? fc2 : fc);
+                }
+            if (spec.frame == 3)
+                foreach (int i in sharp)
+                {
+                    var p = outer[i];
+                    mb.Sphere(new Vector3(p.x, glassBottom + s.y + rim * 0.9f, p.y), 0.025f, fc2, 6, 8);
+                    mb.Sphere(new Vector3(p.x, sh + rim * 0.5f, p.y), 0.03f, fc2, 6, 8);
+                }
+            if (spec.frame == 5)
+            {
+                TankShape.Rail(mb, TankShape.Offset(outline, t * 1.05f), sh + rim + 0.002f, 0.006f, 0.004f, Mats.Glow(C("40e0ff")));
+                TankShape.Rail(mb, TankShape.Offset(outline, t * 1.05f), glassBottom + s.y + rim * 0.72f, 0.006f, 0.004f, Mats.Glow(C("ff40d0")));
+            }
+            var fr = Mats.MakeObj("Frame", mb.ToMesh("frame"), Mats.Toon(Color.white, null, false, 0.3f, spec.frame == 2 || spec.frame == 3 ? 0.4f : 0.08f, "frame"), transform);
+            var hull = new MB(); TankShape.Prism(hull, outer, sh, sh + rim, fc, fc);
+            var mc = fr.AddComponent<MeshCollider>(); mc.sharedMesh = hull.ToMesh("framehull"); mc.convex = true;
         }
 
         static void SideQuad(MB mb, Vector3 a, Vector3 b, Vector3 c, Vector3 d, Vector3 n, Color32 bottom, Color32 top)

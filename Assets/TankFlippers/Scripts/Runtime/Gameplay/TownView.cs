@@ -22,6 +22,7 @@ namespace TF
             BuildKeepers();
             BuildPeds();
             BuildCars();
+            BuildLights();
             RefreshTags();
         }
 
@@ -36,6 +37,7 @@ namespace TF
             UpdateKeepers(dt);
             UpdatePeds(dt);
             UpdateCars(dt);
+            UpdateLights();
             UpdateBubbles(dt);
             Fountain(dt);
             BuildBay(dt);
@@ -221,15 +223,25 @@ namespace TF
         void BuildPeds()
         {
             if (info.walkLanes.Count == 0) return;
-            for (int i = 0; i < 16; i++)
+            // lanes nearest the shop first: a third of the walkers stroll there
+            var near = new List<int>();
+            for (int i = 0; i < info.walkLanes.Count; i++) near.Add(i);
+            near.Sort((x, y) => LaneDist(x).CompareTo(LaneDist(y)));
+            for (int i = 0; i < 26; i++)
             {
-                int lane = i < 12 ? i % 2 : 2 + i % 2;
+                int lane = i % 3 == 0 ? near[rng.Next(Mathf.Min(8, near.Count))] : rng.Next(info.walkLanes.Count);
                 var go = new GameObject("Walker" + i);
                 go.transform.SetParent(root, false);
                 var rig = CharArt.Build(go.transform, CharArt.NpcLook(0, 300 + i * 13), Layers.Default);
                 var p = new Ped { rig = rig, lane = lane, s = (float)rng.NextDouble(), dir = rng.Next(2) == 0 ? -1 : 1, spd = 1.1f + (float)rng.NextDouble() * 0.5f, lat = ((float)rng.NextDouble() - 0.5f) * 0.6f, chatT = 4f + (float)rng.NextDouble() * 20f };
                 peds.Add(p);
             }
+        }
+
+        float LaneDist(int i)
+        {
+            var l = info.walkLanes[i];
+            return new Vector2((l.x + l.z) * 0.5f, (l.y + l.w) * 0.5f - 16f).magnitude;
         }
 
         void UpdatePeds(float dt)
@@ -304,18 +316,27 @@ namespace TF
         }
 
         // ------------------------------------------------------------------ traffic
-        class Car { public Transform tf; public float s, spd, blockedT, honkCd, len; }
+        // Cars drive the road network: along a lane to the stop line, through the junction on a turn path (a random way
+        // on, never back), then along the next lane. Crossings have traffic lights, side roads give way, the roundabout
+        // lets the cars already on it go first. Everyone brakes for cars, players and the van ahead.
+        class Car
+        {
+            public Transform tf; public float s, spd, blockedT, carT, ghostT, honkCd, len;
+            public int edge, node = -1, nEdge; public bool fwd, nFwd, turning, go;
+            public RoadNet.Path path;
+        }
         readonly List<Car> cars = new List<Car>();
-        float[] cum; float loopLen;
+        readonly List<int> pick = new List<int>();
+        RoadNet net;
+        /// <summary>How many junction turns the traffic has made (tests).</summary>
+        public static int TurnsDone;
+        public int CarCount => cars.Count;
 
         void BuildCars()
         {
-            var path = info.trafficPath;
-            if (path.Count < 4) return;
-            cum = new float[path.Count + 1];
-            for (int i = 0; i < path.Count; i++) cum[i + 1] = cum[i] + Vector3.Distance(path[i], path[(i + 1) % path.Count]);
-            loopLen = cum[path.Count];
-            int n = 9;
+            net = info.roads;
+            if (net == null || net.edges.Count == 0) return;
+            int n = 20;
             for (int i = 0; i < n; i++)
             {
                 int style = rng.Next(4);
@@ -326,31 +347,65 @@ namespace TF
                 float len = TownArt.CarLength(style);
                 var bc = go.AddComponent<BoxCollider>(); bc.center = new Vector3(0, 0.75f, 0); bc.size = new Vector3(1.8f, 1.5f, len);
                 var rb = go.AddComponent<Rigidbody>(); rb.isKinematic = true; rb.useGravity = false;
-                cars.Add(new Car { tf = go.transform, s = loopLen * i / n + (float)rng.NextDouble() * 6f, spd = 7f, len = len, honkCd = (float)rng.NextDouble() * 5f });
+                var c = new Car { tf = go.transform, len = len, spd = 5f, honkCd = (float)rng.NextDouble() * 5f };
+                c.edge = (i * 7 + 3) % net.edges.Count; c.fwd = (i / net.edges.Count) % 2 == 0 ? i % 2 == 0 : i % 2 == 1;
+                c.path = net.Lane(c.edge, c.fwd);
+                c.s = c.path.len * (0.15f + 0.55f * (float)rng.NextDouble());
+                PickNext(c);
+                cars.Add(c);
             }
             foreach (var c in cars) PlaceCar(c, 1f);
         }
 
-        Vector3 PathAt(float s, out Vector3 dir)
+        void PickNext(Car c)
         {
-            var path = info.trafficPath;
-            s = Mathf.Repeat(s, loopLen);
-            int lo = 0, hi = path.Count;
-            while (hi - lo > 1) { int mid = (lo + hi) / 2; if (cum[mid] <= s) lo = mid; else hi = mid; }
-            var a = path[lo]; var b = path[(lo + 1) % path.Count];
-            float seg = Mathf.Max(0.001f, cum[lo + 1] - cum[lo]);
-            dir = (b - a) / seg;
-            return root.TransformPoint(Vector3.Lerp(a, b, (s - cum[lo]) / seg));
+            int node = net.EndNode(c.edge, c.fwd);
+            pick.Clear();
+            foreach (var e in net.nodes[node].edges) if (e != c.edge) pick.Add(e);
+            if (pick.Count == 0) pick.Add(c.edge);
+            c.nEdge = pick[rng.Next(pick.Count)];
+            c.nFwd = net.edges[c.nEdge].a == node;
         }
 
         void PlaceCar(Car c, float k)
         {
-            var p = PathAt(c.s, out var d);
-            var p2 = PathAt(c.s + 2.5f, out _);
-            var look = p2 - p; look.y = 0;
-            if (look.sqrMagnitude < 0.0001f) look = d;
-            c.tf.position = p;
-            c.tf.rotation = Quaternion.Slerp(c.tf.rotation, Quaternion.LookRotation(look), k);
+            var a = c.path.At(c.s, out var d);
+            var b = c.path.At(c.s + 2.2f, out _);
+            var look = b - a; look.y = 0;
+            if (look.sqrMagnitude < 0.3f) look = d;
+            c.tf.position = root.TransformPoint(a);
+            c.tf.rotation = Quaternion.Slerp(c.tf.rotation, root.rotation * Quaternion.LookRotation(look), k);
+        }
+
+        /// <summary>May this car drive into the junction at the end of its lane now?</summary>
+        bool CanEnter(Car c)
+        {
+            int node = net.EndNode(c.edge, c.fwd); var n = net.nodes[node];
+            var arm = net.ArmDir(node, c.edge);
+            if (n.round > 0)
+            {
+                // give way to cars already going round near our entry
+                var entry = root.TransformPoint(c.path.pts[c.path.pts.Count - 1]);
+                foreach (var o in cars) if (o != c && o.turning && o.node == node && (o.tf.position - entry).sqrMagnitude < 9f * 9f) return false;
+                return true;
+            }
+            if (n.lights)
+            {
+                bool ns = RoadNet.NorthSouth(arm);
+                int st = RoadNet.LightState(node, ns, t);
+                if (st == 0) return false;
+                if (st == 1 && c.path.len - c.s > c.len * 0.5f + 3f) return false; // amber: only if we can't stop
+                foreach (var o in cars) if (o != c && o.turning && o.node == node && RoadNet.NorthSouth(net.ArmDir(node, o.edge)) != ns) return false;
+                return true;
+            }
+            bool stem = net.IsStem(node, c.edge);
+            foreach (var o in cars)
+            {
+                if (o == c) continue;
+                if (o.turning) { if (o.node == node && (stem || net.IsStem(node, o.edge))) return false; }
+                else if (stem && o.edge != c.edge && net.EndNode(o.edge, o.fwd) == node && o.path.len - o.s < 18f && o.spd > 0.5f) return false;
+            }
+            return true;
         }
 
         void UpdateCars(float dt)
@@ -358,44 +413,122 @@ namespace TF
             if (cars.Count == 0) return;
             var van = VanDrive.I;
             var obstacles = obs; obstacles.Clear();
-            if (PlayerController.I != null && !VanDrive.Seated) obstacles.Add((PlayerController.I.transform.position, true));
-            foreach (var np in NetPlayer.All) if (np != null && np != NetPlayer.Local) obstacles.Add((np.transform.position, true));
+            if (PlayerController.I != null && !VanDrive.Seated) obstacles.Add(PlayerController.I.transform.position);
+            foreach (var np in NetPlayer.All) if (np != null && np != NetPlayer.Local) obstacles.Add(np.transform.position);
             if (van != null)
             {
                 var vr = Quaternion.Euler(0, van.Yaw, 0);
-                obstacles.Add((van.Pos, true)); obstacles.Add((van.Pos + vr * new Vector3(0, 0, 2.2f), true)); obstacles.Add((van.Pos + vr * new Vector3(0, 0, -2.2f), true));
-                obstacles.Add((van.Pos + vr * new Vector3(0, 0, -4.5f), true));
+                obstacles.Add(van.Pos); obstacles.Add(van.Pos + vr * new Vector3(0, 0, 2.2f)); obstacles.Add(van.Pos + vr * new Vector3(0, 0, -2.2f));
+                obstacles.Add(van.TrailerPoint(-1.2f)); obstacles.Add(van.TrailerPoint(0f)); obstacles.Add(van.TrailerPoint(1.2f));
             }
             for (int i = 0; i < cars.Count; i++)
             {
                 var c = cars[i];
-                var p = c.tf.position; var f = c.tf.forward;
-                bool round = Mathf.Abs(root.InverseTransformPoint(p).x) > Locations.TownEndX - 4f;
-                float want = round ? 5.5f : 8.5f;
-                float look = c.len * 0.5f + 2.5f + c.spd * 0.6f;
-                bool byPlayer = false; float gap = 99f;
+                var p = c.tf.position; var f = c.tf.forward; var side = new Vector3(f.z, 0, -f.x);
+                float want = c.turning ? (net.nodes[c.node].round > 0 ? 6f : 5f) : net.edges[c.edge].speed;
+                float toEnd = c.path.len - c.s;
+                if (!c.turning && toEnd < 14f) want = Mathf.Min(want, Mathf.Lerp(5f, want, toEnd / 14f)); // slow down for the junction
+                float look = c.len * 0.5f + 2.5f + c.spd * 0.7f;
+                float gap = 99f; bool byPlayer = false, byCar = false;
                 foreach (var o in obstacles)
                 {
-                    var d = o.p - p; d.y = 0;
-                    float fd = Vector3.Dot(d, f), sd = Mathf.Abs(Vector3.Dot(d, new Vector3(f.z, 0, -f.x)));
-                    if (fd > 0 && fd < look && sd < 1.7f) { gap = Mathf.Min(gap, fd - c.len * 0.5f); byPlayer = true; }
+                    var d = o - p; d.y = 0;
+                    float fd = Vector3.Dot(d, f), sd = Mathf.Abs(Vector3.Dot(d, side));
+                    if (fd > 0 && fd < look && sd < 1.6f) { gap = Mathf.Min(gap, fd - c.len * 0.5f); byPlayer = true; }
                 }
-                foreach (var o in cars)
-                {
-                    if (o == c) continue;
-                    float ds = Mathf.Repeat(o.s - c.s, loopLen);
-                    if (ds > 0 && ds < look + o.len * 0.5f) gap = Mathf.Min(gap, ds - (c.len + o.len) * 0.5f);
-                }
+                if (c.ghostT <= 0)
+                    foreach (var o in cars)
+                    {
+                        if (o == c) continue;
+                        var d = o.tf.position - p; d.y = 0;
+                        float fd = Vector3.Dot(d, f), sd = Mathf.Abs(Vector3.Dot(d, side));
+                        if (fd > 0 && fd < look + o.len * 0.5f && sd < 1.9f && Vector3.Dot(o.tf.forward, f) > -0.5f) { gap = Mathf.Min(gap, fd - (c.len + o.len) * 0.5f); byCar = true; }
+                    }
+                // the stop line
+                if (!c.turning && !c.go && toEnd < 9f) c.go = CanEnter(c);
+                if (!c.turning && !c.go) gap = Mathf.Min(gap, toEnd - c.len * 0.5f + 1.2f);
                 if (gap < 99f) want = Mathf.Min(want, Mathf.Max(0, (gap - 1.2f) * 1.4f));
                 c.spd = Mathf.MoveTowards(c.spd, want, (want < c.spd ? 9f : 3f) * dt);
                 if (c.spd < 0.3f && byPlayer) c.blockedT += dt; else c.blockedT = 0;
+                // stuck behind another car for ages (a jam in a junction): squeeze through
+                if (c.spd < 0.3f && byCar) c.carT += dt; else c.carT = 0;
+                if (c.carT > 5f) { c.ghostT = 2.5f; c.carT = 0; }
+                c.ghostT -= dt;
                 c.honkCd -= dt;
                 if (c.blockedT > 1.6f && c.honkCd <= 0) { c.honkCd = 5f + (float)rng.NextDouble() * 4f; Sfx.At(SfxId.Horn, p + Vector3.up, 0.6f, 1.25f + (float)rng.NextDouble() * 0.3f); }
-                c.s = Mathf.Repeat(c.s + c.spd * dt, loopLen);
+                c.s += c.spd * dt;
+                for (int guard = 0; guard < 3 && c.s >= c.path.len; guard++)
+                {
+                    float over = c.s - c.path.len;
+                    if (!c.turning)
+                    {
+                        if (!c.go) { c.s = c.path.len; c.spd = 0; break; }
+                        c.node = net.EndNode(c.edge, c.fwd); c.turning = true;
+                        c.path = net.Turn(c.node, c.edge, c.fwd, c.nEdge, c.nFwd); c.s = over; TurnsDone++;
+                    }
+                    else
+                    {
+                        c.turning = false; c.go = false; c.node = -1;
+                        c.edge = c.nEdge; c.fwd = c.nFwd; c.path = net.Lane(c.edge, c.fwd); c.s = over;
+                        PickNext(c);
+                    }
+                }
                 PlaceCar(c, 1 - Mathf.Exp(-10 * dt));
             }
         }
-        readonly List<(Vector3 p, bool player)> obs = new List<(Vector3, bool)>();
+        readonly List<Vector3> obs = new List<Vector3>();
+
+        // ------------------------------------------------------------------ traffic lights
+        class Signal { public GameObject[] lit; public int node; public bool ns; public int shown = -1; }
+        readonly List<Signal> signals = new List<Signal>();
+
+        void BuildLights()
+        {
+            if (net == null) return;
+            var cols = new[] { Mats.C32("ff3a2a"), Mats.C32("ffb020"), Mats.C32("3aff6a") };
+            var lens = new Mesh[3];
+            for (int k = 0; k < 3; k++)
+            {
+                var mb = new MB();
+                mb.Disc(Vector3.zero, 0.115f, 14, Vector3.forward, Mats.Glow(cols[k]));
+                mb.Disc(new Vector3(0, 0, -0.001f), 0.2f, 14, Vector3.forward, Mats.Glow(new Color32((byte)(cols[k].r / 3), (byte)(cols[k].g / 3), (byte)(cols[k].b / 3), 255)));
+                lens[k] = mb.ToMesh("lens" + k);
+            }
+            for (int ni = 0; ni < net.nodes.Count; ni++)
+            {
+                if (!net.nodes[ni].lights) continue;
+                foreach (var hd in Locations.LightHeads(net, ni))
+                {
+                    var q = Quaternion.Euler(0, hd.yaw, 0);
+                    var sg = new Signal { node = ni, ns = hd.ns, lit = new GameObject[3] };
+                    var holder = new GameObject("Signal"); holder.transform.SetParent(root, false);
+                    for (int k = 0; k < 3; k++)
+                    {
+                        var g = new GameObject("Lit" + k); g.transform.SetParent(holder.transform, false);
+                        foreach (var (hp, sc) in new[] { (hd.headLocal, 1f), (new Vector3(0, 2.6f, 0.12f), 0.7f) })
+                        {
+                            var o = Mats.MakeObj("Lens", lens[k], Mats.Vertex, g.transform, false);
+                            o.transform.localPosition = hd.pole + q * (hp + new Vector3(0, (0.32f - k * 0.32f) * sc, 0.118f * sc));
+                            o.transform.localRotation = q; o.transform.localScale = Vector3.one * sc;
+                        }
+                        g.SetActive(false);
+                        sg.lit[k] = g;
+                    }
+                    signals.Add(sg);
+                }
+            }
+        }
+
+        void UpdateLights()
+        {
+            foreach (var sg in signals)
+            {
+                int st = RoadNet.LightState(sg.node, sg.ns, t); // 0 red, 1 amber, 2 green
+                if (st == sg.shown) continue;
+                sg.shown = st;
+                sg.lit[0].SetActive(st == 0); sg.lit[1].SetActive(st == 1); sg.lit[2].SetActive(st == 2);
+            }
+        }
 
         // ------------------------------------------------------------------ the fountain
         void Fountain(float dt)
@@ -412,7 +545,14 @@ namespace TF
 
         // ------------------------------------------------------------------ Glass Act: the build bay + the preview podium
         TankView building; int buildingSpec = -2;
-        TankView preview; int previewSpec = -2;
+        TankView preview; int previewSpec = -2; float bayScale = 1f, previewScale = 1f; TMPro.TextMeshPro previewTag;
+
+        /// <summary>Big builds are shown as a scale model so they fit the podium / the build bay.</summary>
+        static float ModelScale(TankSpec s, float maxW, float maxD, float maxH)
+        {
+            var e = TankShape.Extents(s.shape, s.size);
+            return Mathf.Min(1f, maxW / (e.x * 2f + 0.1f), maxD / (e.y * 2f + 0.1f), maxH / (s.standHeight + s.size.y + 0.15f));
+        }
 
         void BuildBay(float dt)
         {
@@ -427,20 +567,21 @@ namespace TF
                     var s = ItemDB.CustomSpec(spec, 77); s.stand = 0; s.standHeight = 0;
                     building = TankView.Build(root, s, info.buildBay + new Vector3(0, 0.2f, 0), 0, 701);
                     building.SetWater(0, 0, Water.Fresh);
+                    bayScale = ModelScale(s, 3.3f, 1.9f, 2.6f);
                 }
             }
             if (building == null) return;
             float total = Mathf.Max(1f, w.orderTotalRep > 0 ? w.orderTotalRep : Meta.I.orderTotal);
             float k = 1f - Mathf.Clamp01(w.OrderLeftNow / total);
             if (w.orderSpecRep < 0) k = 0.1f;
-            building.transform.localScale = new Vector3(1f, Mathf.Lerp(0.3f, 1f, Mathf.SmoothStep(0, 1, k)), 1f);
+            building.transform.localScale = new Vector3(bayScale, bayScale * Mathf.Lerp(0.3f, 1f, Mathf.SmoothStep(0, 1, k)), bayScale);
             sparkT -= dt;
             if (sparkT <= 0)
             {
                 sparkT = 0.25f + Random.value * 0.4f;
                 var b = building.transform;
                 var sz = building.spec.size;
-                var p = b.TransformPoint(new Vector3(Random.Range(-sz.x, sz.x) * 0.5f, building.glassBottom + sz.y * b.localScale.y, sz.z * (Random.value < 0.5f ? -0.5f : 0.5f)));
+                var p = b.TransformPoint(new Vector3(Random.Range(-sz.x, sz.x) * 0.5f, building.glassBottom + sz.y, sz.z * (Random.value < 0.5f ? -0.5f : 0.5f)));
                 Fx.Sparkle(p, 4);
             }
         }
@@ -456,9 +597,17 @@ namespace TF
             var s = ItemDB.CustomSpec(spec, 31);
             preview = TankView.Build(root, s, info.glassPreview + new Vector3(0, 0.15f, 0), 0, 702);
             preview.SetWater(0.92f, 0, Water.Fresh);
+            previewScale = ModelScale(s, 3.6f, 2.4f, 2.5f);
+            preview.transform.localScale = Vector3.one * previewScale;
+            if (previewTag == null)
+            {
+                previewTag = Locations.Label(root, "", info.glassPreview + new Vector3(0, 0.08f, 1.12f), 0, 0.16f, new Color(1f, 0.84f, 0.3f));
+            }
+            int ratio = Mathf.RoundToInt(1f / previewScale);
+            previewTag.text = previewScale < 0.97f ? "SCALE MODEL " + (ratio >= 2 ? "1:" + ratio : "1:" + (1f / previewScale).ToString("0.0")) : "";
             var lt = preview.gameObject.AddComponent<LocalTank>(); lt.tank = preview;
             var pool = FishDB.Pool(Water.Fresh, 1, FishCat.Normal, false);
-            if (pool.Count > 0) lt.AddFish(pool[(spec * 7 + 3) % pool.Count], Mathf.Clamp(Mathf.RoundToInt(ItemDB.Litres(s) / 60f), 2, 9));
+            if (pool.Count > 0) lt.AddFish(pool[(int)((uint)(spec * 7 + 3) % (uint)pool.Count)], Mathf.Clamp(Mathf.RoundToInt(ItemDB.Litres(s) / 60f), 2, 9));
             PropView.Create(PM.Driftwood, preview.decorRoot, false, false).transform.localPosition = new Vector3(-s.size.x * 0.25f, preview.baseY, 0);
             PropView.Create(PM.AmazonSword, preview.decorRoot, false, false).transform.localPosition = new Vector3(s.size.x * 0.28f, preview.baseY, -s.size.z * 0.1f);
         }
@@ -467,9 +616,16 @@ namespace TF
         public void ViewOn()
         {
             var c = root.TransformPoint(info.glassPreview);
-            var eye = c + root.TransformDirection(new Vector3(-3.4f, 1.9f, 2.6f));
+            float k = 1f, hgt = 0.9f;
+            if (preview != null)
+            {
+                var e = TankShape.Extents(preview.spec.shape, preview.spec.size) * previewScale;
+                k = Mathf.Clamp(Mathf.Max(e.x / 1.1f, e.y / 0.75f, (preview.spec.standHeight + preview.spec.size.y) * previewScale / 1.3f), 0.75f, 1.6f);
+                hgt = (preview.spec.standHeight + preview.spec.size.y * 0.55f) * previewScale + 0.15f;
+            }
+            var eye = c + root.TransformDirection(new Vector3(-2.5f, 1.5f, 2.1f) * k);
             PlayerController.ViewPos = eye;
-            PlayerController.ViewRot = Quaternion.LookRotation(c + Vector3.up * 0.9f - eye);
+            PlayerController.ViewRot = Quaternion.LookRotation(c + Vector3.up * hgt - eye);
             PlayerController.ViewOn = true;
         }
 

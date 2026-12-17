@@ -118,7 +118,7 @@ Shader "TF/Glass"
 
                 if (_DirtEnabled > 0.5)
                 {
-                    float2 uv2 = (i.positionOS.xy - _DirtMin.xy) / max(_DirtSize.xy, 0.0001);
+                    float2 uv2 = _DirtMin.w > 0.5 ? i.uv : (i.positionOS.xy - _DirtMin.xy) / max(_DirtSize.xy, 0.0001); // w = 1: bent glass, unrolled in the UVs
                     uv2 = saturate(uv2);
                     half inner = SAMPLE_TEXTURE3D(_DirtVol, sampler_DirtVol, float3(uv2, 0.25)).r;
                     half outer = SAMPLE_TEXTURE3D(_DirtVol, sampler_DirtVol, float3(uv2, 0.75)).r;

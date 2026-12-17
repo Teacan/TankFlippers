@@ -81,6 +81,7 @@ namespace TF
         {
             if (loops == null) Init();
             var s = loops[idx];
+            if (s == null) return; // quitting: the audio objects are already gone
             float target = on ? vol * Vol : 0;
             s.volume = Mathf.MoveTowards(s.volume, target, Time.deltaTime * (on ? 6f : 4f));
             s.pitch = Mathf.Lerp(s.pitch, pitch, Time.deltaTime * 8f);

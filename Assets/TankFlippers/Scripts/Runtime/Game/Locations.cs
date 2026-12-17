@@ -60,7 +60,8 @@ namespace TF
         public Vector3 vanHome; public float vanHomeYaw;
         public readonly List<StoreSlot> storeSlots = new List<StoreSlot>();
         public Vector3 repairDesk, tankCounter, glassBay, glassPreview, buildBay;
-        public readonly List<Vector3> trafficPath = new List<Vector3>();
+        /// <summary>The town's street network (traffic lanes, junctions, lights).</summary>
+        public RoadNet roads;
         public readonly List<Vector4> walkLanes = new List<Vector4>();   // x0, z0, x1, z1 (root-local sidewalk segments)
         public readonly List<Keeper> keepers = new List<Keeper>();
         public readonly List<Transform> storeTanks = new List<Transform>();

@@ -49,7 +49,8 @@ Tools/run.sh -tf_test tools            # level-gated tool purchase: refused, bou
 Tools/run.sh -tf_test selltank         # sell an empty display tank (v01..v02): SELLTANK OK / FAIL
 Tools/run.sh -tf_test caught           # pocket a fish while a customer watches (w01): CAUGHT OK / FAIL
 Tools/hostquit.sh                      # host quits mid-job, the client lands on the error screen (x01): HOSTQUIT OK / FAIL
-Tools/run.sh -tf_test town             # town: drive the van, buy in all 3 stores, repair desk, custom tank order, cargo unload (t01..t16): TOWN OK / FAIL
+Tools/run.sh -tf_test town             # town: drive the van, clipped trailer, buy in all 3 stores, repair desk, custom tank order, cargo unload, city aerials, traffic turns (t01..t22): TOWN OK / FAIL
+Tools/run.sh -tf_test shapes           # custom tank shapes: spec io, all 8 shapes in the shop, bent-glass dirt + sponge, designer (z01..z06, zs0..zs7): SHAPES OK / FAIL
 Tools/run.sh -tf_test pad              # virtual gamepad: walk, look, RB tool, pad prompts, View phone, stick cursor, A click, scroll, B, Menu (pd01..pd03): PAD OK / FAIL
 Tools/run.sh -tf_test title            # title screen screenshot
 Tools/run.sh -tf_test showcase|fish    # tank showcase / fish gallery (-tf_page N)
@@ -95,6 +96,14 @@ Tools/lan.sh                           # host + client on one PC: van ride (VAN 
   true at loc 0 only. Store shelves/tanks are `Interact` IK.StoreItem / IK.StoreFish with `id` = index into
   `info.storeSlots`. Custom tanks are `ItemDB.CustomTank` boxes whose `content` is a packed spec (`ItemDB.PackSpec`).
   Van seat 0 = driver; the driver streams `Cmd.VanPose`, peers read `World.vanPos/vanYaw` (`Op.Van`).
+  * **Road network** (`Game/RoadNet.cs`, `LocInfo.roads`): nodes (crossings with `lights`, roundabouts with `round` radius)
+    and edges (polylines). `Lane(edge, fwd)` = the right-hand lane, `Turn(node, …)` = the path through a junction,
+    `LightState(node, ns, t)` = the shared light cycle. `Town.Streets` draws asphalt, kerbs and junctions from it;
+    `Buildings` fills lots along it (rects in `taken` must stay free; `keepFree` for bus stops / store fronts);
+    `Locations.LightHeads` places the light poles (art in Town, lit lenses in `TownView`).
+  * **Tank shapes** (`Art/TankShape.cs`, `TankSpec.shape`): outlines grow outward from the inner box `spec.size`, so
+    fish, gravel, decor and pane ids are unchanged; only meshes follow the outline. Bent panes set
+    `DirtSurface.mapper` (world point → unrolled pane coordinate) and the glass shader then uses the mesh UV.
 * **Locations** (`Game/Locations.cs`): `Defs` (16 `LocDef`s: 0 the shop, 1–13 day jobs, 14–15 night jobs) plus a builder per location (`Shop`, `Edna`, `Dorm`, …)
   that builds rooms deterministically from a seed on every peer and fills a `LocInfo` (spawns, van, tank
   slots, stations, delivery / sell / bench positions). Use the `Room(...)` wrapper (records footprints so outdoor
@@ -167,6 +176,9 @@ Tools/lan.sh                           # host + client on one PC: van ride (VAN 
   keep reading old versions when you change `SaveShop`/`LoadShop`.
 * Town colliders: the van's box test hits everything on Default / Glass / Interact / PlayerBlock. Keep the driveway in
   front of the shop (x −14…8, z 8…13) free of solids, or the van can't swing out (a sign and a lamp there blocked it).
+* Custom tank specs (`ItemDB.PackSpec`) use bit 30 as the v2 flag: index arrays with an unsigned modulo
+  (`(uint)packed % n`), never `packed * k`. The tank shape rides in the high nibble of the spec's frame byte
+  (`World.WriteSpec`), so old saves read as shape 0.
 * **New items go at the END of `ItemDB`'s constructor** (and new `PM` values at the end of the enum): saves store
   item ids by position. Inserting in the middle shifts every later id.
 

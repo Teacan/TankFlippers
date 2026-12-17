@@ -294,8 +294,6 @@ namespace TF
             if (np == null || !InTown) return;
             if (Vector3.Distance(np.transform.position, root.TransformPoint(info.tankCounter)) > 6f) return;
             if (Meta.I.orderSpec >= 0) { S_Toast("Glass Act is still building your last order.", ToastKind.Info, from); return; }
-            int lvl = ItemDB.CustomLevel(packed);
-            if (lvl > Meta.I.Level) { S_Toast("A tank that big needs level " + lvl + ".", ToastKind.Warn, from); return; }
             int price = Meta.I.Price(ItemDB.CustomPrice(packed));
             if (Meta.I.money < price) { S_Toast("Not enough money! That build costs $" + price + ".", ToastKind.Bad, from); return; }
             Meta.I.money -= price; S_Stat(Stat.Spent, price);

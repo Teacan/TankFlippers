@@ -419,7 +419,7 @@ namespace TF
             Upload();
             rend.GetPropertyBlock(mpb);
             mpb.SetTexture(Mats._DirtVol, tex);
-            mpb.SetVector(Mats._DirtMin, min);
+            mpb.SetVector(Mats._DirtMin, new Vector4(min.x, min.y, min.z, mapper != null ? 1f : 0f));
             mpb.SetVector(Mats._DirtSize, size);
             mpb.SetFloat(Mats._DirtEnabled, 1f);
             mpb.SetFloat(Mats._Highlight, highlight);
@@ -442,6 +442,9 @@ namespace TF
         }
 
         /// <summary>World-space point to local stroke position.</summary>
-        public Vector3 ToLocal(Vector3 world) => rend.transform.InverseTransformPoint(world);
+        /// <summary>Bent glass (shaped tanks): maps a world point to the unrolled pane (x = along the glass).
+        /// The mesh's UVs carry the same unrolled coordinate, so the shader samples dirt by UV.</summary>
+        public System.Func<Vector3, Vector3> mapper;
+        public Vector3 ToLocal(Vector3 world) => mapper != null ? mapper(world) : rend.transform.InverseTransformPoint(world);
     }
 }

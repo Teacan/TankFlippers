@@ -1098,7 +1098,7 @@ namespace TF
                         PickGlass(origin, dir, 0, maxDist, out var gs, out var gp);
                         if (gs != null)
                         {
-                            var outward = gs.transform.forward;
+                            var outward = TankView.GlassOutward(gs, gp);
                             surf = gs; layer = 0; normal = -outward; point = gp - outward * 0.013f;
                             strength = Mathf.RoundToInt(strength * 0.6f);
                             tank = World.I.TankOf(gs.GetComponent<Collider>());
