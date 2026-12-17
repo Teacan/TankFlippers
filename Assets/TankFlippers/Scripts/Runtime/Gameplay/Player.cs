@@ -190,6 +190,9 @@ namespace TF
         /// <summary>While on, the camera glides to this pose (working at the cleaning table) and glides back after.</summary>
         public static bool ViewOn; public static Vector3 ViewPos; public static Quaternion ViewRot = Quaternion.identity;
         float viewK;
+        /// <summary>Driving a jet boat (night lake job): NightView sets the seat every frame and how far the boat turned.</summary>
+        public static bool InBoat; public static Vector3 BoatSeat; public static float BoatTurn, BoatSpeed;
+        bool wasBoat;
 
         /// <summary>Set every frame by PlayerTools while a hand-held tool (sponge, magnet scraper) is pressed on a surface:
         /// the camera leans towards that point so the arm stays arm-length. Null = stand upright.</summary>
@@ -218,17 +221,30 @@ namespace TF
             pitch = Mathf.Clamp(pitch, -86f, 86f);
             // move
             stunT -= dt;
-            var input = stunT > 0 || Frozen ? Vector2.zero : In.Move;
+            Vector2 input; bool sprint, grounded; TankRt wadeIn = null;
+            if (InBoat)
+            {
+                // seated in a boat: NightView drives, the view turns with the boat
+                yaw += BoatTurn; BoatTurn = 0;
+                input = Vector2.zero; sprint = false; grounded = true; crouching = true; wasBoat = true;
+                cc.enabled = false; transform.position = BoatSeat;
+                vel = Vector3.zero; Speed = BoatSpeed;
+            }
+            else
+            {
+            if (!cc.enabled) cc.enabled = true;
+            if (wasBoat) { wasBoat = false; crouching = false; BoatTurn = 0; }
+            input = stunT > 0 || Frozen ? Vector2.zero : In.Move;
             if (In.GDown(Key.LeftCtrl) || In.GDown(Key.C)) crouching = !crouching;
-            bool sprint = In.G(Key.LeftShift) && input.y > 0.1f && !crouching;
+            sprint = In.G(Key.LeftShift) && input.y > 0.1f && !crouching;
             float maxSpd = (crouching ? 1.8f : sprint ? 5.8f : 3.5f) * Meta.I.SpeedMul;
             if (PlayerTools.I != null && PlayerTools.I.Busy) maxSpd *= 0.75f;
             if (PlayerTools.I != null && PlayerTools.I.engaged) maxSpd *= 0.45f; // scrubbing: shuffle along the glass
-            var wadeIn = WadingIn();
+            wadeIn = WadingIn();
             if (wadeIn != null) maxSpd *= 0.55f; // knee-deep in a tank
             var fwd = Quaternion.Euler(0, yaw, 0);
             var wish = fwd * new Vector3(input.x, 0, input.y) * maxSpd;
-            bool grounded = cc.isGrounded;
+            grounded = cc.isGrounded;
             float accel = grounded ? (wish.sqrMagnitude > 0.01f ? 14f : 10f) : 2.5f;
             var hv = new Vector3(vel.x, 0, vel.z);
             hv = Vector3.Lerp(hv, wish, 1 - Mathf.Exp(-accel * dt));
@@ -267,9 +283,10 @@ namespace TF
             Speed = new Vector3(cc.velocity.x, 0, cc.velocity.z).magnitude;
             UpdateWading(wadeIn, dt);
             if (transform.position.y < -25f) Respawn();
+            }
             // camera
             eye = Mathf.Lerp(eye, crouching ? 1.1f : 1.62f, 1 - Mathf.Exp(-10 * dt));
-            float bobAmt = grounded ? Mathf.Clamp01(Speed / 5f) : 0;
+            float bobAmt = grounded && !InBoat ? Mathf.Clamp01(Speed / 5f) : 0;
             bobT += dt * (6f + Speed * 1.5f) * (bobAmt > 0.05f ? 1 : 0);
             var bob = new Vector3(Mathf.Cos(bobT) * 0.025f, Mathf.Abs(Mathf.Sin(bobT)) * 0.045f - 0.02f, 0) * bobAmt * Options.Bob;
             var shake = CamShake.Offset(dt, out var shakeRot);
@@ -294,12 +311,12 @@ namespace TF
             }
             if (Cam != null)
             {
-                float targetFov = (Options.Fov + (sprint && Speed > 4f ? 6f : 0f)) * FovMul;
+                float targetFov = (Options.Fov + (sprint && Speed > 4f ? 6f : 0f) + (InBoat ? Mathf.Clamp01((Speed - 8f) / 6f) * 9f : 0f)) * FovMul;
                 fov = Mathf.Lerp(fov, targetFov, 1 - Mathf.Exp(-8 * dt));
                 Cam.fieldOfView = fov;
             }
             // footsteps
-            if (grounded)
+            if (grounded && !InBoat)
             {
                 stepDist += Speed * dt;
                 if (stepDist > (sprint ? 1.6f : 1.25f)) { stepDist = 0; Sfx.Play(SfxId.Step, crouching ? 0.12f : 0.3f, Random.Range(0.85f, 1.15f)); }

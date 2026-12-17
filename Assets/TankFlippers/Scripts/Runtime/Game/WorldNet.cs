@@ -304,8 +304,10 @@ namespace TF
                             int price = Mathf.RoundToInt(f.a.sp.price * (0.9f + 0.5f * clean) * (f.a.sick > 0.3f ? 0.5f : 1f));
                             E(Op.NpcSay).I(n.id).Str(Pick("I'll take the " + f.a.sp.name + "!", "Ooh, a " + f.a.sp.name + "! Sold!", "This " + f.a.sp.name + " is coming home with me.", "Look at this little guy! I'm buying it."));
                             S_Fx(0, t.v.LocalToWorld(f.a.pos), Vector3.up);
+                            bool wasHot = f.hot;
                             S_RemoveFish(f);
                             Meta.I.fishSold++;
+                            if (wasHot) HotSold(f);
                             Money(price, "Shopper bought a " + f.a.sp.name, n.transform.position + Vector3.up * 2f);
                         }
                         else

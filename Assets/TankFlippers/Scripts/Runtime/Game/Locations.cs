@@ -45,6 +45,12 @@ namespace TF
         /// <summary>Shop only: shelf spots (world space, filled in by the builder).</summary>
         public List<ShelfSlot> shelfSlots = new List<ShelfSlot>();
         public readonly List<TextMeshPro> shelfTags = new List<TextMeshPro>();
+        /// <summary>Night lake: ellipse centre (root-local), half axes, water height; jet boat moorings; dock deck.</summary>
+        public Vector3 lakeCenter; public float lakeA, lakeB, lakeY;
+        public List<Vector3> boatPos = new List<Vector3>(); public List<float> boatYaw = new List<float>();
+        public Bounds dock;
+        /// <summary>Night heist: the house interior (root-local x/z), where the owner comes down, the rooms she checks.</summary>
+        public Rect house; public Vector3 ownerDoor; public List<Vector3> searchRoute = new List<Vector3>();
     }
 
     public class LocDef
@@ -53,7 +59,7 @@ namespace TF
         public bool salt => water == Water.Salt;
     }
 
-    public enum IK : byte { Van, SellBin, Bench, Trash, Customer, Computer, Door, SupplyShelf, Bed, Hose, LightSwitch, DecoTable, Shelf }
+    public enum IK : byte { Van, SellBin, Bench, Trash, Customer, Computer, Door, SupplyShelf, Bed, Hose, LightSwitch, DecoTable, Shelf, Boat }
 
     public class Interact : MonoBehaviour
     {
@@ -75,6 +81,7 @@ namespace TF
                     case IK.LightSwitch: return "Light switch";
                     case IK.DecoTable: return "Decor Studio";
                     case IK.Shelf: return "Shelf";
+                    case IK.Boat: return "Jet boat";
                     case IK.Hose: return id == 1 ? "Grab the SALT water hose" : "Grab the FRESH water hose";
                     default: return "Use";
                 }
@@ -100,11 +107,19 @@ namespace TF
             new LocDef { id = 11, name = "Splashtopia Mega Tank", blurb = "The theme park's legendary mega tank. Home of the Leviathan Guppy.", client = "Gillbert Sharkowitz", level = 9, water = Water.Salt, look = 11 },
             new LocDef { id = 12, name = "The Hendersons' Backyard", blurb = "A garden pond behind a suburban house. Gnomes, a barbecue and a LOT of leaves.", client = "Dave Henderson", level = 2, water = Water.Fresh, look = 12 },
             new LocDef { id = 13, name = "Tanaka Koi Garden", blurb = "A serene koi garden with stone lanterns. The koi are older than you and twice as calm.", client = "Mrs. Tanaka", level = 5, water = Water.Fresh, look = 13 },
+            new LocDef { id = 14, name = "Moon Lake Nature Reserve", blurb = "A protected lake. No fishing. Especially not at night.", client = "Ranger Rick", level = 3, water = Water.Fresh, look = 14 },
+            new LocDef { id = 15, name = "Villa Goldfinch (at night)", blurb = "Everyone's asleep. Probably.", client = "Lady Goldfinch", level = 3, water = Water.Fresh, look = 6 },
         };
 
         public static LocDef Def(int id) => id >= 0 && id < Defs.Count ? Defs[id] : Defs[0];
         /// <summary>Outdoor garden-pond jobs (no outside glass to wipe, pond fish).</summary>
         public static bool IsPond(int id) => id == 12 || id == 13;
+        /// <summary>Night-job locations (lake poaching, fish heist).</summary>
+        public static bool IsNight(int id) => id == 14 || id == 15;
+        /// <summary>The heist house starts with every room light off.</summary>
+        public static bool StartsDark(int id) => id == 15;
+        /// <summary>Set while building a night variant of a day location (lights become moonlight).</summary>
+        static bool nightMode;
 
         static Color32 C(string h) => Mats.C32(h);
         static Color32 G(string h) => Mats.Glow(Mats.C32(h));
@@ -130,6 +145,8 @@ namespace TF
                 case 10: Lighthouse(root, info, rng); break;
                 case 12: Backyard(root, info, rng, 0); break;
                 case 13: Backyard(root, info, rng, 1); break;
+                case 14: Lake(root, info, rng); break;
+                case 15: nightMode = true; Villa(root, info, rng); nightMode = false; HeistExtras(root, info); break;
                 default: Splashtopia(root, info, rng); break;
             }
             info.hoseReels = new[] { TrailerReel(info.van, info.vanYaw, 0), TrailerReel(info.van, info.vanYaw, 1) };
@@ -417,6 +434,7 @@ namespace TF
         /// <param name="doorX">x of the front door (the wall-0 opening offset; rooms are centred on x = 0).</param>
         static void HouseFront(Transform root, LocInfo info, System.Random rng, float roomD, Color grassA, Color grassB, bool night = false, float doorX = 0)
         {
+            if (nightMode) { night = true; grassA = H("2e5040"); grassB = H("264636"); }
             Outside(root, new Vector3(0, 0, roomD * 0.5f + 6f), new Vector2(46, 18 + roomD), grassA, grassB, rng, true, night);
             float vanX = doorX > 1.5f ? doorX - 4.6f : -3.2f;
             info.van = new Vector3(vanX, 0, roomD * 0.5f + 5.5f); info.vanYaw = 90;
@@ -431,6 +449,7 @@ namespace TF
 
         static void Lights(Color sun, float intensity, Vector3 euler, Color sky, Color ground, Color top, Color hor, Color bot, float clouds = 0.5f, float stars = 0f)
         {
+            if (nightMode) { sun = H("7a8ad0"); intensity = 0.5f; euler = new Vector3(30, 210, 0); sky = H("4a5684"); ground = H("1e2234"); top = H("060a18"); hor = H("2a365c"); bot = H("0a0c16"); clouds = 0.25f; stars = 1f; }
             Boot.SetLighting(sun, intensity, euler, sky, ground);
             Boot.SetSky(top, hor, bot, clouds, stars);
         }
@@ -490,7 +509,150 @@ namespace TF
             {
                 r.GetPropertyBlock(lampMpb); lampMpb.SetFloat(_GlowStrength, Mathf.Lerp(0.1f, 2.5f, k)); r.SetPropertyBlock(lampMpb);
             }
-            Boot.SetDim(Mathf.Lerp(0f, 1f, k));
+            int loc = World.I != null ? World.I.locId : -1;
+            if (loc == Jobs.HeistLoc) Boot.SetDim(Mathf.Lerp(0.22f, 1f, k)); // a dark house: just the moon through the windows and the tank LEDs
+            else if (!IsNight(loc)) Boot.SetDim(Mathf.Lerp(0f, 1f, k));      // (out on the lake the moon stays up)
+        }
+
+        // ------------------------------------------------------------------ 14: Moon Lake (night job: poaching)
+        static void Lake(Transform root, LocInfo info, System.Random rng)
+        {
+            Lights(H("7a8ad0"), 0.5f, new Vector3(26, 200, 0), H("44507c"), H("1a1e2e"), H("050916"), H("26325a"), H("090b15"), 0.2f, 1f);
+            var lc = new Vector3(0, 0, -16f);
+            float A = 30f, B = 20f, wy = 0.05f;
+            info.lakeCenter = lc; info.lakeA = A; info.lakeB = B; info.lakeY = wy;
+            Outside(root, new Vector3(0, 0, -8f), new Vector2(120, 84), H("2a4a3a"), H("223f30"), rng, false, true);
+            // the water: an ellipse of dark glassy water, a rim of mud, the moon's path across it
+            {
+                var m = new Mesh { name = "LakeWater" };
+                int n = 72; var v = new Vector3[n + 1]; var tri = new int[n * 3]; var col = new Color32[n + 1];
+                v[0] = Vector3.zero; col[0] = C("0e1c34");
+                for (int i = 0; i < n; i++) { float a = i * Mathf.PI * 2 / n; v[i + 1] = new Vector3(Mathf.Cos(a) * A, 0, Mathf.Sin(a) * B); col[i + 1] = C("16294a"); tri[i * 3] = 0; tri[i * 3 + 1] = (i + 1) % n + 1; tri[i * 3 + 2] = i + 1; }
+                m.vertices = v; m.triangles = tri; m.colors32 = col; m.RecalculateNormals(); m.RecalculateBounds();
+                var wgo = Mats.MakeObj("LakeWater", m, Mats.Toon(Color.white, null, false, 0.12f, 0.5f, "lakewater"), root, false);
+                wgo.transform.localPosition = lc + Vector3.up * wy;
+                var rim = new MB();
+                for (int i = 0; i < n; i++)
+                {
+                    float a0 = i * Mathf.PI * 2 / n, a1 = (i + 1) * Mathf.PI * 2 / n;
+                    Vector3 P(float a, float k) => lc + new Vector3(Mathf.Cos(a) * A * k, wy * 0.6f, Mathf.Sin(a) * B * k);
+                    rim.QuadFace(P(a0, 1.0f), P(a1, 1.0f), P(a1, 1.07f), P(a0, 1.07f), C("3a3226"), true);
+                }
+                EnvArt.Obj("LakeRim", rim, root, Vector3.zero, 0, false);
+                // the moon and its reflection
+                var moon = new MB(); moon.Sphere(Vector3.zero, 4.5f, Mats.Glow(C("f4f0d8")), 10, 16);
+                EnvArt.Obj("Moon", moon, root, lc + new Vector3(-30, 34, -80), 0, false);
+                var path = new Mesh { name = "MoonPath" };
+                var pv = new List<Vector3>(); var pc = new List<Color32>(); var pt = new List<int>();
+                for (int i = 0; i <= 12; i++)
+                {
+                    float k = i / 12f, z = Mathf.Lerp(-B * 0.95f, B * 0.6f, k), x = Mathf.Lerp(-12f, 0.5f, k), w = Mathf.Lerp(1.4f, 4.2f, k);
+                    pv.Add(new Vector3(x - w, 0, z)); pv.Add(new Vector3(x + w, 0, z));
+                    byte al = (byte)(70 * Mathf.Sin(k * Mathf.PI));
+                    pc.Add(new Color32(220, 228, 255, 0)); pc.Add(new Color32(220, 228, 255, 0));
+                    pc[pc.Count - 2] = new Color32(220, 228, 255, al); pc[pc.Count - 1] = new Color32(220, 228, 255, al);
+                    if (i > 0) { int b = pv.Count - 4; pt.AddRange(new[] { b, b + 2, b + 1, b + 1, b + 2, b + 3 }); }
+                }
+                path.SetVertices(pv); path.SetColors(pc); path.SetTriangles(pt, 0); path.RecalculateBounds();
+                var pgo = Mats.MakeObj("MoonPath", path, Mats.Particle(null, true), root, false);
+                pgo.transform.localPosition = lc + Vector3.up * (wy + 0.01f);
+            }
+            // invisible shore: nobody walks into the lake (the dock gap is fenced along its sides)
+            {
+                int segs = 56;
+                for (int i = 0; i < segs; i++)
+                {
+                    float a0 = i * Mathf.PI * 2 / segs, a1 = (i + 1) * Mathf.PI * 2 / segs;
+                    var p0 = lc + new Vector3(Mathf.Cos(a0) * A * 1.02f, 0, Mathf.Sin(a0) * B * 1.02f);
+                    var p1 = lc + new Vector3(Mathf.Cos(a1) * A * 1.02f, 0, Mathf.Sin(a1) * B * 1.02f);
+                    var mid = (p0 + p1) * 0.5f;
+                    if (Mathf.Abs(mid.x - 4f) < 2.2f && mid.z > lc.z) continue; // the dock
+                    var go = new GameObject("Shore" + i); go.transform.SetParent(root, false);
+                    go.transform.localPosition = mid + Vector3.up * 1f;
+                    go.transform.localRotation = Quaternion.LookRotation(p1 - p0);
+                    var bc = go.AddComponent<BoxCollider>(); bc.size = new Vector3(0.3f, 2f, (p1 - p0).magnitude + 0.2f);
+                }
+            }
+            // the dock, with two jet boats moored beside it
+            {
+                float dx = 4f, z0 = lc.z + B + 1.6f, z1 = lc.z + B - 6.5f;
+                var dk = new MB();
+                for (float z = z1; z < z0; z += 0.32f) dk.Box(new Vector3(dx, 0.28f, z + 0.15f), new Vector3(2.0f, 0.06f, 0.28f), (int)(z * 3.1f) % 2 == 0 ? C("6a5236") : C("5e482e"));
+                for (float z = z1 + 0.2f; z < z0; z += 2f) foreach (var sx in new[] { -0.95f, 0.95f }) dk.Cylinder(new Vector3(dx + sx, -0.4f, z), 0.7f, 0.08f, 0.08f, 8, C("4a3a26"));
+                dk.Box(new Vector3(dx, 0.14f, (z0 + z1) * 0.5f), new Vector3(2.0f, 0.22f, z0 - z1), C("3e3020"));
+                var dgo = EnvArt.Obj("Dock", dk, root, Vector3.zero, 0, true);
+                info.dock = new Bounds(new Vector3(dx, 0.3f, (z0 + z1) * 0.5f), new Vector3(2.0f, 0.6f, z0 - z1));
+                foreach (var sx in new[] { -1.1f, 1.1f })
+                {
+                    var rail = new GameObject("DockEdge"); rail.transform.SetParent(root, false);
+                    rail.transform.localPosition = new Vector3(dx + sx, 1f, (z0 + z1) * 0.5f - 0.6f);
+                    var bc = rail.AddComponent<BoxCollider>(); bc.size = new Vector3(0.12f, 2f, z0 - z1 - 1.2f);
+                }
+                var endc = new GameObject("DockEnd"); endc.transform.SetParent(root, false);
+                endc.transform.localPosition = new Vector3(dx, 1f, z1 - 0.08f);
+                endc.AddComponent<BoxCollider>().size = new Vector3(2.2f, 2f, 0.12f);
+                // lamp post at the land end
+                var lamp = new MB(); lamp.Cylinder(Vector3.zero, 2.6f, 0.05f, 0.05f, 8, C("2a2a30")); lamp.Box(new Vector3(0, 2.6f, 0.15f), new Vector3(0.08f, 0.06f, 0.4f), C("2a2a30"));
+                lamp.Sphere(new Vector3(0, 2.5f, 0.34f), 0.1f, Mats.Glow(C("ffd890")), 6, 8);
+                EnvArt.Obj("DockLamp", lamp, root, new Vector3(dx + 1.2f, 0, z0 - 0.6f), 0);
+                PointLight(root, new Vector3(dx + 1.2f, 2.3f, z0 - 0.3f), H("ffc878"), 9, 1.3f);
+                info.boatPos.Add(new Vector3(dx - 2.3f, wy, z1 + 1.8f)); info.boatYaw.Add(180);
+                info.boatPos.Add(new Vector3(dx + 2.3f, wy, z1 + 1.8f)); info.boatYaw.Add(180);
+                // the sign stands beside the dock, angled to the path from the car park
+                var signAt = new Vector3(dx + 3.6f, 0, z0 + 1.2f); float signYaw = -25f;
+                var sign = new MB(); sign.Box(new Vector3(0, 1.85f, 0), new Vector3(1.9f, 1.0f, 0.06f), C("3a5a2a")); sign.Box(new Vector3(0, 1.85f, 0.0f), new Vector3(1.98f, 1.08f, 0.04f), C("e8e0c0"));
+                sign.Cylinder(new Vector3(-0.7f, 0, -0.06f), 1.4f, 0.05f, 0.05f, 6, C("4a3a26")); sign.Cylinder(new Vector3(0.7f, 0, -0.06f), 1.4f, 0.05f, 0.05f, 6, C("4a3a26"));
+                EnvArt.Obj("NoFishing", sign, root, signAt, signYaw);
+                Label(root, "NO FISHING\n<size=45%>MOON LAKE NATURE RESERVE\nby order of the Park Ranger</size>", signAt + Quaternion.Euler(0, signYaw, 0) * new Vector3(0, 1.87f, 0.045f), signYaw, 0.26f, H("f4f0e0"));
+            }
+            // the ranger station on the far shore, a light in its window
+            {
+                var hut = new MB(); var hc = lc + new Vector3(6f, 0, -B - 4.5f);
+                hut.Box(new Vector3(0, 1.3f, 0), new Vector3(4.2f, 2.6f, 3.2f), C("6a5a3a"));
+                hut.Box(new Vector3(0, 2.75f, 0), new Vector3(4.8f, 0.3f, 3.8f), C("3a4a2a"));
+                hut.Box(new Vector3(-0.9f, 1.5f, 1.61f), new Vector3(0.9f, 0.7f, 0.04f), Mats.Glow(C("ffd888")));
+                hut.Box(new Vector3(0.9f, 1.0f, 1.61f), new Vector3(0.8f, 1.9f, 0.04f), C("4a3a24"));
+                hut.Cylinder(new Vector3(2.6f, 0, 1.2f), 5f, 0.04f, 0.04f, 6, C("c0c0c0")); hut.Box(new Vector3(2.95f, 4.6f, 1.2f), new Vector3(0.7f, 0.45f, 0.02f), C("3a7a3a"));
+                EnvArt.Obj("RangerStation", hut, root, hc, 0);
+                PointLight(root, hc + new Vector3(-0.9f, 1.6f, 2.4f), H("ffc070"), 6, 1.0f);
+                Label(root, "RANGER STATION", hc + new Vector3(0, 3.3f, 1.95f), 180, 0.45f, H("e8f0c0"));
+            }
+            // trees and reeds all round the shore
+            for (int i = 0; i < 90; i++)
+            {
+                float x = ((float)rng.NextDouble() - 0.5f) * 110f, z = -8f + ((float)rng.NextDouble() - 0.5f) * 80f;
+                float ex = (x - lc.x) / (A + 4f), ez = (z - lc.z) / (B + 4f);
+                if (ex * ex + ez * ez < 1f) continue;
+                if (z > lc.z + B - 2f && x > -9f && x < 9f) continue; // the parking spot and the dock path
+                if (z > 26f) continue; // the road
+                EnvArt.Obj("Tree", Tree(rng, true), root, new Vector3(x, 0, z), (float)rng.NextDouble() * 360);
+            }
+            for (int i = 0; i < 26; i++)
+            {
+                float a = (float)rng.NextDouble() * Mathf.PI * 2, k = 1.03f + (float)rng.NextDouble() * 0.05f;
+                var at = lc + new Vector3(Mathf.Cos(a) * A * k, 0, Mathf.Sin(a) * B * k);
+                if (Mathf.Abs(at.x - 4f) < 3f && at.z > lc.z) continue;
+                EnvArt.Obj("Reeds" + i, Reeds(rng), root, at, (float)rng.NextDouble() * 360, false);
+            }
+            info.van = new Vector3(-4.5f, 0, lc.z + B + 6.5f); info.vanYaw = 90;
+            Van(root, info.van, info.vanYaw);
+            Spawns(info, new Vector3(1.5f, 0.05f, lc.z + B + 4.2f), 180);
+            info.customerPos = new Vector3(0, 0, -90); info.customerYaw = 0; info.customerLook = 14;
+            info.trashPos = new Vector3(-50, 0, 30); info.bucketPos = info.van + new Vector3(2.5f, 0, -2f);
+            info.music = 6;
+        }
+
+        /// <summary>The heist variant of Villa Goldfinch: a door to the bedrooms (the owner comes down through it) and
+        /// the rooms she checks when something wakes her.</summary>
+        static void HeistExtras(Transform root, LocInfo info)
+        {
+            EnvArt.Obj("StairDoor", EnvArt.Door(C("5a3a24")), root, new Vector3(-5.2f, 0, -5.96f), 0, false);
+            Label(root, "BEDROOMS", new Vector3(-5.2f, 2.5f, -5.85f), 0, 0.24f, H("d4aa3a"));
+            info.house = Rect.MinMaxRect(-7f, -6f, 7f, 6f);
+            info.ownerDoor = new Vector3(-5.2f, 0, -5.3f);
+            info.searchRoute.AddRange(new[] { new Vector3(-4.6f, 0, -3.4f), new Vector3(-2.0f, 0, 0.4f), new Vector3(1.8f, 0, 3.2f), new Vector3(5.0f, 0, 3.0f), new Vector3(5.4f, 0, -1.2f), new Vector3(2.6f, 0, -3.9f), new Vector3(-0.6f, 0, -3.8f), new Vector3(-4.6f, 0, -4.6f) });
+            info.customerPos = new Vector3(0, 0, -90);
+            info.music = 6;
         }
 
         // ------------------------------------------------------------------ 0: the shop

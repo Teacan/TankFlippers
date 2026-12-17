@@ -4,7 +4,7 @@ using UnityEngine;
 
 namespace TF
 {
-    public enum Task : byte { Catch, Drain, GlassIn, GlassOut, Gravel, Decor, Equip, Refill, Return, Junk, Rearrange, GravelSwap, Pour, Install, Stock, Count }
+    public enum Task : byte { Catch, Drain, GlassIn, GlassOut, Gravel, Decor, Equip, Refill, Return, Junk, Rearrange, GravelSwap, Pour, Install, Stock, Poach, Heist, Getaway, Count }
 
     public class JobOffer
     {
@@ -17,6 +17,8 @@ namespace TF
         public bool Has(Task t) => (tasks & (1 << (int)t)) != 0;
         /// <summary>A brand-new bare tank to set up from scratch (gravel, decor, gear, water, fish).</summary>
         public bool Setup => Has(Task.Stock);
+        /// <summary>A night job (poaching on the lake, a fish heist): no pay, the loot is hot fish.</summary>
+        public bool Night => Has(Task.Poach) || Has(Task.Heist);
 
         public void Write(W w)
         {
@@ -77,6 +79,9 @@ namespace TF
         public int gifts;
         /// <summary>FishBay: listings bought today (bit per listing), valid while bayDay == day.</summary>
         public int bayDay = -1, bayBought;
+        /// <summary>Police interest 0..100: selling hot (stolen) fish raises it, more for every one sold the same day;
+        /// it cools off overnight. At 100 the police raid the shop.</summary>
+        public float heat; public int hotSold;
 
         public int Rank(Perk p) => perks[(int)p];
         public int PerksSpent { get { int n = 0; foreach (var b in perks) n += b; return n; } }
@@ -131,6 +136,7 @@ namespace TF
             w.U16((ushort)(prog.Length - LegacyTasks)); for (int i = LegacyTasks; i < prog.Length; i++) w.F(prog[i]);
             w.I(gifts);
             w.I(bayDay).I(bayBought);
+            w.F(heat).I(hotSold);
         }
 
         /// <summary>Tasks that existed when the save format was fixed; newer ones are written at the end.</summary>
@@ -156,6 +162,7 @@ namespace TF
             if (r.More) { int nx = r.U16(); for (int i = 0; i < nx; i++) { float v = r.F(); if (LegacyTasks + i < prog.Length) prog[LegacyTasks + i] = v; } }
             gifts = r.More ? r.I() : 0;
             if (r.More) { bayDay = r.I(); bayBought = r.I(); } else { bayDay = -1; bayBought = 0; }
+            if (r.More) { heat = r.F(); hotSold = r.I(); } else { heat = 0; hotSold = 0; }
         }
 
         public int Unread { get { int n = 0; foreach (var m in inbox) if (!m.read) n++; return n; } }

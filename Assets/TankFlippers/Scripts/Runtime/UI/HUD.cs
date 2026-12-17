@@ -358,8 +358,11 @@ namespace TF
             I.AddToast(text, kind);
         }
 
+        /// <summary>Every popup title so far, '|'-separated (for the automated tests).</summary>
+        public static string PopupLog = "";
         public static void Popup(string title, string body)
         {
+            PopupLog += "|" + title;
             if (I == null) return;
             I.popQueue.Enqueue((title, body));
             if (!I.popup.gameObject.activeSelf) I.NextPopup();

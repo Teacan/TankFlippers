@@ -33,7 +33,7 @@ namespace TF
             ui.playOnAwake = false; ui.spatialBlend = 0;
             clips = new AudioClip[(int)SfxId.Count];
             for (int i = 0; i < clips.Length; i++) clips[i] = Make((SfxId)i);
-            loopClips = new[] { MakeScrub(), MakeHose(), MakeWasher(), MakeVac(), MakeSwish() };
+            loopClips = new[] { MakeScrub(), MakeHose(), MakeWasher(), MakeVac(), MakeSwish(), MakeEngine(), MakeSiren() };
             loops = new AudioSource[loopClips.Length];
             for (int i = 0; i < loops.Length; i++)
             {
@@ -76,7 +76,7 @@ namespace TF
             best.Play();
         }
 
-        /// <summary>Continuous tool sounds (0 scrub, 1 hose, 2 washer, 3 vacuum, 4 net swishing through water).</summary>
+        /// <summary>Continuous sounds (0 scrub, 1 hose, 2 washer, 3 vacuum, 4 net swishing through water, 5 jet boat engine, 6 police siren).</summary>
         public static void Loop(int idx, bool on, float vol, float pitch)
         {
             if (loops == null) Init();
@@ -401,6 +401,28 @@ namespace TF
                 return lp2 * 3f * (0.6f + 0.4f * Mathf.Sin(t * 2 * Mathf.PI * 1.1f)) + bub;
             });
         }
+        static AudioClip MakeEngine()
+        {
+            float lp = 0, lp2 = 0;
+            return LoopClip("engine", 1f, (t, i) =>
+            {
+                float n = Rnd(); lp += (n - lp) * 0.08f; lp2 += (lp - lp2) * 0.2f;
+                float w = 2 * Mathf.PI * t;
+                return Saw(w * 60) * 0.22f + Saw(w * 120) * 0.12f + Mathf.Sin(w * 30) * 0.25f + lp2 * 1.6f + Saw(w * 240) * 0.04f;
+            });
+        }
+
+        static AudioClip MakeSiren()
+        {
+            float ph = 0;
+            return LoopClip("siren", 2f, (t, i) =>
+            {
+                float f = 700 + 450 * (0.5f - 0.5f * Mathf.Cos(t * Mathf.PI)); // a slow wail up and down
+                ph += 2 * Mathf.PI * f / SR;
+                return (Mathf.Sin(ph) * 0.6f + Tri(ph * 2) * 0.12f) * 0.7f;
+            });
+        }
+
         static AudioClip MakeVac()
         {
             float lp = 0, ph = 0;
@@ -470,6 +492,7 @@ namespace TF
                 case 3: return new Style { bpm = 118, root = 52, scale = Mixo, chords = new[] { new[] { 0, 4, 7, 10 }, new[] { -2, 2, 5, 9 }, new[] { 5, 9, 12, 16 }, new[] { 0, 4, 7, 10 } }, swingPct = 0, lead = 1, drive = 0.8f, seed = 41, fourOnFloor = true };   // restaurant/hotel
                 case 4: return new Style { bpm = 104, root = 45, scale = Minor, chords = new[] { new[] { 0, 3, 7, 10 }, new[] { -4, 0, 3, 7 }, new[] { -2, 2, 5, 9 }, new[] { -5, -2, 2, 5 } }, swingPct = 0, lead = 3, drive = 0.9f, seed = 53, fourOnFloor = true };  // facility: synthy
                 case 5: return new Style { bpm = 126, root = 55, scale = Major, chords = new[] { new[] { 0, 4, 7, 12 }, new[] { 5, 9, 12, 17 }, new[] { 7, 11, 14, 19 }, new[] { 0, 4, 7, 12 } }, swingPct = 8, lead = 2, drive = 1f, seed = 67, fourOnFloor = true };     // park: carnival
+                case 6: return new Style { bpm = 84, root = 43, scale = Minor, chords = new[] { new[] { 0, 3, 7, 10 }, new[] { -4, 0, 3, 7 }, new[] { -5, -2, 2, 5 }, new[] { -4, 0, 3, 8 } }, swingPct = 30, lead = 2, drive = 0.35f, seed = 67 };  // night jobs: sneaky
                 default: return new Style { bpm = 80, root = 50, scale = Major, chords = new[] { new[] { 0, 4, 7, 11, 14 }, new[] { 5, 9, 12, 16 }, new[] { -3, 0, 4, 7 }, new[] { 2, 5, 9, 12 } }, swingPct = 22, lead = 0, drive = 0.35f, seed = 5 };   // title: dreamy
             }
         }

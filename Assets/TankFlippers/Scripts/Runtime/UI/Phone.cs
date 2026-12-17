@@ -16,7 +16,7 @@ namespace TF
         RectTransform frame, screen, page, dim;
         TextMeshProUGUI clock, header;
         Image headerBar;
-        enum App { Home, Jobs, AquaMart, FishMart, Dex, Messages, Bank, Shop, Crew, Perks, FishBay }
+        enum App { Home, Jobs, AquaMart, FishMart, Dex, Messages, Bank, Shop, Crew, Perks, FishBay, Night }
         App app = App.Home;
         string pageKey = "";
         float open01;
@@ -32,7 +32,7 @@ namespace TF
             (App.Jobs, "Jobs", "✉", "ff8a2a"), (App.AquaMart, "AquaMart", "⛁", "2ee6d6"), (App.FishMart, "FishMart", "◒", "5ab4ff"),
             (App.Dex, "Fishdex", "◆", "9a5aff"), (App.Messages, "Messages", "✆", "8cff5a"), (App.Bank, "Bank", "$", "ffd23f"),
             (App.Shop, "My Shop", "⌂", "ff4fa0"), (App.Crew, "Crew", "☺", "40d0ff"), (App.Perks, "Perks", "★", "ffb020"),
-            (App.FishBay, "FishBay", "⚓", "ff6a8a"),
+            (App.FishBay, "FishBay", "⚓", "ff6a8a"), (App.Night, "Night", "☾", "6a4aff"),
         };
 
         public static void Create()
@@ -187,6 +187,7 @@ namespace TF
                 case App.Crew: return NetPlayer.All.Count + "|" + string.Join(",", NetPlayer.All.Select(p => p.PlayerName));
                 case App.Perks: return m.Level + "|" + string.Join(",", m.perks);
                 case App.FishBay: return m.day + "|" + m.bayDay + "|" + m.bayBought + "|" + m.money;
+                case App.Night: return m.day + "|" + Mathf.RoundToInt(m.heat) + "|" + m.hotSold + "|" + m.Level + "|" + (m.job != null) + "|" + (w != null ? w.locId : -1);
             }
             return "";
         }
@@ -211,6 +212,7 @@ namespace TF
                 case App.Crew: header.text = "CREW"; BuildCrew(); break;
                 case App.Perks: header.text = "PERKS"; BuildPerks(); break;
                 case App.FishBay: header.text = "FISHBAY"; BuildBay(); break;
+                case App.Night: header.text = "NIGHT JOBS"; BuildNight(); break;
             }
             if (scroll != null && keepScroll) { Canvas.ForceUpdateCanvases(); scroll.verticalNormalizedPosition = sp; }
         }
@@ -687,6 +689,62 @@ namespace TF
             }
             var note = Card(list, new Color(0, 0, 0, 0.25f), 92);
             T(note.transform, "Used gear arrives as it is: clean it, or repair broken parts at the bench (spare parts kit), then sell it on your shelf. Gear above your level is fair game here. Sellers under 2.5★ sometimes ship junk.", 16, Color.white, 16, 10, 500, 80);
+        }
+
+        // ---------------------------------------------------------------- Night jobs
+        void BuildNight()
+        {
+            var m = Meta.I; var w = World.I;
+            var top = UIKit.Panel(page, Mats.Hex("1c1640"), 18, "Heat");
+            top.rectTransform.anchorMin = new Vector2(0, 1); top.rectTransform.anchorMax = new Vector2(1, 1); top.rectTransform.pivot = new Vector2(0.5f, 1);
+            top.rectTransform.sizeDelta = new Vector2(-24, 116); top.rectTransform.anchoredPosition = new Vector2(0, -8);
+            UIKit.Outline(top, new Color(0.6f, 0.5f, 1f, 0.5f), 3);
+            float h = m.heat / 100f;
+            Color hc = h < 0.45f ? UIKit.Lime : h < 0.75f ? UIKit.Sun : UIKit.Coral;
+            var ht = UIKit.Text(top.transform, "POLICE INTEREST  <color=#" + UIKit.Hex(hc) + ">" + Mathf.RoundToInt(m.heat) + "%</color>", 22, Color.white, UIKit.Title, TextAlignmentOptions.TopLeft, "T");
+            ht.rectTransform.Fill(18, 70, 18, 10);
+            var bg = UIKit.Panel(top.transform, new Color(1, 1, 1, 0.12f), 6, "BarBg");
+            bg.rectTransform.anchorMin = new Vector2(0, 1); bg.rectTransform.anchorMax = new Vector2(1, 1); bg.rectTransform.pivot = new Vector2(0.5f, 1);
+            bg.rectTransform.sizeDelta = new Vector2(-36, 14); bg.rectTransform.anchoredPosition = new Vector2(0, -44);
+            var fill = UIKit.Panel(bg.transform, hc, 6, "Fill");
+            fill.rectTransform.anchorMin = Vector2.zero; fill.rectTransform.anchorMax = new Vector2(Mathf.Clamp01(h), 1); fill.rectTransform.offsetMin = Vector2.zero; fill.rectTransform.offsetMax = Vector2.zero;
+            string status = h < 0.25f ? "Nobody's looking. Yet." : h < 0.45f ? "Sgt. Haddock has been asking around." : h < 0.75f ? "The police are watching your shop." : "RED HOT: sell no stolen fish for a few days!";
+            var st = UIKit.Text(top.transform, status + "\n<size=85%><color=#b0a8e0>Stolen fish sold today: " + m.hotSold + " · it cools off overnight · at 100% they raid the shop</color></size>", 17, Color.white, UIKit.Body, TextAlignmentOptions.TopLeft, "S");
+            st.rectTransform.Fill(18, 6, 18, 64);
+            var list = List(132);
+            if (m.Level < 3)
+            {
+                var c = Card(list, Mats.Hex("2a2050"), 150);
+                T(c.transform, "UNKNOWN NUMBER", 18, Mats.Hex("b0a8e0"), 20, 14, 400, 28, UIKit.Title);
+                T(c.transform, "\"Heard you're good with fish. Get some experience first (level 3), then we'll talk about... night work.\"", 20, Color.white, 20, 46, 480, 90);
+                return;
+            }
+            if (m.job != null || w == null || w.locId != 0)
+            {
+                var c = Card(list, Mats.Hex("2a2050"), 110);
+                T(c.transform, m.job != null ? "Finish (or cancel) your current job first." : "Night jobs start from your shop.", 21, Color.white, 20, 20, 480, 70);
+            }
+            for (int kind = 1; kind <= 2; kind++)
+            {
+                var j = Jobs.MakeNight(kind, m.day);
+                var card = Card(list, Mats.Hex(kind == 1 ? "1e2a50" : "2e1e4a"), 300);
+                T(card.transform, kind == 1 ? "POACHING · " + Locations.Def(j.loc).name.ToUpper() : "HEIST · VILLA GOLDFINCH", 17, Mats.Hex(kind == 1 ? "7ab8ff" : "d0a0ff"), 20, 14, 420, 28, UIKit.Title);
+                T(card.transform, "<color=#ff6a6a>" + new string('●', j.stars) + "</color><color=#ffffff33>" + new string('●', 5 - j.stars) + "</color>", 18, Color.white, 20, 14, 490, 28, UIKit.Bold, TextAlignmentOptions.TopRight);
+                float y = 42;
+                var tt = T(card.transform, j.title, 27, Color.white, 20, y, 490, 40, UIKit.Title);
+                y += Fit(tt, 490) + 6;
+                var bt = T(card.transform, j.blurb, 17, new Color(1, 1, 1, 0.82f), 20, y, 490, 40);
+                y += Fit(bt, 490) + 8;
+                string info = kind == 1 ? "Loot: about " + j.fish + " lake fish · two jet boats · one ranger" : "Prize: <b>" + FishDB.Get(j.fish).name + "</b> ($" + FishDB.Get(j.fish).price + ") · plus her other fish";
+                var it = T(card.transform, info, 17, UIKit.Sun, 20, y, 490, 30, UIKit.Bold);
+                y += Fit(it, 490) + 12;
+                UIKit.Size(card, y + 70);
+                int k = kind;
+                bool can = m.job == null && w != null && w.locId == 0;
+                B(card.transform, "GO TONIGHT ▶", () => { Cmd(x => x.B(TF.Cmd.Night).B((byte)k)); Close(); }, can ? Mats.Hex("6a4aff") : new Color(0.4f, 0.4f, 0.45f), 20, y, 230, 54, 24, true);
+            }
+            var note = Card(list, new Color(0, 0, 0, 0.3f), 110);
+            T(note.transform, "Night jobs don't pay: the fish are the pay. You're home by morning. Stolen fish are hot: sell a few at a time. Sell too many too fast and the police put two and two together.", 16, Color.white, 16, 12, 500, 90);
         }
 
         void BuildCrew()

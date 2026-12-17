@@ -240,6 +240,8 @@ namespace TF
                 case 11: l.shirt = Mats.Hex("3a3a4a"); l.hat = 4; l.extra = 3; l.skin = Mats.Hex("9ab0c0"); l.width = 1.15f; l.belly = 0.5f; break; // Gillbert
                 case 12: l.shirt = Mats.Hex("f08a3a"); l.pants = Mats.Hex("d8c8a0"); l.hat = 1; l.extra = 1; l.hair = Mats.Hex("6a4020"); l.width = 1.12f; l.belly = 0.45f; break; // Dave (backyard dad)
                 case 13: l.shirt = Mats.Hex("2a3a6a"); l.pants = Mats.Hex("1a2440"); l.hair = Mats.Hex("b8b8c0"); l.hair_ = 4; l.extra = 3; l.height = 0.9f; break; // Mrs. Tanaka
+                case 14: l.shirt = Mats.Hex("8a7a4a"); l.pants = Mats.Hex("4a4a30"); l.hat = 1; l.accent = Mats.Hex("3a6a2a"); l.width = 1.08f; break; // Ranger Rick
+                case 15: l.shirt = Mats.Hex("1a2a5a"); l.pants = Mats.Hex("141a30"); l.hat = 1; l.accent = Mats.Hex("ffd040"); break; // police
             }
             return l;
         }

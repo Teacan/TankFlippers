@@ -40,6 +40,7 @@ Tools/run.sh -tf_test perks            # perk buy + level gate, Haggler price, p
 Tools/run.sh -tf_test workshop         # gift, cleaning table unfold/clamp/scrub/fold, Decor Studio glue, shelf sale, save (w00..w11)
 Tools/run.sh -tf_test fishbay          # FishBay app: buy every listing, check conditions / scams / deliveries (b01..b04)
 Tools/run.sh -tf_test setup            # setup job: bare tank → gravel, gear, decor, water, fish, payout (n01..n06; -tf_loc N)
+Tools/run.sh -tf_test night            # night jobs: lock, lake poach + getaway, busted, heist + owner, raid, cool-off (q00..q14)
 Tools/run.sh -tf_test tour             # visit every job location (-tf_from 1 -tf_to 13), 2 shots each
 TF_W=2560 TF_H=1440 Tools/run.sh -tf_test ui -tf_shotname r1440   # every menu + phone app
 python Tools/sheet.py Tools/out/sheet.png "Tools/out/shots/t*.png"  # contact sheet to review many shots at once
@@ -80,7 +81,7 @@ Tools/lan.sh                           # host + client on one PC; "sums" lines m
   (`FishRt` → `FishView`, container `FC`: Tank, Bucket, Net, Pocket, Floor, Bag, Gone), `npcs`.
   `World.cs` holds state + apply, `WorldServer.cs` holds commands, jobs, payout, shop and stations,
   `WorldNet.cs` holds ticking, sync and checksums.
-* **Locations** (`Game/Locations.cs`): `Defs` (12 `LocDef`s) plus a builder per location (`Shop`, `Edna`, `Dorm`, …)
+* **Locations** (`Game/Locations.cs`): `Defs` (16 `LocDef`s: 0 the shop, 1–13 day jobs, 14–15 night jobs) plus a builder per location (`Shop`, `Edna`, `Dorm`, …)
   that builds rooms deterministically from a seed on every peer and fills a `LocInfo` (spawns, van, tank
   slots, stations, delivery / sell / bench positions). Use the `Room(...)` wrapper (records footprints so outdoor
   trees skip interiors). `Label(...)` world text is rotated yaw + 180 (TMP faces −Z).
@@ -110,7 +111,7 @@ Tools/lan.sh                           # host + client on one PC; "sums" lines m
   a pole), `ToolArt` (viewmodels), `GearArt` (world tools, water trailer, nozzles), `TankView`, `Fx` (particles).
   `MB.Clear()` + `MB.Fill(mesh)` rebuild a mesh in place (the hose tube is rebuilt every frame).
 * **UI** (`UI/`): `UIKit` (code-built uGUI, palette, fonts, `Panel`, `Text`, `Button`, `At`, `Size`),
-  `HUD`, `Phone` (apps enum: Home, Jobs, AquaMart, FishMart, Dex, Messages, Bank, Shop, Crew, Perks, FishBay), `Menus`
+  `HUD`, `Phone` (apps enum: Home, Jobs, AquaMart, FishMart, Dex, Messages, Bank, Shop, Crew, Perks, FishBay, Night), `Menus`
   (title, slots, character select, join, options, pause), `Icons` (3D → RenderTexture icons).
   Canvas reference resolution 1920×1080 (`ScaleWithScreenSize`, match 0.5) scaled by `Options.UiScale`.
 

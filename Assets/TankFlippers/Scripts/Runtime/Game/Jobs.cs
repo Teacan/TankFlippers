@@ -10,9 +10,10 @@ namespace TF
             "Catch all fish (net > bucket)", "Drain the water (hose LMB)", "Scrape algae inside glass", "Wipe smudges outside glass",
             "Vacuum the gravel", "Scrub decor & plants", "Replace broken equipment", "Refill with the right water",
             "Put the fish back", "Remove junk from the tank", "Add the new decorations", "Swap the gravel (scoop out, pour new)",
-            "Pour in the gravel", "Install the new equipment", "Add the client's fish"
+            "Pour in the gravel", "Install the new equipment", "Add the client's fish",
+            "Poach fish from the lake", "Steal the prize fish", "Get back to the van and drive off"
         };
-        public static readonly string[] TaskShort = { "Catch fish", "Drain", "Glass inside", "Glass outside", "Gravel", "Decor", "Equipment", "Refill", "Return fish", "Junk", "Decorate", "New gravel", "Pour gravel", "Install gear", "Add fish" };
+        public static readonly string[] TaskShort = { "Catch fish", "Drain", "Glass inside", "Glass outside", "Gravel", "Decor", "Equipment", "Refill", "Return fish", "Junk", "Decorate", "New gravel", "Pour gravel", "Install gear", "Add fish", "Poach", "Heist", "Getaway" };
 
         /// <summary>Short task label for job cards (ponds have walls and a bottom, not glass and gravel).</summary>
         public static string TaskShortName(int t, int loc)
@@ -145,6 +146,35 @@ namespace TF
             j.fish = Mathf.Clamp(Mathf.RoundToInt(area * 3 + rng.Next(1, 4)), 3, 18);
             j.pay = Mathf.RoundToInt((120 + def.level * 80 + 6 * 26 + area * 55) * (0.9f + (float)rng.NextDouble() * 0.25f));
             j.stars = Mathf.Clamp(def.level / 2 + 1, 1, 5);
+            return j;
+        }
+
+        // ------------------------------------------------------------------ night jobs
+        public const int LakeLoc = 14, HeistLoc = 15;
+
+        /// <summary>Tonight's offers (kind 1 = lake poaching, 2 = fish heist), the same on every peer for the day.</summary>
+        public static JobOffer MakeNight(int kind, int day)
+        {
+            var rng = new System.Random(day * 977 + kind * 31);
+            var j = new JobOffer { seed = rng.Next(1, 1000000), water = Water.Fresh, pay = 0 };
+            if (kind == 1)
+            {
+                j.loc = LakeLoc; j.client = "Ranger Rick"; j.stars = 2;
+                j.title = new[] { "Moonlit Poaching", "Night Fishing (Illegal)", "The Ranger Never Sleeps", "Something Fishy at the Lake" }[rng.Next(4)];
+                j.blurb = "Moon Lake is a protected nature reserve, full of fish nobody is allowed to catch. Take the jet boat out, stop at the bubbling spots and haul in the net. A ranger patrols with a searchlight: stay out of the beam. If he spots you, he calls the police: get back to the van fast.";
+                j.fish = 8 + rng.Next(0, 5);
+                j.tasks = (1 << (int)Task.Poach) | (1 << (int)Task.Getaway);
+            }
+            else
+            {
+                j.loc = HeistLoc; j.client = "Lady Goldfinch"; j.stars = 3;
+                j.title = new[] { "The Goldfinch Job", "Ocean's Fish-teen", "Heist at Villa Goldfinch", "Grand Theft Aquarium" }[rng.Next(4)];
+                var prize = FishDB.All.FindAll(s => s.water != Water.Salt && s.cat == FishCat.Normal && (int)s.rarity >= 2 && s.rarity != Rarity.Legendary);
+                var p = prize.Count > 0 ? prize[rng.Next(prize.Count)] : FishDB.All[0];
+                j.fish = p.id; // the prize fish species
+                j.blurb = "Lady Goldfinch is asleep upstairs. Her tank holds a " + p.name + " worth $" + p.price + ", and plenty more. Sneak in, net them and pocket them. Crouch [Ctrl] to move quietly, and don't throw things around. If she wakes up, stay out of her sight. If she sees you, she calls the police.";
+                j.tasks = (1 << (int)Task.Heist) | (1 << (int)Task.Getaway);
+            }
             return j;
         }
 

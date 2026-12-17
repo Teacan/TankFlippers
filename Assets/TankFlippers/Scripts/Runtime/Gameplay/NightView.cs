@@ -1,0 +1,475 @@
+using System.Collections.Generic;
+using TMPro;
+using UnityEngine;
+using UnityEngine.InputSystem;
+using UnityEngine.UI;
+
+namespace TF
+{
+    /// <summary>Night jobs on every peer: the jet boats (and driving the local one), the ranger's boat with its
+    /// searchlight, the bubbling fishing spots, and the night HUD (noise meter, police countdown, flashing lights).</summary>
+    public class NightView : MonoBehaviour
+    {
+        public static NightView I;
+        World w;
+        bool lake;
+        readonly Transform[] boats = new Transform[2];
+        readonly Collider[] boatCols = new Collider[2];
+        readonly Vector3[] visPos = new Vector3[2];
+        readonly float[] visYaw = new float[2], visSpd = new float[2];
+        Transform ranger, beamPivot; Light beam; Renderer sirenRed, sirenBlue; MaterialPropertyBlock mpb;
+        readonly List<Transform> rings = new List<Transform>();
+        float t, jumpT, sprayT;
+        static readonly Vector3 Seat = new Vector3(0, 0.3f, -0.38f);
+
+        // local driving
+        public static bool Driving => I != null && I.myBoat >= 0;
+        int myBoat = -1; Vector3 bpos; float heading, spd, haulT, unboardT = -9;
+
+        // HUD
+        Canvas canvas; RectTransform panel; Image panelBg, bar, flash; TextMeshProUGUI title, sub, loot;
+        float alarmMax = 40f;
+
+        public static void Attach(World world)
+        {
+            if (I != null) Destroy(I.gameObject);
+            var go = new GameObject("NightView");
+            go.transform.SetParent(world.root, false);
+            I = go.AddComponent<NightView>();
+            I.w = world; I.lake = world.locId == Jobs.LakeLoc;
+            I.Build();
+        }
+
+        void OnDestroy()
+        {
+            if (canvas) Destroy(canvas.gameObject);
+            if (I == this) { I = null; PlayerController.InBoat = false; }
+            Sfx.StopLoops();
+        }
+
+        // ================================================================== build
+        void Build()
+        {
+            mpb = new MaterialPropertyBlock();
+            if (lake)
+            {
+                var bm = JetBoatMesh();
+                for (int i = 0; i < 2; i++)
+                {
+                    var go = Mats.MakeObj("JetBoat" + i, bm, Mats.Vertex, transform);
+                    go.layer = Layers.Interact;
+                    var bc = go.AddComponent<BoxCollider>(); bc.center = new Vector3(0, 0.35f, -0.1f); bc.size = new Vector3(1.3f, 0.8f, 3.0f);
+                    var it = go.AddComponent<Interact>(); it.kind = IK.Boat; it.id = i;
+                    boats[i] = go.transform; boatCols[i] = bc;
+                    visPos[i] = w.night.boatPos[i]; visYaw[i] = w.night.boatYaw[i];
+                }
+                BuildRanger();
+            }
+            BuildHud();
+        }
+
+        static Color32 C(string h) => Mats.Hex(h);
+
+        static Mesh JetBoatMesh()
+        {
+            var mb = new MB();
+            Color32 hull = C("1e2638"), hull2 = C("141a28"), stripe = C("ff7a2a"), seat = C("26262c"), chrome = C("c0c8d0");
+            mb.RoundBox(new Vector3(0, 0.14f, -0.25f), new Vector3(1.2f, 0.4f, 2.2f), 0.15f, hull, 2);
+            mb.Sphere(new Vector3(0, 0.16f, 0.9f), new Vector3(0.6f, 0.2f, 0.8f), hull, 8, 12);
+            mb.Box(new Vector3(0, 0.02f, -0.2f), new Vector3(1.1f, 0.08f, 2.4f), hull2);
+            mb.Box(new Vector3(0, 0.27f, -0.25f), new Vector3(1.23f, 0.06f, 2.0f), stripe);
+            mb.RoundBox(new Vector3(0, 0.42f, -0.5f), new Vector3(0.5f, 0.2f, 1.05f), 0.08f, seat, 2);
+            mb.RoundBox(new Vector3(0, 0.5f, 0.32f), new Vector3(0.66f, 0.3f, 0.46f), 0.1f, hull, 2);
+            mb.Box(new Vector3(0, 0.66f, 0.45f), new Vector3(0.5f, 0.12f, 0.03f), C("6a9ac8")); // little windscreen
+            mb.Box(new Vector3(0, 0.75f, 0.28f), new Vector3(0.8f, 0.035f, 0.035f), chrome);
+            foreach (var sx in new[] { -0.4f, 0.4f }) mb.Box(new Vector3(sx, 0.75f, 0.28f), new Vector3(0.12f, 0.05f, 0.05f), seat);
+            mb.Sphere(new Vector3(-0.58f, 0.36f, 0.6f), 0.045f, Mats.Glow(C("ff3a3a")), 4, 6);
+            mb.Sphere(new Vector3(0.58f, 0.36f, 0.6f), 0.045f, Mats.Glow(C("3aff6a")), 4, 6);
+            mb.RoundBox(new Vector3(0, 0.44f, -1.12f), new Vector3(0.62f, 0.3f, 0.34f), 0.04f, C("e8eef4"), 1); // the cooler
+            mb.Box(new Vector3(0, 0.6f, -1.12f), new Vector3(0.64f, 0.03f, 0.36f), stripe);
+            return mb.ToMesh("jetboat");
+        }
+
+        void BuildRanger()
+        {
+            var root = new GameObject("RangerBoat").transform; root.SetParent(transform, false);
+            var mb = new MB();
+            Color32 hull = C("eef0ec"), green = C("2e6a3a"), dark = C("2a2e34"), glass = C("8ab8d8");
+            mb.RoundBox(new Vector3(0, 0.2f, -0.2f), new Vector3(1.9f, 0.6f, 3.6f), 0.2f, hull, 2);
+            mb.Sphere(new Vector3(0, 0.22f, 1.55f), new Vector3(0.95f, 0.3f, 1.0f), hull, 8, 12);
+            mb.Box(new Vector3(0, 0.38f, -0.2f), new Vector3(1.93f, 0.12f, 3.4f), green);
+            mb.Box(new Vector3(0, 0.0f, -0.1f), new Vector3(1.8f, 0.1f, 3.9f), dark);
+            mb.RoundBox(new Vector3(0, 0.95f, -0.5f), new Vector3(1.4f, 0.9f, 1.4f), 0.08f, hull, 2);
+            mb.Box(new Vector3(0, 1.1f, 0.21f), new Vector3(1.2f, 0.45f, 0.03f), glass);
+            foreach (var sx in new[] { -0.71f, 0.71f }) mb.Box(new Vector3(sx, 1.1f, -0.5f), new Vector3(0.03f, 0.4f, 1.0f), glass);
+            mb.Box(new Vector3(0, 1.43f, -0.5f), new Vector3(1.5f, 0.06f, 1.5f), green);
+            mb.Cylinder(new Vector3(0, 1.45f, -0.2f), 0.5f, 0.04f, 0.04f, 6, dark); // searchlight post
+            var hm = Mats.MakeObj("RangerHull", mb.ToMesh("rangerboat"), Mats.Vertex, root);
+            // siren lights on the roof
+            var rm = new MB(); rm.RoundBox(new Vector3(-0.3f, 1.52f, -0.75f), new Vector3(0.36f, 0.12f, 0.16f), 0.04f, Mats.Glow(C("ff2020")), 1);
+            sirenRed = Mats.MakeObj("SirenRed", rm.ToMesh("sirenR"), Mats.Vertex, root, false).GetComponent<Renderer>();
+            var blm = new MB(); blm.RoundBox(new Vector3(0.3f, 1.52f, -0.75f), new Vector3(0.36f, 0.12f, 0.16f), 0.04f, Mats.Glow(C("2050ff")), 1);
+            sirenBlue = Mats.MakeObj("SirenBlue", blm.ToMesh("sirenB"), Mats.Vertex, root, false).GetComponent<Renderer>();
+            foreach (var sx in new[] { -1f, 1f })
+            {
+                var lab = Locations.Label(root, "RANGER", new Vector3(sx * 0.98f, 0.6f, -0.2f), sx > 0 ? -90 : 90, 0.42f, C("2e6a3a"));
+                lab.transform.localRotation = Quaternion.Euler(0, sx > 0 ? -90 : 90, 0);
+            }
+            // the ranger himself, at the wheel
+            var rig = CharArt.Build(root, CharArt.NpcLook(14, 3), Layers.Default);
+            rig.transform.localPosition = new Vector3(0, 0.45f, -0.75f);
+            // the searchlight: a lamp, a real spot light and a soft beam cone
+            beamPivot = new GameObject("Beam").transform; beamPivot.SetParent(root, false); beamPivot.localPosition = new Vector3(0, 2.0f, -0.2f);
+            var lampMb = new MB();
+            lampMb.Cylinder(new Vector3(0, -0.15f, 0), 0.3f, 0.16f, 0.2f, 12, dark);
+            lampMb.Disc(new Vector3(0, 0.16f, 0), 0.17f, 12, Vector3.up, Mats.Glow(C("fff8d8")));
+            var lamp = Mats.MakeObj("Lamp", lampMb.ToMesh("lamp"), Mats.Vertex, beamPivot, false);
+            lamp.transform.localRotation = Quaternion.Euler(90, 0, 0);
+            beam = beamPivot.gameObject.AddComponent<Light>();
+            beam.type = LightType.Spot; beam.range = 26f; beam.spotAngle = 30f; beam.innerSpotAngle = 18f; beam.intensity = 9f; beam.color = new Color(1f, 0.96f, 0.85f); beam.shadows = LightShadows.None;
+            var cone = Mats.MakeObj("Cone", ConeMesh(20f, 4.4f), Mats.Particle(null, true), beamPivot, false);
+            cone.transform.localPosition = Vector3.zero;
+            ranger = root;
+            ranger.position = w.night.patrolPos;
+        }
+
+        /// <summary>A soft additive light cone along +z: bright at the lamp, fading out at the far end.</summary>
+        static Mesh ConeMesh(float len, float r)
+        {
+            var m = new Mesh { name = "beamcone" };
+            int seg = 20; var v = new List<Vector3>(); var c = new List<Color32>(); var tri = new List<int>();
+            for (int ring = 0; ring <= 4; ring++)
+            {
+                float k = ring / 4f, rad = Mathf.Lerp(0.16f, r, k);
+                byte a = (byte)(56 * (1f - k) * (1f - k));
+                for (int i = 0; i <= seg; i++)
+                {
+                    float an = i * Mathf.PI * 2 / seg;
+                    v.Add(new Vector3(Mathf.Cos(an) * rad, Mathf.Sin(an) * rad, k * len));
+                    c.Add(new Color32(255, 246, 220, a));
+                }
+            }
+            for (int ring = 0; ring < 4; ring++)
+                for (int i = 0; i < seg; i++)
+                {
+                    int a0 = ring * (seg + 1) + i, b0 = a0 + seg + 1;
+                    tri.AddRange(new[] { a0, b0, a0 + 1, a0 + 1, b0, b0 + 1 });
+                }
+            m.SetVertices(v); m.SetColors(c); m.SetTriangles(tri, 0); m.RecalculateBounds();
+            return m;
+        }
+
+        static Mesh ringMesh;
+        Transform MakeRing(int i)
+        {
+            if (ringMesh == null)
+            {
+                var mb = new MB();
+                mb.Torus(Vector3.zero, 1f, 0.035f, 28, 4, new Color32(190, 225, 255, 90), 1f);
+                ringMesh = mb.ToMesh("ripple");
+            }
+            var root = new GameObject("Spot" + i).transform; root.SetParent(transform, false);
+            for (int k = 0; k < 3; k++)
+            {
+                var r = Mats.MakeObj("Ring" + k, ringMesh, Mats.Particle(null, true), root, false);
+                r.transform.localScale = new Vector3(1, 0.3f, 1);
+            }
+            return root;
+        }
+
+        // ================================================================== HUD
+        void BuildHud()
+        {
+            canvas = UIKit.MakeCanvas("NightCanvas", 11);
+            var root = (RectTransform)canvas.transform;
+            flash = UIKit.Node(root, "PoliceFlash").gameObject.AddComponent<Image>();
+            flash.rectTransform.Fill(); flash.raycastTarget = false; flash.color = Color.clear;
+            panelBg = UIKit.Panel(root, new Color(0.04f, 0.05f, 0.12f, 0.82f), 18, "NightPanel");
+            panel = panelBg.rectTransform;
+            panel.At(0.5f, 1, new Vector2(0, -16), new Vector2(720, 96)); panel.pivot = new Vector2(0.5f, 1);
+            UIKit.Outline(panelBg, new Color(0.6f, 0.65f, 1f, 0.35f), 2);
+            title = UIKit.Text(panel, "", 30, Color.white, UIKit.Title, TextAlignmentOptions.TopLeft, "Title");
+            title.rectTransform.Fill(20, 40, 160, 8);
+            loot = UIKit.Text(panel, "", 22, UIKit.Sun, UIKit.Bold, TextAlignmentOptions.TopRight, "Loot");
+            loot.rectTransform.Fill(300, 40, 20, 12);
+            sub = UIKit.Text(panel, "", 17, new Color(1, 1, 1, 0.8f), UIKit.Body, TextAlignmentOptions.TopLeft, "Sub");
+            sub.rectTransform.Fill(20, 24, 20, 52); sub.textWrappingMode = TextWrappingModes.NoWrap; sub.overflowMode = TextOverflowModes.Ellipsis;
+            var bg = UIKit.Panel(panel, new Color(1, 1, 1, 0.12f), 5, "BarBg");
+            bg.rectTransform.anchorMin = new Vector2(0, 0); bg.rectTransform.anchorMax = new Vector2(1, 0); bg.rectTransform.pivot = new Vector2(0.5f, 0);
+            bg.rectTransform.sizeDelta = new Vector2(-40, 10); bg.rectTransform.anchoredPosition = new Vector2(0, 10);
+            bar = UIKit.Panel(bg.transform, UIKit.Lime, 5, "Bar");
+            bar.rectTransform.anchorMin = Vector2.zero; bar.rectTransform.anchorMax = new Vector2(0, 1); bar.rectTransform.offsetMin = Vector2.zero; bar.rectTransform.offsetMax = Vector2.zero;
+        }
+
+        void UpdateHud()
+        {
+            var n = w.night;
+            bool alarm = n.alarm == NightState.Alarm;
+            if (alarm && n.policeT > alarmMax) alarmMax = n.policeT;
+            float fill; Color col;
+            if (alarm)
+            {
+                int s = Mathf.CeilToInt(Mathf.Max(0, n.policeT));
+                title.text = "POLICE IN " + s / 60 + ":" + (s % 60).ToString("00");
+                title.color = Color.Lerp(Color.white, UIKit.Coral, 0.5f + 0.5f * Mathf.Sin(Time.time * 9f));
+                sub.text = "Get back to the van and drive off!" + (lake && n.patrolState == 2 ? "  <color=#ff9a9a>The ranger is right behind you!</color>" : "");
+                fill = Mathf.Clamp01(n.policeT / alarmMax); col = UIKit.Coral;
+                bool redPhase = Mathf.Repeat(Time.time * 2.2f, 1f) < 0.5f;
+                var fc = redPhase ? new Color(1f, 0.1f, 0.15f) : new Color(0.15f, 0.3f, 1f); fc.a = 0.035f + 0.05f * (1f - fill);
+                flash.color = fc;
+            }
+            else if (lake)
+            {
+                title.text = n.patrolState == 1 ? "RANGER: SEARCHING" : "RANGER: PATROLLING";
+                title.color = Color.white;
+                sub.text = Driving ? "Stay out of the searchlight · stop at the bubbles, hold [E] to haul the net" : "Take a jet boat from the dock [E] · stay out of the searchlight";
+                float d = Vector3.Distance(NetPlayer.Local != null ? NetPlayer.Local.transform.position : Vector3.zero, n.patrolPos);
+                fill = Mathf.Clamp01(1f - (d - 6f) / 30f); col = Color.Lerp(UIKit.Lime, UIKit.Sun, fill);
+                flash.color = Color.clear;
+            }
+            else
+            {
+                bool up = n.alarm == NightState.Searching;
+                title.text = up ? "SHE'S UP!" : "NOISE";
+                title.color = up ? UIKit.Sun : Color.white;
+                sub.text = up ? "Stay out of her sight: crouch [Ctrl] behind the furniture, keep still" : "Crouch [Ctrl] to sneak · running and throwing things are loud";
+                fill = n.noise / 100f; col = up ? UIKit.Sun : Color.Lerp(UIKit.Lime, UIKit.Coral, fill);
+                flash.color = Color.clear;
+            }
+            bar.rectTransform.anchorMax = new Vector2(Mathf.Lerp(bar.rectTransform.anchorMax.x, fill, 1 - Mathf.Exp(-10 * Time.deltaTime)), 1);
+            bar.color = col;
+            int pocket = 0;
+            foreach (var f in w.fish.Values) if (f.hot && (f.c == FC.Pocket || f.c == FC.Net) && (ulong)f.cid == NetBoot.LocalId) pocket++;
+            loot.text = "Loot: " + pocket + " fish";
+            Sfx.Loop(6, alarm, 0.12f + 0.3f * (1f - Mathf.Clamp01(n.policeT / alarmMax)), 1f);
+        }
+
+        // ================================================================== frame
+        void Update()
+        {
+            if (w == null || w.root == null) return;
+            float dt = Time.deltaTime; t += dt;
+            var n = w.night;
+            if (lake)
+            {
+                int mine = n.BoatOf(NetBoot.LocalId);
+                if (Time.time - unboardT < 1.2f) mine = -1; // just hopped out: the server hasn't caught up yet
+                if (mine != myBoat)
+                {
+                    if (mine >= 0)
+                    {
+                        myBoat = mine; bpos = n.boatPos[mine]; heading = n.boatYaw[mine]; spd = 0; haulT = 0;
+                        PlayerController.InBoat = true;
+                        HUD.Toast("Jet boat! W/S throttle · A/D steer · Shift boost · [F] hop out at the dock", ToastKind.Info);
+                        Sfx.Play(SfxId.Splash, 0.5f);
+                    }
+                    else
+                    {
+                        myBoat = -1; PlayerController.InBoat = false;
+                    }
+                }
+                if (myBoat >= 0) Drive(dt);
+                for (int i = 0; i < 2; i++) PlaceBoat(i, dt);
+                UpdateRanger(dt);
+                UpdateSpots(dt);
+                Sfx.Loop(5, myBoat >= 0, 0.18f + 0.32f * Mathf.Clamp01(Mathf.Abs(spd) / 14f), 0.55f + Mathf.Abs(spd) / 13f);
+            }
+            UpdateHud();
+        }
+
+        void PlaceBoat(int i, float dt)
+        {
+            var n = w.night;
+            ulong d = n.boatDriver[i];
+            Vector3 target; float yaw; float speed = 0;
+            if (i == myBoat) { target = bpos; yaw = heading; speed = Mathf.Abs(spd); visPos[i] = target; visYaw[i] = yaw; }
+            else if (d != World.NoOne && NetPlayer.Get(d) is NetPlayer dp && dp != null)
+            {
+                yaw = dp.holdYaw;
+                target = dp.transform.position - Quaternion.Euler(0, yaw, 0) * Seat; target.y = n.boatPos[i].y;
+                speed = (target - visPos[i]).magnitude / Mathf.Max(dt, 0.001f);
+                visPos[i] = Vector3.Lerp(visPos[i], target, 1 - Mathf.Exp(-14 * dt));
+                visYaw[i] = Mathf.LerpAngle(visYaw[i], yaw, 1 - Mathf.Exp(-12 * dt));
+            }
+            else
+            {
+                target = n.boatPos[i]; yaw = n.boatYaw[i];
+                if ((visPos[i] - target).sqrMagnitude > 25f) { visPos[i] = target; visYaw[i] = yaw; } // first state / late join: snap
+                visPos[i] = Vector3.Lerp(visPos[i], target, 1 - Mathf.Exp(-6 * dt));
+                visYaw[i] = Mathf.LerpAngle(visYaw[i], yaw, 1 - Mathf.Exp(-6 * dt));
+            }
+            visSpd[i] = Mathf.Lerp(visSpd[i], Mathf.Min(speed, 16f), 1 - Mathf.Exp(-4 * dt));
+            float bob = Mathf.Sin(t * 1.7f + i * 2f) * 0.03f;
+            boats[i].position = visPos[i] + Vector3.up * bob;
+            boats[i].rotation = Quaternion.Euler(-Mathf.Clamp01(visSpd[i] / 10f) * 5f + Mathf.Sin(t * 1.3f + i) * 1.2f, visYaw[i], Mathf.Sin(t * 1.1f + i) * 1.5f);
+            if (boatCols[i]) boatCols[i].enabled = d == World.NoOne;
+            // wake spray behind a moving boat
+            if (visSpd[i] > 3f)
+            {
+                sprayT -= dt;
+                if (sprayT <= 0) { sprayT = 0.06f; Fx.Splash(boats[i].TransformPoint(new Vector3(0, 0.05f, -1.45f)), Vector3.up + boats[i].forward * -0.6f, 2); }
+            }
+        }
+
+        void UpdateRanger(float dt)
+        {
+            if (ranger == null) return;
+            var n = w.night;
+            if ((ranger.position - n.patrolPos).sqrMagnitude > 400f) ranger.position = n.patrolPos;
+            ranger.position = Vector3.Lerp(ranger.position, n.patrolPos + Vector3.up * Mathf.Sin(t * 1.4f) * 0.04f, 1 - Mathf.Exp(-8 * dt));
+            ranger.rotation = Quaternion.Slerp(ranger.rotation, Quaternion.Euler(0, n.patrolYaw, Mathf.Sin(t) * 1.5f), 1 - Mathf.Exp(-6 * dt));
+            var want = Quaternion.Euler(7f, n.lightYaw, 0);
+            beamPivot.rotation = Quaternion.Slerp(beamPivot.rotation, want, 1 - Mathf.Exp(-10 * dt));
+            bool chase = n.patrolState == 2 || n.alarm == NightState.Alarm;
+            bool redOn = chase && Mathf.Repeat(Time.time * 3f, 1f) < 0.5f, blueOn = chase && !redOn;
+            sirenRed.enabled = !chase || redOn; sirenBlue.enabled = !chase || blueOn;
+            if (!chase) { sirenRed.enabled = false; sirenBlue.enabled = false; }
+            beam.color = n.patrolState == 2 ? new Color(1f, 0.85f, 0.8f) : new Color(1f, 0.96f, 0.85f);
+        }
+
+        void UpdateSpots(float dt)
+        {
+            var n = w.night;
+            while (rings.Count < n.spots.Count) rings.Add(MakeRing(rings.Count));
+            jumpT -= dt;
+            for (int i = 0; i < n.spots.Count; i++)
+            {
+                var root = rings[i];
+                bool on = n.spotLeft[i] > 0;
+                if (root.gameObject.activeSelf != on) root.gameObject.SetActive(on);
+                if (!on) continue;
+                root.position = n.spots[i] + Vector3.up * 0.02f;
+                for (int k = 0; k < root.childCount; k++)
+                {
+                    float ph = Mathf.Repeat(t * 0.45f + k / 3f + i * 0.37f, 1f);
+                    var c = root.GetChild(k);
+                    c.localScale = new Vector3(0.3f + ph * 1.8f, 0.3f, 0.3f + ph * 1.8f);
+                    var r = c.GetComponent<Renderer>();
+                    r.GetPropertyBlock(mpb); mpb.SetColor("_BaseColor", new Color(1, 1, 1, (1f - ph) * 0.9f)); r.SetPropertyBlock(mpb);
+                }
+            }
+            if (jumpT <= 0 && n.spots.Count > 0)
+            {
+                jumpT = 1.2f + Random.value * 1.6f;
+                int i = Random.Range(0, n.spots.Count);
+                if (n.spotLeft[i] > 0)
+                {
+                    var p = n.spots[i] + new Vector3(Random.Range(-0.6f, 0.6f), 0.05f, Random.Range(-0.6f, 0.6f));
+                    Fx.Splash(p, Vector3.up, 5);
+                    Sfx.At(SfxId.Splash, p, 0.35f, 1.3f);
+                }
+            }
+        }
+
+        // ================================================================== driving
+        void Drive(float dt)
+        {
+            var info = w.info; var root = w.root;
+            var mv = In.Move;
+            bool boost = In.G(Key.LeftShift) && mv.y > 0.1f;
+            float target = mv.y > 0 ? mv.y * (boost ? 15f : 10f) : mv.y * 4f;
+            float acc = Mathf.Abs(target) > Mathf.Abs(spd) ? (boost ? 7f : 5f) : 3.5f;
+            spd = Mathf.MoveTowards(spd, target, acc * dt);
+            float turn = Mathf.Abs(spd) < 0.3f ? mv.x * 28f : mv.x * Mathf.Lerp(30f, 78f, Mathf.Clamp01(Mathf.Abs(spd) / 5f)) * (spd < 0 ? -1f : 1f);
+            float dh = turn * dt; heading += dh;
+            var fwd = Quaternion.Euler(0, heading, 0) * Vector3.forward;
+            var np = bpos + fwd * spd * dt;
+            // the shore: bump and lose speed
+            var lc = root.TransformPoint(info.lakeCenter);
+            var d = np - lc; float e = Mathf.Sqrt(Mathf.Pow(d.x / (info.lakeA * 0.96f), 2) + Mathf.Pow(d.z / (info.lakeB * 0.96f), 2));
+            if (e > 1f)
+            {
+                np = lc + new Vector3(d.x / e, 0, d.z / e);
+                if (Mathf.Abs(spd) > 3f) { Sfx.Play(SfxId.Thud, 0.6f); CamShake.Add(0.3f); }
+                spd *= 0.3f;
+            }
+            // the dock is solid
+            var dk = info.dock; var dc = root.TransformPoint(dk.center);
+            float hx = dk.extents.x + 0.75f, hz = dk.extents.z + 0.9f;
+            var rel = np - dc;
+            if (Mathf.Abs(rel.x) < hx && Mathf.Abs(rel.z) < hz)
+            {
+                float px = hx - Mathf.Abs(rel.x), pz = hz - Mathf.Abs(rel.z);
+                if (px < pz) np.x = dc.x + Mathf.Sign(rel.x) * hx; else np.z = dc.z + Mathf.Sign(rel.z) * hz;
+                if (Mathf.Abs(spd) > 3f) { Sfx.Play(SfxId.Thud, 0.6f); CamShake.Add(0.25f); }
+                spd *= 0.3f;
+            }
+            np.y = root.position.y + info.lakeY;
+            bpos = np;
+            PlayerController.BoatTurn += dh;
+            PlayerController.BoatSeat = bpos + Quaternion.Euler(0, heading, 0) * Seat + Vector3.up * Mathf.Sin(t * 1.7f + myBoat * 2f) * 0.03f;
+            PlayerController.BoatSpeed = Mathf.Abs(spd);
+            if (NetPlayer.Local != null) NetPlayer.Local.holdYaw = heading;
+            if (boost && Random.value < dt * 3f) CamShake.Add(0.05f);
+        }
+
+        /// <summary>Called by PlayerTools while driving: the prompts, hauling the net, hopping out.</summary>
+        public void DriveInput(float dt, out string prompt, out string prompt2)
+        {
+            prompt = ""; prompt2 = "W/S throttle · A/D steer · Shift boost";
+            var n = w.night;
+            // nearest live fishing spot
+            int best = -1; float bd = 4.2f;
+            for (int i = 0; i < n.spots.Count; i++)
+            {
+                if (n.spotLeft[i] <= 0) continue;
+                var dd = n.spots[i] - bpos; dd.y = 0;
+                if (dd.magnitude < bd) { bd = dd.magnitude; best = i; }
+            }
+            bool nearDock = NearDock(out var hop);
+            if (best >= 0)
+            {
+                if (Mathf.Abs(spd) > 2.5f) { prompt = "Slow down to haul the net"; haulT = 0; }
+                else
+                {
+                    bool holding = In.G(Key.E);
+                    haulT = holding ? haulT + dt : 0;
+                    prompt = holding ? "Hauling in... " + Mathf.RoundToInt(Mathf.Clamp01(haulT / 1.4f) * 100) + "%" : "Hold [E] Haul in the net (" + n.spotLeft[best] + " fish here)";
+                    Sfx.Loop(4, holding, 0.4f, 0.9f);
+                    if (haulT >= 1.4f)
+                    {
+                        haulT = 0; int s = best;
+                        NetGame.I.Cmd(new W().B(TF.Cmd.Poach).I(s).ToArray());
+                        CamShake.Add(0.15f);
+                    }
+                }
+            }
+            else { haulT = 0; Sfx.Loop(4, false, 0, 1); }
+            if (nearDock)
+            {
+                if (prompt.Length == 0) prompt = "[F] Hop out onto the dock";
+                else prompt2 = "[F] Hop out onto the dock · " + prompt2;
+                if (In.GDown(Key.F)) HopOut(hop);
+            }
+            else prompt2 += " · back to the dock to hop out";
+        }
+
+        bool NearDock(out Vector3 hop)
+        {
+            var dk = w.info.dock; var dc = w.root.TransformPoint(dk.center);
+            var rel = bpos - dc;
+            float cx = Mathf.Clamp(rel.x, -dk.extents.x + 0.3f, dk.extents.x - 0.3f), cz = Mathf.Clamp(rel.z, -dk.extents.z + 0.6f, dk.extents.z - 0.6f);
+            hop = dc + new Vector3(cx, dk.extents.y + 0.02f, cz);
+            var gap = new Vector2(rel.x - cx, rel.z - cz);
+            return gap.magnitude < 2.6f && Mathf.Abs(spd) < 3f;
+        }
+
+        void HopOut(Vector3 hop)
+        {
+            int i = myBoat;
+            if (i < 0) return;
+            var pos = bpos; float yaw = heading;
+            NetGame.I.Cmd(new W().B(TF.Cmd.Unboard).V(pos).F(yaw).ToArray());
+            unboardT = Time.time;
+            myBoat = -1; spd = 0;
+            PlayerController.InBoat = false;
+            if (PlayerController.I != null) PlayerController.I.Teleport(hop, heading, 0);
+            Sfx.Play(SfxId.Step, 0.5f);
+        }
+
+        // ---------------------------------------------------------------- test hooks
+        public void TestPlaceBoat(Vector3 pos, float yaw) { bpos = pos; heading = yaw; spd = 0; }
+        public float TestSpeed => spd;
+        public void TestHopOut() { NearDock(out var hop); HopOut(hop); }
+    }
+}

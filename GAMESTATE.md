@@ -1,6 +1,6 @@
 # Tank Flippers: Game State and Roadmap
 
-_Last updated: 2026-12-17 (owner feedback round: bubbles, bonk, glass aim, shop back door, visible dirt, Fishdex collected, put-back rule, human arms, in-hand cleaning, customer faces and reactions, backyard ponds, round-2 bug batch, cleaning feel, fish life, lighting, perks, plant effects, gravel swap, workshop: cleaning table, Decor Studio, shelves)._ **Update this file every time you push** (move items, add the date).
+_Last updated: 2026-12-17 (owner feedback round: bubbles, bonk, glass aim, shop back door, visible dirt, Fishdex collected, put-back rule, human arms, in-hand cleaning, customer faces and reactions, backyard ponds, round-2 bug batch, cleaning feel, fish life, lighting, perks, plant effects, gravel swap, workshop: cleaning table, Decor Studio, shelves, FishBay, setup jobs, night jobs: lake poaching and the fish heist). Round 2 is complete._ **Update this file every time you push** (move items, add the date).
 
 Legend: ✅ done and verified in an automated run · 🟡 implemented, needs more testing or polish · ⬜ planned
 
@@ -287,8 +287,27 @@ loads an existing slot without deleting it and logs the shop layout; the `shop` 
     are written by the sellers ("Smart Heater L@@K barely used"), who have star ratings. Gear above your level can be
     bought here. Orders arrive on the delivery pad as described: grimy, broken, or boxed. Sellers under 2.5★ sometimes
     ship a wreck and then message you "no refunds". Bought listings show SOLD (`Cmd.BayBuy`, saved in Meta).
-24. ⬜ Night jobs: illegal lake fishing with a jet boat (get caught → flee) or a fish heist breaking into houses;
-    selling stolen fish too fast in your shop makes the police suspect you.
+24. ✅ Night jobs (2026-12-17): a ☾ Night phone app (twelfth icon, unlocks at level 3) offers two jobs each night,
+    with no pay because the stolen fish are the pay. You're home by morning, and the day advances.
+    * **Moon Lake Nature Reserve** (location 14): drive one of two jet boats from the dock (W/S throttle, A/D steer,
+      Shift boost, [F] hop out at the dock). Stop at bubbling spots and hold [E] to haul in the net (1–2 hot fish
+      per haul into your pocket). A ranger boat patrols the lake with a sweeping searchlight (a real spot light and
+      a beam cone). If he holds you in the beam, he chases you at 9.3 m/s with red and blue lights and radios the
+      police. That starts a 70 s timer to get back to the van. If he pulls alongside your boat, you're busted.
+    * **Villa Goldfinch at night** (location 15): a dark house (moonlight and tank LEDs) with a named prize fish.
+      Running fills the noise meter fast; walking fills it slowly; crouching makes no noise; flopping fish on the
+      floor and throwing things are loud. At 100 Lady Goldfinch wakes, the lights come on, and she searches. If you
+      stay out of her sight cone (shorter when you crouch), she goes back to bed. If she sees you, the police have
+      40 s and she chases you with her handbag.
+    * Busted: a fine of $150 plus half the loot's value (+$150 at the villa), the hot fish are confiscated, and
+      police interest goes up by 35. Clean getaway: interest +4, or +15 if the alarm went off.
+    * **Heat:** every stolen fish sold to a shopper, at the sell bin or overnight raises police interest, more with
+      each one that day. Sgt. Haddock warns you at 45 and 75. At 100 the police raid the shop: every hot fish is
+      confiscated, you pay a fine of $250 plus their value, and interest drops to 30. It cools by 18 each night. A
+      hot flag per fish is saved (`ShopFormat` 4) and replicated.
+    * Net: `Op.Night` (37) for boats, ranger, spots and alarm state, in the late-join snapshot. `Cmd.Night/Unboard/Poach`
+      (52–54) and `IK.Boat`. Server logic is in `Game/WorldNight.cs`; boats, searchlight and night HUD are in
+      `Gameplay/NightView.cs`. Test: `-tf_test night` (q00..q14).
 
 Also fixed in the workshop batch (2026-12-17): the gravel bags had been inserted in the middle of ItemDB, which
 shifted the ids of the bucket, package and junk (older saves would have loaded the bucket as a gravel bag); new

@@ -10,7 +10,7 @@ namespace TF
             NetScoop = 9, Water = 10, Murk = 11, Unmount = 12, Install = 13, Repaired = 14, Interact = 15, Buy = 16, AcceptJob = 17,
             PayDebt = 18, Spray = 37, Shove = 38, Chat = 19, BagRelease = 20, Feed = 21, Strokes = 22, DropAll = 23, NetDrop = 24, ReadMsg = 25, Sleep = 26,
             RenameShop = 27, SellTank = 28, Travel = 29, NetSlap = 30, Abandon = 31, PlaceTank = 32, BuyFish = 33, HighFive = 34, Emote = 35, DirtReq = 36,
-            NetCatch = 39, HoseGrab = 40, HoseDrop = 41, NpcGag = 42, Stomp = 43, Perk = 44, Scoop = 45, Pour = 46, Unfold = 47, Fold = 48, TableTurn = 49, Shelve = 50, BayBuy = 51;
+            NetCatch = 39, HoseGrab = 40, HoseDrop = 41, NpcGag = 42, Stomp = 43, Perk = 44, Scoop = 45, Pour = 46, Unfold = 47, Fold = 48, TableTurn = 49, Shelve = 50, BayBuy = 51, Night = 52, Unboard = 53, Poach = 54;
     }
 
     public partial class World
@@ -39,7 +39,7 @@ namespace TF
         readonly Dictionary<int, int> jobGravelOrig = new Dictionary<int, int>();
         readonly HashSet<int> jobGravelPoured = new HashSet<int>();
         public byte[] shopData;
-        readonly Dictionary<ulong, List<(int sp, float sick, bool stolen, FC c)>> carry = new Dictionary<ulong, List<(int, float, bool, FC)>>();
+        readonly Dictionary<ulong, List<(int sp, float sick, bool stolen, FC c, bool hot)>> carry = new Dictionary<ulong, List<(int, float, bool, FC, bool)>>();
 
         // ------------------------------------------------------------------ server helpers
         public void S_Toast(string text, ToastKind k = ToastKind.Info, ulong to = NoOne) { E(Op.Toast).Str(text).I((int)k).U(to); }
@@ -65,6 +65,7 @@ namespace TF
             jobFish.Clear(); jobDecorNew.Clear(); jobJunk.Clear(); jobSlotsNeeded.Clear(); jobDecorOrig.Clear(); jobSlotOrig.Clear(); jobEquipIds.Clear(); jobSlotTouched.Clear(); jobOut = "";
             latchedDrain = latchedRefill = allCaughtOnce = false; jobFishCaught.Clear(); tanksDrained.Clear(); tanksRefilled.Clear(); customerNpc = -1; shoppers.Clear(); shopperTimer = 8f;
             jobGravelOrig.Clear(); jobGravelPoured.Clear(); jobStockTotal = 0;
+            ResetNightServer();
             nextPropId = 10000; nextFishId = 1; nextTankId = 0; nextNpcId = 1;
             Discovery.Info.where = Locations.Def(loc).name;
         }
@@ -85,10 +86,10 @@ namespace TF
             return props.TryGetValue(id, out var p) ? p : null;
         }
 
-        public FishRt S_SpawnFish(int sp, FC c, int cid, Vector3 pos, float sick = 0, bool dead = false, bool owned = true, bool stolen = false)
+        public FishRt S_SpawnFish(int sp, FC c, int cid, Vector3 pos, float sick = 0, bool dead = false, bool owned = true, bool stolen = false, bool hot = false)
         {
             int uid = nextFishId++;
-            E(Op.FishSpawn).I(uid).I(sp).B((byte)c).I(cid).V(pos).B(0).F(sick).Bo(dead).Bo(owned).Bo(stolen);
+            E(Op.FishSpawn).I(uid).I(sp).B((byte)c).I(cid).V(pos).B(0).F(sick).Bo(dead).Bo(owned).Bo(stolen).Bo(hot);
             Commit();
             Dex(sp, 1);
             DexIfShop(sp, c, cid);
@@ -98,7 +99,8 @@ namespace TF
         public void S_MoveFish(FishRt f, FC c, int cid, Vector3 pos)
         {
             if (c != FC.Tank && jobFish.Contains(f.a.uid)) jobFishCaught.Add(f.a.uid); // counted even if it's put straight back
-            E(Op.FishMove).I(f.a.uid).B((byte)c).I(cid).V(pos).F(f.a.sick).Bo(f.a.state == FishState.Dead).Bo(f.stolen);
+            if (Locations.IsNight(locId) && (c == FC.Net || c == FC.Pocket)) f.hot = true; // anything netted on a night job is stolen goods
+            E(Op.FishMove).I(f.a.uid).B((byte)c).I(cid).V(pos).F(f.a.sick).Bo(f.a.state == FishState.Dead).Bo(f.stolen).Bo(f.hot);
             Commit();
             DexIfShop(f.a.sp.id, c, cid);
         }
@@ -147,6 +149,7 @@ namespace TF
             if (locId < 0) return;
             var rng = srng;
             Gifts();
+            if (Locations.IsNight(locId)) NightTick(dt);
             // tanks: water level animation & fish
             foreach (var t in tanks.Values)
             {
@@ -457,7 +460,7 @@ namespace TF
             }
             foreach (var f in fish.Values)
             {
-                w.B(Op.FishSpawn).I(f.a.uid).I(f.a.sp.id).B((byte)f.c).I(f.cid).V(f.c == FC.Tank ? f.a.pos : f.v.transform.localPosition).B(f.a.flags).F(f.a.sick).Bo(f.a.state == FishState.Dead).Bo(f.a.owned).Bo(f.stolen);
+                w.B(Op.FishSpawn).I(f.a.uid).I(f.a.sp.id).B((byte)f.c).I(f.cid).V(f.c == FC.Tank ? f.a.pos : f.v.transform.localPosition).B(f.a.flags).F(f.a.sick).Bo(f.a.state == FishState.Dead).Bo(f.a.owned).Bo(f.stolen).Bo(f.hot);
             }
             if (lightsOff) w.B(Op.Lights).Bo(true);
             foreach (var p in props.Values) if (p.parts != null) WriteParts(w.B(Op.PropParts), p.id, p.parts);
@@ -475,6 +478,7 @@ namespace TF
                 w.B(Op.NpcSpawn).I(n.id).I(n.kind).V(n.transform.position).F(n.transform.eulerAngles.y).I(n.look).Str(n.npcName);
                 w.B(Op.NpcGoal).I(n.id).V(n.goal).B(n.mood);
             }
+            WriteNightSnapshot(w);
             var mw = new W(); Meta.I.Write(mw);
             w.B(Op.Meta).Bytes(mw.ToArray()).Str(jobOut ?? "");
             w.B(Op.SnapEnd);
@@ -555,6 +559,7 @@ namespace TF
                     {
                         int id = r.I(); var pos = r.V(); var vel = r.V();
                         if (!props.TryGetValue(id, out var p) || p.holder != from) break;
+                        NightNoise(16f);
                         vel = Vector3.ClampMagnitude(vel, 14f);
                         // the throw starts at the hand: if that pokes through a wall, start on this side of it
                         var safe = ChestOf(from, pos);
@@ -642,6 +647,7 @@ namespace TF
                 case Cmd.Water:
                     {
                         int tid = r.I(); float delta = r.F(); var type = (Water)r.B();
+                        NightNoise(3f);
                         if (!tanks.TryGetValue(tid, out var t)) break;
                         delta = Mathf.Clamp(delta, -0.2f, 0.2f);
                         if (delta > 0)
@@ -747,6 +753,7 @@ namespace TF
                 case Cmd.Spray:
                 case Cmd.Shove:
                     {
+                        NightNoise(12f);
                         ulong target = r.U(); float power = Mathf.Clamp(r.F(), 0.2f, 2f);
                         var victim = NetPlayer.Get(target);
                         if (victim == null || np == null || target == from) break;
@@ -857,6 +864,17 @@ namespace TF
                         }
                         break;
                     }
+                case Cmd.Night:
+                    {
+                        int kind = r.B();
+                        if (locId != 0 || Meta.I.job != null || Meta.I.Level < 3 || kind < 1 || kind > 2) break;
+                        Meta.I.job = Jobs.MakeNight(kind, Meta.I.day); Meta.I.active = -1;
+                        S_Meta();
+                        GoToJob();
+                        break;
+                    }
+                case Cmd.Unboard: { var pos = r.V(); float yaw = r.F(); UnboardBoat(from, pos, yaw); break; }
+                case Cmd.Poach: { int spot = r.I(); Poach(from, spot); break; }
                 case Cmd.BayBuy:
                     {
                         int idx = r.I();
@@ -887,6 +905,7 @@ namespace TF
                     }
                 case Cmd.Stomp:
                     {
+                        NightNoise(8f);
                         // a player standing in a tank put a foot down: a fish near that foot may not make it
                         int tid = r.I(); var foot = r.V();
                         var sp = NetPlayer.Get(from);
@@ -1004,6 +1023,7 @@ namespace TF
                     }
                 case Cmd.DropAll:
                     {
+                        NightNoise(5f);
                         var held = HeldBy(from);
                         if (held != null) { var pos = SafeGround(held.T.position, ChestOf(from, held.T.position)); E(Op.PropPlace).I(held.id).V(pos).Q(Quaternion.Euler(0, held.T.eulerAngles.y, 0)).I(-1).I(-1); Commit(); }
                         break;
@@ -1085,6 +1105,7 @@ namespace TF
         // ------------------------------------------------------------------ net
         void NetSwing(ulong from, Vector3 origin, Vector3 dir, int tankId, Vector3 hit)
         {
+            NightNoise(4f); // splashing about in someone's tank at night
             int cap = NetCapacity();
             if (tankId < 0)
             {
@@ -1182,14 +1203,17 @@ namespace TF
             }
             else if (kind == 2) // sell bin
             {
-                int total = 0;
+                int total = 0; var hotOnes = new List<FishRt>();
                 foreach (var f in net)
                 {
                     int price = f.a.state == FishState.Dead ? 1 : Mathf.Max(3, f.a.sp.price / 2);
                     total += price; Meta.I.fishSold++;
+                    if (f.hot && f.a.state != FishState.Dead) hotOnes.Add(f);
                     S_RemoveFish(f);
                 }
                 Money(total, "Sold fish at the bin", at);
+                foreach (var f in hotOnes) HotSold(f, false);
+                if (hotOnes.Count > 0) { CheckRaid(); S_Meta(); } // once, after the whole batch: a raid confiscates every other hot fish
             }
         }
 
@@ -1393,6 +1417,7 @@ namespace TF
                 case IK.Bed:
                     if (locId == 0) NewDay(true);
                     break;
+                case IK.Boat: BoardBoat(from, id); break;
                 case IK.LightSwitch:
                     E(Op.Lights).Bo(!lightsOff); Commit();
                     S_Sound(SfxId.Click, NetPlayer.Get(from) != null ? NetPlayer.Get(from).transform.position : Vector3.zero);
@@ -1443,6 +1468,7 @@ namespace TF
         void PopulateJob(JobOffer j)
         {
             if (j.Setup) { PopulateSetup(j); return; }
+            if (j.Night) { PopulateNight(j); return; }
             var rng = new System.Random(j.seed);
             var def = Locations.Def(j.loc);
             int maxR = Mathf.Clamp(def.level / 2, 0, 4);
@@ -1676,6 +1702,7 @@ namespace TF
             int stocked = 0;
             foreach (var uid in jobFish) if (fish.TryGetValue(uid, out var sf) && sf.a.state != FishState.Dead && sf.c == FC.Tank && tanks.TryGetValue(sf.cid, out var st) && st.level >= 0.6f && st.type == sf.a.sp.water) stocked++;
             pr[(int)Task.Stock] = jobStockTotal <= 0 ? 1 : Mathf.Clamp01(stocked / (float)jobStockTotal);
+            if (j.Night) NightProgress(j);
             var outNow = OutOfTankList();
             if (outNow != jobOut) jobOut = outNow;
             S_Meta();
@@ -1736,6 +1763,7 @@ namespace TF
         {
             var j = Meta.I.job;
             if (j == null) { TravelHome(null); return; }
+            if (j.Night) { FinishNight(false, null); return; }
             EvaluateTasks();
             float comp = JobCompletion();
             int dead = 0, stolen = 0, missing = 0, stolenValue = 0;
@@ -1819,8 +1847,8 @@ namespace TF
                 if (f.c != FC.Pocket && f.c != FC.Net) continue;
                 if (f.a.state == FishState.Dead) continue;
                 ulong who = (ulong)f.cid;
-                if (!carry.TryGetValue(who, out var l)) carry[who] = l = new List<(int, float, bool, FC)>();
-                l.Add((f.a.sp.id, f.a.sick, f.stolen, f.c));
+                if (!carry.TryGetValue(who, out var l)) carry[who] = l = new List<(int, float, bool, FC, bool)>();
+                l.Add((f.a.sp.id, f.a.sick, f.stolen, f.c, f.hot));
             }
         }
 
@@ -1828,13 +1856,16 @@ namespace TF
         {
             foreach (var kv in carry)
                 foreach (var e in kv.Value)
-                    S_SpawnFish(e.sp, e.c, (int)kv.Key, Vector3.zero, e.sick, false, false, e.stolen);
+                    S_SpawnFish(e.sp, e.c, (int)kv.Key, Vector3.zero, e.sick, false, false, e.stolen, e.hot);
             carry.Clear();
         }
+
+        readonly List<FishRt> hotOvernight = new List<FishRt>();
 
         public void NewDay(bool slept)
         {
             Meta.I.day++;
+            hotOvernight.Clear();
             // passive shop sales while away
             if (locId == 0)
             {
@@ -1854,6 +1885,7 @@ namespace TF
                         {
                             int price = Mathf.RoundToInt(f.a.sp.price * (0.9f + 0.5f * clean) * (f.a.sick > 0.3f ? 0.5f : 1f) * priceMul);
                             income += price; sold++;
+                            if (f.hot) hotOvernight.Add(f);
                             S_RemoveFish(f);
                         }
                     }
@@ -1867,6 +1899,12 @@ namespace TF
                     S_Popup("Shop report - Day " + Meta.I.day, "While you were away, customers bought <b>" + sold + " fish</b> from your display tanks.\nIncome: <b>$" + income + "</b>\n\nTip: clean tanks with lots of decor sell better!");
                 }
                 else if (slept) S_Toast("Day " + Meta.I.day + ". Rise and shine!", ToastKind.Info);
+                // stolen fish sold overnight still count; then the police's interest cools off a little
+                foreach (var hf in hotOvernight) { Meta.I.hotSold++; Meta.I.heat = Mathf.Min(100f, Meta.I.heat + 5f + 6f * Meta.I.hotSold); }
+                if (hotOvernight.Count > 0) S_Toast(hotOvernight.Count + " stolen fish sold overnight. The police noticed.", ToastKind.Warn);
+                hotOvernight.Clear();
+                CoolHeat();
+                CheckRaid();
                 // re-generate dirt on shop tanks
                 foreach (var t in tanks.Values)
                 {
@@ -1941,7 +1979,7 @@ namespace TF
             {
                 if (f.c != FC.Tank && f.c != FC.Bucket) continue;
                 int tank = f.c == FC.Tank ? f.cid : -2; // -2 = in the bucket
-                w.I(f.a.sp.id).I(tank).V(f.a.pos).F(f.a.sick).Bo(f.a.state == FishState.Dead);
+                w.I(f.a.sp.id).I(tank).V(f.a.pos).F(f.a.sick).Bo(f.a.state == FishState.Dead).Bo(f.hot);
             }
             shopData = w.ToArray();
         }
@@ -2002,13 +2040,14 @@ namespace TF
             for (int i = 0; i < nf; i++)
             {
                 int sp = r.I(), tank = r.I(); var pos = r.V(); float sick = r.F(); bool dead = r.Bo();
-                if (tank >= 0 && map.TryGetValue(tank, out var nt2)) S_SpawnFish(sp, FC.Tank, nt2, pos, sick, dead, false);
-                else if (tank == -2 && bucket != null) S_SpawnFish(sp, FC.Bucket, bucket.id, Vector3.zero, sick, dead, false);
+                bool hot = ver >= 4 && r.Bo();
+                if (tank >= 0 && map.TryGetValue(tank, out var nt2)) S_SpawnFish(sp, FC.Tank, nt2, pos, sick, dead, false, false, hot);
+                else if (tank == -2 && bucket != null) S_SpawnFish(sp, FC.Bucket, bucket.id, Vector3.zero, sick, dead, false, false, hot);
             }
             if (exactDirt) ResendShopDirt();
         }
 
-        const int ShopFormat = 3;
+        const int ShopFormat = 4;
 
         static DirtSurface TankSurface(TankRt t, int i) => i < 4 ? t.v.panes[i] : t.v.gravel;
 

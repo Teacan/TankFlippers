@@ -38,6 +38,7 @@ Up to **4 players** over LAN or direct IP (Netcode for GameObjects).
 | **Shop** | Your own aquarium store: display tanks that sell fish while you're away, a repair bench, a sell bin, a trash can, a delivery area and a shop PC. Buy new tanks of different sizes and stock them. |
 | **Repair** | Broken filters, heaters and pumps can be fixed at the repair bench (timing minigame plus a Spare Parts Kit), then installed or sold. |
 | **Stealing** | Pocket a client's fish (F with the net). If the customer is watching you get fined on the spot; otherwise they might notice at payout. |
+| **Night jobs** | From level 3 the ☾ Night app offers jobs after dark. Poach fish from a nature-reserve lake in a jet boat while a ranger sweeps the water with a searchlight, or sneak into Villa Goldfinch to steal a prize fish without waking the owner. If you're spotted, the police are coming: make it back to the van. Sell stolen fish slowly, or the police raid your shop. |
 | **Phone (TAB)** | Jobs board, AquaMart (equipment, decor, plants, supplies, tanks, tool unlocks), fish market, Fishdex, messages (story), bank (pay off the debt), shop management and crew. |
 | **Progression** | XP levels 1 to 11 unlock locations, gear and tools. 12 locations from easy freshwater flats to saltwater mega tanks. Story told through phone messages: pay off the $25,000 AquaCorp debt, then beat the Splashtopia finale (level 9, 3+ stars) to win the shop for good. |
 | **Menus** | Title, save slots (3), character select, LAN browser, options (video / audio / controls; 1080p default, 1440p and 4K presets, UI scale), how to play, pause, credits. UI fits any aspect ratio. |
@@ -63,7 +64,8 @@ in code at runtime**. The repo contains almost no binary assets.
 | E at the trailer reel / G | Grab the FRESH (green) or SALT (blue) hose / hang it back up |
 | Q / R (holding an item) | Rotate the held item |
 | E (tap / hold) | Interact: release fish from the net into bucket/tank, place items, use stations, open packages, install equipment. Hold E on installed equipment to remove it |
-| F | Net: pocket the fish (steal 🤫) |
+| F | Net: pocket the fish (steal 🤫). In a jet boat: hop out at the dock |
+| Jet boat (night lake job) | W/S throttle, A/D steer, Shift boost, hold E at bubbling spots to haul in the net |
 | G | Drop what you hold / drop the net's fish |
 | TAB | Phone |
 | T | Chat |

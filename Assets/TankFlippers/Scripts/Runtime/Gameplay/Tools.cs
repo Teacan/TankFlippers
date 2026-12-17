@@ -177,7 +177,8 @@ namespace TF
             if (Inspecting && (held == null || held.id != inspectId || carry >= 0 || In.Blocked)) StopInspect();
 
             // ---------------- tool selection (locked while carrying a trailer hose or with the net in the water)
-            if (!In.Blocked && carry < 0 && !netIn && !Inspecting && !AtTable)
+            if (NightView.Driving && tool != ToolId.Hands) SetTool(ToolId.Hands);
+            if (!In.Blocked && carry < 0 && !netIn && !Inspecting && !AtTable && !NightView.Driving)
             {
                 var avail = Available();
                 int cur = avail.IndexOf(tool);
@@ -262,6 +263,7 @@ namespace TF
             if (PlayerController.I != null) PlayerController.I.LeanTo = null;
             TableAutoStart(held, dt);
             if (AtTable) using_ = TableUpdate(dt);
+            else if (NightView.Driving) { if (!In.Blocked) NightView.I.DriveInput(dt, out prompt, out prompt2); targetName = ""; aimTank = null; aimProp = null; aimStation = null; }
             else if (!In.Blocked)
             {
                 if (carry >= 0) using_ = CarryUpdate(carry, dt, out alt);
@@ -294,7 +296,7 @@ namespace TF
             if (vm != null)
             {
                 vm.using_ = using_; vm.alt = alt; vm.hit = hitAny; vm.hitPoint = aimPoint;
-                vm.hideModel = engaged || netIn || AtTable;
+                vm.hideModel = engaged || netIn || AtTable || NightView.Driving;
             }
             if (tool == ToolId.Sponge && Mathf.Abs(SpongeGrime - grimeShown) >= 0.2f && vm != null) { grimeShown = SpongeGrime; vm.Rebuild(); }
             // stroke batches + water deltas to the server
@@ -589,6 +591,11 @@ namespace TF
             {
                 case IK.Van:
                     if (world.locId == 0) return Meta.I.job != null ? "Drive to: " + Meta.I.job.title : "Van (accept a job on your phone first)";
+                    if (Meta.I.job != null && Meta.I.job.Night)
+                    {
+                        int loot = 0; foreach (var f in world.fish.Values) if (f.hot && (f.c == FC.Pocket || f.c == FC.Net)) loot++;
+                        return loot > 0 ? "Drive off into the night with the loot (" + loot + " fish)" : "Drive off (empty-handed)";
+                    }
                     if (held != null) return "Stash " + held.def.name + " in the van";
                     if (!string.IsNullOrEmpty(world.jobOut)) return "Put back first: " + world.jobOut;
                     return "Finish job & drive home (" + Mathf.RoundToInt(world.JobCompletion() * 100) + "% done)";
@@ -603,6 +610,12 @@ namespace TF
                 case IK.Customer: return "Talk";
                 case IK.Bed: return "Sleep (next day)";
                 case IK.LightSwitch: return world.lightsOff ? "Switch the lights on" : "Switch the lights off (show off the tank LEDs)";
+                case IK.Boat:
+                    {
+                        ulong d = world.night.boatDriver[Mathf.Clamp(st.id, 0, 1)];
+                        if (d != World.NoOne) return "Someone's driving this one";
+                        return held != null ? "Put down the " + held.def.name + " first" : "Hop in the jet boat";
+                    }
                 case IK.Shelf:
                     {
                         bool sale = st.id == 0;

@@ -12,7 +12,7 @@ namespace TF
             PropSpawn = 7, PropPlace = 8, PropHold = 9, PropRemove = 10, PropBroken = 11, PropThrow = 12,
             FishSpawn = 13, FishMove = 14, FishRemove = 15, Strokes = 16, DirtSnap = 17, Fx = 18, Toast = 19,
             Chat = 20, Meta = 21, NpcSpawn = 22, NpcGoal = 23, NpcRemove = 24, NpcSay = 25, PropContent = 26,
-            Sound = 27, Popup = 28, DirtClear = 29, Caught = 30, Hose = 31, NpcReact = 32, Air = 33, Lights = 34, Gravel = 35, PropParts = 36;
+            Sound = 27, Popup = 28, DirtClear = 29, Caught = 30, Hose = 31, NpcReact = 32, Air = 33, Lights = 34, Gravel = 35, PropParts = 36, Night = 37;
     }
 
     public class TankRt
@@ -65,6 +65,8 @@ namespace TF
         public FC c; public int cid;
         public Vector3 netPos; public float netYaw, netPitch; public bool hasNet;
         public bool stolen;
+        /// <summary>Taken on a night job: selling it raises the police's interest (Meta.heat).</summary>
+        public bool hot;
         public Vector3 floorVel;
     }
 
@@ -210,6 +212,7 @@ namespace TF
                         if (tanks.TryGetValue(id, out var t)) { t.gravelOut = outK; if (t.v != null) t.v.SetGravel(sub, outK); }
                         break;
                     }
+                case Op.Night: ApplyNight(r); break;
                 case Op.Lights:
                     {
                         lightsOff = r.Bo();
@@ -278,15 +281,15 @@ namespace TF
                     }
                 case Op.FishSpawn:
                     {
-                        int uid = r.I(), sp = r.I(); var c = (FC)r.B(); int cid = r.I(); var pos = r.V(); byte flags = r.B(); float sick = r.F(); bool dead = r.Bo(); bool owned = r.Bo(); bool stolen = r.Bo();
+                        int uid = r.I(), sp = r.I(); var c = (FC)r.B(); int cid = r.I(); var pos = r.V(); byte flags = r.B(); float sick = r.F(); bool dead = r.Bo(); bool owned = r.Bo(); bool stolen = r.Bo(); bool hot = r.Bo();
                         if (!synced) break;
-                        DoSpawnFish(uid, sp, c, cid, pos, flags, sick, dead, owned, stolen);
+                        DoSpawnFish(uid, sp, c, cid, pos, flags, sick, dead, owned, stolen, hot);
                         break;
                     }
                 case Op.FishMove:
                     {
-                        int uid = r.I(); var c = (FC)r.B(); int cid = r.I(); var pos = r.V(); float sick = r.F(); bool dead = r.Bo(); bool stolen = r.Bo();
-                        if (fish.TryGetValue(uid, out var f)) DoMoveFish(f, c, cid, pos, sick, dead, stolen);
+                        int uid = r.I(); var c = (FC)r.B(); int cid = r.I(); var pos = r.V(); float sick = r.F(); bool dead = r.Bo(); bool stolen = r.Bo(); bool hot = r.Bo();
+                        if (fish.TryGetValue(uid, out var f)) DoMoveFish(f, c, cid, pos, sick, dead, stolen, hot);
                         break;
                     }
                 case Op.FishRemove:
@@ -424,9 +427,12 @@ namespace TF
             epoch = ep; locId = loc; locSeed = seed;
             synced = true;
             root = new GameObject("Location_" + loc).transform;
-            lightsOff = false;
+            lightsOff = Locations.StartsDark(loc);
+            night = new NightState();
+            PlayerController.InBoat = false;
             info = Locations.Build(loc, seed, root);
-            Locations.SetRoomLights(true, true);
+            Locations.SetRoomLights(!lightsOff, true);
+            if (Locations.IsNight(loc)) NightView.Attach(this);
             for (int i = 0; i < hoseHolder.Length; i++) hoseHolder[i] = NoOne;
             Hoses.Build(root, info);
             Debug.Log("[TF] Loaded location " + loc + " seed " + seed + " epoch " + ep);
@@ -560,7 +566,7 @@ namespace TF
         }
 
         // ------------------------------------------------------------------ fish
-        void DoSpawnFish(int uid, int sp, FC c, int cid, Vector3 pos, byte flags, float sick, bool dead, bool owned, bool stolen)
+        void DoSpawnFish(int uid, int sp, FC c, int cid, Vector3 pos, byte flags, float sick, bool dead, bool owned, bool stolen, bool hot)
         {
             if (fish.TryGetValue(uid, out var old)) { if (old.v) Destroy(old.v.gameObject); fish.Remove(uid); }
             var s = FishDB.Get(sp);
@@ -570,13 +576,13 @@ namespace TF
             f.v = FishView.Create(s, root);
             f.v.name = "Fish_" + uid + "_" + s.name;
             fish[uid] = f;
-            DoMoveFish(f, c, cid, pos, sick, dead, stolen);
+            DoMoveFish(f, c, cid, pos, sick, dead, stolen, hot);
             if (uid >= nextFishId) nextFishId = uid + 1;
         }
 
-        void DoMoveFish(FishRt f, FC c, int cid, Vector3 pos, float sick, bool dead, bool stolen)
+        void DoMoveFish(FishRt f, FC c, int cid, Vector3 pos, float sick, bool dead, bool stolen, bool hot)
         {
-            f.c = c; f.cid = cid; f.a.sick = sick; f.stolen = stolen;
+            f.c = c; f.cid = cid; f.a.sick = sick; f.stolen = stolen; f.hot = hot;
             f.a.state = dead ? FishState.Dead : c == FC.Tank ? FishState.Swim : c == FC.Floor ? FishState.Floor : c == FC.Bucket ? FishState.Bucket : c == FC.Pocket ? FishState.Pocket : FishState.Netted;
             f.a.pos = pos; f.netPos = pos; f.hasNet = false;
             f.a.dryTime = 0;
