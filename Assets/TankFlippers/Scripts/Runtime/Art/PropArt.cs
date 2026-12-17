@@ -101,7 +101,8 @@ namespace TF
             // fitted to the procedural model's bounds, so colliders and dirt match players without it
             if (!broken && Application.isPlaying)
             {
-                var ext = Resources.Load<Mesh>("Pandazole/" + m);
+                var ext = Resources.Load<Mesh>("PackArt/Props/" + m);
+                if (ext == null) ext = Resources.Load<Mesh>("Pandazole/" + m);
                 if (ext != null) { c[m] = ext; return ext; }
             }
             var mb = new MB();

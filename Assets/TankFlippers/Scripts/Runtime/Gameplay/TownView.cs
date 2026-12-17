@@ -322,6 +322,7 @@ namespace TF
         class Car
         {
             public Transform tf; public float s, spd, blockedT, carT, ghostT, honkCd, len;
+            public Transform[] wheels; public bool[] front; public float wheelR, spin, steer;
             public int edge, node = -1, nEdge; public bool fwd, nFwd, turning, go;
             public RoadNet.Path path;
         }
@@ -339,15 +340,36 @@ namespace TF
             int n = 20;
             for (int i = 0; i < n; i++)
             {
-                int style = rng.Next(4);
-                var mb = new MB();
-                TownArt.Car(mb, TownArt.CarColors[rng.Next(TownArt.CarColors.Length)], style);
-                var go = Mats.MakeObj("TrafficCar" + i, mb.ToMesh("car"), Mats.Vertex, root);
+                int style = rng.Next(4), col = rng.Next(TownArt.CarColors.Length);
+                GameObject go; float len;
+                Transform[] wheels = null; bool[] front = null; float wheelR = 0.3f;
+                var cm = PackArt.Choose(i, col, out var paint);
+                if (cm != null)
+                {
+                    // a car from the vehicle pack, its wheels apart so they roll and steer
+                    go = Mats.MakeObj("TrafficCar" + i, PackArt.Painted(cm, cm.body, paint), Mats.Vertex, root);
+                    len = cm.len; wheelR = Mathf.Max(0.1f, cm.wheelR);
+                    wheels = new Transform[cm.wheels.Length]; front = new bool[cm.wheels.Length];
+                    for (int k = 0; k < wheels.Length; k++)
+                    {
+                        var w = Mats.MakeObj("Wheel" + k, cm.wheels[k], Mats.Vertex, go.transform);
+                        w.transform.localPosition = cm.wheelPos[k];
+                        wheels[k] = w.transform; front[k] = cm.wheelPos[k].z > 0;
+                    }
+                    float h = Mathf.Min(cm.hgt, 2.4f);
+                    var pbc = go.AddComponent<BoxCollider>(); pbc.center = new Vector3(0, h * 0.5f, 0); pbc.size = new Vector3(cm.wid, h, len);
+                }
+                else
+                {
+                    var mb = new MB();
+                    TownArt.Car(mb, TownArt.CarColors[col], style);
+                    go = Mats.MakeObj("TrafficCar" + i, mb.ToMesh("car"), Mats.Vertex, root);
+                    len = TownArt.CarLength(style);
+                    var bc = go.AddComponent<BoxCollider>(); bc.center = new Vector3(0, 0.75f, 0); bc.size = new Vector3(1.8f, 1.5f, len);
+                }
                 go.layer = Layers.PlayerBlock;
-                float len = TownArt.CarLength(style);
-                var bc = go.AddComponent<BoxCollider>(); bc.center = new Vector3(0, 0.75f, 0); bc.size = new Vector3(1.8f, 1.5f, len);
                 var rb = go.AddComponent<Rigidbody>(); rb.isKinematic = true; rb.useGravity = false;
-                var c = new Car { tf = go.transform, len = len, spd = 5f, honkCd = (float)rng.NextDouble() * 5f };
+                var c = new Car { tf = go.transform, len = len, spd = 5f, honkCd = (float)rng.NextDouble() * 5f, wheels = wheels, front = front, wheelR = wheelR };
                 c.edge = (i * 7 + 3) % net.edges.Count; c.fwd = (i / net.edges.Count) % 2 == 0 ? i % 2 == 0 : i % 2 == 1;
                 c.path = net.Lane(c.edge, c.fwd);
                 c.s = c.path.len * (0.15f + 0.55f * (float)rng.NextDouble());
@@ -375,6 +397,14 @@ namespace TF
             if (look.sqrMagnitude < 0.3f) look = d;
             c.tf.position = root.TransformPoint(a);
             c.tf.rotation = Quaternion.Slerp(c.tf.rotation, root.rotation * Quaternion.LookRotation(look), k);
+            if (c.wheels != null)
+            {
+                // roll with the distance driven, steer the front wheels into the bend ahead
+                float want = Mathf.Clamp(Vector3.SignedAngle(d, look, Vector3.up) * 2.2f, -32f, 32f);
+                c.steer = Mathf.Lerp(c.steer, want, k);
+                for (int i = 0; i < c.wheels.Length; i++)
+                    c.wheels[i].localRotation = Quaternion.Euler(c.spin, c.front[i] ? c.steer : 0f, 0);
+            }
         }
 
         /// <summary>May this car drive into the junction at the end of its lane now?</summary>
@@ -457,6 +487,7 @@ namespace TF
                 c.honkCd -= dt;
                 if (c.blockedT > 1.6f && c.honkCd <= 0) { c.honkCd = 5f + (float)rng.NextDouble() * 4f; Sfx.At(SfxId.Horn, p + Vector3.up, 0.6f, 1.25f + (float)rng.NextDouble() * 0.3f); }
                 c.s += c.spd * dt;
+                c.spin = Mathf.Repeat(c.spin + c.spd * dt / c.wheelR * Mathf.Rad2Deg, 360f);
                 for (int guard = 0; guard < 3 && c.s >= c.path.len; guard++)
                 {
                     float over = c.s - c.path.len;

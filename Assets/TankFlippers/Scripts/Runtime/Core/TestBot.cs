@@ -2584,6 +2584,77 @@ namespace TF
 
         /// <summary>The crystal / mineral / shell / coral / rock decor: every new model in the biggest shop tank, seen
         /// from outside and by a tiny diver (de01..de06), and listed in the shop.</summary>
+        /// <summary>Gallery of the art baked from Asset Store packs (cars, trees, plants, ship decor): rows with name
+        /// labels outside the town, one shot per family (gp01..). Prints PACKS OK with the counts.</summary>
+        public static IEnumerator PacksTest()
+        {
+            Options.Name = "Tester"; Options.Char = 0;
+            Session.Delete(3);
+            Session.Host(3, false);
+            yield return WaitGame();
+            HUD.CloseAllPopups();
+            PlayerTools.I.SetTool(ToolId.Hands);
+            if (ViewModel.I != null) ViewModel.I.gameObject.SetActive(false);
+            if (HUD.I != null) HUD.I.canvas.enabled = false;
+            bool fog = RenderSettings.fog; RenderSettings.fog = false;
+            // a stage high above the town (no hills or houses in the way), lit by the same sun
+            var root = new GameObject("PackGallery").transform;
+            root.position = new Vector3(0, 400, 0);
+            var stage = new MB(); stage.Box(new Vector3(0, -0.05f, -20), new Vector3(160, 0.1f, 120), Mats.C32("6fc05a"));
+            Mats.MakeObj("Stage", stage.ToMesh("stage"), Mats.Vertex, root);
+            Transform last = null;
+            Log("pack meshes " + PackArt.Count + ", cars " + PackArt.Cars.Count);
+            int page = 0;
+            IEnumerator Row(string title, List<Mesh> ms, float gap, int perRow, float camH, float camD, int maxRows = 99)
+            {
+                if (ms.Count == 0) { Log(title + ": none"); yield break; }
+                page++;
+                if (last != null) Object.Destroy(last.gameObject);
+                var pr = new GameObject(title).transform; pr.SetParent(root, false);
+                last = pr;
+                int rows = Mathf.Min(maxRows, (ms.Count + perRow - 1) / perRow);
+                var rowGo = new GameObject[rows];
+                for (int r = 0; r < rows; r++) { rowGo[r] = new GameObject("Row" + r); rowGo[r].transform.SetParent(pr, false); rowGo[r].SetActive(false); }
+                for (int i = 0; i < ms.Count && i / perRow < rows; i++)
+                {
+                    int r = i / perRow, c = i % perRow;
+                    int n = Mathf.Min(perRow, ms.Count - r * perRow);
+                    var pos = new Vector3(((n - 1) * 0.5f - c) * gap, 0, 0);
+                    var go = Mats.MakeObj(ms[i].name, ms[i], Mats.Vertex, rowGo[r].transform);
+                    go.transform.localPosition = pos;
+                    go.transform.localRotation = Quaternion.Euler(0, 200, 0);
+                    string label = ms[i].name.Replace("_Spring", "").Replace("_Fall", "");
+                    Locations.Label(rowGo[r].transform, label, pos + new Vector3(0, 0.02f, gap * 0.45f), 0, Mathf.Clamp(gap * 0.13f, 0.1f, 0.8f), Color.white);
+                }
+                for (int r = 0; r < rows; r++)
+                {
+                    for (int k = 0; k < rows; k++) rowGo[k].SetActive(k == r);
+                    var eye = pr.TransformPoint(new Vector3(0, camH, camD));
+                    var at = pr.TransformPoint(new Vector3(0, camH * 0.3f, 0));
+                    PlayerController.ViewPos = eye; PlayerController.ViewRot = Quaternion.LookRotation(at - eye); PlayerController.ViewOn = true;
+                    yield return new WaitForSeconds(0.5f);
+                    yield return Boot.Shot("gp" + page.ToString("00") + "_" + title + "_r" + r);
+                }
+            }
+            var carMs = new List<Mesh>(); foreach (var c in PackArt.Cars) carMs.Add(c.full);
+            yield return Row("cars", carMs, 4.6f, 7, 2.6f, 7f);
+            yield return Row("trees_spring", PackArt.Family("Tree_", "_Spring"), 6.5f, 8, 3.5f, 12.5f);
+            yield return Row("trees_fall", PackArt.Family("Tree_", "_Fall"), 6.5f, 8, 3.5f, 12.5f, 2);
+            yield return Row("trunks", PackArt.Family("TreeTrunk_"), 5f, 10, 3f, 12f);
+            var bushes = new List<Mesh>(PackArt.Family("Bush_")); bushes.AddRange(PackArt.Family("Plant_")); bushes.AddRange(PackArt.Family("Log_")); bushes.AddRange(PackArt.Family("Stick"));
+            yield return Row("bushes_logs", bushes, 2.6f, 10, 1.5f, 6.5f);
+            yield return Row("grass", PackArt.Family("Grass_"), 1.0f, 14, 0.8f, 3.6f);
+            yield return Row("flowers", PackArt.Family("Flower_"), 0.9f, 12, 0.7f, 2.9f);
+            var small = new List<Mesh>(PackArt.Family("Mashroom_")); small.AddRange(PackArt.Family("Foliage_"));
+            yield return Row("mushrooms_foliage", small, 0.9f, 12, 0.7f, 2.9f);
+            yield return Row("ship_decor", PackArt.Family("Ocean_"), 1.2f, 8, 1.6f, 6f);
+            PlayerController.ViewOn = false;
+            if (ViewModel.I != null) ViewModel.I.gameObject.SetActive(true);
+            if (HUD.I != null) HUD.I.canvas.enabled = true;
+            RenderSettings.fog = fog;
+            yield return Finish(PackArt.Count > 0 ? "PACKS OK" : "PACKS FAIL (nothing imported)");
+        }
+
         public static IEnumerator DecorTest()
         {
             Options.Name = "Tester"; Options.Char = 0;

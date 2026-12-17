@@ -236,7 +236,7 @@ namespace TF
                     if (Mathf.Abs(x - center.x) < size.x * 0.32f && Mathf.Abs(z - center.z) < size.y * 0.32f) continue;
                     if (InsideRoom(x, z)) continue;
                     if (z > center.z + size.y * 0.5f - 6f) continue;
-                    EnvArt.Obj("Tree", Tree(rng, night), root, new Vector3(x, 0, z), (float)rng.NextDouble() * 360);
+                    TreeObj(root, Tree(rng, night), new Vector3(x, 0, z), (float)rng.NextDouble() * 360);
                 }
             }
         }
@@ -259,8 +259,14 @@ namespace TF
             g.AddComponent<BoxCollider>();
         }
 
+        /// <summary>A tree in a yard or along a street: a Pandazole broadleaf or pine where the pack is imported,
+        /// else a procedural one. Takes exactly one number from `rng` either way (same layout on every peer).</summary>
         public static MB Tree(System.Random rng, bool dark = false)
         {
+            var r = new System.Random(rng.Next());
+            var pk = NatureArt.Tree(r.NextDouble() < 0.22 ? NatureArt.Kind.Pine : NatureArt.Kind.Round, r, dark, 0.78f);
+            if (pk != null) return pk;
+            rng = r;
             var mb = new MB();
             float h = 2.2f + (float)rng.NextDouble() * 1.6f;
             mb.Cylinder(Vector3.zero, h * 0.55f, 0.16f, 0.11f, 8, C("7a5234"));
@@ -269,6 +275,25 @@ namespace TF
             mb.Sphere(new Vector3(0.35f, h * 0.82f, 0.1f), new Vector3(0.7f, 0.6f, 0.7f), Mats.Shade(leaf, 1.12f), 6, 9);
             mb.Sphere(new Vector3(-0.3f, h * 0.75f, -0.2f), new Vector3(0.6f, 0.55f, 0.6f), Mats.Shade(leaf, 0.92f), 6, 9);
             return mb;
+        }
+
+        /// <summary>A tree as its own object with a trunk collider (the crown doesn't block anyone).</summary>
+        static GameObject TreeObj(Transform root, MB mb, Vector3 pos, float yaw, string name = "Tree")
+        {
+            var go = EnvArt.Obj(name, mb, root, pos, yaw, false);
+            var bc = go.AddComponent<BoxCollider>(); bc.center = new Vector3(0, 1f, 0); bc.size = new Vector3(0.4f, 2f, 0.4f);
+            return go;
+        }
+
+        /// <summary>Lawn grass: clumps from the nature pack (lit) or the procedural blades (unlit, so the outline pass
+        /// doesn't ink every blade). One number from `rng` either way.</summary>
+        static void Tufts(Transform root, string name, System.Random rng, Rect area, int count, Color32 tb, Color32 tt, System.Func<float, float, bool> ok)
+        {
+            var r = new System.Random(rng.Next());
+            var pk = NatureArt.Lawn(r, area, count / 3, ok);
+            if (pk != null) { Mats.MakeObj(name, pk.ToMesh(name), Mats.Vertex, root, false); return; }
+            var t = HouseArt.GrassTufts(r, area, count, tb, tt, ok);
+            Mats.MakeObj(name, t.ToMesh(name), Mats.Particle(null, false), root, false);
         }
 
         public static GameObject Van(Transform root, Vector3 pos, float yaw)
@@ -572,7 +597,7 @@ namespace TF
                     float dx = x - ndx;
                     for (float pz = far1 + 0.35f; pz < z - 0.85f; pz += 0.62f) mb.Box(new Vector3(dx, 0.008f, pz), new Vector3(1.0f, 0.04f, 0.5f), Mats.Shade(pave, 0.92f + (float)r.NextDouble() * 0.1f));
                     foreach (var k in new[] { -1f, 1f }) EnvArt.Obj("Hedge", HouseArt.Hedge(2.0f, 0.55f, 0.5f, r, leaf), root, new Vector3(dx + k * 1.9f, 0, z - 0.5f), 0, false, HouseArt.HedgeMat);
-                    for (int t = 0; t < 2; t++) EnvArt.Obj("Tree", Tree(r, night), root, new Vector3(x + ((float)r.NextDouble() - 0.5f) * 9f, 0, z + 9f + (float)r.NextDouble() * 8f), (float)r.NextDouble() * 360);
+                    for (int t = 0; t < 2; t++) TreeObj(root, Tree(r, night), new Vector3(x + ((float)r.NextDouble() - 0.5f) * 9f, 0, z + 9f + (float)r.NextDouble() * 8f), (float)r.NextDouble() * 360);
                 }
             }
             else if (yard == 2)
@@ -615,21 +640,18 @@ namespace TF
                 float x = ((float)r.NextDouble() * 2 - 1) * (L - 2), z = back + 2 + (float)r.NextDouble() * (walk0 - back - 4);
                 if (x > lawn.xMin + 1 && x < lawn.xMax - 1 && z > lawn.yMin) continue;
                 if (InsideRoom(x, z)) continue;
-                EnvArt.Obj("Tree", Tree(r, night), root, new Vector3(x, 0, z), (float)r.NextDouble() * 360);
+                TreeObj(root, Tree(r, night), new Vector3(x, 0, z), (float)r.NextDouble() * 360);
             }
             EnvArt.Obj("Yard", mb, root, Vector3.zero, 0, false);
             // grass tufts on the front lawn (off the path, driveway and beds)
             // unlit (the outline pass would ink every thin blade black), coloured like the sunlit lawn
             Color32 tb = Mats.Shade((Color32)grassB, night ? 0.9f : 1.05f), tt = Mats.Shade((Color32)grassA, night ? 1.1f : 1.38f);
-            var tuftMat = Mats.Particle(null, false);
-            var tufts = HouseArt.GrassTufts(r, Rect.MinMaxRect(-22f, front, 22f, walk0 - 0.1f), 900, tb, tt, (x, z) =>
+            Tufts(root, "Tufts", r, Rect.MinMaxRect(-22f, front, 22f, walk0 - 0.1f), 900, tb, tt, (x, z) =>
                 Mathf.Abs(x - doorX) > 0.85f && !(x > vx - 7.6f && x < vx + 2.8f && Mathf.Abs(z - vz) < 1.7f) && !(Mathf.Abs(x - vx) < 1.6f && z > vz)
                 && !(z < front + 1.1f && x > hmin.x - 0.4f && x < hmax.x + 0.4f) && !InsideRoom(x, z) || (z > front + 1.1f && Mathf.Abs(x) > 14f));
-            Mats.MakeObj("Tufts", tufts.ToMesh("tufts"), tuftMat, root, false);
             if (yard != 3)
             {
-                var t2 = HouseArt.GrassTufts(r, Rect.MinMaxRect(-L, far1 + 0.3f, L, far1 + 4f), 260, tb, tt, (x, z) => true);
-                Mats.MakeObj("Tufts2", t2.ToMesh("tufts2"), tuftMat, root, false);
+                Tufts(root, "Tufts2", r, Rect.MinMaxRect(-L, far1 + 0.3f, L, far1 + 4f), 260, tb, tt, (x, z) => true);
             }
         }
 
@@ -830,7 +852,7 @@ namespace TF
                 if (ex * ex + ez * ez < 1f) continue;
                 if (z > lc.z + B - 2f && x > -9f && x < 9f) continue; // the parking spot and the dock path
                 if (z > 26f) continue; // the road
-                EnvArt.Obj("Tree", Tree(rng, true), root, new Vector3(x, 0, z), (float)rng.NextDouble() * 360);
+                TreeObj(root, Tree(rng, true), new Vector3(x, 0, z), (float)rng.NextDouble() * 360);
             }
             for (int i = 0; i < 26; i++)
             {
@@ -1340,8 +1362,8 @@ namespace TF
             else
             {
                 for (int i = 0; i < 2; i++) EnvArt.Obj("Lantern" + i, StoneLantern(), root, pc + new Vector3((i == 0 ? -1 : 1) * (ps.x * 0.5f + 0.9f), 0, -ps.z * 0.5f - 0.5f), i * 30);
-                EnvArt.Obj("Maple0", Maple(rng), root, new Vector3(-5.2f, 0, -2.8f), 0);
-                EnvArt.Obj("Maple1", Maple(rng), root, new Vector3(5.4f, 0, 4.6f), 120);
+                TreeObj(root, Maple(rng), new Vector3(-5.2f, 0, -2.8f), 0, "Maple0");
+                TreeObj(root, Maple(rng), new Vector3(5.4f, 0, 4.6f), 120, "Maple1");
                 EnvArt.Obj("Bamboo0", BambooClump(rng), root, new Vector3(6.4f, 0, -3.4f), 0, false);
                 EnvArt.Obj("Bamboo1", BambooClump(rng), root, new Vector3(-6.4f, 0, 6.2f), 0, false);
                 EnvArt.Obj("Gravel", RakedGravel(new Vector2(4.2f, 2.6f)), root, new Vector3(-4.2f, 0, 4.2f), 0, false);
@@ -1460,8 +1482,10 @@ namespace TF
 
         static MB FlowerBed(System.Random rng, float len)
         {
+            rng = new System.Random(rng.Next());
             var mb = new MB();
             mb.Box(new Vector3(0, 0.04f, 0), new Vector3(len, 0.08f, 0.6f), C("5a3a24"));
+            if (NatureArt.FlowerPatch(mb, rng, new Vector3(0, 0.08f, 0), len - 0.15f, 0.45f, 9f)) return mb;
             Color32[] fl = { C("ff5a8a"), C("ffd040"), C("a05aff"), C("ff8a3a"), C("ffffff") };
             for (int i = 0; i < len * 9; i++)
             {
@@ -1490,6 +1514,10 @@ namespace TF
 
         static MB Maple(System.Random rng)
         {
+            var r = new System.Random(rng.Next());
+            var pk = NatureArt.Tree(NatureArt.Kind.Fall, r, false, 0.75f);
+            if (pk != null) return pk;
+            rng = r;
             var mb = new MB();
             mb.Tube(new List<Vector3> { Vector3.zero, new Vector3(0.1f, 0.9f, 0), new Vector3(-0.1f, 1.7f, 0.1f) }, new[] { 0.12f, 0.09f, 0.06f }, 7, C("5a3a2a"));
             Color32[] leaves = { C("d8402a"), C("e8602a"), C("c02a2a"), C("f08a30") };

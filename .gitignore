@@ -45,6 +45,10 @@ crashlytics-build.properties
 /Assets/**/Pandazole*.meta
 /Assets/TankFlippers/Resources/Pandazole/
 /Assets/TankFlippers/Resources/Pandazole.meta
+/Assets/VEHICLE TOON PACK*/
+/Assets/VEHICLE TOON PACK*.meta
+/Assets/TankFlippers/Resources/PackArt/
+/Assets/TankFlippers/Resources/PackArt.meta
 
 # Local test output of the Tools/ scripts
 /Tools/out/

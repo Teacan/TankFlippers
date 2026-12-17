@@ -14,7 +14,7 @@ namespace TF
         public static HUD I;
         /// <summary>For tests: the how-to line above the hotbar.</summary>
         public static string ToolHintText => I != null && I.toolHint != null ? I.toolHint.text : "";
-        Canvas canvas;
+        public Canvas canvas;
         RectTransform root;
         // crosshair & prompts
         Image dot, ring, holdRing;

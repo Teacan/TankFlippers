@@ -46,6 +46,7 @@ namespace TF
                 case "showcase": yield return RunShowcase(true); break;
                 case "fish": yield return RunFishGallery(); break;
                 case "decor": yield return TestBot.DecorTest(); break;
+                case "packs": yield return TestBot.PacksTest(); break;
                 case "chars": yield return RunCharGallery(); break;
                 case "title": yield return TestBot.Title(); break;
                 case "play": yield return TestBot.Play(); break;

@@ -328,6 +328,8 @@ namespace TF
         {
             mb.Box(c + new Vector3(0, 0.12f, 0), new Vector3(size.x, 0.24f, size.y), C("8a8478"));
             mb.Box(c + new Vector3(0, 0.25f, 0), new Vector3(size.x - 0.12f, 0.02f, size.y - 0.12f), C("5a4030"));
+            r = new System.Random(r.Next());
+            if (NatureArt.FlowerPatch(mb, r, c + new Vector3(0, 0.26f, 0), size.x - 0.3f, size.y - 0.3f, 6f)) return;
             Color32[] fl = { C("ff5a7a"), C("ffd040"), C("ffffff"), C("b07aff"), C("ff8a3a") };
             int n = Mathf.RoundToInt(size.x * size.y * 9);
             for (int i = 0; i < n; i++)

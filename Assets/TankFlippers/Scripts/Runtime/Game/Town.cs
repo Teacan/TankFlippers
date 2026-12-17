@@ -70,6 +70,25 @@ namespace TF
         }
 
         static Rect MM(float x0, float z0, float x1, float z1) => Rect.MinMaxRect(x0, z0, x1, z1);
+
+        /// <summary>A parked car: one from the vehicle pack where it's imported, else a procedural one. Takes the same
+        /// random numbers either way (style, then colour), so the town is laid out the same for every peer.</summary>
+        static void ParkedCar(Vector3 pos, float yaw, System.Random rng)
+        {
+            int st = rng.Next(4), col = rng.Next(TownArt.CarColors.Length);
+            var cm = PackArt.Choose(st, col, out var paint);
+            if (cm != null)
+            {
+                Put(PackArt.Mb(PackArt.Painted(cm, cm.full, paint)), pos, yaw);
+                float h = Mathf.Min(cm.hgt, 2.4f);
+                Solid(pos + Vector3.up * h * 0.5f, new Vector3(cm.wid, h, cm.len), yaw);
+                return;
+            }
+            var car = new MB();
+            TownArt.Car(car, TownArt.CarColors[col], st);
+            Put(car, pos, yaw);
+            Solid(pos + Vector3.up * 0.75f, new Vector3(1.8f, 1.5f, TownArt.CarLength(st)), yaw);
+        }
         static bool Free(Rect r) { foreach (var t in taken) if (t.Overlaps(r)) return false; return true; }
         static bool Clear(Vector3 p) { foreach (var t in keepFree) if (t.Contains(new Vector2(p.x, p.z))) return false; return true; }
         static Vector3 V(float x, float z) => new Vector3(x, 0, z);
@@ -115,13 +134,11 @@ namespace TF
                 if (kv.Value.VertCount > 0) EnvArt.Obj("Town" + kv.Key, kv.Value, root, Vector3.zero, 0, false);
             townChunks = null;
 
-            // grass tufts on the lawns (unlit, like the job yards)
-            var tuftMat = Mats.Particle(null, false);
+            // grass on the lawns (pack clumps, or unlit procedural tufts like the job yards)
             Color32 tb = Mats.Shade((Color32)grassB, 1.05f), tt = Mats.Shade((Color32)grassA, 1.38f);
-            var tufts = HouseArt.GrassTufts(rng, Rect.MinMaxRect(-16f, 23f, 16f, 47f), 700, tb, tt, (x, z) => Mathf.Abs(x) > 1.4f && Mathf.Abs(z - 34f) > 1.4f && new Vector2(x, z - 34f).magnitude > 4.2f);
-            Mats.MakeObj("ParkTufts", tufts.ToMesh("parktufts"), tuftMat, root, false);
-            var t2 = HouseArt.GrassTufts(rng, Rect.MinMaxRect(-14f, 5.6f, 12f, 11f), 300, tb, tt, (x, z) => Mathf.Abs(x) > 0.9f && !(x < -2f && z < 11.2f && z > 7.8f));
-            Mats.MakeObj("ShopTufts", t2.ToMesh("shoptufts"), tuftMat, root, false);
+            Tufts(root, "ParkTufts", rng, Rect.MinMaxRect(-16f, 23f, 16f, 47f), 700, tb, tt, (x, z) => Mathf.Abs(x) > 1.4f && Mathf.Abs(z - 34f) > 1.4f && new Vector2(x, z - 34f).magnitude > 4.2f
+                && !(x < -5.5f && x > -12.5f && z > 39f) && !(Mathf.Abs(z - 34f) < 1.6f));
+            Tufts(root, "ShopTufts", rng, Rect.MinMaxRect(-14f, 5.6f, 12f, 11f), 300, tb, tt, (x, z) => Mathf.Abs(x) > 0.9f && !(x < -2f && z < 11.2f && z > 7.8f));
         }
 
         // ------------------------------------------------------------------ the street network
@@ -444,6 +461,16 @@ namespace TF
                 Put(i % 3 == 0 ? Maple(rng) : Tree(rng), p, (float)rng.NextDouble() * 360f);
                 Solid(p + Vector3.up, new Vector3(0.35f, 2f, 0.35f));
             }
+            // a weeping willow and an umbrella tree on the lawns (nature pack only; their own Random)
+            var willow = PackArt.Get("Tree_22_Spring");
+            var umbrella = PackArt.Get("Tree_05_Spring");
+            if (willow != null && umbrella != null)
+            {
+                Put(PackArt.Mb(willow, 0.8f), V(6.8f, 46.2f), 200f);
+                Solid(V(6.8f, 46.2f) + Vector3.up, new Vector3(0.6f, 2f, 0.6f));
+                Put(PackArt.Mb(umbrella, 0.75f), V(-7.5f, 25.2f), 40f);
+                Solid(V(-7.5f, 25.2f) + Vector3.up, new Vector3(0.4f, 2f, 0.4f));
+            }
         }
 
         // ------------------------------------------------------------------ shared store helpers
@@ -645,12 +672,17 @@ namespace TF
             for (int i = 0; i < 6; i++)
             {
                 if (i == 2 || i == 3 || rng.NextDouble() < 0.45) continue; // keep the walk to the door clear
-                var car = new MB(); int st = rng.Next(4);
-                TownArt.Car(car, TownArt.CarColors[rng.Next(TownArt.CarColors.Length)], st);
-                var cp = new Vector3(38.85f + i * 2.7f, 0, 8.0f);
-                Put(car, cp, rng.NextDouble() < 0.5 ? 0 : 180);
-                Solid(cp + Vector3.up * 0.75f, new Vector3(1.8f, 1.5f, TownArt.CarLength(st)));
+                ParkedCar(new Vector3(38.85f + i * 2.7f, 0, 8.0f), rng.NextDouble() < 0.5 ? 0 : 180, rng);
             }
+            // palms either side of the door (nature pack only; their own Random)
+            if (NatureArt.Has)
+                foreach (var px in new[] { 33.6f, 58.4f })
+                {
+                    var pr = new System.Random((int)(px * 10));
+                    var pp = V(px, 6.2f);
+                    Put(NatureArt.Tree(NatureArt.Kind.Palm, pr, false, 0.85f), pp, pr.Next(360));
+                    Solid(pp + Vector3.up, new Vector3(0.4f, 2f, 0.4f));
+                }
         }
 
         // ------------------------------------------------------------------ Sparky's Spares: equipment, spare parts, repairs
@@ -912,17 +944,8 @@ namespace TF
                                 Put(HouseArt.Mailbox(TownArt.CarColors[rng.Next(TownArt.CarColors.Length)]), edge + q * new Vector3(1.0f, 0, 0), yaw);
                                 foreach (var k in new[] { -1f, 1f })
                                     EnvArt.Obj("Hedge", HouseArt.Hedge(2.2f, 0.55f, 0.5f, rng, C("4a8a3a")), root, edge + q * new Vector3(k * 2.2f, 0, -0.2f), yaw, false, HouseArt.HedgeMat);
-                                if (rng.NextDouble() < 0.6)
-                                {
-                                    var car = new MB(); int st = rng.Next(4);
-                                    TownArt.Car(car, TownArt.CarColors[rng.Next(TownArt.CarColors.Length)], st);
-                                    var cp = door + q * new Vector3(ndx > 0 ? -4.2f : 4.2f, 0, 2.9f);
-                                    if (Mathf.Abs(ndx) + 4.2f < w * 0.5f + 1f)
-                                    {
-                                        Put(car, cp, yaw + (rng.NextDouble() < 0.5 ? 0 : 180));
-                                        Solid(cp + Vector3.up * 0.75f, new Vector3(1.8f, 1.5f, TownArt.CarLength(st)), yaw);
-                                    }
-                                }
+                                if (rng.NextDouble() < 0.6 && Mathf.Abs(ndx) + 4.2f < w * 0.5f + 1f)
+                                    ParkedCar(door + q * new Vector3(ndx > 0 ? -4.2f : 4.2f, 0, 2.9f), yaw + (rng.NextDouble() < 0.5 ? 0 : 180), rng);
                                 s += w + 1.5f + (float)rng.NextDouble() * 3f;
                             }
                             else
@@ -981,11 +1004,7 @@ namespace TF
                 for (int i = 0; i < 11; i++)
                 {
                     if (rng.NextDouble() < 0.4) continue;
-                    var car = new MB(); int st = rng.Next(4);
-                    TownArt.Car(car, TownArt.CarColors[rng.Next(TownArt.CarColors.Length)], st);
-                    var cp = new Vector3(32.85f + i * 2.7f, 0, row == 0 ? 29.0f : 37.6f);
-                    Put(car, cp, row == 0 ? 180 : 0);
-                    Solid(cp + Vector3.up * 0.75f, new Vector3(1.8f, 1.5f, TownArt.CarLength(st)));
+                    ParkedCar(new Vector3(32.85f + i * 2.7f, 0, row == 0 ? 29.0f : 37.6f), row == 0 ? 180 : 0, rng);
                 }
         }
 
@@ -1132,8 +1151,84 @@ namespace TF
         }
 
         // ------------------------------------------------------------------ the world beyond: back gardens, forest and hills
+        static readonly List<Vector3> treeSpots = new List<Vector3>();
+
+        /// <summary>A tree for the belt round the town: big pack pines and broadleaves, or the procedural ones.</summary>
+        static MB BeltTree(System.Random rng)
+        {
+            var r = new System.Random(rng.Next());
+            var pk = NatureArt.Tree(r.NextDouble() < 0.55 ? NatureArt.Kind.Pine : NatureArt.Kind.Round, r, false, 1.05f);
+            if (pk != null) return pk;
+            return r.NextDouble() < 0.3 ? Maple(r) : Tree(r);
+        }
+
+        /// <summary>The nature pack's small plants all over the town (nothing without the pack): bushes and wildflowers
+        /// in the gaps between lots, mushrooms and ferns under the trees, logs, stumps and thickets in the belt.
+        /// Pure decoration (no colliders), from its own Random.</summary>
+        static void Undergrowth(System.Random r)
+        {
+            if (!NatureArt.HasPlants) return;
+            float Rf() => (float)r.NextDouble();
+            bool Open(float x, float z, float m) => Free(MM(x - m, z - m, x + m, z + m)) && !InsideRoom(x, z) && Clear(new Vector3(x, 0, z));
+            // bushes, often with a few flowers and grass round them
+            int bushes = 0;
+            for (int i = 0; i < 9000 && bushes < 650; i++)
+            {
+                float x = -119f + Rf() * 308f, z = -61f + Rf() * 156f;
+                if (!Open(x, z, 0.7f)) continue;
+                var p = V(x, z);
+                NatureArt.Bush(Chunk(p), r, p);
+                for (int k = 0, n = r.Next(4); k < n; k++)
+                {
+                    var q = p + new Vector3(Rf() - 0.5f, 0, Rf() - 0.5f) * 2.4f;
+                    if (r.NextDouble() < 0.5) NatureArt.Flower(Chunk(q), r, q); else NatureArt.GrassClump(Chunk(q), r, q, true);
+                }
+                taken.Add(MM(x - 0.5f, z - 0.5f, x + 0.5f, z + 0.5f));
+                bushes++;
+            }
+            // wildflower meadows and grass in the open gaps
+            for (int i = 0, placed = 0; i < 20000 && placed < 4200; i++)
+            {
+                float x = -119f + Rf() * 308f, z = -61f + Rf() * 156f;
+                if (!Open(x, z, 0.15f)) continue;
+                var p = V(x, z);
+                if (r.NextDouble() < 0.18) NatureArt.Flower(Chunk(p), r, p); else NatureArt.GrassClump(Chunk(p), r, p);
+                placed++;
+            }
+            // under the trees: mushrooms, ferns, the odd stump
+            foreach (var t in treeSpots)
+            {
+                if (r.NextDouble() < 0.45) continue;
+                for (int k = 0, n = 1 + r.Next(3); k < n; k++)
+                {
+                    float a = Rf() * Mathf.PI * 2f, d = 0.45f + Rf() * 0.9f;
+                    var p = t + new Vector3(Mathf.Cos(a) * d, 0, Mathf.Sin(a) * d);
+                    if (InsideRoom(p.x, p.z)) continue;
+                    if (r.NextDouble() < 0.6) NatureArt.Mushroom(Chunk(p), r, p); else NatureArt.GrassClump(Chunk(p), r, p, true);
+                }
+            }
+            // the belt round the town: thickets, logs and stumps, mushrooms, tall grass
+            for (int i = 0; i < 2600; i++)
+            {
+                float x, z;
+                int band = i % 4;
+                if (band == 0) { x = -150f + Rf() * 370f; z = -70f - Rf() * 22f; }
+                else if (band == 1) { x = -150f + Rf() * 370f; z = 104f + Rf() * 20f; }
+                else if (band == 2) { x = -129f - Rf() * 20f; z = -96f + Rf() * 224f; }
+                else { x = 199f + Rf() * 20f; z = -96f + Rf() * 224f; }
+                var p = V(x, z);
+                double k = r.NextDouble();
+                if (k < 0.3) NatureArt.Bush(Chunk(p), r, p, 1.25f);
+                else if (k < 0.36) NatureArt.Log(Chunk(p), r, p);
+                else if (k < 0.5) NatureArt.Mushroom(Chunk(p), r, p);
+                else if (k < 0.62) NatureArt.Flower(Chunk(p), r, p);
+                else NatureArt.GrassClump(Chunk(p), r, p, k > 0.85);
+            }
+        }
+
         static void Forest(Transform root, System.Random rng)
         {
+            treeSpots.Clear();
             // trees in the back gardens and the gaps between lots (inside the town: with trunks you bump into)
             int placed = 0;
             for (int i = 0; i < 2600 && placed < 360; i++)
@@ -1145,6 +1240,7 @@ namespace TF
                 Put(rng.NextDouble() < 0.3 ? Maple(rng) : Tree(rng), p, (float)rng.NextDouble() * 360f);
                 Solid(p + Vector3.up, new Vector3(0.35f, 2f, 0.35f));
                 taken.Add(MM(x - 0.9f, z - 0.9f, x + 0.9f, z + 0.9f));
+                treeSpots.Add(p);
                 placed++;
             }
             // a dense belt round the town limits
@@ -1156,8 +1252,9 @@ namespace TF
                 else if (band == 1) { x = -150f + (float)rng.NextDouble() * 370f; z = 104f + (float)rng.NextDouble() * 24f; }
                 else if (band == 2) { x = -129f - (float)rng.NextDouble() * 24f; z = -96f + (float)rng.NextDouble() * 224f; }
                 else { x = 199f + (float)rng.NextDouble() * 24f; z = -96f + (float)rng.NextDouble() * 224f; }
-                Put(rng.NextDouble() < 0.3 ? Maple(rng) : Tree(rng), new Vector3(x, 0, z), (float)rng.NextDouble() * 360f);
+                Put(BeltTree(rng), new Vector3(x, 0, z), (float)rng.NextDouble() * 360f);
             }
+            Undergrowth(new System.Random(rng.Next()));
             // hills on the horizon hide the edge of the world
             var hills = new MB();
             for (int i = 0; i < 26; i++)

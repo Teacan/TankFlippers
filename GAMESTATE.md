@@ -1,6 +1,6 @@
 # Tank Flippers: Game State and Roadmap
 
-_Last updated: 2026-12-17 (owner round 4: tiny divers take sponge / scraper / brush / gravel vac into the tank, a real underwater look (fog, caustics, light shafts, the surface from below, low-pass sound), swim animations in first and third person, 13 new crystal / mineral / shell / coral / rock decor items and an optional Pandazole pack importer; owner round 3: outline flicker fixed (stable edge detection + SMAA, the Outline option works again), stone backdrops are real 3D rock walls, repairs happen hands-on at the shop's repair bench (take apart, scrub, scrap, replace, put back together) and Sparky's sells Spare Parts Kits instead of repairing; shrink ray: zap a friend (or yourself when solo), carry them to a tank, they swim inside and scrub, pull snails and chip lime crust that grows over time; town round 2: the town is now a street grid with traffic-light crossings, a roundabout and a curvy ring road, cars turn and obey the lights, the van no longer gets stuck when a car clips the trailer, custom tanks have free sizes and 8 shapes; town update: a whole town around the shop with traffic, pedestrians, a park and three stores you drive to in the van: Reef & Ripple fish store, Sparky's Spares electronics + repair, Glass Act custom tanks; local Unity run: the cloud session's code compiles and every test passes, new `pad` test, culture, NPC label and trophy-dot fixes; cloud session: tool hint, name tags, hand-mode dead zone, host-quit message, four new tests, trophies + career stats, controller support; before that the owner feedback round: bubbles, bonk, glass aim, shop back door, visible dirt, Fishdex collected, put-back rule, human arms, in-hand cleaning, customer faces and reactions, backyard ponds, round-2 bug batch, cleaning feel, fish life, lighting, perks, plant effects, gravel swap, workshop: cleaning table, Decor Studio, shelves, FishBay, setup jobs, night jobs: lake poaching and the fish heist; visual polish pass: house exteriors, yards and streets, phone redesign, characters, van, paintings, hedges). Round 2 is complete._ **Update this file every time you push** (move items, add the date).
+_Last updated: 2026-12-17 (owner round 5: Asset Store packs the owner bought, baked into the game's own toon look: the Vehicle Toon Pack drives the traffic (rolling, steering wheels) and fills the car parks, the Pandazole nature pack replaces every tree, flower and lawn and fills the town with bushes, wildflowers, mushrooms and logs; the ocean pack with the ship is waiting to be downloaded; owner round 4: tiny divers take sponge / scraper / brush / gravel vac into the tank, a real underwater look (fog, caustics, light shafts, the surface from below, low-pass sound), swim animations in first and third person, 13 new crystal / mineral / shell / coral / rock decor items and an optional Pandazole pack importer; owner round 3: outline flicker fixed (stable edge detection + SMAA, the Outline option works again), stone backdrops are real 3D rock walls, repairs happen hands-on at the shop's repair bench (take apart, scrub, scrap, replace, put back together) and Sparky's sells Spare Parts Kits instead of repairing; shrink ray: zap a friend (or yourself when solo), carry them to a tank, they swim inside and scrub, pull snails and chip lime crust that grows over time; town round 2: the town is now a street grid with traffic-light crossings, a roundabout and a curvy ring road, cars turn and obey the lights, the van no longer gets stuck when a car clips the trailer, custom tanks have free sizes and 8 shapes; town update: a whole town around the shop with traffic, pedestrians, a park and three stores you drive to in the van: Reef & Ripple fish store, Sparky's Spares electronics + repair, Glass Act custom tanks; local Unity run: the cloud session's code compiles and every test passes, new `pad` test, culture, NPC label and trophy-dot fixes; cloud session: tool hint, name tags, hand-mode dead zone, host-quit message, four new tests, trophies + career stats, controller support; before that the owner feedback round: bubbles, bonk, glass aim, shop back door, visible dirt, Fishdex collected, put-back rule, human arms, in-hand cleaning, customer faces and reactions, backyard ponds, round-2 bug batch, cleaning feel, fish life, lighting, perks, plant effects, gravel swap, workshop: cleaning table, Decor Studio, shelves, FishBay, setup jobs, night jobs: lake poaching and the fish heist; visual polish pass: house exteriors, yards and streets, phone redesign, characters, van, paintings, hedges). Round 2 is complete._ **Update this file every time you push** (move items, add the date).
 
 Legend: ✅ done and verified in an automated run · 🟡 implemented, needs more testing or polish · ⬜ planned
 
@@ -515,6 +515,39 @@ the new `-tf_test shapes` (SHAPES OK, z01..z06 + zs0..zs7) and the regression ru
 * Tests: `shrink` now also checks the tools in the tank, swimming and the underwater pass (on in the tank, off after
   climbing out); `chars` adds swim shots (ch7, ch8); regression `saveload`, `shop`, `workshop`, `tools`,
   `Tools/shrinklan.sh` all OK.
+
+### Owner feedback round 5 (2026-12-17: "include my asset packs and stylise them so they fit perfectly": the Vehicle Toon Pack (attached), the nature pack (fill the map, delete the old nature), a small ocean pack with a ship for tank decor)
+* ✅ **One baker for all packs.** **Tank Flippers → Import Asset Packs** (`Scripts/Editor/TFPackArt.cs`, batch:
+  `Tools/build.sh TF.TFPackArt.Import`) turns every model into a plain mesh with the texture colour under each corner
+  baked into its vertex colour (palette textures: one sample per triangle), a touch more saturation, one vertex per
+  corner. So the models use the game's own toon material and outline and look like everything else. Output:
+  `Resources/PackArt/{Cars,Nature,Ocean,Props}` (git-ignored like the packs: Asset Store EULA). It also runs the
+  Pandazole decor importer. Runtime access: `Art/PackArt.cs` (`Get`, `Family`, `Pick`, `Cars`), `Art/NatureArt.cs`.
+* ✅ **Cars (Vehicle Toon Pack, 13 vehicles).** Scaled as one set (the median car 1.9 m wide, a bit longer, wheels stay
+  round), front = +z found from the wheel names, each wheel baked on its own (`cars.txt` lists sizes and wheel centres).
+  Traffic (`TownView`) rolls the wheels with the distance driven and steers the front ones into bends. Plain cars
+  (01, 02, 04, 08) get the town's paint colours (`PackArt.Painted` swaps the body paint, shading kept); taxi, ambulance,
+  fire engine, school bus, police car, ice cream van and food truck keep their livery and show up about one time in six.
+  Both buses (8.5 m, 12.8 m) are too long for the lanes and stay out.
+* ✅ **Nature (Pandazole).** Hand-picked sets (`NatureArt`): broadleaf / birch / poplar and pines for streets and
+  yards, big pines and broadleaves for the belt round the town, golden autumn trees instead of the maples, palms by
+  Reef & Ripple, a weeping willow and an umbrella tree in Guppy Park. Flower beds, planters and pots get pack flowers
+  (auto-picked: coloured petals, capped in height), lawns get pack grass clumps instead of the unlit blades. New
+  `Town.Undergrowth`: ~650 bushes with flowers round them, ~4200 grass clumps and wildflowers in the gaps between lots,
+  mushrooms and ferns under the trees, thickets, logs and stumps in the belt (decoration, no colliders). Trees are now
+  separate from their crown for collisions (`TreeObj`: trunk collider only). The job locations get the same trees,
+  flowers and lawns through `Locations.Tree / Maple / FlowerBed / Tufts`.
+* ✅ **Same layout with or without the packs.** Every tree, flower bed, lawn and parked car takes exactly one number
+  from the shared seed and works from its own `Random`, so a co-op partner without the packs gets the same houses,
+  roads and colliders (only the looks differ). `Tools/lan.sh`: identical sums, VAN SYNC OK.
+* ⏳ **Ocean pack (ship decor).** Not on this PC yet (only Pandazole is in the Asset Store download folder). The baker is
+  ready: it finds ocean / ship / pirate prefabs, shrinks every model to tank size (≤ 0.32 m, gallery `Ocean_*`) and fits
+  the biggest ship evenly into the Pirate Shipwreck's box (also chest → Treasure Chest, lighthouse, diver), so it fits
+  the tank and matches the procedural model's colliders. To do: download it (Package Manager → My Assets), import, run
+  the baker, then check it with `-tf_test packs` (gp09) and `decor`.
+* Tests: new `-tf_test packs` (gallery of every baked model, row by row, on a stage above the town: gp01..gp09,
+  PACKS OK); `town` TOWN OK (traffic 20 cars, 100+ turns); `tour` (job locations with pack trees and flowers);
+  `saveload` OK; `Tools/lan.sh` OK.
 
 ### Cloud session 2026-12-17: verified locally in Unity on 2026-12-17
 

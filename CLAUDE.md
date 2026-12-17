@@ -53,6 +53,8 @@ Tools/run.sh -tf_test town             # town: drive the van, clipped trailer, b
 Tools/run.sh -tf_test shapes           # custom tank shapes: spec io, all 8 shapes in the shop, bent-glass dirt + sponge, designer (z01..z06, zs0..zs7): SHAPES OK / FAIL
 Tools/run.sh -tf_test pad              # virtual gamepad: walk, look, RB tool, pad prompts, View phone, stick cursor, A click, scroll, B, Menu (pd01..pd03): PAD OK / FAIL
 Tools/run.sh -tf_test shrink           # shrink ray solo: dive in, pull snails, chip crust, scrub inside glass, climb out, growth + save (sh00..sh08): SHRINK OK / FAIL
+Tools/run.sh -tf_test packs            # gallery of the art baked from Asset Store packs (cars, trees, plants, ship decor): gp01..gp09, PACKS OK
+Tools/build.sh TF.TFPackArt.Import     # bake the locally imported packs into Resources/PackArt (+ Pandazole decor); git-ignored
 Tools/run.sh -tf_test decor            # the 13 crystal / mineral / shell / coral / rock models in a tank, outside + tiny shots (de01..de06): DECOR OK / FAIL
 Tools/shrinklan.sh                     # host zaps the client, carries them to a tank, drops them in; client clears it and climbs out: SHRINKLAN OK + SHRINKJOIN OK
 Tools/run.sh -tf_test bench            # repair bench: unscrew, hand scrub, BZZZT with a bad part in, scrap, kit, rebuild; 4 devices + a service (rb01..rb07, rh01..rh07): BENCH OK / FAIL
@@ -149,6 +151,10 @@ Tools/lan.sh                           # host + client on one PC: van ride (VAN 
   * **Pandazole decor (optional):** `Scripts/Editor/TFPandazole.cs` bakes prefabs of a locally imported Asset Store
     pack into `Resources/Pandazole/<PM>.asset` meshes, fitted to the procedural model's bounds; `PropArt.Get` prefers
     them. Both the pack and the baked meshes are git-ignored (EULA): never commit them.
+  * **Asset Store packs (optional):** `Scripts/Editor/TFPackArt.cs` bakes the Vehicle Toon Pack, the Pandazole nature
+    models and an ocean pack into vertex-coloured meshes under `Resources/PackArt/` (git-ignored). `Art/PackArt.cs`
+    loads them (`Get`, `Family`, `Pick`, `Cars` with wheel positions, `Painted` recolours a car body), `Art/NatureArt.cs`
+    has the hand-picked tree / bush / grass / flower sets. Every caller keeps a procedural fallback.
   * **Net minigame:** `NetUpdate` dips the hoop into the tank (`np.NetInWorld`, `worldNetBag`), the client sends
     `Cmd.NetCatch` (39) per fish and the server validates distance to the hoop.
 * **Art:** `MB` mesh builder (transform stack, primitives, rounded boxes), `Mats` (material cache, `Toon`,
@@ -209,6 +215,10 @@ Tools/lan.sh                           # host + client on one PC: van ride (VAN 
   built from them; peers without the replacement must stay in sync).
 * `ToolId` values are not saved (tools are derived from upgrades), so `Shrink` could go before `Count`; `ToolNames` /
   `ToolHints` are indexed by it.
+* Anything placed from a location's shared seed (trees, flower beds, lawns, parked cars) must draw the **same** numbers
+  with or without the asset packs: take one `rng.Next()` and work from a private `System.Random`, or co-op peers
+  without the packs get a different town (houses, colliders).
+* Trees from `EnvArt.Obj` with `collider = true` got a box round the whole crown; use `Locations.TreeObj` (trunk only).
 * **New items go at the END of `ItemDB`'s constructor** (and new `PM` values at the end of the enum): saves store
   item ids by position. Inserting in the middle shifts every later id.
 

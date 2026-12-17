@@ -665,6 +665,8 @@ namespace TF
 
         public static void Flowers(MB mb, Vector3 at, float len, float depth, System.Random rng)
         {
+            rng = new System.Random(rng.Next());
+            if (NatureArt.FlowerPatch(mb, rng, at, len, depth, 12f, depth < 0.2f ? 0.3f : 0.5f)) return;
             Color32[] fl = { C("ff5a7a"), C("ffd040"), C("ff8a3a"), C("c070ff"), C("ffffff"), C("5a8aff") };
             int n = Mathf.RoundToInt(len * depth * 26);
             for (int i = 0; i < n; i++)
