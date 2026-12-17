@@ -148,7 +148,8 @@ namespace TF
             float dt = Time.unscaledDeltaTime;
             UpdateBackdropCam(dt);
             var kb = Keyboard.current;
-            bool esc = kb != null && kb.escapeKey.wasPressedThisFrame;
+            bool esc = (kb != null && kb.escapeKey.wasPressedThisFrame) || In.PadStart
+                       || (In.PadBack && (!Session.InGame || cur == Screen_.Pause || cur == Screen_.Options || cur == Screen_.Help));
             if (Session.InGame && NetPlayer.Local != null)
             {
                 bool busy = UIState.PhoneOpen || UIState.ChatOpen || UIState.PopupOpen || UIState.RepairOpen;

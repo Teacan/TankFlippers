@@ -44,6 +44,10 @@ Tools/run.sh -tf_test night            # night jobs: lock, lake poach + getaway,
 Tools/run.sh -tf_test tour             # visit every job location (-tf_from 1 -tf_to 13), 2 shots each; -tf_ext 1 = street/corner/across/van shots
 TF_W=2560 TF_H=1440 Tools/run.sh -tf_test ui -tf_shotname r1440   # every menu + phone app
 python Tools/sheet.py Tools/out/sheet.png "Tools/out/shots/t*.png"  # contact sheet to review many shots at once
+Tools/run.sh -tf_test tools            # level-gated tool purchase: refused, bought, usable (u01..u03): TOOLS OK / FAIL
+Tools/run.sh -tf_test selltank         # sell an empty display tank (v01..v02): SELLTANK OK / FAIL
+Tools/run.sh -tf_test caught           # pocket a fish while a customer watches (w01): CAUGHT OK / FAIL
+Tools/hostquit.sh                      # host quits mid-job, the client lands on the error screen (x01): HOSTQUIT OK / FAIL
 Tools/run.sh -tf_test title            # title screen screenshot
 Tools/run.sh -tf_test showcase|fish    # tank showcase / fish gallery (-tf_page N)
 Tools/run.sh -tf_test chars            # every player and NPC look: front, side, three-quarter, close-up, walking (ch0..ch6)
@@ -90,6 +94,10 @@ Tools/lan.sh                           # host + client on one PC; "sums" lines m
   progress evaluated in `WorldServer.EvaluateTasks`, payout in `FinishJob`. `Story` sends phone messages.
 * **Data:** `FishDB` (species via `N(name, latin, water, rarity, flavour, blurb)`, price by rarity, weighted
   random pick), `ItemDB` (items: category, price, level `rep`, model `PM`, equipment type, water).
+* **Trophies** (`Game/Trophies.cs`): derived from `Meta` (+ `Meta.stats`, bumped on the server with `S_Stat(Stat.X)`);
+  new `Stat` values go at the END of the enum (saved by position).
+* **Gamepad:** `In` maps pad buttons onto keys (`In.Pad`), `In.Prompt` renames "[E]" etc. while the pad is in use,
+  `UI/PadCursor.cs` moves the cursor in menus / phone and plays rumble (`PadCursor.Rumble`, fed by `CamShake.Add`).
 * **Gameplay:** `Player.cs` (`In` input helpers: `In.Down(Key.X)`, `In.LMB`, `In.Blocked` when UI is open;
   `PlayerController`), `Tools.cs` (`PlayerTools`: aiming, prompts, all tool logic, stations, viewmodel),
   `DirtSurface` (3D dirt texture per surface; IDs `1000 + tank*8 + pane` for glass, `1000000 + propId` for props).

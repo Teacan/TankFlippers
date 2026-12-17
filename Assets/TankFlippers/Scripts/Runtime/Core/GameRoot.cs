@@ -22,6 +22,7 @@ namespace TF
             Sfx.Init();
             Menus.Create();
             Meta.OnChanged += Trophies.Check;
+            PadCursor.Ensure(gameObject);
             Application.runInBackground = true;
         }
 

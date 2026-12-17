@@ -54,7 +54,7 @@ namespace TF
         public static void Open()
         {
             if (I == null || UIState.PauseOpen || UIState.PopupOpen) return;
-            I.isOpen = true; UIState.PhoneOpen = true; UIState.ApplyCursor();
+            I.isOpen = true; I.openFrame = Time.frameCount; UIState.PhoneOpen = true; UIState.ApplyCursor();
             I.canvas.gameObject.SetActive(true);
             I.Go(I.app);
             Sfx.Play(SfxId.Open, 0.5f);
@@ -66,6 +66,7 @@ namespace TF
             Sfx.Play(SfxId.Close, 0.4f);
         }
         public static bool IsOpen => I != null && I.isOpen;
+        int openFrame = -1;
 
         // ================================================================== frame
         void Build()
@@ -205,9 +206,11 @@ namespace TF
             if (!isOpen && open01 <= 0 && canvas.gameObject.activeSelf) canvas.gameObject.SetActive(false);
             if (!isOpen) return;
             var kb = Keyboard.current;
-            if (kb != null && (kb.escapeKey.wasPressedThisFrame || kb.tabKey.wasPressedThisFrame) && !AnyInputFocused())
+            bool escP = (kb != null && kb.escapeKey.wasPressedThisFrame) || In.PadBack;
+            bool tabP = (kb != null && kb.tabKey.wasPressedThisFrame) || In.PadSelect;
+            if ((escP || tabP) && Time.frameCount != openFrame && !AnyInputFocused())
             {
-                if (app != App.Home && kb.escapeKey.wasPressedThisFrame) Go(App.Home); else Close();
+                if (app != App.Home && escP) Go(App.Home); else Close();
                 return;
             }
             if (NetPlayer.Local == null) { Close(); return; }

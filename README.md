@@ -67,10 +67,16 @@ in code at runtime**. The repo contains almost no binary assets.
 | F | Net: pocket the fish (steal 🤫). In a jet boat: hop out at the dock |
 | Jet boat (night lake job) | W/S throttle, A/D steer, Shift boost, hold E at bubbling spots to haul in the net |
 | G | Drop what you hold / drop the net's fish |
-| TAB | Phone |
+| TAB | Phone (apps include Trophies: 21 crew trophies with bronze / silver / gold tiers, and career stats) |
 | T | Chat |
 | Z / X / H | Wave / dance / high five (with a nearby player) |
 | ESC | Pause menu / close windows |
+
+**Gamepad** (Xbox names; any pad the Input System knows works): left stick move, right stick look, RT = LMB, LT = RMB,
+A jump, X interact (E), Y pocket (F), B back / close, LB / RB previous / next tool (net depth while netting),
+L3 sprint (stays on until you let go of the stick), R3 crouch, d-pad ◄ / ► rotate a held item, ▼ drop, ▲ high five,
+View = phone, Menu = pause. In menus and on the phone the left stick moves the cursor, A clicks and the right stick
+scrolls. Prompts switch to pad buttons as soon as you touch the pad. Bumps and knocks rumble.
 
 ---
 

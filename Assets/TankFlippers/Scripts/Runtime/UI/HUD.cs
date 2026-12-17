@@ -510,7 +510,7 @@ namespace TF
             if (popup.gameObject.activeSelf)
             {
                 popup.localScale = Vector3.Lerp(popup.localScale, Vector3.one, 1 - Mathf.Exp(-14 * dt));
-                if (Keyboard.current != null && (Keyboard.current.enterKey.wasPressedThisFrame || Keyboard.current.escapeKey.wasPressedThisFrame)) ClosePopup();
+                if ((Keyboard.current != null && (Keyboard.current.enterKey.wasPressedThisFrame || Keyboard.current.escapeKey.wasPressedThisFrame)) || In.PadBack) ClosePopup();
             }
             // chat
             if (UIState.ChatOpen && Keyboard.current != null && Keyboard.current.escapeKey.wasPressedThisFrame) CloseChat();
@@ -586,7 +586,7 @@ namespace TF
             }
             if (pt != null && !free)
             {
-                prompt.text = pt.prompt; prompt2.text = pt.prompt2; targetName.text = pt.targetName;
+                prompt.text = In.Prompt(pt.prompt); prompt2.text = In.Prompt(pt.prompt2); targetName.text = pt.targetName;
                 bool hasPct = pt.targetClean >= 0;
                 pctBg.gameObject.SetActive(hasPct); targetPct.gameObject.SetActive(hasPct);
                 if (hasPct)
@@ -786,7 +786,7 @@ namespace TF
             {
                 lastTool = pt.tool; toolNameT = 2.2f; toolHintT = 6f;
                 toolName.text = ItemDB.ToolNames[(int)pt.tool] + (Meta.I.ToolTier(pt.tool) > 1 ? " <color=#ffd23f>Mk" + Meta.I.ToolTier(pt.tool) + "</color>" : "");
-                toolHint.text = (int)pt.tool < ItemDB.ToolHints.Length ? ItemDB.ToolHints[(int)pt.tool] : "";
+                toolHint.text = (int)pt.tool < ItemDB.ToolHints.Length ? In.Prompt(ItemDB.ToolHints[(int)pt.tool]) : "";
             }
             toolNameT -= dt;
             toolName.alpha = Mathf.Clamp01(toolNameT * 2);
