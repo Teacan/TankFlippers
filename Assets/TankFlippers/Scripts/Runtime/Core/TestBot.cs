@@ -1992,8 +1992,23 @@ namespace TF
                 Log("loc " + loc + " " + Locations.Def(loc).name + ": tanks " + World.I.tanks.Count + " fish " + World.I.fish.Count + " props " + World.I.props.Count + " npcs " + npc + " tasks 0x" + j.tasks.ToString("X"));
                 yield return new WaitForSeconds(0.5f);
                 yield return Boot.Shot("t" + loc.ToString("00") + "a_arrive");
-                var t = FirstTank();
-                if (t != null) { yield return FaceTank(t, 1.6f + t.v.spec.size.x * 0.4f, 0.1f); yield return Boot.Shot("t" + loc.ToString("00") + "b_tank"); }
+                if (Boot.Arg("ext", "0") == "1")
+                {
+                    // the outside: from the street, from a corner of the lawn, and looking back across the road
+                    var rt = World.I.root; var sp = World.I.info.spawns[0];
+                    Vector3 W(float x, float y, float z) => rt.TransformPoint(new Vector3(x, y, z));
+                    yield return LookFrom(W(sp.x + 4f, 0, sp.z + 10f), W(0, 2.4f, 0)); yield return new WaitForSeconds(0.3f);
+                    yield return Boot.Shot("t" + loc.ToString("00") + "c_street");
+                    yield return LookFrom(W(-11f, 0, sp.z + 4.5f), W(1f, 2.2f, -1f)); yield return new WaitForSeconds(0.3f);
+                    yield return Boot.Shot("t" + loc.ToString("00") + "d_corner");
+                    yield return LookFrom(W(sp.x, 0, sp.z + 1f), W(sp.x - 4f, 1.6f, sp.z + 22f)); yield return new WaitForSeconds(0.3f);
+                    yield return Boot.Shot("t" + loc.ToString("00") + "e_across");
+                }
+                else
+                {
+                    var t = FirstTank();
+                    if (t != null) { yield return FaceTank(t, 1.6f + t.v.spec.size.x * 0.4f, 0.1f); yield return Boot.Shot("t" + loc.ToString("00") + "b_tank"); }
+                }
                 Cmd(w => w.B(TF.Cmd.Abandon)); yield return new WaitForSeconds(2.5f);
                 HUD.CloseAllPopups();
             }

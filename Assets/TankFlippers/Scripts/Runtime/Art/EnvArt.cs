@@ -13,6 +13,7 @@ namespace TF
         public Color trim = Mats.Hex("f4f0ea");
         public float height = 2.8f;
         public bool ceilingOn = true;
+        public ExtStyle ext;   // null = no exterior (an inner room or a backdrop)
     }
 
     /// <summary>Environment building blocks: rooms, furniture, set dressing.</summary>
@@ -166,6 +167,7 @@ namespace TF
                 }
             }
             Mats.MakeObj("Trim", trimMb.ToMesh("trim"), Mats.Vertex, root.transform);
+            if (st.ext != null) HouseArt.Exterior(root.transform, min, max, h, st.ext, openings, windows);
             return root;
         }
 

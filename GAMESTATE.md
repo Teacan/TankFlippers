@@ -1,6 +1,6 @@
 # Tank Flippers: Game State and Roadmap
 
-_Last updated: 2026-12-17 (owner feedback round: bubbles, bonk, glass aim, shop back door, visible dirt, Fishdex collected, put-back rule, human arms, in-hand cleaning, customer faces and reactions, backyard ponds, round-2 bug batch, cleaning feel, fish life, lighting, perks, plant effects, gravel swap, workshop: cleaning table, Decor Studio, shelves, FishBay, setup jobs, night jobs: lake poaching and the fish heist). Round 2 is complete._ **Update this file every time you push** (move items, add the date).
+_Last updated: 2026-12-17 (owner feedback round: bubbles, bonk, glass aim, shop back door, visible dirt, Fishdex collected, put-back rule, human arms, in-hand cleaning, customer faces and reactions, backyard ponds, round-2 bug batch, cleaning feel, fish life, lighting, perks, plant effects, gravel swap, workshop: cleaning table, Decor Studio, shelves, FishBay, setup jobs, night jobs: lake poaching and the fish heist; visual polish pass: house exteriors, yards and streets, phone redesign). Round 2 is complete._ **Update this file every time you push** (move items, add the date).
 
 Legend: ✅ done and verified in an automated run · 🟡 implemented, needs more testing or polish · ⬜ planned
 
@@ -313,6 +313,26 @@ Also fixed in the workshop batch (2026-12-17): the gravel bags had been inserted
 shifted the ids of the bucket, package and junk (older saves would have loaded the bucket as a gravel bag); new
 items now always go at the end. Things still held when you leave the shop for a job used to vanish: they're now set
 down where you stood and saved.
+
+### Visual polish pass (owner request 2026-12-17: "polish the visuals: phone, characters, objects, environment, houses")
+1. ✅ House exteriors (2026-12-17): every building now has a real outside instead of the inside wallpaper:
+   `Art/HouseArt.cs` builds the skin from an `ExtStyle` (siding, brick, stucco, boards or corrugated metal; gable, hip,
+   gambrel or flat roofs with shingles, clay tiles or metal), with plinth, corner boards, cornice, gutters and
+   downspouts, framed windows with sills, shutters, window boxes and striped awnings, door canopies or a columned
+   portico, porch lights, house numbers, chimneys and rooftop AC units. Each location has its own style (Edna's pink
+   cottage, the Villa's hip-roofed stucco with a portico, the red gambrel barn with sliding doors, Sushi Zen's
+   lanterns, glowing signs for the dentist, Kraken Labs, the Oceanarium and Splashtopia, a real lighthouse tower with
+   a turning beam). Set `RoomStyle.ext` to give a room an exterior.
+2. ✅ Yards and streets (2026-12-17): `Locations.Yard` adds lawn to the horizon, sidewalks and curbs, the van's
+   driveway, stepping-stone paths, hedges, flower beds, mailboxes, fences, benches, planters and street lights (lit
+   at night). Across the road: neighbour houses (residential), a crop field with silos and hay bales (rural), or a
+   beach and sea (coastal). Grass tufts are unlit so the outline pass no longer inks them black. Tour test:
+   `-tf_test tour -tf_ext 1` adds street, corner and across-the-road shots.
+3. ✅ Phone redesign (2026-12-17): `UI/IconPainter.cs` rasterises vector (SDF) art: a drawn glyph per app on a
+   shaded squircle, soft drop shadows, wallpaper waves. The case takes the player's colour, with side buttons, a rim
+   light, a camera notch and a glass sheen. The home screen has a big clock, the weekday, and a widget with money,
+   level, XP and today's job. The status bar has drawn signal and battery icons. App headers take the app's colour
+   and icon. Checked at 1080p and 1440p.
 
 ### Before that
 

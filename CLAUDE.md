@@ -41,7 +41,7 @@ Tools/run.sh -tf_test workshop         # gift, cleaning table unfold/clamp/scrub
 Tools/run.sh -tf_test fishbay          # FishBay app: buy every listing, check conditions / scams / deliveries (b01..b04)
 Tools/run.sh -tf_test setup            # setup job: bare tank → gravel, gear, decor, water, fish, payout (n01..n06; -tf_loc N)
 Tools/run.sh -tf_test night            # night jobs: lock, lake poach + getaway, busted, heist + owner, raid, cool-off (q00..q14)
-Tools/run.sh -tf_test tour             # visit every job location (-tf_from 1 -tf_to 13), 2 shots each
+Tools/run.sh -tf_test tour             # visit every job location (-tf_from 1 -tf_to 13), 2 shots each; -tf_ext 1 = street/corner/across shots
 TF_W=2560 TF_H=1440 Tools/run.sh -tf_test ui -tf_shotname r1440   # every menu + phone app
 python Tools/sheet.py Tools/out/sheet.png "Tools/out/shots/t*.png"  # contact sheet to review many shots at once
 Tools/run.sh -tf_test title            # title screen screenshot
@@ -106,12 +106,12 @@ Tools/lan.sh                           # host + client on one PC; "sums" lines m
   * **Net minigame:** `NetUpdate` dips the hoop into the tank (`np.NetInWorld`, `worldNetBag`), the client sends
     `Cmd.NetCatch` (39) per fish and the server validates distance to the hoop.
 * **Art:** `MB` mesh builder (transform stack, primitives, rounded boxes), `Mats` (material cache, `Toon`,
-  `Vertex`), `Tex` (procedural textures), `FishArt`, `PropArt`, `EnvArt`, `CharArt` (4 player characters + NPCs),
+  `Vertex`), `Tex` (procedural textures), `FishArt`, `PropArt`, `EnvArt`, `HouseArt` (building exteriors from an `ExtStyle`, yard props, neighbour houses), `CharArt` (4 player characters + NPCs),
   `BodyArt` (`CharLook`, heads with jaw / nose / irises, hair, beards, five-finger `Hand` and `GripHand` around
   a pole), `ToolArt` (viewmodels), `GearArt` (world tools, water trailer, nozzles), `TankView`, `Fx` (particles).
   `MB.Clear()` + `MB.Fill(mesh)` rebuild a mesh in place (the hose tube is rebuilt every frame).
 * **UI** (`UI/`): `UIKit` (code-built uGUI, palette, fonts, `Panel`, `Text`, `Button`, `At`, `Size`),
-  `HUD`, `Phone` (apps enum: Home, Jobs, AquaMart, FishMart, Dex, Messages, Bank, Shop, Crew, Perks, FishBay, Night), `Menus`
+  `HUD`, `IconPainter` (SDF-drawn icons, squircles, soft shadows), `Phone` (apps enum: Home, Jobs, AquaMart, FishMart, Dex, Messages, Bank, Shop, Crew, Perks, FishBay, Night), `Menus`
   (title, slots, character select, join, options, pause), `Icons` (3D → RenderTexture icons).
   Canvas reference resolution 1920×1080 (`ScaleWithScreenSize`, match 0.5) scaled by `Options.UiScale`.
 

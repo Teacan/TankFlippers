@@ -167,8 +167,11 @@ namespace TF
         /// <summary>Footprints of every room built this location, so outdoor trees never grow indoors.</summary>
         static readonly List<Rect> roomRects = new List<Rect>();
 
+        static Vector3 lastMin, lastMax;
+
         static GameObject Room(Transform root, Vector3 min, Vector3 max, RoomStyle st, List<Vector4> openings = null, List<Vector4> windows = null)
         {
+            lastMin = min; lastMax = max;
             roomRects.Add(Rect.MinMaxRect(min.x - 1.6f, min.z - 1.6f, max.x + 1.6f, max.z + 1.6f));
             return EnvArt.Room(root, min, max, st, openings, windows);
         }
@@ -192,10 +195,7 @@ namespace TF
                 Piece(x0, x1, h.yMax, z1); Piece(x0, x1, z0, h.yMin); Piece(x0, h.xMin, h.yMin, h.yMax); Piece(h.xMax, x1, h.yMin, h.yMax);
             }
             foreach (var pc in pieces) mb.Box(pc.center, pc.size, new Color32(255, 255, 255, 255));
-            var tex = Tex.Noisy(grassA, grassB, 6f, 11, "grass" + ColorUtility.ToHtmlStringRGB(grassA));
-            var m = Mats.Toon(Color.white, tex, false, 0.1f, 0.02f, "grass" + ColorUtility.ToHtmlStringRGB(grassA));
-            m.SetTextureScale(Mats._BaseMap, new Vector2(0.5f, 0.5f));
-            var g = Mats.MakeObj("Ground", mb.ToMesh("ground"), m, root);
+            var g = Mats.MakeObj("Ground", mb.ToMesh("ground"), GrassMat(grassA, grassB), root);
             foreach (var pc in pieces) { var bc = g.AddComponent<BoxCollider>(); bc.center = pc.center; bc.size = pc.size; }
             // road
             var road = new MB();
@@ -214,6 +214,24 @@ namespace TF
                     EnvArt.Obj("Tree", Tree(rng, night), root, new Vector3(x, 0, z), (float)rng.NextDouble() * 360);
                 }
             }
+        }
+
+        static Material GrassMat(Color grassA, Color grassB)
+        {
+            var tex = Tex.Noisy(grassA, grassB, 6f, 11, "grass" + ColorUtility.ToHtmlStringRGB(grassA));
+            var m = Mats.Toon(Color.white, tex, false, 0.1f, 0.02f, "grass" + ColorUtility.ToHtmlStringRGB(grassA));
+            m.SetTextureScale(Mats._BaseMap, new Vector2(0.5f, 0.5f));
+            return m;
+        }
+
+        /// <summary>Extra lawn (with a collider) around the lot so the world doesn't end behind the house.</summary>
+        static void Ground(Transform root, Rect r, Color grassA, Color grassB)
+        {
+            if (r.width < 0.05f || r.height < 0.05f) return;
+            var mb = new MB();
+            mb.Box(new Vector3(r.center.x, -0.06f, r.center.y), new Vector3(r.width, 0.1f, r.height), new Color32(255, 255, 255, 255));
+            var g = Mats.MakeObj("GroundX", mb.ToMesh("groundx"), GrassMat(grassA, grassB), root);
+            g.AddComponent<BoxCollider>();
         }
 
         public static MB Tree(System.Random rng, bool dark = false)
@@ -432,8 +450,9 @@ namespace TF
         }
 
         /// <param name="doorX">x of the front door (the wall-0 opening offset; rooms are centred on x = 0).</param>
-        static void HouseFront(Transform root, LocInfo info, System.Random rng, float roomD, Color grassA, Color grassB, bool night = false, float doorX = 0)
+        static void HouseFront(Transform root, LocInfo info, System.Random rng, float roomD, Color grassA, Color grassB, bool night = false, float doorX = 0, int yard = 0)
         {
+            var hmin = lastMin; var hmax = lastMax;
             if (nightMode) { night = true; grassA = H("2e5040"); grassB = H("264636"); }
             Outside(root, new Vector3(0, 0, roomD * 0.5f + 6f), new Vector2(46, 18 + roomD), grassA, grassB, rng, true, night);
             float vanX = doorX > 1.5f ? doorX - 4.6f : -3.2f;
@@ -445,6 +464,182 @@ namespace TF
             // trash next to the van: dump junk on the way out
             info.trashPos = new Vector3(vanX - 2.6f, 0, roomD * 0.5f + 3.6f);
             Station(root, IK.Trash, TrashBin(C("3a7a4a")), info.trashPos, 0, "TRASH", H("c8ffc8"));
+            float lawnZ0 = roomD * 0.5f + 6f - (9f + roomD * 0.5f), lawnZ1 = roomD * 0.5f + 6f + (9f + roomD * 0.5f);
+            Yard(root, info, rng, hmin, hmax, Rect.MinMaxRect(-23, lawnZ0, 23, lawnZ1), roomD + 12f, grassA, grassB, night, doorX, yard);
+        }
+
+        /// <summary>Kerb appeal: sidewalks, a path, a driveway, hedges, street lights and the neighbours across the road.</summary>
+        /// <param name="yard">0 residential, 1 commercial, 2 rural, 3 coastal (the sea across the road)</param>
+        static void Yard(Transform root, LocInfo info, System.Random rng, Vector3 hmin, Vector3 hmax, Rect lawn, float roadZ, Color grassA, Color grassB, bool night, float doorX, int yard)
+        {
+            var r = new System.Random(rng.Next());
+            const float L = 40f;
+            float front = hmax.z + 0.16f, walk0 = roadZ - 4.3f, far1 = roadZ + 4.3f, back = hmin.z - 14f;
+            float farEnd = yard == 3 ? far1 + 0.4f : roadZ + 30f;
+            // the world goes on past the lot: lawn either side, behind the house and across the road
+            Ground(root, Rect.MinMaxRect(-L, back, lawn.xMin, lawn.yMax), grassA, grassB);
+            Ground(root, Rect.MinMaxRect(lawn.xMax, back, L, lawn.yMax), grassA, grassB);
+            Ground(root, Rect.MinMaxRect(lawn.xMin, back, lawn.xMax, lawn.yMin), grassA, grassB);
+            Ground(root, Rect.MinMaxRect(-L, lawn.yMax, L, farEnd), grassA, grassB);
+            var mb = new MB();
+            Color32 conc = C("c9c5bd"), joint = C("a9a59d"), curb = C("dedad2"), pave = C("d2cab8");
+            foreach (var x0 in new[] { -L, lawn.xMax })
+            {
+                float x1 = x0 < 0 ? lawn.xMin : L;
+                mb.Box(new Vector3((x0 + x1) * 0.5f, -0.005f, roadZ), new Vector3(x1 - x0, 0.01f, 5f), C("5a5a64"));
+                for (float x = x0 + 1f; x < x1 - 0.7f; x += 3f) mb.Box(new Vector3(x, 0.001f, roadZ), new Vector3(1.4f, 0.01f, 0.15f), C("f0f0e0"));
+            }
+            foreach (var sg in new[] { -1f, 1f })
+            {
+                float zc = roadZ + sg * 3.46f, zk = roadZ + sg * 2.55f;
+                mb.Box(new Vector3(0, 0.012f, zc), new Vector3(2 * L, 0.045f, 1.68f), conc);
+                for (float x = -L + 0.8f; x < L; x += 1.6f) mb.Box(new Vector3(x, 0.036f, zc), new Vector3(0.025f, 0.004f, 1.68f), joint);
+                mb.Box(new Vector3(0, 0.025f, zk), new Vector3(2 * L, 0.09f, 0.14f), curb);
+            }
+            // driveway under the van and trailer, out to the road
+            float vx = info.van.x, vz = info.van.z;
+            mb.Box(new Vector3(vx - 2.4f, 0.004f, vz), new Vector3(10.2f, 0.03f, 3.0f), C("b8b4ac"));
+            if (walk0 - vz - 1.5f > 0.1f) mb.Box(new Vector3(vx, 0.004f, (vz + 1.5f + walk0) * 0.5f), new Vector3(2.8f, 0.03f, walk0 - vz - 1.5f), C("b8b4ac"));
+            for (float x = vx - 7.3f; x < vx + 2.6f; x += 2.0f) mb.Box(new Vector3(x, 0.02f, vz), new Vector3(0.025f, 0.004f, 3.0f), joint);
+            // stepping-stone path from the door to the sidewalk
+            for (float z = front + 0.7f; z < walk0 - 0.25f; z += 0.62f)
+                for (int k = -1; k <= 1; k += 2)
+                {
+                    mb.Push(new Vector3(doorX + k * 0.31f + ((float)r.NextDouble() - 0.5f) * 0.06f, 0.008f, z), Quaternion.Euler(0, ((float)r.NextDouble() - 0.5f) * 8f, 0));
+                    mb.Box(Vector3.zero, new Vector3(0.56f, 0.04f, 0.52f), Mats.Shade(pave, 0.9f + (float)r.NextDouble() * 0.15f));
+                    mb.Pop();
+                }
+            if (yard <= 1)
+            {
+                Color32 leaf = yard == 0 ? C("4a8a3a") : C("3a7a3a");
+                float gap = yard == 0 ? 1.05f : 1.75f, hz = front + 0.42f;
+                foreach (var (x0, x1) in new[] { (hmin.x + 0.25f, doorX - gap), (doorX + gap, hmax.x - 0.25f) })
+                {
+                    if (x1 - x0 < 0.8f) continue;
+                    EnvArt.Obj("Hedge", HouseArt.Hedge(x1 - x0, yard == 0 ? 0.62f : 0.5f, 0.55f, r, leaf), root, new Vector3((x0 + x1) * 0.5f, 0, hz), 0, false);
+                    if (yard == 0) HouseArt.Flowers(mb, new Vector3((x0 + x1) * 0.5f, 0, hz + 0.5f), x1 - x0 - 0.2f, 0.3f, r);
+                }
+            }
+            if (yard == 0)
+            {
+                Color32[] boxes = { C("2a4a8a"), C("c83a2a"), C("2a2a30"), C("3a6a3a"), C("f4f0e8") };
+                EnvArt.Obj("Mailbox", HouseArt.Mailbox(boxes[r.Next(boxes.Length)]), root, new Vector3(doorX + 1.0f, 0, walk0 - 0.4f), 0, false);
+                EnvArt.Obj("Gnome", Gnome(r), root, new Vector3(doorX - 1.5f, 0, front + 1.5f), 160f, false);
+            }
+            if (yard == 1)
+            {
+                foreach (var k in new[] { -1.35f, 1.35f }) EnvArt.Obj("Planter", HouseArt.Planter(r, C("5a6a78")), root, new Vector3(doorX + k, 0, front + 0.8f), 0, false);
+                EnvArt.Obj("Bench", HouseArt.Bench(C("b08050")), root, new Vector3(doorX + 2.4f, 0, front + 3.2f), -90);
+            }
+            if (yard == 0 || yard >= 2)
+                foreach (var fx in new[] { -13.5f, 13.5f })
+                {
+                    if (Mathf.Abs(fx) < Mathf.Max(Mathf.Abs(hmin.x), Mathf.Abs(hmax.x)) + 0.6f) continue;
+                    float z0 = front - 0.4f, z1 = walk0 - 0.3f;
+                    var f = yard == 0 ? PicketFence(z1 - z0, C("f4f0e8")) : HouseArt.RailFence(z1 - z0, C("9a7a5a"));
+                    EnvArt.Obj("Fence", f, root, new Vector3(fx, 0, (z0 + z1) * 0.5f), 90);
+                }
+            // street lights along both sidewalks (lit after dark)
+            if (yard != 2)
+            {
+                for (float x = -L + 6f; x < L - 4f; x += 12.5f)
+                {
+                    float xx = x + ((float)r.NextDouble() - 0.5f) * 1.5f;
+                    if (Mathf.Abs(xx - doorX) < 1.8f || Mathf.Abs(xx - vx) < 2.2f) xx += 3.4f;
+                    EnvArt.Obj("Streetlight", HouseArt.StreetLight(night), root, new Vector3(xx, 0, walk0 + 0.3f), 0, false);
+                    if (night && Mathf.Abs(xx) < 17f) StreetGlow(root, new Vector3(xx, 3.9f, walk0 + 1.3f));
+                }
+                if (yard != 3) for (float x = -L + 12f; x < L - 4f; x += 12.5f) EnvArt.Obj("Streetlight", HouseArt.StreetLight(night), root, new Vector3(x, 0, far1 - 0.3f), 180, false);
+            }
+            // across the road
+            if (yard <= 1)
+            {
+                Color32 leaf = C("4a8a3a");
+                for (int i = 0; i < 6; i++)
+                {
+                    float x = -32f + i * 12.8f + ((float)r.NextDouble() - 0.5f) * 2f, z = far1 + 4.5f + (float)r.NextDouble() * 1.5f;
+                    EnvArt.Obj("Neighbor", HouseArt.NeighborHouse(r, night, out float ndx), root, new Vector3(x, 0, z), 180);
+                    float dx = x - ndx;
+                    for (float pz = far1 + 0.35f; pz < z - 0.85f; pz += 0.62f) mb.Box(new Vector3(dx, 0.008f, pz), new Vector3(1.0f, 0.04f, 0.5f), Mats.Shade(pave, 0.92f + (float)r.NextDouble() * 0.1f));
+                    foreach (var k in new[] { -1f, 1f }) EnvArt.Obj("Hedge", HouseArt.Hedge(2.0f, 0.55f, 0.5f, r, leaf), root, new Vector3(dx + k * 1.9f, 0, z - 0.5f), 0, false);
+                    for (int t = 0; t < 2; t++) EnvArt.Obj("Tree", Tree(r, night), root, new Vector3(x + ((float)r.NextDouble() - 0.5f) * 9f, 0, z + 9f + (float)r.NextDouble() * 8f), (float)r.NextDouble() * 360);
+                }
+            }
+            else if (yard == 2)
+            {
+                var crops = new MB();
+                for (int row = 0; row < 9; row++)
+                {
+                    float z = far1 + 1.8f + row * 1.3f;
+                    crops.Box(new Vector3(0, 0.0f, z), new Vector3(2 * L - 4, 0.06f, 0.75f), C("6a4a30"));
+                    for (float x = -L + 2.5f; x < L - 2.5f; x += 0.9f) crops.Box(new Vector3(x + (row % 2) * 0.45f, 0.17f, z), new Vector3(0.32f, 0.3f, 0.32f), Mats.Shade(C("6ab840"), 0.85f + (float)r.NextDouble() * 0.3f));
+                }
+                EnvArt.Obj("Crops", crops, root, Vector3.zero, 0, false);
+                EnvArt.Obj("FieldFence", HouseArt.RailFence(2 * L - 2, C("9a7a5a")), root, new Vector3(0, 0, far1 + 0.6f), 0);
+                var silo = new MB();
+                silo.Cylinder(Vector3.zero, 9f, 2.0f, 2.0f, 20, C("c8ccd0"));
+                silo.Sphere(new Vector3(0, 9f, 0), new Vector3(2.0f, 1.3f, 2.0f), C("a8acb0"), 8, 20);
+                for (int k = 1; k < 9; k++) silo.Torus(new Vector3(0, k, 0), 2.01f, 0.03f, 24, 3, C("9aa0a8"));
+                EnvArt.Obj("Silo", silo, root, new Vector3(22f, 0, far1 + 19f), 0);
+                EnvArt.Obj("Silo", silo, root, new Vector3(27f, 0, far1 + 21f), 0);
+                foreach (var hp in new[] { new Vector3(-10.5f, 0, front + 3f), new Vector3(-11.2f, 0, front + 4.4f), new Vector3(10.8f, 0, front + 2.6f) })
+                    EnvArt.Obj("Hay", HouseArt.HayBale(), root, hp, (float)r.NextDouble() * 360f);
+            }
+            else
+            {
+                var beach = new MB();
+                beach.Box(new Vector3(0, -0.2f, far1 + 3.2f), new Vector3(2 * L, 0.42f, 5.6f), night ? C("8a8068") : C("e0d0a0"));
+                for (int i = 0; i < 40; i++)
+                {
+                    float x = -L + (float)r.NextDouble() * 2 * L, s = 0.3f + (float)r.NextDouble() * 0.7f;
+                    beach.Sphere(new Vector3(x, 0, far1 + 5.8f + (float)r.NextDouble() * 0.6f), new Vector3(s * 1.3f, s * 0.8f, s), Mats.Shade(C("5a5a60"), 0.8f + (float)r.NextDouble() * 0.4f), 4, 6);
+                }
+                EnvArt.Obj("Beach", beach, root, Vector3.zero, 0, false);
+                var sea = new MB();
+                sea.Box(new Vector3(0, -0.4f, far1 + 66f), new Vector3(240f, 0.1f, 120f), night ? C("16304a") : C("2a6a8a"));
+                Mats.MakeObj("Sea", sea.ToMesh("sea"), Mats.Toon(Color.white, null, false, 0.15f, 0.5f, "sea"), root, false);
+            }
+            // trees in the extra lawn around the lot
+            for (int i = 0; i < 18; i++)
+            {
+                float x = ((float)r.NextDouble() * 2 - 1) * (L - 2), z = back + 2 + (float)r.NextDouble() * (walk0 - back - 4);
+                if (x > lawn.xMin + 1 && x < lawn.xMax - 1 && z > lawn.yMin) continue;
+                if (InsideRoom(x, z)) continue;
+                EnvArt.Obj("Tree", Tree(r, night), root, new Vector3(x, 0, z), (float)r.NextDouble() * 360);
+            }
+            EnvArt.Obj("Yard", mb, root, Vector3.zero, 0, false);
+            // grass tufts on the front lawn (off the path, driveway and beds)
+            // unlit (the outline pass would ink every thin blade black), coloured like the sunlit lawn
+            Color32 tb = Mats.Shade((Color32)grassB, night ? 0.9f : 1.05f), tt = Mats.Shade((Color32)grassA, night ? 1.1f : 1.38f);
+            var tuftMat = Mats.Particle(null, false);
+            var tufts = HouseArt.GrassTufts(r, Rect.MinMaxRect(-22f, front, 22f, walk0 - 0.1f), 900, tb, tt, (x, z) =>
+                Mathf.Abs(x - doorX) > 0.85f && !(x > vx - 7.6f && x < vx + 2.8f && Mathf.Abs(z - vz) < 1.7f) && !(Mathf.Abs(x - vx) < 1.6f && z > vz)
+                && !(z < front + 1.1f && x > hmin.x - 0.4f && x < hmax.x + 0.4f) && !InsideRoom(x, z) || (z > front + 1.1f && Mathf.Abs(x) > 14f));
+            Mats.MakeObj("Tufts", tufts.ToMesh("tufts"), tuftMat, root, false);
+            if (yard != 3)
+            {
+                var t2 = HouseArt.GrassTufts(r, Rect.MinMaxRect(-L, far1 + 0.3f, L, far1 + 4f), 260, tb, tt, (x, z) => true);
+                Mats.MakeObj("Tufts2", t2.ToMesh("tufts2"), tuftMat, root, false);
+            }
+        }
+
+        /// <summary>A shop sign on a facade (board + text, optional neon glow).</summary>
+        static void FacadeSign(Transform root, string text, Vector3 pos, Vector2 size, Color32 bg, Color32 edge, Color textC, float textSize, bool glow = false)
+        {
+            var mb = new MB();
+            mb.RoundBox(Vector3.zero, new Vector3(size.x, size.y, 0.08f), 0.03f, bg, 1);
+            mb.Box(new Vector3(0, 0, -0.01f), new Vector3(size.x + 0.08f, size.y + 0.08f, 0.06f), edge);
+            var go = EnvArt.Obj("FacadeSign", mb, root, pos, 0, false);
+            Label(go.transform, text, new Vector3(0, 0, 0.045f), 0, textSize, textC, glow);
+        }
+
+        static void StreetGlow(Transform root, Vector3 pos)
+        {
+            var go = new GameObject("StreetGlow");
+            go.transform.SetParent(root, false);
+            go.transform.localPosition = pos;
+            var l = go.AddComponent<Light>();
+            l.type = LightType.Point; l.color = H("ffd8a0"); l.range = 11f; l.intensity = 1.6f; l.shadows = LightShadows.None;
         }
 
         static void Lights(Color sun, float intensity, Vector3 euler, Color sky, Color ground, Color top, Color hor, Color bot, float clouds = 0.5f, float stars = 0f)
@@ -663,17 +858,19 @@ namespace TF
             LightSwitch(root, new Vector3(-1.75f, 1.3f, 4.97f), 180);
             // sales floor 14 x 10, back room 14 x 5 behind (-z)
             var st = new RoomStyle { wallA = H("bfe6e8"), wallB = H("9fd4d8"), wallPattern = 3, floorA = H("e8e0d0"), floorB = H("c8bca8"), floorType = 4, height = 3.4f, trim = H("2f8fb0") };
+            st.ext = new ExtStyle { wall = 0, wallC = H("f6f3ea"), trim = H("2f8fb0"), roof = 1, awning = H("2f8fb0"), canopy = false, skip = 1 << 1, door = H("2f8fb0"), plinth = H("6a7a80") };
             Room(root, new Vector3(-7, 0, -5), new Vector3(7, 0, 5), st,
                 // wall 1 (-z) runs from +x to -x, so offset -4.5 puts the back door at x = +4.5, lined up with the
                 // back room's door (its wall 0 runs -x to +x) and the delivery pad behind it
                 new List<Vector4> { new Vector4(0, 0, 2.2f, 2.6f), new Vector4(1, -4.5f, 1.4f, 2.3f) },
                 new List<Vector4> { new Vector4(0, -4.2f, 3.6f, 1.6f), new Vector4(0, 4.2f, 3.6f, 1.6f) });
             var back = new RoomStyle { wallA = H("d8d0c4"), wallB = H("c8bcb0"), wallPattern = 0, floorA = H("8a8a8a"), floorB = H("6a6a6a"), floorType = 2, height = 3.0f, trim = H("6a5a4a") };
+            back.ext = new ExtStyle { wall = 1, wallC = H("b8644a"), wallC2 = H("d8d0c4"), trim = H("e8e0d4"), roof = 1, skip = 1 << 0, porchLight = false, canopy = false, plinth = H("7a7468") };
             Room(root, new Vector3(-7, 0, -10.2f), new Vector3(7, 0, -5.2f), back,
                 new List<Vector4> { new Vector4(0, 4.5f, 1.4f, 2.3f) }, null);
             Outside(root, new Vector3(0, 0, 8.5f), new Vector2(50, 22), H("6fc05a"), H("58a848"), rng);
             // shop sign over the door
-            var sign = EnvArt.Obj("ShopSign", EnvArt.Sign("", new Vector2(5.2f, 1.0f), C("2f8fb0"), C("ffd040")), root, new Vector3(0, 3.0f, 5.15f), 0, false);
+            var sign = EnvArt.Obj("ShopSign", EnvArt.Sign("", new Vector2(5.2f, 1.0f), C("2f8fb0"), C("ffd040")), root, new Vector3(0, 3.38f, 5.22f), 0, false);
             Label(sign.transform, Meta.I.shopName.ToUpper(), new Vector3(0, 0.05f, 0.04f), 0, 0.6f, H("fff8e0"));
             // counter with register
             var counter = EnvArt.Obj("Counter", EnvArt.Counter(3.0f, C("2f8fb0"), C("f0e8d8")), root, new Vector3(4.6f, 0, 2.6f), -90);
@@ -738,6 +935,7 @@ namespace TF
             info.van = new Vector3(-6.5f, 0, 9.5f); info.vanYaw = 90;
             Van(root, info.van, info.vanYaw);
             Spawns(info, new Vector3(0, 0.05f, 2.2f), 180);
+            Yard(root, info, rng, new Vector3(-7, 0, -10.2f), new Vector3(7, 0, 5), Rect.MinMaxRect(-25, -2.5f, 25, 19.5f), 16.5f, H("6fc05a"), H("58a848"), false, 0, 1);
             info.placeArea = new Bounds(new Vector3(-1.0f, 0, -0.5f), new Vector3(11.5f, 4, 8.5f));
             info.keepClear.Add(new Bounds(new Vector3(4.5f, 1, -4.0f), new Vector3(1.9f, 4, 2.2f)));   // back-room door
             info.keepClear.Add(new Bounds(new Vector3(0f, 1, 4.0f), new Vector3(2.8f, 4, 2.2f)));      // front door
@@ -752,8 +950,9 @@ namespace TF
             Lights(H("ffe8c8"), 1.2f, new Vector3(40, 60, 0), H("b0b0c8"), H("6a5040"), H("5aa0e8"), H("ffe0c0"), H("9aa0a0"));
             var st = new RoomStyle { wallA = H("f0d8d8"), wallB = H("e0b8c0"), wallPattern = 1, floorA = H("9a6a4a"), floorB = H("6a4630"), floorType = 0 };
             float D = 7;
+            st.ext = new ExtStyle { wall = 0, wallC = H("f4dcd4"), trim = H("fffaf4"), roofC = H("6a4a58"), shutter = H("8a4a6a"), windowBoxes = true, chimney = true, door = H("6a9a6a"), number = "12" };
             Room(root, new Vector3(-3.5f, 0, -D / 2), new Vector3(3.5f, 0, D / 2), st, new List<Vector4> { new Vector4(0, 1.6f, 1.1f, 2.2f) }, new List<Vector4> { new Vector4(2, 0, 1.6f, 1.2f) });
-            HouseFront(root, info, rng, D, H("7cc860"), H("62b050"), false, 1.6f);
+            HouseFront(root, info, rng, D, H("7cc860"), H("62b050"), false, 1.6f, 0);
             EnvArt.Obj("Sofa", EnvArt.Sofa(C("c86a8a"), 2.0f), root, new Vector3(0.4f, 0, 1.9f), 180);
             EnvArt.Obj("Rug", EnvArt.Rug(new Vector2(2.4f, 1.6f), C("8a4a6a"), C("f0c870")), root, new Vector3(0.4f, 0, 0.4f), 0, false);
             EnvArt.Obj("Table", EnvArt.Table(new Vector3(0.7f, 0.45f, 0.7f), C("8a5a34"), true), root, new Vector3(0.4f, 0, 0.5f), 0);
@@ -775,8 +974,9 @@ namespace TF
             Lights(H("e8e0ff"), 0.9f, new Vector3(25, 120, 0), H("9090b8"), H("4a4050"), H("2a3a6a"), H("e08a6a"), H("5a5060"), 0.3f, 0.2f);
             var st = new RoomStyle { wallA = H("c8d8a8"), wallB = H("a8b888"), wallPattern = 0, floorA = H("6a6a8a"), floorB = H("4a4a6a"), floorType = 3, height = 2.6f };
             float D = 5;
+            st.ext = new ExtStyle { wall = 1, wallC = H("a85a40"), wallC2 = H("d8cfc4"), trim = H("e8e2d6"), roof = 1, door = H("3a5a8a"), number = "4B", canopy = false };
             Room(root, new Vector3(-2.5f, 0, -D / 2), new Vector3(2.5f, 0, D / 2), st, new List<Vector4> { new Vector4(0, 1.3f, 1.0f, 2.1f) }, new List<Vector4> { new Vector4(2, 0.5f, 1.2f, 1.0f) });
-            HouseFront(root, info, rng, D, H("5aa048"), H("4a8a3a"), false, 1.3f);
+            HouseFront(root, info, rng, D, H("5aa048"), H("4a8a3a"), false, 1.3f, 1);
             EnvArt.Obj("Bed", EnvArt.Bed(C("5a7ac8"), C("4a3a2a")), root, new Vector3(-1.4f, 0, 0.3f), 90);
             EnvArt.Obj("Desk", EnvArt.Desk(C("9a7a5a"), true), root, new Vector3(1.7f, 0, -0.4f), -90);
             EnvArt.Obj("Chair", EnvArt.Chair(C("e04040")), root, new Vector3(1.1f, 0, -0.4f), 90);
@@ -800,8 +1000,10 @@ namespace TF
             Lights(H("ffffff"), 1.3f, new Vector3(50, 20, 0), H("c0d0e0"), H("708090"), H("6ab0f0"), H("e0f4ff"), H("a0b0c0"));
             var st = new RoomStyle { wallA = H("e8f4f4"), wallB = H("d0e8e8"), wallPattern = 3, floorA = H("e0e8ec"), floorB = H("b8c8d0"), floorType = 1, height = 2.9f, trim = H("40b0c0") };
             float D = 8;
+            st.ext = new ExtStyle { wall = 2, wallC = H("f4f8f8"), trim = H("40b0c0"), roof = 1, awning = H("40b0c0"), door = H("40b0c0"), canopy = false, plinth = H("9aa8ac"), number = "88" };
             Room(root, new Vector3(-4.5f, 0, -D / 2), new Vector3(4.5f, 0, D / 2), st, new List<Vector4> { new Vector4(0, 0, 1.6f, 2.3f) }, new List<Vector4> { new Vector4(0, -2.8f, 2.0f, 1.3f) });
-            HouseFront(root, info, rng, D, H("78c868"), H("60b058"));
+            HouseFront(root, info, rng, D, H("78c868"), H("60b058"), false, 0, 1);
+            FacadeSign(root, "DR. MOLAR  ·  DENTAL", new Vector3(0, 2.8f, D / 2 + 0.21f), new Vector2(3.4f, 0.5f), C("40b0c0"), C("ffffff"), Color.white, 0.3f);
             for (int i = 0; i < 5; i++) EnvArt.Obj("Chair" + i, EnvArt.Chair(C("40b0c0")), root, new Vector3(-3.9f, 0, -2f + i * 0.75f), 90);
             for (int i = 0; i < 4; i++) EnvArt.Obj("ChairR" + i, EnvArt.Chair(C("40b0c0")), root, new Vector3(3.9f, 0, -1.5f + i * 0.75f), -90);
             EnvArt.Obj("Desk", EnvArt.Counter(2.4f, C("ffffff"), C("40b0c0")), root, new Vector3(2.2f, 0, 2.8f), 180);
@@ -824,8 +1026,9 @@ namespace TF
             Lights(H("fff0d0"), 1.3f, new Vector3(45, 70, 0), H("b0c0d8"), H("6a5a40"), H("5aa0f0"), H("d8ecff"), H("90a0a8"));
             var st = new RoomStyle { wallA = H("f4e8c8"), wallB = H("e0d0a8"), wallPattern = 2, floorA = H("b88a5a"), floorB = H("8a603a"), floorType = 0, height = 2.8f };
             float D = 9;
+            st.ext = new ExtStyle { wall = 0, wallC = H("c8dcec"), trim = H("ffffff"), roofC = H("4a5060"), shutter = H("2a4a6a"), windowBoxes = true, chimney = true, door = H("c84a3a"), number = "27" };
             Room(root, new Vector3(-5, 0, -D / 2), new Vector3(5, 0, D / 2), st, new List<Vector4> { new Vector4(0, 2.5f, 1.2f, 2.2f) }, new List<Vector4> { new Vector4(0, -2, 2.4f, 1.3f), new Vector4(2, 0, 2.0f, 1.3f) });
-            HouseFront(root, info, rng, D, H("80d068"), H("68b858"), false, 2.5f);
+            HouseFront(root, info, rng, D, H("80d068"), H("68b858"), false, 2.5f, 0);
             EnvArt.Obj("Sofa", EnvArt.Sofa(C("5a8ac8"), 2.6f), root, new Vector3(0, 0, 1.6f), 180);
             EnvArt.Obj("TV", EnvArt.TV(1.4f), root, new Vector3(0, 0, -4.2f), 0);
             EnvArt.Obj("Rug", EnvArt.Rug(new Vector2(3.0f, 2.2f), C("c86a3a"), C("f0e0a0")), root, new Vector3(0, 0, -0.5f), 0, false);
@@ -850,8 +1053,20 @@ namespace TF
             Lights(H("ffd8a8"), 0.7f, new Vector3(20, 200, 0), H("8070a0"), H("4a3020"), H("1a1a40"), H("f08a5a"), H("3a3040"), 0.2f, 0.6f);
             var st = new RoomStyle { wallA = H("e8dcc0"), wallB = H("c8b890"), wallPattern = 4, floorA = H("5a3a24"), floorB = H("3a2418"), floorType = 0, height = 3.0f, trim = H("2a1a10") };
             float D = 9;
+            st.ext = new ExtStyle { wall = 3, wallC = H("5a3e2c"), trim = H("2a1a10"), roofTex = 1, roofC = H("3a3e48"), awning = H("c83a2a"), door = H("c83a2a"), plinth = H("5a5650"), pitch = 26f, canopy = false };
             Room(root, new Vector3(-5, 0, -D / 2), new Vector3(5, 0, D / 2), st, new List<Vector4> { new Vector4(0, 0, 1.4f, 2.3f) }, new List<Vector4> { new Vector4(0, -3, 2.2f, 1.2f), new Vector4(0, 3, 2.2f, 1.2f) });
-            HouseFront(root, info, rng, D, H("5a8a48"), H("4a7a3a"), true);
+            HouseFront(root, info, rng, D, H("5a8a48"), H("4a7a3a"), true, 0, 1);
+            FacadeSign(root, "SUSHI ZEN", new Vector3(0, 2.86f, D / 2 + 0.21f), new Vector2(2.6f, 0.55f), C("2a1a10"), C("c83a2a"), H("ffd8a0"), 0.4f, true);
+            foreach (var lx in new[] { -1.1f, 1.1f })
+            {
+                var ln = new MB();
+                ln.Box(new Vector3(0, 0.42f, -0.2f), new Vector3(0.04f, 0.04f, 0.42f), C("2a1a10"));
+                ln.Cylinder(new Vector3(0, 0.3f, 0), 0.12f, 0.01f, 0.01f, 4, C("2a1a10"));
+                ln.Sphere(Vector3.zero, new Vector3(0.2f, 0.28f, 0.2f), G("ff5a3a"), 8, 12);
+                ln.Cylinder(new Vector3(0, 0.24f, 0), 0.05f, 0.1f, 0.1f, 10, C("2a1a10"));
+                ln.Cylinder(new Vector3(0, -0.3f, 0), 0.05f, 0.1f, 0.1f, 10, C("2a1a10"));
+                EnvArt.Obj("SushiLantern", ln, root, new Vector3(lx, 1.95f, D / 2 + 0.6f), 0, false);
+            }
             EnvArt.Obj("Bar", EnvArt.Counter(5.0f, C("3a2418"), C("e8d8b0")), root, new Vector3(0, 0, -1.5f), 0);
             for (int i = 0; i < 6; i++)
             {
@@ -877,8 +1092,9 @@ namespace TF
             Lights(H("fff4e0"), 1.35f, new Vector3(55, 40, 0), H("c0c0d8"), H("7a6a50"), H("5ab0ff"), H("e8f4ff"), H("b0b8c0"));
             var st = new RoomStyle { wallA = H("f8f0e0"), wallB = H("e8d8b8"), wallPattern = 2, floorA = H("f0ece4"), floorB = H("2a2a2a"), floorType = 4, height = 4.0f, trim = H("d4aa3a") };
             float D = 12;
+            st.ext = new ExtStyle { wall = 2, wallC = H("f4e6cc"), trim = H("fffaf0"), roof = 2, roofTex = 1, roofC = H("c0603a"), shutter = H("3a6a5a"), windowBoxes = true, chimney = true, portico = true, door = H("6a3a2a"), plinth = H("b8ac98"), pitch = 24f, number = "1" };
             Room(root, new Vector3(-7, 0, -D / 2), new Vector3(7, 0, D / 2), st, new List<Vector4> { new Vector4(0, 0, 2.2f, 3.0f) }, new List<Vector4> { new Vector4(0, -4, 2.6f, 2.0f), new Vector4(0, 4, 2.6f, 2.0f), new Vector4(2, 0, 3f, 2f), new Vector4(3, 0, 3f, 2f) });
-            HouseFront(root, info, rng, D, H("78d060"), H("60b850"));
+            HouseFront(root, info, rng, D, H("78d060"), H("60b850"), false, 0, 0);
             EnvArt.Obj("Sofa1", EnvArt.Sofa(C("8a2a4a"), 2.6f), root, new Vector3(-3.5f, 0, 2.5f), 180);
             EnvArt.Obj("Sofa2", EnvArt.Sofa(C("8a2a4a"), 2.6f), root, new Vector3(3.5f, 0, 2.5f), 180);
             EnvArt.Obj("Rug", EnvArt.Rug(new Vector2(5f, 3f), C("8a2a4a"), C("d4aa3a")), root, new Vector3(0, 0, 0.5f), 0, false);
@@ -904,8 +1120,10 @@ namespace TF
             Lights(H("8060c0"), 0.35f, new Vector3(30, 10, 0), H("403060"), H("201830"), H("0a0a20"), H("302050"), H("100818"), 0.1f, 0.9f);
             var st = new RoomStyle { wallA = H("5a6a6a"), wallB = H("4a5858"), wallPattern = 0, floorA = H("4a4a50"), floorB = H("3a3a40"), floorType = 2, height = 3.0f, trim = H("2a2a30") };
             float D = 10;
+            st.ext = new ExtStyle { wall = 4, wallC = H("8a9298"), trim = H("3a3e44"), roof = 1, door = H("5a6a5a"), canopy = false, plinth = H("5a5e60"), number = "13" };
             Room(root, new Vector3(-6, 0, -D / 2), new Vector3(6, 0, D / 2), st, new List<Vector4> { new Vector4(0, 4, 1.2f, 2.2f) }, null);
-            HouseFront(root, info, rng, D, H("3a5a3a"), H("2a4a30"), true, 4.0f);
+            HouseFront(root, info, rng, D, H("3a5a3a"), H("2a4a30"), true, 4.0f, 1);
+            FacadeSign(root, "KRAKEN LABS", new Vector3(4, 2.72f, D / 2 + 0.21f), new Vector2(2.3f, 0.42f), C("1a1e24"), C("3a3e44"), H("60ff90"), 0.3f, true);
             for (int i = 0; i < 5; i++) EnvArt.Obj("Pipe" + i, EnvArt.Pipe(new Vector3(-6, 2.6f - i * 0.12f, -4.8f + i * 0.3f), new Vector3(6, 2.6f - i * 0.12f, -4.8f + i * 0.3f), 0.06f, C("6a7a6a")), root, Vector3.zero, 0, false);
             EnvArt.Obj("Desk", EnvArt.Desk(C("3a3a40"), true), root, new Vector3(4.6f, 0, 1.0f), -90);
             for (int i = 0; i < 4; i++)
@@ -930,8 +1148,9 @@ namespace TF
             Lights(H("fff8e8"), 1.2f, new Vector3(50, 80, 0), H("b0b8c8"), H("6a6050"), H("70b0f0"), H("e0f0ff"), H("a0a8b0"));
             var st = new RoomStyle { wallA = H("c8ccd0"), wallB = H("b0b4b8"), wallPattern = 0, floorA = H("7a7a80"), floorB = H("5a5a60"), floorType = 2, height = 5.0f, trim = H("4a6a8a") };
             float D = 16;
+            st.ext = new ExtStyle { wall = 3, wallC = H("b03a2a"), trim = H("f4f0e8"), roof = 3, roofC = H("5a5050"), door = H("b03a2a"), plinth = H("7a7468") };
             Room(root, new Vector3(-9, 0, -D / 2), new Vector3(9, 0, D / 2), st, new List<Vector4> { new Vector4(0, 0, 4.0f, 3.6f) }, new List<Vector4> { new Vector4(2, 0, 6f, 1.4f), new Vector4(3, 0, 6f, 1.4f) });
-            HouseFront(root, info, rng, D, H("8ad070"), H("70b860"));
+            HouseFront(root, info, rng, D, H("8ad070"), H("70b860"), false, 0, 2);
             for (int i = 0; i < 6; i++) EnvArt.Obj("Barrel" + i, EnvArt.Barrel(i % 2 == 0 ? C("2f6fb0") : C("e0a030")), root, new Vector3(-8.2f, 0, -6 + i * 1.0f), 0);
             for (int i = 0; i < 4; i++) EnvArt.Obj("Crate" + i, EnvArt.Crate(new Vector3(0.9f, 0.8f, 0.9f), C("b08850")), root, new Vector3(8.0f, 0, -5 + i * 1.2f), i * 13);
             EnvArt.Obj("Pipe", EnvArt.Pipe(new Vector3(-9, 4.2f, -6), new Vector3(9, 4.2f, -6), 0.12f, C("4a6a8a")), root, Vector3.zero, 0, false);
@@ -950,8 +1169,32 @@ namespace TF
             Lights(H("a0c8ff"), 0.6f, new Vector3(40, 30, 0), H("4060a0"), H("203048"), H("2a60b0"), H("9ad0ff"), H("405060"));
             var st = new RoomStyle { wallA = H("1a3a5a"), wallB = H("16304c"), wallPattern = 0, floorA = H("2a3a4a"), floorB = H("1a2a3a"), floorType = 1, height = 6.0f, trim = H("40c0ff") };
             float D = 16;
+            st.ext = new ExtStyle { wall = 2, wallC = H("e8f0f4"), trim = H("40c0ff"), roof = 1, door = H("1a6a9a"), plinth = H("7a8a94"), canopy = false };
             Room(root, new Vector3(-10, 0, -D / 2), new Vector3(10, 0, D / 2), st, new List<Vector4> { new Vector4(0, 0, 3.0f, 3.0f) }, null);
-            HouseFront(root, info, rng, D, H("78c868"), H("60b058"));
+            HouseFront(root, info, rng, D, H("78c868"), H("60b058"), false, 0, 1);
+            FacadeSign(root, "OCEANARIUM", new Vector3(0, 4.5f, D / 2 + 0.22f), new Vector2(8.4f, 1.3f), C("1a6a9a"), C("40c0ff"), Color.white, 1.0f);
+            {
+                // big round porthole windows either side of the entrance, fish swimming behind the glass
+                var pw = new MB();
+                foreach (var px in new[] { -6.2f, 6.2f })
+                {
+                    pw.Push(new Vector3(px, 2.6f, D / 2 + 0.16f), Quaternion.Euler(90, 0, 0));
+                    pw.Cylinder(new Vector3(0, -0.02f, 0), 0.1f, 1.55f, 1.55f, 32, C("40c0ff"));
+                    pw.Cylinder(new Vector3(0, -0.01f, 0), 0.1f, 1.35f, 1.35f, 32, C("1e5a88"));
+                    pw.Pop();
+                    for (int k = 0; k < 12; k++) { float a = k / 12f * Mathf.PI * 2f; pw.Sphere(new Vector3(px + Mathf.Cos(a) * 1.45f, 2.6f + Mathf.Sin(a) * 1.45f, D / 2 + 0.27f), 0.05f, C("d8e8f0"), 4, 6); }
+                    var r2 = new System.Random((int)(px * 10));
+                    for (int f = 0; f < 4; f++)
+                    {
+                        var fp = new Vector3(px + ((float)r2.NextDouble() - 0.5f) * 1.6f, 2.6f + ((float)r2.NextDouble() - 0.5f) * 1.4f, D / 2 + 0.19f);
+                        Color32 fc = f % 2 == 0 ? C("ffb030") : C("ff6a8a");
+                        pw.Sphere(fp, new Vector3(0.22f, 0.12f, 0.02f), fc, 5, 8);
+                        pw.Cone(fp + new Vector3(0.2f, 0, 0), 0.0f, 0.1f, 4, fc);
+                        pw.Push(fp + new Vector3(0.18f, 0, 0), Quaternion.Euler(0, 0, -90)); pw.Cone(Vector3.zero, 0.14f, 0.09f, 6, fc); pw.Pop();
+                    }
+                }
+                EnvArt.Obj("Portholes", pw, root, Vector3.zero, 0, false);
+            }
             for (int i = 0; i < 4; i++)
             {
                 var bench = new MB(); bench.Box(new Vector3(0, 0.4f, 0), new Vector3(2.4f, 0.1f, 0.5f), C("c8a070")); bench.Box(new Vector3(-1, 0.2f, 0), new Vector3(0.1f, 0.4f, 0.4f), C("5a5a64")); bench.Box(new Vector3(1, 0.2f, 0), new Vector3(0.1f, 0.4f, 0.4f), C("5a5a64"));
@@ -973,8 +1216,19 @@ namespace TF
             Lights(H("8090c0"), 0.4f, new Vector3(25, 300, 0), H("40486a"), H("1a1a2a"), H("0a1020"), H("3a4a70"), H("101420"), 0.6f, 1f);
             var st = new RoomStyle { wallA = H("8a7a6a"), wallB = H("6a5a4a"), wallPattern = 0, floorA = H("5a4030"), floorB = H("3a2818"), floorType = 0, height = 3.2f, trim = H("2a1a10") };
             float D = 8;
+            st.ext = new ExtStyle { wall = 1, wallC = H("8a8a86"), wallC2 = H("b8b5ac"), trim = H("e8e4da"), roofC = H("3a4048"), chimney = true, door = H("2a4a5a"), number = "1887" };
             Room(root, new Vector3(-4, 0, -D / 2), new Vector3(4, 0, D / 2), st, new List<Vector4> { new Vector4(0, 0, 1.2f, 2.2f) }, new List<Vector4> { new Vector4(2, 0, 1f, 1f) });
-            HouseFront(root, info, rng, D, H("4a6050"), H("3a5040"), true);
+            roomRects.Add(Rect.MinMaxRect(5.4f, -4.4f, 9.8f, 0.8f));
+            HouseFront(root, info, rng, D, H("4a6050"), H("3a5040"), true, 0, 3);
+            EnvArt.Obj("LighthouseTower", HouseArt.LighthouseTower(11f, true), root, new Vector3(7.6f, 0, -1.8f), 200f);
+            {
+                var beam = new MB();
+                beam.Cone(Vector3.zero, 9f, 1.4f, 16, new Color32(255, 240, 190, 40), false);
+                var bg = Mats.MakeObj("LighthouseBeam", beam.ToMesh("lhbeam"), Mats.Particle(null, true), root, false);
+                bg.transform.localPosition = new Vector3(7.6f, 11.8f, -1.8f);
+                bg.transform.localRotation = Quaternion.Euler(0, 0, 90);
+                bg.AddComponent<Spin>().speed = 25f;
+            }
             EnvArt.Obj("Chair", EnvArt.Chair(C("4a3020")), root, new Vector3(2.5f, 0, 1.5f), 220);
             EnvArt.Obj("Table", EnvArt.Table(new Vector3(0.8f, 0.7f, 0.8f), C("4a3020"), true), root, new Vector3(2.0f, 0, 0.6f), 0);
             for (int i = 0; i < 5; i++)
@@ -1006,25 +1260,10 @@ namespace TF
             // house behind the garden (closed: it's just the backdrop), lawn with a hole for the pond, road in front
             var st = koi ? new RoomStyle { wallA = H("5a4232"), wallB = H("4a3426"), wallPattern = 0, floorA = H("8a6a4a"), floorB = H("6a4a30"), floorType = 0, height = 3.2f, trim = H("2a2a2a") }
                          : new RoomStyle { wallA = H("f0e4cc"), wallB = H("e4d4b8"), wallPattern = 0, floorA = H("9a6a4a"), floorB = H("6a4630"), floorType = 0, height = 3.0f, trim = H("ffffff") };
+            st.ext = koi ? new ExtStyle { wall = 3, wallC = H("5a4232"), trim = H("2a2a2a"), roofTex = 1, roofC = H("34363c"), pitch = 26f, plinth = H("6a6660") }
+                         : new ExtStyle { wall = 0, wallC = H("f0e4cc"), trim = H("ffffff"), roofC = H("8a5a48"), shutter = H("4a6a8a"), chimney = true };
             Room(root, new Vector3(-7, 0, -10.6f), new Vector3(7, 0, -4.6f), st, null, new List<Vector4> { new Vector4(0, -3.6f, 1.6f, 1.2f), new Vector4(0, 3.6f, 1.6f, 1.2f) });
-            EnvArt.Obj("BackDoor", EnvArt.Door(koi ? C("3a2a1e") : C("f4f4f4")), root, new Vector3(0, 0, -4.56f), 0, false);
-            {
-                // gable roof over the backdrop house
-                var rf = new MB();
-                float hh = st.height, zc = -7.6f, half = 3.0f, rise = koi ? 1.2f : 1.6f, over = 0.45f;
-                float ang = Mathf.Atan2(rise, half) * Mathf.Rad2Deg, slope = (half + over) / Mathf.Cos(ang * Mathf.Deg2Rad);
-                Color32 tiles = koi ? C("34363c") : C("a04a3a");
-                for (int k = -1; k <= 1; k += 2)
-                {
-                    rf.Push(new Vector3(0, hh + rise * 0.5f - over * Mathf.Tan(ang * Mathf.Deg2Rad) * 0.5f, zc + k * (half + over) * 0.5f), Quaternion.Euler(k * ang, 0, 0));
-                    rf.Box(Vector3.zero, new Vector3(14.9f, 0.14f, slope), tiles);
-                    rf.Pop();
-                }
-                rf.Box(new Vector3(0, hh + rise + 0.05f, zc), new Vector3(15.0f, 0.12f, 0.22f), Mats.Shade(tiles, 0.8f));
-                for (int k = -1; k <= 1; k += 2)
-                    rf.FlatFan(new List<Vector3> { new Vector3(k * 7f, hh, zc - half), new Vector3(k * 7f, hh, zc + half) }, new Vector3(k * 7f, hh + rise, zc), (Color32)st.wallB, (Color32)st.wallB, Vector3.right * k);
-                EnvArt.Obj("Roof", rf, root, Vector3.zero, 0, false);
-            }
+            EnvArt.Obj("BackDoor", EnvArt.Door(koi ? C("3a2a1e") : C("f4f4f4")), root, new Vector3(0, 0, -4.415f), 0, false);
             Outside(root, new Vector3(0, 0, 3f), new Vector2(40, 28), koi ? H("6aa850") : H("7cc860"), koi ? H("5a9844") : H("62b050"), rng, true, false,
                 Rect.MinMaxRect(pc.x - ow * 0.5f, pc.z - od * 0.5f, pc.x + ow * 0.5f, pc.z + od * 0.5f));
             info.van = new Vector3(-3.2f, 0, 11.6f); info.vanYaw = 90;
@@ -1274,8 +1513,21 @@ namespace TF
             Lights(H("fff0d8"), 1.3f, new Vector3(55, 50, 0), H("c0d0f0"), H("7a6a60"), H("40a8ff"), H("ffe8f8"), H("a0b0c0"), 0.7f);
             var st = new RoomStyle { wallA = H("ffd8f0"), wallB = H("ffb8e0"), wallPattern = 3, floorA = H("40c8e0"), floorB = H("ffd040"), floorType = 4, height = 8.0f, trim = H("ff60a0") };
             float D = 20;
+            st.ext = new ExtStyle { wall = 2, wallC = H("ffd0e8"), trim = H("ff60a0"), roof = 1, door = H("40c8e0"), plinth = H("40c8e0"), canopy = false, parapet = 0.9f };
             Room(root, new Vector3(-12, 0, -D / 2), new Vector3(12, 0, D / 2), st, new List<Vector4> { new Vector4(0, 0, 4f, 4f) }, null);
-            HouseFront(root, info, rng, D, H("80e070"), H("68c858"));
+            HouseFront(root, info, rng, D, H("80e070"), H("68c858"), false, 0, 1);
+            FacadeSign(root, "SPLASHTOPIA", new Vector3(0, 5.9f, D / 2 + 0.22f), new Vector2(12.5f, 2.0f), C("ff60a0"), C("ffd040"), H("fff8c0"), 1.5f);
+            {
+                // wave mural along the base of the facade
+                var wv = new MB();
+                for (int i = 0; i < 48; i++)
+                {
+                    float x = -12.2f + i * 0.51f;
+                    wv.Sphere(new Vector3(x, 0.95f + Mathf.Sin(i * 0.9f) * 0.12f, D / 2 + 0.16f), new Vector3(0.32f, 0.3f, 0.02f), i % 2 == 0 ? C("40c8e0") : C("6ad8f0"), 5, 8);
+                }
+                wv.Box(new Vector3(0, 0.6f, D / 2 + 0.165f), new Vector3(24.3f, 0.6f, 0.02f), C("40c8e0"));
+                EnvArt.Obj("Waves", wv, root, Vector3.zero, 0, false);
+            }
             for (int i = 0; i < 8; i++)
             {
                 var b = new MB(); b.Sphere(Vector3.zero, new Vector3(0.4f, 0.5f, 0.4f), i % 3 == 0 ? C("ff4080") : i % 3 == 1 ? C("40c0ff") : C("ffd040")); b.Cylinder(new Vector3(0, -2f, 0), 1.6f, 0.005f, 0.005f, 3, C("ffffff"));

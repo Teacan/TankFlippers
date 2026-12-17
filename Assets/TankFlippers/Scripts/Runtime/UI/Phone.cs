@@ -29,11 +29,15 @@ namespace TF
 
         static readonly (App app, string label, string glyph, string col)[] Apps =
         {
-            (App.Jobs, "Jobs", "✉", "ff8a2a"), (App.AquaMart, "AquaMart", "⛁", "2ee6d6"), (App.FishMart, "FishMart", "◒", "5ab4ff"),
-            (App.Dex, "Fishdex", "◆", "9a5aff"), (App.Messages, "Messages", "✆", "8cff5a"), (App.Bank, "Bank", "$", "ffd23f"),
-            (App.Shop, "My Shop", "⌂", "ff4fa0"), (App.Crew, "Crew", "☺", "40d0ff"), (App.Perks, "Perks", "★", "ffb020"),
-            (App.FishBay, "FishBay", "⚓", "ff6a8a"), (App.Night, "Night", "☾", "6a4aff"),
+            (App.Jobs, "Jobs", "jobs", "ff8a2a"), (App.AquaMart, "AquaMart", "mart", "1fc9bb"), (App.FishMart, "FishMart", "fish", "3a9cff"),
+            (App.Dex, "Fishdex", "dex", "8a4aff"), (App.Messages, "Messages", "msg", "3cc85a"), (App.Bank, "Bank", "bank", "f2b81f"),
+            (App.Shop, "My Shop", "shop", "ff4fa0"), (App.Crew, "Crew", "crew", "22b8e8"), (App.Perks, "Perks", "perks", "ff9a1a"),
+            (App.FishBay, "FishBay", "bay", "ff5a7a"), (App.Night, "Night", "night", "5a3ad8"),
         };
+        static Color AppColor(App a) { foreach (var x in Apps) if (x.app == a) return Mats.Hex(x.col); return Mats.Hex("2c3870"); }
+        static string AppGlyph(App a) { foreach (var x in Apps) if (x.app == a) return x.glyph; return "dot"; }
+        static readonly string[] Weekdays = { "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday" };
+        Image headerIcon;
 
         public static void Create()
         {
@@ -72,17 +76,43 @@ namespace TF
             var di = dim.gameObject.AddComponent<Image>(); di.color = new Color(0.02f, 0.03f, 0.1f, 0.5f);
             var dimBtn = dim.gameObject.AddComponent<Button>(); dimBtn.transition = Selectable.Transition.None; dimBtn.onClick.AddListener(Close);
 
-            var body = UIKit.Panel(root, Mats.Hex("10131f"), 60, "PhoneBody");
-            frame = body.rectTransform;
+            frame = UIKit.Node(root, "Phone");
             frame.At(0.5f, 0.5f, new Vector2(0, 0), new Vector2(600, 1010)); frame.pivot = new Vector2(0.5f, 0.5f);
-            UIKit.Outline(body, Mats.Hex("ff8a2a"), 6);
-            var sh = body.gameObject.AddComponent<Shadow>(); sh.effectColor = new Color(0, 0, 0, 0.6f); sh.effectDistance = new Vector2(14, -14);
+            Color accent = CharArt.PlayerColors[Mathf.Clamp(Options.Char, 0, 3)];
+            // soft shadow, side buttons, then the case (accent rim, dark bezel, a thin highlight)
+            var shadow = UIKit.Node(frame, "Shadow"); shadow.Fill(-34, -58, -14, -22);
+            var shi = shadow.gameObject.AddComponent<Image>(); shi.sprite = IconPainter.SoftRect(70, 40); shi.type = Image.Type.Sliced; shi.color = new Color(0, 0, 0.05f, 0.55f); shi.raycastTarget = false;
+            foreach (var (x, y, h) in new[] { (-5f, 250f, 70f), (-5f, 340f, 70f), (605f, 290f, 110f) })
+            {
+                var btn = UIKit.Panel(frame, Mats.Shade(accent, 0.72f), 4, "SideButton");
+                btn.rectTransform.At(0, 1, new Vector2(x - 4, -y), new Vector2(10, h)); btn.raycastTarget = false;
+            }
+            var body = UIKit.Panel(frame, accent, 64, "PhoneBody"); body.rectTransform.Fill();
+            var rimHi = UIKit.Node(body.transform, "RimLight"); rimHi.Fill(2, 2, 2, 2);
+            var rhi = rimHi.gameObject.AddComponent<Image>(); rhi.sprite = Tex.RoundRect(62, 3); rhi.type = Image.Type.Sliced; rhi.color = new Color(1, 1, 1, 0.35f); rhi.raycastTarget = false;
+            var bezel = UIKit.Panel(body.transform, Mats.Hex("0d1020"), 58, "Bezel"); bezel.rectTransform.Fill(8, 8, 8, 8);
             var scr = UIKit.Panel(frame, Mats.Hex("1b2348"), 44, "Screen");
             screen = scr.rectTransform; screen.Fill(18, 18, 18, 18);
-            scr.gameObject.AddComponent<RectMask2D>();
-            // wallpaper gradient + bubbles
+            scr.gameObject.AddComponent<Mask>().showMaskGraphic = true;
+            // wallpaper: gradient, drifting bubbles, fish silhouettes and slow waves at the bottom
             var wp = UIKit.Node(screen, "Wallpaper"); wp.Fill();
             var wpi = wp.gameObject.AddComponent<RawImage>(); wpi.texture = Gradient(); wpi.raycastTarget = false;
+            for (int i = 0; i < 3; i++)
+            {
+                var wv = UIKit.Node(wp, "Wave" + i);
+                wv.anchorMin = new Vector2(0, 0); wv.anchorMax = new Vector2(1, 0); wv.pivot = new Vector2(0.5f, 0);
+                wv.anchoredPosition = new Vector2(0, -10 + i * 0f); wv.sizeDelta = new Vector2(0, 210 - i * 55);
+                var wr = wv.gameObject.AddComponent<RawImage>(); wr.texture = IconPainter.Wave(i * 3 + 1); wr.color = new Color(0.75f, 0.9f, 1f, 0.09f + i * 0.04f); wr.raycastTarget = false;
+                wv.gameObject.AddComponent<WaveScroll>().speed = 0.012f + i * 0.01f;
+            }
+            for (int i = 0; i < 4; i++)
+            {
+                var f = UIKit.Node(wp, "FishShadow").gameObject.AddComponent<Image>();
+                f.sprite = IconPainter.Glyph("fish"); f.color = new Color(0.08f, 0.04f, 0.3f, 0.16f); f.raycastTarget = false;
+                float sz = UnityEngine.Random.Range(44, 84);
+                f.rectTransform.At(0, 0, new Vector2(UnityEngine.Random.Range(0, 560), UnityEngine.Random.Range(60, 520)), new Vector2(sz, sz));
+                f.gameObject.AddComponent<FishSwim>();
+            }
             for (int i = 0; i < 14; i++)
             {
                 var b = UIKit.Node(wp, "Bub").gameObject.AddComponent<Image>();
@@ -96,16 +126,33 @@ namespace TF
             status.At(0, 1, Vector2.zero, new Vector2(564, 44)); status.anchorMax = new Vector2(1, 1); status.sizeDelta = new Vector2(0, 44);
             clock = UIKit.Text(status, "9:41", 22, Color.white, UIKit.Bold, TextAlignmentOptions.MidlineLeft, "Clock");
             clock.rectTransform.Fill(28, 0, 0, 0);
-            var bat = UIKit.Text(status, "▮▮▮ ◔ 87%", 20, Color.white, UIKit.Bold, TextAlignmentOptions.MidlineRight, "Bat");
-            bat.rectTransform.Fill(0, 0, 28, 0);
-            var notch = UIKit.Panel(screen, Mats.Hex("10131f"), 18, "Notch");
-            notch.rectTransform.At(0.5f, 1, new Vector2(0, 2), new Vector2(170, 34)); notch.rectTransform.pivot = new Vector2(0.5f, 1);
+            var bat = UIKit.Text(status, "87%", 19, Color.white, UIKit.Bold, TextAlignmentOptions.MidlineRight, "Bat");
+            bat.rectTransform.Fill(0, 0, 72, 0);
+            var shell = UIKit.Panel(status, Color.white, 6, "Battery"); shell.sprite = Tex.RoundRect(6, 2);
+            shell.rectTransform.At(1, 0.5f, new Vector2(-30, 0), new Vector2(36, 18)); shell.raycastTarget = false;
+            var fill = UIKit.Panel(shell.transform, Color.white, 3, "Fill"); fill.rectTransform.Fill(3, 3, 9, 3); fill.raycastTarget = false;
+            var nub = UIKit.Panel(status, Color.white, 2, "Nub"); nub.rectTransform.At(1, 0.5f, new Vector2(-26, 0), new Vector2(4, 8)); nub.raycastTarget = false;
+            for (int i = 0; i < 4; i++)
+            {
+                var bar = UIKit.Panel(status, new Color(1, 1, 1, i < 3 ? 1f : 0.4f), 2, "Signal");
+                bar.rectTransform.At(1, 0.5f, new Vector2(-150 + i * 7, -9 + (5 + i * 4) * 0.5f), new Vector2(5, 5 + i * 4)); bar.rectTransform.pivot = new Vector2(1, 0.5f); bar.raycastTarget = false;
+            }
+            var notch = UIKit.Panel(screen, Mats.Hex("05060c"), 18, "Notch");
+            notch.rectTransform.At(0.5f, 1, new Vector2(0, -6), new Vector2(150, 34)); notch.rectTransform.pivot = new Vector2(0.5f, 1);
+            var lens = UIKit.Node(notch.transform, "Lens").gameObject.AddComponent<Image>(); lens.sprite = Tex.CircleSprite; lens.color = Mats.Hex("1a2450");
+            lens.rectTransform.At(1, 0.5f, new Vector2(-14, 0), new Vector2(14, 14)); lens.raycastTarget = false;
+            var glint = UIKit.Node(lens.transform, "Glint").gameObject.AddComponent<Image>(); glint.sprite = Tex.CircleSprite; glint.color = new Color(0.6f, 0.7f, 1f, 0.7f);
+            glint.rectTransform.At(0.5f, 0.5f, new Vector2(-2, 2), new Vector2(4, 4)); glint.raycastTarget = false;
             // header
             headerBar = UIKit.Panel(screen, new Color(0, 0, 0, 0.25f), 0, "Header");
             headerBar.rectTransform.anchorMin = new Vector2(0, 1); headerBar.rectTransform.anchorMax = new Vector2(1, 1); headerBar.rectTransform.pivot = new Vector2(0.5f, 1);
             headerBar.rectTransform.anchoredPosition = new Vector2(0, -44); headerBar.rectTransform.sizeDelta = new Vector2(0, 74);
-            var back = UIKit.Button(headerBar.transform, "‹", () => Go(App.Home), new Color(1, 1, 1, 0.15f), Color.white, 44, "Back");
-            ((RectTransform)back.transform).At(0, 0.5f, new Vector2(14, 0), new Vector2(60, 56)); ((RectTransform)back.transform).pivot = new Vector2(0, 0.5f);
+            var back = UIKit.Button(headerBar.transform, "", () => Go(App.Home), new Color(1, 1, 1, 0.18f), Color.white, 44, "Back");
+            ((RectTransform)back.transform).At(0, 0.5f, new Vector2(14, 0), new Vector2(56, 52)); ((RectTransform)back.transform).pivot = new Vector2(0, 0.5f);
+            var bg = UIKit.Node(back.transform, "Glyph").gameObject.AddComponent<Image>(); bg.sprite = IconPainter.Glyph("back"); bg.raycastTarget = false; bg.rectTransform.Fill(10, 8, 10, 8);
+            headerIcon = UIKit.Node(headerBar.transform, "AppIcon").gameObject.AddComponent<Image>(); headerIcon.raycastTarget = false;
+            headerIcon.rectTransform.At(1, 0.5f, new Vector2(-18, 0), new Vector2(44, 44)); headerIcon.rectTransform.pivot = new Vector2(1, 0.5f);
+            headerIcon.color = new Color(1, 1, 1, 0.9f);
             header = UIKit.Heading(headerBar.transform, "", 38, Color.white, TextAlignmentOptions.Center);
             header.rectTransform.Fill(80, 0, 80, 0);
             // page container
@@ -113,8 +160,27 @@ namespace TF
             // home bar
             var hb = UIKit.Panel(screen, new Color(1, 1, 1, 0.7f), 4, "HomeBar");
             hb.rectTransform.At(0.5f, 0, new Vector2(0, 10), new Vector2(160, 7)); hb.rectTransform.pivot = new Vector2(0.5f, 0);
+            var glare = UIKit.Node(screen, "Glare"); glare.Fill();
+            var gl = glare.gameObject.AddComponent<RawImage>(); gl.texture = Glare(); gl.raycastTarget = false;
             canvas.gameObject.SetActive(false);
             Meta.OnChanged += () => rebuildCd = Mathf.Min(rebuildCd, 0.05f);
+        }
+
+        static Texture2D glareTex;
+        static Texture2D Glare()
+        {
+            if (glareTex) return glareTex;
+            glareTex = new Texture2D(64, 128, TextureFormat.RGBA32, false) { wrapMode = TextureWrapMode.Clamp };
+            for (int y = 0; y < 128; y++)
+                for (int x = 0; x < 64; x++)
+                {
+                    float u = x / 63f, v = y / 127f;
+                    float d = (1 - u) * 0.55f + v * 0.9f - 0.95f;     // a diagonal sheen across the top-left
+                    float a = Mathf.Clamp01(d * 3f) * 0.07f * Mathf.Clamp01((1.25f - d) * 4f);
+                    glareTex.SetPixel(x, y, new Color(1, 1, 1, a));
+                }
+            glareTex.Apply();
+            return glareTex;
         }
 
         static Texture2D grad;
@@ -176,7 +242,7 @@ namespace TF
             var m = Meta.I; var w = World.I;
             switch (a)
             {
-                case App.Home: return m.Unread + "|" + (m.job != null) + "|" + m.money;
+                case App.Home: return m.Unread + "|" + (m.job != null) + "|" + m.money + "|" + TimeText() + "|" + m.board.Count + "|" + m.Level + "|" + m.PerkPoints;
                 case App.Jobs: return m.board.Count + "|" + m.active + "|" + (m.job != null ? m.job.seed : 0) + "|" + m.Level + "|" + (w != null ? w.locId : -1) + "|" + m.day;
                 case App.AquaMart: return m.money / 1 + "|" + m.Level + "|" + m.upgrades.Count + "|" + martCat + "|" + string.Join(",", m.supplies);
                 case App.FishMart: return m.money + "|" + m.Level + "|" + fishFilter + "|" + m.DexCount(1);
@@ -199,6 +265,12 @@ namespace TF
             UIKit.Clear(page);
             scroll = null;
             headerBar.gameObject.SetActive(app != App.Home);
+            if (app != App.Home)
+            {
+                var ac = AppColor(app);
+                headerBar.color = new Color(ac.r * 0.62f, ac.g * 0.62f, ac.b * 0.62f, 0.94f);
+                headerIcon.sprite = IconPainter.Glyph(AppGlyph(app));
+            }
             switch (app)
             {
                 case App.Home: BuildHome(); break;
@@ -225,42 +297,68 @@ namespace TF
         }
 
         // ================================================================== pages
+        string TimeText() => (8 + (int)(Meta.I.jobTime / 120) % 12) + ":" + ((int)(Meta.I.jobTime / 2) % 60).ToString("00");
+
         void BuildHome()
         {
             var m = Meta.I;
-            var big = UIKit.Heading(page, Meta.I.shopName, 34, Color.white, TextAlignmentOptions.Center);
-            big.rectTransform.At(0.5f, 1, new Vector2(0, 30), new Vector2(520, 50)); big.rectTransform.pivot = new Vector2(0.5f, 1);
-            var sub = UIKit.Text(page, UIKit.Money(m.money) + "  ·  Level " + m.Level + "  ·  Day " + m.day, 22, new Color(1, 1, 1, 0.85f), UIKit.Bold, TextAlignmentOptions.Center, "Sub");
-            sub.rectTransform.At(0.5f, 1, new Vector2(0, -20), new Vector2(520, 32)); sub.rectTransform.pivot = new Vector2(0.5f, 1);
+            // lock-screen style clock
+            var clk = UIKit.Text(page, TimeText(), 92, Color.white, UIKit.Title, TextAlignmentOptions.Center, "BigClock");
+            clk.rectTransform.At(0.5f, 1, new Vector2(0, 62), new Vector2(520, 100)); clk.rectTransform.pivot = new Vector2(0.5f, 1);
+            var csh = clk.gameObject.AddComponent<Shadow>(); csh.effectColor = new Color(0, 0, 0.2f, 0.35f); csh.effectDistance = new Vector2(0, -4);
+            var date = UIKit.Text(page, Weekdays[(Mathf.Max(1, m.day) - 1) % 7] + "  ·  Day " + m.day, 22, new Color(1, 1, 1, 0.9f), UIKit.Bold, TextAlignmentOptions.Center, "Date");
+            date.rectTransform.At(0.5f, 1, new Vector2(0, -36), new Vector2(520, 30)); date.rectTransform.pivot = new Vector2(0.5f, 1);
+            // widget: shop, money, level and what's on today
+            var wg = UIKit.Panel(page, new Color(1, 1, 1, 0.16f), 28, "Widget");
+            wg.rectTransform.At(0.5f, 1, new Vector2(0, -78), new Vector2(522, 132)); wg.rectTransform.pivot = new Vector2(0.5f, 1);
+            var wgr = UIKit.Node(wg.transform, "Rim").gameObject.AddComponent<Image>(); wgr.sprite = Tex.RoundRect(28, 2); wgr.type = Image.Type.Sliced; wgr.color = new Color(1, 1, 1, 0.22f); wgr.raycastTarget = false; wgr.rectTransform.Fill();
+            T(wg.transform, m.shopName.ToUpper(), 17, new Color(1, 1, 1, 0.8f), 22, 14, 300, 26, UIKit.Title);
+            T(wg.transform, UIKit.Money(m.money), 40, Color.white, 22, 36, 300, 50, UIKit.Title);
+            var lvl = UIKit.Panel(wg.transform, new Color(1, 1, 1, 0.9f), 14, "Level");
+            lvl.rectTransform.At(1, 1, new Vector2(-20, -16), new Vector2(112, 34)); lvl.rectTransform.pivot = new Vector2(1, 1);
+            var lt = UIKit.Text(lvl.transform, "LEVEL " + m.Level, 18, Mats.Hex("4a2a9a"), UIKit.Title, TextAlignmentOptions.Center, "L"); lt.rectTransform.Fill();
+            float xpk = Mathf.Clamp01(m.LevelProgress);
+            var xbg = UIKit.Panel(wg.transform, new Color(0, 0, 0, 0.25f), 6, "XpBg");
+            xbg.rectTransform.At(1, 1, new Vector2(-20, -60), new Vector2(170, 12)); xbg.rectTransform.pivot = new Vector2(1, 1);
+            var xf = UIKit.Panel(xbg.transform, Mats.Hex("ffd23f"), 6, "Xp"); xf.rectTransform.anchorMin = Vector2.zero; xf.rectTransform.anchorMax = new Vector2(Mathf.Max(0.06f, xpk), 1); xf.rectTransform.offsetMin = xf.rectTransform.offsetMax = Vector2.zero;
+            string today = m.job != null ? "▶ " + m.job.title : m.board.Count > 0 ? m.board.Count + " job offer" + (m.board.Count == 1 ? "" : "s") + " waiting" : "No jobs today. Sleep for new offers.";
+            var td = T(wg.transform, today, 18, new Color(1, 1, 1, 0.92f), 22, 94, 480, 28, UIKit.Bold);
+            td.textWrappingMode = TextWrappingModes.NoWrap; td.overflowMode = TextOverflowModes.Ellipsis;
+            // the app grid
             var grid = UIKit.Node(page, "Grid");
-            grid.At(0.5f, 1, new Vector2(0, -80), new Vector2(510, 700)); grid.pivot = new Vector2(0.5f, 1);
+            grid.At(0.5f, 1, new Vector2(0, -232), new Vector2(526, 440)); grid.pivot = new Vector2(0.5f, 1);
             var gl = grid.gameObject.AddComponent<GridLayoutGroup>();
-            gl.cellSize = new Vector2(150, 150); gl.spacing = new Vector2(20, 12); gl.childAlignment = TextAnchor.UpperCenter; gl.constraint = GridLayoutGroup.Constraint.FixedColumnCount; gl.constraintCount = 3;
+            gl.cellSize = new Vector2(124, 136); gl.spacing = new Vector2(10, 8); gl.childAlignment = TextAnchor.UpperCenter; gl.constraint = GridLayoutGroup.Constraint.FixedColumnCount; gl.constraintCount = 4;
             foreach (var a in Apps)
             {
                 var cell = UIKit.Node(grid, a.label);
-                var icon = UIKit.Panel(cell, Mats.Hex(a.col), 30, "Icon");
-                icon.rectTransform.At(0.5f, 1, Vector2.zero, new Vector2(106, 106)); icon.rectTransform.pivot = new Vector2(0.5f, 1);
-                UIKit.Outline(icon, UIKit.Ink, 4);
+                var sh = UIKit.Node(cell, "Shadow").gameObject.AddComponent<Image>();
+                sh.sprite = IconPainter.SoftRect(26, 14); sh.type = Image.Type.Sliced; sh.color = new Color(0.05f, 0, 0.2f, 0.4f); sh.raycastTarget = false;
+                sh.rectTransform.At(0.5f, 1, new Vector2(0, -6), new Vector2(122, 122)); sh.rectTransform.pivot = new Vector2(0.5f, 1);
+                var icon = UIKit.Node(cell, "Icon").gameObject.AddComponent<Image>();
+                icon.sprite = IconPainter.Squircle(); icon.color = Mats.Hex(a.col);
+                icon.rectTransform.At(0.5f, 1, new Vector2(0, 0), new Vector2(96, 96)); icon.rectTransform.pivot = new Vector2(0.5f, 1);
                 var btn = icon.gameObject.AddComponent<Button>();
+                var cb = btn.colors; cb.highlightedColor = new Color(1.08f, 1.08f, 1.08f, 1); cb.pressedColor = new Color(0.85f, 0.85f, 0.85f, 1); btn.colors = cb;
                 var target = a.app;
                 btn.onClick.AddListener(() => Go(target));
                 icon.gameObject.AddComponent<UIHover>();
-                var g = UIKit.Text(icon.transform, a.glyph, 58, Color.white, UIKit.Bold, TextAlignmentOptions.Center, "G");
-                g.rectTransform.Fill(); g.outlineWidth = 0.2f; g.outlineColor = new Color32(11, 15, 31, 255);
-                var l = UIKit.Text(cell, a.label, 22, Color.white, UIKit.Bold, TextAlignmentOptions.Top, "L");
-                l.rectTransform.At(0.5f, 0, new Vector2(0, 0), new Vector2(160, 40)); l.rectTransform.pivot = new Vector2(0.5f, 0);
-                l.outlineWidth = 0.25f; l.outlineColor = new Color32(11, 15, 31, 255);
+                var g = UIKit.Node(icon.transform, "Glyph").gameObject.AddComponent<Image>();
+                g.sprite = IconPainter.Glyph(a.glyph); g.raycastTarget = false; g.rectTransform.Fill(17, 17, 17, 17);
+                var gsh = g.gameObject.AddComponent<Shadow>(); gsh.effectColor = new Color(0, 0, 0, 0.22f); gsh.effectDistance = new Vector2(0, -2.5f);
+                var l = UIKit.Text(cell, a.label, 19, Color.white, UIKit.Bold, TextAlignmentOptions.Top, "L");
+                l.rectTransform.At(0.5f, 0, new Vector2(0, 0), new Vector2(130, 32)); l.rectTransform.pivot = new Vector2(0.5f, 0);
+                l.outlineWidth = 0.22f; l.outlineColor = new Color32(20, 12, 60, 200);
                 int badge = a.app == App.Messages ? m.Unread : a.app == App.Jobs && m.job == null ? m.board.Count : a.app == App.Perks ? m.PerkPoints : 0;
                 if (badge > 0)
                 {
                     var bd = UIKit.Panel(icon.transform, UIKit.Coral, 16, "Badge");
-                    bd.rectTransform.At(1, 1, new Vector2(12, 12), new Vector2(40, 40)); bd.rectTransform.pivot = new Vector2(1, 1);
-                    UIKit.Outline(bd, Color.white, 3);
-                    var bt = UIKit.Text(bd.transform, badge.ToString(), 22, Color.white, UIKit.Title, TextAlignmentOptions.Center, "N"); bt.rectTransform.Fill();
+                    bd.rectTransform.At(1, 1, new Vector2(12, 12), new Vector2(36, 36)); bd.rectTransform.pivot = new Vector2(1, 1);
+                    UIKit.Outline(bd, Color.white, 2.5f);
+                    var bt = UIKit.Text(bd.transform, badge.ToString(), 20, Color.white, UIKit.Title, TextAlignmentOptions.Center, "N"); bt.rectTransform.Fill();
                 }
             }
-            var hint = UIKit.Text(page, "[TAB] close · [ESC] back", 18, new Color(1, 1, 1, 0.6f), UIKit.Body, TextAlignmentOptions.Center, "Hint");
+            var hint = UIKit.Text(page, "[TAB] close · [ESC] back", 17, new Color(1, 1, 1, 0.6f), UIKit.Body, TextAlignmentOptions.Center, "Hint");
             hint.rectTransform.At(0.5f, 0, new Vector2(0, -10), new Vector2(500, 30)); hint.rectTransform.pivot = new Vector2(0.5f, 0);
         }
 
@@ -780,6 +878,35 @@ namespace TF
             p.x += Mathf.Sin(Time.unscaledTime + phase) * 0.3f;
             if (p.y > 980) p.y = -40;
             rt.anchoredPosition = p;
+        }
+    }
+
+    /// <summary>Slowly scrolls a RawImage horizontally (wallpaper waves).</summary>
+    public class WaveScroll : MonoBehaviour
+    {
+        public float speed = 0.02f;
+        RawImage img;
+        void Awake() { img = GetComponent<RawImage>(); }
+        void Update()
+        {
+            if (img == null) return;
+            var r = img.uvRect; r.x = (r.x + speed * Time.unscaledDeltaTime) % 1f; r.width = 2.2f; img.uvRect = r;
+        }
+    }
+
+    /// <summary>A fish silhouette drifting across the wallpaper.</summary>
+    public class FishSwim : MonoBehaviour
+    {
+        RectTransform rt; float speed, phase, baseY;
+        void Awake() { rt = (RectTransform)transform; speed = UnityEngine.Random.Range(14, 34); phase = UnityEngine.Random.value * 10; baseY = rt.anchoredPosition.y; }
+        void Update()
+        {
+            var p = rt.anchoredPosition;
+            p.x -= speed * Time.unscaledDeltaTime;
+            p.y = baseY + Mathf.Sin(Time.unscaledTime * 0.8f + phase) * 10f;
+            if (p.x < -90) { p.x = 640; baseY = UnityEngine.Random.Range(60, 520); }
+            rt.anchoredPosition = p;
+            rt.localRotation = Quaternion.Euler(0, 0, Mathf.Cos(Time.unscaledTime * 0.8f + phase) * 6f);
         }
     }
 }
