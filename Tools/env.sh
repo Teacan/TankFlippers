@@ -10,7 +10,8 @@ SHOT_DIR="$OUT_DIR/shots"
 # while someone is playing the Build/ copy. TF_PORT = game port for the test instances (default 47770).
 BUILD_DIR="${TF_BUILD_DIR:-$PROJECT_DIR/Build}"
 GAME_EXE="$BUILD_DIR/TankFlippers.exe"
-PORT_ARG=""; [ -n "$TF_PORT" ] && PORT_ARG="-tf_port $TF_PORT"
+# tests run on their own port so they never join a game someone has open on this PC (TF_PORT=47770 for the real one)
+PORT_ARG="-tf_port ${TF_PORT:-47790}"
 mkdir -p "$OUT_DIR" "$SHOT_DIR"
 # Windows-style path for Unity arguments (Git Bash /e/... -> E:/...)
 winpath() { if command -v cygpath >/dev/null 2>&1; then cygpath -m "$1"; else echo "$1"; fi; }

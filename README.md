@@ -96,6 +96,11 @@ scrolls. Prompts switch to pad buttons as soon as you touch the pad. Bumps and k
   layers are missing, run the menu **Tank Flippers → Setup Project**.
 * Build: menu **Tank Flippers → Build Windows** (output `Build/TankFlippers.exe`), or `Tools/build.sh`.
 * Default resolution 1920×1080; 2560×1440 and 3840×2160 are in Options. The UI scales with the screen.
+* **Sharing a build:** send the whole build folder (zip it), not just the exe. Everyone needs the same build.
+* **Playing over the internet:** use a virtual LAN such as Hamachi or Tailscale. The host picks **HOST LAN GAME**,
+  and friends type the host's Hamachi or Tailscale address (shown in the pause menu and Phone › Crew). Windows
+  treats these networks as public and blocks the game there by default. If friends can't connect, the host presses
+  **ALLOW IN FIREWALL** in the pause menu or Phone › Crew, which shows an admin prompt.
 
 ### Fonts
 `Changa One` (SIL Open Font License 1.1, by Eduardo Tunni) is included. The Segoe UI fonts used for body

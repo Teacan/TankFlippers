@@ -973,9 +973,16 @@ namespace TF
             }
             var info = Card(list, new Color(0, 0, 0, 0.3f), 230);
             string t = NetBoot.IsSolo ? "You are playing <b>solo</b>. To play with friends, choose <b>Host LAN game</b> from the title screen. Your progress carries over."
-                : NetBoot.IsServer ? "You are the <b>host</b>. Friends on your network can find you under <b>Join</b>, or connect directly to:\n<size=30><b>" + NetBoot.HostAddress() + "</b></size>\nUp to 4 players."
+                : NetBoot.IsServer ? "You are the <b>host</b>. Friends on your network find you under <b>Join</b>. Over Hamachi or Tailscale they type your address:\n<size=26><b>" + NetHelp.AddressLine("\n") + "</b></size>\nUp to 4 players."
                 : "Connected to the host. Ping: " + NetBoot.Rtt() + " ms";
-            T(info.transform, t, 20, Color.white, 20, 16, 490, 200);
+            float th = Fit(T(info.transform, t, 20, Color.white, 20, 16, 490, 200), 490);
+            UIKit.Size(info, Mathf.Max(230, th + 36));
+            if (NetBoot.IsServer && !NetBoot.IsSolo && NetHelp.CanFixFirewall)
+            {
+                var fw = Card(list, new Color(0, 0, 0, 0.3f), 200);
+                T(fw.transform, "Friends can't connect? Windows blocks games on <b>public</b> networks, and Hamachi and Tailscale count as public. This adds a firewall rule for Tank Flippers only (Windows asks for admin).", 17, Color.white, 20, 14, 490, 100);
+                B(fw.transform, NetHelp.FirewallBusy ? "WAITING FOR WINDOWS..." : "ALLOW IN FIREWALL", NetHelp.FixFirewall, UIKit.Coral, 20, 124, 300, 56, 22);
+            }
             var emotes = Card(list, new Color(0, 0, 0, 0.3f), 160);
             T(emotes.transform, "SOCIAL", 20, UIKit.Sun, 20, 14, 400, 30, UIKit.Title);
             T(emotes.transform, "<b>Z</b> wave · <b>X</b> dance · <b>H</b> high five · <b>T</b> chat\nHose/washer a friend · Shove with <b>RMB</b> (hands) · Fish slap with a netted fish.", 18, Color.white, 20, 46, 490, 110);

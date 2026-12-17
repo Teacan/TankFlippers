@@ -2059,6 +2059,41 @@ namespace TF
             Application.Quit();
         }
 
+        /// <summary>Hosting and joining help: the host's addresses (pause menu, Crew app), then a join to an address
+        /// nobody answers at (-tf_deadip, default 10.255.255.1) must end in the readable "Couldn't reach" screen.</summary>
+        public static IEnumerator NetUi()
+        {
+            Options.Name = "Tester"; Options.Char = 2;
+            Session.Delete(4);
+            Session.Host(4, true);
+            yield return WaitGame();
+            Meta.I.tutorialDone = true;
+            var bcs = new List<string>(); foreach (var b in NetHelp.Broadcasts()) bcs.Add(b.ToString());
+            Log("addresses: " + NetHelp.AddressLine() + " | broadcasts " + string.Join(", ", bcs) + " | exe " + (NetHelp.ExePath ?? "-"));
+            Log("firewall cmd: " + NetHelp.FirewallCommand(NetHelp.ExePath ?? "C:\\Games\\TankFlippers.exe"));
+            yield return new WaitForSeconds(1.5f);
+            yield return Boot.Shot("n01_host_hud");
+            Menus.TogglePause(); yield return new WaitForSeconds(0.8f);
+            yield return Boot.Shot("n02_host_pause");
+            Menus.TogglePause(); yield return new WaitForSeconds(0.3f);
+            Phone.Open(); yield return new WaitForSeconds(0.8f);
+            Phone.I.GoPublic(8); yield return new WaitForSeconds(1.2f);
+            yield return Boot.Shot("n03_host_crew");
+            Session.Leave(false);
+            yield return new WaitForSeconds(1.5f);
+            string dead = Boot.Arg("deadip", "10.255.255.1");
+            float t0 = Time.realtimeSinceStartup;
+            Session.Join(dead);
+            float t = 0;
+            while (NetBoot.LastError == null && t < 30) { t += Time.unscaledDeltaTime; yield return null; }
+            yield return new WaitForSeconds(1.0f);
+            Log("join " + dead + " failed after " + (Time.realtimeSinceStartup - t0).ToString("F1") + " s: " + (NetBoot.LastError ?? "(no error)").Replace("\n", " / "));
+            yield return Boot.Shot("n04_join_failed");
+            Log(NetBoot.LastError != null && NetBoot.LastError.StartsWith("Couldn't reach") ? "NETUI OK" : "NETUI FAIL");
+            yield return new WaitForSeconds(0.5f);
+            Application.Quit();
+        }
+
         /// <summary>Every menu screen and phone app, for checking the UI at different resolutions (-tf_shotname prefix).</summary>
         public static IEnumerator Ui()
         {

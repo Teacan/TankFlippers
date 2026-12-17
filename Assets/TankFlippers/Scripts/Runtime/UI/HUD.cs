@@ -588,7 +588,7 @@ namespace TF
             // fps / net
             fpsAcc += dt; fpsN++;
             if (fpsAcc > 0.5f) { fps.text = Options.ShowFps ? Mathf.RoundToInt(fpsN / fpsAcc) + " FPS" : ""; fpsAcc = 0; fpsN = 0; }
-            netInfo.text = NetBoot.IsSolo ? "" : (NetBoot.IsServer ? "HOST · " + NetPlayer.All.Count + "/4 players · LAN " + NetBoot.HostAddress() : "CLIENT · " + NetPlayer.All.Count + " players · ping " + NetBoot.Rtt() + " ms");
+            netInfo.text = NetBoot.IsSolo ? "" : (NetBoot.IsServer ? "HOST · " + NetPlayer.All.Count + "/4 players · " + NetHelp.AddressLine() : "CLIENT · " + NetPlayer.All.Count + " players · ping " + NetBoot.Rtt() + " ms");
             vignette.color = Color.Lerp(vignette.color, PlayerController.Underwater ? new Color(0.02f, 0.2f, 0.26f, 0.85f) : new Color(0, 0, 0, 0.35f), dt * 2);
         }
 

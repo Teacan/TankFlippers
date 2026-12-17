@@ -63,9 +63,11 @@ Tools/run.sh -tf_test title            # title screen screenshot
 Tools/run.sh -tf_test showcase|fish    # tank showcase / fish gallery (-tf_page N)
 Tools/run.sh -tf_test chars            # every player and NPC look: front, side, three-quarter, close-up, walking (ch0..ch6)
 Tools/lan.sh                           # host + client on one PC: van ride (VAN SYNC OK), then a job; "sums" lines must be identical
+Tools/run.sh -tf_test netui            # host addresses (pause, Crew app) + join to a dead IP: readable error, NETUI OK
 ```
-* `TF_BUILD_DIR=<dir>` builds / runs a separate copy (e.g. `Build/Test`) and `TF_PORT=<port>` moves the game port (`-tf_port`), so
-  tests can run while someone plays the normal build on port 47770.
+* `TF_BUILD_DIR=<dir>` builds / runs a separate copy (e.g. `Build/Test`). Tests use game port **47790** by default
+  (`TF_PORT` changes it). Never run them on 47770 while the owner's game is open: test clients joined the owner's
+  running game once (since fixed: solo games now refuse joins).
 * Output goes to `Tools/out/` (git-ignored): `build.log`, `run.log`, `host.log`, `join.log`, `shots/*.png`.
 * **Batch mode fails if the Unity editor has the project open.** Close it, or test inside the editor.
 * Always **look at the screenshots** (Read the PNGs) after visual changes. Bugs hide there.
@@ -84,7 +86,8 @@ Tools/lan.sh                           # host + client on one PC: van ride (VAN 
 * **Session** (`Core/Session.cs`): host / join / leave, save slots (`persistentDataPath/slotN.tfsave`), autosave.
   Solo play = a host bound to localhost.
 * **Networking** (`Net/`): `NetBoot` owns the NetworkManager and Unity Transport (game port **47770**,
-  LAN discovery UDP **47777**). `NetGame` is the single replicated object; `NetPlayer` is one per player
+  LAN discovery UDP **47777**). `NetHelp` does addresses per network (LAN / Hamachi / Tailscale), directed
+  broadcasts, the readable join error and the elevated firewall rule. `NetGame` is the single replicated object; `NetPlayer` is one per player
   (owner-simulated movement, 20 Hz unreliable).
   * **Server-authoritative, event-sourced world.** Clients send commands: `NetGame.I.Cmd(bytes)` with a
     `Cmd.*` byte (defined at the top of `Game/WorldServer.cs`). The server handles them in

@@ -346,8 +346,8 @@ namespace TF
             hostList = UIKit.ScrollList(listBg.transform, out var sr, 8, 10);
             ((RectTransform)sr.transform).Fill();
             hostKey = "-";
-            var il = UIKit.Text(card, "Or enter the host's IP address:", 24, Color.white, UIKit.Bold, TextAlignmentOptions.Left, "IL");
-            il.rectTransform.At(0, 0, new Vector2(50, 200), new Vector2(600, 34));
+            var il = UIKit.Text(card, "Or enter the host's IP address (LAN, Hamachi 25.x or Tailscale 100.x):", 24, Color.white, UIKit.Bold, TextAlignmentOptions.Left, "IL");
+            il.rectTransform.At(0, 0, new Vector2(50, 200), new Vector2(900, 34));
             ipField = UIKit.Input(card, "192.168.0.10", 30, 64);
             ((RectTransform)ipField.transform).At(0, 0, new Vector2(50, 130), new Vector2(560, 62));
             ipField.text = Options.LastIp;
@@ -402,18 +402,29 @@ namespace TF
         void BuildError()
         {
             Dim(0.5f);
-            var card = Card(900, 380, Mats.Hex("4a1c2c"));
+            bool longMsg = errorMsg != null && errorMsg.Length > 140;
+            bool canRetry = !string.IsNullOrEmpty(NetBoot.LastJoinIp) && errorMsg != null && errorMsg.StartsWith("Couldn't reach");
+            float w = longMsg ? 1180 : 900, hgt = longMsg ? 720 : 380;
+            var card = Card(w, hgt, Mats.Hex("4a1c2c"));
             var h = UIKit.Heading(card, "UH OH", 60, UIKit.Coral, TextAlignmentOptions.Center);
             h.rectTransform.At(0.5f, 1, new Vector2(0, -24), new Vector2(800, 80)); h.rectTransform.pivot = new Vector2(0.5f, 1);
-            Label(card, errorMsg, 28, Color.white, new Vector2(0, 10), new Vector2(800, 140), UIKit.Bold);
-            Btn(card, "OK", () => Show(Screen_.Title), UIKit.Coral, new Vector2(0, -120), new Vector2(220, 64), 30);
+            var msg = Label(card, errorMsg, longMsg ? 24 : 28, Color.white, new Vector2(0, longMsg ? 10 : 10), new Vector2(w - 110, longMsg ? 460 : 140), UIKit.Bold, longMsg ? TextAlignmentOptions.Left : TextAlignmentOptions.Center);
+            float by = -hgt * 0.5f + 64;
+            if (canRetry)
+            {
+                string ip = NetBoot.LastJoinIp;
+                Btn(card, "TRY AGAIN", () => Session.Join(ip), UIKit.Coral, new Vector2(-140, by), new Vector2(250, 64), 30);
+                Btn(card, "BACK", () => Show(Screen_.Title), UIKit.Navy3, new Vector2(140, by), new Vector2(220, 64), 30);
+            }
+            else Btn(card, "OK", () => Show(Screen_.Title), UIKit.Coral, new Vector2(0, by), new Vector2(220, 64), 30);
         }
 
         // ================================================================== pause
         void BuildPause()
         {
             Dim(0.55f);
-            var card = Card(620, 760, UIKit.Navy2);
+            bool hostLan = !NetBoot.IsSolo && NetBoot.IsServer;
+            var card = Card(hostLan ? 720 : 620, hostLan ? 900 : 760, UIKit.Navy2);
             var h = UIKit.Heading(card, "PAUSED", 70, UIKit.Aqua, TextAlignmentOptions.Center);
             h.rectTransform.At(0.5f, 1, new Vector2(0, -24), new Vector2(560, 90)); h.rectTransform.pivot = new Vector2(0.5f, 1);
             var sub = Label(card, NetBoot.IsSolo ? "(the game keeps running)" : "Multiplayer: the game keeps running", 20, new Color(1, 1, 1, 0.6f), new Vector2(0, 250), new Vector2(560, 30));
@@ -428,8 +439,12 @@ namespace TF
             };
             for (int i = 0; i < labels.Length; i++)
                 Btn(card, labels[i], acts[i], i == 0 ? UIKit.Coral : i == 3 ? Mats.Hex("8a2a3a") : UIKit.Navy3, new Vector2(0, 160 - i * 96), new Vector2(480, 78), 30);
-            if (!NetBoot.IsSolo && NetBoot.IsServer)
-                Label(card, "Friends can join at <b>" + NetBoot.HostAddress() + "</b>", 22, UIKit.Sun, new Vector2(0, -340), new Vector2(560, 40));
+            if (hostLan)
+            {
+                Label(card, "Friends can join at:\n<b>" + NetHelp.AddressLine("   ") + "</b>", 20, UIKit.Sun, new Vector2(0, -310), new Vector2(680, 60));
+                if (NetHelp.CanFixFirewall)
+                    Btn(card, "FRIENDS CAN'T CONNECT? ALLOW IN FIREWALL", NetHelp.FixFirewall, UIKit.Navy3, new Vector2(0, -385), new Vector2(620, 54), 20);
+            }
             panel.localScale = Vector3.one * 0.95f;
         }
 

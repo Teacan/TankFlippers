@@ -55,6 +55,7 @@ namespace TF
             NetBoot.LocalChar = Options.Char;
             if (!NetBoot.StartHost(lan, NetBoot.GamePort)) { Menus.ShowError(NetBoot.LastError ?? "Could not start the game."); return; }
             Menus.Hide();
+            if (lan) HUD.Toast("Hosting! Friends join at " + NetHelp.AddressLine() + ". Can't connect? Phone › Crew › ALLOW IN FIREWALL", ToastKind.Info);
         }
 
         public static void Join(string ip)

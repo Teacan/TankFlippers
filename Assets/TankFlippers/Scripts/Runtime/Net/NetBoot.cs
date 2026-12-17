@@ -24,6 +24,8 @@ namespace TF
         public static UnityTransport UT;
         public static GameObject GamePrefab, PlayerPrefab;
         public static string LastError;
+        /// <summary>The address the last join went to (for the error message and RETRY).</summary>
+        public static string LastJoinIp;
         public static bool IsSolo;
         public static string LocalName = "Player";
         public static int LocalChar;
@@ -66,7 +68,7 @@ namespace TF
             UT.DisconnectTimeoutMS = 12000;
             UT.HeartbeatTimeoutMS = 500;
             UT.ConnectTimeoutMS = 1000;
-            UT.MaxConnectAttempts = 8;
+            UT.MaxConnectAttempts = 12; // 12 s: relayed Hamachi/Tailscale links can be slow to answer
         }
 
         static void Fail(string why)
@@ -92,6 +94,8 @@ namespace TF
                 ver = r.Str(); name = r.Str(); ch = r.B();
             }
             catch { }
+            // a solo game listens on localhost only, but another copy of the game on this PC could still walk in
+            if (IsSolo && req.ClientNetworkId != NetworkManager.ServerClientId) { resp.Approved = false; resp.Reason = "That's a solo game. The host has to pick HOST LAN GAME."; return; }
             if (ver != Version) { resp.Approved = false; resp.Reason = "Version mismatch (host " + Version + ", you " + ver + ")"; return; }
             if (NM.ConnectedClientsIds.Count >= MaxPlayers) { resp.Approved = false; resp.Reason = "Crew is full (4/4)."; return; }
             if (NetGame.I != null && NetGame.I.BlockJoins) { resp.Approved = false; resp.Reason = "Host is in a cutscene, try again."; return; }
@@ -118,7 +122,7 @@ namespace TF
             if (!NM.IsServer && (id == NM.LocalClientId || id == NetworkManager.ServerClientId))
             {
                 string reason = NM.DisconnectReason;
-                Fail(string.IsNullOrEmpty(reason) ? "Lost connection to host." : reason);
+                Fail(string.IsNullOrEmpty(reason) ? "Lost connection to host." : NetHelp.Explain(reason, LastJoinIp));
             }
         }
 
@@ -151,6 +155,7 @@ namespace TF
                 try { var addrs = Dns.GetHostAddresses(ip); foreach (var a in addrs) if (a.AddressFamily == AddressFamily.InterNetwork) { ip = a.ToString(); break; } }
                 catch { Fail("Unknown address: " + ip); return false; }
             }
+            LastJoinIp = ip;
             UT.SetConnectionData(ip, port);
             NM.NetworkConfig.ConnectionData = Payload();
             bool ok = NM.StartClient();
@@ -162,6 +167,8 @@ namespace TF
         {
             if (cachedIp != null) return cachedIp;
             cachedIp = "?";
+            var all = NetHelp.Addresses();
+            if (all.Count > 0) return cachedIp = all[0].ip.ToString();
             try
             {
                 foreach (var a in Dns.GetHostEntry(Dns.GetHostName()).AddressList)
@@ -253,6 +260,9 @@ namespace TF
                 }
                 var b = Encoding.UTF8.GetBytes("TF?");
                 client.Send(b, b.Length, new IPEndPoint(IPAddress.Broadcast, NetBoot.DiscoveryPort));
+                // and once per network: 255.255.255.255 only leaves through one adapter, so Hamachi/ZeroTier hosts need their own
+                foreach (var bc in NetHelp.Broadcasts())
+                    try { client.Send(b, b.Length, new IPEndPoint(bc, NetBoot.DiscoveryPort)); } catch { }
                 // also try localhost so two instances on one PC find each other
                 client.Send(b, b.Length, new IPEndPoint(IPAddress.Loopback, NetBoot.DiscoveryPort));
             }
