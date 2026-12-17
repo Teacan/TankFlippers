@@ -191,7 +191,10 @@ namespace TF
         }
 
         // ------------------------------------------------------------------ server: npcs
-        class Shopper { public int npc, tank, state; public float t; public Vector3 spot; }
+        class Shopper { public int npc, tank, state, slot = -1; public float t; public Vector3 spot; }
+        /// <summary>Test hooks: shoppers always go for the sales shelf; send the next shopper now.</summary>
+        public static bool TestShelfShoppers;
+        public void ShopperNow() => shopperTimer = 0;
         readonly List<Shopper> shoppers = new List<Shopper>();
 
         void ServerNpcs(float dt)
@@ -228,6 +231,23 @@ namespace TF
                 shopperTimer = 22f + (float)srng.NextDouble() * 20f;
                 var candidates = new List<TankRt>();
                 foreach (var t in tanks.Values) if (t.shop && CountFish(FC.Tank, t.id) > 0) candidates.Add(t);
+                // gear on the sales shelf draws its own shoppers
+                var wares = new List<int>();
+                for (int i = 0; i < info.shelfSlots.Count; i++) if (info.shelfSlots[i].sale) { var w = Workshop.OnShelf(this, i); if (w != null && Workshop.ShelfPrice(w) > 0) wares.Add(i); }
+                if (wares.Count > 0 && shoppers.Count < 2 && (candidates.Count == 0 || srng.NextDouble() < 0.45 || TestShelfShoppers))
+                {
+                    int slot = wares[srng.Next(wares.Count)];
+                    var sl = info.shelfSlots[slot];
+                    int id = nextNpcId++;
+                    var door = root.TransformPoint(info.shopperDoor);
+                    var front = sl.pos + Quaternion.Euler(0, sl.yaw, 0) * new Vector3(0, 0, 0.95f); front.y = 0;
+                    string[] names = { "Handy Hank", "Tinkerer", "Bargain Hunter", "DIY Dad", "Gear Head", "Hobbyist" };
+                    E(Op.NpcSpawn).I(id).I(1).V(door).F(180).I(0).Str(names[srng.Next(names.Length)]);
+                    E(Op.NpcGoal).I(id).V(front).B(0);
+                    Commit();
+                    shoppers.Add(new Shopper { npc = id, tank = -1, slot = slot, state = 0, t = 0, spot = front });
+                    candidates.Clear();
+                }
                 if (candidates.Count > 0 && shoppers.Count < 2)
                 {
                     var t = candidates[srng.Next(candidates.Count)];
@@ -255,10 +275,26 @@ namespace TF
                 else if (s.state == 1 && s.t > 6f)
                 {
                     s.state = 2; s.t = 0;
-                    if (tanks.TryGetValue(s.tank, out var t))
+                    if (s.slot >= 0)
+                    {
+                        var ware = Workshop.OnShelf(this, s.slot);
+                        int price = ware != null ? Workshop.ShelfPrice(ware) : 0;
+                        float clean = ware != null && ware.v.dirt != null ? ware.v.dirt.LayerAbsClean01(0) : 1f;
+                        if (price > 0 && srng.NextDouble() < 0.3f + 0.6f * clean)
+                        {
+                            string nm = Workshop.Name(ware);
+                            E(Op.NpcSay).I(n.id).Str(Pick("A " + nm + "! Just what I needed.", "Sold! This " + nm + " looks brand new.", "I'll take the " + nm + ".", "Ooh, " + nm + ". Wrap it up!"));
+                            var at = ware.T.position;
+                            S_Fx(0, at + Vector3.up * 0.1f, Vector3.up);
+                            S_RemoveProp(ware);
+                            Money(price, "Shopper bought the " + nm, n.transform.position + Vector3.up * 2f);
+                        }
+                        else E(Op.NpcSay).I(n.id).Str(ware == null ? Pick("Hm, it's gone.", "Someone beat me to it.") : clean < 0.6f ? Pick("Bit grubby, isn't it?", "Used, and it looks it.", "Not at that price, not that dirty.") : Pick("Just browsing!", "Maybe next time.", "I'll think about it."));
+                    }
+                    else if (tanks.TryGetValue(s.tank, out var t))
                     {
                         float clean = (t.v.AvgGlassAbsClean(0) + t.v.AvgGlassAbsClean(1)) * 0.5f;
-                        int beauty = 0; foreach (var p in props.Values) if (p.tank == t.id && (p.def.cat == ItemCat.Decor || p.def.cat == ItemCat.Plant)) beauty += p.def.beauty;
+                        int beauty = 0; foreach (var p in props.Values) if (p.tank == t.id && (p.def.cat == ItemCat.Decor || p.def.cat == ItemCat.Plant)) beauty += Workshop.Beauty(p);
                         float chance = Mathf.Clamp(0.2f + clean * 0.45f + beauty * 0.012f - t.murk * 0.3f, 0.08f, 0.9f);
                         var list = FishIn(FC.Tank, t.id);
                         list.RemoveAll(f => f.a.state == FishState.Dead);

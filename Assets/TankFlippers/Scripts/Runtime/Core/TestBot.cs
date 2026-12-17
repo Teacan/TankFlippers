@@ -891,6 +891,163 @@ namespace TF
             Application.Quit();
         }
 
+        /// <summary>Workshop (-tf_test workshop): Barnaby's gift, unfold the cleaning table, clamp + scrub + turn,
+        /// fold it, Decor Studio glue (refuses grime), a creation in a tank, the sales shelf + a shopper, save/load.</summary>
+        public static IEnumerator WorkshopTest()
+        {
+            Options.Name = "Tester"; Options.Char = 0;
+            Session.Delete(4);
+            Session.Host(4, false);
+            yield return WaitGame();
+            var w = World.I; var root = w.root;
+            Meta.I.tutorialDone = true; Meta.I.xp = Meta.LevelXp[2]; Meta.I.money = 2000;
+            w.S_Meta();
+            yield return new WaitForSeconds(0.6f);
+            HUD.CloseAllPopups();
+            PropRt Find(PM m) { foreach (var p in w.props.Values) if (p.def.model == m) return p; return null; }
+            var cs = Find(PM.TableCase);
+            Log("gift: case " + (cs != null) + ", msg '" + (Meta.I.inbox.Count > 0 ? Meta.I.inbox[0].from : "") + "'" + (cs != null && (Meta.I.gifts & 1) != 0 ? "  GIFT OK" : "  GIFT FAIL"));
+            if (cs == null) { Application.Quit(); yield break; }
+
+            // ---- unfold in the back room
+            var pc = PlayerController.I;
+            pc.Teleport(root.TransformPoint(new Vector3(0.8f, 0.05f, -6.5f)), 180, 20);
+            yield return new WaitForSeconds(0.3f);
+            int cid = cs.id; Cmd(x => x.B(TF.Cmd.Hold).I(cid)); yield return new WaitForSeconds(0.3f);
+            yield return Boot.Shot("w00_case");
+            var tpos = root.TransformPoint(new Vector3(0.8f, 0, -7.6f));
+            Cmd(x => x.B(TF.Cmd.Unfold).I(cid).V(tpos).F(180)); yield return new WaitForSeconds(0.25f);
+            yield return Boot.Shot("w01_unfolding");
+            yield return new WaitForSeconds(1.2f);
+            var table = Find(PM.CleanTable);
+            yield return LookFrom(root.TransformPoint(new Vector3(1.9f, 0f, -6.3f)), tpos + Vector3.up * 0.85f);
+            yield return Boot.Shot("w02_table");
+            Log("unfold: table " + (table != null) + ", case gone " + (Find(PM.TableCase) == null) + (table != null && Find(PM.TableCase) == null ? "  UNFOLD OK" : "  UNFOLD FAIL"));
+            if (table == null) { Application.Quit(); yield break; }
+
+            // ---- clamp a dirty castle, then work on it
+            var castleDef = ItemDB.All.Find(d => d.model == PM.Castle);
+            var castle = w.S_SpawnProp(castleDef.id, root.TransformPoint(new Vector3(1.5f, 0, -6.6f)), Quaternion.identity, false, -1, -1, 77, 220);
+            yield return new WaitForSeconds(0.3f);
+            int kid = castle.id; Cmd(x => x.B(TF.Cmd.Hold).I(kid)); yield return new WaitForSeconds(0.3f);
+            var rot = Quaternion.Euler(0, table.T.eulerAngles.y + 180f, 0);
+            var pos = Workshop.PivotFor(castle, Workshop.HoldCentre(table, castle), rot);
+            Cmd(x => x.B(TF.Cmd.Place).I(kid).V(pos).Q(rot).I(-1)); yield return new WaitForSeconds(0.4f);
+            bool clamped = Workshop.TableItem(w, table) == castle;
+            Log("clamp: in gimbal " + clamped + (clamped ? "  CLAMP OK" : "  CLAMP FAIL"));
+            yield return LookFrom(root.TransformPoint(new Vector3(1.3f, 0f, -6.75f)), tpos + Vector3.up * 1.0f);
+            yield return Boot.Shot("w03_clamped");
+            pc.Teleport(root.TransformPoint(new Vector3(0.8f, 0.05f, -6.7f)), 180, 30);
+            yield return new WaitForSeconds(0.2f);
+            var tools = PlayerTools.I;
+            tools.BeginTable(table, castle);
+            yield return new WaitForSeconds(1.2f);
+            yield return Boot.Shot("w04_worktable");
+            float c0 = castle.v.dirt.Clean01; var r0 = castle.T.rotation;
+            tools.SetTableSpin(true);
+            In.FakeLMB = true;
+            float t0 = Time.time;
+            while (Time.time - t0 < 7f)
+            {
+                float a = (Time.time - t0) * 5f;
+                In.FakeLook = new Vector2(Mathf.Cos(a), Mathf.Sin(a * 1.3f)) * 9f;
+                if (Time.time - t0 > 3.5f && Time.time - t0 < 3.55f) tools.TableInput(0, 50); // tip it to reach the top
+                if (Mathf.Abs(Time.time - t0 - 2f) < 0.02f) yield return Boot.Shot("w05_scrubbing");
+                yield return null;
+            }
+            In.FakeLMB = false; In.FakeLook = Vector2.zero;
+            tools.SetTableSpin(false);
+            float c1 = castle.v.dirt.Clean01; float turned = Quaternion.Angle(r0, castle.T.rotation);
+            yield return Boot.Shot("w06_scrubbed");
+            tools.EndTable();
+            yield return new WaitForSeconds(0.5f);
+            Log("table: clean " + c0.ToString("0.00") + " -> " + c1.ToString("0.00") + " in 7 s, turned " + turned.ToString("0") + " deg, hits " + tools.tableHits
+                + (c1 - c0 > 0.3f && turned > 20f ? "  TABLE OK" : "  TABLE FAIL"));
+            // ---- take it off, fold the table up
+            Cmd(x => x.B(TF.Cmd.Hold).I(kid)); yield return new WaitForSeconds(0.3f);
+            Cmd(x => x.B(TF.Cmd.DropAll)); yield return new WaitForSeconds(0.6f);
+            int tid = table.id; Cmd(x => x.B(TF.Cmd.Fold).I(tid)); yield return new WaitForSeconds(0.5f);
+            Log("fold: case back " + (Find(PM.TableCase) != null) + ", table gone " + (Find(PM.CleanTable) == null) + (Find(PM.TableCase) != null && Find(PM.CleanTable) == null ? "  FOLD OK" : "  FOLD FAIL"));
+            if (castle.holder == World.NoOne && w.props.ContainsKey(kid)) w.S_RemoveProp(castle);
+
+            // ---- Decor Studio: refuses grime, then glues three clean pieces into one
+            var st = w.info.decoTable;
+            var lava = ItemDB.All.Find(d => d.model == PM.LavaRock); var stones = ItemDB.All.Find(d => d.model == PM.RiverStone); var duck = ItemDB.All.Find(d => d.model == PM.RubberDuck);
+            float top = Workshop.DecoTop;
+            var dirty = w.S_SpawnProp(lava.id, st.TransformPoint(new Vector3(-0.2f, top, 0.05f)), st.rotation, false, -1, -1, 5, 255);
+            var cas2 = w.S_SpawnProp(castleDef.id, st.TransformPoint(new Vector3(0.15f, top, 0.05f)), st.rotation * Quaternion.Euler(0, 180, 0));
+            yield return new WaitForSeconds(0.3f);
+            Cmd(x => x.B(TF.Cmd.Interact).B((byte)IK.DecoTable).I(0)); yield return new WaitForSeconds(0.4f);
+            bool refused = Find(PM.Creation) == null && w.props.ContainsKey(dirty.id);
+            w.S_RemoveProp(dirty);
+            w.S_SpawnProp(lava.id, st.TransformPoint(new Vector3(-0.22f, top, 0.06f)), st.rotation * Quaternion.Euler(0, 30, 0));
+            w.S_SpawnProp(stones.id, st.TransformPoint(new Vector3(0.0f, top, 0.18f)), st.rotation);
+            w.S_SpawnProp(duck.id, st.TransformPoint(new Vector3(0.15f, top + 0.2f, 0.05f)), st.rotation * Quaternion.Euler(0, 160, 0)); // on the castle's roof
+            yield return new WaitForSeconds(0.3f);
+            pc.Teleport(st.TransformPoint(new Vector3(0, 0.05f, 1.1f)), st.eulerAngles.y + 180, 30);
+            yield return LookFrom(st.TransformPoint(new Vector3(0.45f, 0f, 1.05f)), st.TransformPoint(new Vector3(0, top + 0.1f, 0.05f)));
+            yield return Boot.Shot("w07_deco_before");
+            Cmd(x => x.B(TF.Cmd.Interact).B((byte)IK.DecoTable).I(0)); yield return new WaitForSeconds(0.6f);
+            var cr = Find(PM.Creation);
+            yield return Boot.Shot("w08_creation");
+            Log("glue: refused grime " + refused + ", creation " + (cr != null ? Workshop.Name(cr) + " parts " + cr.parts.Count + " $" + Workshop.Value(cr) + " beauty " + Workshop.Beauty(cr) : "none")
+                + (refused && cr != null && cr.parts != null && cr.parts.Count == 4 && Workshop.DecoPieces(w).Count == 1 ? "  GLUE OK" : "  GLUE FAIL"));
+            if (cr == null) { Application.Quit(); yield break; }
+            // into a tank
+            int crid = cr.id; Cmd(x => x.B(TF.Cmd.Hold).I(crid)); yield return new WaitForSeconds(0.3f);
+            var tank = FirstTank();
+            var tp = tank.v.transform.TransformPoint(new Vector3(0.1f, tank.v.baseY, 0));
+            int tkid = tank.id;
+            Cmd(x => x.B(TF.Cmd.Place).I(crid).V(tp).Q(tank.v.transform.rotation).I(tkid)); yield return new WaitForSeconds(0.5f);
+            yield return FaceTank(tank, 1.1f, 0.05f);
+            yield return Boot.Shot("w09_creation_tank");
+            Log("creation in tank: tank " + cr.tank + (cr.tank == tank.id ? "  INTANK OK" : "  INTANK FAIL"));
+
+            // ---- sales shelf
+            var pumpDef = ItemDB.All.Find(d => d.model == PM.AirPump);
+            var heatDef = ItemDB.All.Find(d => d.model == PM.HeaterSmart);
+            var pump = w.S_SpawnProp(pumpDef.id, pc.transform.position + Vector3.up, Quaternion.identity, false, -1, -1, 0, 0, -1, 0, NetBoot.LocalId);
+            yield return new WaitForSeconds(0.3f);
+            var sl0 = w.info.shelfSlots[4];
+            int pid = pump.id; Cmd(x => x.B(TF.Cmd.Shelve).I(pid).I(0).V(sl0.pos)); yield return new WaitForSeconds(0.4f);
+            var heat = w.S_SpawnProp(heatDef.id, pc.transform.position + Vector3.up, Quaternion.identity, true, -1, -1, 0, 0, -1, 0, NetBoot.LocalId);
+            yield return new WaitForSeconds(0.3f);
+            int hid = heat.id; Cmd(x => x.B(TF.Cmd.Shelve).I(hid).I(0).V(w.info.shelfSlots[5].pos)); yield return new WaitForSeconds(0.4f);
+            var slot = w.info.shelfSlots[4];
+            var eyeAt = slot.pos + Quaternion.Euler(0, slot.yaw, 0) * new Vector3(0.3f, 0f, 1.9f); eyeAt.y = root.position.y;
+            yield return LookFrom(eyeAt, slot.pos + Vector3.up * 0.15f);
+            yield return new WaitForSeconds(0.4f);
+            yield return Boot.Shot("w10_shelf");
+            int pslot = Workshop.ShelfSlotOf(pump);
+            Log("shelf: pump slot " + pslot + " price $" + Workshop.ShelfPrice(pump) + ", broken heater slot " + Workshop.ShelfSlotOf(heat) + " price $" + Workshop.ShelfPrice(heat)
+                + (pslot == 4 && Workshop.ShelfPrice(pump) > 0 && Workshop.ShelfPrice(heat) == 0 ? "  SHELF OK" : "  SHELF FAIL"));
+            // a shopper buys the pump
+            World.TestShelfShoppers = true;
+            int money0 = Meta.I.money; bool sold = false;
+            for (int tries = 0; tries < 4 && !sold; tries++)
+            {
+                w.ShopperNow();
+                float st0 = Time.time;
+                while (Time.time - st0 < 30f && w.props.ContainsKey(pid)) { if (Time.time - st0 > 9.5f && Time.time - st0 < 9.55f && tries == 0) yield return Boot.Shot("w11_shopper"); yield return null; }
+                sold = !w.props.ContainsKey(pid);
+            }
+            World.TestShelfShoppers = false;
+            Log("sale: sold " + sold + ", +" + (Meta.I.money - money0) + "$" + (sold && Meta.I.money > money0 ? "  SALE OK" : "  SALE FAIL"));
+
+            // ---- save + reload the shop: the creation keeps its pieces, the heater stays on its shelf spot
+            w.SaveShop();
+            w.S_LoadLocation(0, 1);
+            w.LoadShop();
+            yield return new WaitForSeconds(0.8f);
+            var cr2 = Find(PM.Creation);
+            PropRt heat2 = null; foreach (var p in w.props.Values) if (p.def.id == heatDef.id) heat2 = p;
+            Log("persist: creation " + (cr2 != null && cr2.parts != null ? cr2.parts.Count + " parts in tank " + cr2.tank : "lost") + ", heater slot " + (heat2 != null ? Workshop.ShelfSlotOf(heat2).ToString() : "lost")
+                + (cr2 != null && cr2.parts != null && cr2.parts.Count == 4 && cr2.tank >= 0 && heat2 != null && Workshop.ShelfSlotOf(heat2) == 5 ? "  PERSIST OK" : "  PERSIST FAIL"));
+            Session.Leave(false);
+            yield return new WaitForSeconds(0.5f);
+            Application.Quit();
+        }
+
         /// <summary>Lighting (-tf_test lighting): tank LED on/off, the shop light switch.</summary>
         public static IEnumerator Lighting()
         {

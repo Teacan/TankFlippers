@@ -12,6 +12,87 @@ namespace TF
         static Color32 C(string h) => Mats.C32(h);
         static Color32 G(string h) => Mats.Glow(Mats.C32(h));
 
+        // ------------------------------------------------------------------ cleaning table parts (animated by CleanTableView)
+        static Mesh tableLegs, tableLid, tableLamp;
+        static void Bar(MB mb, Vector3 a, Vector3 b, float r, Color32 c)
+        {
+            var d = b - a;
+            mb.Push(a, Quaternion.FromToRotation(Vector3.up, d.normalized));
+            mb.Cylinder(Vector3.zero, d.magnitude, r, r, 8, c);
+            mb.Pop();
+        }
+
+        /// <summary>Chrome X legs, pivot under the table top (y = 0.82 → 0).</summary>
+        public static Mesh TableLegs()
+        {
+            if (tableLegs != null) return tableLegs;
+            var mb = new MB(); Color32 chrome = C("c8ccd4"), dark = C("5a5e66");
+            foreach (var x in new[] { -0.44f, 0.44f })
+            {
+                Bar(mb, new Vector3(x, -0.81f, -0.22f), new Vector3(x, -0.01f, 0.24f), 0.014f, chrome);
+                Bar(mb, new Vector3(x, -0.81f, 0.24f), new Vector3(x, -0.01f, -0.22f), 0.014f, chrome);
+                mb.Cylinder(new Vector3(x - 0.02f, -0.41f, 0.01f), 0.04f, 0.02f, 0.02f, 8, dark); // hinge pin
+                foreach (var z in new[] { -0.22f, 0.24f }) mb.Sphere(new Vector3(x, -0.815f, z), 0.022f, dark, 5, 8); // rubber feet
+            }
+            Bar(mb, new Vector3(-0.44f, -0.41f, 0.01f), new Vector3(0.44f, -0.41f, 0.01f), 0.011f, chrome);
+            tableLegs = mb.ToMesh("table_legs");
+            return tableLegs;
+        }
+
+        /// <summary>The suitcase lid standing up as a backboard: quilted cream velvet with brushes strapped in. Pivot = back hinge.</summary>
+        public static Mesh TableLid()
+        {
+            if (tableLid != null) return tableLid;
+            var mb = new MB(); Color32 lea = C("2e0812"), gold = C("e8c060"), vel = C("efe2c8");
+            mb.RoundBox(new Vector3(0, 0.23f, 0.02f), new Vector3(1.04f, 0.46f, 0.04f), 0.012f, lea, 2);
+            mb.Box(new Vector3(0, 0.23f, -0.001f), new Vector3(0.96f, 0.4f, 0.006f), vel);
+            for (int ix = 0; ix < 9; ix++)
+                for (int iy = 0; iy < 4; iy++)
+                {
+                    float x = -0.42f + ix * 0.105f + (iy % 2) * 0.052f, y = 0.08f + iy * 0.1f;
+                    if (x > 0.46f) continue;
+                    mb.Sphere(new Vector3(x, y, -0.005f), 0.006f, C("b8a888"), 3, 5);
+                }
+            mb.Box(new Vector3(0, 0.455f, -0.003f), new Vector3(1.0f, 0.012f, 0.01f), gold);
+            mb.Box(new Vector3(0, 0.008f, -0.003f), new Vector3(1.0f, 0.012f, 0.01f), gold);
+            foreach (var x in new[] { -0.5f, 0.5f }) mb.Box(new Vector3(x, 0.23f, -0.003f), new Vector3(0.012f, 0.46f, 0.01f), gold);
+            // strapped brushes and a scraper
+            for (int i = 0; i < 5; i++)
+            {
+                float x = -0.34f + i * 0.17f;
+                mb.Cylinder(new Vector3(x, 0.08f, -0.018f), 0.24f, 0.01f, 0.008f, 6, i == 2 ? C("2f3540") : C("b07a4a"));
+                mb.Box(new Vector3(x, 0.34f, -0.018f), new Vector3(i == 2 ? 0.06f : 0.035f, 0.05f, 0.016f), i == 2 ? C("a0a8b4") : i % 2 == 0 ? C("f4f0e4") : C("3a3a44"));
+                mb.Box(new Vector3(x, 0.2f, -0.012f), new Vector3(0.05f, 0.022f, 0.008f), C("1a040a"));
+            }
+            // the handle on the outside: it's the suitcase
+            mb.Push(new Vector3(0, 0.38f, 0.042f), Quaternion.Euler(0, 0, 90));
+            mb.Torus(Vector3.zero, 0.07f, 0.012f, 12, 5, C("1a040a"), 0.5f);
+            mb.Pop();
+            tableLid = mb.ToMesh("table_lid");
+            return tableLid;
+        }
+
+        /// <summary>Articulated ring-light magnifier, pivot at its brass base. Head (glowing ring) at about (-0.2, 0.52, -0.16).</summary>
+        public static Mesh TableLamp()
+        {
+            if (tableLamp != null) return tableLamp;
+            var mb = new MB(); Color32 brass = C("c89a40"), dark = C("3a3a44");
+            mb.Cylinder(Vector3.zero, 0.02f, 0.05f, 0.045f, 14, brass);
+            var elbow = new Vector3(0.0f, 0.36f, 0.04f); var head = LampHead;
+            Bar(mb, new Vector3(0, 0.02f, 0), elbow, 0.009f, brass);
+            Bar(mb, elbow, head + new Vector3(0.05f, 0.02f, 0.03f), 0.008f, brass);
+            mb.Sphere(elbow, 0.016f, dark, 5, 8);
+            var aim = new Vector3(0, 1.12f, 0.04f) - new Vector3(0.42f, 0.862f, 0.2f) - head; // at the gimbal, from the lamp's base
+            mb.Push(head, Quaternion.FromToRotation(Vector3.down, aim.normalized));
+            mb.Torus(Vector3.zero, 0.075f, 0.016f, 24, 6, dark);
+            mb.Torus(new Vector3(0, -0.006f, 0), 0.075f, 0.009f, 24, 5, G("fff4d0"));
+            mb.Disc(new Vector3(0, -0.002f, 0), 0.06f, 20, Vector3.down, new Color32(200, 230, 255, 255));
+            mb.Pop();
+            tableLamp = mb.ToMesh("table_lamp");
+            return tableLamp;
+        }
+        public static readonly Vector3 LampHead = new Vector3(-0.1f, 0.66f, -0.02f);
+
         public static Mesh Get(PM m, bool broken = false)
         {
             var c = broken ? brokenCache : cache;
@@ -668,6 +749,66 @@ namespace TF
                         mb.Box(new Vector3(0, 0.19f, 0.076f), new Vector3(0.2f, 0.025f, 0.004f), C("2f8fb0"));
                         break;
                     }
+                case PM.TableCase:
+                    {
+                        // a very fancy suitcase: wine-red leather, gold piping, brass corners and latches, monogram plate
+                        Color32 lea = C("2e0812"), leaD = C("1a040a"), gold = C("e8c060"), brass = C("c89a40");
+                        mb.RoundBox(new Vector3(0, 0.225f, 0), new Vector3(0.62f, 0.42f, 0.15f), 0.03f, lea, 3);
+                        mb.RoundBox(new Vector3(0, 0.225f, 0), new Vector3(0.628f, 0.428f, 0.014f), 0.032f, gold, 3); // the split line
+                        foreach (var x in new[] { -1f, 1f }) foreach (var y in new[] { 0.025f, 0.425f }) foreach (var z in new[] { -1f, 1f })
+                            mb.RoundBox(new Vector3(x * 0.295f, y, z * 0.062f), new Vector3(0.05f, 0.05f, 0.04f), 0.012f, brass, 2);
+                        foreach (var x in new[] { -0.17f, 0.17f })
+                        {
+                            mb.RoundBox(new Vector3(x, 0.415f, 0.05f), new Vector3(0.06f, 0.035f, 0.03f), 0.008f, gold, 2);
+                            mb.Box(new Vector3(x, 0.405f, 0.067f), new Vector3(0.02f, 0.012f, 0.004f), leaD);
+                        }
+                        // handle on two gold mounts
+                        foreach (var x in new[] { -0.085f, 0.085f }) mb.RoundBox(new Vector3(x, 0.44f, 0), new Vector3(0.03f, 0.025f, 0.04f), 0.008f, gold, 2);
+                        mb.Push(new Vector3(0, 0.445f, 0), Quaternion.Euler(90, 0, 0));
+                        mb.Torus(Vector3.zero, 0.085f, 0.014f, 14, 6, leaD, 0.5f);
+                        mb.Pop();
+                        // monogram plate + engraved lines
+                        mb.RoundBox(new Vector3(0, 0.25f, 0.077f), new Vector3(0.12f, 0.06f, 0.006f), 0.01f, C("f0d070"), 1);
+                        mb.Box(new Vector3(0, 0.26f, 0.0805f), new Vector3(0.07f, 0.008f, 0.002f), C("8a6a20"));
+                        mb.Box(new Vector3(0, 0.243f, 0.0805f), new Vector3(0.045f, 0.006f, 0.002f), C("8a6a20"));
+                        // luggage tag on a string
+                        mb.Push(new Vector3(0.11f, 0.39f, 0.08f), Quaternion.Euler(0, 0, -14));
+                        mb.Box(new Vector3(0, -0.04f, 0), new Vector3(0.05f, 0.075f, 0.003f), C("f4ead0"));
+                        mb.Box(new Vector3(0, -0.025f, 0.002f), new Vector3(0.034f, 0.006f, 0.002f), C("2f8fb0"));
+                        mb.Box(new Vector3(0, 0.01f, 0), new Vector3(0.003f, 0.03f, 0.003f), C("8a7a5a"));
+                        mb.Pop();
+                        // feet
+                        foreach (var x in new[] { -0.22f, 0.22f }) mb.Cylinder(new Vector3(x, -0.002f, 0), 0.012f, 0.014f, 0.014f, 8, brass);
+                        break;
+                    }
+                case PM.CleanTable:
+                    {
+                        // the static part of the unfolded table (legs, lid and lamp are animated children, see CleanTableView)
+                        Color32 lea = C("2e0812"), gold = C("e8c060"), brass = C("c89a40");
+                        mb.RoundBox(new Vector3(0, 0.84f, 0.02f), new Vector3(1.04f, 0.04f, 0.58f), 0.012f, lea, 2);
+                        mb.Box(new Vector3(0, 0.861f, 0.02f), new Vector3(0.96f, 0.004f, 0.5f), C("0c2c1e"));                 // green felt
+                        mb.Box(new Vector3(0, 0.846f, -0.271f), new Vector3(1.05f, 0.03f, 0.008f), gold);
+                        mb.Box(new Vector3(0, 0.846f, 0.311f), new Vector3(1.05f, 0.03f, 0.008f), gold);
+                        foreach (var x in new[] { -0.521f, 0.521f }) mb.Box(new Vector3(x, 0.846f, 0.02f), new Vector3(0.008f, 0.03f, 0.59f), gold);
+                        mb.Box(new Vector3(0, 0.8625f, 0.02f), new Vector3(0.006f, 0.003f, 0.5f), gold);                       // where the halves meet
+                        // turntable: brass base, wine velvet top
+                        mb.Cylinder(new Vector3(0, 0.862f, 0.04f), 0.022f, 0.155f, 0.15f, 28, brass);
+                        mb.Cylinder(new Vector3(0, 0.884f, 0.04f), 0.011f, 0.138f, 0.136f, 28, C("3a0614"));
+                        mb.Torus(new Vector3(0, 0.884f, 0.04f), 0.145f, 0.005f, 28, 5, gold);
+                        // brush caddy, front right
+                        mb.RoundBox(new Vector3(0.39f, 0.9f, -0.16f), new Vector3(0.14f, 0.08f, 0.08f), 0.01f, C("1a040a"), 2);
+                        for (int i = 0; i < 3; i++)
+                        {
+                            float x = 0.35f + i * 0.04f;
+                            mb.Cylinder(new Vector3(x, 0.92f, -0.16f), 0.11f, 0.008f, 0.007f, 6, C("b07a4a"));
+                            mb.Box(new Vector3(x, 1.04f, -0.16f), new Vector3(0.025f, 0.03f, 0.012f), i == 1 ? C("f4f0e4") : C("3a3a44"));
+                        }
+                        mb.RoundBox(new Vector3(0, 0.842f, -0.296f), new Vector3(0.16f, 0.026f, 0.006f), 0.004f, C("f0d070"), 1); // nameplate
+                        break;
+                    }
+                case PM.Creation:
+                    mb.Sphere(new Vector3(0, 0.05f, 0), 0.05f, C("8a8a8a"), 6, 8); // placeholder until the parts arrive
+                    break;
                 case PM.SaltBag:
                     {
                         mb.RoundBox(new Vector3(0, 0.12f, 0), new Vector3(0.22f, 0.24f, 0.09f), 0.04f, C("f4f8ff"), 2);

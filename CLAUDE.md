@@ -37,6 +37,7 @@ Tools/run.sh -tf_test cleanfeel        # prop reachability, fish mesh NaNs, spon
 Tools/run.sh -tf_test fishlife         # air pump timer, stranded fish flopping and dying, wading squashes fish
 Tools/run.sh -tf_test lighting         # tank LED on/off (caustic spot light), shop light switch (l01..l06)
 Tools/run.sh -tf_test perks            # perk buy + level gate, Haggler price, plant effects, gravel swap shop + job (k01..k07)
+Tools/run.sh -tf_test workshop         # gift, cleaning table unfold/clamp/scrub/fold, Decor Studio glue, shelf sale, save (w00..w11)
 Tools/run.sh -tf_test tour             # visit every job location (-tf_from 1 -tf_to 13), 2 shots each
 TF_W=2560 TF_H=1440 Tools/run.sh -tf_test ui -tf_shotname r1440   # every menu + phone app
 python Tools/sheet.py Tools/out/sheet.png "Tools/out/shots/t*.png"  # contact sheet to review many shots at once
@@ -138,6 +139,8 @@ Tools/lan.sh                           # host + client on one PC; "sums" lines m
   progress). `LayerAbsClean01` / `TankView.AvgGlassAbsClean` are **absolute** (display, shop sales, saves).
 * Shop save format is versioned (`ShopFormat` in `WorldServer`; first int negative = version). Bump it and
   keep reading old versions when you change `SaveShop`/`LoadShop`.
+* **New items go at the END of `ItemDB`'s constructor** (and new `PM` values at the end of the enum): saves store
+  item ids by position. Inserting in the middle shifts every later id.
 
 ## Git
 * Remote: `origin` → GitHub `Teacan/TankFlippers` (public). Branch `main`.

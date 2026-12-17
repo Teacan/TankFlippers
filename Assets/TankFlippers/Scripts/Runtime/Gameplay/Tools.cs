@@ -126,7 +126,7 @@ namespace TF
         // ------------------------------------------------------------------ hand mode
         Vector2 FilterLook(Vector2 d)
         {
-            if (Inspecting) { inspLook += d; return Vector2.zero; } // the mouse turns / scrubs the object in hand
+            if (Inspecting || AtTable) { inspLook += d; return Vector2.zero; } // the mouse turns / scrubs the object in hand or on the table
             if (!handMode) return d;
             handOff += d;
             var cl = new Vector2(Mathf.Clamp(handOff.x, -handMax.x, handMax.x), Mathf.Clamp(handOff.y, -handMax.y, handMax.y));
@@ -177,7 +177,7 @@ namespace TF
             if (Inspecting && (held == null || held.id != inspectId || carry >= 0 || In.Blocked)) StopInspect();
 
             // ---------------- tool selection (locked while carrying a trailer hose or with the net in the water)
-            if (!In.Blocked && carry < 0 && !netIn && !Inspecting)
+            if (!In.Blocked && carry < 0 && !netIn && !Inspecting && !AtTable)
             {
                 var avail = Available();
                 int cur = avail.IndexOf(tool);
@@ -260,7 +260,9 @@ namespace TF
             bool wasEngaged = engaged;
             scrubbedLast = engaged; engaged = false; handMode = false;
             if (PlayerController.I != null) PlayerController.I.LeanTo = null;
-            if (!In.Blocked)
+            TableAutoStart(held, dt);
+            if (AtTable) using_ = TableUpdate(dt);
+            else if (!In.Blocked)
             {
                 if (carry >= 0) using_ = CarryUpdate(carry, dt, out alt);
                 else switch (tool)
@@ -292,7 +294,7 @@ namespace TF
             if (vm != null)
             {
                 vm.using_ = using_; vm.alt = alt; vm.hit = hitAny; vm.hitPoint = aimPoint;
-                vm.hideModel = engaged || netIn;
+                vm.hideModel = engaged || netIn || AtTable;
             }
             if (tool == ToolId.Sponge && Mathf.Abs(SpongeGrime - grimeShown) >= 0.2f && vm != null) { grimeShown = SpongeGrime; vm.Rebuild(); }
             // stroke batches + water deltas to the server
@@ -350,9 +352,45 @@ namespace TF
             if (held == null)
             {
                 if (marker.gameObject.activeSelf) marker.gameObject.SetActive(false);
+                if (aimProp != null && aimProp.holder == World.NoOne && aimProp.def.model == PM.CleanTable)
+                {
+                    var onIt = Workshop.TableItem(world, aimProp);
+                    targetName = "Cleaning table";
+                    if (onIt != null)
+                    {
+                        prompt = "[E] Work on the " + Workshop.Name(onIt) + " at the table";
+                        prompt2 = Mathf.RoundToInt((onIt.v.dirt != null ? onIt.v.dirt.Clean01 : 1f) * 100) + "% clean   [F] Take it off";
+                        if (In.Down(Key.E)) { StartTable(aimProp, onIt); return false; }
+                        if (In.Down(Key.F)) { int id = onIt.id; Cmd(w => w.B(TF.Cmd.Hold).I(id)); Sfx.Play(SfxId.Pick, 0.5f); }
+                        eHold = 0; holdProgress = 0;
+                    }
+                    else
+                    {
+                        prompt = "Hold a dirty ornament and press E to clamp it in";
+                        prompt2 = "[Hold F] Fold it back into its suitcase";
+                        if (In.Key(Key.F)) { if (eHoldProp != aimProp.id) { eHoldProp = aimProp.id; eHold = 0; } eHold += dt; holdProgress = eHold / 0.7f; if (eHold >= 0.7f) { int id = aimProp.id; Cmd(w => w.B(TF.Cmd.Fold).I(id)); eHold = -99; } }
+                        else { eHold = 0; holdProgress = 0; }
+                    }
+                    return false;
+                }
+                if (aimProp != null && aimProp.holder == World.NoOne && Workshop.TableOf(world, aimProp) is PropRt onTable)
+                {
+                    targetName = Workshop.Name(aimProp);
+                    prompt = "[E] Work on it at the cleaning table";
+                    prompt2 = "[F] Take it off the table";
+                    if (In.Down(Key.E)) { StartTable(onTable, aimProp); return false; }
+                    if (In.Down(Key.F)) { int id = aimProp.id; Cmd(w => w.B(TF.Cmd.Hold).I(id)); Sfx.Play(SfxId.Pick, 0.5f); if (vm) vm.Grab(); }
+                    return false;
+                }
                 if (aimProp != null && aimProp.holder == World.NoOne)
                 {
-                    targetName = aimProp.def.name + (aimProp.broken ? " (BROKEN)" : "");
+                    targetName = Workshop.Name(aimProp) + (aimProp.broken ? " (BROKEN)" : "");
+                    int shelfSlot = Workshop.ShelfSlotOf(aimProp);
+                    if (shelfSlot >= 0 && shelfSlot < world.info.shelfSlots.Count && world.info.shelfSlots[shelfSlot].sale)
+                    {
+                        int sp = Workshop.ShelfPrice(aimProp);
+                        prompt2 = sp > 0 ? "On sale: $" + sp + (sp < Workshop.Value(aimProp) ? " (cleaner = pricier)" : "") : aimProp.broken ? "Broken: nobody will buy it" : "Not for sale";
+                    }
                     if (aimProp.slot >= 0)
                     {
                         prompt = "[Hold E] Remove " + aimProp.def.name;
@@ -361,7 +399,7 @@ namespace TF
                     }
                     else
                     {
-                        prompt = "[E] Pick up " + aimProp.def.name;
+                        prompt = "[E] Pick up " + Workshop.Name(aimProp);
                         if (aimProp.def.model == PM.Bucket && world.CountFish(FC.Bucket, aimProp.id) > 0) prompt2 = world.CountFish(FC.Bucket, aimProp.id) + " fish inside";
                         if (aimProp.def.model == PM.Package || aimProp.def.model == PM.TankBox) { var c = ItemDB.Get(aimProp.content); if (c != null) prompt2 = "Contains: " + c.name; }
                         if (aimProp.def.model == PM.FishBag) prompt2 = Mathf.Max(1, aimProp.count) + "x " + FishDB.Get(aimProp.content).name;
@@ -425,19 +463,40 @@ namespace TF
 
             // ---- holding something
             if (Inspecting) return InspectUpdate(held, dt);
-            targetName = held.def.name + (held.broken ? " (BROKEN)" : "");
+            targetName = Workshop.Name(held) + (held.broken ? " (BROKEN)" : "");
             if (In.Down(Key.Q)) np.holdYaw -= 45; if (In.Down(Key.R)) np.holdYaw += 45;
             if (In.Key(Key.Q)) np.holdYaw -= 90 * dt; if (In.Key(Key.R)) np.holdYaw += 90 * dt;
             string extra = "";
             bool isPackage = held.def.model == PM.Package || held.def.model == PM.TankBox;
             if (isPackage) extra = "[F] Open   ";
+            if (held.def.model == PM.TableCase) extra = "[F] Unfold the cleaning table here   ";
             if (CanInspect(held))
             {
                 extra = "[F] Clean it in your hands   ";
                 if (In.Down(Key.F)) { StartInspect(held); return false; }
             }
             // context actions with E
+            PropRt aimTable = aimProp != null && aimProp.def.model == PM.CleanTable ? aimProp : aimProp != null ? Workshop.TableOf(world, aimProp) : null;
             if (reelHandled) { }
+            else if (aimTable != null)
+            {
+                var occupant = Workshop.TableItem(world, aimTable);
+                if (occupant != null) prompt = "The table is busy (" + Workshop.Name(occupant) + ")";
+                else if (!Workshop.TableOk(held)) prompt = held.v.dirt == null ? "Only things that get dirty go in the gimbal" : "Too big for the table";
+                else
+                {
+                    prompt = "[E] Clamp the " + Workshop.Name(held) + " in the gimbal";
+                    if (In.Down(Key.E))
+                    {
+                        var rot = Quaternion.Euler(0, aimTable.T.eulerAngles.y + 180f, 0); // front faces the worker
+                        var pos = Workshop.PivotFor(held, Workshop.HoldCentre(aimTable, held), rot);
+                        int id = held.id;
+                        Cmd(w => w.B(TF.Cmd.Place).I(id).V(pos).Q(rot).I(-1));
+                        tableAutoFor = aimTable.id; tableAutoT = 1.5f;
+                        Sfx.Play(SfxId.Clack, 0.5f, 1.2f);
+                    }
+                }
+            }
             else if (aimStation != null)
             {
                 prompt = "[E] " + StationPrompt(aimStation, held);
@@ -463,6 +522,15 @@ namespace TF
                 if (In.Down(Key.E)) { int id = held.id, tid = aimTank.id; Cmd(w => w.B(TF.Cmd.BagRelease).I(id).I(tid)); }
             }
             if (isPackage && In.Down(Key.F)) { int id = held.id; float y = np.yaw; Cmd(w => w.B(TF.Cmd.Open).I(id).F(y)); }
+            if (held.def.model == PM.TableCase && In.Down(Key.F))
+            {
+                // on the floor where you look (if close), else a step in front of you
+                var at = transform.position + Quaternion.Euler(0, np.yaw, 0) * new Vector3(0, 0, 1.1f);
+                if (hitN && hn.normal.y > 0.9f && hn.distance < 2.6f && world.PropAt(hn.collider) == null && world.TankOf(hn.collider) == null && hn.point.y < transform.position.y + 0.2f) at = hn.point;
+                at.y = transform.position.y;
+                int id = held.id; float y = np.yaw;
+                Cmd(w => w.B(TF.Cmd.Unfold).I(id).V(at).F(y));
+            }
             // placement target (ignores glass so you can place inside tanks)
             bool canPlace = false; Vector3 pp = Vector3.zero; int ptank = -1;
             if (hitN && hn.normal.y > 0.55f && hn.distance < 3.2f)
@@ -532,6 +600,22 @@ namespace TF
                 case IK.Customer: return "Talk";
                 case IK.Bed: return "Sleep (next day)";
                 case IK.LightSwitch: return world.lightsOff ? "Switch the lights on" : "Switch the lights off (show off the tank LEDs)";
+                case IK.Shelf:
+                    {
+                        bool sale = st.id == 0;
+                        if (held == null) return sale ? "Gear for sale: put clean, working gear or decor here and shoppers buy it" : "Storage shelf: hold something and press E to put it here";
+                        if (!Workshop.Shelvable(held)) return "That doesn't go on a shelf";
+                        if (!sale) return "Put the " + Workshop.Name(held) + " on the shelf";
+                        int sp = Workshop.ShelfPrice(held);
+                        return sp > 0 ? "Put the " + Workshop.Name(held) + " up for sale ($" + sp + ")" : "Put it on the shelf (" + (held.broken ? "broken: won't sell" : "won't sell") + ")";
+                    }
+                case IK.DecoTable:
+                    {
+                        if (held != null) return Workshop.Gluable(held) ? "Put it on the mat with [LMB] (Q/R turn it), then glue with empty hands" : "Only decor, stones, plants and junk can be glued";
+                        var pcs = Workshop.DecoPieces(world);
+                        if (pcs.Count < 2) return "Decor Studio: arrange 2+ decorations or stones on the mat, then glue them into one";
+                        return "Glue the " + pcs.Count + " pieces together";
+                    }
                 default: return st.Prompt;
             }
         }
@@ -539,7 +623,8 @@ namespace TF
         static int SellPrice(PropRt held)
         {
             if (held.def.cat == ItemCat.Equipment) return held.broken ? Mathf.Max(5, held.def.price / 10) : held.def.price * 6 / 10;
-            if (held.def.cat == ItemCat.Decor || held.def.cat == ItemCat.Plant) return held.def.price / 2;
+            if (held.def.cat == ItemCat.Decor || held.def.cat == ItemCat.Plant) return Workshop.Value(held) / 2;
+            if (held.def.model == PM.TableCase) return held.def.price / 2;
             if (held.def.model == PM.FishBag) return FishDB.Get(held.content).price * Mathf.Max(1, held.count) / 2;
             return 1;
         }
@@ -549,6 +634,10 @@ namespace TF
             switch (st.kind)
             {
                 case IK.Computer: Phone.Open(); return;
+                case IK.Shelf:
+                    if (held != null && Workshop.Shelvable(held)) { int hid = held.id, sh = st.id; var at = aimPoint; Cmd(w => w.B(TF.Cmd.Shelve).I(hid).I(sh).V(at)); if (vm) vm.Kick(0.3f); }
+                    else if (held == null) HUD.Toast(st.id == 0 ? "Hold a clean, working item and press E to put it up for sale." : "Hold something and press E to store it here.", ToastKind.Info);
+                    return;
                 case IK.Bench:
                     if (held != null && held.def.cat == ItemCat.Equipment && held.broken)
                     {

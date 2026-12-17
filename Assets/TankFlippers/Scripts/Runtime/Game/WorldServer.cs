@@ -10,7 +10,7 @@ namespace TF
             NetScoop = 9, Water = 10, Murk = 11, Unmount = 12, Install = 13, Repaired = 14, Interact = 15, Buy = 16, AcceptJob = 17,
             PayDebt = 18, Spray = 37, Shove = 38, Chat = 19, BagRelease = 20, Feed = 21, Strokes = 22, DropAll = 23, NetDrop = 24, ReadMsg = 25, Sleep = 26,
             RenameShop = 27, SellTank = 28, Travel = 29, NetSlap = 30, Abandon = 31, PlaceTank = 32, BuyFish = 33, HighFive = 34, Emote = 35, DirtReq = 36,
-            NetCatch = 39, HoseGrab = 40, HoseDrop = 41, NpcGag = 42, Stomp = 43, Perk = 44, Scoop = 45, Pour = 46;
+            NetCatch = 39, HoseGrab = 40, HoseDrop = 41, NpcGag = 42, Stomp = 43, Perk = 44, Scoop = 45, Pour = 46, Unfold = 47, Fold = 48, TableTurn = 49, Shelve = 50;
     }
 
     public partial class World
@@ -145,6 +145,7 @@ namespace TF
         {
             if (locId < 0) return;
             var rng = srng;
+            Gifts();
             // tanks: water level animation & fish
             foreach (var t in tanks.Values)
             {
@@ -320,6 +321,71 @@ namespace TF
             }
         }
 
+        // ------------------------------------------------------------------ workshop
+        static W WriteParts(W w, int id, List<Part> parts)
+        {
+            w.I(id).B((byte)parts.Count);
+            foreach (var pt in parts) w.I(pt.item).V(pt.pos).Q(pt.rot);
+            return w;
+        }
+
+        public void S_Parts(PropRt p, List<Part> parts) { WriteParts(E(Op.PropParts), p.id, parts); Commit(); }
+
+        /// <summary>Decor Studio: every piece on the mat becomes part of one new decor piece, as arranged.</summary>
+        void Glue(ulong from, PropRt held)
+        {
+            if (held != null) { S_Toast("Put the " + Workshop.Name(held) + " down on the mat first [LMB], arranged how you like.", ToastKind.Info, from); return; }
+            var pieces = Workshop.DecoPieces(this);
+            if (pieces.Count < 2) { S_Toast("Arrange at least two decorations, stones or plants on the mat (stack them!), then glue them into one piece.", ToastKind.Info, from); return; }
+            foreach (var p in pieces)
+            {
+                if (p.v.dirt == null) continue;
+                float c = p.v.dirt.LayerAbsClean01(0);
+                if (c < 0.8f) { S_Toast("Glue won't stick to grime: clean the " + Workshop.Name(p) + " first (" + Mathf.RoundToInt(c * 100) + "% clean).", ToastKind.Warn, from); return; }
+            }
+            // origin: under the middle of the pieces, on the mat, facing like the table
+            var st = info.decoTable;
+            Vector3 mid = Vector3.zero; foreach (var p in pieces) mid += p.T.position; mid /= pieces.Count;
+            var lm = st.InverseTransformPoint(mid); lm.y = Workshop.DecoTop;
+            var origin = st.TransformPoint(lm);
+            var orot = Quaternion.Euler(0, st.eulerAngles.y + 180f, 0); // faces the person at the table
+            var inv = Matrix4x4.TRS(origin, orot, Vector3.one).inverse;
+            var parts = new List<Part>();
+            foreach (var p in pieces)
+            {
+                var pm = Matrix4x4.TRS(p.T.position, p.T.rotation, Vector3.one);
+                if (p.parts != null) foreach (var sub in p.parts) Add(pm * Matrix4x4.TRS(sub.pos, sub.rot, Vector3.one), sub.item);
+                else Add(pm, p.def.id);
+            }
+            void Add(Matrix4x4 world, int item)
+            {
+                var m = inv * world;
+                parts.Add(new Part { item = item, pos = m.GetColumn(3), rot = Quaternion.LookRotation(m.GetColumn(2), m.GetColumn(1)) });
+            }
+            if (parts.Count > Workshop.MaxParts) { S_Toast("Too many pieces: " + parts.Count + " (max " + Workshop.MaxParts + "). Take a few off the mat.", ToastKind.Warn, from); return; }
+            foreach (var p in pieces) S_RemoveProp(p);
+            var c2 = S_SpawnProp(ItemDB.Creation, origin, orot);
+            S_Parts(c2, parts);
+            S_Sound(SfxId.Sparkle, origin);
+            S_Fx(1, origin + Vector3.up * 0.15f, Vector3.up);
+            S_Fx(5, origin + Vector3.up * 0.1f, Vector3.up);
+            Meta.I.xp += 10; S_Meta();
+            S_Toast("You made: " + Workshop.CreationName(parts) + "! Worth about $" + Workshop.Value(c2) + ", beauty " + Workshop.Beauty(c2) + ". Shoppers love handmade decor.", ToastKind.Good);
+        }
+
+        /// <summary>One-off presents from Great-Uncle Barnaby as you level up.</summary>
+        void Gifts()
+        {
+            var m = Meta.I;
+            if (!m.tutorialDone || (m.gifts & 1) != 0 || m.Level < 2) return;
+            m.gifts |= 1;
+            m.AddMsg("Great-Uncle Barnaby", "Level 2! I'm proud of you, kiddo. I've sent you my old cleaning table: it's the fancy suitcase in the back room. Unfold it (hold it, press F), clamp an ornament in the gimbal and scrub away. Gets into every nook.");
+            var d = ItemDB.Get(ItemDB.TableCase);
+            if (locId == 0) DeliverNow(d, 1); else pendingDeliveries.Add((-1, d.id, 1));
+            S_Toast("Barnaby sent you a present! Check your messages.", ToastKind.Good);
+            S_Meta();
+        }
+
         void S_Gravel(TankRt t, int sub)
         {
             t.sentGravel = t.gravelOut;
@@ -374,6 +440,7 @@ namespace TF
                 w.B(Op.FishSpawn).I(f.a.uid).I(f.a.sp.id).B((byte)f.c).I(f.cid).V(f.c == FC.Tank ? f.a.pos : f.v.transform.localPosition).B(f.a.flags).F(f.a.sick).Bo(f.a.state == FishState.Dead).Bo(f.a.owned).Bo(f.stolen);
             }
             if (lightsOff) w.B(Op.Lights).Bo(true);
+            foreach (var p in props.Values) if (p.parts != null) WriteParts(w.B(Op.PropParts), p.id, p.parts);
             foreach (var t in tanks.Values)
                 if (t.gravelOut > 0) w.B(Op.Gravel).I(t.id).B((byte)t.v.spec.substrate).B((byte)Mathf.RoundToInt(t.gravelOut * 255));
             foreach (var t in tanks.Values)
@@ -433,6 +500,7 @@ namespace TF
                         if (HeldBy(from) != null) break;
                         if (HoseOf(from) >= 0) { S_Toast("Your hands are full of hose. [G] puts it back.", ToastKind.Info, from); break; }
                         if (p.def.cat == ItemCat.Equipment && p.slot >= 0) break; // must unmount first
+                        if (p.def.model == PM.CleanTable) break; // fold it up first (hold F)
                         if (p.def.model == PM.Bucket && CountFish(FC.Bucket, p.id) > 0 && false) break;
                         E(Op.PropHold).I(id).U(from); Commit();
                         S_Sound(SfxId.Pick, p.T.position);
@@ -704,6 +772,69 @@ namespace TF
                         S_Gravel(t, p.def.substrate);
                         S_Sound(SfxId.Gravel, t.v.transform.position);
                         if (t.level > 0.2f) { t.murk = Mathf.Clamp01(t.murk + 0.45f); S_Water(t); S_Toast("Pouring gravel into water clouds it right up!", ToastKind.Warn, from); }
+                        break;
+                    }
+                case Cmd.Unfold:
+                    {
+                        int id = r.I(); var pos = r.V(); float yaw = r.F();
+                        if (!props.TryGetValue(id, out var p) || p.holder != from || p.def.model != PM.TableCase) break;
+                        var np2 = NetPlayer.Get(from);
+                        if (np2 == null || Vector3.Distance(Flat(np2.transform.position), Flat(pos)) > 3.2f) break;
+                        // room for it: nothing solid where the table and its lid go
+                        var rot = Quaternion.Euler(0, yaw, 0);
+                        if (Physics.CheckBox(pos + rot * new Vector3(0, 0.75f, 0.03f), new Vector3(0.5f, 0.6f, 0.3f), rot, Layers.World, QueryTriggerInteraction.Ignore))
+                        { S_Toast("Not enough room here: the table needs about a metre of floor.", ToastKind.Warn, from); break; }
+                        S_RemoveProp(p);
+                        S_SpawnProp(ItemDB.CleanTable, pos, rot);
+                        S_Toast("Ta-da! Put a dirty ornament on the turntable, then work at the table with E.", ToastKind.Good, from);
+                        break;
+                    }
+                case Cmd.Fold:
+                    {
+                        int id = r.I();
+                        if (!props.TryGetValue(id, out var p) || p.def.model != PM.CleanTable || p.holder != NoOne) break;
+                        if (HeldBy(from) != null) break;
+                        if (Workshop.TableItem(this, p) != null) { S_Toast("Take the " + Workshop.Name(Workshop.TableItem(this, p)) + " off the table first.", ToastKind.Warn, from); break; }
+                        var at = p.T.position; var rot = p.T.rotation;
+                        S_RemoveProp(p);
+                        var c = S_SpawnProp(ItemDB.TableCase, at, rot);
+                        S_Sound(SfxId.Close, at);
+                        S_Fx(5, at + Vector3.up * 0.3f, Vector3.up);
+                        break;
+                    }
+                case Cmd.TableTurn:
+                    {
+                        // the worker turned the object in the gimbal: everyone sees the new pose
+                        int id = r.I(); var pos = r.V(); var rot = r.Q();
+                        if (!props.TryGetValue(id, out var p) || p.holder != NoOne) break;
+                        var table = Workshop.TableOf(this, p);
+                        if (table == null || Vector3.Distance(pos, p.T.position) > 0.6f) break;
+                        E(Op.PropPlace).I(id).V(pos).Q(rot).I(-1).I(-1); Commit();
+                        break;
+                    }
+                case Cmd.Shelve:
+                    {
+                        int id = r.I(), shelf = r.I(); var at = r.V();
+                        if (!props.TryGetValue(id, out var p) || p.holder != from || !Workshop.Shelvable(p)) break;
+                        int best = -1; float bd = 1e9f;
+                        for (int i = 0; i < info.shelfSlots.Count; i++)
+                        {
+                            var sl = info.shelfSlots[i];
+                            if (sl.shelf != shelf || Workshop.OnShelf(this, i) != null) continue;
+                            float d = (sl.pos - at).sqrMagnitude;
+                            if (d < bd) { bd = d; best = i; }
+                        }
+                        if (best < 0) { S_Toast("That shelf is full!", ToastKind.Warn, from); break; }
+                        var slot = info.shelfSlots[best];
+                        var rot = Quaternion.Euler(0, slot.yaw, 0);
+                        E(Op.PropPlace).I(id).V(slot.pos).Q(rot).I(-1).I(Workshop.ShelfMark(best)); Commit();
+                        S_Sound(SfxId.Place, slot.pos);
+                        if (slot.sale)
+                        {
+                            int price = Workshop.ShelfPrice(p);
+                            if (price <= 0) S_Toast(p.broken ? "Nobody buys broken gear. Repair it at the bench first." : "Shoppers won't pay for that.", ToastKind.Warn, from);
+                            else S_Toast("On sale for $" + price + (price < Workshop.Value(p) ? " (clean it to sell for more)" : "") + ". Shoppers browse the shelf.", ToastKind.Good, from);
+                        }
                         break;
                     }
                 case Cmd.Perk:
@@ -1181,17 +1312,21 @@ namespace TF
                         if (MayLeaveJob(from)) FinishJob();
                     }
                     break;
+                case IK.DecoTable:
+                    Glue(from, held);
+                    break;
                 case IK.SellBin:
                     if (held != null)
                     {
                         int price;
                         if (held.def.cat == ItemCat.Equipment) price = held.broken ? Mathf.Max(5, held.def.price / 10) : held.def.price * 6 / 10;
-                        else if (held.def.cat == ItemCat.Decor || held.def.cat == ItemCat.Plant) price = held.def.price / 2;
+                        else if (held.def.cat == ItemCat.Decor || held.def.cat == ItemCat.Plant) price = Workshop.Value(held) / 2;
                         else if (held.def.model == PM.FishBag) { var s = FishDB.Get(held.content); price = s.price * Mathf.Max(1, held.count) / 2; }
+                        else if (held.def.model == PM.TableCase) price = held.def.price / 2;
                         else price = 1;
                         var at = held.T.position;
                         S_RemoveProp(held);
-                        Money(price, "Sold " + held.def.name, at);
+                        Money(price, "Sold " + Workshop.Name(held), at);
                     }
                     else S_Toast("Hold an item, or use the net (E) to sell fish here.", ToastKind.Info, from);
                     break;
@@ -1246,6 +1381,16 @@ namespace TF
         {
             var j = Meta.I.job;
             if (j == null) return;
+            // anything still in someone's hands stays in the shop, set down where they stood (it used to vanish)
+            foreach (var p in new List<PropRt>(props.Values))
+            {
+                if (p.holder == NoOne || p.def.model == PM.FishBag) continue;
+                var hnp = NetPlayer.Get(p.holder);
+                var at = hnp != null ? hnp.transform.position + hnp.transform.forward * 0.5f : p.T.position;
+                at = SafeGround(at, hnp != null ? hnp.transform.position + Vector3.up * 1.2f : at + Vector3.up);
+                E(Op.PropPlace).I(p.id).V(at).Q(Quaternion.Euler(0, p.T.eulerAngles.y, 0)).I(-1).I(-1);
+            }
+            Commit();
             SaveShop();
             CarryFish();
             S_LoadLocation(j.loc, j.seed);
@@ -1595,7 +1740,7 @@ namespace TF
                 {
                     if (!t.shop) continue;
                     float clean = Mathf.Clamp01((t.v.AvgGlassAbsClean(0) + t.v.AvgGlassAbsClean(1)) * 0.5f);
-                    int decor = 0; foreach (var p in props.Values) if (p.tank == t.id && (p.def.cat == ItemCat.Decor || p.def.cat == ItemCat.Plant)) decor += p.def.beauty;
+                    int decor = 0; foreach (var p in props.Values) if (p.tank == t.id && (p.def.cat == ItemCat.Decor || p.def.cat == ItemCat.Plant)) decor += Workshop.Beauty(p);
                     var pfx = Plants.In(this, t.id);
                     float chance = Mathf.Clamp(0.15f + 0.35f * clean + decor * 0.01f + 0.08f * Plants.Stack(pfx[(int)PlantFx.Popular]) - 0.04f * pfx[(int)PlantFx.Fake], 0.05f, 0.8f);
                     float priceMul = 1f + 0.12f * Plants.Stack(pfx[(int)PlantFx.SellsMore]);
@@ -1683,6 +1828,9 @@ namespace TF
             {
                 if (p.holder != NoOne || p.flying) continue;
                 w.I(p.def.id).V(root.InverseTransformPoint(p.T.position)).Q(Quaternion.Inverse(root.rotation) * p.T.rotation).Bo(p.broken).I(p.tank).I(p.slot).I(p.content).I(p.count);
+                // v3: glued pieces
+                w.B((byte)(p.parts?.Count ?? 0));
+                if (p.parts != null) foreach (var pt in p.parts) w.I(pt.item).V(pt.pos).Q(pt.rot);
             }
             int nf = 0; foreach (var f in fish.Values) if (f.c == FC.Tank || f.c == FC.Bucket) nf++;
             w.I(nf);
@@ -1735,10 +1883,14 @@ namespace TF
             for (int i = 0; i < np; i++)
             {
                 int item = r.I(); var pos = r.V(); var rot = r.Q(); bool broken = r.Bo(); int tank = r.I(), slot = r.I(), content = r.I(), count = r.I();
+                List<Part> parts = null;
+                if (ver >= 3) { int n = r.B(); if (n > 0) { parts = new List<Part>(n); for (int k = 0; k < n; k++) parts.Add(new Part { item = r.I(), pos = r.V(), rot = r.Q() }); } }
                 if (tank >= 0 && shift.TryGetValue(tank, out var sh)) pos += sh;
                 if (tank >= 0 && !map.TryGetValue(tank, out tank)) tank = -1;
                 if (item == ItemDB.Bucket && bucket != null) continue; // old saves could hold duplicates
-                var p = S_SpawnProp(item, root.TransformPoint(pos), root.rotation * rot, broken, tank, tank >= 0 ? slot : -1, 0, 0, content, count);
+                int keepSlot = tank >= 0 ? slot : slot <= -100 && -100 - slot < info.shelfSlots.Count ? slot : -1; // shelf spots survive too
+                var p = S_SpawnProp(item, root.TransformPoint(pos), root.rotation * rot, broken, tank, keepSlot, 0, 0, content, count);
+                if (parts != null) S_Parts(p, parts);
                 if (item == ItemDB.Bucket) bucket = p;
             }
             ShopExtras();
@@ -1753,7 +1905,7 @@ namespace TF
             if (exactDirt) ResendShopDirt();
         }
 
-        const int ShopFormat = 2;
+        const int ShopFormat = 3;
 
         static DirtSurface TankSurface(TankRt t, int i) => i < 4 ? t.v.panes[i] : t.v.gravel;
 

@@ -41,7 +41,7 @@ namespace TF
             var b = mesh.bounds;
             col.center = b.center;
             col.size = Vector3.Max(b.size, Vector3.one * 0.03f);
-            if (withDirt && dirt == null)
+            if (withDirt && dirt == null && m != PM.Creation) // a creation gets its dirt once its parts are known
             {
                 dirt = rend.gameObject.AddComponent<DirtSurface>();
                 dirt.label = ItemDB.ByModel(m)?.name ?? m.ToString();
@@ -52,8 +52,39 @@ namespace TF
                 dirt.owner = this;
             }
             if (m == PM.Bucket && water == null) water = BucketWater(transform);
+            if (m == PM.CleanTable && GetComponent<CleanTableView>() == null) CleanTableView.Attach(this);
             swayAmp = IsPlant(m) ? 2.5f : 0f;
             sway = Random.value * 10f;
+        }
+
+        /// <summary>Glued-together decor: one mesh from the parts' models, then a dirt volume fitted to it.</summary>
+        public void BuildCreation(System.Collections.Generic.List<Part> parts, int id)
+        {
+            var mb = new MB();
+            bool plant = false;
+            foreach (var pt in parts)
+            {
+                var d = ItemDB.Get(pt.item);
+                if (d == null || d.model == PM.Creation) continue;
+                plant |= IsPlant(d.model);
+                mb.Append(PropArt.Get(d.model, false), Matrix4x4.TRS(pt.pos, pt.rot, Vector3.one * d.scale), new Color32(255, 255, 255, 255));
+            }
+            var mesh = mb.ToMesh("creation_" + id);
+            mf.sharedMesh = mesh;
+            if (plant) rend.sharedMaterial = Mats.VertexCullOff;
+            var b = mesh.bounds;
+            col.center = b.center;
+            col.size = Vector3.Max(b.size, Vector3.one * 0.03f);
+            if (dirt == null)
+            {
+                dirt = rend.gameObject.AddComponent<DirtSurface>();
+                dirt.label = Workshop.CreationName(parts);
+                Vector3 sz = b.size + Vector3.one * 0.02f;
+                int Res(float v) => Mathf.Clamp(Mathf.RoundToInt(v * 90f), 4, 28);
+                dirt.Setup(rend, b.min - Vector3.one * 0.01f, sz, Res(sz.x), Res(sz.y), Res(sz.z));
+                dirt.MaskToMesh(mesh);
+                dirt.owner = this;
+            }
         }
 
         Transform water;

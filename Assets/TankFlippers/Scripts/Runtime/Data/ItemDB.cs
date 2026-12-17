@@ -22,7 +22,9 @@ namespace TF
         // misc world props
         Package, Bucket, BrokenPart, SaltBag, FishBag, NewPart, PlasticPlant, Boot, SodaCan, Sock, TankBox,
         // gravel bags (substrate 0..5, same order as TankSpec.substrate)
-        GravelRiver, GravelSand, GravelBlack, GravelNeon, GravelWhite, GravelSoil
+        GravelRiver, GravelSand, GravelBlack, GravelNeon, GravelWhite, GravelSoil,
+        // workshop: the cleaning table packed / unfolded, and glued-together decor (mesh built from its parts)
+        TableCase, CleanTable, Creation
     }
 
     public class ItemDef
@@ -169,6 +171,14 @@ namespace TF
             TankStd = Add("Standard Tank", ItemCat.Tank, PM.TankBox, 220, 1, 0, "The classic living-room tank with cabinet.").id;
             TankBig = Add("Big Display Tank", ItemCat.Tank, PM.TankBox, 650, 3, 0, "Shoppers love big tanks. Big tanks love shoppers.").id;
             TankReef = Add("Reef Showcase Tank", ItemCat.Tank, PM.TankBox, 1500, 5, 0, "Chrome frame, deep water, saltwater ready.").id;
+            // ---------------- misc world props (not sold)
+            Bucket = Add("Fish Bucket", ItemCat.Part, PM.Bucket, 0, 0, 0, "Temporary fish hotel. Press E with a full net to drop fish in.").Hide().id;
+            Package = Add("Package", ItemCat.Part, PM.Package, 0, 0, 0, "Press E to open.").Hide().id;
+            FishBag = Add("Fish Bag", ItemCat.Part, PM.FishBag, 0, 0, 0, "Fish to go. Hold it and press E on a tank to release.").Hide().id;
+            Boot = Add("Old Boot", ItemCat.Part, PM.Boot, 0, 0, 0, "Junk. Throw it in the trash.").Hide().id;
+            Can = Add("Soda Can", ItemCat.Part, PM.SodaCan, 0, 0, 0, "Junk. Throw it in the trash.").Hide().id;
+            Sock = Add("Lost Sock", ItemCat.Part, PM.Sock, 0, 0, 0, "Junk. How did this get in here?").Hide().id;
+            // ---------------- appended later: keep new items at the end so saved item ids stay valid
             // gravel bags: new shop tanks come bare, and some jobs swap the gravel
             string[] gn = { "River Gravel", "Fine Sand", "Black Gravel", "Neon Gravel", "White Reef Sand", "Plant Soil" };
             string[] gd = { "Classic brown-grey mix. One bag covers a tank floor.", "Soft golden sand. Bottom dwellers love it.", "Dark and dramatic. Makes fish colours pop.",
@@ -181,17 +191,14 @@ namespace TF
                 if (i == 0) GravelFirst = g.id;
             }
 
-            // ---------------- misc world props (not sold)
-            Bucket = Add("Fish Bucket", ItemCat.Part, PM.Bucket, 0, 0, 0, "Temporary fish hotel. Press E with a full net to drop fish in.").Hide().id;
-            Package = Add("Package", ItemCat.Part, PM.Package, 0, 0, 0, "Press E to open.").Hide().id;
-            FishBag = Add("Fish Bag", ItemCat.Part, PM.FishBag, 0, 0, 0, "Fish to go. Hold it and press E on a tank to release.").Hide().id;
-            Boot = Add("Old Boot", ItemCat.Part, PM.Boot, 0, 0, 0, "Junk. Throw it in the trash.").Hide().id;
-            Can = Add("Soda Can", ItemCat.Part, PM.SodaCan, 0, 0, 0, "Junk. Throw it in the trash.").Hide().id;
-            Sock = Add("Lost Sock", ItemCat.Part, PM.Sock, 0, 0, 0, "Junk. How did this get in here?").Hide().id;
+            // workshop
+            TableCase = Add("Pro Cleaning Table", ItemCat.Tank, PM.TableCase, 240, 1, 0, "A folding work table in a very fancy suitcase. Unfold it [F], clamp a dirty ornament in the gimbal and scrub it from every angle, twice as fast as by hand.").id;
+            CleanTable = Add("Cleaning Table", ItemCat.Part, PM.CleanTable, 0, 0, 0, "Put a dirty ornament on it, then work at it with E.").Hide().id;
+            Creation = Add("Creation", ItemCat.Decor, PM.Creation, 0, 0, 0, "Handmade at the Decor Studio.").Hide().id;
             SaltMix = ByModel(PM.SaltBag).id; SpareParts = ByModel(PM.NewPart).id;
         }
 
-        public static int TankNano, TankStd, TankBig, TankReef, Bucket, Package, FishBag, Boot, Can, Sock, SaltMix, SpareParts, GravelFirst;
+        public static int TankNano, TankStd, TankBig, TankReef, Bucket, Package, FishBag, Boot, Can, Sock, SaltMix, SpareParts, GravelFirst, TableCase, CleanTable, Creation;
         public static bool IsJunk(int id) => id == Boot || id == Can || id == Sock;
 
         public static TankSpec TankSpecFor(int item, int seed)

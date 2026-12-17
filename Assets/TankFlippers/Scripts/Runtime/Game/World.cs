@@ -12,7 +12,7 @@ namespace TF
             PropSpawn = 7, PropPlace = 8, PropHold = 9, PropRemove = 10, PropBroken = 11, PropThrow = 12,
             FishSpawn = 13, FishMove = 14, FishRemove = 15, Strokes = 16, DirtSnap = 17, Fx = 18, Toast = 19,
             Chat = 20, Meta = 21, NpcSpawn = 22, NpcGoal = 23, NpcRemove = 24, NpcSay = 25, PropContent = 26,
-            Sound = 27, Popup = 28, DirtClear = 29, Caught = 30, Hose = 31, NpcReact = 32, Air = 33, Lights = 34, Gravel = 35;
+            Sound = 27, Popup = 28, DirtClear = 29, Caught = 30, Hose = 31, NpcReact = 32, Air = 33, Lights = 34, Gravel = 35, PropParts = 36;
     }
 
     public class TankRt
@@ -49,6 +49,8 @@ namespace TF
         public int content = -1, count;     // package / fish-bag content (item id or species id)
         public int dirtSeed; public byte dirtAmt;
         public bool flying; public Vector3 vel; public ulong thrower = World.NoOne; public float flyT;
+        /// <summary>Glued-together decor: the pieces it's made of (null for everything else).</summary>
+        public List<Part> parts;
         /// <summary>Server: a point known to be inside the level for the current flight (falls back here if the landing is bad).</summary>
         public Vector3 flySafe;
         /// <summary>Server: who this prop last bonked and when (a prop never hits the same person twice in one flight).</summary>
@@ -70,6 +72,34 @@ namespace TF
     /// only the server emits events, everybody applies them.</summary>
     public partial class World : MonoBehaviour
     {
+        /// <summary>True while a late-join snapshot is being applied; with <see cref="loadedAt"/> it tells views
+        /// whether something just appeared (animate it) or was already there.</summary>
+        [System.NonSerialized] public bool snapApplying;
+        [System.NonSerialized] public float loadedAt;
+        public bool JustAppeared => !snapApplying && Time.time - loadedAt > 1f;
+
+        float shelfTagT;
+        /// <summary>Price tags on the sales shelf follow what's on it (and how clean it is).</summary>
+        void TickShelfTags(float dt)
+        {
+            shelfTagT -= dt;
+            if (shelfTagT > 0 || info == null) return;
+            shelfTagT = 0.3f;
+            for (int i = 0; i < info.shelfTags.Count && i < info.shelfSlots.Count; i++)
+            {
+                var tag = info.shelfTags[i];
+                if (tag == null) continue;
+                var p = Workshop.OnShelf(this, i);
+                string txt = "";
+                if (p != null)
+                {
+                    int price = Workshop.ShelfPrice(p);
+                    txt = price > 0 ? "$" + price : p.broken ? "<color=#d04030>BROKEN</color>" : "<color=#8a8a8a>n/a</color>";
+                }
+                if (tag.text != txt) tag.text = txt;
+            }
+        }
+
         public const ulong NoOne = ulong.MaxValue;
         public static World I;
         public Transform root;
@@ -132,12 +162,13 @@ namespace TF
         {
             switch (op)
             {
-                case Op.SnapBegin: synced = true; break;
-                case Op.SnapEnd: break;
+                case Op.SnapBegin: synced = true; snapApplying = true; break;
+                case Op.SnapEnd: snapApplying = false; break;
                 case Op.LoadLoc:
                     {
                         int ep = r.I(), loc = r.I(), seed = r.I();
                         DoLoadLocation(ep, loc, seed);
+                        loadedAt = Time.time;
                         break;
                     }
                 case Op.TankSpawn:
@@ -152,6 +183,25 @@ namespace TF
                     {
                         int id = r.I(); float lvl = r.F(), murk = r.F(); var type = (Water)r.B();
                         if (tanks.TryGetValue(id, out var t)) { t.level = lvl; t.murk = murk; t.type = type; t.v.SetWater(lvl, murk, type); }
+                        break;
+                    }
+                case Op.PropParts:
+                    {
+                        int id = r.I(); int n = r.B();
+                        var list = new List<Part>(n);
+                        for (int i = 0; i < n; i++) list.Add(new Part { item = r.I(), pos = r.V(), rot = r.Q() });
+                        if (props.TryGetValue(id, out var p))
+                        {
+                            p.parts = list;
+                            bool had = p.v.dirt != null;
+                            p.v.BuildCreation(list, id);
+                            if (!had && p.v.dirt != null)
+                            {
+                                p.v.dirt.owner = p; p.v.dirt.kind = DirtKind.Algae;
+                                p.v.dirt.Register(PropDirtId(id));
+                            }
+                            p.v.name = "Prop_" + id + "_" + Workshop.CreationName(list);
+                        }
                         break;
                     }
                 case Op.Gravel:
@@ -615,6 +665,7 @@ namespace TF
         {
             float dt = Time.deltaTime;
             Locations.TickLights(dt);
+            TickShelfTags(dt);
             airT -= dt;
             if (airT <= 0) { airT = 0.5f; UpdateAir(); }
             // held props follow their holder's hand

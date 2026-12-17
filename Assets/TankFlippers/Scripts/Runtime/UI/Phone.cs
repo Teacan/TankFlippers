@@ -349,7 +349,7 @@ namespace TF
         }
 
         // ---------------------------------------------------------------- AquaMart
-        static readonly string[] CatNames = { "Tools", "Gear", "Decor", "Plants", "Supplies", "Tanks" };
+        static readonly string[] CatNames = { "Tools", "Gear", "Decor", "Plants", "Supplies", "Setup" };
         static readonly ItemCat[] CatOf = { ItemCat.Tool, ItemCat.Equipment, ItemCat.Decor, ItemCat.Plant, ItemCat.Supply, ItemCat.Tank };
 
         void BuildMart()

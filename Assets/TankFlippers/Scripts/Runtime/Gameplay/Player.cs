@@ -187,6 +187,9 @@ namespace TF
         public static System.Func<Vector2, Vector2> LookFilter;
         /// <summary>Set while cleaning something in the hands: no walking, a slightly narrower view.</summary>
         public static bool Frozen; public static float FovMul = 1f;
+        /// <summary>While on, the camera glides to this pose (working at the cleaning table) and glides back after.</summary>
+        public static bool ViewOn; public static Vector3 ViewPos; public static Quaternion ViewRot = Quaternion.identity;
+        float viewK;
 
         /// <summary>Set every frame by PlayerTools while a hand-held tool (sponge, magnet scraper) is pressed on a surface:
         /// the camera leans towards that point so the arm stays arm-length. Null = stand upright.</summary>
@@ -283,6 +286,12 @@ namespace TF
             camPivot.localPosition = new Vector3(0, eye, 0) + bob + shake + transform.InverseTransformVector(leanCur);
             transform.rotation = Quaternion.Euler(0, yaw, 0);
             camPivot.localRotation = Quaternion.Euler(pitch + shakeRot.x, shakeRot.y, shakeRot.z + Mathf.Clamp(-input.x * 1.2f, -2, 2));
+            viewK = Mathf.MoveTowards(viewK, ViewOn ? 1f : 0f, dt * 2.6f);
+            if (viewK > 0.0001f)
+            {
+                float k = Mathf.SmoothStep(0f, 1f, viewK);
+                camPivot.SetPositionAndRotation(Vector3.Lerp(camPivot.position, ViewPos, k), Quaternion.Slerp(camPivot.rotation, ViewRot, k));
+            }
             if (Cam != null)
             {
                 float targetFov = (Options.Fov + (sprint && Speed > 4f ? 6f : 0f)) * FovMul;

@@ -40,6 +40,11 @@ namespace TF
         /// <summary>Water trailer hose reels (root-local): [0] fresh, [1] salt. hoseLen = how far a hose unrolls.</summary>
         public Vector3[] hoseReels;
         public float hoseLen = 30f;
+        /// <summary>Shop only: the Decor Studio station (its local +y up, work mat on top at Workshop.DecoTop).</summary>
+        public Transform decoTable;
+        /// <summary>Shop only: shelf spots (world space, filled in by the builder).</summary>
+        public List<ShelfSlot> shelfSlots = new List<ShelfSlot>();
+        public readonly List<TextMeshPro> shelfTags = new List<TextMeshPro>();
     }
 
     public class LocDef
@@ -48,7 +53,7 @@ namespace TF
         public bool salt => water == Water.Salt;
     }
 
-    public enum IK : byte { Van, SellBin, Bench, Trash, Customer, Computer, Door, SupplyShelf, Bed, Hose, LightSwitch }
+    public enum IK : byte { Van, SellBin, Bench, Trash, Customer, Computer, Door, SupplyShelf, Bed, Hose, LightSwitch, DecoTable, Shelf }
 
     public class Interact : MonoBehaviour
     {
@@ -68,6 +73,8 @@ namespace TF
                     case IK.SupplyShelf: return "Supply shelf";
                     case IK.Bed: return "Sleep until tomorrow";
                     case IK.LightSwitch: return "Light switch";
+                    case IK.DecoTable: return "Decor Studio";
+                    case IK.Shelf: return "Shelf";
                     case IK.Hose: return id == 1 ? "Grab the SALT water hose" : "Grab the FRESH water hose";
                     default: return "Use";
                 }
@@ -306,6 +313,89 @@ namespace TF
             }
         }
 
+        /// <summary>A shelf you can put things on: 4 boards x 3 spots, colliders per board (so things on it can be
+        /// picked off), price tags under each spot on a sales shelf.</summary>
+        static void ShelfStation(Transform root, LocInfo info, int id, Vector3 size, Color32 wood, Vector3 pos, float yaw, bool sale, string sign)
+        {
+            const int levels = 4;
+            var mb = EnvArt.Shelf(size, wood, levels, new System.Random(id), false);
+            // a price rail on each board front
+            for (int i = 0; i < levels; i++)
+            {
+                float y = 0.02f + i * (size.y - 0.04f) / levels;
+                mb.Box(new Vector3(0, y - 0.005f, size.z * 0.5f - 0.004f), new Vector3(size.x - 0.06f, 0.05f, 0.008f), sale ? C("f4f0e4") : C("5a5a64"));
+            }
+            var go = EnvArt.Obj("Shelf" + id, mb, root, pos, yaw, false);
+            go.layer = Layers.Interact;
+            var it = go.AddComponent<Interact>(); it.kind = IK.Shelf; it.id = id;
+            void Box(Vector3 c, Vector3 s) { var bc = go.AddComponent<BoxCollider>(); bc.center = c; bc.size = s; }
+            Box(new Vector3(-size.x * 0.5f + 0.015f, size.y * 0.5f, 0), new Vector3(0.03f, size.y, size.z));
+            Box(new Vector3(size.x * 0.5f - 0.015f, size.y * 0.5f, 0), new Vector3(0.03f, size.y, size.z));
+            Box(new Vector3(0, size.y * 0.5f, -size.z * 0.5f + 0.01f), new Vector3(size.x, size.y, 0.02f));
+            for (int i = 0; i <= levels; i++) Box(new Vector3(0, 0.02f + i * (size.y - 0.04f) / levels, 0), new Vector3(size.x, 0.03f, size.z));
+            Label(go.transform, sign, new Vector3(0, size.y + 0.18f, 0.1f), 0, 0.22f, sale ? H("ffd040") : H("e0e0e0"));
+            for (int i = 0; i < levels; i++)
+                for (int k = 0; k < 3; k++)
+                {
+                    float y = 0.02f + i * (size.y - 0.04f) / levels + 0.016f;
+                    var lp = new Vector3((k - 1) * size.x * 0.32f, y, 0.02f);
+                    info.shelfSlots.Add(new ShelfSlot { pos = go.transform.TransformPoint(lp), yaw = go.transform.eulerAngles.y, sale = sale, shelf = id });
+                    var tag = sale ? Label(go.transform, "", new Vector3(lp.x, y - 0.02f, size.z * 0.5f + 0.004f), 0, 0.09f, H("1e3a4a")) : null;
+                    info.shelfTags.Add(tag);
+                }
+        }
+
+        /// <summary>The Decor Studio in the back room: a craft table with a cutting mat, glue gun and pegboard.
+        /// Arrange decor on the mat, then glue it into one new piece.</summary>
+        static void DecoStudio(Transform root, LocInfo info, Vector3 pos, float yaw)
+        {
+            var mb = new MB();
+            Color32 wood = C("b08050"), woodD = C("8a6038"), mat = C("2f7a5a"), cork = C("c8a070");
+            float top = Workshop.DecoTop;
+            mb.Box(new Vector3(0, top - 0.03f, 0), new Vector3(1.8f, 0.06f, 0.9f), wood);
+            mb.Box(new Vector3(0, top + 0.002f, 0.03f), new Vector3(1.66f, 0.004f, 0.76f), mat);
+            for (int i = 0; i <= 10; i++) mb.Box(new Vector3(-0.8f + i * 0.16f, top + 0.0045f, 0.03f), new Vector3(0.004f, 0.002f, 0.74f), C("5aa080"));
+            for (int i = 0; i <= 4; i++) mb.Box(new Vector3(0, top + 0.0045f, -0.33f + i * 0.18f), new Vector3(1.64f, 0.002f, 0.004f), C("5aa080"));
+            foreach (var x in new[] { -0.82f, 0.82f }) foreach (var z in new[] { -0.38f, 0.38f }) mb.Box(new Vector3(x, (top - 0.06f) * 0.5f, z), new Vector3(0.07f, top - 0.06f, 0.07f), woodD);
+            mb.Box(new Vector3(0, 0.22f, 0), new Vector3(1.66f, 0.03f, 0.78f), woodD);
+            // bins of pebbles on the lower shelf
+            var rr = new System.Random(7);
+            for (int b = 0; b < 3; b++)
+            {
+                float bx = -0.55f + b * 0.55f;
+                mb.Box(new Vector3(bx, 0.3f, 0.05f), new Vector3(0.42f, 0.13f, 0.5f), C("3a6a8a"));
+                Color32 pc = b == 0 ? C("9a948a") : b == 1 ? C("5a4a44") : C("d8d0c0");
+                for (int k = 0; k < 9; k++) mb.Sphere(new Vector3(bx - 0.15f + (float)rr.NextDouble() * 0.3f, 0.37f, -0.15f + (float)rr.NextDouble() * 0.4f), 0.03f + (float)rr.NextDouble() * 0.02f, Mats.Shade(pc, 0.85f + (float)rr.NextDouble() * 0.3f), 4, 6);
+            }
+            // pegboard with tools
+            mb.Box(new Vector3(0, top + 0.55f, -0.43f), new Vector3(1.8f, 1.0f, 0.03f), cork);
+            for (int ix = 0; ix < 17; ix++) for (int iy = 0; iy < 9; iy++) mb.Box(new Vector3(-0.8f + ix * 0.1f, top + 0.1f + iy * 0.1f, -0.414f), new Vector3(0.012f, 0.012f, 0.002f), C("8a6a40"));
+            mb.Box(new Vector3(-0.55f, top + 0.62f, -0.36f), new Vector3(0.5f, 0.02f, 0.12f), woodD);   // little paint shelf
+            Color32[] paints = { C("ff6a3a"), C("ffd040"), C("40c0ff"), C("ff4fa0"), C("60d060") };
+            for (int k = 0; k < 5; k++) { mb.Cylinder(new Vector3(-0.75f + k * 0.1f, top + 0.63f, -0.36f), 0.07f, 0.03f, 0.03f, 10, C("f4f0e4")); mb.Cylinder(new Vector3(-0.75f + k * 0.1f, top + 0.7f, -0.36f), 0.012f, 0.031f, 0.031f, 10, paints[k]); }
+            // scissors + brushes on hooks
+            mb.Push(new Vector3(0.15f, top + 0.7f, -0.4f), Quaternion.Euler(0, 0, 20)); mb.Box(Vector3.zero, new Vector3(0.02f, 0.18f, 0.01f), C("a0a8b4")); mb.Torus(new Vector3(0, -0.11f, 0), 0.025f, 0.007f, 10, 4, C("ff6a3a")); mb.Pop();
+            mb.Push(new Vector3(0.2f, top + 0.7f, -0.4f), Quaternion.Euler(0, 0, -20)); mb.Box(Vector3.zero, new Vector3(0.02f, 0.18f, 0.01f), C("a0a8b4")); mb.Torus(new Vector3(0, -0.11f, 0), 0.025f, 0.007f, 10, 4, C("ff6a3a")); mb.Pop();
+            for (int k = 0; k < 3; k++) { mb.Cylinder(new Vector3(0.4f + k * 0.08f, top + 0.45f, -0.4f), 0.2f, 0.008f, 0.007f, 6, C("b07a4a")); mb.Box(new Vector3(0.4f + k * 0.08f, top + 0.68f, -0.4f), new Vector3(0.03f, 0.05f, 0.012f), paints[k + 1]); }
+            // hot glue gun on its stand, back right of the mat
+            mb.Push(new Vector3(0.62f, top, -0.22f), Quaternion.Euler(0, -30, 0));
+            mb.Box(new Vector3(0, 0.015f, 0), new Vector3(0.12f, 0.03f, 0.09f), C("3a3a44"));
+            mb.RoundBox(new Vector3(0, 0.12f, 0), new Vector3(0.05f, 0.07f, 0.16f), 0.02f, C("40c0ff"), 2);
+            mb.RoundBox(new Vector3(0, 0.06f, -0.05f), new Vector3(0.04f, 0.1f, 0.04f), 0.015f, C("2a8ac0"), 2);
+            mb.Cylinder(new Vector3(0, 0.12f, 0.08f), 0.04f, 0.008f, 0.004f, 8, C("c8ccd4"));
+            mb.Cylinder(new Vector3(0, 0.125f, -0.08f), 0.09f, 0.008f, 0.008f, 8, C("f4f0e0"));
+            mb.Pop();
+            var go = EnvArt.Obj("DecoTable", mb, root, pos, yaw, false);
+            go.layer = Layers.Interact;
+            var it = go.AddComponent<Interact>(); it.kind = IK.DecoTable;
+            void Box(Vector3 c, Vector3 s) { var bc = go.AddComponent<BoxCollider>(); bc.center = c; bc.size = s; }
+            Box(new Vector3(0, top - 0.03f, 0), new Vector3(1.8f, 0.06f, 0.9f));
+            Box(new Vector3(0, top + 0.55f, -0.43f), new Vector3(1.8f, 1.0f, 0.04f));
+            Box(new Vector3(0, 0.4f, 0), new Vector3(1.72f, 0.8f, 0.82f));
+            Label(go.transform, "DECOR STUDIO", new Vector3(0, top + 1.2f, -0.4f), 0, 0.22f, H("ff8ad8"));
+            info.decoTable = go.transform;
+        }
+
         public static MB TrashBin(Color32 c)
         {
             var mb = new MB();
@@ -436,7 +526,8 @@ namespace TF
             EnvArt.Obj("Plant2", EnvArt.PottedPlant(rng, 1.0f), root, new Vector3(6.3f, 0, 4.3f), 0);
             EnvArt.Obj("Rug", EnvArt.Rug(new Vector2(3.0f, 2.0f), C("2f8fb0"), C("ffd040")), root, new Vector3(0, 0, 3.5f), 0, false);
             // stocked shelving along the left wall + an island in the middle of the floor
-            EnvArt.Obj("ShelfL1", EnvArt.ProductShelf(new Vector3(2.4f, 2.0f, 0.5f), C("2f8fb0"), 4, rng), root, new Vector3(-6.7f, 0, 1.95f), 90);
+            // the real one: gear for sale (shoppers buy what's on it), see ShelfStation
+            ShelfStation(root, info, 0, new Vector3(2.4f, 2.0f, 0.5f), C("2f8fb0"), new Vector3(-6.7f, 0, 1.95f), 90, true, "GEAR FOR SALE");
             EnvArt.Obj("ShelfL2", EnvArt.ProductShelf(new Vector3(2.4f, 2.0f, 0.5f), C("2f8fb0"), 4, rng), root, new Vector3(-6.7f, 0, -0.65f), 90);
             EnvArt.Obj("Island1", EnvArt.ProductShelf(new Vector3(2.0f, 1.3f, 0.45f), C("ff8a2a"), 3, rng), root, new Vector3(-2.6f, 0, 0.75f), 0);
             EnvArt.Obj("Island2", EnvArt.ProductShelf(new Vector3(2.0f, 1.3f, 0.45f), C("ff8a2a"), 3, rng), root, new Vector3(-2.6f, 0, 0.25f), 180);
@@ -467,7 +558,8 @@ namespace TF
             bin.Box(new Vector3(0, 0.91f, 0), new Vector3(1.1f, 0.02f, 0.7f), C("204830"));
             bin.Box(new Vector3(0, 0.6f, 0.455f), new Vector3(0.6f, 0.25f, 0.01f), C("ffd040"));
             Station(root, IK.SellBin, bin, info.sellPos, 0, "SELL $", H("b0ffb0"));
-            EnvArt.Obj("Shelf1", EnvArt.Shelf(new Vector3(2.4f, 2.2f, 0.5f), C("8a8a94"), 4, rng, false), root, new Vector3(3.5f, 0, -9.9f), 0);
+            ShelfStation(root, info, 1, new Vector3(2.4f, 2.2f, 0.5f), C("8a8a94"), new Vector3(3.5f, 0, -9.9f), 0, false, "STORAGE");
+            DecoStudio(root, info, new Vector3(-2.6f, 0, -5.68f), 180);
             EnvArt.Obj("Crate1", EnvArt.Crate(new Vector3(0.7f, 0.6f, 0.7f), C("b08850")), root, new Vector3(5.8f, 0, -6.2f), 20);
             EnvArt.Obj("Crate2", EnvArt.Crate(new Vector3(0.6f, 0.5f, 0.6f), C("a07840")), root, new Vector3(5.9f, 0.6f, -6.2f), 50);
             EnvArt.Obj("Barrel", EnvArt.Barrel(C("2f8fb0")), root, new Vector3(-6.3f, 0, -6.0f), 0);

@@ -1,6 +1,6 @@
 # Tank Flippers: Game State and Roadmap
 
-_Last updated: 2026-12-17 (owner feedback round: bubbles, bonk, glass aim, shop back door, visible dirt, Fishdex collected, put-back rule, human arms, in-hand cleaning, customer faces and reactions, backyard ponds, round-2 bug batch, cleaning feel, fish life, lighting, perks, plant effects, gravel swap)._ **Update this file every time you push** (move items, add the date).
+_Last updated: 2026-12-17 (owner feedback round: bubbles, bonk, glass aim, shop back door, visible dirt, Fishdex collected, put-back rule, human arms, in-hand cleaning, customer faces and reactions, backyard ponds, round-2 bug batch, cleaning feel, fish life, lighting, perks, plant effects, gravel swap, workshop: cleaning table, Decor Studio, shelves)._ **Update this file every time you push** (move items, add the date).
 
 Legend: ✅ done and verified in an automated run · 🟡 implemented, needs more testing or polish · ⬜ planned
 
@@ -217,7 +217,13 @@ loads an existing slot without deleting it and logs the shop layout; the `shop` 
 6. ✅ Scrubbing (2026-12-17): you move at 45 % speed while a contact tool is on a surface and are held at the
    distance you started from (sideways is free). Sweeping past a pane's edge (or across a fish) keeps the tool
    on the surface, sliding along the edge, instead of dropping the stroke.
-7. ⬜ Cleaning table: a folding desk to scrub objects from every angle, delivered in a fancy high-class suitcase.
+7. ✅ Cleaning table (2026-12-17): the Pro Cleaning Table ($240, AquaMart > Setup; Barnaby also sends one at level 2)
+   arrives as a burgundy leather suitcase with gold piping and brass corners. Hold it and press F: it unfolds
+   (legs, lid as a quilted backboard with strapped brushes, ring-light magnifier). Hold a dirty ornament and press
+   E to clamp it in the brass gimbal over the velvet turntable; work at it with E: the camera leans in, RMB turns
+   the object freely, A/D spin, W/S tilt, Space runs the turntable (hold the brush still and it cleans rings), LMB
+   scrubs 1.8x faster than in the hands, the ring light outlines every speck. Q takes it, hold F folds the table.
+   Turning is replicated (`Cmd.TableTurn`), so everyone sees it.
 8. ✅ Bucket (2026-12-17): wire bail on two ears with a grip (was a full ring through the bucket), and water inside
    (tank water shader, foam rim), so the fish swim in it.
 9. ✅ Tank card (2026-12-17): bottom-right card for the tank you look at: kind, water type and volume in a
@@ -259,11 +265,25 @@ loads an existing slot without deleting it and logs the shop layout; the `shop` 
     (vallisneria, sea fan), healing (java fern, staghorn), sells for more (ludwigia, anemone), popular (brain coral),
     cleaner gravel (carpet grass), glows at night (mushroom coral), a daily mystery (cactus) and fake (plastic: buyers
     notice). Several of the same kind stack with diminishing returns.
-21. ⬜ The shop shelf becomes a real shelf to put refurbished / bought equipment (pumps etc.) on.
-22. ⬜ Decoration table: cluster objects / stones into new decor objects for tanks.
+21. ✅ Shelves (2026-12-17): the left sales-floor shelf is now "Gear for sale" and the back-room shelf is storage
+    (4 boards x 3 spots each). Hold anything and press E at a shelf to put it on the nearest free spot (`Cmd.Shelve`);
+    E picks it back up. On the sales shelf a price tag shows what shoppers pay: list price x 0.55–1.1 by how clean it
+    is, BROKEN for broken gear (won't sell). Shoppers now also come in for the shelf and buy (more likely when
+    clean). Shelf spots are saved. Repair + clean broken gear from jobs, then sell it: a refurbishing loop.
+22. ✅ Decor Studio (2026-12-17): a craft table in the back room (cutting mat, pegboard, glue gun). Arrange 2–8
+    pieces on the mat with normal placing (stack them, turn with Q/R): decor, stones, plants, even junk (boots,
+    cans, socks). E with empty hands glues them into one new decor piece exactly as arranged, named from its
+    parts ("Lava Castle", "Triple Rock", "Booted Shipwreck"), worth 1.25x the parts with a beauty bonus. Glue won't
+    stick to grime: pieces must be 80 %+ clean. Creations go in tanks, get dirty and clean like any decor, sell, and
+    are saved and sent to late joiners (`Op.PropParts`).
 23. ⬜ FishBay: a phone website for replacement tank parts.
 24. ⬜ Night jobs: illegal lake fishing with a jet boat (get caught → flee) or a fish heist breaking into houses;
     selling stolen fish too fast in your shop makes the police suspect you.
+
+Also fixed in the workshop batch (2026-12-17): the gravel bags had been inserted in the middle of ItemDB, which
+shifted the ids of the bucket, package and junk (older saves would have loaded the bucket as a gravel bag); new
+items now always go at the end. Things still held when you leave the shop for a job used to vanish: they're now set
+down where you stood and saved.
 
 ### Before that
 

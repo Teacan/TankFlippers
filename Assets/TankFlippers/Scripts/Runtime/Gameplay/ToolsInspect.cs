@@ -19,7 +19,8 @@ namespace TF
 
         /// <summary>Objects that can be cleaned in the hands.</summary>
         public static bool CanInspect(PropRt p) => p != null && p.v != null && p.v.dirt != null && p.v.mf != null &&
-            p.def.model != PM.Package && p.def.model != PM.TankBox && p.def.model != PM.FishBag && p.def.model != PM.Bucket;
+            p.def.model != PM.Package && p.def.model != PM.TankBox && p.def.model != PM.FishBag && p.def.model != PM.Bucket &&
+            p.def.model != PM.TableCase && p.def.model != PM.CleanTable;
 
         /// <summary>Test hook: start in-hand cleaning of the held object.</summary>
         public void BeginInspect() { var h = Held; if (CanInspect(h)) StartInspect(h); }
@@ -79,7 +80,7 @@ namespace TF
             if (vm != null) vm.hideModel = true;
             PlayerController.Frozen = true;
             PlayerController.FovMul = 0.86f;
-            targetName = held.def.name;
+            targetName = Workshop.Name(held);
             targetClean = ds.Clean01;
             if (highlighted != ds) { if (highlighted) highlighted.SetHighlight(0); highlighted = ds; }
             ds.SetHighlight(0.25f);
@@ -152,13 +153,19 @@ namespace TF
             prompt2 = "[Wheel] Zoom   [F] Done   [G] Drop";
             if (!scrub) { lastValid = false; return turning; }
 
-            // ---- clean: same stamping as the tank tools, on the object's dirt volume
-            // the hand brush scrubs harder than tools poking into a tank: this is the proper way to clean decor
+            HandScrub(ds, hp, hn, size, 1f, 1f, dt);
+            return true;
+        }
+
+        /// <summary>Hand-brush stamping on an object's dirt volume (in the hands and at the cleaning table).
+        /// The hand brush scrubs harder than tools poking into a tank: this is the proper way to clean decor.</summary>
+        int HandScrub(DirtSurface ds, Vector3 hp, Vector3 hn, float size, float strMul, float radMul, float dt)
+        {
             int tier = Meta.I.ToolTier(ToolId.Brush);
-            float tierMul = tier >= 3 ? 2.5f : tier == 2 ? 1.6f : 1f;
+            float tierMul = (tier >= 3 ? 2.5f : tier == 2 ? 1.6f : 1f) * Meta.I.CleanMul * strMul;
             float rub = Mathf.Lerp(0.2f, 1.5f, Mathf.Clamp01(contactSpeed / 0.22f));
             int str = Mathf.Max(1, Mathf.RoundToInt(34 * tierMul * rub));
-            float radius = Mathf.Clamp(size * 0.26f, 0.03f, 0.08f);
+            float radius = Mathf.Clamp(size * 0.26f, 0.03f, 0.08f) * radMul;
             strokeTick += dt;
             const float tick = 1f / 30f;
             var local = ds.ToLocal(hp);
@@ -180,7 +187,7 @@ namespace TF
                 scrubIntensity = Mathf.Clamp01(scrubIntensity + removed / 800f);
                 if (Random.value < 0.45f) Fx.Dust(hp + hn * 0.015f, hn, new Color(0.32f, 0.5f, 0.22f), 2);
             }
-            return true;
+            return removed;
         }
 
         void PoseLeftHand(PropRt held, Transform cam, Mesh mesh, Transform vis, float dt)
