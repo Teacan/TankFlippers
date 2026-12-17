@@ -780,6 +780,117 @@ namespace TF
         }
         static Vector3 Flat(Vector3 v) { v.y = 0; return v; }
 
+        /// <summary>Progression (-tf_test perks): perk points and effects, plant effects, gravel swap in the shop and on a job.</summary>
+        public static IEnumerator PerksTest()
+        {
+            Options.Name = "Tester"; Options.Char = 0;
+            Session.Delete(4);
+            Session.Host(4, false);
+            yield return WaitGame();
+            Meta.I.tutorialDone = true; Meta.I.xp = Meta.LevelXp[5]; Meta.I.money = 5000; // level 6: 5 points
+            World.I.S_Meta();
+            HUD.CloseAllPopups();
+            yield return new WaitForSeconds(0.4f);
+            int pts0 = Meta.I.PerkPoints;
+            Cmd(w => w.B(TF.Cmd.Perk).B((byte)Perk.ElbowGrease)); yield return new WaitForSeconds(0.3f);
+            Cmd(w => w.B(TF.Cmd.Perk).B((byte)Perk.Haggler)); yield return new WaitForSeconds(0.3f);
+            Cmd(w => w.B(TF.Cmd.Perk).B((byte)Perk.Haggler)); yield return new WaitForSeconds(0.3f); // rank 2 needs level 7: refused
+            int eg = Meta.I.Rank(Perk.ElbowGrease), hg = Meta.I.Rank(Perk.Haggler);
+            Log("perks: points " + pts0 + " -> " + Meta.I.PerkPoints + ", elbow " + eg + ", haggler " + hg + " (rank 2 refused), clean x" + Meta.I.CleanMul.ToString("0.00")
+                + (pts0 == 5 && eg == 1 && hg == 1 && Meta.I.PerkPoints == 3 && Mathf.Approximately(Meta.I.CleanMul, 1.15f) ? "  PERKS OK" : "  PERKS FAIL"));
+            // haggler: buy a 45$ LED for 40$
+            int m0 = Meta.I.money;
+            var bar = ItemDB.All.Find(d => d.model == PM.LightBar);
+            Cmd(w => w.B(TF.Cmd.Buy).I(bar.id).I(1)); yield return new WaitForSeconds(0.4f);
+            Log("haggler: paid " + (m0 - Meta.I.money) + " for a $" + bar.price + " item" + (m0 - Meta.I.money == Meta.I.Price(bar.price) && Meta.I.Price(bar.price) < bar.price ? "  PRICE OK" : "  PRICE FAIL"));
+            Phone.Open(); yield return new WaitForSeconds(0.6f);
+            Phone.I.GoPublic(9); yield return new WaitForSeconds(0.8f);
+            yield return Boot.Shot("k01_perks");
+            Phone.I.GoPublic(0); yield return new WaitForSeconds(0.5f);
+            yield return Boot.Shot("k02_home_badge");
+            Phone.I.Close(); yield return new WaitForSeconds(0.3f);
+
+            // ---- plants
+            var t = FirstTank();
+            var moss = ItemDB.All.Find(d => d.model == PM.MossBall);
+            var sword = ItemDB.All.Find(d => d.model == PM.AmazonSword);
+            var tp = t.v.transform.TransformPoint(new Vector3(-t.v.spec.size.x * 0.3f, t.v.baseY, 0));
+            World.I.S_SpawnProp(moss.id, tp, Quaternion.identity, false, t.id);
+            World.I.S_SpawnProp(sword.id, tp + t.v.transform.right * 0.2f, Quaternion.identity, false, t.id);
+            yield return new WaitForSeconds(0.6f);
+            var pfx = Plants.In(World.I, t.id);
+            string sum = Plants.Summary(pfx);
+            yield return FaceTank(t, 1.2f, 0.1f);
+            yield return new WaitForSeconds(0.4f);
+            yield return Boot.Shot("k03_plants_card");
+            Log("plants: '" + sum + "' air x" + t.plantAir.ToString("0.0") + (pfx[(int)PlantFx.LessAlgae] == 1 && pfx[(int)PlantFx.MoreAir] == 1 && t.plantAir > 1.5f ? "  PLANTS OK" : "  PLANTS FAIL"));
+
+            // ---- gravel swap in the shop: fish out, decor out, drain, scoop, pour
+            foreach (var f in new System.Collections.Generic.List<FishRt>(World.I.fish.Values)) if (f.c == FC.Tank && f.cid == t.id) World.I.S_RemoveFish(f);
+            foreach (var p in new System.Collections.Generic.List<PropRt>(World.I.props.Values))
+                if (p.tank == t.id && p.slot < 0 && (p.def.cat == ItemCat.Decor || p.def.cat == ItemCat.Plant)) World.I.S_RemoveProp(p);
+            int tid = t.id;
+            for (int k = 0; k < 8 && t.level > 0.01f; k++) { Cmd(w => w.B(TF.Cmd.Water).I(tid).F(-0.2f).B((byte)t.type)); yield return new WaitForSeconds(0.15f); }
+            yield return new WaitForSeconds(1.2f);
+            int sub0 = t.v.spec.substrate & 63;
+            for (int k = 0; k < 24 && t.gravelOut < 1f; k++) { Cmd(w => w.B(TF.Cmd.Scoop).I(tid)); yield return new WaitForSeconds(0.08f); if (k == 10) { yield return FaceTank(t, 1.0f, -0.1f); yield return Boot.Shot("k04_scooping"); } }
+            yield return new WaitForSeconds(0.5f);
+            bool bare = t.gravelOut >= 1f && (t.v.spec.substrate & 64) != 0 && t.v.GravelOut >= 0.99f;
+            yield return FaceTank(t, 1.0f, -0.1f);
+            yield return Boot.Shot("k05_bare");
+            int neon = 3 == sub0 ? 4 : 3;
+            var bag = World.I.S_SpawnProp(ItemDB.GravelFirst + neon, t.v.transform.position + Vector3.up, Quaternion.identity, false, -1, -1, 0, 0, -1, 0, NetBoot.LocalId);
+            yield return new WaitForSeconds(0.3f);
+            int bid = bag.id;
+            Cmd(w => w.B(TF.Cmd.Pour).I(bid).I(tid)); yield return new WaitForSeconds(1.0f);
+            yield return Boot.Shot("k06_pouring");
+            yield return new WaitForSeconds(2.2f);
+            yield return Boot.Shot("k07_new_gravel");
+            Log("shop gravel: bare " + bare + ", now substrate " + t.v.spec.substrate + " out " + t.gravelOut.ToString("0.00") + " gravel clean " + t.v.gravel.Clean01.ToString("0.00")
+                + (bare && t.v.spec.substrate == neon && t.gravelOut <= 0.001f && !World.I.props.ContainsKey(bid) ? "  GRAVEL OK" : "  GRAVEL FAIL"));
+
+            // ---- gravel swap on a job
+            var j = Jobs.Make(4, new System.Random(11), Meta.I.Level);
+            j.tasks = 1 << (int)Task.GravelSwap; j.broken = 0; j.junk = 0; j.decorWanted = 0; j.water = Water.Fresh;
+            Meta.I.board.Insert(0, j);
+            Cmd(w => w.B(TF.Cmd.AcceptJob).I(0)); yield return new WaitForSeconds(0.4f);
+            Cmd(w => w.B(TF.Cmd.Travel).I(1)); yield return new WaitForSeconds(2.5f);
+            HUD.CloseAllPopups();
+            var bags = new System.Collections.Generic.List<PropRt>(); foreach (var p in World.I.props.Values) if (p.def.substrate >= 0) bags.Add(p);
+            int tanksN = World.I.tanks.Count;
+            foreach (var jt in World.I.tanks.Values)
+            {
+                foreach (var f in new System.Collections.Generic.List<FishRt>(World.I.fish.Values)) if (f.c == FC.Tank && f.cid == jt.id) World.I.S_RemoveFish(f);
+                foreach (var p in new System.Collections.Generic.List<PropRt>(World.I.props.Values))
+                    if (p.tank == jt.id && p.slot < 0 && (p.def.cat == ItemCat.Decor || p.def.cat == ItemCat.Plant)) World.I.S_RemoveProp(p);
+                jt.level = 0; jt.targetLevel = 0; jt.v.SetWater(0, jt.murk, jt.type);
+            }
+            yield return new WaitForSeconds(0.5f);
+            float prog0 = Meta.I.prog[(int)Task.GravelSwap];
+            int bi = 0;
+            foreach (var jt in World.I.tanks.Values)
+            {
+                int jtid = jt.id;
+                yield return FaceTank(jt, 1.0f, -0.1f);
+                for (int k = 0; k < 24 && jt.gravelOut < 1f; k++) { Cmd(w => w.B(TF.Cmd.Scoop).I(jtid)); yield return new WaitForSeconds(0.06f); }
+                yield return new WaitForSeconds(0.3f);
+                int decorIn = 0; foreach (var p in World.I.props.Values) if (p.tank == jtid && p.slot < 0) decorIn++;
+                Log("  tank " + jtid + ": out " + jt.gravelOut.ToString("0.00") + " level " + jt.level.ToString("0.00") + " alive " + World.I.CountAlive(jtid) + " props in " + decorIn + " job " + (Meta.I.job != null ? Meta.I.job.tasks.ToString() : "none") + " dist " + Vector3.Distance(NetPlayer.Local.transform.position, jt.v.transform.position).ToString("0.0"));
+                if (bi < bags.Count)
+                {
+                    int pid = bags[bi++].id;
+                    Cmd(w => w.B(TF.Cmd.Hold).I(pid)); yield return new WaitForSeconds(0.3f);
+                    Cmd(w => w.B(TF.Cmd.Pour).I(pid).I(jtid)); yield return new WaitForSeconds(0.3f);
+                }
+            }
+            yield return new WaitForSeconds(3.2f);
+            float prog1 = Meta.I.prog[(int)Task.GravelSwap];
+            Log("job gravel: " + bags.Count + " bags for " + tanksN + " tanks, progress " + prog0.ToString("0.00") + " -> " + prog1.ToString("0.00") + (bags.Count == tanksN && prog0 < 0.05f && prog1 > 0.99f ? "  GRAVELJOB OK" : "  GRAVELJOB FAIL"));
+            Session.Leave(false);
+            yield return new WaitForSeconds(0.5f);
+            Application.Quit();
+        }
+
         /// <summary>Lighting (-tf_test lighting): tank LED on/off, the shop light switch.</summary>
         public static IEnumerator Lighting()
         {

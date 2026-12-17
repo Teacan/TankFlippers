@@ -9,9 +9,9 @@ namespace TF
         {
             "Catch all fish (net > bucket)", "Drain the water (hose LMB)", "Scrape algae inside glass", "Wipe smudges outside glass",
             "Vacuum the gravel", "Scrub decor & plants", "Replace broken equipment", "Refill with the right water",
-            "Put the fish back", "Remove junk from the tank", "Add the new decorations"
+            "Put the fish back", "Remove junk from the tank", "Add the new decorations", "Swap the gravel (scoop out, pour new)"
         };
-        public static readonly string[] TaskShort = { "Catch fish", "Drain", "Glass inside", "Glass outside", "Gravel", "Decor", "Equipment", "Refill", "Return fish", "Junk", "Decorate" };
+        public static readonly string[] TaskShort = { "Catch fish", "Drain", "Glass inside", "Glass outside", "Gravel", "Decor", "Equipment", "Refill", "Return fish", "Junk", "Decorate", "New gravel" };
 
         /// <summary>Short task label for job cards (ponds have walls and a bottom, not glass and gravel).</summary>
         public static string TaskShortName(int t, int loc)
@@ -77,6 +77,12 @@ namespace TF
             if (level >= 2 && rng.NextDouble() < 0.5) { Add(Task.Equip); j.broken = 1 + (rng.NextDouble() < 0.3 + def.level * 0.05 ? 1 : 0); }
             if (rng.NextDouble() < 0.35 || loc == 2) { Add(Task.Junk); j.junk = 1 + rng.Next(0, 3); }
             if (rng.NextDouble() < 0.3) { Add(Task.Rearrange); j.decorWanted = 1 + rng.Next(0, 3); }
+            // gravel swap: a deep clean where the old bed goes and a new bag comes (not ponds, not the mega tank)
+            if (level >= 3 && deep && !Locations.IsPond(loc) && loc != 11 && rng.NextDouble() < 0.3)
+            {
+                Add(Task.GravelSwap);
+                t &= ~(1 << (int)Task.Gravel); // no point vacuuming gravel that's going in the bin
+            }
             j.tasks = t;
             int nt = 0; for (int i = 0; i < (int)Task.Count; i++) if (j.Has((Task)i)) nt++;
             float area = 0; // rough tank size by location
@@ -87,7 +93,7 @@ namespace TF
             j.pay = Mathf.RoundToInt((70 + def.level * 70 + nt * 22 + area * 45) * (0.85f + (float)rng.NextDouble() * 0.3f));
             j.stars = Mathf.Clamp(def.level / 2 + 1, 1, 5);
             if (loc == 11) { j.pay = 6000; j.stars = 5; j.story = true; j.title = "THE LEVIATHAN TANK"; }
-            j.blurb = Blurb(loc, rng) + (j.broken > 0 ? " Something in there is broken, too." : "") + (j.junk > 0 ? " There is... stuff in the tank." : "") + (j.decorWanted > 0 ? " They ordered new decorations - they're in the van." : "");
+            j.blurb = Blurb(loc, rng) + (j.Has(Task.GravelSwap) ? " They want new gravel: the bag is in the van." : "") + (j.broken > 0 ? " Something in there is broken, too." : "") + (j.junk > 0 ? " There is... stuff in the tank." : "") + (j.decorWanted > 0 ? " They ordered new decorations - they're in the van." : "");
             return j;
         }
 

@@ -184,20 +184,9 @@ namespace TF
                     }
                     mb.Strip(bot, top, c0, c1);
                 }
-                Color ga, gb, gc;
-                switch (spec.substrate)
-                {
-                    case 1: ga = Mats.Hex("e8d4a0"); gb = Mats.Hex("d0b880"); gc = Mats.Hex("f4e6c0"); break;
-                    case 2: ga = Mats.Hex("2a2a2e"); gb = Mats.Hex("18181a"); gc = Mats.Hex("44444a"); break;
-                    case 3: ga = Mats.Hex("ff4fa0"); gb = Mats.Hex("40d0ff"); gc = Mats.Hex("b0ff40"); break;
-                    case 4: ga = Mats.Hex("f4f4f0"); gb = Mats.Hex("dcdcd4"); gc = Mats.Hex("ffffff"); break;
-                    case 5: ga = Mats.Hex("4a3a2a"); gb = Mats.Hex("3a2a1a"); gc = Mats.Hex("6a5a40"); break;
-                    default: ga = Mats.Hex("b89a70"); gb = Mats.Hex("8a7458"); gc = Mats.Hex("d8c8a8"); break;
-                }
-                var tex = Tex.Gravel(ga, gb, gc, spec.substrate * 7 + 1);
-                var mat = Mats.Toon(Color.white, tex, true, 0.15f, 0.04f, "gravel" + spec.substrate);
-                mat.SetTextureScale(Mats._BaseMap, new Vector2(s.x * 3f, s.z * 3f));
-                var g = Mats.MakeObj("Substrate", mb.ToMesh("substrate"), mat, transform, false);
+                substrateType = spec.substrate & 63; substrateH = baseH;
+                var g = Mats.MakeObj("Substrate", mb.ToMesh("substrate"), GravelMat(substrateType), transform, false);
+                substrateObj = g;
                 g.GetComponent<MeshRenderer>().receiveShadows = true;
                 baseY = glassBottom + baseH * 0.9f;
                 substrateCol = g.AddComponent<BoxCollider>();
@@ -209,6 +198,7 @@ namespace TF
                 gravel.Setup(g.GetComponent<MeshRenderer>(), new Vector3(-s.x * 0.5f, glassBottom - 0.01f, -s.z * 0.5f), new Vector3(s.x, baseH * 2f + 0.02f, s.z),
                     Mathf.Clamp(Mathf.RoundToInt(s.x * 70), 16, 128), 1, Mathf.Clamp(Mathf.RoundToInt(s.z * 70), 12, 96));
                 g.layer = Layers.Prop;
+                if ((spec.substrate & 64) != 0) ApplyGravelOut(1f);
             }
 
             // ------------------------------------------------ background
@@ -460,6 +450,8 @@ namespace TF
             ledOn = on; if (on) { ledCol = c; ledK = k; }
         }
         public bool LedOn => ledOn;
+        /// <summary>A glowing coral grows in here: the water never goes fully dark.</summary>
+        public bool plantGlow;
         public static bool NoCookie; public static float LedBoost = 1f; // test switches
 
         void UpdateLed()
@@ -497,9 +489,65 @@ namespace TF
             }
             if (waterMat != null)
             {
-                waterMat.SetFloat(_Lit, shown);
-                waterMat.SetColor(_LedColor, ledCol * shown * ledK);
+                float lit = plantGlow ? Mathf.Max(shown, 0.6f) : shown;
+                waterMat.SetFloat(_Lit, lit);
+                var glow = ledCol * shown * ledK;
+                if (plantGlow) glow += new Color(0.5f, 0.25f, 0.8f) * 0.6f * (1f - shown * 0.5f);
+                waterMat.SetColor(_LedColor, glow);
             }
+        }
+
+        // ------------------------------------------------------------------ gravel swap
+        GameObject substrateObj; int substrateType; float substrateH;
+        /// <summary>0 = full gravel bed, 1 = scooped out down to the bare glass.</summary>
+        public float GravelOut { get; private set; }
+
+        /// <summary>The three colours of a substrate (0 mix, 1 sand, 2 black, 3 neon, 4 white sand, 5 soil).</summary>
+        public static (Color a, Color b, Color c) SubstrateColors(int sub)
+        {
+            switch (sub)
+            {
+                case 1: return (Mats.Hex("e8d4a0"), Mats.Hex("d0b880"), Mats.Hex("f4e6c0"));
+                case 2: return (Mats.Hex("2a2a2e"), Mats.Hex("18181a"), Mats.Hex("44444a"));
+                case 3: return (Mats.Hex("ff4fa0"), Mats.Hex("40d0ff"), Mats.Hex("b0ff40"));
+                case 4: return (Mats.Hex("f4f4f0"), Mats.Hex("dcdcd4"), Mats.Hex("ffffff"));
+                case 5: return (Mats.Hex("4a3a2a"), Mats.Hex("3a2a1a"), Mats.Hex("6a5a40"));
+                default: return (Mats.Hex("b89a70"), Mats.Hex("8a7458"), Mats.Hex("d8c8a8"));
+            }
+        }
+
+        Material GravelMat(int sub)
+        {
+            var (ga, gb, gc) = SubstrateColors(sub);
+            var tex = Tex.Gravel(ga, gb, gc, sub * 7 + 1);
+            var s = spec.size;
+            // one material per substrate and tank footprint (the texture tiles with the floor size)
+            var mat = Mats.Toon(Color.white, tex, true, 0.15f, 0.04f, "gravel" + sub + "_" + Mathf.RoundToInt(s.x * 100) + "x" + Mathf.RoundToInt(s.z * 100));
+            mat.SetTextureScale(Mats._BaseMap, new Vector2(s.x * 3f, s.z * 3f));
+            return mat;
+        }
+
+        /// <summary>Server-driven gravel state: the substrate (bit 64 = bare) and how far it's scooped out.</summary>
+        public void SetGravel(int sub, float out01)
+        {
+            int type = sub & 63;
+            spec.substrate = sub;
+            if (substrateObj == null) return;
+            if (type != substrateType) { substrateType = type; substrateObj.GetComponent<MeshRenderer>().sharedMaterial = GravelMat(type); }
+            ApplyGravelOut(out01);
+        }
+
+        void ApplyGravelOut(float out01)
+        {
+            GravelOut = Mathf.Clamp01(out01);
+            float k = Mathf.Max(0.012f, 1f - GravelOut);
+            // squash the bed towards the glass bottom
+            substrateObj.transform.localScale = new Vector3(1, k, 1);
+            substrateObj.transform.localPosition = new Vector3(0, glassBottom * (1 - k), 0);
+            var r = substrateObj.GetComponent<MeshRenderer>();
+            bool vis = GravelOut < 0.97f;
+            if (r.enabled != vis) r.enabled = vis;
+            baseY = glassBottom + substrateH * 0.9f * k;
         }
 
         public void SetWater(float lvl, float murkiness, Water type)

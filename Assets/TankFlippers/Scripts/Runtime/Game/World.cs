@@ -12,7 +12,7 @@ namespace TF
             PropSpawn = 7, PropPlace = 8, PropHold = 9, PropRemove = 10, PropBroken = 11, PropThrow = 12,
             FishSpawn = 13, FishMove = 14, FishRemove = 15, Strokes = 16, DirtSnap = 17, Fx = 18, Toast = 19,
             Chat = 20, Meta = 21, NpcSpawn = 22, NpcGoal = 23, NpcRemove = 24, NpcSay = 25, PropContent = 26,
-            Sound = 27, Popup = 28, DirtClear = 29, Caught = 30, Hose = 31, NpcReact = 32, Air = 33, Lights = 34;
+            Sound = 27, Popup = 28, DirtClear = 29, Caught = 30, Hose = 31, NpcReact = 32, Air = 33, Lights = 34, Gravel = 35;
     }
 
     public class TankRt
@@ -32,6 +32,10 @@ namespace TF
         /// <summary>Server: seconds of air the fish have left at the current rate (for the HUD).</summary>
         public float airSecondsLeft = -1;
         public float strandWarnAt = -99, gaspWarnAt = -99;
+        /// <summary>Server: plant multipliers for air life and healing (refreshed every tick).</summary>
+        public float plantAir = 1f, plantHeal = 1f;
+        /// <summary>How much of the gravel bed has been scooped out (0..1); pouring runs it back down on the server.</summary>
+        public float gravelOut; public bool pouring; public float sentGravel;
     }
 
     public class PropRt
@@ -148,6 +152,12 @@ namespace TF
                     {
                         int id = r.I(); float lvl = r.F(), murk = r.F(); var type = (Water)r.B();
                         if (tanks.TryGetValue(id, out var t)) { t.level = lvl; t.murk = murk; t.type = type; t.v.SetWater(lvl, murk, type); }
+                        break;
+                    }
+                case Op.Gravel:
+                    {
+                        int id = r.I(); int sub = r.B(); float outK = r.B() / 255f;
+                        if (tanks.TryGetValue(id, out var t)) { t.gravelOut = outK; if (t.v != null) t.v.SetGravel(sub, outK); }
                         break;
                     }
                 case Op.Lights:
@@ -393,7 +403,7 @@ namespace TF
         {
             if (tanks.TryGetValue(id, out var old)) { UnregisterTankDirt(old); Destroy(old.v.gameObject); }
             var tv = TankView.Build(root, spec, pos, yaw, id);
-            var t = new TankRt { id = id, v = tv, level = lvl, murk = murk, type = type, targetLevel = lvl, shop = shop, dirtSeed = ds, dirtAmt = da };
+            var t = new TankRt { id = id, v = tv, level = lvl, murk = murk, type = type, targetLevel = lvl, shop = shop, dirtSeed = ds, dirtAmt = da, gravelOut = (spec.substrate & 64) != 0 ? 1f : 0f };
             tv.level = lvl; tv.murk = murk; tv.waterType = type;
             tv.SetWater(lvl, murk, type);
             float amt = da / 255f;
@@ -596,6 +606,7 @@ namespace TF
                 var d = ledTmp.TryGetValue(t.id, out var ld) ? ld : null;
                 if (d != null) { var (c, k) = TankLight.Look(d.model); t.v.SetLed(true, c, k); }
                 else t.v.SetLed(false, Color.white, 1f);
+                t.v.plantGlow = Plants.In(this, t.id)[(int)PlantFx.Glow] > 0;
             }
             ledTmp.Clear();
         }

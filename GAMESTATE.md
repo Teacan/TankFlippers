@@ -1,6 +1,6 @@
 # Tank Flippers: Game State and Roadmap
 
-_Last updated: 2026-12-17 (owner feedback round: bubbles, bonk, glass aim, shop back door, visible dirt, Fishdex collected, put-back rule, human arms, in-hand cleaning, customer faces and reactions, backyard ponds, round-2 bug batch, cleaning feel, fish life, lighting)._ **Update this file every time you push** (move items, add the date).
+_Last updated: 2026-12-17 (owner feedback round: bubbles, bonk, glass aim, shop back door, visible dirt, Fishdex collected, put-back rule, human arms, in-hand cleaning, customer faces and reactions, backyard ponds, round-2 bug batch, cleaning feel, fish life, lighting, perks, plant effects, gravel swap)._ **Update this file every time you push** (move items, add the date).
 
 Legend: ✅ done and verified in an automated run · 🟡 implemented, needs more testing or polish · ⬜ planned
 
@@ -205,7 +205,9 @@ loads an existing slot without deleting it and logs the shop layout; the `shop` 
    out (40–100 s by fish count, doubled with a running filter). The tank card gets an Air row with the seconds
    left; low on air, the fish crowd the surface, and at zero they die one by one. Plug any pump back in and
    the air recovers. Replicated with `Op.Air` (in snapshots too).
-3. ⬜ Shop tanks stay clean for a few days (slower re-dirtying).
+3. ✅ Shop tanks stay clean longer (2026-12-17): overnight algae grows by how clean the glass already is (a
+   sparkling tank gains ~3.5 % a night, a grubby one 20 %), and the gravel dirties by its own cleanliness. Moss
+   balls / Anubias cut algae growth, Carpet Grass keeps the gravel cleaner.
 4. ✅ Shoving players through walls in multiplayer (2026-12-17): after every move the controller checks the line
    from where it was to where it is against walls (`Layers.World`); crossing one puts you back. Catches overlap
    recovery from a remote player's capsule as well as shoves.
@@ -227,11 +229,19 @@ loads an existing slot without deleting it and logs the shop layout; the `shop` 
     14 directions), so faces hidden inside a model or deep in cracks hold no dirt; props auto-finish at 97.5 %.
     The `cleanfeel` test brushes all 56 prop models from 26 sides: all reach 100 %. Found on the way: 84 fish
     meshes had NaN vertices (`Pow(sin(PI), x)` at fin ends), fixed.
-12. ⬜ Gravel exchange as a job task.
+12. ✅ Gravel swap (2026-12-17): six gravel bags in AquaMart > Tanks (river, fine sand, black, neon, white reef sand,
+    plant soil). With the tank drained, the fish out and the decor/plants out, hold E on the gravel with empty
+    hands to scoop the old bed out (the bed sinks; `Cmd.Scoop`), then pour a bag in (`Cmd.Pour`): it runs in
+    over ~2.4 s, fresh and clean. Pouring into water clouds it. Job task "Swap the gravel" from level 3 (a bag
+    per tank waits by the van, half credit for scooping, half for pouring). Replicated with `Op.Gravel`.
 13. ✅ Stranded fish (2026-12-17): once the water is too shallow for a fish's size, it lies on its side on the
     gravel flopping and hopping about, and dies after ~13–19 s (staggered). Warning toast, "N stranded!" on
     the tank card. Toasts now always stay above the card.
-14. ⬜ Upgrades become perks / upgrades unlocked through the level system.
+14. ✅ Perks (2026-12-17): one perk point per level; a ★ Perks phone app with seven perks of 2–3 ranks, later
+    ranks gated by level: Elbow Grease (+15 % scrub speed), Thirsty Sponge (+40 % grime capacity), Pressure Pump
+    (+35 % hose speed), Smooth Talker (+8 % job pay), Haggler (−10 % shop prices, shown struck through), Comfy
+    Sneakers (+8 % speed), Fish Whisperer (fish get sick half as fast). Level-up toast points to the app; the home
+    icon shows unspent points. Saved in Meta (older saves load with no perks).
 15. ✅ Customers walk through walls (2026-12-17): `NavGrid`, a lazily probed 0.25 m grid with A* and string-pulling;
     NPCs walk the path, a goal inside furniture walks to the closest free spot.
 16. ✅ Room lighting (2026-12-17): a light switch by the shop's front door. Switched off, the room lights and
@@ -240,10 +250,15 @@ loads an existing slot without deleting it and logs the shop layout; the `shop` 
 17. ✅ Tank LEDs (2026-12-17): a plugged-in LED is a spot light in the hood with animated water caustics (a
     procedural cookie masked to the tank floor), coloured by model (warm bar, pink spectrum, blue reef). Without
     one the water looks dim and bluish. The LED model only glows while installed and flickers when plugged in.
-18. ⬜ Build tanks from the ground up: gravel, decor and fish.
+18. 🟡 Build tanks from the ground up: new tanks from a Tank Box now come bare (no gravel), so you pour gravel,
+    add decor, fill and stock them yourself (2026-12-17). Still to do: assembling the tank itself (frame, glass).
 19. ✅ Multi-tank jobs (2026-12-17): catch, drain, refill and return are tracked per fish and per tank, so one tank
     after the other works (each fish counts as caught once, even if put straight back).
-20. ⬜ Different plants have different effects on the tank.
+20. ✅ Plant effects (2026-12-17): every plant has one effect, shown on its AquaMart card and summed on the tank
+    card ("✿ less algae · more air"): less algae (moss ball, anubias), more air (sword, kelp), clearer water
+    (vallisneria, sea fan), healing (java fern, staghorn), sells for more (ludwigia, anemone), popular (brain coral),
+    cleaner gravel (carpet grass), glows at night (mushroom coral), a daily mystery (cactus) and fake (plastic: buyers
+    notice). Several of the same kind stack with diminishing returns.
 21. ⬜ The shop shelf becomes a real shelf to put refurbished / bought equipment (pumps etc.) on.
 22. ⬜ Decoration table: cluster objects / stones into new decor objects for tanks.
 23. ⬜ FishBay: a phone website for replacement tank parts.

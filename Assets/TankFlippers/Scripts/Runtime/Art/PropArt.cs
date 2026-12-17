@@ -647,6 +647,27 @@ namespace TF
                         mb.Box(new Vector3(0, 0.15f, 0.145f), new Vector3(0.12f, 0.05f, 0.01f), C("f4f4f4"));
                         break;
                     }
+                case PM.GravelRiver: case PM.GravelSand: case PM.GravelBlack:
+                case PM.GravelNeon: case PM.GravelWhite: case PM.GravelSoil:
+                    {
+                        // a plump burlap sack, tied at the top, with a window showing the gravel inside
+                        var (ga, gb, gc) = TankView.SubstrateColors(m - PM.GravelRiver);
+                        Color32 sack = C("c8a878"), sackD = C("a8885a");
+                        mb.RoundBox(new Vector3(0, 0.12f, 0), new Vector3(0.26f, 0.24f, 0.15f), 0.06f, sack, 2);
+                        mb.Cylinder(new Vector3(0, 0.255f, 0), 0.05f, 0.05f, 0.035f, 10, sackD);
+                        mb.Torus(new Vector3(0, 0.255f, 0), 0.04f, 0.009f, 12, 6, C("6a4a2a"));
+                        mb.Sphere(new Vector3(0, 0.3f, 0), 0.045f, sack, 6, 8);
+                        // gravel window + label band
+                        mb.RoundBox(new Vector3(0, 0.12f, 0.077f), new Vector3(0.17f, 0.1f, 0.006f), 0.02f, C("f4f0e4"), 1);
+                        var rr = new System.Random(5 + (int)m);
+                        for (int i = 0; i < 14; i++)
+                        {
+                            var col = i % 3 == 0 ? ga : i % 3 == 1 ? gb : gc;
+                            mb.Sphere(new Vector3(-0.065f + (float)rr.NextDouble() * 0.13f, 0.085f + (float)rr.NextDouble() * 0.07f, 0.081f), 0.012f, (Color32)col, 4, 5);
+                        }
+                        mb.Box(new Vector3(0, 0.19f, 0.076f), new Vector3(0.2f, 0.025f, 0.004f), C("2f8fb0"));
+                        break;
+                    }
                 case PM.SaltBag:
                     {
                         mb.RoundBox(new Vector3(0, 0.12f, 0), new Vector3(0.22f, 0.24f, 0.09f), 0.04f, C("f4f8ff"), 2);

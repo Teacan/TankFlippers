@@ -218,7 +218,7 @@ namespace TF
             var input = stunT > 0 || Frozen ? Vector2.zero : In.Move;
             if (In.GDown(Key.LeftCtrl) || In.GDown(Key.C)) crouching = !crouching;
             bool sprint = In.G(Key.LeftShift) && input.y > 0.1f && !crouching;
-            float maxSpd = crouching ? 1.8f : sprint ? 5.8f : 3.5f;
+            float maxSpd = (crouching ? 1.8f : sprint ? 5.8f : 3.5f) * Meta.I.SpeedMul;
             if (PlayerTools.I != null && PlayerTools.I.Busy) maxSpd *= 0.75f;
             if (PlayerTools.I != null && PlayerTools.I.engaged) maxSpd *= 0.45f; // scrubbing: shuffle along the glass
             var wadeIn = WadingIn();

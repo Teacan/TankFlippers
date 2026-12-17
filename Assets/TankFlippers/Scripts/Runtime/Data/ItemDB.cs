@@ -20,7 +20,9 @@ namespace TF
         // ornaments
         Castle, ShipWreck, TreasureChest, Diver, Skull, RubberDuck, Toilet, PineappleHouse, Moai, Gnome, Columns, Lighthouse, Volcano, TinySofa, DoNotTapSign, GoldStatue, UFO, SunkenCar, Bathtub, GameConsole, Tombstone, CreepyDoll,
         // misc world props
-        Package, Bucket, BrokenPart, SaltBag, FishBag, NewPart, PlasticPlant, Boot, SodaCan, Sock, TankBox
+        Package, Bucket, BrokenPart, SaltBag, FishBag, NewPart, PlasticPlant, Boot, SodaCan, Sock, TankBox,
+        // gravel bags (substrate 0..5, same order as TankSpec.substrate)
+        GravelRiver, GravelSand, GravelBlack, GravelNeon, GravelWhite, GravelSoil
     }
 
     public class ItemDef
@@ -40,6 +42,7 @@ namespace TF
         public ToolId tool;     // for tool upgrades
         public string icon = "◆";
         public bool hidden;     // not in shop
+        public int substrate = -1; // gravel bag: which substrate it pours (TankSpec.substrate)
 
         public ItemDef W(Water w) { water = w; return this; }
         public ItemDef Th(string t) { theme = t; return this; }
@@ -166,6 +169,17 @@ namespace TF
             TankStd = Add("Standard Tank", ItemCat.Tank, PM.TankBox, 220, 1, 0, "The classic living-room tank with cabinet.").id;
             TankBig = Add("Big Display Tank", ItemCat.Tank, PM.TankBox, 650, 3, 0, "Shoppers love big tanks. Big tanks love shoppers.").id;
             TankReef = Add("Reef Showcase Tank", ItemCat.Tank, PM.TankBox, 1500, 5, 0, "Chrome frame, deep water, saltwater ready.").id;
+            // gravel bags: new shop tanks come bare, and some jobs swap the gravel
+            string[] gn = { "River Gravel", "Fine Sand", "Black Gravel", "Neon Gravel", "White Reef Sand", "Plant Soil" };
+            string[] gd = { "Classic brown-grey mix. One bag covers a tank floor.", "Soft golden sand. Bottom dwellers love it.", "Dark and dramatic. Makes fish colours pop.",
+                            "Pink, blue and lime. Very tasteful.", "Bright white sand for reef tanks.", "Dark nutrient soil for planted tanks." };
+            int[] gp = { 25, 30, 35, 30, 40, 35 }, gr = { 0, 0, 1, 1, 2, 2 };
+            for (int i = 0; i < 6; i++)
+            {
+                var g = Add(gn[i], ItemCat.Tank, (PM)((int)PM.GravelRiver + i), gp[i], gr[i], 0, gd[i] + " Pour it into an empty tank.");
+                g.substrate = i;
+                if (i == 0) GravelFirst = g.id;
+            }
 
             // ---------------- misc world props (not sold)
             Bucket = Add("Fish Bucket", ItemCat.Part, PM.Bucket, 0, 0, 0, "Temporary fish hotel. Press E with a full net to drop fish in.").Hide().id;
@@ -177,7 +191,7 @@ namespace TF
             SaltMix = ByModel(PM.SaltBag).id; SpareParts = ByModel(PM.NewPart).id;
         }
 
-        public static int TankNano, TankStd, TankBig, TankReef, Bucket, Package, FishBag, Boot, Can, Sock, SaltMix, SpareParts;
+        public static int TankNano, TankStd, TankBig, TankReef, Bucket, Package, FishBag, Boot, Can, Sock, SaltMix, SpareParts, GravelFirst;
         public static bool IsJunk(int id) => id == Boot || id == Can || id == Sock;
 
         public static TankSpec TankSpecFor(int item, int seed)

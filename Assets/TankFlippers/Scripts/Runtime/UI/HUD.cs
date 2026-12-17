@@ -176,15 +176,23 @@ namespace TF
             fade.rectTransform.Fill(); fade.color = new Color(0.05f, 0.07f, 0.15f, 1); fade.raycastTarget = false;
             fadeT = 1;
             World.OnLocationLoaded += OnLoc;
-            Meta.OnChanged += () => jobKey = -999;
+            Meta.OnChanged += () =>
+            {
+                jobKey = -999;
+                // level up: point the crew at the new perk point
+                int lvl = Meta.I.Level;
+                if (seenLevel > 0 && lvl > seenLevel && Meta.I.PerkPoints > 0) Toast("LEVEL " + lvl + "! +1 perk point: open Perks on your phone [TAB].", ToastKind.Good);
+                seenLevel = lvl;
+            };
         }
 
+        int seenLevel;
         void OnLoc() { fadeT = 1; cardShown = null; cardLinger = 0; }
 
         // ------------------------------------------------------------------ tank card (bottom-right)
         // A small card with the stats of the tank you're looking at: water, glass, gravel, fish. It lingers a moment after
         // you look away so it doesn't flicker while you work.
-        RectTransform card; CanvasGroup cardCg; Image cardBand; TextMeshProUGUI cardTitle, cardSize, cardFoot;
+        RectTransform card; CanvasGroup cardCg; Image cardBand; TextMeshProUGUI cardTitle, cardSize, cardFoot, cardPlants;
         readonly (Image fill, TextMeshProUGUI label, TextMeshProUGUI value, RectTransform row)[] cardRows = new (Image, TextMeshProUGUI, TextMeshProUGUI, RectTransform)[4];
         TankRt cardShown; float cardLinger, cardIn;
 
@@ -223,6 +231,9 @@ namespace TF
             cardFoot = UIKit.Text(card, "", 19, new Color(1, 1, 1, 0.85f), UIKit.Body, TextAlignmentOptions.Left, "Foot");
             cardFoot.rectTransform.At(0, 0, new Vector2(18, 9), new Vector2(300, 28)); cardFoot.rectTransform.pivot = new Vector2(0, 0);
             cardFoot.textWrappingMode = TextWrappingModes.NoWrap;
+            cardPlants = UIKit.Text(card, "", 16, new Color(0.75f, 1f, 0.7f, 0.95f), UIKit.Bold, TextAlignmentOptions.Left, "Plants");
+            cardPlants.rectTransform.At(0, 0, new Vector2(18, 36), new Vector2(300, 24)); cardPlants.rectTransform.pivot = new Vector2(0, 0);
+            cardPlants.textWrappingMode = TextWrappingModes.NoWrap; cardPlants.overflowMode = TextOverflowModes.Ellipsis;
         }
 
         void UpdateTankCard(PlayerTools pt, float dt)
@@ -251,10 +262,16 @@ namespace TF
             float glass = pond ? v.AvgGlassAbsClean(0) : (v.AvgGlassAbsClean(0) + v.AvgGlassAbsClean(1)) * 0.5f;
             SetRow(1, pond ? "Walls" : "Glass", glass, Color.Lerp(UIKit.Coral, UIKit.Lime, glass), Mathf.FloorToInt(glass * 100) + "%");
             float grav = v.gravel != null ? v.gravel.Clean01 : 1f;
-            SetRow(2, pond ? "Bottom" : "Gravel", grav, Color.Lerp(UIKit.Coral, UIKit.Lime, grav), Mathf.FloorToInt(grav * 100) + "%");
+            if (tk.gravelOut > 0.97f && !pond) SetRow(2, "Gravel", 0, UIKit.Coral, "none");
+            else if (tk.gravelOut > 0.01f && !pond) SetRow(2, "Gravel", 1 - tk.gravelOut, UIKit.Sun, Mathf.RoundToInt((1 - tk.gravelOut) * 100) + "% bed");
+            else SetRow(2, pond ? "Bottom" : "Gravel", grav, Color.Lerp(UIKit.Coral, UIKit.Lime, grav), Mathf.FloorToInt(grav * 100) + "%");
             // air: only while a pump is unplugged (or the air is still coming back)
             bool air = tk.airOut || tk.oxygen < 0.995f;
-            if (cardRows[3].row.gameObject.activeSelf != air) { cardRows[3].row.gameObject.SetActive(air); card.sizeDelta = new Vector2(330, air ? 230 : 196); }
+            if (cardRows[3].row.gameObject.activeSelf != air) cardRows[3].row.gameObject.SetActive(air);
+            string plants = Plants.Summary(Plants.In(World.I, tk.id));
+            if (cardPlants.text != plants) cardPlants.text = plants.Length > 0 ? "<color=#8cff5a>✿</color> " + plants : "";
+            float ch = 196 + (air ? 34 : 0) + (plants.Length > 0 ? 26 : 0);
+            if (Mathf.Abs(card.sizeDelta.y - ch) > 0.5f) card.sizeDelta = new Vector2(330, ch);
             if (air)
             {
                 bool urgent = tk.airOut && tk.oxygen < 0.35f;

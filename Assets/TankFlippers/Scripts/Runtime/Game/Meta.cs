@@ -4,7 +4,7 @@ using UnityEngine;
 
 namespace TF
 {
-    public enum Task : byte { Catch, Drain, GlassIn, GlassOut, Gravel, Decor, Equip, Refill, Return, Junk, Rearrange, Count }
+    public enum Task : byte { Catch, Drain, GlassIn, GlassOut, Gravel, Decor, Equip, Refill, Return, Junk, Rearrange, GravelSwap, Count }
 
     public class JobOffer
     {
@@ -28,6 +28,27 @@ namespace TF
 
     public class Msg { public string from, text; public int day; public bool read; }
 
+    public enum Perk : byte { ElbowGrease, ThirstySponge, PressurePump, SmoothTalker, Haggler, Sneakers, FishWhisperer, Count }
+
+    /// <summary>Level perks: one point per level after the first, spent in the Perks phone app.</summary>
+    public static class Perks
+    {
+        public struct Def { public Perk id; public string name, glyph, col, desc; public int max, level; }
+        public static readonly Def[] All =
+        {
+            new Def { id = Perk.ElbowGrease, name = "Elbow Grease", glyph = "✦", col = "ff8a2a", max = 3, level = 2, desc = "Scrubbing tools clean <b>15%</b> faster per rank." },
+            new Def { id = Perk.ThirstySponge, name = "Thirsty Sponge", glyph = "◍", col = "ffd23f", max = 2, level = 2, desc = "Your sponge holds <b>40%</b> more grime per rank before it needs wringing." },
+            new Def { id = Perk.Sneakers, name = "Comfy Sneakers", glyph = "»", col = "40d0ff", max = 2, level = 2, desc = "Walk and run <b>8%</b> faster per rank." },
+            new Def { id = Perk.PressurePump, name = "Pressure Pump", glyph = "≋", col = "2ee6d6", max = 2, level = 3, desc = "Hoses fill and drain tanks <b>35%</b> faster per rank." },
+            new Def { id = Perk.SmoothTalker, name = "Smooth Talker", glyph = "☺", col = "ff4fa0", max = 3, level = 3, desc = "Clients pay <b>8%</b> more per rank." },
+            new Def { id = Perk.Haggler, name = "Haggler", glyph = "%", col = "8cff5a", max = 2, level = 4, desc = "<b>10%</b> off everything at AquaMart and FishMart per rank." },
+            new Def { id = Perk.FishWhisperer, name = "Fish Whisperer", glyph = "♥", col = "9a5aff", max = 2, level = 5, desc = "Fish last <b>50%</b> longer per rank on dry gravel, without air or in the wrong water." },
+        };
+        public static Def Get(Perk p) { foreach (var d in All) if (d.id == p) return d; return All[0]; }
+        /// <summary>Level needed for the next rank: the first at <see cref="Def.level"/>, then every 3 levels.</summary>
+        public static int LevelFor(Def d, int rank) => d.level + rank * 3;
+    }
+
     /// <summary>Global, replicated progression state. Server owns it, clients receive full copies.</summary>
     public class Meta
     {
@@ -49,6 +70,19 @@ namespace TF
         public string shopName = "Barnaby's Bubbles";
         public bool tutorialDone;
         public int ended;
+        public byte[] perks = new byte[16];
+
+        public int Rank(Perk p) => perks[(int)p];
+        public int PerksSpent { get { int n = 0; foreach (var b in perks) n += b; return n; } }
+        public int PerkPoints => Mathf.Max(0, Level - 1 - PerksSpent);
+        public float CleanMul => 1f + 0.15f * Rank(Perk.ElbowGrease);
+        public float GrimeMul => 1f / (1f + 0.4f * Rank(Perk.ThirstySponge));
+        public float HoseMul => 1f + 0.35f * Rank(Perk.PressurePump);
+        public float PayMul => 1f + 0.08f * Rank(Perk.SmoothTalker);
+        public float SpeedMul => 1f + 0.08f * Rank(Perk.Sneakers);
+        /// <summary>Multiplies how fast fish suffer (dry, no air, wrong water).</summary>
+        public float HardyMul => 1f / (1f + 0.5f * Rank(Perk.FishWhisperer));
+        public int Price(int basePrice) => Mathf.Max(1, Mathf.RoundToInt(basePrice * (1f - 0.1f * Rank(Perk.Haggler))));
 
         public static readonly int[] LevelXp = { 0, 120, 350, 700, 1200, 1900, 2800, 4000, 5500, 7500, 10000 };
         public int Level { get { int l = 0; while (l + 1 < LevelXp.Length && xp >= LevelXp[l + 1]) l++; return l + 1; } }
@@ -81,12 +115,18 @@ namespace TF
             w.I(board.Count); foreach (var b in board) b.Write(w);
             w.I(active);
             w.Bo(job != null); job?.Write(w);
-            for (int i = 0; i < prog.Length; i++) w.F(prog[i]);
+            for (int i = 0; i < LegacyTasks; i++) w.F(prog[i]);
             w.F(jobTime);
             w.I(jobsDone).I(fishSaved).I(fishStolen).I(timesCaught).I(fishSold).I(fishDied);
             w.I(inbox.Count); foreach (var m in inbox) w.Str(m.from).Str(m.text).I(m.day).Bo(m.read);
             w.Str(shopName).Bo(tutorialDone).I(ended);
+            // appended later (older saves end above; Read checks for more)
+            w.Bytes(perks);
+            w.U16((ushort)(prog.Length - LegacyTasks)); for (int i = LegacyTasks; i < prog.Length; i++) w.F(prog[i]);
         }
+
+        /// <summary>Tasks that existed when the save format was fixed; newer ones are written at the end.</summary>
+        const int LegacyTasks = 11;
 
         public void Read(R r)
         {
@@ -97,11 +137,15 @@ namespace TF
             board.Clear(); n = r.I(); for (int i = 0; i < n; i++) board.Add(JobOffer.Read(r));
             active = r.I();
             job = r.Bo() ? JobOffer.Read(r) : null;
-            for (int i = 0; i < prog.Length; i++) prog[i] = r.F();
+            for (int i = 0; i < LegacyTasks; i++) prog[i] = r.F();
+            for (int i = LegacyTasks; i < prog.Length; i++) prog[i] = 0;
             jobTime = r.F();
             jobsDone = r.I(); fishSaved = r.I(); fishStolen = r.I(); timesCaught = r.I(); fishSold = r.I(); fishDied = r.I();
             inbox.Clear(); n = r.I(); for (int i = 0; i < n; i++) inbox.Add(new Msg { from = r.Str(), text = r.Str(), day = r.I(), read = r.Bo() });
             shopName = r.Str(); tutorialDone = r.Bo(); ended = r.I();
+            Array.Clear(perks, 0, perks.Length);
+            if (r.More) { var pk = r.Bytes(); Array.Copy(pk, perks, Mathf.Min(pk.Length, perks.Length)); }
+            if (r.More) { int nx = r.U16(); for (int i = 0; i < nx; i++) { float v = r.F(); if (LegacyTasks + i < prog.Length) prog[LegacyTasks + i] = v; } }
         }
 
         public int Unread { get { int n = 0; foreach (var m in inbox) if (!m.read) n++; return n; } }

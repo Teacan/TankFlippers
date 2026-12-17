@@ -10,7 +10,7 @@ namespace TF
             NetScoop = 9, Water = 10, Murk = 11, Unmount = 12, Install = 13, Repaired = 14, Interact = 15, Buy = 16, AcceptJob = 17,
             PayDebt = 18, Spray = 37, Shove = 38, Chat = 19, BagRelease = 20, Feed = 21, Strokes = 22, DropAll = 23, NetDrop = 24, ReadMsg = 25, Sleep = 26,
             RenameShop = 27, SellTank = 28, Travel = 29, NetSlap = 30, Abandon = 31, PlaceTank = 32, BuyFish = 33, HighFive = 34, Emote = 35, DirtReq = 36,
-            NetCatch = 39, HoseGrab = 40, HoseDrop = 41, NpcGag = 42, Stomp = 43;
+            NetCatch = 39, HoseGrab = 40, HoseDrop = 41, NpcGag = 42, Stomp = 43, Perk = 44, Scoop = 45, Pour = 46;
     }
 
     public partial class World
@@ -35,6 +35,8 @@ namespace TF
         int customerNpc = -1;
         float customerStateT; bool customerWatching;
         public readonly List<(int item, int content, int count)> pendingDeliveries = new List<(int, int, int)>();
+        readonly Dictionary<int, int> jobGravelOrig = new Dictionary<int, int>();
+        readonly HashSet<int> jobGravelPoured = new HashSet<int>();
         public byte[] shopData;
         readonly Dictionary<ulong, List<(int sp, float sick, bool stolen, FC c)>> carry = new Dictionary<ulong, List<(int, float, bool, FC)>>();
 
@@ -61,6 +63,7 @@ namespace TF
             Commit();
             jobFish.Clear(); jobDecorNew.Clear(); jobJunk.Clear(); jobSlotsNeeded.Clear(); jobDecorOrig.Clear(); jobSlotOrig.Clear(); jobEquipIds.Clear(); jobSlotTouched.Clear(); jobOut = "";
             latchedDrain = latchedRefill = allCaughtOnce = false; jobFishCaught.Clear(); tanksDrained.Clear(); tanksRefilled.Clear(); customerNpc = -1; shoppers.Clear(); shopperTimer = 8f;
+            jobGravelOrig.Clear(); jobGravelPoured.Clear();
             nextPropId = 10000; nextFishId = 1; nextTankId = 0; nextNpcId = 1;
             Discovery.Info.where = Locations.Def(loc).name;
         }
@@ -147,7 +150,23 @@ namespace TF
             {
                 bool filterOk = false;
                 foreach (var p in props.Values) if (p.tank == t.id && p.slot == (int)EquipType.Filter && !p.broken) filterOk = true;
-                if (filterOk && t.level > 0.3f && t.murk > 0) t.murk = Mathf.Max(0, t.murk - dt * 0.004f);
+                if (t.pouring)
+                {
+                    t.gravelOut = Mathf.Max(0, t.gravelOut - dt / 2.4f);
+                    if (t.gravelOut <= 0)
+                    {
+                        t.pouring = false;
+                        if (t.v.gravel != null) { E(Op.DirtClear).I(epoch).I(t.v.gravel.id); Commit(); }
+                        S_Fx(1, t.v.transform.TransformPoint(new Vector3(0, t.v.baseY + 0.05f, 0)), Vector3.up);
+                        S_Toast("Fresh gravel!", ToastKind.Good);
+                    }
+                    if (t.sentGravel - t.gravelOut > 0.06f || t.gravelOut <= 0) S_Gravel(t, t.v.spec.substrate & 63);
+                }
+                var lfx = Plants.In(this, t.id);
+                float clearRate = (filterOk ? 0.004f : 0f) + 0.0025f * Plants.Stack(lfx[(int)PlantFx.ClearWater]);
+                if (clearRate > 0 && t.level > 0.3f && t.murk > 0) t.murk = Mathf.Max(0, t.murk - dt * clearRate);
+                t.plantAir = 1f + 0.8f * Plants.Stack(lfx[(int)PlantFx.MoreAir]);
+                t.plantHeal = 1f + 1.5f * Plants.Stack(lfx[(int)PlantFx.Healing]);
                 var list = new List<FishAgent>();
                 foreach (var f in fish.Values) if (f.c == FC.Tank && f.cid == t.id) list.Add(f.a);
                 bool shallow = t.level < 0.3f;
@@ -196,12 +215,13 @@ namespace TF
                     else if (shallow) a.dryTime = Mathf.Min(a.dryTime + dt * 0.3f, 40f);
                     else a.dryTime = Mathf.Max(0, a.dryTime - dt);
                     float oldSick = a.sick;
-                    if (wrongWater && t.level > 0.05f) a.sick += dt / 45f;
-                    if (stranded && a.dryTime > 2f) a.sick += dt / (11f + a.uid % 7); // ~13–19 s on dry gravel
-                    else if (a.dryTime > 20f) a.sick += dt / 60f;              // long in very shallow water
+                    float hardy = Meta.I.HardyMul;
+                    if (wrongWater && t.level > 0.05f) a.sick += dt / 45f * hardy;
+                    if (stranded && a.dryTime > 2f) a.sick += dt / (11f + a.uid % 7) * hardy; // ~13–19 s on dry gravel
+                    else if (a.dryTime > 20f) a.sick += dt / 60f * hardy;              // long in very shallow water
                     bool noAir = t.oxygen <= 0f && t.level > 0.1f && !stranded;
-                    if (noAir) a.sick += dt / (8f + a.uid % 9);                // 8–16 s each, not all in the same second
-                    if (a.sick > 0 && !wrongWater && a.dryTime <= 0 && !noAir) a.sick = Mathf.Max(0, a.sick - dt / 120f);
+                    if (noAir) a.sick += dt / (8f + a.uid % 9) * hardy;                // 8–16 s each, not all in the same second
+                    if (a.sick > 0 && !wrongWater && a.dryTime <= 0 && !noAir) a.sick = Mathf.Max(0, a.sick - dt / 120f * t.plantHeal);
                     if (Mathf.Abs(a.sick - oldSick) > 0.05f || (a.sick >= 1f))
                     {
                         if (a.sick >= 1f) KillFish(f, wrongWater ? "wrong water" : stranded ? "stranded without water" : noAir ? "no air" : "no water");
@@ -220,7 +240,7 @@ namespace TF
                 if (f.a.state == FishState.Dead) continue;
                 if (f.c == FC.Floor)
                 {
-                    f.a.dryTime += dt;
+                    f.a.dryTime += dt * Meta.I.HardyMul;
                     if (f.a.dryTime > 22f) KillFish(f, "flopped too long");
                 }
                 else if (f.c == FC.Net)
@@ -285,7 +305,7 @@ namespace TF
             float secs = -1;
             if (t.airOut && alive > 0 && t.level > 0.1f)
             {
-                float life = Mathf.Clamp(100f - alive * 5f, 40f, 100f) * (filterOk ? 2f : 1f);
+                float life = Mathf.Clamp(100f - alive * 5f, 40f, 100f) * (filterOk ? 2f : 1f) * t.plantAir;
                 t.oxygen = Mathf.Max(0, t.oxygen - dt / life);
                 secs = t.oxygen * life;
                 if (t.oxygen < 0.35f && t.oxygen > 0 && Time.time - t.gaspWarnAt > 25f) { t.gaspWarnAt = Time.time; S_Toast("The fish are gasping for air! Plug an air pump back in!", ToastKind.Bad); }
@@ -298,6 +318,28 @@ namespace TF
                 E(Op.Air).I(t.id).B((byte)Mathf.RoundToInt(t.oxygen * 255)).Bo(t.airOut).U16((ushort)(secs < 0 ? 65535 : Mathf.Clamp(Mathf.RoundToInt(secs), 0, 65534)));
                 Commit();
             }
+        }
+
+        void S_Gravel(TankRt t, int sub)
+        {
+            t.sentGravel = t.gravelOut;
+            E(Op.Gravel).I(t.id).B((byte)sub).B((byte)Mathf.RoundToInt(t.gravelOut * 255)); Commit();
+        }
+
+        /// <summary>Why this player can't scoop gravel out of this tank right now (null = go ahead).</summary>
+        string GravelBlock(ulong from, TankRt t)
+        {
+            var np = NetPlayer.Get(from);
+            if (np == null || t.v.spec.Pond) return "";
+            bool allowed = (locId == 0 && t.shop) || (Meta.I.job != null && Meta.I.job.Has(Task.GravelSwap));
+            if (!allowed) return "The client didn't ask for new gravel. Leave it in!";
+            if (Vector3.Distance(np.transform.position, t.v.transform.position) > Mathf.Max(t.v.spec.size.x, t.v.spec.size.z) * 0.5f + 2.2f) return "";
+            if (t.level > 0.08f) return "Drain the tank first: you can't scoop gravel out of a full tank.";
+            if (CountAlive(t.id) > 0) return "Catch the fish first!";
+            foreach (var p in props.Values)
+                if (p.tank == t.id && p.slot < 0 && p.holder == NoOne && (p.def.cat == ItemCat.Decor || p.def.cat == ItemCat.Plant))
+                    return "Take the decorations and plants out first (" + p.def.name + ").";
+            return null;
         }
 
         public int CountAlive(int tankId) { int n = 0; foreach (var f in fish.Values) if (f.c == FC.Tank && f.cid == tankId && f.a.state != FishState.Dead) n++; return n; }
@@ -332,6 +374,8 @@ namespace TF
                 w.B(Op.FishSpawn).I(f.a.uid).I(f.a.sp.id).B((byte)f.c).I(f.cid).V(f.c == FC.Tank ? f.a.pos : f.v.transform.localPosition).B(f.a.flags).F(f.a.sick).Bo(f.a.state == FishState.Dead).Bo(f.a.owned).Bo(f.stolen);
             }
             if (lightsOff) w.B(Op.Lights).Bo(true);
+            foreach (var t in tanks.Values)
+                if (t.gravelOut > 0) w.B(Op.Gravel).I(t.id).B((byte)t.v.spec.substrate).B((byte)Mathf.RoundToInt(t.gravelOut * 255));
             foreach (var t in tanks.Values)
                 if (t.oxygen < 1f || t.airOut) w.B(Op.Air).I(t.id).B((byte)Mathf.RoundToInt(t.oxygen * 255)).Bo(t.airOut).U16((ushort)(t.airSecondsLeft < 0 ? 65535 : Mathf.Clamp(Mathf.RoundToInt(t.airSecondsLeft), 0, 65534)));
             foreach (var kv in DirtSurface.Registry)
@@ -561,7 +605,7 @@ namespace TF
                         {
                             at.airOut = true;
                             int n = CountAlive(pumpTank);
-                            float life = Mathf.Clamp(100f - n * 5f, 40f, 100f) * (EquipIn(at, EquipType.Filter) is PropRt fp && !fp.broken ? 2f : 1f) * at.oxygen;
+                            float life = Mathf.Clamp(100f - n * 5f, 40f, 100f) * (EquipIn(at, EquipType.Filter) is PropRt fp && !fp.broken ? 2f : 1f) * at.plantAir * at.oxygen;
                             S_Toast("Air pump unplugged! The fish have about " + Mathf.RoundToInt(life / 5f) * 5 + " s of air. Plug a pump back in!", ToastKind.Warn);
                         }
                         S_Toast(p.broken ? "Removed broken " + p.def.name + ". Bring it to the repair bench at the shop!" : "Removed " + p.def.name + ".", ToastKind.Info, from);
@@ -627,6 +671,52 @@ namespace TF
                         NetGame.I.Knock(target, dir * (cmd == Cmd.Shove ? 3.2f : 2.2f * power) + Vector3.up * (cmd == Cmd.Shove ? 1.5f : 0.6f * power), txt);
                         if (cmd == Cmd.Spray) S_Fx(0, victim.transform.position + Vector3.up * 1.4f, -dir);
                         else S_Sound(SfxId.Bonk, victim.transform.position + Vector3.up * 1.2f);
+                        break;
+                    }
+                case Cmd.Scoop:
+                    {
+                        int tid = r.I();
+                        if (!tanks.TryGetValue(tid, out var t) || t.v == null) break;
+                        string why = GravelBlock(from, t);
+                        if (why != null) { S_Toast(why, ToastKind.Warn, from); break; }
+                        if (t.gravelOut >= 1f) break;
+                        t.gravelOut = Mathf.Min(1f, t.gravelOut + 0.05f);
+                        int sub = t.v.spec.substrate & 63;
+                        if (t.gravelOut >= 1f)
+                        {
+                            sub |= 64;
+                            S_Toast("Old gravel's out! Now pour in a bag of new gravel.", ToastKind.Good, from);
+                        }
+                        S_Gravel(t, sub);
+                        if (Mathf.Repeat(t.gravelOut, 0.15f) < 0.05f) S_Sound(SfxId.Gravel, t.v.transform.position);
+                        break;
+                    }
+                case Cmd.Pour:
+                    {
+                        int id = r.I(), tid = r.I();
+                        if (!props.TryGetValue(id, out var p) || p.holder != from || p.def.substrate < 0) break;
+                        if (!tanks.TryGetValue(tid, out var t) || t.v == null || t.v.spec.Pond) break;
+                        var pnp = NetPlayer.Get(from);
+                        if (pnp == null || Vector3.Distance(pnp.transform.position, t.v.transform.position) > Mathf.Max(t.v.spec.size.x, t.v.spec.size.z) * 0.5f + 2.5f) break;
+                        if (t.gravelOut < 0.99f) { S_Toast("Scoop the old gravel out first: drain the tank, then hold E on the gravel with empty hands.", ToastKind.Warn, from); break; }
+                        S_RemoveProp(p);
+                        t.pouring = true; jobGravelPoured.Add(t.id);
+                        S_Gravel(t, p.def.substrate);
+                        S_Sound(SfxId.Gravel, t.v.transform.position);
+                        if (t.level > 0.2f) { t.murk = Mathf.Clamp01(t.murk + 0.45f); S_Water(t); S_Toast("Pouring gravel into water clouds it right up!", ToastKind.Warn, from); }
+                        break;
+                    }
+                case Cmd.Perk:
+                    {
+                        var p = (TF.Perk)r.B();
+                        if ((int)p >= (int)TF.Perk.Count) break;
+                        var d = Perks.Get(p); int rank = Meta.I.Rank(p);
+                        if (rank >= d.max || Meta.I.PerkPoints <= 0) break;
+                        if (Meta.I.Level < Perks.LevelFor(d, rank)) { S_Toast(d.name + " rank " + (rank + 1) + " needs level " + Perks.LevelFor(d, rank) + ".", ToastKind.Warn, from); break; }
+                        Meta.I.perks[(int)p]++;
+                        S_Toast("Perk: " + d.name + (d.max > 1 ? " rank " + (rank + 1) : "") + "!", ToastKind.Good);
+                        S_Sound(SfxId.LevelUp, NetPlayer.Get(from) != null ? NetPlayer.Get(from).transform.position : Vector3.zero);
+                        S_Meta();
                         break;
                     }
                 case Cmd.Stomp:
@@ -994,9 +1084,11 @@ namespace TF
                 }
                 S_RemoveProp(p);
                 float snapYaw = Mathf.Round(yaw / 90f) * 90f + 180;
+                spec.substrate |= 64; // comes bare: build it up from the glass
                 var nt = S_SpawnTank(spec, ToLocalRoot(pos), snapYaw, 0f, 0f, spec.water, 0, 0, true);
+                nt.gravelOut = 1f;
                 S_Fx(5, pos + Vector3.up * 0.5f, Vector3.up);
-                S_Toast("New tank set up! Fill it with the FRESH or SALT hose from the water trailer, then add fish.", ToastKind.Good, from);
+                S_Toast("New tank set up! It's bare: pour in a bag of gravel (AquaMart > Tanks), add decor, fill it with a hose, then add fish.", ToastKind.Good, from);
             }
         }
 
@@ -1007,7 +1099,7 @@ namespace TF
             if (d.cat == ItemCat.Tool && Meta.I.upgrades.Contains(d.id)) { S_Toast("You already own that.", ToastKind.Info, from); return; }
             if (d.rep > Meta.I.Level) { S_Toast("Requires level " + d.rep + ".", ToastKind.Warn, from); return; }
             if (d.cat == ItemCat.Tool) count = 1;
-            int cost = d.price * count;
+            int cost = Meta.I.Price(d.price) * count;
             if (Meta.I.money < cost) { S_Toast("Not enough money!", ToastKind.Bad, from); return; }
             Meta.I.money -= cost;
             if (d.cat == ItemCat.Supply)
@@ -1036,7 +1128,7 @@ namespace TF
         public void BuyFish(ulong from, int sp, int count)
         {
             var s = FishDB.Get(sp);
-            int cost = s.price * count;
+            int cost = Meta.I.Price(s.price) * count;
             if (Meta.I.money < cost) { S_Toast("Not enough money!", ToastKind.Bad, from); return; }
             Meta.I.money -= cost;
             if (locId == 0) S_SpawnProp(ItemDB.FishBag, DeliveryPoint(), Quaternion.identity, false, -1, -1, 0, 0, sp, count);
@@ -1243,6 +1335,20 @@ namespace TF
             jobFishTotal = jobFish.Count;
             // bucket
             S_SpawnProp(ItemDB.Bucket, root.TransformPoint(info.bucketPos), Quaternion.identity);
+            // new gravel for a gravel swap: one bag per tank, a different kind than what's in there now
+            if (j.Has(Task.GravelSwap))
+            {
+                int k = 0;
+                foreach (var t in tanks.Values)
+                {
+                    jobGravelOrig[t.id] = t.v.spec.substrate & 63;
+                    int sub = (t.v.spec.substrate + 1 + rng.Next(0, 4)) % 6;
+                    if (j.water == Water.Salt && sub == 5) sub = 4;
+                    var gp = root.TransformPoint(info.van + Quaternion.Euler(0, info.vanYaw, 0) * new Vector3(1.6f, 0.02f, -1.8f - k * 0.5f));
+                    S_SpawnProp(ItemDB.GravelFirst + sub, gp, Quaternion.Euler(0, info.vanYaw, 0));
+                    k++;
+                }
+            }
             // decor to add
             for (int k = 0; k < j.decorWanted; k++)
             {
@@ -1317,6 +1423,11 @@ namespace TF
             pr[(int)Task.Junk] = jobJunk.Count == 0 ? 1 : 1 - junkLeft / (float)jobJunk.Count;
             int placed = 0; foreach (var id in jobDecorNew) if (props.TryGetValue(id, out var p) && p.tank >= 0) placed++;
             pr[(int)Task.Rearrange] = j.decorWanted == 0 ? 1 : Mathf.Clamp01(placed / (float)j.decorWanted);
+            // gravel swap: half for scooping the old bed out, half for a new bag poured in
+            float swap = 0;
+            foreach (var t in tanks.Values)
+                swap += jobGravelPoured.Contains(t.id) ? 0.5f + 0.5f * (1f - t.gravelOut) : 0.5f * t.gravelOut;
+            pr[(int)Task.GravelSwap] = tanks.Count == 0 ? 1 : swap / tanks.Count;
             var outNow = OutOfTankList();
             if (outNow != jobOut) jobOut = outNow;
             S_Meta();
@@ -1387,10 +1498,10 @@ namespace TF
                 else if (f.stolen) { stolen++; stolenValue += f.a.sp.price; }
                 else if (f.c != FC.Tank && f.c != FC.Pocket) missing++;
             }
-            int pay = Mathf.RoundToInt(j.pay * (0.1f + 0.9f * comp));
+            int pay = Mathf.RoundToInt(j.pay * (0.1f + 0.9f * comp) * Meta.I.PayMul);
             var sb = new System.Text.StringBuilder();
             sb.Append("Completion: <b>" + Mathf.RoundToInt(comp * 100) + "%</b>\n");
-            sb.Append("Pay: $" + pay + "  <color=#8890b0>(job worth $" + j.pay + ")</color>\n");
+            sb.Append("Pay: $" + pay + "  <color=#8890b0>(job worth $" + j.pay + (Meta.I.PayMul > 1f ? ", Smooth Talker +" + Mathf.RoundToInt((Meta.I.PayMul - 1f) * 100) + "%" : "") + ")</color>\n");
             if (comp < 0.35f) sb.Append("<color=#ff9a40>" + j.client + " is not impressed with the half-done job.</color>\n");
             int timeBonus = 0;
             float par = 240 + j.stars * 120;
@@ -1485,18 +1596,22 @@ namespace TF
                     if (!t.shop) continue;
                     float clean = Mathf.Clamp01((t.v.AvgGlassAbsClean(0) + t.v.AvgGlassAbsClean(1)) * 0.5f);
                     int decor = 0; foreach (var p in props.Values) if (p.tank == t.id && (p.def.cat == ItemCat.Decor || p.def.cat == ItemCat.Plant)) decor += p.def.beauty;
-                    float chance = Mathf.Clamp(0.15f + 0.35f * clean + decor * 0.01f, 0.05f, 0.75f);
+                    var pfx = Plants.In(this, t.id);
+                    float chance = Mathf.Clamp(0.15f + 0.35f * clean + decor * 0.01f + 0.08f * Plants.Stack(pfx[(int)PlantFx.Popular]) - 0.04f * pfx[(int)PlantFx.Fake], 0.05f, 0.8f);
+                    float priceMul = 1f + 0.12f * Plants.Stack(pfx[(int)PlantFx.SellsMore]);
                     foreach (var f in FishIn(FC.Tank, t.id))
                     {
                         if (f.a.state == FishState.Dead) { S_RemoveFish(f); continue; }
                         if (srng.NextDouble() < chance)
                         {
-                            int price = Mathf.RoundToInt(f.a.sp.price * (0.9f + 0.5f * clean) * (f.a.sick > 0.3f ? 0.5f : 1f));
+                            int price = Mathf.RoundToInt(f.a.sp.price * (0.9f + 0.5f * clean) * (f.a.sick > 0.3f ? 0.5f : 1f) * priceMul);
                             income += price; sold++;
                             S_RemoveFish(f);
                         }
                     }
-                    t.murk = Mathf.Clamp01(t.murk + 0.08f);
+                    // cloudiness creeps in overnight: a running filter and water-clearing plants hold it back
+                    bool filt = EquipIn(t, EquipType.Filter) is PropRt fp && !fp.broken;
+                    t.murk = Mathf.Clamp01(t.murk + 0.08f * (filt ? 0.4f : 1f) * (1f - 0.4f * Plants.Stack(pfx[(int)PlantFx.ClearWater]) / 1.9f));
                 }
                 if (sold > 0)
                 {
@@ -1508,9 +1623,19 @@ namespace TF
                 foreach (var t in tanks.Values)
                 {
                     if (!t.shop) continue;
-                    // dirt grows on top of whatever is left: neglected tanks get filthier every day
-                    for (int i = 0; i < 4; i++) { t.v.panes[i].Generate(Meta.I.day * 17 + t.id * 5 + i, 0.2f, DirtKind.Algae, 0, true); if (i != 1) t.v.panes[i].Generate(Meta.I.day * 19 + i, 0.18f, DirtKind.Smudge, 1, true); }
-                    if (t.v.gravel) t.v.gravel.Generate(Meta.I.day * 3, 0.2f, DirtKind.Debris, -1, true);
+                    // dirt grows on top of whatever is left, but a freshly cleaned tank stays nice for a few days:
+                    // only a faint film while it's spotless, more once it's slipping, full speed when neglected
+                    float glass = (t.v.AvgGlassAbsClean(0) + t.v.AvgGlassAbsClean(1)) * 0.5f;
+                    float grow = glass > 0.95f ? 0.035f : glass > 0.85f ? 0.07f : glass > 0.7f ? 0.12f : 0.2f;
+                    var dfx = Plants.In(this, t.id);
+                    float algae = grow * (1f - 0.35f * Plants.Stack(dfx[(int)PlantFx.LessAlgae]) / 1.6f);
+                    for (int i = 0; i < 4; i++) { t.v.panes[i].Generate(Meta.I.day * 17 + t.id * 5 + i, algae, DirtKind.Algae, 0, true); if (i != 1) t.v.panes[i].Generate(Meta.I.day * 19 + i, grow * 0.9f, DirtKind.Smudge, 1, true); }
+                    if (t.v.gravel)
+                    {
+                        float gc = t.v.gravel.Clean01;
+                        float ggrow = (gc > 0.95f ? 0.04f : gc > 0.8f ? 0.1f : 0.2f) * (1f - 0.4f * Plants.Stack(dfx[(int)PlantFx.CleanGravel]) / 1.6f);
+                        t.v.gravel.Generate(Meta.I.day * 3, ggrow, DirtKind.Debris, -1, true);
+                    }
                 }
                 ResendShopDirt();
             }

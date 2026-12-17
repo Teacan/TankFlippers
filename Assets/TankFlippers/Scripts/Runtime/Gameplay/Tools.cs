@@ -390,6 +390,29 @@ namespace TF
                     if (In.RMBDown && gagCd <= 0) { gagCd = 0.6f; ulong id = aimPlayer.OwnerClientId; Cmd(w => w.B(TF.Cmd.Shove).U(id).F(1)); }
                     return false;
                 }
+                if (aimTank != null && GravelScoopable(aimTank))
+                {
+                    targetName = aimTank.shop ? "Display tank" : "Tank";
+                    prompt = "Hold [E] Scoop out the " + (world.locId == 0 ? "" : "old ") + "gravel (" + Mathf.RoundToInt(aimTank.gravelOut * 100) + "% out)";
+                    prompt2 = TankInfo(aimTank);
+                    if (In.Key(Key.E))
+                    {
+                        scoopT -= dt;
+                        if (scoopT <= 0)
+                        {
+                            scoopT = 0.25f;
+                            int tid = aimTank.id; Cmd(w => w.B(TF.Cmd.Scoop).I(tid));
+                            if (vm) vm.Grab();
+                            var gp = aimTank.v.transform.TransformPoint(new Vector3(0, aimTank.v.baseY, 0));
+                            if (Vector3.Distance(aimPoint, gp) < 1.5f) gp = aimPoint;
+                            var (ga, gb, gc) = TankView.SubstrateColors(aimTank.v.spec.substrate & 63);
+                            Fx.Dust(gp + Vector3.up * 0.02f, Vector3.up, ga, 6); Fx.Dust(gp + Vector3.up * 0.03f, Vector3.up, gb, 4);
+                            Sfx.Play(SfxId.Gravel, 0.35f);
+                        }
+                    }
+                    else scoopT = 0;
+                    return false;
+                }
                 if (aimTank != null)
                 {
                     targetName = aimTank.shop ? "Display tank" : aimTank.v.spec.Pond ? "Pond" : "Tank";
@@ -424,6 +447,15 @@ namespace TF
             {
                 prompt = "[E] Install " + held.def.name + " in tank";
                 if (In.Down(Key.E)) { int id = held.id, tid = aimTank.id; Cmd(w => w.B(TF.Cmd.Install).I(id).I(tid)); }
+            }
+            else if (aimTank != null && held.def.substrate >= 0 && !aimTank.v.spec.Pond)
+            {
+                if (aimTank.gravelOut >= 0.99f)
+                {
+                    prompt = "[E] Pour in the " + held.def.name;
+                    if (In.Down(Key.E)) { int id = held.id, tid = aimTank.id; Cmd(w => w.B(TF.Cmd.Pour).I(id).I(tid)); if (vm) vm.Kick(0.4f); }
+                }
+                else prompt = aimTank.gravelOut > 0 ? "Scoop out the rest of the old gravel first" : "Drain it and scoop the old gravel out first (empty hands, hold E)";
             }
             else if (aimTank != null && held.def.model == PM.FishBag)
             {
@@ -460,6 +492,18 @@ namespace TF
                 if (vm) vm.Kick(0.6f);
             }
             return false;
+        }
+
+        float scoopT;
+        /// <summary>The old gravel in this tank may come out now (mirrors the server's GravelBlock, minus the toasts).</summary>
+        bool GravelScoopable(TankRt t)
+        {
+            if (t.v.spec.Pond || t.gravelOut >= 1f || t.level > 0.08f) return false;
+            var world = World.I;
+            bool allowed = (world.locId == 0 && t.shop) || (Meta.I.job != null && Meta.I.job.Has(Task.GravelSwap));
+            if (!allowed) return false;
+            // in the shop only once the tank is empty of fish, so a drained display tank doesn't nag
+            return world.CountAlive(t.id) == 0;
         }
 
         void NpcGag(Npc n, NpcHit kind) { int id = n.id; Cmd(w => w.B(TF.Cmd.NpcGag).I(id).B((byte)kind)); }
@@ -788,7 +832,7 @@ namespace TF
             np.AimPoint = siphonAt;
             if (!siphonFlow) return true;
             waterTank = siphonTank.id;
-            waterAcc -= dt * 0.09f * rate;
+            waterAcc -= dt * 0.09f * rate * Meta.I.HoseMul;
             if (Random.value < dt * 14) Fx.Bubbles(siphonAt + Vector3.up * 0.05f, 2);
             if (Random.value < dt * 10) Fx.Splash(floor + toUser * 0.25f, Vector3.up, 2);
             return true;
@@ -815,7 +859,7 @@ namespace TF
                     SprayFx(7f, 3);
                     if (aimTank.level < 0.999f)
                     {
-                        waterAcc += dt * 0.14f;
+                        waterAcc += dt * 0.14f * Meta.I.HoseMul;
                         murkAcc -= dt * 0.05f;
                         if (Random.value < dt * 12) Fx.Splash(aimTank.v.LocalToWorld(new Vector3(0, aimTank.v.WaterTopLocal, 0)) + Random.insideUnitSphere * 0.12f, Vector3.up, 2);
                     }
@@ -859,7 +903,7 @@ namespace TF
         bool CleanUpdate(bool hitG, RaycastHit hg, bool hitN, RaycastHit hn, float dt, Vector3 origin, Vector3 dir)
         {
             int tier = Meta.I.ToolTier(tool);
-            float tierMul = tier >= 3 ? 2.5f : tier == 2 ? 1.6f : 1f;
+            float tierMul = (tier >= 3 ? 2.5f : tier == 2 ? 1.6f : 1f) * Meta.I.CleanMul;
             DirtSurface surf = null; int layer = -1; Vector3 point = aimPoint, normal = -dir; float radius = 0.07f; int strength = 24;
             pondWall = false;
             float maxDist = 2.6f; bool tooFar = false; TankRt tank = aimTank;
@@ -1092,7 +1136,7 @@ namespace TF
                 {
                     // grime by the area of dirt soaked up: a sponge holds about 0.3 m² of thick dirt (a tank side or two of smudges)
                     float cellArea = surf.size.x / surf.nx * (surf.size.y / surf.ny);
-                    SpongeGrime = Mathf.Min(1f, SpongeGrime + removedTotal / 255f * cellArea / (0.3f * tierMul));
+                    SpongeGrime = Mathf.Min(1f, SpongeGrime + removedTotal / 255f * cellArea / (0.3f * tierMul) * Meta.I.GrimeMul);
                     if (SpongeGrime >= 0.95f && grimeWarnCd <= 0) { grimeWarnCd = 6f; HUD.Toast("Your sponge is filthy! Press R to wring it out.", ToastKind.Warn); }
                 }
                 var n = normal.sqrMagnitude > 0.01f ? normal : (PlayerController.Cam.transform.position - point).normalized;

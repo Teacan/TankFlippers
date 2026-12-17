@@ -16,7 +16,7 @@ namespace TF
         RectTransform frame, screen, page, dim;
         TextMeshProUGUI clock, header;
         Image headerBar;
-        enum App { Home, Jobs, AquaMart, FishMart, Dex, Messages, Bank, Shop, Crew }
+        enum App { Home, Jobs, AquaMart, FishMart, Dex, Messages, Bank, Shop, Crew, Perks }
         App app = App.Home;
         string pageKey = "";
         float open01;
@@ -31,7 +31,7 @@ namespace TF
         {
             (App.Jobs, "Jobs", "✉", "ff8a2a"), (App.AquaMart, "AquaMart", "⛁", "2ee6d6"), (App.FishMart, "FishMart", "◒", "5ab4ff"),
             (App.Dex, "Fishdex", "◆", "9a5aff"), (App.Messages, "Messages", "✆", "8cff5a"), (App.Bank, "Bank", "$", "ffd23f"),
-            (App.Shop, "My Shop", "⌂", "ff4fa0"), (App.Crew, "Crew", "☺", "40d0ff"),
+            (App.Shop, "My Shop", "⌂", "ff4fa0"), (App.Crew, "Crew", "☺", "40d0ff"), (App.Perks, "Perks", "★", "ffb020"),
         };
 
         public static void Create()
@@ -184,6 +184,7 @@ namespace TF
                 case App.Bank: return m.money + "|" + m.debt + "|" + m.jobsDone;
                 case App.Shop: return m.shopName + "|" + (w != null ? w.tanks.Count + "|" + w.locId : "") + "|" + m.day;
                 case App.Crew: return NetPlayer.All.Count + "|" + string.Join(",", NetPlayer.All.Select(p => p.PlayerName));
+                case App.Perks: return m.Level + "|" + string.Join(",", m.perks);
             }
             return "";
         }
@@ -206,6 +207,7 @@ namespace TF
                 case App.Bank: header.text = "BANK"; BuildBank(); break;
                 case App.Shop: header.text = "MY SHOP"; BuildShop(); break;
                 case App.Crew: header.text = "CREW"; BuildCrew(); break;
+                case App.Perks: header.text = "PERKS"; BuildPerks(); break;
             }
             if (scroll != null && keepScroll) { Canvas.ForceUpdateCanvases(); scroll.verticalNormalizedPosition = sp; }
         }
@@ -244,7 +246,7 @@ namespace TF
                 var l = UIKit.Text(cell, a.label, 22, Color.white, UIKit.Bold, TextAlignmentOptions.Top, "L");
                 l.rectTransform.At(0.5f, 0, new Vector2(0, 0), new Vector2(160, 40)); l.rectTransform.pivot = new Vector2(0.5f, 0);
                 l.outlineWidth = 0.25f; l.outlineColor = new Color32(11, 15, 31, 255);
-                int badge = a.app == App.Messages ? m.Unread : a.app == App.Jobs && m.job == null ? m.board.Count : 0;
+                int badge = a.app == App.Messages ? m.Unread : a.app == App.Jobs && m.job == null ? m.board.Count : a.app == App.Perks ? m.PerkPoints : 0;
                 if (badge > 0)
                 {
                     var bd = UIKit.Panel(icon.transform, UIKit.Coral, 16, "Badge");
@@ -380,15 +382,18 @@ namespace TF
                 Color ink = locked ? Color.white : UIKit.Ink;
                 string extra = d.cat == ItemCat.Equipment ? " <color=#1e7fd8>(" + d.equip + " · Mk" + d.tier + ")</color>" : d.water == Water.Salt ? " <color=#1e7fd8>(salt)</color>" : d.water == Water.Fresh ? " <color=#1f9a5a>(fresh)</color>" : "";
                 T(card.transform, d.name + extra, 22, ink, 150, 12, 360, 34, UIKit.Title);
-                T(card.transform, d.desc ?? "", 16, ink * new Color(1, 1, 1, 0.8f), 150, 44, 360, 60);
-                string priceTxt = owned ? "<color=#1f9a5a>OWNED</color>" : locked ? "<color=#ff5a5f>LVL " + d.rep + "</color>" : UIKit.Money(d.price);
+                string pdesc = d.desc ?? "";
+                if (d.cat == ItemCat.Plant && Plants.Fx(d.model) != PlantFx.None) pdesc += "\n<color=#" + (locked ? "8cff5a" : "1f8a4a") + "><b>" + Plants.Desc(Plants.Fx(d.model)) + "</b></color>";
+                T(card.transform, pdesc, 16, ink * new Color(1, 1, 1, 0.8f), 150, 44, 360, 60);
+                int price = m.Price(d.price);
+                string priceTxt = owned ? "<color=#1f9a5a>OWNED</color>" : locked ? "<color=#ff5a5f>LVL " + d.rep + "</color>" : UIKit.Money(price) + (price < d.price ? " <size=60%><color=#8890b0><s>" + UIKit.Money(d.price) + "</s></color></size>" : "");
                 T(card.transform, priceTxt, 28, locked ? Color.white : Mats.Hex("1f9a5a"), 150, 102, 180, 40, UIKit.Title);
                 if (!owned && !locked)
                 {
                     int id = d.id;
-                    bool afford = m.money >= d.price;
+                    bool afford = m.money >= price;
                     B(card.transform, "BUY", () => Cmd(x => x.B(TF.Cmd.Buy).I(id).I(1)), afford ? UIKit.Coral : new Color(0.5f, 0.5f, 0.55f), 14, 98, 110, 44, 22, true);
-                    if (cat == ItemCat.Supply && m.money >= d.price * 5) B(card.transform, "x5", () => Cmd(x => x.B(TF.Cmd.Buy).I(id).I(5)), UIKit.Navy3, 132, 98, 70, 44, 22, true);
+                    if (cat == ItemCat.Supply && m.money >= price * 5) B(card.transform, "x5", () => Cmd(x => x.B(TF.Cmd.Buy).I(id).I(5)), UIKit.Navy3, 132, 98, 70, 44, 22, true);
                 }
             }
             var note = Card(list, new Color(0, 0, 0, 0.25f), 80);
@@ -426,10 +431,11 @@ namespace TF
                 var ri = UIKit.Node(iconBg.transform, "Icon").gameObject.AddComponent<RawImage>(); ri.rectTransform.Fill(4, 4, 4, 4); ri.texture = Icons.Fish(s); ri.raycastTarget = false;
                 T(card.transform, s.name, 23, UIKit.Ink, 180, 10, 330, 34, UIKit.Title);
                 T(card.transform, "<color=#" + UIKit.Hex(UIKit.RarityColor(s.rarity) * 0.75f) + "><b>" + s.rarity + "</b></color> · " + (s.water == Water.Salt ? "Salt" : s.water == Water.Brackish ? "Brackish" : "Fresh") + (s.cat != FishCat.Normal ? " · " + s.cat : ""), 17, UIKit.Ink, 180, 42, 330, 26);
-                T(card.transform, UIKit.Money(s.price), 28, Mats.Hex("1f9a5a"), 180, 76, 160, 40, UIKit.Title);
+                int sprice = m.Price(s.price);
+                T(card.transform, UIKit.Money(sprice), 28, Mats.Hex("1f9a5a"), 180, 76, 160, 40, UIKit.Title);
                 int id = s.id;
-                B(card.transform, "BUY", () => Cmd(x => x.B(TF.Cmd.BuyFish).I(id).I(1)), m.money >= s.price ? UIKit.Coral : new Color(0.5f, 0.5f, 0.55f), 14, 72, 100, 44, 22, true);
-                if (m.money >= s.price * 3) B(card.transform, "x3", () => Cmd(x => x.B(TF.Cmd.BuyFish).I(id).I(3)), UIKit.Navy3, 122, 72, 66, 44, 22, true);
+                B(card.transform, "BUY", () => Cmd(x => x.B(TF.Cmd.BuyFish).I(id).I(1)), m.money >= sprice ? UIKit.Coral : new Color(0.5f, 0.5f, 0.55f), 14, 72, 100, 44, 22, true);
+                if (m.money >= sprice * 3) B(card.transform, "x3", () => Cmd(x => x.B(TF.Cmd.BuyFish).I(id).I(3)), UIKit.Navy3, 122, 72, 66, 44, 22, true);
             }
         }
 
@@ -594,6 +600,48 @@ namespace TF
         }
 
         // ---------------------------------------------------------------- Crew
+        // ---------------------------------------------------------------- Perks
+        void BuildPerks()
+        {
+            var m = Meta.I;
+            var top = UIKit.Panel(page, m.PerkPoints > 0 ? Mats.Hex("ffb020") : new Color(0, 0, 0, 0.3f), 18, "Points");
+            top.rectTransform.anchorMin = new Vector2(0, 1); top.rectTransform.anchorMax = new Vector2(1, 1); top.rectTransform.pivot = new Vector2(0.5f, 1);
+            top.rectTransform.sizeDelta = new Vector2(-24, 64); top.rectTransform.anchoredPosition = new Vector2(0, -8);
+            var tt = UIKit.Text(top.transform, m.PerkPoints > 0 ? "<b>" + m.PerkPoints + "</b> perk point" + (m.PerkPoints == 1 ? "" : "s") + " to spend!" : "No points left. Level up for more!", 26,
+                m.PerkPoints > 0 ? UIKit.Ink : Color.white, UIKit.Title, TextAlignmentOptions.Center, "T");
+            tt.rectTransform.Fill(10, 0, 10, 18);
+            var ts = UIKit.Text(top.transform, "Level " + m.Level + " · one point per level", 16, m.PerkPoints > 0 ? new Color(0.05f, 0.06f, 0.12f, 0.75f) : new Color(1, 1, 1, 0.7f), UIKit.Body, TextAlignmentOptions.Center, "S");
+            ts.rectTransform.Fill(10, 36, 10, 2);
+            var list = List(82);
+            foreach (var d in Perks.All)
+            {
+                int rank = m.Rank(d.id);
+                bool maxed = rank >= d.max;
+                int need = Perks.LevelFor(d, rank);
+                bool levelOk = m.Level >= need;
+                var card = Card(list, maxed ? Mats.Hex("e8f8ec") : Mats.Hex("f4f1ea"), 128);
+                var ic = UIKit.Panel(card.transform, Mats.Hex(d.col), 18, "Icon");
+                ic.rectTransform.At(0, 1, new Vector2(12, -12), new Vector2(84, 84));
+                UIKit.Outline(ic, UIKit.Ink, 3);
+                var g = UIKit.Text(ic.transform, d.glyph, 46, Color.white, UIKit.Bold, TextAlignmentOptions.Center, "G");
+                g.rectTransform.Fill(); g.outlineWidth = 0.2f; g.outlineColor = new Color32(11, 15, 31, 255);
+                // rank pips under the icon
+                string pips = "";
+                for (int i = 0; i < d.max; i++) pips += i < rank ? "<color=#ffb020>●</color>" : "<color=#b8b4aa>●</color>";
+                T(card.transform, pips, 22, UIKit.Ink, 12, 98, 84, 26, UIKit.Bold, TextAlignmentOptions.Center);
+                T(card.transform, d.name, 24, UIKit.Ink, 110, 10, 300, 34, UIKit.Title);
+                T(card.transform, d.desc, 17, new Color(0.05f, 0.06f, 0.12f, 0.85f), 110, 42, 290, 60);
+                string state = maxed ? "<color=#1f9a5a><b>MAXED</b></color>" : !levelOk ? "<color=#ff5a5f>Rank " + (rank + 1) + " at level " + need + "</color>" : "Rank " + (rank + 1) + " of " + d.max;
+                T(card.transform, state, 16, UIKit.Ink, 110, 100, 300, 24);
+                if (!maxed)
+                {
+                    var perk = d.id;
+                    bool can = levelOk && m.PerkPoints > 0;
+                    B(card.transform, "+", () => Cmd(x => x.B(TF.Cmd.Perk).B((byte)perk)), can ? UIKit.Coral : new Color(0.5f, 0.5f, 0.55f), 14, 34, 64, 60, 38, true);
+                }
+            }
+        }
+
         void BuildCrew()
         {
             var list = List();
