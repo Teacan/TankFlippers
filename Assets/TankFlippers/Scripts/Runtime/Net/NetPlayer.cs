@@ -176,6 +176,8 @@ namespace TF
                         if (rig != null) tag.transform.localPosition = new Vector3(0, rig.height + 0.4f + tagLift, 0);
                         // fade out right in your face, like the NPC tags
                         float a = Mathf.Clamp01((Vector3.Distance(cam.transform.position, tag.transform.position) - 1.0f) / 0.8f);
+                        // the crosshair label already names the player you aim at: don't show it twice
+                        if (PlayerTools.I != null && PlayerTools.I.aimPlayer == this && PlayerTools.I.targetName == PlayerName) a = 0;
                         if (Mathf.Abs(tag.alpha - a) > 0.01f) tag.alpha = a;
                     }
                 }

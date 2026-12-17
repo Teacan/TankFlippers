@@ -226,14 +226,16 @@ namespace TF
         public static readonly string[] ToolNames = { "Hands", "Fish Net", "Magnet Scraper", "Sponge", "Gravel Vac", "Algae Brush", "Siphon Hose", "Pressure Washer" };
         public static readonly string[] ToolHints =
         {
-            "Pick up, place and carry things. RMB: shove",
-            "Hold LMB at a tank to dip the net in, then chase fish with the mouse (scroll: depth). E: release. F: pocket",
-            "Hold LMB on the glass, move the mouse to scrape the INSIDE. Too fast and the inner magnet slips off!",
-            "Hold LMB on the glass and scrub with the mouse (OUTSIDE glass, equipment). R: wring it out",
-            "Hold LMB in the gravel and move it around. When it clogs, let go so the gravel drops",
-            "Hold LMB on decor, plants or the inside of the glass and scrub with the mouse",
-            "Click LMB 3x at a tank to pump the siphon, then hold to drain. Fill tanks at the water trailer!",
-            "LMB: BLAST dirt off anything (stronger up close). Do not point at friends. (Point at friends.)"
+            // (keys in [brackets] so In.Prompt can rename them for a gamepad)
+            // (a no-break space after a key keeps "[F] pocket" on one line)
+            "Pick up, place and carry things.   [RMB] shove",
+            "[Hold LMB] at a tank to dip the net in, then chase fish with the mouse ([Scroll] depth).   [E] release   [F] pocket",
+            "[Hold LMB] on the glass and move the mouse to scrape the INSIDE. Too fast and the inner magnet slips off!",
+            "[Hold LMB] on the glass and scrub with the mouse (OUTSIDE glass, equipment).   [R] wring it out",
+            "[Hold LMB] in the gravel and move it around. When it clogs, let go so the gravel drops.",
+            "[Hold LMB] on decor, plants or the inside of the glass and scrub with the mouse.",
+            "Click [LMB] 3x at a tank to pump the siphon, then hold to drain. Fill tanks at the water trailer!",
+            "[LMB] BLAST dirt off anything (stronger up close). Do not point at friends. (Point at friends.)"
         };
     }
 }

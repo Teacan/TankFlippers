@@ -127,6 +127,7 @@ namespace TF
             ("[LMB]", "[RT]"), ("[RMB]", "[LT]"), ("[E]", "[X]"), ("[F]", "[Y]"), ("[G]", "[D-pad ▼]"), ("[H]", "[D-pad ▲]"), ("[Q/R]", "[D-pad ◄/►]"),
             ("[Q]", "[D-pad ◄]"), ("[R]", "[D-pad ►]"), ("[TAB]", "[View]"), ("[ESC]", "[B]"), ("[Space]", "[A]"), ("[Ctrl]", "[R3]"), ("[Wheel]", "[LB/RB]"),
             ("[Scroll]", "[LB/RB]"), ("[W/S]", "[Left stick]"), ("[A/D]", "[Left stick]"), ("Move the mouse", "Move the right stick"), ("move the mouse", "move the right stick"),
+            ("with the mouse", "with the right stick"),
         };
         /// <summary>Prompts are written for keyboard and mouse; with a gamepad in hand they name its buttons instead.</summary>
         public static string Prompt(string s)

@@ -12,6 +12,8 @@ namespace TF
     public class HUD : MonoBehaviour
     {
         public static HUD I;
+        /// <summary>For tests: the how-to line above the hotbar.</summary>
+        public static string ToolHintText => I != null && I.toolHint != null ? I.toolHint.text : "";
         Canvas canvas;
         RectTransform root;
         // crosshair & prompts
@@ -31,7 +33,7 @@ namespace TF
         Image grimeFill; TextMeshProUGUI grimeR; RectTransform grimeBadge;
         readonly List<(ToolId id, Image bg, TextMeshProUGUI txt)> slots = new List<(ToolId, Image, TextMeshProUGUI)>();
         string hotbarKey = "";
-        TextMeshProUGUI toolName, toolHint; float toolNameT, toolHintT; ToolId lastTool = (ToolId)255;
+        TextMeshProUGUI toolName, toolHint; float toolNameT, toolHintT; ToolId lastTool = (ToolId)255; bool hintPad;
         // toasts
         RectTransform toastRoot;
         readonly List<(RectTransform rt, CanvasGroup cg, float t)> toasts = new List<(RectTransform, CanvasGroup, float)>();
@@ -148,7 +150,7 @@ namespace TF
             toolName.rectTransform.At(0.5f, 0, new Vector2(0, 124), new Vector2(700, 44)); toolName.outlineWidth = 0.25f; toolName.outlineColor = new Color32(11, 15, 31, 255);
             // how-to line for the selected tool: sits above its name for a few seconds, never over the view
             toolHint = UIKit.Text(root, "", 21, new Color(1, 1, 1, 0.9f), UIKit.Body, TextAlignmentOptions.Bottom, "ToolHint");
-            toolHint.rectTransform.At(0.5f, 0, new Vector2(0, 170), new Vector2(980, 56)); toolHint.outlineWidth = 0.28f; toolHint.outlineColor = new Color32(11, 15, 31, 255);
+            toolHint.rectTransform.At(0.5f, 0, new Vector2(0, 170), new Vector2(1100, 56)); toolHint.outlineWidth = 0.28f; toolHint.outlineColor = new Color32(11, 15, 31, 255);
             toolHint.textWrappingMode = TextWrappingModes.Normal;
 
             BuildTankCard();
@@ -358,6 +360,7 @@ namespace TF
         // ================================================================== static API
         public static void Toast(string text, ToastKind kind)
         {
+            text = In.Prompt(text); // (names pad buttons while the pad is in use)
             if (I == null) { pendingToasts.Add((text, kind)); return; }
             I.AddToast(text, kind);
         }
@@ -563,7 +566,7 @@ namespace TF
             level.text = "LVL " + meta.Level;
             xpFill.rectTransform.anchorMax = new Vector2(Mathf.Lerp(0.02f, 1, meta.LevelProgress), 1);
             int unread = meta.Unread;
-            phoneHint.text = "<b>[TAB]</b> Phone" + (unread > 0 ? "  <color=#ff5a5f>● " + unread + " new</color>" : "");
+            phoneHint.text = In.Prompt("<b>[TAB]</b> Phone") + (unread > 0 ? "  <color=#ff5a5f>● " + unread + " new</color>" : "");
 
             // job panel
             UpdateJob(world, meta);
@@ -709,14 +712,14 @@ namespace TF
                 }
                 int sec = Mathf.FloorToInt(meta.jobTime);
                 jobTime.text = (sec / 60) + ":" + (sec % 60).ToString("00");
-                shopHint.text = done == taskRows.Count ? (showOut ? "<color=#ffb040><b>Almost!</b></color> Put the client's things back,\nthen drive home with the van." : "<color=#8cff5a><b>All tasks done!</b></color> Go to the van and press <b>E</b> to finish.") : "";
+                shopHint.text = done == taskRows.Count ? (showOut ? "<color=#ffb040><b>Almost!</b></color> Put the client's things back,\nthen drive home with the van." : In.Prompt("<color=#8cff5a><b>All tasks done!</b></color> Go to the van and press <b>[E]</b> to finish.")) : "";
             }
             else
             {
                 jobTime.text = "";
                 if (world.locId == 0)
                 {
-                    shopHint.text = meta.job != null ? "Job accepted: <b>" + meta.job.title + "</b>\nUse the <color=#ffd23f>van</color> outside to drive there." : "Open your phone <b>[TAB]</b> to accept a job,\norder supplies or buy fish.";
+                    shopHint.text = meta.job != null ? "Job accepted: <b>" + meta.job.title + "</b>\nUse the <color=#ffd23f>van</color> outside to drive there." : In.Prompt("Open your phone <b>[TAB]</b> to accept a job,\norder supplies or buy fish.");
                     if (meta.ended == 1) shopHint.text = "<color=#ffd23f>You saved the shop!</color> Keep playing as long as you like.";
                 }
                 else shopHint.text = "";
@@ -786,6 +789,13 @@ namespace TF
             {
                 lastTool = pt.tool; toolNameT = 2.2f; toolHintT = 6f;
                 toolName.text = ItemDB.ToolNames[(int)pt.tool] + (Meta.I.ToolTier(pt.tool) > 1 ? " <color=#ffd23f>Mk" + Meta.I.ToolTier(pt.tool) + "</color>" : "");
+                hintPad = !In.PadActive; // (forces the text below)
+            }
+            if (hintPad != In.PadActive)
+            {
+                // picking up the pad (or the mouse) renames the buttons in the hint, and shows it again
+                if (toolHintT < 3f) toolHintT = 4f;
+                hintPad = In.PadActive;
                 toolHint.text = (int)pt.tool < ItemDB.ToolHints.Length ? In.Prompt(ItemDB.ToolHints[(int)pt.tool]) : "";
             }
             toolNameT -= dt;

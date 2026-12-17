@@ -232,6 +232,8 @@ namespace TF
         }
 
         public void GoPublic(int a) => Go((App)a);
+        /// <summary>For tests: the open app ("Home", "Trophies", …).</summary>
+        public string AppName => app.ToString();
         public void TrophyTab(int t) { trophyTab = t; Go(App.Trophies); }
 
         void Go(App a)
@@ -795,9 +797,15 @@ namespace TF
                 UIKit.Outline(ic, tier > 0 ? Mats.Hex(Trophies.TierCols[tier - 1]) : UIKit.Ink, tier > 0 ? 5 : 3);
                 var g = UIKit.Text(ic.transform, d.glyph, 42, tier > 0 ? Color.white : new Color(1, 1, 1, 0.75f), UIKit.Bold, TextAlignmentOptions.Center, "G");
                 g.rectTransform.Fill(); g.outlineWidth = 0.2f; g.outlineColor = new Color32(11, 15, 31, 255);
-                string pips = "";
-                for (int k = 0; k < 3; k++) pips += k < tier ? "<color=#" + Trophies.TierCols[k] + ">●</color>" : "<color=#c8c4ba>●</color>";
-                T(card.transform, pips, 22, UIKit.Ink, 12, 90, 78, 26, UIKit.Bold, TextAlignmentOptions.Center);
+                // one dot per medal under the icon: earned ones in their metal (silver a shade darker so it reads on the
+                // light card), the rest faint
+                for (int k = 0; k < 3; k++)
+                {
+                    var pip = UIKit.Node(card.transform, "Pip" + k).gameObject.AddComponent<Image>();
+                    pip.sprite = Tex.CircleSprite; pip.raycastTarget = false;
+                    pip.color = k < tier ? Mats.Hex(k == 1 ? "98a6c4" : Trophies.TierCols[k]) : new Color(0.05f, 0.06f, 0.12f, 0.13f);
+                    pip.rectTransform.At(0, 1, new Vector2(21 + k * 22, -96), new Vector2(16, 16));
+                }
                 T(card.transform, d.name, 24, UIKit.Ink, 104, 10, 300, 34, UIKit.Title);
                 string tl = tier > 0 ? "<color=#" + (tier == 1 ? "b0682a" : tier == 2 ? "6a7590" : "c08a00") + ">" + Trophies.TierNames[tier - 1].ToUpper() + "</color>" : "<color=#9a968c>LOCKED</color>";
                 T(card.transform, tl, 17, UIKit.Ink, 104, 15, 396, 26, UIKit.Title, TextAlignmentOptions.TopRight);

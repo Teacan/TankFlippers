@@ -37,7 +37,9 @@ namespace TF
             // name tag + speech bubble
             n.nameTag = MakeText(go.transform, new Vector3(0, n.rig.height + 0.35f, 0), 1.6f, new Color(1, 1, 1, 0.85f));
             n.nameTag.text = name;
-            n.bubble = MakeText(go.transform, new Vector3(0, n.rig.height + 0.7f, 0), 2.2f, Color.white);
+            // the speech bubble grows upwards from above the watch eye, so a shout never sits behind it
+            n.bubble = MakeText(go.transform, new Vector3(0, n.rig.height + 0.8f, 0), 2.2f, Color.white);
+            n.bubble.alignment = TextAlignmentOptions.Bottom; n.bubble.rectTransform.pivot = new Vector2(0.5f, 0);
             n.bubble.text = "";
             // "watching" eye icon
             var mb = new MB();
@@ -252,8 +254,9 @@ namespace TF
                 if (nameTag)
                 {
                     nameTag.transform.rotation = face;
-                    // fade out up close so it never sits across the face
+                    // fade out up close so it never sits across the face, and while the crosshair label already names them
                     float a = Mathf.Clamp01((Vector3.Distance(cam.transform.position, nameTag.transform.position) - 1.1f) / 0.9f) * 0.85f;
+                    if (PlayerTools.I != null && PlayerTools.I.targetName == npcName) a = 0;
                     if (Mathf.Abs(nameTag.color.a - a) > 0.01f) nameTag.color = new Color(1, 1, 1, a);
                 }
                 if (eyeIcon) eyeIcon.rotation = face;

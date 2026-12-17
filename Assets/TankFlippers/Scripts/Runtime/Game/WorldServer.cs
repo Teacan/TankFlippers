@@ -1130,7 +1130,7 @@ namespace TF
                 return;
             }
             if (!tanks.TryGetValue(tankId, out var t)) return;
-            if (CountFish(FC.Net, (int)from) >= cap) { S_Toast("Net is full! E: put in bucket/tank  F: pocket", ToastKind.Info, from); return; }
+            if (CountFish(FC.Net, (int)from) >= cap) { S_Toast("Net is full!  [E] put them in a bucket or tank   [F] pocket", ToastKind.Info, from); return; }
             float radius = Meta.I.ToolTier(ToolId.Net) >= 2 ? 0.26f : 0.19f;
             FishRt best = null; float bestD = 999;
             foreach (var f in fish.Values)
@@ -1159,7 +1159,7 @@ namespace TF
             if (np == null || !tanks.TryGetValue(tankId, out var t) || !fish.TryGetValue(uid, out var f)) return;
             if (f.c != FC.Tank || f.cid != tankId) return;
             if (Vector3.Distance(np.EyePos, at) > 4.5f) return;
-            if (CountFish(FC.Net, (int)from) >= NetCapacity()) { S_Toast("Net is full! E: put in bucket/tank  F: pocket", ToastKind.Info, from); return; }
+            if (CountFish(FC.Net, (int)from) >= NetCapacity()) { S_Toast("Net is full!  [E] put them in a bucket or tank   [F] pocket", ToastKind.Info, from); return; }
             if (f.a.sp.length > 1.0f) { if (!lastGag.TryGetValue(from + 1000, out var lt) || Time.time - lt > 3f) { lastGag[from + 1000] = Time.time; S_Toast(f.a.sp.name + " is way too big for this net. It looks offended.", ToastKind.Info, from); } return; }
             var wp = t.v.LocalToWorld(f.a.pos);
             float hoop = Meta.I.ToolTier(ToolId.Net) >= 2 ? 0.17f : 0.13f;

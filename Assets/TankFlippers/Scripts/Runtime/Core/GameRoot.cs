@@ -14,6 +14,13 @@ namespace TF
             if (I != null) { Destroy(gameObject); return; }
             I = this;
             DontDestroyOnLoad(gameObject);
+            // The game is in English: "$4,321" and "1.5" on every PC, not "$4.321" / "1,5" from the Windows region.
+            // (Saves and options are binary / PlayerPrefs, so nothing stored depends on the culture.)
+            var inv = System.Globalization.CultureInfo.InvariantCulture;
+            System.Globalization.CultureInfo.DefaultThreadCurrentCulture = inv;
+            System.Globalization.CultureInfo.DefaultThreadCurrentUICulture = inv;
+            System.Threading.Thread.CurrentThread.CurrentCulture = inv;
+            System.Threading.Thread.CurrentThread.CurrentUICulture = inv;
             Options.Load();
             Boot.SetupRendering();
             Options.ApplyDisplay(!Boot.HasArg("test"));
@@ -70,6 +77,7 @@ namespace TF
                 case "caught": yield return TestBot.Caught(); break;
                 case "hostquit": yield return TestBot.HostQuit(); break;
                 case "joinquit": yield return TestBot.JoinQuit(); break;
+                case "pad": yield return TestBot.PadTest(); break;
                 case "mp4host": yield return TestBot.Mp4Host(); break;
                 case "mp4client": yield return TestBot.Mp4Client(); break;
                 default: Menus.ShowTitle(); break;
