@@ -1115,6 +1115,30 @@ namespace TF
                         mb.Sphere(spine[0] + new Vector3(-0.025f, 0.016f, -0.014f), 0.006f, C("3a3020"), 3, 5);
                         break;
                     }
+                // same families, recoloured (the Pandazole importer gives each its own model)
+                case PM.PlateCoral: { int s0 = mb.VertCount; Build(mb, PM.TableCoral, broken); Hue(mb, s0, 0.93f, 1.1f); break; }
+                case PM.FingerCoral: { int s0 = mb.VertCount; Build(mb, PM.TubeCoral, broken); Hue(mb, s0, 0.72f, 1f); break; }
+                case PM.GemNode: { int s0 = mb.VertCount; Build(mb, PM.CrystalCluster, broken); Hue(mb, s0, 0.3f, 1f); break; }
+                case PM.CrystalShard: { int s0 = mb.VertCount; Build(mb, PM.QuartzSpire, broken); Hue(mb, s0, 0.9f, 1.25f); break; }
+                case PM.CopperNode: { int s0 = mb.VertCount; Build(mb, PM.MineralRock, broken); Hue(mb, s0, 0.45f, 1.1f); break; }
+                case PM.Sandstone:
+                    Rock(mb, Vector3.zero, new Vector3(0.14f, 0.075f, 0.11f), C("d8a868"), C("b07a48"), rng, 0.3f);
+                    Rock(mb, new Vector3(0.06f, 0, 0.03f), new Vector3(0.06f, 0.04f, 0.05f), C("e0b47a"), C("b88450"), rng, 0.35f);
+                    break;
+                case PM.BeastSkull:
+                    {
+                        mb.Push(Vector3.zero, Quaternion.identity, new Vector3(1.6f, 1.1f, 1.9f));
+                        int s0 = mb.VertCount; Build(mb, PM.Skull, broken); Hue(mb, s0, -1f, 0.92f);
+                        mb.Pop();
+                        // horns
+                        for (int sd = -1; sd <= 1; sd += 2)
+                        {
+                            var path = new List<Vector3>(); var rad = new List<float>();
+                            for (int k = 0; k <= 6; k++) { float t = k / 6f; path.Add(new Vector3(sd * (0.05f + t * 0.06f), 0.08f + Mathf.Sin(t * 2.2f) * 0.05f, 0.01f - t * 0.05f)); rad.Add(Mathf.Lerp(0.012f, 0.002f, t)); }
+                            mb.Tube(path, rad, 6, C("d8ccb0"));
+                        }
+                        break;
+                    }
                 default:
                     mb.RoundBox(new Vector3(0, 0.05f, 0), new Vector3(0.1f, 0.1f, 0.1f), 0.02f, C("ff00ff"), 1);
                     break;
@@ -1122,6 +1146,21 @@ namespace TF
         }
 
         // ------------------------------------------------------------------ helpers
+        /// <summary>Recolours the vertices from `s0` on: hue moved to `hue` (0..1, &lt; 0 keeps it), value scaled; the glow
+        /// flag (alpha) stays.</summary>
+        static void Hue(MB mb, int s0, float hue, float val)
+        {
+            for (int i = s0; i < mb.C.Count; i++)
+            {
+                var c = mb.C[i];
+                Color.RGBToHSV(c, out float h, out float s, out float v);
+                if (hue >= 0 && s > 0.12f) h = Mathf.Repeat(hue + (h - 0.5f) * 0.15f, 1f);
+                var o = (Color32)Color.HSVToRGB(h, s, Mathf.Clamp01(v * val));
+                o.a = c.a;
+                mb.C[i] = o;
+            }
+        }
+
         /// <summary>A six-sided crystal from `b` along `dir`: a faceted prism with a pointed tip.</summary>
         static void Crystal(MB mb, Vector3 b, Vector3 dir, float len, float r, Color32 body, Color32 tip)
         {

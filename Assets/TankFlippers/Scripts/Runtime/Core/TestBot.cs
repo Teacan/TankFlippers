@@ -2595,7 +2595,10 @@ namespace TF
             var t = WetTank();
             if (t == null) { yield return Finish("DECOR FAIL (no tank)"); yield break; }
             var tv = t.v;
-            PM[] models = { PM.Geode, PM.CrystalCluster, PM.QuartzSpire, PM.MineralRock, PM.ClamShell, PM.Conch, PM.Scallops, PM.Starfish, PM.TableCoral, PM.TubeCoral, PM.PillarRocks, PM.MossyBoulder, PM.WhaleBones };
+            PM[] models = { PM.Geode, PM.CrystalCluster, PM.QuartzSpire, PM.MineralRock, PM.ClamShell, PM.Conch, PM.Scallops, PM.Starfish, PM.TableCoral, PM.TubeCoral, PM.PillarRocks, PM.MossyBoulder, PM.WhaleBones,
+                            PM.PlateCoral, PM.FingerCoral, PM.GemNode, PM.CrystalShard, PM.CopperNode, PM.Sandstone, PM.BeastSkull };
+            int fromPack = 0; foreach (var m in models) if (Resources.Load<Mesh>("Pandazole/" + m) != null) fromPack++;
+            Log("models from the Pandazole pack: " + fromPack);
             int listed = 0, magenta = 0;
             foreach (var m in models)
             {
@@ -2605,16 +2608,17 @@ namespace TF
                 var b = mesh.bounds;
                 Log(m + " bounds " + b.size.ToString("0.000") + " verts " + mesh.vertexCount);
             }
-            // hide what's in there and lay the new decor out in two rows
+            // hide what's in there and lay the new decor out in three rows
             foreach (Transform c in tv.decorRoot) c.gameObject.SetActive(false);
             var hx = tv.spec.size.x * 0.5f - 0.09f;
             for (int i = 0; i < models.Length; i++)
             {
-                int row = i < 7 ? 0 : 1, col = row == 0 ? i : i - 7, n = row == 0 ? 7 : 6;
+                int row = i / 7, col = i % 7, n = row < 2 ? 7 : models.Length - 14;
                 var pv = PropView.Create(models[i], tv.decorRoot, false, false);
-                float x = Mathf.Lerp(-hx, hx, n == 1 ? 0.5f : col / (float)(n - 1));
-                pv.transform.localPosition = new Vector3(x, tv.baseY, row == 0 ? -tv.spec.size.z * 0.18f : tv.spec.size.z * 0.17f);
-                pv.transform.localRotation = Quaternion.Euler(0, row == 0 ? -10f + i * 7f : 15f - i * 5f, 0);
+                float x = Mathf.Lerp(-hx, hx, n == 1 ? 0.5f : col / (float)(n - 1)) + (row == 1 ? 0.03f : 0f);
+                pv.transform.localPosition = new Vector3(x, tv.baseY, (row - 1) * tv.spec.size.z * 0.27f + 0.02f);
+                pv.transform.localRotation = Quaternion.Euler(0, -10f + i * 9f, 0);
+                pv.transform.localScale = Vector3.one * 0.8f;
             }
             // close-ups from outside through the front glass (free camera)
             var shotsOut = new (Vector3 eye, Vector3 at, string n)[]

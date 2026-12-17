@@ -18,18 +18,26 @@ namespace TF
     {
         const string OutDir = "Assets/TankFlippers/Resources/Pandazole";
 
-        // which prefabs (by file name keywords, first match wins) replace which model
-        static readonly (PM m, string[] keys)[] Map =
+        // which prefab family replaces which model; inside a family the importer takes the prefab whose proportions
+        // are closest to the procedural model (so fitting it to those bounds stretches it least). The geode, the shells
+        // and the starfish have no counterpart in the pack and stay procedural.
+        static readonly (PM m, string[] families)[] Map =
         {
-            (PM.Geode, new[] { "geode", "amethyst" }),
-            (PM.CrystalCluster, new[] { "crystal" }),
-            (PM.QuartzSpire, new[] { "quartz", "crystal" }),
-            (PM.MineralRock, new[] { "gem", "mineral", "ore", "node" }),
-            (PM.TableCoral, new[] { "coral" }),
-            (PM.TubeCoral, new[] { "coral" }),
-            (PM.PillarRocks, new[] { "pillar", "column", "cliff" }),
-            (PM.MossyBoulder, new[] { "boulder", "rock", "stone" }),
-            (PM.WhaleBones, new[] { "rib", "skeleton", "bone" }),
+            (PM.QuartzSpire, new[] { "Jem_" }),
+            (PM.CrystalShard, new[] { "Jem_" }),
+            (PM.CrystalCluster, new[] { "Jem_" }),
+            (PM.GemNode, new[] { "Jem_" }),
+            (PM.MineralRock, new[] { "MineralNode_" }),
+            (PM.CopperNode, new[] { "MineralNode_" }),
+            (PM.TableCoral, new[] { "Coral_" }),
+            (PM.PlateCoral, new[] { "Coral_" }),
+            (PM.TubeCoral, new[] { "Coral_" }),
+            (PM.FingerCoral, new[] { "Coral_" }),
+            (PM.PillarRocks, new[] { "HardRock_" }),
+            (PM.MossyBoulder, new[] { "SoftRock_" }),
+            (PM.Sandstone, new[] { "SoftRock_", "HardRock_" }),
+            (PM.WhaleBones, new[] { "Bones_" }),
+            (PM.BeastSkull, new[] { "Skull_" }),
         };
 
         [MenuItem("Tank Flippers/Import Pandazole Decor")]
@@ -50,27 +58,69 @@ namespace TF
             Directory.CreateDirectory(OutDir);
             var used = new HashSet<string>();
             var report = new List<string>();
-            foreach (var (m, keys) in Map)
+            var boundsOf = new Dictionary<string, Bounds>();
+            foreach (var (m, families) in Map)
             {
-                string pick = null;
-                foreach (var k in keys)
+                var want = PropArt.Get(m).bounds;
+                string pick = null; float best = float.MaxValue;
+                foreach (var p in prefabs)
                 {
-                    pick = prefabs.FirstOrDefault(p => !used.Contains(p) && Path.GetFileNameWithoutExtension(p).IndexOf(k, StringComparison.OrdinalIgnoreCase) >= 0);
-                    if (pick != null) break;
+                    if (used.Contains(p)) continue;
+                    string file = Path.GetFileNameWithoutExtension(p);
+                    if (!families.Any(f => file.StartsWith(f, StringComparison.OrdinalIgnoreCase))) continue;
+                    if (!boundsOf.TryGetValue(p, out var b)) { b = PrefabBounds(AssetDatabase.LoadAssetAtPath<GameObject>(p)); boundsOf[p] = b; }
+                    if (b.size.sqrMagnitude < 1e-8f) continue;
+                    float d = Shape(want.size, b.size);
+                    if (d < best) { best = d; pick = p; }
                 }
                 if (pick == null) { report.Add(m + ": no match (keeps the procedural model)"); continue; }
                 used.Add(pick);
-                var mesh = Bake(AssetDatabase.LoadAssetAtPath<GameObject>(pick), PropArt.Get(m).bounds);
+                var mesh = Bake(AssetDatabase.LoadAssetAtPath<GameObject>(pick), want);
                 if (mesh == null) { report.Add(m + ": " + pick + " has no mesh"); continue; }
                 mesh.name = m.ToString();
                 string outPath = OutDir + "/" + m + ".asset";
                 AssetDatabase.DeleteAsset(outPath);
                 AssetDatabase.CreateAsset(mesh, outPath);
-                report.Add(m + " <- " + pick + " (" + mesh.vertexCount + " verts)");
+                report.Add(m + " <- " + Path.GetFileNameWithoutExtension(pick) + " (" + mesh.vertexCount + " verts, stretch " + best.ToString("0.00") + ")");
             }
             AssetDatabase.SaveAssets();
             Debug.Log("[TFPandazole]\n" + string.Join("\n", report));
             if (!Application.isBatchMode) EditorUtility.DisplayDialog("Pandazole decor", string.Join("\n", report) + "\n\nThese files stay on this PC (git-ignored). Build the game to use them.", "OK");
+        }
+
+        /// <summary>How differently two boxes are proportioned (0 = same shape): summed log ratios of their sides,
+        /// each relative to the box's height.</summary>
+        static float Shape(Vector3 a, Vector3 b)
+        {
+            float ax = a.x / a.y, az = a.z / a.y, bx = b.x / b.y, bz = b.z / b.y;
+            // the model may be turned 90 degrees: try both
+            float d1 = Mathf.Abs(Mathf.Log(ax / bx)) + Mathf.Abs(Mathf.Log(az / bz));
+            float d2 = Mathf.Abs(Mathf.Log(ax / bz)) + Mathf.Abs(Mathf.Log(az / bx));
+            return Mathf.Min(d1, d2);
+        }
+
+        static Bounds PrefabBounds(GameObject prefab)
+        {
+            var b = new Bounds(); bool any = false;
+            if (prefab == null) return b;
+            var root = prefab.transform;
+            foreach (var mf in prefab.GetComponentsInChildren<MeshFilter>(true))
+            {
+                if (mf.sharedMesh == null || Skip(mf)) continue;
+                var toRoot = root.worldToLocalMatrix * mf.transform.localToWorldMatrix;
+                foreach (var v in mf.sharedMesh.vertices)
+                {
+                    var p = toRoot.MultiplyPoint3x4(v);
+                    if (!any) { b = new Bounds(p, Vector3.zero); any = true; } else b.Encapsulate(p);
+                }
+            }
+            return b;
+        }
+
+        static bool Skip(MeshFilter mf)
+        {
+            string n = mf.gameObject.name.ToLowerInvariant();
+            return n.Contains("lod1") || n.Contains("lod2") || n.Contains("lod3") || n.Contains("collider");
         }
 
         [MenuItem("Tank Flippers/Remove Pandazole Decor")]
@@ -90,9 +140,7 @@ namespace TF
             var pixelCache = new Dictionary<Texture2D, (Color[] px, int w, int h)>();
             foreach (var mf in prefab.GetComponentsInChildren<MeshFilter>(true))
             {
-                if (mf.sharedMesh == null) continue;
-                string n = mf.gameObject.name.ToLowerInvariant();
-                if (n.Contains("lod1") || n.Contains("lod2") || n.Contains("lod3") || n.Contains("collider")) continue;
+                if (mf.sharedMesh == null || Skip(mf)) continue;
                 var mesh = mf.sharedMesh;
                 var mr = mf.GetComponent<MeshRenderer>();
                 var mats = mr != null ? mr.sharedMaterials : new Material[0];
@@ -132,9 +180,18 @@ namespace TF
                 }
             }
             if (verts.Count == 0) return null;
-            // fit to the procedural model's bounds
+            // fit to the procedural model's bounds (turned 90 degrees first if its footprint fits better that way)
             var b = new Bounds(verts[0], Vector3.zero);
             foreach (var p in verts) b.Encapsulate(p);
+            float keep = Mathf.Abs(Mathf.Log((fit.size.x / fit.size.y) / (b.size.x / b.size.y))) + Mathf.Abs(Mathf.Log((fit.size.z / fit.size.y) / (b.size.z / b.size.y)));
+            float turn = Mathf.Abs(Mathf.Log((fit.size.x / fit.size.y) / (b.size.z / b.size.y))) + Mathf.Abs(Mathf.Log((fit.size.z / fit.size.y) / (b.size.x / b.size.y)));
+            if (turn < keep)
+            {
+                var q = Quaternion.Euler(0, 90, 0);
+                for (int i = 0; i < verts.Count; i++) { verts[i] = q * verts[i]; norms[i] = q * norms[i]; }
+                b = new Bounds(verts[0], Vector3.zero);
+                foreach (var p in verts) b.Encapsulate(p);
+            }
             var sc = new Vector3(Div(fit.size.x, b.size.x), Div(fit.size.y, b.size.y), Div(fit.size.z, b.size.z));
             for (int i = 0; i < verts.Count; i++)
             {

@@ -26,7 +26,9 @@ namespace TF
         // workshop: the cleaning table packed / unfolded, and glued-together decor (mesh built from its parts)
         TableCase, CleanTable, Creation,
         // minerals, crystals, shells, corals, rocks (appended: keep new values at the end)
-        Geode, CrystalCluster, QuartzSpire, MineralRock, ClamShell, Conch, Scallops, Starfish, TableCoral, TubeCoral, PillarRocks, MossyBoulder, WhaleBones
+        Geode, CrystalCluster, QuartzSpire, MineralRock, ClamShell, Conch, Scallops, Starfish, TableCoral, TubeCoral, PillarRocks, MossyBoulder, WhaleBones,
+        // more of the same families (Pandazole models where the pack is imported, recoloured procedural ones otherwise)
+        PlateCoral, FingerCoral, GemNode, CrystalShard, CopperNode, Sandstone, BeastSkull
     }
 
     public class ItemDef
@@ -213,6 +215,13 @@ namespace TF
             Add("Basalt Columns", ItemCat.Decor, PM.PillarRocks, 34, 1, 5, "Hexagons. Nature's favourite shape.").Th("zen");
             Add("Mossy Boulder", ItemCat.Decor, PM.MossyBoulder, 22, 0, 3, "A rock wearing a green sweater.").Th("nature");
             Add("Whale Bones", ItemCat.Decor, PM.WhaleBones, 60, 3, 6, "A very small whale. Very sad. Very decorative.").Th("spooky");
+            Add("Plate Coral", ItemCat.Decor, PM.PlateCoral, 38, 1, 5, "Wavy plates in sunset pink.").W(Water.Salt).Th("reef");
+            Add("Finger Coral", ItemCat.Decor, PM.FingerCoral, 34, 1, 4, "Points in every direction at once.").W(Water.Salt).Th("reef");
+            Add("Gem Node", ItemCat.Decor, PM.GemNode, 50, 2, 5, "A rock that grew its own jewellery.").Th("fantasy");
+            Add("Crystal Shard", ItemCat.Decor, PM.CrystalShard, 26, 0, 3, "Fell off something bigger. Still sparkly.").Th("fantasy");
+            Add("Copper Node", ItemCat.Decor, PM.CopperNode, 30, 1, 4, "Green-blue copper ore. Fish don't mine.").Th("nature");
+            Add("Sandstone Rock", ItemCat.Decor, PM.Sandstone, 14, 0, 2, "Warm, soft, slightly crumbly.").Th("nature");
+            Add("Beast Skull", ItemCat.Decor, PM.BeastSkull, 28, 2, 4, "Something big lived here once.").Th("spooky");
             SaltMix = ByModel(PM.SaltBag).id; SpareParts = ByModel(PM.NewPart).id;
         }
 

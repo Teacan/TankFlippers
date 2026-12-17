@@ -506,7 +506,12 @@ the new `-tf_test shapes` (SHAPES OK, z01..z06 + zs0..zs7) and the regression ru
   Pandazole Decor** (`Scripts/Editor/TFPandazole.cs`) bakes matching corals, crystals, gem nodes, rocks and bones into
   vertex-coloured meshes in `Resources/Pandazole/` (also git-ignored); `PropArt.Get` uses them for those models. Each
   baked mesh is fitted to the procedural model's exact bounds, so colliders and prop dirt match players without the pack.
-  Not tried with the real pack yet (it wasn't downloaded on this PC).
+  Done on the owner's PC with the real pack (`Assets/Pandazole_Ultimate_Pack`): its prefabs are named by family
+  (`Coral_`, `Jem_`, `MineralNode_`, `HardRock_`, `SoftRock_`, `Bones_`, `Skull_`), so the importer picks, per model, the
+  prefab of the right family whose proportions are closest (least stretch, turned 90° if that fits better). 15 models
+  come from the pack; the geode, shells and starfish have no counterpart and stay procedural.
+* ✅ **7 more decor items** for more of the pack: Plate Coral, Finger Coral (salt), Gem Node, Crystal Shard, Copper Node,
+  Sandstone Rock, Beast Skull. Without the pack they are recoloured versions of the procedural models.
 * Tests: `shrink` now also checks the tools in the tank, swimming and the underwater pass (on in the tank, off after
   climbing out); `chars` adds swim shots (ch7, ch8); regression `saveload`, `shop`, `workshop`, `tools`,
   `Tools/shrinklan.sh` all OK.
