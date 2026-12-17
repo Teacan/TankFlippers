@@ -8,7 +8,7 @@ mega-corporation **AquaCorp**. Drive your van to clients (a grandma's flat, a do
 bar, a mad scientist's lab, a fish farm, a city aquarium, a haunted lighthouse, and finally a theme
 park's mega tank). Save the fish, drain and scrub the tank, fix or replace broken equipment, redecorate,
 refill with the *right* water, and put the fish back. Earn money and XP, unlock tools, grow your own
-shop, and fill the **Fishdex** with 91 species, from guppies to a car-sized Leviathan Guppy and a
+shop, and fill the **Fishdex** with 97 species, from guppies to a car-sized Leviathan Guppy and a
 fish made of pure void.
 
 Up to **4 players** over LAN or direct IP (Netcode for GameObjects).
@@ -33,7 +33,7 @@ Up to **4 players** over LAN or direct IP (Netcode for GameObjects).
 | **Cleaning** | Per-surface 3D dirt volumes. Glass has two layers: algae **inside** (magnet scraper) and smudges **outside** (sponge). Gravel debris (gravel vac), algae on decor (brush), anything with the pressure washer. Tools are hands-on: hold LMB and the tool sits on the glass with your arm on it, the mouse scrubs it around, and faster rubbing cleans harder. The sponge gets grimy (wring it out), the inner magnet slips off if you rush, the gravel vac clogs. |
 | **Fish catching** | Dip the net into the tank and chase the fish with the mouse. Fast sweeps scoop them up; scared fish dart away and tire out. |
 | **Water trailer** | The van tows a trailer with a FRESH and a SALT water tank. Grab the right hose off its reel, drag it into the house (it follows you around corners and has a limited length) and fill the tank. |
-| **Fish** | 91 procedurally modelled species. Fresh, salt and brackish water. Rarities from Common to Legendary, including goofy (top-hat aristocrat, business carp), absurd (quantum guppy, bread fish) and horror (The Gazer, Void Tetra, Tentacled Horror) fish. |
+| **Fish** | 97 procedurally modelled species. Fresh, salt and brackish water. Rarities from Common to Legendary, including goofy (top-hat aristocrat, business carp), absurd (quantum guppy, bread fish) and horror (The Gazer, Void Tetra, Tentacled Horror) fish. |
 | **Job loop** | Catch fish (net → bucket) → drain (siphon: pump 3×, hold) → scrape inside → wipe outside → vacuum gravel → fix equipment / redecorate / remove junk → refill with the right water (green FRESH or blue SALT hose from the van's trailer) → return fish → drive home for the payout. |
 | **Shop** | Your own aquarium store: display tanks that sell fish while you're away, a repair bench, a sell bin, a trash can, a delivery area and a shop PC. Buy new tanks of different sizes and stock them. |
 | **Repair** | Broken filters, heaters and pumps can be fixed at the repair bench (timing minigame plus a Spare Parts Kit), then installed or sold. |
@@ -111,7 +111,7 @@ Assets/
       Net/        NetBoot (transport, LAN discovery), NetGame, NetPlayer, Wire
       Game/       World (+Server, +Net), Meta, Jobs (+Story), Locations
       Gameplay/   Player, Tools, WorldTool, Hoses, DirtSurface, FishSim, FishView, PropView, Npc
-      Data/       FishDB (91 species), ItemDB (items, tools, tanks)
+      Data/       FishDB (97 species), ItemDB (items, tools, tanks)
       Art/        MB (mesh builder), Mats, Tex, FishArt, PropArt, EnvArt, CharArt, BodyArt, ToolArt, GearArt, TankView, Fx
       UI/         UIKit, HUD, Phone, Menus, Icons
 Tools/            build.sh, run.sh, lan.sh (automated build and screenshot tests, Git Bash)

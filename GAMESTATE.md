@@ -1,6 +1,6 @@
 # Tank Flippers: Game State and Roadmap
 
-_Last updated: 2026-12-17 (cloud session: tool hint, name tags, hand-mode dead zone, host-quit message, four new tests, trophies + career stats, controller support; before that the owner feedback round: bubbles, bonk, glass aim, shop back door, visible dirt, Fishdex collected, put-back rule, human arms, in-hand cleaning, customer faces and reactions, backyard ponds, round-2 bug batch, cleaning feel, fish life, lighting, perks, plant effects, gravel swap, workshop: cleaning table, Decor Studio, shelves, FishBay, setup jobs, night jobs: lake poaching and the fish heist; visual polish pass: house exteriors, yards and streets, phone redesign, characters, van, paintings, hedges). Round 2 is complete._ **Update this file every time you push** (move items, add the date).
+_Last updated: 2026-12-17 (local Unity run: the cloud session's code compiles and every test passes, new `pad` test, culture, NPC label and trophy-dot fixes; cloud session: tool hint, name tags, hand-mode dead zone, host-quit message, four new tests, trophies + career stats, controller support; before that the owner feedback round: bubbles, bonk, glass aim, shop back door, visible dirt, Fishdex collected, put-back rule, human arms, in-hand cleaning, customer faces and reactions, backyard ponds, round-2 bug batch, cleaning feel, fish life, lighting, perks, plant effects, gravel swap, workshop: cleaning table, Decor Studio, shelves, FishBay, setup jobs, night jobs: lake poaching and the fish heist; visual polish pass: house exteriors, yards and streets, phone redesign, characters, van, paintings, hedges). Round 2 is complete._ **Update this file every time you push** (move items, add the date).
 
 Legend: ✅ done and verified in an automated run · 🟡 implemented, needs more testing or polish · ⬜ planned
 
@@ -351,29 +351,37 @@ down where you stood and saved.
    Barnaby in his captain's hat) in gilt, wood or black frames with a mat board. Hedges are clipped box hedges with a
    tileable leaf texture (`HouseArt.HedgeMat`) instead of sphere bumps that the outline pass inked into bubbles.
 
-### Cloud session 2026-12-17: open items and backlog (built without Unity, compile-checked offline)
+### Cloud session 2026-12-17: verified locally in Unity on 2026-12-17
 
-Needs a run in Unity: `ui` (now also shoots the Trophies and Career stats pages and prints TROPHIES OK / FAIL),
-`tools`, `selltank`, `caught`, `Tools/hostquit.sh` (prints HOSTQUIT OK / FAIL), then `play`, `shop`, `saveload`,
-`progression`, `lan4.sh` as a regression. A gamepad needs a human with a pad.
+The cloud work was built and run on a second Windows PC (Unity 6000.7.0f1 from the Hub): **0 compile errors** (the
+code had only been checked against API stubs), and every test below passes. Results of that run:
+`ui` (TROPHIES OK, 1080p and 1440p identical), `tools`, `selltank`, `caught`, `Tools/hostquit.sh` (HOSTQUIT OK, the
+client lands on "The host ended the session." in about 6 s), new `pad`, then `play`, `shop`, `saveload` (now also
+compares the career counters and trophy count), `progression`, `cleanfeel`, `fishlife`, `perks`, `workshop`, `night`,
+`Tools/lan.sh` (sums identical) and `Tools/lan4.sh` (a, b, c MATCH).
 
-* 🟡 Tool hint: moved to a small line above the hotbar, fades after 6 s (faster while the tool is in use).
-  "Step closer" replaces the hint when aiming at nothing in reach.
-* 🟡 Name tags: remote tags that overlap on screen are lifted above each other (nearest stays lowest) and fade
-  up close.
-* 🟡 Hand mode: the tool only drifts back to the centre once it is past 40% of its reach (dead zone).
-* 🟡 Host quitting: the host disconnects clients with a reason before shutting down; clients land on the
-  error screen with "The host ended the session."
-* 🟡 New tests: `tools` (buy a level-gated tool: refused at low level, bought at level, tool usable;
-  u01–u03), `selltank` (v01–v02), `caught` (customer watching while you pocket a fish; w01), `hostquit` /
-  `joinquit` via `Tools/hostquit.sh` (x01).
-* 🟡 Trophies (`Game/Trophies.cs`): 21 trophies × bronze / silver / gold, derived from `Meta` (shared by the crew,
-  saved with the game). New career counters `Meta.stats` (`Stat` enum; appended to the Meta save and broadcast;
-  frequent ones flush with Meta at most every 2 s). Unlock toasts on every peer, silent while a save loads.
-  Phone app "Trophies" (cup glyph) with a Career stats tab.
-* 🟡 Controller support: `In` reads the gamepad too (layout in README), `PadCursor` drives the mouse cursor in
-  menus / phone with the left stick (A clicks, right stick scrolls, B backs out), prompts and tool hints name pad
-  buttons while the pad is in use (`In.Prompt`), camera shake rumbles the pad.
+* ✅ Tool hint (2026-12-17): small line above the hotbar, fades after 6 s (faster while the tool is in use); keys are now
+  written in brackets so they turn into pad buttons, a no-break space keeps "[F] pocket" together, and the box is wider
+  so the net hint fits on one line at 1080p.
+* ✅ Name tags (2026-12-17): overlapping remote tags stack (checked in `lan4.sh`: Lateo's tag sits above Cleo's). Fixed:
+  the tag of the player or NPC under your crosshair is hidden, because the crosshair label already names them (the
+  name used to show twice, offset).
+* ✅ Host quitting (2026-12-17): clients land on the error screen with the reason (`hostquit.sh`).
+* ✅ New tests (2026-12-17): `tools`, `selltank`, `caught`, `hostquit` / `joinquit` all pass.
+* ✅ Trophies and career stats (2026-12-17): page, stats tab, unlock toast during play (also seen in `play`: "Busy Bee
+  BRONZE" at the payout). The medal dots under each icon are now drawn circles (the text dots were tiny and silver looked
+  like "not earned").
+* ✅ Controller (2026-12-17), automated: new `-tf_test pad` adds a virtual gamepad and checks the left stick walks, the
+  right stick looks, RB switches tools, the hint names pad buttons, View opens the phone, the left stick steers the cursor
+  onto an app (the pad stays the active device while the cursor is warped), A opens it, the right stick scrolls the list,
+  B goes back and closes, Menu pauses and B resumes, a key press hands the prompts back to the keyboard. Toasts and the
+  "[TAB] Phone" / "press [E]" hints now name pad buttons too. Still needs a real pad in human hands: rumble strength,
+  stick speed, the sprint latch.
+* ✅ Fixed (2026-12-17): numbers used the Windows region (a German PC showed "$4.321" and "1,5"); the game now always uses
+  English formatting. Saves and options are binary, so nothing stored changes.
+* ✅ Fixed (2026-12-17): a watching customer's eye icon covered their "HEY! THIEF!" shout; the speech bubble now grows
+  upwards from above the eye.
+* ✅ Fixed (2026-12-17): the "Net is full!" toast wrote keys as "E:" / "F:".
 
 ### Before that
 
@@ -412,8 +420,8 @@ After that, pick from section 6 (known issues) and section 5 (backlog).
 * ⬜ More job modifiers: time pressure, VIP fish, escaped fish on the floor, a dirty-water flood.
 * ⬜ Shop customisation (wallpaper, floor, sign), more tank sizes / shapes (bow-front, cylinder, wall tank).
 * ⬜ Fish breeding / rare variants in the shop; Fishdex completion rewards.
-* 🟡 Achievements (crew trophies, saved with the game) and a statistics page: built 2026-12-17, see section 3.
-* 🟡 Controller support: built 2026-12-17, see section 3. Not yet: chat and emotes (Z / X) on the pad.
+* ✅ Achievements (crew trophies, saved with the game) and a statistics page: verified 2026-12-17, see section 3.
+* ✅ Controller support: verified with a virtual pad 2026-12-17 (`-tf_test pad`), see section 3. Not yet: chat and emotes (Z / X) on the pad.
 * ⬜ Optional Blender-made hero assets (Blender is available locally) where procedural art falls short.
 
 ## 6. Known issues
@@ -421,7 +429,8 @@ After that, pick from section 6 (known issues) and section 5 (backlog).
 * 🟡 Hand mode re-centres only past 40% of the reach now (2026-12-17); tune `dz` in `FilterLook` by feel.
 * 🟡 Each peer traces the hose path itself from the holder's (20 Hz) position, so a hose can bend around a
   corner slightly differently on different screens (cosmetic; the length limit is enforced by the holder).
-* Fixed 2026-12-17 (needs a run in Unity): overlapping name tags, the mid-screen tool hint, missing tests for
-  tool unlocks / `Cmd.SellTank` / getting caught stealing / the host quitting.
+* Fixed and verified 2026-12-17: overlapping name tags, the mid-screen tool hint, missing tests for tool unlocks /
+  `Cmd.SellTank` / getting caught stealing / the host quitting, doubled name labels, "$4.321" on German PCs.
+* 🟡 Not covered by a test yet: two PCs on a real network, a physical gamepad (rumble, stick feel).
 * Fixed: hard light pools on floors, job spawns facing a wall, chunky sponge sleeve.
 * The tutorial board shows one job only. This is by design.

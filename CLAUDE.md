@@ -17,7 +17,8 @@ Read this first, then [`GAMESTATE.md`](GAMESTATE.md) (status, next steps, known 
 
 ## Environment
 * Unity **6000.7.0f1**. On the original machine: `E:/Unity_Projekte/hub/6000.7.0f1/Editor/Unity.exe`
-  (set `UNITY_EXE` elsewhere). Project: this repo root.
+  (set `UNITY_EXE` elsewhere, e.g. a Unity Hub install: `export UNITY_EXE="/c/Program Files/Unity/Hub/Editor/6000.7.0f1/Editor/Unity.exe"`).
+  Project: this repo root. If the editor has the project open, batch builds fail: use a second clone for the batch loop.
 * Packages: URP 17.7, Input System 6.7, uGUI + TMP 2.7, Netcode for GameObjects 2.14, Unity Transport.
 * Shell: the `Tools/*.sh` scripts are for **Git Bash** on Windows. Blender is at
   `E:/SteamLibrary/steamapps/common/Blender/blender.exe` but unused (all art is procedural).
@@ -48,6 +49,7 @@ Tools/run.sh -tf_test tools            # level-gated tool purchase: refused, bou
 Tools/run.sh -tf_test selltank         # sell an empty display tank (v01..v02): SELLTANK OK / FAIL
 Tools/run.sh -tf_test caught           # pocket a fish while a customer watches (w01): CAUGHT OK / FAIL
 Tools/hostquit.sh                      # host quits mid-job, the client lands on the error screen (x01): HOSTQUIT OK / FAIL
+Tools/run.sh -tf_test pad              # virtual gamepad: walk, look, RB tool, pad prompts, View phone, stick cursor, A click, scroll, B, Menu (pd01..pd03): PAD OK / FAIL
 Tools/run.sh -tf_test title            # title screen screenshot
 Tools/run.sh -tf_test showcase|fish    # tank showcase / fish gallery (-tf_page N)
 Tools/run.sh -tf_test chars            # every player and NPC look: front, side, three-quarter, close-up, walking (ch0..ch6)
@@ -140,6 +142,10 @@ Tools/lan.sh                           # host + client on one PC; "sums" lines m
 * Filling a tank needs the trailer hose: tests must `GrabHose(idx)` (TestBot) before `Cmd.Water` with a positive delta.
 * Carrying a trailer hose locks tool switching and blocks `Hold`; drop it (`Cmd.HoseDrop`) before picking things up.
 * TMP in this version: use `textWrappingMode = TextWrappingModes.NoWrap/Normal` (`enableWordWrapping` is gone).
+* Key names in player-facing text go in brackets (`[E]`, `[Hold LMB]`, `[TAB]`) so `In.Prompt` can rename them for a
+  gamepad; toasts and tool hints pass through it. `GameRoot.Awake` forces the invariant culture ("$4,321" on a German PC too).
+* Two test windows at once fight over the log file and the game port: wait until one test's process has exited.
+* The `pad` test swaps in a virtual mouse and keyboard; never warp or drive the real cursor in a test (someone may be using the PC).
 * Never use `??` or `?.` on UnityEngine.Object (destroyed objects aren't null). Use explicit `!= null`.
 * Toon shader: specular only from the main light and only on curved surfaces (flat floors got hard blobs).
 * Viewmodels must be destroyed with `PlayerTools` (or they float over the title screen).
