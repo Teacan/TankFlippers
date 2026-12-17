@@ -17,6 +17,7 @@ namespace TF
     {
         // per-location server state
         public int jobFishTotal; public readonly HashSet<int> jobFish = new HashSet<int>();
+        int jobStockTotal; // setup jobs: fish delivered in bags
         public readonly HashSet<int> jobDecorNew = new HashSet<int>();
         public readonly HashSet<int> jobJunk = new HashSet<int>();
         public readonly Dictionary<int, int> jobSlotsNeeded = new Dictionary<int, int>(); // tank*8+slot -> 1
@@ -63,7 +64,7 @@ namespace TF
             Commit();
             jobFish.Clear(); jobDecorNew.Clear(); jobJunk.Clear(); jobSlotsNeeded.Clear(); jobDecorOrig.Clear(); jobSlotOrig.Clear(); jobEquipIds.Clear(); jobSlotTouched.Clear(); jobOut = "";
             latchedDrain = latchedRefill = allCaughtOnce = false; jobFishCaught.Clear(); tanksDrained.Clear(); tanksRefilled.Clear(); customerNpc = -1; shoppers.Clear(); shopperTimer = 8f;
-            jobGravelOrig.Clear(); jobGravelPoured.Clear();
+            jobGravelOrig.Clear(); jobGravelPoured.Clear(); jobStockTotal = 0;
             nextPropId = 10000; nextFishId = 1; nextTankId = 0; nextNpcId = 1;
             Discovery.Info.where = Locations.Def(loc).name;
         }
@@ -982,6 +983,8 @@ namespace TF
                         for (int i = 0; i < Mathf.Max(1, p.count); i++)
                         {
                             var f = S_SpawnFish(p.content, FC.Tank, tid, t.v.WorldToLocal(t.v.transform.position + Vector3.up * (t.v.WaterTopWorld - t.v.transform.position.y - 0.08f)), 0, false, false);
+                            // a setup job's fish belong to the client from now on (counted, and fined if they die)
+                            if (Meta.I.job != null && Meta.I.job.Setup && locId == Meta.I.job.loc) { jobFish.Add(f.a.uid); jobFishCaught.Add(f.a.uid); jobFishTotal = jobFish.Count; }
                         }
                         if (sp.water != t.type) S_Toast(sp.name + " needs " + sp.water + "water! It will get sick in here.", ToastKind.Warn, from);
                         S_Fx(0, t.v.transform.position + Vector3.up * (t.v.WaterTopWorld - t.v.transform.position.y), Vector3.up);
@@ -1439,6 +1442,7 @@ namespace TF
 
         void PopulateJob(JobOffer j)
         {
+            if (j.Setup) { PopulateSetup(j); return; }
             var rng = new System.Random(j.seed);
             var def = Locations.Def(j.loc);
             int maxR = Mathf.Clamp(def.level / 2, 0, 4);
@@ -1545,6 +1549,65 @@ namespace TF
 
         float TotalWidth() { float w = 0; foreach (var s in info.tankSlots) w += s.spec.size.x; return Mathf.Max(0.1f, w); }
 
+        /// <summary>Setup job: bare, dry tanks; everything the client ordered is laid out by the van.</summary>
+        void PopulateSetup(JobOffer j)
+        {
+            var rng = new System.Random(j.seed);
+            var def = Locations.Def(j.loc);
+            int maxR = Mathf.Clamp(def.level / 2, 0, 3);
+            var vr = Quaternion.Euler(0, info.vanYaw, 0);
+            int spot = 0;
+            // a neat grid beside the van (left side), three columns deep
+            Vector3 Next() { int i = spot++; return root.TransformPoint(info.van + vr * new Vector3(-1.6f - (i / 6) * 0.6f, 0.02f, 1.3f - (i % 6) * 0.55f)); }
+            int fishLeft = j.fish;
+            var decorPool = new List<ItemDef>();
+            foreach (var d in ItemDB.All) if ((d.cat == ItemCat.Decor || d.cat == ItemCat.Plant) && (d.water == Water.None || d.water == j.water) && !d.hidden && d.price >= 12) decorPool.Add(d);
+            for (int ti = 0; ti < info.tankSlots.Count; ti++)
+            {
+                var slot = info.tankSlots[ti];
+                var spec = slot.spec;
+                spec.water = j.water;
+                int sub = rng.Next(0, 6); if (j.water == Water.Salt && sub == 5) sub = 4;
+                spec.substrate = (spec.substrate & ~63) | sub | 64; // bare: no gravel yet
+                var t = S_SpawnTank(spec, slot.pos, slot.yaw, 0f, 0f, j.water, rng.Next(1, 99999), (byte)j.dirt, false);
+                // the client's gravel (the same kind the tank was designed for)
+                S_SpawnProp(ItemDB.GravelFirst + sub, Next(), vr);
+                // the gear, boxed
+                var types = new List<EquipType> { EquipType.Filter, EquipType.Heater, EquipType.Light, j.water == Water.Salt ? EquipType.Skimmer : EquipType.AirPump };
+                foreach (var et in types)
+                {
+                    var ed = ItemDB.Equip(et, Mathf.Clamp(1 + def.level / 4, 1, 3));
+                    if (ed == null) continue;
+                    jobSlotsNeeded[t.id * 8 + (int)et] = 1;
+                    S_SpawnProp(ItemDB.Package, Next(), vr, false, -1, -1, 0, 0, ed.id, 1);
+                }
+                // the fish, bagged by species (one to three kinds per tank)
+                int nFish = ti == info.tankSlots.Count - 1 ? fishLeft : Mathf.Min(fishLeft, Mathf.CeilToInt(j.fish * spec.size.x / TotalWidth()));
+                fishLeft -= nFish;
+                int kinds = Mathf.Clamp(1 + rng.Next(0, 3), 1, Mathf.Max(1, nFish));
+                for (int k = 0; k < kinds && nFish > 0; k++)
+                {
+                    int c = k == kinds - 1 ? nFish : Mathf.Max(1, nFish / (kinds - k));
+                    nFish -= c;
+                    var sp = FishDB.Roll(rng, j.water, maxR, false, false);
+                    if (spec.size.x < 0.8f && sp.length > 0.25f) sp = FishDB.Roll(rng, j.water, 0, false, false);
+                    S_SpawnProp(ItemDB.FishBag, Next(), vr, false, -1, -1, 0, 0, sp.id, c);
+                    jobStockTotal += c;
+                }
+            }
+            for (int k = 0; k < j.decorWanted; k++)
+            {
+                var d = decorPool[rng.Next(decorPool.Count)];
+                S_SpawnProp(ItemDB.Package, Next(), vr, false, -1, -1, 0, 0, d.id, 1);
+            }
+            jobFishTotal = 0;
+            customerNpc = nextNpcId++;
+            E(Op.NpcSpawn).I(customerNpc).I(0).V(root.TransformPoint(info.customerPos)).F(info.customerYaw).I(info.customerLook).Str(j.client);
+            E(Op.NpcGoal).I(customerNpc).V(root.TransformPoint(info.customerPos)).B(0);
+            Commit();
+            customerStateT = 6f; customerWatching = false;
+        }
+
         void EvaluateTasks()
         {
             var j = Meta.I.job;
@@ -1607,6 +1670,12 @@ namespace TF
             foreach (var t in tanks.Values)
                 swap += jobGravelPoured.Contains(t.id) ? 0.5f + 0.5f * (1f - t.gravelOut) : 0.5f * t.gravelOut;
             pr[(int)Task.GravelSwap] = tanks.Count == 0 ? 1 : swap / tanks.Count;
+            // setup jobs
+            pr[(int)Task.Pour] = Avg(t => 1f - t.gravelOut);
+            pr[(int)Task.Install] = pr[(int)Task.Equip];
+            int stocked = 0;
+            foreach (var uid in jobFish) if (fish.TryGetValue(uid, out var sf) && sf.a.state != FishState.Dead && sf.c == FC.Tank && tanks.TryGetValue(sf.cid, out var st) && st.level >= 0.6f && st.type == sf.a.sp.water) stocked++;
+            pr[(int)Task.Stock] = jobStockTotal <= 0 ? 1 : Mathf.Clamp01(stocked / (float)jobStockTotal);
             var outNow = OutOfTankList();
             if (outNow != jobOut) jobOut = outNow;
             S_Meta();

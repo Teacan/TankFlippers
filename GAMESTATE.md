@@ -256,8 +256,13 @@ loads an existing slot without deleting it and logs the shop layout; the `shop` 
 17. ✅ Tank LEDs (2026-12-17): a plugged-in LED is a spot light in the hood with animated water caustics (a
     procedural cookie masked to the tank floor), coloured by model (warm bar, pink spectrum, blue reef). Without
     one the water looks dim and bluish. The LED model only glows while installed and flickers when plugged in.
-18. 🟡 Build tanks from the ground up: new tanks from a Tank Box now come bare (no gravel), so you pour gravel,
-    add decor, fill and stock them yourself (2026-12-17). Still to do: assembling the tank itself (frame, glass).
+18. ✅ Build tanks from the ground up (2026-12-17): new tanks from a Tank Box come bare (no gravel), so you pour
+    gravel, add decor, fill and stock them yourself. New **setup jobs** ("✚ NEW TANK SETUP" on the board, from level 2,
+    on about half the boards): the client's new tank is bare and dry, and everything they ordered is laid out by the
+    van (their gravel bag, the four pieces of boxed gear, 2–4 boxed decor pieces, bagged fish). Tasks, shown in
+    order: pour the gravel, decorate, install the gear, fill with the right water, add the fish (bags are refused
+    in a dry tank), wipe off the delivery fingerprints. Released fish belong to the client (fines if they die).
+    The tank prompt now says what an empty tank needs next instead of offering to feed fish that aren't there.
 19. ✅ Multi-tank jobs (2026-12-17): catch, drain, refill and return are tracked per fish and per tank, so one tank
     after the other works (each fish counts as caught once, even if put straight back).
 20. ✅ Plant effects (2026-12-17): every plant has one effect, shown on its AquaMart card and summed on the tank

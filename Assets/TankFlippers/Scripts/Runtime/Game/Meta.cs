@@ -4,7 +4,7 @@ using UnityEngine;
 
 namespace TF
 {
-    public enum Task : byte { Catch, Drain, GlassIn, GlassOut, Gravel, Decor, Equip, Refill, Return, Junk, Rearrange, GravelSwap, Count }
+    public enum Task : byte { Catch, Drain, GlassIn, GlassOut, Gravel, Decor, Equip, Refill, Return, Junk, Rearrange, GravelSwap, Pour, Install, Stock, Count }
 
     public class JobOffer
     {
@@ -15,6 +15,8 @@ namespace TF
         public int fish, broken, junk, decorWanted, dirt; // dirt 0..255
         public bool story;
         public bool Has(Task t) => (tasks & (1 << (int)t)) != 0;
+        /// <summary>A brand-new bare tank to set up from scratch (gravel, decor, gear, water, fish).</summary>
+        public bool Setup => Has(Task.Stock);
 
         public void Write(W w)
         {

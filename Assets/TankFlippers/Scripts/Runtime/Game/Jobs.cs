@@ -9,9 +9,10 @@ namespace TF
         {
             "Catch all fish (net > bucket)", "Drain the water (hose LMB)", "Scrape algae inside glass", "Wipe smudges outside glass",
             "Vacuum the gravel", "Scrub decor & plants", "Replace broken equipment", "Refill with the right water",
-            "Put the fish back", "Remove junk from the tank", "Add the new decorations", "Swap the gravel (scoop out, pour new)"
+            "Put the fish back", "Remove junk from the tank", "Add the new decorations", "Swap the gravel (scoop out, pour new)",
+            "Pour in the gravel", "Install the new equipment", "Add the client's fish"
         };
-        public static readonly string[] TaskShort = { "Catch fish", "Drain", "Glass inside", "Glass outside", "Gravel", "Decor", "Equipment", "Refill", "Return fish", "Junk", "Decorate", "New gravel" };
+        public static readonly string[] TaskShort = { "Catch fish", "Drain", "Glass inside", "Glass outside", "Gravel", "Decor", "Equipment", "Refill", "Return fish", "Junk", "Decorate", "New gravel", "Pour gravel", "Install gear", "Add fish" };
 
         /// <summary>Short task label for job cards (ponds have walls and a bottom, not glass and gravel).</summary>
         public static string TaskShortName(int t, int loc)
@@ -19,6 +20,29 @@ namespace TF
             if (Locations.IsPond(loc) && t == (int)Task.GlassIn) return "Pond walls";
             if (Locations.IsPond(loc) && t == (int)Task.Gravel) return "Pond bottom";
             return TaskShort[t];
+        }
+
+        static readonly int[] SetupOrder = { (int)Task.Pour, (int)Task.Rearrange, (int)Task.Install, (int)Task.Refill, (int)Task.Stock, (int)Task.GlassOut };
+
+        /// <summary>The job's tasks in the order they are best done (setup jobs: gravel before water before fish).</summary>
+        public static List<int> Order(JobOffer j)
+        {
+            var l = new List<int>();
+            if (j.Setup) foreach (int t in SetupOrder) if (j.Has((Task)t)) l.Add(t);
+            for (int t = 0; t < (int)Task.Count; t++) if (j.Has((Task)t) && !l.Contains(t)) l.Add(t);
+            return l;
+        }
+
+        /// <summary>Task label for this job (setup jobs fill a new tank, ponds have walls, not glass).</summary>
+        public static string TaskName(int t, JobOffer j)
+        {
+            if (j != null && j.Setup)
+            {
+                if (t == (int)Task.Refill) return "Fill it with " + (j.water == Water.Salt ? "saltwater" : "freshwater");
+                if (t == (int)Task.Rearrange) return "Decorate (" + j.decorWanted + " pieces)";
+                if (t == (int)Task.GlassOut) return "Wipe off the fingerprints";
+            }
+            return TaskName(t, j != null ? j.loc : 0);
         }
 
         /// <summary>Task label for a location (ponds have walls, not glass).</summary>
@@ -97,6 +121,33 @@ namespace TF
             return j;
         }
 
+        static readonly string[] SetupTitles = { "Fresh Start", "Unboxing Day", "From Scratch", "The Empty Box", "New Tank Smell", "Some Assembly Required" };
+        static readonly string[] SetupBlurbs =
+        {
+            "{0} bought a brand-new tank and has no idea what to do with it. Gravel, decor, gear and fish are all in the van.",
+            "{0}'s new tank is just a glass box so far. Set it up properly: gravel first, then decor and gear, water, and the fish last.",
+            "{0} ordered the full setup service. Everything is in the van. Make it look like a showroom tank.",
+        };
+
+        /// <summary>A setup job: the client's new tank is bare and dry; the van carries a gravel bag, the gear, decor
+        /// and bagged fish. Pour gravel, decorate, install the gear, fill it with the right water, add the fish.</summary>
+        public static JobOffer MakeSetup(int loc, System.Random rng, int level)
+        {
+            var def = Locations.Def(loc);
+            var j = new JobOffer { loc = loc, seed = rng.Next(1, 1000000), client = def.client, water = def.water };
+            j.title = SetupTitles[rng.Next(SetupTitles.Length)];
+            j.blurb = string.Format(SetupBlurbs[rng.Next(SetupBlurbs.Length)], def.client);
+            j.tasks = (1 << (int)Task.Pour) | (1 << (int)Task.Rearrange) | (1 << (int)Task.Install) | (1 << (int)Task.Refill) | (1 << (int)Task.Stock) | (1 << (int)Task.GlassOut);
+            j.dirt = 70; // fingerprints and dust from the delivery
+            j.decorWanted = 2 + rng.Next(0, 3);
+            float[] areaBy = { 0, 0.9f, 0.6f, 1.6f, 1.9f, 2.0f, 3.2f, 2.6f, 6.6f, 6.4f, 1.4f, 9f, 1.5f, 2.6f };
+            float area = areaBy[Mathf.Clamp(loc, 0, areaBy.Length - 1)];
+            j.fish = Mathf.Clamp(Mathf.RoundToInt(area * 3 + rng.Next(1, 4)), 3, 18);
+            j.pay = Mathf.RoundToInt((120 + def.level * 80 + 6 * 26 + area * 55) * (0.9f + (float)rng.NextDouble() * 0.25f));
+            j.stars = Mathf.Clamp(def.level / 2 + 1, 1, 5);
+            return j;
+        }
+
         static string Blurb(int loc, System.Random rng)
         {
             string[][] b =
@@ -145,6 +196,12 @@ namespace TF
                 // bias towards the newest unlocks
                 int idx = unlocked.Count - 1 - Mathf.Min(unlocked.Count - 1, (int)(System.Math.Pow(rng.NextDouble(), 1.6) * unlocked.Count));
                 m.board.Add(Make(unlocked[Mathf.Clamp(idx, 0, unlocked.Count - 1)], rng, level));
+            }
+            // now and then a client wants a brand-new tank set up from scratch
+            if (level >= 2 && rng.NextDouble() < 0.5)
+            {
+                var setupLocs = unlocked.FindAll(l => !Locations.IsPond(l) && l != 11);
+                if (setupLocs.Count > 0) m.board.Insert(Mathf.Min(1, m.board.Count), MakeSetup(setupLocs[rng.Next(setupLocs.Count)], rng, level));
             }
             if (m.debt <= 0 && m.ended == 0) m.board.Insert(0, Make(11, rng, level));
         }

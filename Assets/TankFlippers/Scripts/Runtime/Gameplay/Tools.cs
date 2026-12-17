@@ -454,9 +454,12 @@ namespace TF
                 if (aimTank != null)
                 {
                     targetName = aimTank.shop ? "Display tank" : aimTank.v.spec.Pond ? "Pond" : "Tank";
-                    prompt = "[E] Feed fish (food: " + Meta.I.supplies[2] + ")";
+                    bool anyFish = world.CountAlive(aimTank.id) > 0;
+                    prompt = anyFish ? "[E] Feed fish (food: " + Meta.I.supplies[2] + ")"
+                           : aimTank.gravelOut > 0.97f && !aimTank.v.spec.Pond ? "Empty tank: pour gravel in first (hold a bag, [E])"
+                           : aimTank.level < 0.4f ? "Fill it with the hose, then add fish" : "No fish yet: hold a fish bag and press [E]";
                     prompt2 = TankInfo(aimTank);
-                    if (In.Down(Key.E)) { int tid = aimTank.id; Cmd(w => w.B(TF.Cmd.Feed).I(tid)); }
+                    if (anyFish && In.Down(Key.E)) { int tid = aimTank.id; Cmd(w => w.B(TF.Cmd.Feed).I(tid)); }
                 }
                 return false;
             }

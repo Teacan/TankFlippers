@@ -637,14 +637,13 @@ namespace TF
                 {
                     jobTitle.text = j.title + "\n<size=20><color=#9fe8ff>" + j.client + " · " + (j.water == Water.Salt ? "Saltwater" : "Freshwater") + "</color></size>";
                     float yy = -96;
-                    for (int t = 0; t < (int)Task.Count; t++)
+                    foreach (int t in Jobs.Order(j))
                     {
-                        if (!j.Has((Task)t)) continue;
                         var row = UIKit.Node(jobPanel, "Task");
                         row.At(0, 1, new Vector2(18, yy), new Vector2(394, 34));
                         var check = UIKit.Panel(row, new Color(1, 1, 1, 0.15f), 6, "Check");
                         check.rectTransform.At(0, 0.5f, Vector2.zero, new Vector2(26, 26)); check.rectTransform.pivot = new Vector2(0, 0.5f);
-                        var lab = UIKit.Text(row, Jobs.TaskName(t, Meta.I.job != null ? Meta.I.job.loc : 0), 20, Color.white, UIKit.Bold, TextAlignmentOptions.MidlineLeft, "L");
+                        var lab = UIKit.Text(row, Jobs.TaskName(t, j), 20, Color.white, UIKit.Bold, TextAlignmentOptions.MidlineLeft, "L");
                         lab.rectTransform.At(0, 0.5f, new Vector2(36, 4), new Vector2(300, 30)); lab.rectTransform.pivot = new Vector2(0, 0.5f);
                         lab.textWrappingMode = TextWrappingModes.NoWrap; lab.overflowMode = TextOverflowModes.Ellipsis;
                         var bar = UIKit.Panel(row, new Color(0, 0, 0, 0.4f), 3, "Bar");

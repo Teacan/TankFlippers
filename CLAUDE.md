@@ -39,6 +39,7 @@ Tools/run.sh -tf_test lighting         # tank LED on/off (caustic spot light), s
 Tools/run.sh -tf_test perks            # perk buy + level gate, Haggler price, plant effects, gravel swap shop + job (k01..k07)
 Tools/run.sh -tf_test workshop         # gift, cleaning table unfold/clamp/scrub/fold, Decor Studio glue, shelf sale, save (w00..w11)
 Tools/run.sh -tf_test fishbay          # FishBay app: buy every listing, check conditions / scams / deliveries (b01..b04)
+Tools/run.sh -tf_test setup            # setup job: bare tank → gravel, gear, decor, water, fish, payout (n01..n06; -tf_loc N)
 Tools/run.sh -tf_test tour             # visit every job location (-tf_from 1 -tf_to 13), 2 shots each
 TF_W=2560 TF_H=1440 Tools/run.sh -tf_test ui -tf_shotname r1440   # every menu + phone app
 python Tools/sheet.py Tools/out/sheet.png "Tools/out/shots/t*.png"  # contact sheet to review many shots at once

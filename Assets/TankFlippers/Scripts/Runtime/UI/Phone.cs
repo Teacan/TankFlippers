@@ -332,7 +332,7 @@ namespace TF
                 var col = j.story ? Mats.Hex("ffd23f") : locked ? Mats.Hex("3a3f5c") : Mats.Hex("f4f1ea");
                 var card = Card(list, col, 300);
                 Color ink = locked ? new Color(1, 1, 1, 0.7f) : UIKit.Ink;
-                T(card.transform, (j.story ? "★ STORY · " : "") + ld.name.ToUpper(), 18, j.story ? UIKit.Coral : UIKit.Navy3, 20, 14, 400, 28, UIKit.Title);
+                T(card.transform, (j.story ? "★ STORY · " : j.Setup ? "<color=#1f9a5a>✚ NEW TANK SETUP</color> · " : "") + ld.name.ToUpper(), 18, j.story ? UIKit.Coral : UIKit.Navy3, 20, 14, 400, 28, UIKit.Title);
                 T(card.transform, new string('★', j.stars) + "<color=#00000033>" + new string('★', Mathf.Max(0, 5 - j.stars)) + "</color>", 22, UIKit.Coral, 20, 14, 200, 28, UIKit.Bold, TextAlignmentOptions.TopRight).rectTransform.anchoredPosition = new Vector2(300, -14);
                 float y = 40;
                 var tt = T(card.transform, j.title, 28, ink, 20, y, 490, 40, UIKit.Title);
@@ -340,7 +340,7 @@ namespace TF
                 var bt = T(card.transform, j.blurb, 18, ink * new Color(1, 1, 1, 0.85f), 20, y, 490, 40);
                 y += Fit(bt, 490) + 8;
                 string tasks = "";
-                for (int t = 0; t < (int)Task.Count; t++) if (j.Has((Task)t)) tasks += (tasks.Length > 0 ? " · " : "") + Jobs.TaskShortName(t, j.loc);
+                foreach (int t in Jobs.Order(j)) tasks += (tasks.Length > 0 ? " · " : "") + Jobs.TaskShortName(t, j.loc);
                 var tk = T(card.transform, "<b>" + (j.water == Water.Salt ? "<color=#1e7fd8>SALTWATER</color>" : "<color=#1f9a5a>FRESHWATER</color>") + "</b> · " + j.fish + " fish · " + tasks, 17, ink, 20, y, 490, 40);
                 y += Fit(tk, 490) + 10;
                 T(card.transform, UIKit.Money(j.pay), 40, locked ? Color.white : Mats.Hex("1f9a5a"), 20, y, 220, 56, UIKit.Title);

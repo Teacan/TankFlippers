@@ -1048,6 +1048,128 @@ namespace TF
             Application.Quit();
         }
 
+        /// <summary>Setup job (-tf_test setup): a bare, dry client tank; pour the gravel, unbox and install the gear,
+        /// decorate, fill, release the bagged fish, wipe the glass; payout.</summary>
+        public static IEnumerator SetupTest()
+        {
+            Options.Name = "Tester"; Options.Char = 0;
+            Session.Delete(4);
+            Session.Host(4, false);
+            yield return WaitGame();
+            var w = World.I;
+            Meta.I.tutorialDone = true; Meta.I.gifts = 1; Meta.I.xp = Meta.LevelXp[3]; Meta.I.money = 500;
+            w.S_Meta();
+            yield return new WaitForSeconds(0.3f);
+            // the board offers setup jobs now and then
+            int setups = 0; for (int d = 0; d < 40; d++) { Jobs.GenerateBoard(Meta.I, new System.Random(d * 13)); foreach (var o in Meta.I.board) if (o.Setup) setups++; }
+            Log("setup jobs on 40 boards: " + setups + (setups >= 8 && setups <= 32 ? "  BOARD OK" : "  BOARD FAIL"));
+            int loc = int.Parse(Boot.Arg("loc", "4"));
+            var j = Jobs.MakeSetup(loc, new System.Random(5), Meta.I.Level);
+            Meta.I.board.Insert(0, j); w.S_Meta();
+            HUD.CloseAllPopups();
+            Phone.Open(); yield return new WaitForSeconds(0.3f); Phone.I.GoPublic(1); yield return new WaitForSeconds(0.7f);
+            yield return Boot.Shot("n01_board");
+            Phone.I.Close();
+            Cmd(x => x.B(TF.Cmd.AcceptJob).I(0)); yield return new WaitForSeconds(0.4f);
+            Cmd(x => x.B(TF.Cmd.Travel).I(1)); yield return new WaitForSeconds(2.5f);
+            HUD.CloseAllPopups();
+            var info = w.info; var vr = Quaternion.Euler(0, info.vanYaw, 0);
+            var vanW = w.root.TransformPoint(info.van);
+            yield return LookFrom(w.root.TransformPoint(info.van + vr * new Vector3(-4.2f, 0, 2.6f)), w.root.TransformPoint(info.van + vr * new Vector3(-2.0f, 0, -0.3f)));
+            yield return Boot.Shot("n02_van");
+            var tanks = new System.Collections.Generic.List<TankRt>(w.tanks.Values);
+            bool bare = true; foreach (var t in tanks) if (t.gravelOut < 0.99f || t.level > 0.01f) bare = false;
+            int fishIn0 = 0; foreach (var f in w.fish.Values) if (f.c == FC.Tank) fishIn0++;
+            yield return FaceTank(tanks[0], 1.2f, 0f);
+            yield return Boot.Shot("n03_bare");
+            Log("tanks " + tanks.Count + " bare+dry " + bare + ", fish already in tanks " + fishIn0 + ", props " + w.props.Count);
+            // 1) gravel
+            var bags = new System.Collections.Generic.List<PropRt>(); foreach (var p in w.props.Values) if (p.def.substrate >= 0) bags.Add(p);
+            for (int i = 0; i < tanks.Count && i < bags.Count; i++)
+            {
+                int pid = bags[i].id, tid = tanks[i].id;
+                yield return FaceTank(tanks[i], 1.0f, 0f);
+                Cmd(x => x.B(TF.Cmd.Hold).I(pid)); yield return new WaitForSeconds(0.25f);
+                Cmd(x => x.B(TF.Cmd.Pour).I(pid).I(tid)); yield return new WaitForSeconds(0.3f);
+            }
+            yield return new WaitForSeconds(2.8f);
+            yield return Boot.Shot("n04_gravel");
+            // 2) unbox everything, install the gear, decorate
+            var pkgs = new System.Collections.Generic.List<PropRt>(); foreach (var p in w.props.Values) if (p.def.model == PM.Package) pkgs.Add(p);
+            foreach (var pk in pkgs)
+            {
+                int pid = pk.id;
+                Cmd(x => x.B(TF.Cmd.Hold).I(pid)); yield return new WaitForSeconds(0.2f);
+                Cmd(x => x.B(TF.Cmd.Open).I(pid).F(0)); yield return new WaitForSeconds(0.25f);
+            }
+            int installed = 0, placed = 0;
+            foreach (var t in tanks)
+            {
+                yield return FaceTank(t, 1.0f, 0f);
+                foreach (EquipType et in new[] { EquipType.Filter, EquipType.Heater, EquipType.Light, EquipType.AirPump, EquipType.Skimmer })
+                {
+                    var eq = FindProp(p => p.def.cat == ItemCat.Equipment && p.def.equip == et && p.tank < 0 && p.holder == World.NoOne);
+                    if (eq == null) continue;
+                    int eid = eq.id, tid = t.id;
+                    Cmd(x => x.B(TF.Cmd.Hold).I(eid)); yield return new WaitForSeconds(0.2f);
+                    Cmd(x => x.B(TF.Cmd.Install).I(eid).I(tid)); yield return new WaitForSeconds(0.3f);
+                    if (w.props.TryGetValue(eid, out var e2) && e2.tank == tid) installed++;
+                }
+            }
+            int k = 0;
+            foreach (var p in new System.Collections.Generic.List<PropRt>(w.props.Values))
+            {
+                if (p.tank >= 0 || p.holder != World.NoOne || (p.def.cat != ItemCat.Decor && p.def.cat != ItemCat.Plant)) continue;
+                var t = tanks[k % tanks.Count]; k++;
+                int did = p.id, tid = t.id;
+                var pos = t.v.LocalToWorld(new Vector3((k % 3 - 1) * t.v.spec.size.x * 0.28f, t.v.baseY + 0.02f, -t.v.spec.size.z * 0.12f));
+                Cmd(x => x.B(TF.Cmd.Hold).I(did)); yield return new WaitForSeconds(0.2f);
+                Cmd(x => x.B(TF.Cmd.Place).I(did).V(pos).Q(t.v.transform.rotation * Quaternion.Euler(0, k * 70, 0)).I(tid)); yield return new WaitForSeconds(0.3f);
+                if (w.props.TryGetValue(did, out var d2) && d2.tank == tid) placed++;
+            }
+            yield return new WaitForSeconds(0.4f);
+            Log("installed " + installed + ", decor placed " + placed + "/" + j.decorWanted + ", progress pour " + Meta.I.prog[(int)Task.Pour].ToString("0.00") + " install " + Meta.I.prog[(int)Task.Install].ToString("0.00") + " decor " + Meta.I.prog[(int)Task.Rearrange].ToString("0.00"));
+            // 3) water: try releasing a bag into a dry tank first (refused), then fill
+            var bag0 = FindProp(p => p.def.model == PM.FishBag);
+            bool refusedDry = false;
+            if (bag0 != null) { int bid = bag0.id, tid = tanks[0].id; Cmd(x => x.B(TF.Cmd.Hold).I(bid)); yield return new WaitForSeconds(0.2f); Cmd(x => x.B(TF.Cmd.BagRelease).I(bid).I(tid)); yield return new WaitForSeconds(0.3f); refusedDry = w.props.ContainsKey(bid); Cmd(x => x.B(TF.Cmd.DropAll)); yield return new WaitForSeconds(0.2f); }
+            yield return GrabHose(j.water == Water.Salt ? 1 : 0);
+            foreach (var t in tanks)
+            {
+                int tid = t.id;
+                for (float tt = 0; tt < 12f && t.level < 0.95f; tt += 0.25f) { Cmd(x => x.B(TF.Cmd.Water).I(tid).F(0.25f).B((byte)j.water)); yield return new WaitForSeconds(0.25f); }
+            }
+            Cmd(x => x.B(TF.Cmd.HoseDrop).B((byte)(j.water == Water.Salt ? 1 : 0))); yield return new WaitForSeconds(0.3f);
+            // 4) fish: a bag per tank in turn
+            int bi = 0;
+            foreach (var bag in new System.Collections.Generic.List<PropRt>(w.props.Values))
+            {
+                if (bag.def.model != PM.FishBag) continue;
+                var t = tanks[bi++ % tanks.Count];
+                int bid = bag.id, tid = t.id;
+                Cmd(x => x.B(TF.Cmd.Hold).I(bid)); yield return new WaitForSeconds(0.2f);
+                Cmd(x => x.B(TF.Cmd.BagRelease).I(bid).I(tid)); yield return new WaitForSeconds(0.3f);
+            }
+            // 5) wipe the fingerprints off (outer glass)
+            foreach (var t in tanks) foreach (var pane in t.v.panes) if (pane != null) pane.ClearLayer(1);
+            yield return new WaitForSeconds(1.5f);
+            yield return FaceTank(tanks[0], 1.3f, 0f);
+            yield return new WaitForSeconds(1.0f);
+            yield return Boot.Shot("n05_done");
+            var pr = Meta.I.prog;
+            Log("progress pour " + pr[(int)Task.Pour].ToString("0.00") + " decor " + pr[(int)Task.Rearrange].ToString("0.00") + " install " + pr[(int)Task.Install].ToString("0.00") + " refill " + pr[(int)Task.Refill].ToString("0.00")
+                + " stock " + pr[(int)Task.Stock].ToString("0.00") + " glass " + pr[(int)Task.GlassOut].ToString("0.00") + " = " + w.JobCompletion().ToString("0.00") + ", dry bag refused " + refusedDry
+                + (bare && fishIn0 == 0 && refusedDry && w.JobCompletion() > 0.97f ? "  SETUP OK" : "  SETUP FAIL"));
+            int money0 = Meta.I.money;
+            Cmd(x => x.B(TF.Cmd.Travel).I(0)); yield return new WaitForSeconds(2.5f);
+            yield return Boot.Shot("n06_payout");
+            HUD.CloseAllPopups();
+            Log("payout +" + (Meta.I.money - money0) + " (job $" + j.pay + "), home " + (w.locId == 0) + (w.locId == 0 && Meta.I.money - money0 >= j.pay * 0.9f ? "  SETUPPAY OK" : "  SETUPPAY FAIL"));
+            Session.Leave(false);
+            yield return new WaitForSeconds(0.5f);
+            Application.Quit();
+        }
+
         /// <summary>FishBay (-tf_test fishbay): the phone app, buying new / used / broken listings, what arrives.</summary>
         public static IEnumerator FishBayTest()
         {
