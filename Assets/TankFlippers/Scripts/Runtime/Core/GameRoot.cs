@@ -63,6 +63,11 @@ namespace TF
                 case "tour": yield return TestBot.Tour(); break;
                 case "ui": yield return TestBot.Ui(); break;
                 case "progression": yield return TestBot.Progression(); break;
+                case "tools": yield return TestBot.ToolsBuy(); break;
+                case "selltank": yield return TestBot.SellTank(); break;
+                case "caught": yield return TestBot.Caught(); break;
+                case "hostquit": yield return TestBot.HostQuit(); break;
+                case "joinquit": yield return TestBot.JoinQuit(); break;
                 case "mp4host": yield return TestBot.Mp4Host(); break;
                 case "mp4client": yield return TestBot.Mp4Client(); break;
                 default: Menus.ShowTitle(); break;

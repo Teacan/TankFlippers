@@ -178,6 +178,10 @@ namespace TF
         public static void Shutdown()
         {
             Discovery.StopAdvertising();
+            // tell the crew why they're being sent home instead of letting them time out
+            if (NM != null && NM.IsServer && NM.IsListening && NM.ConnectedClientsIds != null)
+                foreach (var id in new List<ulong>(NM.ConnectedClientsIds))
+                    if (id != NetworkManager.ServerClientId) NM.DisconnectClient(id, "The host ended the session.");
             if (NM != null && (NM.IsListening || NM.ShutdownInProgress == false)) NM.Shutdown();
         }
     }

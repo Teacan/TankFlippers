@@ -2092,6 +2092,209 @@ namespace TF
             Application.Quit();
         }
 
+        static IEnumerator Finish(string verdict)
+        {
+            Log(verdict);
+            HUD.CloseAllPopups();
+            Session.Leave(false);
+            yield return new WaitForSeconds(1f);
+            Application.Quit();
+        }
+
+        /// <summary>Level-gated tool unlocks in AquaMart: refused below the level, bought once at the level,
+        /// a second purchase is refused, and the tool tier goes up.</summary>
+        public static IEnumerator ToolsBuy()
+        {
+            Options.Name = "Tester"; Options.Char = 3;
+            Session.Delete(3);
+            Session.Host(3, false);
+            yield return WaitGame();
+            Meta.I.tutorialDone = true; Meta.I.xp = 0; Meta.I.money = 5000; World.I.S_Meta(); World.I.Flush();
+            ItemDef gated = null;
+            foreach (var d in ItemDB.All) if (d.cat == ItemCat.Tool && d.rep > 1 && d.tool != ToolId.Washer && (gated == null || d.rep < gated.rep)) gated = d;
+            ItemDef washer = null;
+            foreach (var d in ItemDB.All) if (d.cat == ItemCat.Tool && d.tool == ToolId.Washer && d.tier == 1) washer = d;
+            if (gated == null || washer == null) { yield return Finish("TOOLS FAIL (no gated tool in ItemDB)"); yield break; }
+            int gid = gated.id, wid = washer.id;
+            int tier0 = Meta.I.ToolTier(gated.tool), m0 = Meta.I.money;
+            // 1) level 1: refused
+            Cmd(w => w.B(TF.Cmd.Buy).I(gid).I(1)); yield return new WaitForSeconds(0.4f);
+            bool refused = !Meta.I.upgrades.Contains(gid) && Meta.I.money == m0;
+            Log("level " + Meta.I.Level + " buy " + gated.name + " (needs " + gated.rep + "): refused " + refused);
+            Phone.Open(); Phone.I.GoPublic(2); yield return new WaitForSeconds(1f);
+            yield return Boot.Shot("u01_tools_locked");
+            Phone.I.Close();
+            // 2) reach the level: bought once, money spent, tier up
+            Meta.I.xp = Meta.LevelXp[Mathf.Clamp(Mathf.Max(gated.rep, washer.rep) - 1, 0, Meta.LevelXp.Length - 1)]; World.I.S_Meta(); World.I.Flush();
+            yield return new WaitForSeconds(0.3f);
+            int m1 = Meta.I.money;
+            Cmd(w => w.B(TF.Cmd.Buy).I(gid).I(1)); yield return new WaitForSeconds(0.4f);
+            int price = Meta.I.Price(gated.price);
+            bool bought = Meta.I.upgrades.Contains(gid) && Meta.I.money == m1 - price && Meta.I.ToolTier(gated.tool) > tier0;
+            Log("level " + Meta.I.Level + " bought " + gated.name + ": " + bought + " money " + m1 + " -> " + Meta.I.money + " tier " + tier0 + " -> " + Meta.I.ToolTier(gated.tool));
+            // 3) a second purchase is refused
+            int m2 = Meta.I.money;
+            Cmd(w => w.B(TF.Cmd.Buy).I(gid).I(1)); yield return new WaitForSeconds(0.4f);
+            bool once = Meta.I.money == m2;
+            Log("second purchase refused: " + once);
+            // 4) the washer is a brand-new tool: locked before, selectable after
+            bool lockedBefore = !Meta.I.HasTool(ToolId.Washer);
+            Cmd(w => w.B(TF.Cmd.Buy).I(wid).I(1)); yield return new WaitForSeconds(0.4f);
+            bool washerOk = lockedBefore && Meta.I.HasTool(ToolId.Washer);
+            PlayerTools.I.SetTool(ToolId.Washer); yield return new WaitForSeconds(0.6f);
+            washerOk &= PlayerTools.I.tool == ToolId.Washer;
+            Log("washer locked before " + lockedBefore + ", owned and selected after " + washerOk);
+            Phone.Open(); Phone.I.GoPublic(2); yield return new WaitForSeconds(1f);
+            yield return Boot.Shot("u02_tools_bought");
+            Phone.I.Close();
+            yield return new WaitForSeconds(0.3f);
+            yield return Boot.Shot("u03_washer_hotbar");
+            yield return Finish(refused && bought && once && washerOk ? "TOOLS OK" : "TOOLS FAIL");
+        }
+
+        /// <summary>Cmd.SellTank: refused while fish live in it, refused away from the shop, sold for its value once empty.</summary>
+        public static IEnumerator SellTank()
+        {
+            Options.Name = "Tester"; Options.Char = 2;
+            Session.Delete(3);
+            Session.Host(3, false);
+            yield return WaitGame();
+            Meta.I.tutorialDone = true; Meta.I.money = 3000; World.I.S_Meta(); World.I.Flush();
+            var root = World.I.root;
+            // a shop tank with fish: refused
+            TankRt withFish = null;
+            foreach (var t in World.I.tanks.Values) if (t.shop && World.I.CountFish(FC.Tank, t.id) > 0) { withFish = t; break; }
+            bool refusedFish = true;
+            if (withFish != null)
+            {
+                int n0 = World.I.tanks.Count, m0 = Meta.I.money, wid = withFish.id;
+                Cmd(w => w.B(TF.Cmd.SellTank).I(wid)); yield return new WaitForSeconds(0.4f);
+                refusedFish = World.I.tanks.Count == n0 && Meta.I.money == m0;
+            }
+            Log("tank with fish refused: " + refusedFish + (withFish == null ? " (no stocked tank)" : ""));
+            // buy a nano tank, unbox it and sell it again
+            int tanksBefore = World.I.tanks.Count;
+            int nanoId = ItemDB.TankNano; Cmd(w => w.B(TF.Cmd.Buy).I(nanoId).I(1)); yield return new WaitForSeconds(0.5f);
+            var box = FindProp(p => p.def.model == PM.TankBox);
+            if (box != null)
+            {
+                int bxid = box.id;
+                var spot = root.TransformPoint(new Vector3(2.5f, 0.05f, 1.6f));
+                Cmd(w => w.B(TF.Cmd.Hold).I(bxid)); yield return new WaitForSeconds(0.3f);
+                Cmd(w => w.B(TF.Cmd.Place).I(bxid).V(spot).Q(Quaternion.identity).I(-1)); yield return new WaitForSeconds(0.3f);
+                Cmd(w => w.B(TF.Cmd.Open).I(bxid).F(0)); yield return new WaitForSeconds(0.8f);
+            }
+            TankRt fresh = null;
+            foreach (var t in World.I.tanks.Values) if (t.shop && World.I.CountFish(FC.Tank, t.id) == 0 && (fresh == null || t.id > fresh.id)) fresh = t;
+            if (World.I.tanks.Count <= tanksBefore || fresh == null) { yield return Finish("SELLTANK FAIL (could not set up a new tank)"); yield break; }
+            yield return FaceTank(fresh, 1.4f, 0.1f);
+            yield return Boot.Shot("v01_new_tank");
+            int value = (int)(fresh.v.spec.size.x * 120), mBefore = Meta.I.money, count = World.I.tanks.Count, fid = fresh.id;
+            Cmd(w => w.B(TF.Cmd.SellTank).I(fid)); yield return new WaitForSeconds(0.5f);
+            bool sold = World.I.tanks.Count == count - 1 && !World.I.tanks.ContainsKey(fid) && Meta.I.money == mBefore + value;
+            Log("sold empty tank: " + sold + " money " + mBefore + " -> " + Meta.I.money + " (value " + value + ") tanks " + count + " -> " + World.I.tanks.Count);
+            yield return Boot.Shot("v02_tank_sold");
+            // away from the shop, client tanks can't be sold
+            Cmd(w => w.B(TF.Cmd.AcceptJob).I(0)); yield return new WaitForSeconds(0.4f);
+            Cmd(w => w.B(TF.Cmd.Travel).I(1)); yield return new WaitForSeconds(2.5f);
+            HUD.CloseAllPopups();
+            var jt = FirstTank();
+            bool refusedJob = true;
+            if (jt != null)
+            {
+                int jn = World.I.tanks.Count, jm = Meta.I.money, jid = jt.id;
+                Cmd(w => w.B(TF.Cmd.SellTank).I(jid)); yield return new WaitForSeconds(0.4f);
+                refusedJob = World.I.tanks.Count == jn && Meta.I.money == jm;
+            }
+            Log("client tank refused: " + refusedJob);
+            yield return Finish(refusedFish && sold && refusedJob ? "SELLTANK OK" : "SELLTANK FAIL");
+        }
+
+        /// <summary>Getting caught stealing: net fish at a job, stand in front of the watching client and pocket them.
+        /// Expect a fine, an XP loss, the fish back in the bucket and nothing in the pocket.</summary>
+        public static IEnumerator Caught()
+        {
+            Options.Name = "Tester"; Options.Char = 0;
+            Session.Delete(3);
+            Session.Host(3, false);
+            yield return WaitGame();
+            Meta.I.tutorialDone = true; Meta.I.money = 2000; Meta.I.xp = 300; World.I.S_Meta(); World.I.Flush();
+            Cmd(w => w.B(TF.Cmd.AcceptJob).I(0)); yield return new WaitForSeconds(0.4f);
+            Cmd(w => w.B(TF.Cmd.Travel).I(1)); yield return new WaitForSeconds(2.5f);
+            HUD.CloseAllPopups();
+            var jt = FirstTank();
+            if (jt == null) { yield return Finish("CAUGHT FAIL (no tank at the job)"); yield break; }
+            yield return FaceTank(jt, 1.0f, 0.0f);
+            PlayerTools.I.SetTool(ToolId.Net);
+            for (int i = 0; i < 4 && World.I.CountFish(FC.Net, (int)NetBoot.LocalId) < 2; i++)
+            {
+                FishRt target = null;
+                foreach (var f in World.I.fish.Values) if (f.c == FC.Tank && f.cid == jt.id) { target = f; break; }
+                if (target == null) break;
+                var cam = PlayerController.Cam.transform; var hp = target.v.transform.position; int jid = jt.id;
+                Cmd(w => w.B(TF.Cmd.NetSwing).V(cam.position).V((hp - cam.position).normalized).I(jid).V(hp));
+                yield return new WaitForSeconds(0.35f);
+            }
+            int inNet = World.I.CountFish(FC.Net, (int)NetBoot.LocalId);
+            var cust = World.I.CustomerNpc;
+            if (inNet == 0 || cust == null) { yield return Finish("CAUGHT FAIL (net " + inNet + ", customer " + (cust != null) + ")"); yield break; }
+            // walk right up to the client, in plain view
+            World.I.TestCustomerWatch(30f);
+            var cpos = cust.transform.position; var fwd = cust.transform.forward; fwd.y = 0; fwd = fwd.sqrMagnitude > 0.01f ? fwd.normalized : Vector3.forward;
+            var stand = cpos + fwd * 2.2f;
+            if (Physics.Raycast(stand + Vector3.up * 2, Vector3.down, out var hit, 5, Layers.Solid, QueryTriggerInteraction.Ignore)) stand.y = hit.point.y + 0.02f;
+            yield return LookFrom(stand, cpos + Vector3.up * 1.5f);
+            yield return new WaitForSeconds(0.5f);
+            int caught0 = Meta.I.timesCaught, money0 = Meta.I.money, xp0 = Meta.I.xp, stolen0 = Meta.I.fishStolen;
+            Cmd(w => w.B(TF.Cmd.NetPocket)); yield return new WaitForSeconds(0.6f);
+            yield return Boot.Shot("w01_caught");
+            int pocket = World.I.CountFish(FC.Pocket, (int)NetBoot.LocalId), netLeft = World.I.CountFish(FC.Net, (int)NetBoot.LocalId);
+            bool ok = Meta.I.timesCaught == caught0 + 1 && Meta.I.money < money0 && Meta.I.xp < xp0 && pocket == 0 && netLeft == 0 && Meta.I.fishStolen == stolen0;
+            Log("caught " + (Meta.I.timesCaught - caught0) + " money " + money0 + " -> " + Meta.I.money + " xp " + xp0 + " -> " + Meta.I.xp + " pocket " + pocket + " net " + netLeft + " (had " + inNet + ")");
+            yield return Finish(ok ? "CAUGHT OK" : "CAUGHT FAIL");
+        }
+
+        /// <summary>LAN host that drives to a job and quits mid-job (Tools/hostquit.sh, with -tf_test joinquit).</summary>
+        public static IEnumerator HostQuit()
+        {
+            Options.Name = "HostHank"; Options.Char = 0;
+            Session.Delete(8);
+            Session.Host(8, true);
+            yield return WaitGame();
+            float t = 0;
+            while (NetPlayer.All.Count < 2 && t < 40) { t += Time.deltaTime; yield return null; }
+            Log("players " + NetPlayer.All.Count);
+            yield return new WaitForSeconds(2f);
+            Cmd(w => w.B(TF.Cmd.AcceptJob).I(0)); yield return new WaitForSeconds(0.5f);
+            Cmd(w => w.B(TF.Cmd.Travel).I(1)); yield return new WaitForSeconds(6f);
+            Log("host at job " + World.I.locId + ", quitting mid-job");
+            Session.Leave(false);
+            yield return new WaitForSeconds(4f);
+            Application.Quit();
+        }
+
+        /// <summary>LAN client: joins, follows the host to the job, and must land on the title screen with a message
+        /// when the host quits. Prints HOSTQUIT OK / FAIL.</summary>
+        public static IEnumerator JoinQuit()
+        {
+            Options.Name = "ClientCleo"; Options.Char = int.Parse(Boot.Arg("char", "1"));
+            yield return new WaitForSeconds(float.Parse(Boot.Arg("joindelay", "6"), System.Globalization.CultureInfo.InvariantCulture));
+            Session.Join("127.0.0.1");
+            yield return WaitGame(30);
+            Log("client joined, loc " + (World.I != null ? World.I.locId : -1));
+            float t = 0; while (World.I != null && World.I.locId == 0 && t < 30) { t += Time.deltaTime; yield return null; }
+            Log("client at job " + (World.I != null ? World.I.locId : -1) + ", waiting for the host to leave");
+            t = 0; while (World.I != null && t < 40) { t += Time.deltaTime; yield return null; }
+            yield return new WaitForSeconds(1f);
+            yield return Boot.Shot("x01_host_left");
+            bool inWorld = World.I != null || NetPlayer.Local != null || HUD.I != null;
+            string screen = Menus.ScreenName, msg = Menus.ErrorText;
+            Log("after host quit: world " + inWorld + " screen " + screen + " message '" + msg + "' after " + t.ToString("0.0") + " s");
+            Log(!inWorld && screen == "Error" && !string.IsNullOrEmpty(msg) && t < 30 ? "HOSTQUIT OK" : "HOSTQUIT FAIL");
+            yield return new WaitForSeconds(1f);
+            Application.Quit();
+        }
+
         static void FaceHost()
         {
             foreach (var p in NetPlayer.All) if (p.OwnerClientId == 0 && !p.IsOwner) PlayerController.I.LookAtPoint(p.transform.position + Vector3.up * 1.5f);

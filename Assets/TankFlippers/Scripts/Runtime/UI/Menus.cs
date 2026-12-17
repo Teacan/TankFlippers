@@ -45,6 +45,9 @@ namespace TF
         public static void ShowScreenPublic(int s) { Create(); if (I.backdrop == null) I.BuildBackdrop(); I.Show((Screen_)s); }
         public static void ShowTitle() { Create(); I.BuildBackdrop(); I.Show(Screen_.Title); Music.Play(6); }
         public static void Hide() { if (I == null) return; I.Show(Screen_.None); I.ClearBackdrop(); }
+        /// <summary>For tests: which menu screen is showing ("None" in game) and the last error text.</summary>
+        public static string ScreenName => I != null ? I.cur.ToString() : "";
+        public static string ErrorText => I != null ? I.errorMsg : "";
         public static void ShowError(string msg) { Create(); I.errorMsg = msg; if (I.backdrop == null) I.BuildBackdrop(); I.Show(Screen_.Error); }
         public static void ShowConnecting(string ip) { Create(); I.connectIp = ip; I.connectT = 0; I.Show(Screen_.Connecting); }
         public static void TogglePause() { Create(); if (I.cur == Screen_.Pause || I.cur == Screen_.Options || I.cur == Screen_.Help) I.Show(Screen_.None); else I.Show(Screen_.Pause); }

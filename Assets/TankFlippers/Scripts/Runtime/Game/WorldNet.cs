@@ -195,6 +195,9 @@ namespace TF
         /// <summary>Test hooks: shoppers always go for the sales shelf; send the next shopper now.</summary>
         public static bool TestShelfShoppers;
         public void ShopperNow() => shopperTimer = 0;
+        /// <summary>Test hooks: the job customer starts watching the crew now and keeps watching for a while.</summary>
+        public void TestCustomerWatch(float secs) { customerWatching = true; customerStateT = secs; }
+        public Npc CustomerNpc => customerNpc >= 0 && npcs.TryGetValue(customerNpc, out var n) ? n : null;
         readonly List<Shopper> shoppers = new List<Shopper>();
 
         void ServerNpcs(float dt)
