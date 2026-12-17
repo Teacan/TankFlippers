@@ -132,8 +132,12 @@ namespace TF
             var cl = new Vector2(Mathf.Clamp(handOff.x, -handMax.x, handMax.x), Mathf.Clamp(handOff.y, -handMax.y, handMax.y));
             var over = handOff - cl;
             handOff = cl;
-            // the view slowly re-centres on the tool (the tool stays put while the camera follows)
-            var rc = handOff * (1f - Mathf.Exp(-1.3f * Time.deltaTime));
+            // scrubbing near the middle keeps the view still; only reaching out past the dead zone makes the
+            // camera follow the tool (it stays put on the glass while the view drifts after it)
+            var dz = handMax * 0.4f;
+            var beyond = new Vector2(Mathf.Sign(handOff.x) * Mathf.Max(0f, Mathf.Abs(handOff.x) - dz.x),
+                                     Mathf.Sign(handOff.y) * Mathf.Max(0f, Mathf.Abs(handOff.y) - dz.y));
+            var rc = beyond * (1f - Mathf.Exp(-2.4f * Time.deltaTime));
             handOff -= rc;
             return over + rc;
         }

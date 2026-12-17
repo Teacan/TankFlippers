@@ -2040,12 +2040,26 @@ namespace TF
             yield return new WaitForSeconds(0.5f);
             yield return Boot.Shot(pre + "hud");
             Phone.Open(); yield return new WaitForSeconds(0.8f);
-            string[] names = { "home", "jobs", "mart", "fish", "dex", "msgs", "bank", "shop", "crew", "perks", "fishbay", "night" };
+            // a career's worth of counters, so the trophy page shows every state (locked, bronze, silver, gold)
+            Meta.I.jobsDone = 12; Meta.I.fishSaved = 70; Meta.I.fishSold = 9; Meta.I.fishStolen = 3; Meta.I.timesCaught = 1; Meta.I.fishDied = 4;
+            Meta.I.stats[(int)Stat.Netted] = 140; Meta.I.stats[(int)Stat.Litres] = 4200; Meta.I.stats[(int)Stat.Slaps] = 22; Meta.I.stats[(int)Stat.Spent] = 3100;
+            Meta.I.stats[(int)Stat.PerfectJobs] = 30; Meta.I.stats[(int)Stat.Earned] = 9800;
+            World.I.S_Meta(); // (lots of tiers at once: recorded silently)
+            int earnedBefore = Trophies.Earned(Meta.I);
+            string[] names = { "home", "jobs", "mart", "fish", "dex", "msgs", "bank", "shop", "crew", "perks", "fishbay", "night", "trophies" };
             for (int a = 0; a < names.Length; a++)
             {
                 Phone.I.GoPublic(a); yield return new WaitForSeconds(1.2f);
                 yield return Boot.Shot(pre + "phone" + a + "_" + names[a]);
             }
+            Phone.I.TrophyTab(1); yield return new WaitForSeconds(1.0f);
+            yield return Boot.Shot(pre + "phone" + names.Length + "_stats");
+            // a tier-up during play toasts on this peer (the counters above arrived silently with the session's first seconds)
+            string tl0 = Trophies.ToastLog;
+            Cmd(w => w.B(TF.Cmd.HighFive).U(NetBoot.LocalId));
+            yield return new WaitForSeconds(0.8f);
+            Log("trophies: " + earnedBefore + " earned before, " + Trophies.Earned(Meta.I) + " after a high five; toast '" + Trophies.ToastLog.Substring(tl0.Length) + "'");
+            Log(Trophies.ToastLog.Length > tl0.Length && Trophies.ToastLog.Contains("Up Top!") ? "TROPHIES OK" : "TROPHIES FAIL");
             Phone.I.Close(); yield return new WaitForSeconds(0.4f);
             Menus.TogglePause(); yield return new WaitForSeconds(0.6f);
             yield return Boot.Shot(pre + "pause");

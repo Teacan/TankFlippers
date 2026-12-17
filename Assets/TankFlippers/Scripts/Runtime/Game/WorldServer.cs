@@ -48,12 +48,17 @@ namespace TF
         public void S_Sound(SfxId s, Vector3 p) { E(Op.Sound).B((byte)s).V(p); }
         public void S_Meta() { metaDirty = true; }
         bool metaDirty;
+        /// <summary>Bump a career counter. Frequent ones (litres, sprays) ride along with the next Meta broadcast,
+        /// at most every 2 s, instead of sending the whole Meta per command.</summary>
+        public void S_Stat(Stat st, int n = 1) { Meta.I.stats[(int)st] += n; statsPending = true; }
+        bool statsPending; float statsFlushT, litresAcc;
         readonly Dictionary<ulong, float> lastGag = new Dictionary<ulong, float>();
 
         void FlushMeta()
         {
+            if (statsPending && Time.unscaledTime >= statsFlushT) metaDirty = true;
             if (!metaDirty) return;
-            metaDirty = false;
+            metaDirty = false; statsPending = false; statsFlushT = Time.unscaledTime + 2f;
             var mw = new W(); Meta.I.Write(mw);
             E(Op.Meta).Bytes(mw.ToArray()).Str(jobOut ?? "");
         }
@@ -547,6 +552,7 @@ namespace TF
                                 lp.y = Mathf.Max(lp.y, t.v.baseY - 0.02f);
                                 pos = t.v.LocalToWorld(lp);
                                 if (Meta.I.job != null && Meta.I.job.Has(Task.Rearrange) && (p.def.cat == ItemCat.Decor || p.def.cat == ItemCat.Plant)) jobDecorNew.Add(p.id);
+                                if (p.def.cat == ItemCat.Decor || p.def.cat == ItemCat.Plant) S_Stat(Stat.DecorPlaced);
                             }
                         }
                         else tank = -1;
@@ -642,6 +648,7 @@ namespace TF
                         if (Vector3.Distance(victim.transform.position, np.transform.position) > 2.6f) break;
                         S_Fx(8, victim.transform.position + Vector3.up * 1.5f, (victim.transform.position - np.transform.position).normalized);
                         NetGame.I.Knock(target, (victim.transform.position - np.transform.position).normalized * 3.5f + Vector3.up * 2f, "FISH SLAP!");
+                        S_Stat(Stat.Slaps); S_Meta();
                         break;
                     }
                 case Cmd.Water:
@@ -671,6 +678,9 @@ namespace TF
                                 S_Toast("You mixed fresh and salt water! It's BRACKISH now. Drain it fully to reset.", ToastKind.Warn, from);
                             }
                             t.murk = Mathf.Max(0, t.murk - delta * 0.6f);
+                            var sz = t.v.spec.size;
+                            litresAcc += Mathf.Min(delta, 1f - t.level) * sz.x * sz.y * sz.z * 1000f;
+                            if (litresAcc >= 1f) { int l = (int)litresAcc; litresAcc -= l; S_Stat(Stat.Litres, l); }
                         }
                         t.level = Mathf.Clamp01(t.level + delta);
                         if (delta < 0 && t.level <= 0.15f) tanksDrained.Add(t.id);
@@ -766,6 +776,7 @@ namespace TF
                         NetGame.I.Knock(target, dir * (cmd == Cmd.Shove ? 3.2f : 2.2f * power) + Vector3.up * (cmd == Cmd.Shove ? 1.5f : 0.6f * power), txt);
                         if (cmd == Cmd.Spray) S_Fx(0, victim.transform.position + Vector3.up * 1.4f, -dir);
                         else S_Sound(SfxId.Bonk, victim.transform.position + Vector3.up * 1.2f);
+                        S_Stat(Stat.Shoves);
                         break;
                     }
                 case Cmd.Scoop:
@@ -882,7 +893,7 @@ namespace TF
                         if (idx < 0 || idx >= today.Count || FishBay.Bought(Meta.I, idx)) { S_Toast("Sorry, that listing has ended.", ToastKind.Info, from); break; }
                         var l = today[idx];
                         if (Meta.I.money < l.price) { S_Toast("Not enough money!", ToastKind.Bad, from); break; }
-                        Meta.I.money -= l.price;
+                        Meta.I.money -= l.price; S_Stat(Stat.Spent, l.price);
                         if (Meta.I.bayDay != Meta.I.day) { Meta.I.bayDay = Meta.I.day; Meta.I.bayBought = 0; }
                         Meta.I.bayBought |= 1 << idx;
                         BayDeliver(l);
@@ -926,6 +937,7 @@ namespace TF
                         S_Fx(0, t.v.LocalToWorld(hit.a.pos), Vector3.up);
                         S_Sound(SfxId.Squish, t.v.LocalToWorld(hit.a.pos));
                         KillFish(hit, "stepped on by " + sp.PlayerName);
+                        S_Stat(Stat.Squashed);
                         break;
                     }
                 case Cmd.NpcGag:
@@ -938,7 +950,7 @@ namespace TF
                         if (Vector3.Distance(nv.transform.position, np.transform.position) > range) break;
                         var dir = nv.transform.position - np.transform.position; dir.y = 0;
                         S_NpcHit(nv, kind, dir.sqrMagnitude > 0.0001f ? dir.normalized : Vector3.forward, null);
-                        if (kind == NpcHit.FishSlap) S_Fx(8, nv.transform.position + Vector3.up * 1.5f, dir.normalized);
+                        if (kind == NpcHit.FishSlap) { S_Fx(8, nv.transform.position + Vector3.up * 1.5f, dir.normalized); S_Stat(Stat.Slaps); S_Meta(); }
                         break;
                     }
                 case Cmd.HighFive:
@@ -949,6 +961,7 @@ namespace TF
                         var mid = (o.transform.position + np.transform.position) * 0.5f + Vector3.up * 1.7f;
                         S_Fx(7, mid, Vector3.up);
                         S_Toast(np.PlayerName + " high-fived " + o.PlayerName + "!", ToastKind.Good);
+                        S_Stat(Stat.HighFives); S_Meta();
                         break;
                     }
                 case Cmd.AcceptJob:
@@ -1054,6 +1067,7 @@ namespace TF
                         foreach (var p in new List<PropRt>(props.Values)) if (p.tank == tid) S_RemoveProp(p);
                         int value = (int)(t.v.spec.size.x * 120);
                         E(Op.TankRemove).I(tid); Commit();
+                        S_Stat(Stat.TanksSold);
                         Money(value, "Sold a tank");
                         break;
                     }
@@ -1169,6 +1183,7 @@ namespace TF
             S_MoveFish(f, FC.Net, (int)from, Vector3.zero);
             S_Fx(0, wp, Vector3.up);
             S_Sound(SfxId.Catch, wp);
+            S_Stat(Stat.Netted);
             Dex(f.a.sp.id, 2);
             if (f.a.sp.cat == FishCat.Horror) S_Toast("You caught... " + f.a.sp.name + ". It's staring at you.", ToastKind.Info, from);
             else if (f.a.sp.rarity >= Rarity.Rare) S_Toast("Nice catch! " + f.a.sp.name + "!", ToastKind.Good, from);
@@ -1293,7 +1308,7 @@ namespace TF
             if (d.cat == ItemCat.Tool) count = 1;
             int cost = Meta.I.Price(d.price) * count;
             if (Meta.I.money < cost) { S_Toast("Not enough money!", ToastKind.Bad, from); return; }
-            Meta.I.money -= cost;
+            Meta.I.money -= cost; S_Stat(Stat.Spent, cost);
             if (d.cat == ItemCat.Supply)
             {
                 int idx = d.id == ItemDB.SaltMix ? 0 : d.id == ItemDB.SpareParts ? 1 : 2;
@@ -1322,7 +1337,7 @@ namespace TF
             var s = FishDB.Get(sp);
             int cost = Meta.I.Price(s.price) * count;
             if (Meta.I.money < cost) { S_Toast("Not enough money!", ToastKind.Bad, from); return; }
-            Meta.I.money -= cost;
+            Meta.I.money -= cost; S_Stat(Stat.Spent, cost);
             if (locId == 0) S_SpawnProp(ItemDB.FishBag, DeliveryPoint(), Quaternion.identity, false, -1, -1, 0, 0, sp, count);
             else pendingDeliveries.Add((ItemDB.FishBag, sp, count));
             Dex(sp, 1);
@@ -1807,6 +1822,7 @@ namespace TF
             sb.Append(new string('★', stars) + new string('☆', 5 - stars) + "   +" + xp + " XP");
             int oldLevel = Meta.I.Level;
             Meta.I.money += total; Meta.I.xp += xp; Meta.I.jobsDone++;
+            S_Stat(Stat.Earned, total); if (stars >= 5) S_Stat(Stat.PerfectJobs);
             if (Meta.I.Level > oldLevel) sb.Append("\n\n<color=#ffd040>LEVEL UP! You are now level " + Meta.I.Level + "!</color>");
             S_Popup("JOB COMPLETE: " + j.title, sb.ToString());
             Story.OnJobDone(j, stars);
@@ -1895,7 +1911,7 @@ namespace TF
                 }
                 if (sold > 0)
                 {
-                    Meta.I.money += income; Meta.I.fishSold += sold;
+                    Meta.I.money += income; Meta.I.fishSold += sold; S_Stat(Stat.Earned, income);
                     S_Popup("Shop report - Day " + Meta.I.day, "While you were away, customers bought <b>" + sold + " fish</b> from your display tanks.\nIncome: <b>$" + income + "</b>\n\nTip: clean tanks with lots of decor sell better!");
                 }
                 else if (slept) S_Toast("Day " + Meta.I.day + ". Rise and shine!", ToastKind.Info);

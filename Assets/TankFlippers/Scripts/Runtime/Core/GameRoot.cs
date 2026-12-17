@@ -21,6 +21,7 @@ namespace TF
             UIKit.EnsureEventSystem();
             Sfx.Init();
             Menus.Create();
+            Meta.OnChanged += Trophies.Check;
             Application.runInBackground = true;
         }
 

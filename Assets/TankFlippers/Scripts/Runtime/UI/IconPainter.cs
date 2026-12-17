@@ -176,6 +176,17 @@ namespace TF
                         float star2 = Poly(p, StarPts(V(0.8f, 0.62f), 0.06f, 0.42f));
                         return Mathf.Min(moon, Mathf.Min(star, star2));
                     });
+                case "trophy": // a cup with two handles on a stand, a star punched out of the bowl
+                    return Make("g_trophy", p =>
+                    {
+                        float cup = Mathf.Max(Circle(p, V(0.5f, 0.64f), 0.25f), p.y - 0.8f);
+                        cup = Mathf.Min(cup, Box(p, V(0.5f, 0.8f), V(0.27f, 0.035f), 0.02f));
+                        float handles = Mathf.Min(Ring(Circle(p, V(0.25f, 0.66f), 0.1f), 0.03f), Ring(Circle(p, V(0.75f, 0.66f), 0.1f), 0.03f));
+                        float stem = Box(p, V(0.5f, 0.32f), V(0.045f, 0.09f), 0.01f);
+                        float stand = Mathf.Min(Box(p, V(0.5f, 0.19f), V(0.19f, 0.05f), 0.025f), Box(p, V(0.5f, 0.26f), V(0.11f, 0.03f), 0.015f));
+                        float star = Poly(p, StarPts(V(0.5f, 0.6f), 0.1f, 0.45f));
+                        return Sub(Mathf.Min(Mathf.Min(cup, handles), Mathf.Min(stem, stand)), star);
+                    });
                 case "back":
                     return Make("g_back", p => Mathf.Min(Seg(p, V(0.58f, 0.78f), V(0.32f, 0.5f), 0.07f), Seg(p, V(0.32f, 0.5f), V(0.58f, 0.22f), 0.07f)));
             }

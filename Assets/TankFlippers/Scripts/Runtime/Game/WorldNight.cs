@@ -462,6 +462,7 @@ namespace TF
                 title = n > 0 ? "CLEAN GETAWAY" : "HOME EMPTY-HANDED";
                 heatAdd = night.alarm == NightState.Alarm ? 15f : 4f;
                 if (j.loc == Jobs.LakeLoc) Meta.I.fishStolen += n; // (heist fish were counted when pocketed)
+                if (n > 0) S_Stat(Stat.Getaways);
                 sb.Append(n > 0 ? "You got away with <b>" + n + " fish</b> worth about <b>$" + value + "</b>. They're in your pockets.\n\n" : "Nothing in your pockets... but at least nobody caught you.\n\n");
                 if (n > 0) sb.Append("Take them out with the net ([RMB]) and release them into a display tank to sell. <b>Sell them slowly</b>: if lots of stolen fish turn up in your shop at once, the police will start asking questions.");
                 if (night.alarm == NightState.Alarm) sb.Append("\n\n<color=#ffb040>Somebody saw you tonight. Police interest +15.</color>");

@@ -82,6 +82,9 @@ namespace TF
         /// <summary>Police interest 0..100: selling hot (stolen) fish raises it, more for every one sold the same day;
         /// it cools off overnight. At 100 the police raid the shop.</summary>
         public float heat; public int hotSold;
+        /// <summary>Career counters (see <see cref="Stat"/>), for trophies and the stats page.</summary>
+        public int[] stats = new int[(int)Stat.Count];
+        public int Get(Stat s) => stats[(int)s];
 
         public int Rank(Perk p) => perks[(int)p];
         public int PerksSpent { get { int n = 0; foreach (var b in perks) n += b; return n; } }
@@ -137,6 +140,7 @@ namespace TF
             w.I(gifts);
             w.I(bayDay).I(bayBought);
             w.F(heat).I(hotSold);
+            w.U16((ushort)stats.Length); foreach (var v in stats) w.I(v);
         }
 
         /// <summary>Tasks that existed when the save format was fixed; newer ones are written at the end.</summary>
@@ -163,6 +167,8 @@ namespace TF
             gifts = r.More ? r.I() : 0;
             if (r.More) { bayDay = r.I(); bayBought = r.I(); } else { bayDay = -1; bayBought = 0; }
             if (r.More) { heat = r.F(); hotSold = r.I(); } else { heat = 0; hotSold = 0; }
+            Array.Clear(stats, 0, stats.Length);
+            if (r.More) { int ns = r.U16(); for (int i = 0; i < ns; i++) { int v = r.I(); if (i < stats.Length) stats[i] = v; } }
         }
 
         public int Unread { get { int n = 0; foreach (var m in inbox) if (!m.read) n++; return n; } }

@@ -309,7 +309,7 @@ namespace TF
                             S_Fx(0, t.v.LocalToWorld(f.a.pos), Vector3.up);
                             bool wasHot = f.hot;
                             S_RemoveFish(f);
-                            Meta.I.fishSold++;
+                            Meta.I.fishSold++; S_Stat(Stat.Earned, price);
                             if (wasHot) HotSold(f);
                             Money(price, "Shopper bought a " + f.a.sp.name, n.transform.position + Vector3.up * 2f);
                         }

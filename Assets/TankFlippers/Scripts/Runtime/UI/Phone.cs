@@ -16,7 +16,7 @@ namespace TF
         RectTransform frame, screen, page, dim;
         TextMeshProUGUI clock, header;
         Image headerBar;
-        enum App { Home, Jobs, AquaMart, FishMart, Dex, Messages, Bank, Shop, Crew, Perks, FishBay, Night }
+        enum App { Home, Jobs, AquaMart, FishMart, Dex, Messages, Bank, Shop, Crew, Perks, FishBay, Night, Trophies }
         App app = App.Home;
         string pageKey = "";
         float open01;
@@ -32,7 +32,7 @@ namespace TF
             (App.Jobs, "Jobs", "jobs", "ff8a2a"), (App.AquaMart, "AquaMart", "mart", "1fc9bb"), (App.FishMart, "FishMart", "fish", "3a9cff"),
             (App.Dex, "Fishdex", "dex", "8a4aff"), (App.Messages, "Messages", "msg", "3cc85a"), (App.Bank, "Bank", "bank", "f2b81f"),
             (App.Shop, "My Shop", "shop", "ff4fa0"), (App.Crew, "Crew", "crew", "22b8e8"), (App.Perks, "Perks", "perks", "ff9a1a"),
-            (App.FishBay, "FishBay", "bay", "ff5a7a"), (App.Night, "Night", "night", "5a3ad8"),
+            (App.FishBay, "FishBay", "bay", "ff5a7a"), (App.Night, "Night", "night", "5a3ad8"), (App.Trophies, "Trophies", "trophy", "d9493f"),
         };
         static Color AppColor(App a) { foreach (var x in Apps) if (x.app == a) return Mats.Hex(x.col); return Mats.Hex("2c3870"); }
         static string AppGlyph(App a) { foreach (var x in Apps) if (x.app == a) return x.glyph; return "dot"; }
@@ -229,6 +229,7 @@ namespace TF
         }
 
         public void GoPublic(int a) => Go((App)a);
+        public void TrophyTab(int t) { trophyTab = t; Go(App.Trophies); }
 
         void Go(App a)
         {
@@ -253,6 +254,7 @@ namespace TF
                 case App.Crew: return NetPlayer.All.Count + "|" + string.Join(",", NetPlayer.All.Select(p => p.PlayerName));
                 case App.Perks: return m.Level + "|" + string.Join(",", m.perks);
                 case App.FishBay: return m.day + "|" + m.bayDay + "|" + m.bayBought + "|" + m.money;
+                case App.Trophies: return trophyTab + "|" + Trophies.Earned(m) + "|" + string.Join(",", m.stats) + "|" + m.jobsDone + "|" + m.fishSaved + "|" + m.fishSold + "|" + m.fishDied + "|" + m.day + "|" + m.debt + "|" + m.xp;
                 case App.Night: return m.day + "|" + Mathf.RoundToInt(m.heat) + "|" + m.hotSold + "|" + m.Level + "|" + (m.job != null) + "|" + (w != null ? w.locId : -1);
             }
             return "";
@@ -285,6 +287,7 @@ namespace TF
                 case App.Perks: header.text = "PERKS"; BuildPerks(); break;
                 case App.FishBay: header.text = "FISHBAY"; BuildBay(); break;
                 case App.Night: header.text = "NIGHT JOBS"; BuildNight(); break;
+                case App.Trophies: header.text = "TROPHIES"; BuildTrophies(); break;
             }
             if (scroll != null && keepScroll) { Canvas.ForceUpdateCanvases(); scroll.verticalNormalizedPosition = sp; }
         }
@@ -742,6 +745,108 @@ namespace TF
                     bool can = levelOk && m.PerkPoints > 0;
                     B(card.transform, "+", () => Cmd(x => x.B(TF.Cmd.Perk).B((byte)perk)), can ? UIKit.Coral : new Color(0.5f, 0.5f, 0.55f), 14, 34, 64, 60, 38, true);
                 }
+            }
+        }
+
+        // ---------------------------------------------------------------- Trophies
+        int trophyTab;
+        void BuildTrophies()
+        {
+            var m = Meta.I;
+            var tabs = UIKit.Node(page, "Tabs");
+            tabs.anchorMin = new Vector2(0, 1); tabs.anchorMax = new Vector2(1, 1); tabs.pivot = new Vector2(0.5f, 1); tabs.sizeDelta = new Vector2(-20, 48); tabs.anchoredPosition = new Vector2(0, -6);
+            var hl = tabs.gameObject.AddComponent<HorizontalLayoutGroup>(); hl.spacing = 6; hl.childControlWidth = true; hl.childForceExpandWidth = true; hl.childControlHeight = true;
+            string[] names = { "Trophies", "Career stats" };
+            for (int i = 0; i < names.Length; i++)
+            {
+                int c = i;
+                UIKit.Button(tabs, names[i], () => { trophyTab = c; Rebuild(false); }, trophyTab == i ? Mats.Hex("ffc21f") : new Color(0, 0, 0, 0.35f), trophyTab == i ? UIKit.Ink : Color.white, 19);
+            }
+            var list = List(60);
+            if (trophyTab == 1) { BuildStats(list, m); return; }
+
+            // summary: how many tiers, and how many trophies reached each medal
+            int earned = Trophies.Earned(m);
+            var perTier = new int[3];
+            foreach (var d in Trophies.All) { int t = Trophies.Tier(d, m); for (int k = 0; k < t; k++) perTier[k]++; }
+            var sum = Card(list, Mats.Hex("2a2350"), 128);
+            T(sum.transform, earned + "<size=60%><color=#b0a8e0> / " + Trophies.Max + "</color></size>", 52, Color.white, 22, 10, 260, 64, UIKit.Title);
+            T(sum.transform, "medals earned by the crew", 17, new Color(1, 1, 1, 0.7f), 24, 70, 260, 24);
+            for (int k = 0; k < 3; k++)
+            {
+                var md = UIKit.Panel(sum.transform, Mats.Hex(Trophies.TierCols[k]), 20, Trophies.TierNames[k]);
+                md.rectTransform.At(1, 1, new Vector2(-20 - (2 - k) * 76, -16), new Vector2(66, 66)); md.rectTransform.pivot = new Vector2(1, 1);
+                UIKit.Outline(md, UIKit.Ink, 3);
+                var mt = UIKit.Text(md.transform, perTier[k].ToString(), 28, UIKit.Ink, UIKit.Title, TextAlignmentOptions.Center, "N"); mt.rectTransform.Fill();
+                var ml = UIKit.Text(sum.transform, Trophies.TierNames[k], 14, new Color(1, 1, 1, 0.75f), UIKit.Bold, TextAlignmentOptions.Center, "L" + k);
+                ml.rectTransform.At(1, 1, new Vector2(-20 - (2 - k) * 76, -84), new Vector2(66, 20)); ml.rectTransform.pivot = new Vector2(1, 1);
+            }
+            Bar(sum.transform, earned / (float)Trophies.Max, Mats.Hex("ffc21f"), 22, 104, 480, 10);
+
+            foreach (var d in Trophies.All)
+            {
+                int tier = Trophies.Tier(d, m), v = Trophies.Value(d, m);
+                var card = Card(list, tier == 3 ? Mats.Hex("fff1c4") : Mats.Hex("f4f1ea"), 122);
+                var ic = UIKit.Panel(card.transform, tier > 0 ? Mats.Hex(d.col) : Mats.Hex("b8b4aa"), 18, "Icon");
+                ic.rectTransform.At(0, 1, new Vector2(12, -12), new Vector2(78, 78));
+                UIKit.Outline(ic, tier > 0 ? Mats.Hex(Trophies.TierCols[tier - 1]) : UIKit.Ink, tier > 0 ? 5 : 3);
+                var g = UIKit.Text(ic.transform, d.glyph, 42, tier > 0 ? Color.white : new Color(1, 1, 1, 0.75f), UIKit.Bold, TextAlignmentOptions.Center, "G");
+                g.rectTransform.Fill(); g.outlineWidth = 0.2f; g.outlineColor = new Color32(11, 15, 31, 255);
+                string pips = "";
+                for (int k = 0; k < 3; k++) pips += k < tier ? "<color=#" + Trophies.TierCols[k] + ">●</color>" : "<color=#c8c4ba>●</color>";
+                T(card.transform, pips, 22, UIKit.Ink, 12, 90, 78, 26, UIKit.Bold, TextAlignmentOptions.Center);
+                T(card.transform, d.name, 24, UIKit.Ink, 104, 10, 300, 34, UIKit.Title);
+                string tl = tier > 0 ? "<color=#" + (tier == 1 ? "b0682a" : tier == 2 ? "6a7590" : "c08a00") + ">" + Trophies.TierNames[tier - 1].ToUpper() + "</color>" : "<color=#9a968c>LOCKED</color>";
+                T(card.transform, tl, 17, UIKit.Ink, 104, 15, 396, 26, UIKit.Title, TextAlignmentOptions.TopRight);
+                T(card.transform, d.desc, 17, new Color(0.05f, 0.06f, 0.12f, 0.82f), 104, 44, 396, 26);
+                int prev = tier > 0 ? d.tiers[tier - 1] : 0, next = d.tiers[Mathf.Min(tier, 2)];
+                float k01 = tier >= 3 ? 1f : Mathf.Clamp01((v - prev) / (float)Mathf.Max(1, next - prev));
+                Bar(card.transform, k01, tier >= 3 ? Mats.Hex("ffc21f") : Mats.Hex(d.col), 104, 76, 396, 12);
+                string pl = tier >= 3 ? "<b>Complete!</b>  " + Trophies.Num(v, d.unit) : Trophies.Num(v, d.unit) + " / <b>" + Trophies.Num(next, d.unit) + "</b>  for " + Trophies.TierNames[tier];
+                T(card.transform, pl, 16, new Color(0.05f, 0.06f, 0.12f, 0.75f), 104, 92, 396, 24);
+            }
+        }
+
+        void Bar(Transform p, float k, Color c, float x, float y, float w, float h)
+        {
+            var bg = UIKit.Panel(p, new Color(0, 0, 0, 0.18f), Mathf.RoundToInt(h * 0.5f), "BarBg");
+            bg.rectTransform.At(0, 1, new Vector2(x, -y), new Vector2(w, h));
+            if (k <= 0.001f) return;
+            var f = UIKit.Panel(bg.transform, c, Mathf.RoundToInt(h * 0.5f), "Bar");
+            f.rectTransform.anchorMin = Vector2.zero; f.rectTransform.anchorMax = new Vector2(Mathf.Max(h / w, Mathf.Clamp01(k)), 1); f.rectTransform.offsetMin = f.rectTransform.offsetMax = Vector2.zero;
+        }
+
+        void BuildStats(RectTransform list, Meta m)
+        {
+            StatCard(list, "JOBS", Mats.Hex("ff8a2a"), new[] {
+                ("Jobs done", m.jobsDone.ToString("#,0")), ("Five-star jobs", m.Get(Stat.PerfectJobs).ToString("#,0")),
+                ("Days in business", m.day.ToString()), ("Level", m.Level + "  <size=80%>(" + m.xp.ToString("#,0") + " XP)</size>"),
+                ("Debt left", UIKit.Money(m.debt)) });
+            StatCard(list, "FISH", Mats.Hex("3a9cff"), new[] {
+                ("Fish netted", m.Get(Stat.Netted).ToString("#,0")), ("Fish rescued", m.fishSaved.ToString("#,0")),
+                ("Species caught", m.DexCount(2) + " / " + FishDB.Count), ("Species seen", m.DexCount(1) + " / " + FishDB.Count),
+                ("Fish lost", m.fishDied.ToString("#,0")), ("Fish squashed", m.Get(Stat.Squashed).ToString("#,0")) });
+            StatCard(list, "SHOP AND MONEY", Mats.Hex("3cc85a"), new[] {
+                ("Money earned", UIKit.Money(m.Get(Stat.Earned))), ("Money spent", UIKit.Money(m.Get(Stat.Spent))),
+                ("Fish sold", m.fishSold.ToString("#,0")), ("Tanks sold", m.Get(Stat.TanksSold).ToString("#,0")),
+                ("Water poured", m.Get(Stat.Litres).ToString("#,0") + " L"), ("Decor placed", m.Get(Stat.DecorPlaced).ToString("#,0")) });
+            StatCard(list, "MISCHIEF", Mats.Hex("ff5a7a"), new[] {
+                ("Fish slaps", m.Get(Stat.Slaps).ToString("#,0")), ("High fives", m.Get(Stat.HighFives).ToString("#,0")),
+                ("Shoves and hosings", m.Get(Stat.Shoves).ToString("#,0")), ("Fish \"borrowed\"", m.fishStolen.ToString("#,0")),
+                ("Clean getaways", m.Get(Stat.Getaways).ToString("#,0")), ("Times caught", m.timesCaught.ToString("#,0")),
+                ("Police interest", Mathf.RoundToInt(m.heat) + "%") });
+        }
+
+        void StatCard(RectTransform list, string title, Color col, (string label, string value)[] rows)
+        {
+            var card = Card(list, new Color(0, 0, 0, 0.3f), 58 + rows.Length * 34);
+            T(card.transform, title, 20, col, 20, 14, 400, 30, UIKit.Title);
+            for (int i = 0; i < rows.Length; i++)
+            {
+                float y = 50 + i * 34;
+                if (i % 2 == 0) { var z = UIKit.Panel(card.transform, new Color(1, 1, 1, 0.05f), 8, "Z"); z.rectTransform.At(0, 1, new Vector2(10, -y + 2), new Vector2(500, 34)); }
+                T(card.transform, rows[i].label, 21, new Color(1, 1, 1, 0.82f), 20, y + 2, 300, 32);
+                T(card.transform, rows[i].value, 21, Color.white, 20, y + 2, 480, 32, UIKit.Bold, TextAlignmentOptions.TopRight);
             }
         }
 
