@@ -10,7 +10,7 @@ namespace TF
             NetScoop = 9, Water = 10, Murk = 11, Unmount = 12, Install = 13, Repaired = 14, Interact = 15, Buy = 16, AcceptJob = 17,
             PayDebt = 18, Spray = 37, Shove = 38, Chat = 19, BagRelease = 20, Feed = 21, Strokes = 22, DropAll = 23, NetDrop = 24, ReadMsg = 25, Sleep = 26,
             RenameShop = 27, SellTank = 28, Travel = 29, NetSlap = 30, Abandon = 31, PlaceTank = 32, BuyFish = 33, HighFive = 34, Emote = 35, DirtReq = 36,
-            NetCatch = 39, HoseGrab = 40, HoseDrop = 41, NpcGag = 42;
+            NetCatch = 39, HoseGrab = 40, HoseDrop = 41, NpcGag = 42, Stomp = 43;
     }
 
     public partial class World
@@ -151,6 +151,7 @@ namespace TF
                 var list = new List<FishAgent>();
                 foreach (var f in fish.Values) if (f.c == FC.Tank && f.cid == t.id) list.Add(f.a);
                 bool shallow = t.level < 0.3f;
+                UpdateOxygen(t, filterOk, dt);
                 // threat: nearest player net
                 Vector3? threat = null;
                 foreach (var np in NetPlayer.All)
@@ -165,25 +166,52 @@ namespace TF
                     float top = t.v.WaterTopLocal - 0.02f;
                     var mx = b.max; mx.y = Mathf.Max(b.min.y + 0.02f, Mathf.Min(mx.y, top)); b.max = mx;
                 }
+                // out of air: everyone crowds the surface, gulping
+                if (t.oxygen < 0.4f && t.level > 0.1f)
+                    foreach (var a in list)
+                        if (a.state == FishState.Swim && a.target.y < b.max.y - 0.04f) { a.target = new Vector3(a.target.x, b.max.y - 0.01f, a.target.z); a.retarget = Mathf.Max(a.retarget, 1.5f); }
                 FishSim.Step(list, b, dt, threat, shallow, rng);
+                int strandedN = 0;
                 foreach (var a in list)
                 {
                     var f = fish[a.uid];
                     if (a.state == FishState.Dead) continue;
                     bool wrongWater = !(a.sp.water == t.type || (t.type == Water.Brackish && a.sp.water != Water.None) || a.sp.water == Water.None);
                     if (t.type == Water.Brackish && a.sp.water != Water.Brackish) wrongWater = Time.time % 3 < 1.5f;
-                    if (t.level < 0.05f) a.dryTime += dt * 2f;
-                    else if (shallow) a.dryTime += dt * 0.5f;
+                    bool stranded = Stranded(t, a.sp, false);
+                    if (stranded)
+                    {
+                        // lying on the gravel: it flops about a bit and doesn't last long
+                        strandedN++;
+                        a.dryTime += dt;
+                        a.pos.y = t.v.baseY + 0.012f; a.pitch = 0; a.speed01 = 0; a.vel = Vector3.zero;
+                        if (rng.NextDouble() < dt * 1.5)
+                        {
+                            var inner = t.v.spec.size * 0.5f;
+                            a.pos.x = Mathf.Clamp(a.pos.x + ((float)rng.NextDouble() - 0.5f) * 0.08f, -inner.x + 0.04f, inner.x - 0.04f);
+                            a.pos.z = Mathf.Clamp(a.pos.z + ((float)rng.NextDouble() - 0.5f) * 0.08f, -inner.z + 0.04f, inner.z - 0.04f);
+                            a.yaw += ((float)rng.NextDouble() - 0.5f) * 120f;
+                        }
+                    }
+                    else if (shallow) a.dryTime = Mathf.Min(a.dryTime + dt * 0.3f, 40f);
                     else a.dryTime = Mathf.Max(0, a.dryTime - dt);
                     float oldSick = a.sick;
                     if (wrongWater && t.level > 0.05f) a.sick += dt / 45f;
-                    if (a.dryTime > 10f) a.sick += dt / 25f;
-                    if (a.sick > 0 && !wrongWater && a.dryTime <= 0) a.sick = Mathf.Max(0, a.sick - dt / 120f);
+                    if (stranded && a.dryTime > 2f) a.sick += dt / (11f + a.uid % 7); // ~13–19 s on dry gravel
+                    else if (a.dryTime > 20f) a.sick += dt / 60f;              // long in very shallow water
+                    bool noAir = t.oxygen <= 0f && t.level > 0.1f && !stranded;
+                    if (noAir) a.sick += dt / (8f + a.uid % 9);                // 8–16 s each, not all in the same second
+                    if (a.sick > 0 && !wrongWater && a.dryTime <= 0 && !noAir) a.sick = Mathf.Max(0, a.sick - dt / 120f);
                     if (Mathf.Abs(a.sick - oldSick) > 0.05f || (a.sick >= 1f))
                     {
-                        if (a.sick >= 1f) KillFish(f, wrongWater ? "wrong water" : "no water");
+                        if (a.sick >= 1f) KillFish(f, wrongWater ? "wrong water" : stranded ? "stranded without water" : noAir ? "no air" : "no water");
                         else S_MoveFish(f, f.c, f.cid, a.pos);
                     }
+                }
+                if (strandedN > 0 && Time.time - t.strandWarnAt > 20f)
+                {
+                    t.strandWarnAt = Time.time;
+                    S_Toast(strandedN + (strandedN == 1 ? " fish is" : " fish are") + " flopping on dry gravel! Refill fast or net " + (strandedN == 1 ? "it" : "them") + " out!", ToastKind.Bad);
                 }
             }
             // fish outside tanks
@@ -246,6 +274,34 @@ namespace TF
             FlushMeta();
         }
 
+        /// <summary>Air in a tank: a working air pump keeps it topped up. Unplug it (with fish inside) and the fish
+        /// use it up: about 40–100 s depending on how many there are, twice that with a running filter.</summary>
+        void UpdateOxygen(TankRt t, bool filterOk, float dt)
+        {
+            var pump = EquipIn(t, EquipType.AirPump);
+            bool pumpOk = pump != null && !pump.broken;
+            if (pumpOk) t.airOut = false;
+            int alive = 0; foreach (var f in fish.Values) if (f.c == FC.Tank && f.cid == t.id && f.a.state != FishState.Dead) alive++;
+            float secs = -1;
+            if (t.airOut && alive > 0 && t.level > 0.1f)
+            {
+                float life = Mathf.Clamp(100f - alive * 5f, 40f, 100f) * (filterOk ? 2f : 1f);
+                t.oxygen = Mathf.Max(0, t.oxygen - dt / life);
+                secs = t.oxygen * life;
+                if (t.oxygen < 0.35f && t.oxygen > 0 && Time.time - t.gaspWarnAt > 25f) { t.gaspWarnAt = Time.time; S_Toast("The fish are gasping for air! Plug an air pump back in!", ToastKind.Bad); }
+            }
+            else t.oxygen = Mathf.Min(1f, t.oxygen + dt * (pumpOk ? 0.1f : 0.03f));
+            t.airSecondsLeft = secs;
+            if (Mathf.Abs(t.oxygen - t.sentOxygen) > 0.02f || t.airOut != t.sentAirOut || t.oxygen >= 1f && t.sentOxygen < 1f || t.oxygen <= 0f && t.sentOxygen > 0f)
+            {
+                t.sentOxygen = t.oxygen; t.sentAirOut = t.airOut;
+                E(Op.Air).I(t.id).B((byte)Mathf.RoundToInt(t.oxygen * 255)).Bo(t.airOut).U16((ushort)(secs < 0 ? 65535 : Mathf.Clamp(Mathf.RoundToInt(secs), 0, 65534)));
+                Commit();
+            }
+        }
+
+        public int CountAlive(int tankId) { int n = 0; foreach (var f in fish.Values) if (f.c == FC.Tank && f.cid == tankId && f.a.state != FishState.Dead) n++; return n; }
+
         void KillFish(FishRt f, string why)
         {
             f.a.state = FishState.Dead; f.a.sick = 1;
@@ -275,6 +331,8 @@ namespace TF
             {
                 w.B(Op.FishSpawn).I(f.a.uid).I(f.a.sp.id).B((byte)f.c).I(f.cid).V(f.c == FC.Tank ? f.a.pos : f.v.transform.localPosition).B(f.a.flags).F(f.a.sick).Bo(f.a.state == FishState.Dead).Bo(f.a.owned).Bo(f.stolen);
             }
+            foreach (var t in tanks.Values)
+                if (t.oxygen < 1f || t.airOut) w.B(Op.Air).I(t.id).B((byte)Mathf.RoundToInt(t.oxygen * 255)).Bo(t.airOut).U16((ushort)(t.airSecondsLeft < 0 ? 65535 : Mathf.Clamp(Mathf.RoundToInt(t.airSecondsLeft), 0, 65534)));
             foreach (var kv in DirtSurface.Registry)
             {
                 var d = kv.Value;
@@ -493,8 +551,18 @@ namespace TF
                         if (!props.TryGetValue(id, out var p) || p.slot < 0 || HeldBy(from) != null) break;
                         if (p.tank >= 0 && jobSlotOrig.ContainsKey(p.tank * 8 + p.slot)) jobSlotTouched.Add(p.tank * 8 + p.slot);
                         var pos = p.T.position;
+                        bool pumpOut = p.def.equip == EquipType.AirPump && !p.broken && p.tank >= 0 && tanks.TryGetValue(p.tank, out var pt) && pt.level > 0.1f
+                            && CountAlive(p.tank) > 0;
+                        int pumpTank = p.tank;
                         E(Op.PropHold).I(id).U(from); Commit();
                         S_Sound(SfxId.Unscrew, pos);
+                        if (pumpOut && tanks.TryGetValue(pumpTank, out var at))
+                        {
+                            at.airOut = true;
+                            int n = CountAlive(pumpTank);
+                            float life = Mathf.Clamp(100f - n * 5f, 40f, 100f) * (EquipIn(at, EquipType.Filter) is PropRt fp && !fp.broken ? 2f : 1f) * at.oxygen;
+                            S_Toast("Air pump unplugged! The fish have about " + Mathf.RoundToInt(life / 5f) * 5 + " s of air. Plug a pump back in!", ToastKind.Warn);
+                        }
                         S_Toast(p.broken ? "Removed broken " + p.def.name + ". Bring it to the repair bench at the shop!" : "Removed " + p.def.name + ".", ToastKind.Info, from);
                         break;
                     }
@@ -558,6 +626,30 @@ namespace TF
                         NetGame.I.Knock(target, dir * (cmd == Cmd.Shove ? 3.2f : 2.2f * power) + Vector3.up * (cmd == Cmd.Shove ? 1.5f : 0.6f * power), txt);
                         if (cmd == Cmd.Spray) S_Fx(0, victim.transform.position + Vector3.up * 1.4f, -dir);
                         else S_Sound(SfxId.Bonk, victim.transform.position + Vector3.up * 1.2f);
+                        break;
+                    }
+                case Cmd.Stomp:
+                    {
+                        // a player standing in a tank put a foot down: a fish near that foot may not make it
+                        int tid = r.I(); var foot = r.V();
+                        var sp = NetPlayer.Get(from);
+                        if (sp == null || !tanks.TryGetValue(tid, out var t) || t.level < 0.05f) break;
+                        var lp = t.v.WorldToLocal(sp.transform.position);
+                        var inner = t.v.spec.size * 0.5f;
+                        if (Mathf.Abs(lp.x) > inner.x + 0.1f || Mathf.Abs(lp.z) > inner.z + 0.1f || lp.y > t.v.glassBottom + t.v.spec.size.y + 0.3f) break; // not actually in there
+                        var lf = t.v.WorldToLocal(foot);
+                        FishRt hit = null; float best = 0.42f;
+                        foreach (var f in fish.Values)
+                        {
+                            if (f.c != FC.Tank || f.cid != tid || f.a.state == FishState.Dead) continue;
+                            var d = f.a.pos - lf; if (d.y > 0.55f) continue; // swimming well above your boots
+                            d.y = 0; float m = d.magnitude;
+                            if (m < best) { best = m; hit = f; }
+                        }
+                        if (hit == null) break;
+                        S_Fx(0, t.v.LocalToWorld(hit.a.pos), Vector3.up);
+                        S_Sound(SfxId.Squish, t.v.LocalToWorld(hit.a.pos));
+                        KillFish(hit, "stepped on by " + sp.PlayerName);
                         break;
                     }
                 case Cmd.NpcGag:

@@ -780,6 +780,97 @@ namespace TF
         }
         static Vector3 Flat(Vector3 v) { v.y = 0; return v; }
 
+        /// <summary>Fish life (-tf_test fishlife): an unplugged air pump runs a timer the fish die at, fish in a drained
+        /// tank flop on the gravel and die, wading through a big tank squashes fish.</summary>
+        public static IEnumerator FishLife()
+        {
+            Options.Name = "Tester"; Options.Char = 0;
+            Session.Delete(4);
+            Session.Host(4, false);
+            yield return WaitGame();
+            Meta.I.tutorialDone = true; Meta.I.xp = 20000;
+            HUD.CloseAllPopups();
+            var j = Jobs.Make(4, new System.Random(5), Meta.I.Level);
+            j.tasks = (1 << (int)Task.Catch) | (1 << (int)Task.Drain); j.broken = 0; j.junk = 0; j.decorWanted = 0; j.fish = 10; j.water = Water.Fresh;
+            Meta.I.board.Insert(0, j);
+            Cmd(w => w.B(TF.Cmd.AcceptJob).I(0)); yield return new WaitForSeconds(0.4f);
+            Cmd(w => w.B(TF.Cmd.Travel).I(1)); yield return new WaitForSeconds(2.5f);
+            HUD.CloseAllPopups();
+            var tl = new System.Collections.Generic.List<TankRt>(World.I.tanks.Values);
+            int Dead(TankRt t) { int n = 0; foreach (var f in World.I.fish.Values) if (f.c == FC.Tank && f.cid == t.id && f.a.state == FishState.Dead) n++; return n; }
+
+            // ---- 1. air: unplug the pump, the timer runs, at zero the fish die
+            TankRt ta = null;
+            foreach (var t in tl) if (World.I.EquipIn(t, EquipType.AirPump) != null && World.I.CountAlive(t.id) > 0) { ta = t; break; }
+            if (ta == null)
+                foreach (var t in tl)
+                    if (World.I.EquipIn(t, EquipType.AirPump) == null && World.I.CountAlive(t.id) > 0)
+                    {
+                        var pump = ItemDB.ByModel(ItemDB.All.Find(d => d.equip == EquipType.AirPump).model);
+                        World.I.S_SpawnProp(pump.id, t.v.transform.position, Quaternion.identity, false, t.id, (int)EquipType.AirPump);
+                        ta = t; break;
+                    }
+            yield return new WaitForSeconds(0.5f);
+            var pumpProp = World.I.EquipIn(ta, EquipType.AirPump);
+            int pid = pumpProp.id;
+            yield return FaceTank(ta, 1.0f, 0.1f);
+            Cmd(w => w.B(TF.Cmd.Unmount).I(pid)); yield return new WaitForSeconds(0.4f);
+            float ox0 = ta.oxygen; yield return new WaitForSeconds(3f); float ox1 = ta.oxygen;
+            Log("air: pump unplugged, airOut " + ta.airOut + ", oxygen " + ox0.ToString("0.000") + " -> " + ox1.ToString("0.000") + " in 3 s, " + ta.airSecondsLeft.ToString("0") + " s left");
+            ta.oxygen = 0.06f; // fast-forward
+            yield return new WaitForSeconds(2.5f);
+            yield return FaceTank(ta, 1.0f, 0.1f);
+            yield return Boot.Shot("f01_gasping");
+            for (float t = 0; t < 20f && Dead(ta) == 0; t += 0.5f) yield return new WaitForSeconds(0.5f);
+            int deadAir = Dead(ta);
+            Log("air ran out: " + deadAir + " dead" + (ta.airOut && ox1 < ox0 && deadAir > 0 ? "  AIR OK" : "  AIR FAIL"));
+            // plug it back in: the timer stops and the air comes back
+            Cmd(w => w.B(TF.Cmd.Install).I(pid).I(ta.id)); yield return new WaitForSeconds(1.5f);
+            Log("pump back in: airOut " + ta.airOut + " oxygen " + ta.oxygen.ToString("0.00") + (!ta.airOut && ta.oxygen > 0.05f ? "  REPLUG OK" : "  REPLUG FAIL"));
+
+            // ---- 2. drain a tank with fish in it: they flop on the gravel, then die
+            TankRt tb = tl.Find(t => t != ta && World.I.CountAlive(t.id) > 0) ?? ta;
+            int tbid = tb.id;
+            for (float t = 0; t < 10f && tb.level > 0.01f; t += 0.25f) { Cmd(w => w.B(TF.Cmd.Water).I(tbid).F(-0.25f).B((byte)Water.Fresh)); yield return new WaitForSeconds(0.25f); }
+            yield return new WaitForSeconds(2.0f);
+            int flop = 0, alive = 0;
+            foreach (var f in World.I.fish.Values) if (f.c == FC.Tank && f.cid == tbid && f.a.state != FishState.Dead) { alive++; if (f.v.flopping) flop++; }
+            yield return FaceTank(tb, 0.75f, -tb.v.spec.size.y * 0.35f);
+            yield return Boot.Shot("f02_stranded");
+            for (float t = 0; t < 25f && World.I.CountAlive(tbid) > 0; t += 0.5f) yield return new WaitForSeconds(0.5f);
+            Log("drained with fish: " + flop + "/" + alive + " flopping, alive after the wait " + World.I.CountAlive(tbid) + (alive > 0 && flop == alive && World.I.CountAlive(tbid) == 0 ? "  STRANDED OK" : "  STRANDED FAIL"));
+
+            // ---- 3. wade through a big tank full of fish
+            Cmd(w => w.B(TF.Cmd.Travel).I(0)); yield return new WaitForSeconds(2.5f);
+            HUD.CloseAllPopups();
+            var j2 = Jobs.Make(11, new System.Random(9), Meta.I.Level);
+            j2.tasks = 1 << (int)Task.Catch; j2.broken = 0; j2.junk = 0; j2.decorWanted = 0; j2.fish = 40;
+            Meta.I.board.Insert(0, j2);
+            Cmd(w => w.B(TF.Cmd.AcceptJob).I(0)); yield return new WaitForSeconds(0.4f);
+            Cmd(w => w.B(TF.Cmd.Travel).I(1)); yield return new WaitForSeconds(2.5f);
+            HUD.CloseAllPopups();
+            var big = FirstTank(); var bs = big.v.spec.size;
+            int alive0 = World.I.CountAlive(big.id);
+            var inside = big.v.transform.TransformPoint(new Vector3(-bs.x * 0.3f, big.v.baseY + 0.02f, 0));
+            yield return LookFrom(inside, big.v.transform.TransformPoint(new Vector3(bs.x * 0.4f, big.v.baseY + 0.5f, 0)));
+            yield return new WaitForSeconds(0.3f);
+            bool inTank = big.v.LocalInTank;
+            In.FakeMove = new Vector2(0, 1);
+            for (float t = 0; t < 6f; t += Time.deltaTime)
+            {
+                PlayerController.I.LookAtPoint(big.v.transform.TransformPoint(new Vector3(Mathf.Sin(t * 0.9f) * bs.x * 0.4f, big.v.baseY + 0.5f, Mathf.Cos(t * 0.9f) * bs.z * 0.35f)));
+                if (t > 2f && t < 2.05f) yield return Boot.Shot("f03_wading");
+                yield return null;
+            }
+            In.FakeMove = Vector2.zero;
+            yield return new WaitForSeconds(0.5f);
+            int squashed = alive0 - World.I.CountAlive(big.id);
+            Log("wading in " + World.I.info.name + ": in tank " + inTank + ", squashed " + squashed + " of " + alive0 + (inTank && squashed > 0 ? "  WADE OK" : "  WADE FAIL"));
+            Session.Leave(false);
+            yield return new WaitForSeconds(0.5f);
+            Application.Quit();
+        }
+
         /// <summary>Dirt visibility: prop masks, faint dirt film and the near-done outline (-tf_test dirt).</summary>
         public static IEnumerator Dirt()
         {

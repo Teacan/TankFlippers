@@ -481,6 +481,7 @@ namespace TF
             }
             UpdateBubbles();
             UpdatePondBlocker();
+            UpdateLocalInTank();
             if (lilies != null)
             {
                 // lily pads ride the surface and settle on the bottom when it's drained
@@ -575,6 +576,18 @@ namespace TF
         BoxCollider pondBlocker; float pondEdgeTop;
         /// <summary>The local player is down in this (pond) basin.</summary>
         public bool LocalInPond { get; private set; }
+        /// <summary>The local player is standing inside this tank (not a pond: that's LocalInPond).</summary>
+        public bool LocalInTank { get; private set; }
+
+        /// <summary>Climbing into a tank: is the local player's body inside the glass?</summary>
+        void UpdateLocalInTank()
+        {
+            var pc = PlayerController.I;
+            if (pc == null || spec.Pond) { LocalInTank = false; return; }
+            var lp = transform.InverseTransformPoint(pc.transform.position);
+            var s = spec.size;
+            LocalInTank = Mathf.Abs(lp.x) < s.x * 0.5f && Mathf.Abs(lp.z) < s.z * 0.5f && lp.y > glassBottom - 0.15f && lp.y < glassBottom + s.y * 0.85f;
+        }
 
         /// <summary>With water in the pond an invisible wall keeps the local player out; once it's drained they can
         /// climb in (and the wall stays off until they're back out and clear of the edge).</summary>

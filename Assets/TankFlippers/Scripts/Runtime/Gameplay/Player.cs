@@ -136,6 +136,42 @@ namespace TF
             yaw = yaw_; pitch = pitch_; vel = Vector3.zero; leashFrame = -10; // a teleport drops any hose / scrub leash
         }
 
+        // ------------------------------------------------------------------ standing in a tank full of fish
+        float wadeDist; TankRt wadeTank; float wadeWarnAt = -99;
+        /// <summary>The tank with water the local player is standing in (null if none).</summary>
+        static TankRt WadingIn()
+        {
+            if (World.I == null) return null;
+            foreach (var t in World.I.tanks.Values) if (t.v != null && t.v.LocalInTank && t.level > 0.05f) return t;
+            return null;
+        }
+
+        /// <summary>Every step in a tank with fish in it can squash one (the server decides which, if any).</summary>
+        void UpdateWading(TankRt t, float dt)
+        {
+            if (t != wadeTank)
+            {
+                wadeTank = t; wadeDist = 0;
+                if (t != null)
+                {
+                    Sfx.Play(SfxId.Splash, 0.6f);
+                    Fx.Splash(transform.position + Vector3.up * 0.3f, Vector3.up, 10);
+                    int n = World.I.CountAlive(t.id);
+                    if (n > 0 && Time.time - wadeWarnAt > 15f) { wadeWarnAt = Time.time; HUD.Toast("You're standing IN the tank! Every step could squash one of the " + n + " fish...", ToastKind.Warn); }
+                }
+            }
+            if (t == null || !cc.isGrounded) return;
+            wadeDist += Speed * dt;
+            if (wadeDist < 0.4f) return;
+            wadeDist = 0;
+            if (Random.value < 0.6f) Fx.Splash(transform.position + Vector3.up * 0.15f, Vector3.up, 3);
+            if (Random.value < 0.45f && World.I.CountAlive(t.id) > 0)
+            {
+                int tid = t.id; var foot = transform.position + transform.right * (Random.value < 0.5f ? -0.12f : 0.12f);
+                NetGame.I.Cmd(new W().B(TF.Cmd.Stomp).I(tid).V(foot).ToArray());
+            }
+        }
+
         public void Knock(Vector3 impulse)
         {
             vel += impulse;
@@ -185,6 +221,8 @@ namespace TF
             float maxSpd = crouching ? 1.8f : sprint ? 5.8f : 3.5f;
             if (PlayerTools.I != null && PlayerTools.I.Busy) maxSpd *= 0.75f;
             if (PlayerTools.I != null && PlayerTools.I.engaged) maxSpd *= 0.45f; // scrubbing: shuffle along the glass
+            var wadeIn = WadingIn();
+            if (wadeIn != null) maxSpd *= 0.55f; // knee-deep in a tank
             var fwd = Quaternion.Euler(0, yaw, 0);
             var wish = fwd * new Vector3(input.x, 0, input.y) * maxSpd;
             bool grounded = cc.isGrounded;
@@ -224,6 +262,7 @@ namespace TF
             }
             if ((flags & CollisionFlags.Above) != 0 && vel.y > 0) vel.y = 0;
             Speed = new Vector3(cc.velocity.x, 0, cc.velocity.z).magnitude;
+            UpdateWading(wadeIn, dt);
             if (transform.position.y < -25f) Respawn();
             // camera
             eye = Mathf.Lerp(eye, crouching ? 1.1f : 1.62f, 1 - Mathf.Exp(-10 * dt));

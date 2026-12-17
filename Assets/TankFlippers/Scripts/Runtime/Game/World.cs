@@ -12,7 +12,7 @@ namespace TF
             PropSpawn = 7, PropPlace = 8, PropHold = 9, PropRemove = 10, PropBroken = 11, PropThrow = 12,
             FishSpawn = 13, FishMove = 14, FishRemove = 15, Strokes = 16, DirtSnap = 17, Fx = 18, Toast = 19,
             Chat = 20, Meta = 21, NpcSpawn = 22, NpcGoal = 23, NpcRemove = 24, NpcSay = 25, PropContent = 26,
-            Sound = 27, Popup = 28, DirtClear = 29, Caught = 30, Hose = 31, NpcReact = 32;
+            Sound = 27, Popup = 28, DirtClear = 29, Caught = 30, Hose = 31, NpcReact = 32, Air = 33;
     }
 
     public class TankRt
@@ -25,6 +25,13 @@ namespace TF
         public bool shop; // belongs to player's shop (persisted)
         public int dirtSeed; public byte dirtAmt;
         public float wrongWaterTime;
+        /// <summary>Air left in the water (1 = fine). Drains while <see cref="airOut"/> (its working air pump was
+        /// unplugged) and fish breathe it; at 0 they suffocate. Server-driven, replicated via Op.Air.</summary>
+        public float oxygen = 1f; public bool airOut;
+        public float sentOxygen = 1f; public bool sentAirOut;
+        /// <summary>Server: seconds of air the fish have left at the current rate (for the HUD).</summary>
+        public float airSecondsLeft = -1;
+        public float strandWarnAt = -99, gaspWarnAt = -99;
     }
 
     public class PropRt
@@ -141,6 +148,12 @@ namespace TF
                     {
                         int id = r.I(); float lvl = r.F(), murk = r.F(); var type = (Water)r.B();
                         if (tanks.TryGetValue(id, out var t)) { t.level = lvl; t.murk = murk; t.type = type; t.v.SetWater(lvl, murk, type); }
+                        break;
+                    }
+                case Op.Air:
+                    {
+                        int id = r.I(); float ox = r.B() / 255f; bool outA = r.Bo(); float secs = r.U16();
+                        if (tanks.TryGetValue(id, out var t)) { t.oxygen = ox; t.airOut = outA; t.airSecondsLeft = secs >= 65535 ? -1 : secs; }
                         break;
                     }
                 case Op.TankRemove:
@@ -464,6 +477,14 @@ namespace TF
             return null;
         }
 
+        /// <summary>The water in <paramref name="t"/> is too shallow for a fish of this size to swim in.</summary>
+        public static bool Stranded(TankRt t, FishSpecies sp, bool shown)
+        {
+            var v = t.v; if (v == null) return false;
+            float top = shown ? v.WaterTopLocal : v.glassBottom + v.spec.size.y * 0.92f * t.level;
+            return top - v.baseY < Mathf.Max(0.025f, sp.length * 0.3f);
+        }
+
         public PropRt EquipIn(TankRt t, EquipType e)
         {
             foreach (var p in props.Values) if (p.tank == t.id && p.slot == (int)e) return p;
@@ -586,6 +607,9 @@ namespace TF
                     f.v.transform.localPosition = a.pos;
                     f.v.transform.localRotation = a.state == FishState.Dead ? Quaternion.Euler(0, a.yaw, 0) : FishSim.Rot(a);
                     f.v.swimSpeed01 = a.speed01;
+                    // too little water to swim in: lying on its side on the gravel, flopping
+                    bool stranded = a.state != FishState.Dead && tanks.TryGetValue(f.cid, out var st) && Stranded(st, a.sp, true);
+                    if (f.v.flopping != stranded) f.v.flopping = stranded;
                     f.v.puff = a.puff;
                     if (a.state == FishState.Dead && tanks.TryGetValue(f.cid, out var t))
                     {

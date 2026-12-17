@@ -185,7 +185,7 @@ namespace TF
         // A small card with the stats of the tank you're looking at: water, glass, gravel, fish. It lingers a moment after
         // you look away so it doesn't flicker while you work.
         RectTransform card; CanvasGroup cardCg; Image cardBand; TextMeshProUGUI cardTitle, cardSize, cardFoot;
-        readonly (Image fill, TextMeshProUGUI label, TextMeshProUGUI value, RectTransform row)[] cardRows = new (Image, TextMeshProUGUI, TextMeshProUGUI, RectTransform)[3];
+        readonly (Image fill, TextMeshProUGUI label, TextMeshProUGUI value, RectTransform row)[] cardRows = new (Image, TextMeshProUGUI, TextMeshProUGUI, RectTransform)[4];
         TankRt cardShown; float cardLinger, cardIn;
 
         void BuildTankCard()
@@ -203,7 +203,7 @@ namespace TF
             cardSize = UIKit.Text(cardBand.transform, "", 18, new Color(0.04f, 0.06f, 0.12f, 0.75f), UIKit.Bold, TextAlignmentOptions.Right, "Size");
             cardSize.rectTransform.Fill(0, 0, 16, 2);
             cardTitle.textWrappingMode = TextWrappingModes.NoWrap; cardSize.textWrappingMode = TextWrappingModes.NoWrap;
-            for (int i = 0; i < 3; i++)
+            for (int i = 0; i < 4; i++)
             {
                 var row = UIKit.Node(card, "Row" + i);
                 row.At(0, 1, new Vector2(16, -56 - i * 34), new Vector2(298, 28)); row.pivot = new Vector2(0, 1);
@@ -219,6 +219,7 @@ namespace TF
                 val.textWrappingMode = TextWrappingModes.NoWrap;
                 cardRows[i] = (fill, lab, val, row);
             }
+            cardRows[3].row.gameObject.SetActive(false);
             cardFoot = UIKit.Text(card, "", 19, new Color(1, 1, 1, 0.85f), UIKit.Body, TextAlignmentOptions.Left, "Foot");
             cardFoot.rectTransform.At(0, 0, new Vector2(18, 9), new Vector2(300, 28)); cardFoot.rectTransform.pivot = new Vector2(0, 0);
             cardFoot.textWrappingMode = TextWrappingModes.NoWrap;
@@ -251,6 +252,17 @@ namespace TF
             SetRow(1, pond ? "Walls" : "Glass", glass, Color.Lerp(UIKit.Coral, UIKit.Lime, glass), Mathf.FloorToInt(glass * 100) + "%");
             float grav = v.gravel != null ? v.gravel.Clean01 : 1f;
             SetRow(2, pond ? "Bottom" : "Gravel", grav, Color.Lerp(UIKit.Coral, UIKit.Lime, grav), Mathf.FloorToInt(grav * 100) + "%");
+            // air: only while a pump is unplugged (or the air is still coming back)
+            bool air = tk.airOut || tk.oxygen < 0.995f;
+            if (cardRows[3].row.gameObject.activeSelf != air) { cardRows[3].row.gameObject.SetActive(air); card.sizeDelta = new Vector2(330, air ? 230 : 196); }
+            if (air)
+            {
+                bool urgent = tk.airOut && tk.oxygen < 0.35f;
+                var ac = tk.oxygen <= 0 ? UIKit.Coral : Color.Lerp(UIKit.Coral, UIKit.Sky, Mathf.InverseLerp(0.1f, 0.7f, tk.oxygen));
+                if (urgent) ac = Color.Lerp(ac, Color.white, 0.4f * Mathf.Abs(Mathf.Sin(Time.unscaledTime * 6f)));
+                string av = tk.oxygen <= 0 ? "none!" : tk.airOut && tk.airSecondsLeft >= 0 ? Mathf.CeilToInt(tk.airSecondsLeft) + " s" : Mathf.FloorToInt(tk.oxygen * 100) + "%";
+                SetRow(3, "Air", tk.oxygen, ac, av);
+            }
             // footer: fish, health, murk
             int n = 0, sick = 0, dead = 0;
             foreach (var f in World.I.fish.Values) if (f.c == FC.Tank && f.cid == tk.id) { n++; if (f.a.state == FishState.Dead) dead++; else if (f.a.sick > 0.3f) sick++; }
@@ -258,6 +270,9 @@ namespace TF
             if (dead > 0) foot += "  <color=#ff5a5f>" + dead + " dead</color>";
             if (sick > 0) foot += "  <color=#ffd23f>" + sick + " sick</color>";
             if (tk.murk > 0.15f) foot += "  <color=#c0b080>cloudy</color>";
+            int strandedN = 0; foreach (var f in World.I.fish.Values) if (f.c == FC.Tank && f.cid == tk.id && f.a.state != FishState.Dead && World.Stranded(tk, f.a.sp, true)) strandedN++;
+            if (strandedN > 0) foot += "  <color=#ff5a5f>" + strandedN + " stranded!</color>";
+            else if (tk.airOut && tk.oxygen > 0) foot += "  <color=#5ab4ff>pump unplugged</color>";
             if (n == 0 && dead == 0) foot = "<color=#ffffff99>no fish</color>" + (tk.murk > 0.15f ? "  <color=#c0b080>cloudy</color>" : "");
             cardFoot.text = foot;
         }
@@ -490,6 +505,18 @@ namespace TF
                 tt.t += dt;
                 toasts[i] = tt;
                 if (tt.t > 6) { Destroy(tt.rt.gameObject); toasts.RemoveAt(i); }
+            }
+            // the stack must end above the tank card: the oldest toasts make room
+            if (card != null && cardIn > 0.01f)
+            {
+                float room = 540f + 120f - (40f + card.sizeDelta.y) - 12f, total = 0;
+                for (int i = 0; i < toasts.Count; i++) total += toasts[i].rt.sizeDelta.y + 10;
+                for (int i = 0; i < toasts.Count - 1 && total > room; i++)
+                {
+                    var tt = toasts[i];
+                    if (tt.t < 5.5f) { tt.t = 5.5f; toasts[i] = tt; }
+                    total -= tt.rt.sizeDelta.y + 10;
+                }
             }
             for (int i = 0; i < toasts.Count; i++)
             {
