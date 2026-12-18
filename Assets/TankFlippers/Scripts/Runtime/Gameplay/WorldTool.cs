@@ -13,6 +13,9 @@ namespace TF
         public Transform model, inner, gravel, bag, grip;
         public HoseLine tail;
         public float hoopR = 0.14f;
+        /// <summary>Body scale of whoever uses it (World.TinyScale for a tiny diver): offsets and reach shrink with it.
+        /// The root's localScale is set to the same value, so the model and the arm shrink too.</summary>
+        public float S = 1f;
         ArmRig arm;
         MeshFilter mf;
         Color32 accent;
@@ -93,7 +96,7 @@ namespace TF
         {
             var back = Vector3.ProjectOnPlane(from - p, n);
             if (back.sqrMagnitude < 1e-5f) back = UpOn(n);
-            model.SetPositionAndRotation(p + n * (0.002f + (1f - press) * 0.01f), Quaternion.LookRotation(-n, back.normalized));
+            model.SetPositionAndRotation(p + n * (0.002f + (1f - press) * 0.01f) * S, Quaternion.LookRotation(-n, back.normalized));
             model.localScale = Vector3.one * 0.8f;
         }
 
@@ -143,7 +146,7 @@ namespace TF
         /// <summary>Sponge / outer magnet pressed onto a surface. n points out of the surface (towards the user).</summary>
         public void PoseSurface(Vector3 p, Vector3 n, float press)
         {
-            model.SetPositionAndRotation(p + n * 0.003f, Quaternion.LookRotation(-n, UpOn(n)));
+            model.SetPositionAndRotation(p + n * 0.003f * S, Quaternion.LookRotation(-n, UpOn(n)));
             if (tool == ToolId.Sponge) model.localScale = new Vector3(1f + press * 0.1f, 1f + press * 0.1f, 1f - press * 0.32f);
             else model.localScale = Vector3.one;
         }
@@ -236,7 +239,7 @@ namespace TF
                 var along = Vector3.ProjectOnPlane(back - shoulder, n);
                 if (along.sqrMagnitude < 1e-4f) along = UpOn(n);
                 var prot = Quaternion.LookRotation(along.normalized, n);
-                var wrist = back + n * 0.004f - prot * (new Vector3(0, -0.016f, 0.046f) * ArmRig.HandScale);
+                var wrist = back + n * 0.004f * S - prot * (new Vector3(0, -0.016f, 0.046f) * ArmRig.HandScale * S);
                 arm.Pose(shoulder, wrist, prot, ArmRig.ElbowHint(cam, true));
                 return;
             }
@@ -246,18 +249,18 @@ namespace TF
                 var axis = model.up;
                 var top = gp;
                 float len = Vector3.Dot(top - model.position, axis);
-                var bottom = top - axis * Mathf.Max(0f, len - 0.3f); // never closer than 0.3 m to the working end
+                var bottom = top - axis * Mathf.Max(0f, len - 0.3f * S); // never closer than 0.3 m to the working end
                 // pick the spot on the handle that is a comfortable arm's length from the shoulder and not above the chest
                 float best = float.MaxValue;
                 for (int i = 0; i <= 24; i++)
                 {
                     var c = Vector3.Lerp(bottom, top, i / 24f);
-                    float cost = Mathf.Abs((c - shoulder).magnitude - 0.55f);
+                    float cost = Mathf.Abs((c - shoulder).magnitude - 0.55f * S);
                     if (cam != null)
                     {
                         var lc = cam.InverseTransformPoint(c);
-                        cost += Mathf.Max(0f, lc.y + 0.12f) * 2.5f;  // hand higher than the chest
-                        cost += Mathf.Max(0f, 0.25f - lc.z) * 2f;    // hand right in front of the face
+                        cost += Mathf.Max(0f, lc.y + 0.12f * S) * 2.5f;  // hand higher than the chest
+                        cost += Mathf.Max(0f, 0.25f * S - lc.z) * 2f;    // hand right in front of the face
                     }
                     if (cost < best) { best = cost; gp = c; }
                 }
@@ -266,7 +269,16 @@ namespace TF
                 if (up.sqrMagnitude < 1e-4f) up = Vector3.up;
                 rot = Quaternion.LookRotation(fwd, up.normalized);
             }
-            arm.Pose(shoulder, gp - rot * ArmRig.FistCentre, rot, ArmRig.ElbowHint(cam, true));
+            arm.Pose(shoulder, gp - rot * ArmRig.FistCentre * S, rot, ArmRig.ElbowHint(cam, true));
+        }
+
+        /// <summary>Sizes the tool (and the arm) for a body scale: 1 = full size, World.TinyScale = a tiny diver.</summary>
+        public void SetScale(float s)
+        {
+            if (Mathf.Abs(S - s) < 1e-5f && Mathf.Abs(transform.localScale.x - s) < 1e-5f) return;
+            S = s;
+            var ps = transform.parent != null ? transform.parent.lossyScale.x : 1f;
+            transform.localScale = Vector3.one * (s / Mathf.Max(1e-4f, ps));
         }
 
         /// <summary>Direction of a long handle reaching from p (inside a tank) up and out through the top

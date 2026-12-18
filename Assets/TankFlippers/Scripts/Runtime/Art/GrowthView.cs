@@ -8,7 +8,7 @@ namespace TF
     {
         public GrowthRt g;
         Transform body;
-        float spawnK, removeT = -1, pull, chipK, size, shownSize;
+        float spawnK, removeT = -1, pull, chipK, size, shownSize, dmg, shownDmg;
         float crawlA, crawlSpeed;
         Vector3 tangent, bitangent;
         Vector3 fallVel, spin;
@@ -47,13 +47,20 @@ namespace TF
         /// <summary>Someone tugs at it this frame (0..1 how far along).</summary>
         public void Pull(float k) { pull = Mathf.Max(pull, Mathf.Clamp01(k)); }
 
-        /// <summary>A chip knocked off (client prediction: crumbs and a jolt).</summary>
-        public void Chip()
+        /// <summary>A chip knocked off (client prediction: crumbs, a jolt, the lump gets smaller; `chunk` = a piece
+        /// of crust flies off and sinks).</summary>
+        public void Chip(float amount = 0.5f, bool chunk = false)
         {
             chipK = 1f;
+            dmg += amount;
             var c = Centre;
             Fx.Scale = 0.25f; Fx.Dust(c, transform.up, new Color(0.92f, 0.9f, 0.82f), 5); Fx.Scale = 1f;
             Sfx.At(SfxId.Clack, c, 0.5f, Random.Range(1.5f, 1.9f));
+            if (chunk && g.kind == World.Crust)
+            {
+                int n = Random.Range(1, 3);
+                for (int i = 0; i < n; i++) CrustChunk.Spawn(c + Random.insideUnitSphere * 0.006f, transform.up, (0.005f + Random.value * 0.006f) * (0.7f + shownSize * 0.5f));
+            }
         }
 
         public void Remove(byte how)
@@ -101,6 +108,7 @@ namespace TF
             spawnK = Mathf.MoveTowards(spawnK, 1f, dt * 1.5f);
             shownSize = Mathf.Lerp(shownSize, size, 1 - Mathf.Exp(-3f * dt));
             chipK = Mathf.MoveTowards(chipK, 0, dt * 6f);
+            shownDmg = Mathf.Lerp(shownDmg, dmg, 1 - Mathf.Exp(-14f * dt));
             if (g.kind == World.Snail && pull <= 0.01f)
             {
                 // crawl in a slow loop around the spot it was found at, facing where it goes
@@ -121,6 +129,8 @@ namespace TF
         {
             float k = Ease(spawnK);
             float s = g.kind == World.Snail ? 1f : 0.45f + 0.75f * shownSize;
+            // every chunk hacked off leaves less of the lump (down to a stub before it breaks away)
+            if (g.kind == World.Crust) s *= Mathf.Lerp(1f, 0.32f, Mathf.Clamp01(shownDmg / World.GrowthHp(World.Crust, size)));
             // pulled: the snail stretches off the glass and wobbles; crust jolts when chipped
             float stretch = 1f + pull * 0.6f;
             var j = pull > 0.01f ? Random.insideUnitSphere * 0.08f * pull : Vector3.zero;
@@ -183,6 +193,45 @@ namespace TF
                 mb.Pop();
             }
             return mb.ToMesh("crust");
+        }
+    }
+
+    /// <summary>A piece of lime crust hacked off by a tiny diver: flies off the surface, tumbles and sinks, then fades.</summary>
+    public class CrustChunk : MonoBehaviour
+    {
+        static Mesh mesh;
+        Vector3 vel, spin; float t;
+
+        public static void Spawn(Vector3 p, Vector3 n, float size)
+        {
+            if (mesh == null)
+            {
+                var mb = new MB();
+                var rng = new System.Random(77);
+                PropArt.Rock(mb, Vector3.zero, new Vector3(1f, 0.7f, 0.85f), Mats.C32("ece6d4"), Mats.C32("c8c0a8"), rng, 0.45f);
+                mesh = mb.ToMesh("crust_chunk");
+            }
+            var go = Mats.MakeObj("CrustChunk", mesh, Mats.Vertex, null, false);
+            go.transform.position = p;
+            go.transform.rotation = Random.rotation;
+            go.transform.localScale = Vector3.one * size;
+            var c = go.AddComponent<CrustChunk>();
+            c.vel = (n * 0.12f + Random.insideUnitSphere * 0.07f + Vector3.up * 0.03f);
+            c.spin = Random.insideUnitSphere * 540f;
+        }
+
+        void Update()
+        {
+            float dt = Time.deltaTime;
+            t += dt;
+            // water: a quick burst away from the lump, then a slow tumbling sink
+            vel += Vector3.down * 0.12f * dt;
+            vel *= 1f - Mathf.Clamp01(3.2f * dt);
+            transform.position += vel * dt;
+            transform.rotation = Quaternion.Euler(spin * dt) * transform.rotation;
+            spin *= 1f - Mathf.Clamp01(1.5f * dt);
+            if (t > 2.2f) transform.localScale *= 1f - Mathf.Clamp01(4f * dt);
+            if (t > 3f) Destroy(gameObject);
         }
     }
 }

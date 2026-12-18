@@ -103,12 +103,16 @@ namespace TF
             townSolids = new GameObject("TownSolids").transform;
             townSolids.SetParent(root, false);
             Color grassA = H("6fc05a"), grassB = H("58a848");
-            Ground(root, Rect.MinMaxRect(-430, -300, 430, 330), grassA, grassB);
-            info.driveArea = Rect.MinMaxRect(-124f, -65f, 194f, 99f);
-            // invisible town limits (behind the tree line)
-            Wall(root, new Vector3(-127, 3, 17), new Vector3(1, 6, 172));
-            Wall(root, new Vector3(197, 3, 17), new Vector3(1, 6, 172));
-            Wall(root, new Vector3(35, 3, -68), new Vector3(326, 6, 1));
+            // the job sites' lots (Harbour Heights, south of the ring road): their own lawns fill the holes
+            var lots = SiteLots();
+            float seaZ = TownJobs ? CoastZ - RoadNet.Clear - 1f : -300f;
+            GroundAround(root, Rect.MinMaxRect(-430, seaZ, 430, 330), lots, grassA, grassB);
+            info.driveArea = Rect.MinMaxRect(-124f, TownJobs ? CoastZ - 4.5f : -65f, 194f, 99f);
+            // invisible town limits (behind the tree line; the sea wall closes the south)
+            float zs = TownJobs ? CoastZ - 8f : -68f, zm = (zs + 102f) * 0.5f, zl = 102f - zs;
+            Wall(root, new Vector3(-127, 3, zm), new Vector3(1, 6, zl));
+            Wall(root, new Vector3(197, 3, zm), new Vector3(1, 6, zl));
+            if (!TownJobs) Wall(root, new Vector3(35, 3, -68), new Vector3(326, 6, 1));
             Wall(root, new Vector3(35, 3, 102), new Vector3(326, 6, 1));
             // lots that are spoken for: our shop, the three stores, the park, Mega Mart, the gas station, the roundabout
             taken.AddRange(new[] { MM(-16, -13.5f, 16, 12.6f), MM(31, -15, 61, 12.6f), MM(97, -19, 133, 12.6f), MM(-71, 20, -41, 46),
@@ -117,8 +121,18 @@ namespace TF
             keepFree.AddRange(new[] { MM(-14, 10, 11, 14), MM(35, 10, 57, 14), MM(101, 10, 129, 14), MM(-68, 19, -44, 23),
                 MM(30, 19, 64, 23), MM(102, 19, 128, 23), MM(-21, 19, 21, 23), MM(-24, 9.6f, -15, 11.6f) });
 
+            // the job lots are spoken for, and the pavement in front of their driveways stays clear
+            foreach (var l in lots) { taken.Add(Rect.MinMaxRect(l.xMin - 0.5f, l.yMin - 0.5f, l.xMax + 0.5f, l.yMax + 0.5f)); }
+            if (TownJobs)
+                foreach (int sl in SiteLocs())
+                {
+                    var lr = SiteLotLocal(sl);
+                    keepFree.Add(XformRect(Rect.MinMaxRect(lr.xMin + 2f, lr.yMax - 0.5f, lr.xMax - 2f, lr.yMax + RoadNet.Walk + 0.4f), v => SiteToTown(sl, v)));
+                }
+
             var net = info.roads = BuildNet();
             Streets(root, info, net, rng);
+            if (TownJobs) Coast(root, new System.Random(rng.Next()));
             ShopLot(root, info, rng);
             Park(root, rng);
             FishStore(root, info, rng);
@@ -133,6 +147,8 @@ namespace TF
             foreach (var kv in townChunks)
                 if (kv.Value.VertCount > 0) EnvArt.Obj("Town" + kv.Key, kv.Value, root, Vector3.zero, 0, false);
             townChunks = null;
+            // the job sites on their lots (the live one, at a job, is built by the job itself)
+            if (TownJobs) foreach (int sl in SiteLocs()) if (sl != activeSite) BuildScenerySite(root, sl);
 
             // grass on the lawns (pack clumps, or unlit procedural tufts like the job yards)
             Color32 tb = Mats.Shade((Color32)grassB, 1.05f), tt = Mats.Shade((Color32)grassA, 1.38f);
@@ -154,7 +170,7 @@ namespace TF
             float Z = StreetZ;
             int mW = n.AddNode(V(AveW, Z)), m1 = n.AddNode(V(Ave1, Z), true), m2 = n.AddNode(V(Ave2, Z), true);
             int m3 = n.AddNode(V(Ave3, Z), false, RoundR), mE = n.AddNode(V(AveE, Z));
-            int s1 = n.AddNode(V(Ave1, SouthZ)), s2 = n.AddNode(V(Ave2, SouthZ)), s3 = n.AddNode(V(Ave3, SouthZ));
+            int s1 = n.AddNode(V(Ave1, SouthZ), TownJobs), s2 = n.AddNode(V(Ave2, SouthZ)), s3 = n.AddNode(V(Ave3, SouthZ), TownJobs);
             int n1 = n.AddNode(V(Ave1, NorthZ)), n2 = n.AddNode(V(Ave2, NorthZ)), n3 = n.AddNode(V(Ave3, NorthZ));
             // Main Street
             n.AddEdge(mW, m1, null, 8.5f); n.AddEdge(m1, m2, null, 8f); n.AddEdge(m2, m3, null, 8.5f); n.AddEdge(m3, mE, null, 9.5f);
@@ -176,6 +192,18 @@ namespace TF
             n.AddEdge(n2, n1, bump, 8f);
             var nw = new List<Vector3> { V(AveW + R, NorthZ) }; Arc(nw, V(AveW + R, NorthZ - R), R, 90f, 180f);
             n.AddEdge(n1, mW, nw, 10f);
+            if (TownJobs)
+            {
+                // Harbour Heights: two avenues down to Harbour Road, which loops round to Coast Road by the sea
+                int hA = n.AddNode(V(Ave1, HarbourZ)), hB = n.AddNode(V(Ave3, HarbourZ));
+                int cA = n.AddNode(V(Ave1, CoastZ)), cB = n.AddNode(V(Ave3, CoastZ));
+                n.AddEdge(s1, hA, null, 9f); n.AddEdge(s3, hB, null, 9f);
+                n.AddEdge(hA, hB, null, 9f); n.AddEdge(cA, cB, null, 9.5f);
+                var wl = new List<Vector3>(); Arc(wl, V(DistW + R, HarbourZ - R), R, 90f, 180f); Arc(wl, V(DistW + R, CoastZ + R), R, 180f, 270f);
+                n.AddEdge(hA, cA, wl, 10f);
+                var el = new List<Vector3>(); Arc(el, V(DistE - R, HarbourZ - R), R, 90f, 0f); Arc(el, V(DistE - R, CoastZ + R), R, 0f, -90f);
+                n.AddEdge(hB, cB, el, 10f);
+            }
             return n;
         }
 
@@ -897,7 +925,7 @@ namespace TF
         static void Buildings(Transform root, LocInfo info, RoadNet net, System.Random rng)
         {
             LotShops = LotFlats = LotHouses = 0;
-            var town = MM(-121f, -63f, 191f, 97f);
+            var town = MM(-121f, TownJobs ? CoastZ + 6f : -63f, 191f, 97f);
             int nameAt = rng.Next(ShopNames.Length), named = 0;
             // Main Street first (the busiest), then the avenues, then the ring road
             var order = new List<int>();
@@ -1152,6 +1180,8 @@ namespace TF
 
         // ------------------------------------------------------------------ the world beyond: back gardens, forest and hills
         static readonly List<Vector3> treeSpots = new List<Vector3>();
+        static float ZLo => TownJobs ? CoastZ + 7f : -61f;
+        static float BeltLo => TownJobs ? CoastZ - 2f : -96f;
 
         /// <summary>A tree for the belt round the town: big pack pines and broadleaves, or the procedural ones.</summary>
         static MB BeltTree(System.Random rng)
@@ -1172,9 +1202,9 @@ namespace TF
             bool Open(float x, float z, float m) => Free(MM(x - m, z - m, x + m, z + m)) && !InsideRoom(x, z) && Clear(new Vector3(x, 0, z));
             // bushes, often with a few flowers and grass round them
             int bushes = 0;
-            for (int i = 0; i < 9000 && bushes < 650; i++)
+            for (int i = 0; i < 15000 && bushes < (TownJobs ? 1050 : 650); i++)
             {
-                float x = -119f + Rf() * 308f, z = -61f + Rf() * 156f;
+                float x = -119f + Rf() * 308f, z = ZLo + Rf() * (95f - ZLo);
                 if (!Open(x, z, 0.7f)) continue;
                 var p = V(x, z);
                 NatureArt.Bush(Chunk(p), r, p);
@@ -1187,9 +1217,9 @@ namespace TF
                 bushes++;
             }
             // wildflower meadows and grass in the open gaps
-            for (int i = 0, placed = 0; i < 20000 && placed < 4200; i++)
+            for (int i = 0, placed = 0; i < 32000 && placed < (TownJobs ? 6500 : 4200); i++)
             {
-                float x = -119f + Rf() * 308f, z = -61f + Rf() * 156f;
+                float x = -119f + Rf() * 308f, z = ZLo + Rf() * (95f - ZLo);
                 if (!Open(x, z, 0.15f)) continue;
                 var p = V(x, z);
                 if (r.NextDouble() < 0.18) NatureArt.Flower(Chunk(p), r, p); else NatureArt.GrassClump(Chunk(p), r, p);
@@ -1212,10 +1242,11 @@ namespace TF
             {
                 float x, z;
                 int band = i % 4;
-                if (band == 0) { x = -150f + Rf() * 370f; z = -70f - Rf() * 22f; }
+                if (band == 0 && TownJobs) { x = -150f + Rf() * 370f; z = 104f + Rf() * 20f; }
+                else if (band == 0) { x = -150f + Rf() * 370f; z = -70f - Rf() * 22f; }
                 else if (band == 1) { x = -150f + Rf() * 370f; z = 104f + Rf() * 20f; }
-                else if (band == 2) { x = -129f - Rf() * 20f; z = -96f + Rf() * 224f; }
-                else { x = 199f + Rf() * 20f; z = -96f + Rf() * 224f; }
+                else if (band == 2) { x = -129f - Rf() * 20f; z = BeltLo + Rf() * (128f - BeltLo); }
+                else { x = 199f + Rf() * 20f; z = BeltLo + Rf() * (128f - BeltLo); }
                 var p = V(x, z);
                 double k = r.NextDouble();
                 if (k < 0.3) NatureArt.Bush(Chunk(p), r, p, 1.25f);
@@ -1231,9 +1262,9 @@ namespace TF
             treeSpots.Clear();
             // trees in the back gardens and the gaps between lots (inside the town: with trunks you bump into)
             int placed = 0;
-            for (int i = 0; i < 2600 && placed < 360; i++)
+            for (int i = 0; i < 6000 && placed < (TownJobs ? 620 : 360); i++)
             {
-                float x = -119f + (float)rng.NextDouble() * 308f, z = -61f + (float)rng.NextDouble() * 156f;
+                float x = -119f + (float)rng.NextDouble() * 308f, z = ZLo + (float)rng.NextDouble() * (95f - ZLo);
                 var r = MM(x - 1.2f, z - 1.2f, x + 1.2f, z + 1.2f);
                 if (!Free(r) || InsideRoom(x, z)) continue;
                 var p = new Vector3(x, 0, z);
@@ -1244,14 +1275,15 @@ namespace TF
                 placed++;
             }
             // a dense belt round the town limits
-            for (int i = 0; i < 320; i++)
+            for (int i = 0; i < (TownJobs ? 440 : 320); i++)
             {
                 float x, z;
                 int band = i % 4;
-                if (band == 0) { x = -150f + (float)rng.NextDouble() * 370f; z = -70f - (float)rng.NextDouble() * 26f; }
+                if (band == 0 && TownJobs) { x = -150f + (float)rng.NextDouble() * 370f; z = 104f + (float)rng.NextDouble() * 24f; }
+                else if (band == 0) { x = -150f + (float)rng.NextDouble() * 370f; z = -70f - (float)rng.NextDouble() * 26f; }
                 else if (band == 1) { x = -150f + (float)rng.NextDouble() * 370f; z = 104f + (float)rng.NextDouble() * 24f; }
-                else if (band == 2) { x = -129f - (float)rng.NextDouble() * 24f; z = -96f + (float)rng.NextDouble() * 224f; }
-                else { x = 199f + (float)rng.NextDouble() * 24f; z = -96f + (float)rng.NextDouble() * 224f; }
+                else if (band == 2) { x = -129f - (float)rng.NextDouble() * 24f; z = BeltLo + (float)rng.NextDouble() * (128f - BeltLo); }
+                else { x = 199f + (float)rng.NextDouble() * 24f; z = BeltLo + (float)rng.NextDouble() * (128f - BeltLo); }
                 Put(BeltTree(rng), new Vector3(x, 0, z), (float)rng.NextDouble() * 360f);
             }
             Undergrowth(new System.Random(rng.Next()));
@@ -1261,6 +1293,7 @@ namespace TF
             {
                 float a = i / 26f * Mathf.PI * 2f, d = 300f + (float)rng.NextDouble() * 40f;
                 var p = new Vector3(35f + Mathf.Cos(a) * d * 1.05f, -4f, 17f + Mathf.Sin(a) * d * 0.75f);
+                if (TownJobs && p.z < -120f) continue; // the sea is that way
                 Color32 c = Mats.Shade(C("6aa860"), 0.8f + (float)rng.NextDouble() * 0.25f);
                 TownArt.Hill(hills, p, 70f + (float)rng.NextDouble() * 50f, 22f + (float)rng.NextDouble() * 26f, c);
             }

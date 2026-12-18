@@ -50,6 +50,8 @@ Tools/run.sh -tf_test selltank         # sell an empty display tank (v01..v02): 
 Tools/run.sh -tf_test caught           # pocket a fish while a customer watches (w01): CAUGHT OK / FAIL
 Tools/hostquit.sh                      # host quits mid-job, the client lands on the error screen (x01): HOSTQUIT OK / FAIL
 Tools/run.sh -tf_test town             # town: drive the van, clipped trailer, buy in all 3 stores, repair desk, custom tank order, cargo unload, city aerials, traffic turns (t01..t22): TOWN OK / FAIL
+Tools/run.sh -tf_test jobtown -tf_loc 1 # jobs in town: Harbour Heights aerial, beacon, drive into the job's driveway (loads it), drive home to finish (j01..j06): JOBTOWN OK / FAIL
+Tools/run.sh -tf_test decor -tf_page 1 # the Ocean Assets models as tank decor (oc01..oc06): DECOR OK / FAIL
 Tools/run.sh -tf_test shapes           # custom tank shapes: spec io, all 8 shapes in the shop, bent-glass dirt + sponge, designer (z01..z06, zs0..zs7): SHAPES OK / FAIL
 Tools/run.sh -tf_test pad              # virtual gamepad: walk, look, RB tool, pad prompts, View phone, stick cursor, A click, scroll, B, Menu (pd01..pd03): PAD OK / FAIL
 Tools/run.sh -tf_test shrink           # shrink ray solo: dive in, pull snails, chip crust, scrub inside glass, climb out, growth + save (sh00..sh08): SHRINK OK / FAIL
@@ -116,6 +118,17 @@ Tools/run.sh -tf_test netui            # host addresses (pause, Crew app) + join
   * **Tank shapes** (`Art/TankShape.cs`, `TankSpec.shape`): outlines grow outward from the inner box `spec.size`, so
     fish, gravel, decor and pane ids are unchanged; only meshes follow the outline. Bent panes set
     `DirtSurface.mapper` (world point → unrolled pane coordinate) and the glass shader then uses the mesh UV.
+* **Jobs in town** (`Game/Sites.cs`): the day jobs 1–13 stand on lots in Harbour Heights (south of the ring road:
+  Harbour Road, Coast Road, the sea). At the shop the town builds every site as scenery (`BuildScenerySite`: a
+  `Scenery` root, the job's own builder with `Scenic` set: no `Lights`, point lights, van, light switch or `Interact`).
+  At a job, `BuildJobInTown` builds the job at the origin as always and the shop + town + other sites under a
+  `TownFrame` that puts the job's lot at the origin; town data (roads, walk lanes, keepers, drive area, the shop's van
+  spot `info.homeSpot`) is moved into root space. `lotClip` clips the job's lawns to its lot and skips its own street,
+  sidewalks, neighbours and street lights (the town's are there). Driving the van into the accepted job's driveway
+  (`WorldTown.Arrive`, server) runs `GoToJob`; driving into the shop's driveway at a job runs `FinishJob`. The phone /
+  van [E] still quick-travel. `TownView.Beacon` marks where to drive. `World.AtShop` (= in town at loc 0) guards cargo,
+  stores, the parts counter and custom orders; `InTown` alone only means the van drives. `-tf_townjobs 0` = old worlds.
+  Night jobs (14, 15) stay separate worlds.
 * **Locations** (`Game/Locations.cs`): `Defs` (16 `LocDef`s: 0 the shop, 1–13 day jobs, 14–15 night jobs) plus a builder per location (`Shop`, `Edna`, `Dorm`, …)
   that builds rooms deterministically from a seed on every peer and fills a `LocInfo` (spawns, van, tank
   slots, stations, delivery / sell / bench positions). Use the `Room(...)` wrapper (records footprints so outdoor
@@ -222,6 +235,10 @@ Tools/run.sh -tf_test netui            # host addresses (pause, Crew app) + join
   with or without the asset packs: take one `rng.Next()` and work from a private `System.Random`, or co-op peers
   without the packs get a different town (houses, colliders).
 * Trees from `EnvArt.Obj` with `collider = true` got a box round the whole crown; use `Locations.TreeObj` (trunk only).
+* Job builders run twice per load in town mode (scenery and live): anything with a global side effect (lighting,
+  statics, `info` fields of the live location) must be skipped while `Scenic`; builders get a dummy `LocInfo` then.
+  New outdoor extras of a job (beyond its lot) need a `lotClip` check, or they land in the street / the neighbours.
+* A location load builds the whole town (~1.4 s): tests wait ≥ 2.5 s after a travel / arrival.
 * **New items go at the END of `ItemDB`'s constructor** (and new `PM` values at the end of the enum): saves store
   item ids by position. Inserting in the middle shifts every later id.
 

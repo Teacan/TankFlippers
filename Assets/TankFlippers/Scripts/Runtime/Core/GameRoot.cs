@@ -24,6 +24,7 @@ namespace TF
             Options.Load();
             Boot.SetupRendering();
             Options.ApplyDisplay(!Boot.HasArg("test"));
+            Locations.TownJobs = Boot.Arg("townjobs", "1") != "0";
             world = new GameObject("World").transform;
             UIKit.EnsureEventSystem();
             Sfx.Init();
@@ -46,6 +47,7 @@ namespace TF
                 case "showcase": yield return RunShowcase(true); break;
                 case "fish": yield return RunFishGallery(); break;
                 case "decor": yield return TestBot.DecorTest(); break;
+                case "jobtown": yield return TestBot.JobTown(); break;
                 case "packs": yield return TestBot.PacksTest(); break;
                 case "chars": yield return RunCharGallery(); break;
                 case "title": yield return TestBot.Title(); break;

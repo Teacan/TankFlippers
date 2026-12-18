@@ -1586,8 +1586,8 @@ namespace TF
                 }
             }
             jobFishTotal = jobFish.Count;
-            // bucket
-            S_SpawnProp(ItemDB.Bucket, root.TransformPoint(info.bucketPos), Quaternion.identity);
+            // the fish bucket waits by the van
+            S_SpawnProp(ItemDB.Bucket, BucketSpot(), Quaternion.identity);
             // new gravel for a gravel swap: one bag per tank, a different kind than what's in there now
             if (j.Has(Task.GravelSwap))
             {
@@ -2148,7 +2148,25 @@ namespace TF
         void ShopExtras()
         {
             foreach (var p in props.Values) if (p.def.model == PM.Bucket) return;
-            S_SpawnProp(ItemDB.Bucket, root.TransformPoint(info.bucketPos), Quaternion.identity);
+            S_SpawnProp(ItemDB.Bucket, BucketSpot(), Quaternion.identity);
+        }
+
+        /// <summary>Where the fish bucket waits: on the ground beside the van, on the side without the hose reels
+        /// (or in front of it / on the other side when something stands there).</summary>
+        public Vector3 BucketSpot()
+        {
+            Vector3 vp; float vy;
+            if (InTown) { vp = vanPos; vy = vanYaw; }
+            else { vp = root.TransformPoint(info.van); vy = info.vanYaw + root.eulerAngles.y; }
+            var q = Quaternion.Euler(0, vy, 0);
+            var from = vp + Vector3.up * 1.2f;
+            foreach (var off in new[] { new Vector3(-1.75f, 0, -0.5f), new Vector3(-1.75f, 0, 1.1f), new Vector3(-1.7f, 0, -2.3f), new Vector3(0.4f, 0, 3.4f), new Vector3(1.85f, 0, 1.3f) })
+            {
+                var at = vp + q * off;
+                if (Physics.CheckBox(at + Vector3.up * 0.4f, new Vector3(0.24f, 0.3f, 0.24f), Quaternion.Euler(0, vy, 0), Layers.World, QueryTriggerInteraction.Ignore)) continue;
+                return SafeGround(at, from);
+            }
+            return SafeGround(vp + q * new Vector3(-1.75f, 0, -0.5f), from);
         }
     }
 }

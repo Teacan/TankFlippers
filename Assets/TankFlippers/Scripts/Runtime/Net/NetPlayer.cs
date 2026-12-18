@@ -213,7 +213,7 @@ namespace TF
                     swimK = Mathf.Lerp(swimK, Mathf.Clamp01(speed / 0.15f), 1 - Mathf.Exp(-5f * dt));
                     // lie forward around the hips (the rig rolls and kicks by itself: CharRig.swim)
                     var rot = Quaternion.Euler(75f * swimK, 0, 0);
-                    var pivot = Vector3.up * 0.95f;
+                    var pivot = Vector3.up * 0.95f * scale; // the rig is scaled, its local position is not: a full-size pivot threw the tiny swimmer up into the air
                     rig.transform.localRotation = rot;
                     rig.transform.localPosition = pivot - rot * pivot;
                 }
@@ -263,11 +263,14 @@ namespace TF
                 worldNetBag = null;
                 return false;
             }
-            if (remoteWt == null || remoteWt.tool != (ToolId)tool)
+            bool tiny = scale < 0.5f;
+            var want = tiny && (ToolId)tool == ToolId.Brush ? WorldTool.HandBrushId : (ToolId)tool; // a tiny diver scrubs with a hand brush
+            if (remoteWt == null || remoteWt.tool != want)
             {
                 if (remoteWt != null) Destroy(remoteWt.gameObject);
-                remoteWt = WorldTool.Create((ToolId)tool, 1, null, World.I.root);
+                remoteWt = WorldTool.Create(want, 1, null, World.I.root);
             }
+            remoteWt.SetScale(tiny ? scale : 1f);
             remoteWt.Show(true);
             TankView tv = null;
             foreach (var t in World.I.tanks.Values) if (t.v != null && t.v.InsideTank(AimPoint, -0.05f)) { tv = t.v; break; }
@@ -279,6 +282,26 @@ namespace TF
             {
                 n = hit.normal;
                 if ((ToolId)tool == ToolId.Brush && hit.collider.gameObject.layer == Layers.Glass) n = -n; // scrubbing the inside of that pane
+            }
+            if (tiny)
+            {
+                // a tiny diver's tool sits on the surface they scrub inside the tank
+                switch ((ToolId)tool)
+                {
+                    case ToolId.Sponge: remoteWt.PoseSurface(p, n, 0.4f + Mathf.Sin(Time.time * 20f) * 0.1f); break;
+                    case ToolId.Scraper: remoteWt.PoseSurface(p, n, 0); remoteWt.PoseInner(p, n, false); break;
+                    case ToolId.Brush: remoteWt.PoseHandBrush(p, n, eye, 0.6f); break;
+                    case ToolId.GravelVac:
+                        {
+                            var toEye = eye - p; toEye.y = 0;
+                            var ax = (Vector3.up + (toEye.sqrMagnitude > 1e-6f ? toEye.normalized : Vector3.back) * 0.6f).normalized;
+                            remoteWt.PosePole(p + Vector3.down * 0.012f * scale, n, ax, Vector3.zero, 0.55f);
+                            break;
+                        }
+                    default: remoteWt.Show(false); return false;
+                }
+                worldNetBag = null;
+                return true;
             }
             switch ((ToolId)tool)
             {

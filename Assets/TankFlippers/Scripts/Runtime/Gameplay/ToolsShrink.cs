@@ -7,8 +7,13 @@ namespace TF
     /// pull snails, chip crust, climb out).</summary>
     public partial class PlayerTools
     {
-        float zapCd, growHoldT, tinyWorkT, tinyStampT;
+        float zapCd, growHoldT, tinyWorkT, tinyStampT, drillSfxT;
         int tinyWorkId = -1;
+        /// <summary>The tiny pickaxe's swing (0..1, the pick lands at <see cref="PickHit"/>); 0 at rest. Read by the view model.</summary>
+        public static float PickPhase;
+        public const float PickHit = 0.55f;
+        /// <summary>The mini drill is grinding this frame (the view model shakes, the bit spins).</summary>
+        public static bool Drilling;
         /// <summary>The local player is shrunk (any tiny state).</summary>
         public static bool LocalTiny => World.I != null && World.I.TinyState(NetBoot.LocalId) != 0;
         /// <summary>The tiny diver scrubs this frame (the view model hand rubs).</summary>
@@ -144,27 +149,101 @@ namespace TF
         static float TierMul(ToolId t) { int tier = t == ToolId.Hands ? 1 : Meta.I.ToolTier(t); return tier >= 3 ? 1.8f : tier == 2 ? 1.35f : 1f; }
 
         /// <summary>Tools a tiny diver can take into a tank.</summary>
-        public static bool TinyToolOk(ToolId t) => t == ToolId.Hands || t == ToolId.Sponge || t == ToolId.Scraper || t == ToolId.Brush || t == ToolId.GravelVac;
+        public static bool TinyToolOk(ToolId t) => t == ToolId.Hands || t == ToolId.Pickaxe || t == ToolId.Sponge || t == ToolId.Scraper || t == ToolId.Brush || t == ToolId.GravelVac;
 
         /// <summary>How a tool works at tiny size: scrub radius / strength, which surfaces, crust damage per chip,
         /// whether it gets snails off.</summary>
         struct TinyTool { public float rad, str, chip, pull; public bool glass, decor, gravel; public string verb; }
         static TinyTool TinyStats(ToolId t)
         {
+            // radii match the tiny tool in the diver's hand (a texel or two of the glass dirt), not the full-size one
             switch (t)
             {
-                case ToolId.Sponge: return new TinyTool { rad = 0.055f, str = 120, chip = 0.2f, pull = 0f, glass = true, decor = true, verb = "Wipe" };
-                case ToolId.Scraper: return new TinyTool { rad = 0.045f, str = 170, chip = 1.0f, pull = 1.6f, glass = true, verb = "Scrape" };
-                case ToolId.Brush: return new TinyTool { rad = 0.05f, str = 120, chip = 0.65f, pull = 1.2f, glass = true, decor = true, gravel = true, verb = "Brush" };
-                case ToolId.GravelVac: return new TinyTool { rad = 0.07f, str = 150, chip = 0f, pull = 3f, gravel = true, verb = "Vacuum" };
-                default: return new TinyTool { rad = 0.034f, str = 60, chip = 0.5f, pull = 1f, glass = true, decor = true, gravel = true, verb = "Scrub" };
+                case ToolId.Sponge: return new TinyTool { rad = 0.009f, str = 230, chip = 0f, pull = 0f, glass = true, decor = true, verb = "Wipe" };
+                case ToolId.Scraper: return new TinyTool { rad = 0.008f, str = 255, chip = 0.3f, pull = 1.6f, glass = true, verb = "Scrape" };
+                case ToolId.Brush: return new TinyTool { rad = 0.008f, str = 220, chip = 0.15f, pull = 1.2f, glass = true, decor = true, gravel = true, verb = "Brush" };
+                case ToolId.GravelVac: return new TinyTool { rad = 0.013f, str = 230, chip = 0f, pull = 3f, gravel = true, verb = "Vacuum" };
+                case ToolId.Pickaxe: return new TinyTool { rad = 0f, str = 0, chip = 0f, pull = 0.8f, verb = "" };
+                default: return new TinyTool { rad = 0.006f, str = 130, chip = 0f, pull = 1f, glass = true, decor = true, gravel = true, verb = "Scrub" };
             }
+        }
+
+        /// <summary>The pickaxe swings (a chunk flies off the crust each time it lands), the drill grinds steadily.</summary>
+        void PickWork(GrowthRt g, bool drill, float dt)
+        {
+            if (tinyWorkId != g.id) { tinyWorkId = g.id; tinyWorkT = 0; }
+            int gid = g.id;
+            if (drill)
+            {
+                Drilling = true;
+                tinyWorkT += dt * 1.3f; // 2.6 hp a second
+                drillSfxT -= dt;
+                if (drillSfxT <= 0) { drillSfxT = 0.08f; Sfx.Play(SfxId.Pump, 0.16f, Random.Range(2.5f, 2.9f)); }
+                if (Random.value < 0.5f) { Fx.Scale = 0.22f; Fx.Dust(g.v.Centre, (PlayerController.Cam.transform.position - g.v.Centre).normalized, new Color(0.92f, 0.9f, 0.82f), 1); Fx.Scale = 1f; }
+                CamShake.Add(0.004f);
+                while (tinyWorkT >= 0.25f)
+                {
+                    tinyWorkT -= 0.25f;
+                    Cmd(w => w.B(TF.Cmd.Tiny).B(7).U(0).I(gid).F(0.5f));
+                    g.v.Chip(0.5f, Random.value < 0.6f);
+                }
+                return;
+            }
+            float before = PickPhase;
+            PickPhase += dt / 0.42f;
+            if (before < PickHit && PickPhase >= PickHit)
+            {
+                Cmd(w => w.B(TF.Cmd.Tiny).B(7).U(0).I(gid).F(0.5f));
+                g.v.Chip(0.5f, true);
+                CamShake.Add(0.05f);
+                Sfx.Play(SfxId.Clack, 0.7f, Random.Range(1.05f, 1.3f));
+                PadCursor.Rumble(0.25f, 0.08f);
+            }
+            if (PickPhase >= 1f) PickPhase -= 1f;
+        }
+
+        /// <summary>The tiny cleaning tool on the surface it works (like outside), with the diver's own arm reaching to it.</summary>
+        void PoseTinyTool(Vector3 p, Vector3 n, Transform cam)
+        {
+            float S = PlayerController.I != null ? PlayerController.I.TinyS : World.TinyScale;
+            var want = tool == ToolId.Brush ? WorldTool.HandBrushId : tool;
+            EnsureWorldTool(want, S);
+            wt.Show(true);
+            float a = Time.time * 14f;
+            var wob = (cam.right * Mathf.Cos(a) + cam.up * Mathf.Sin(a)) * 0.0035f;
+            var axis = Vector3.up;
+            switch (tool)
+            {
+                case ToolId.Sponge:
+                    wt.SetGrime(SpongeGrime);
+                    wt.PoseSurface(p + wob, n, 0.45f + Mathf.Sin(Time.time * 20f) * 0.1f);
+                    break;
+                case ToolId.Scraper:
+                    wt.PoseSurface(p + wob, n, 0);
+                    wt.PoseInner(p, n, false);
+                    break;
+                case ToolId.Brush:
+                    wt.PoseHandBrush(p + wob, n, cam.position, 0.55f + Mathf.Sin(Time.time * 18f) * 0.2f);
+                    break;
+                case ToolId.GravelVac:
+                    {
+                        var toEye = cam.position - p; toEye.y = 0;
+                        axis = (Vector3.up + (toEye.sqrMagnitude > 1e-6f ? toEye.normalized : Vector3.back) * 0.6f).normalized;
+                        wt.PosePole(p + wob * 0.5f + Vector3.down * 0.012f * S, n, axis, Vector3.zero, 0.55f);
+                        wt.SetClog(0.3f + Mathf.Sin(Time.time * 6f) * 0.1f);
+                        break;
+                    }
+            }
+            wt.PoseArm(cam.TransformPoint(new Vector3(0.24f, -0.46f, -0.14f) * S), axis);
+            engaged = true;
+            np.AimPoint = p;
         }
 
         // ------------------------------------------------------------------ the tiny player
         bool TinyUpdate(Transform cam, float dt)
         {
-            TinyScrubbing = false;
+            TinyScrubbing = false; Drilling = false;
+            if ((!In.LMB || tool != ToolId.Pickaxe) && PickPhase > 0f) { PickPhase += dt / 0.42f; if (PickPhase >= 1f) PickPhase = 0f; } // finish the swing
             var me = World.I.TinyOf(NetBoot.LocalId);
             if (me == null) return false;
             if (me.state != World.TinyTank ? tool != ToolId.Hands : !TinyToolOk(tool)) SetTool(ToolId.Hands);
@@ -210,14 +289,19 @@ namespace TF
                 prompt = "[E] Climb out";
                 if (In.Down(Key.E)) { Cmd(w => w.B(TF.Cmd.Tiny).B(5).U(0).I(0).F(0)); return false; }
             }
+            bool pick = tool == ToolId.Pickaxe, drill = pick && Meta.I.ToolTier(ToolId.Pickaxe) >= 2;
             if (bestG != null)
             {
                 bool snail = bestG.kind == World.Snail;
-                float rate = snail ? ts.pull : ts.chip; // damage per second x 2 (0.5 per quarter second at 1)
+                float rate = snail ? (drill ? 0f : ts.pull) : ts.chip; // damage per second x 2 (0.5 per quarter second at 1)
                 targetName = snail ? "Snail" : "Lime crust";
-                if (rate <= 0) prompt = snail ? "The sponge just slides off it. Hands, scraper or brush!" : "That won't touch it. Try the scraper!";
-                else prompt = snail ? (tool == ToolId.GravelVac ? "[Hold LMB] Suck it up" : "[Hold LMB] Pull it off") : tool == ToolId.Scraper ? "[Hold LMB] Scrape it off" : "[Hold LMB] Chip it off";
+                string pickKey = "[" + (Available().IndexOf(ToolId.Pickaxe) + 1) + "]";
+                if (!snail && pick) prompt = drill ? "[Hold LMB] Drill it away" : "[Hold LMB] Hack chunks off";
+                else if (rate <= 0) prompt = snail ? (drill ? "Not the drill! Pull snails off with your hands or the scraper." : "The sponge just slides off it. Hands, scraper or brush!")
+                                             : "Too hard for that. Hack it off with your " + (Meta.I.ToolTier(ToolId.Pickaxe) >= 2 ? "drill " : "pickaxe ") + pickKey + "!";
+                else prompt = snail ? (tool == ToolId.GravelVac ? "[Hold LMB] Suck it up" : pick ? "[Hold LMB] Pry it off" : "[Hold LMB] Pull it off") : tool == ToolId.Scraper ? "[Hold LMB] Scrape it off (the pickaxe is faster)" : "[Hold LMB] Chip it off";
                 aimPoint = bestG.v.Centre;
+                if (In.LMB && pick && !snail) { PickWork(bestG, drill, dt); return true; }
                 if (In.LMB && rate > 0)
                 {
                     if (tinyWorkId != bestG.id) { tinyWorkId = bestG.id; tinyWorkT = 0; }
@@ -238,8 +322,16 @@ namespace TF
                 return false;
             }
             tinyWorkId = -1; tinyWorkT = 0;
+            if (pick)
+            {
+                // nothing to hack at: swing at the water (it's fun), the drill just whirs
+                if (In.LMB) { if (drill) { Drilling = true; drillSfxT -= dt; if (drillSfxT <= 0) { drillSfxT = 0.1f; Sfx.Play(SfxId.Pump, 0.08f, 2.4f); } } else { PickPhase += dt / 0.42f; if (PickPhase >= 1f) PickPhase -= 1f; } }
+                if (prompt.Length == 0) prompt = drill ? "Aim the drill at lime crust" : "Aim the pickaxe at lime crust (the white lumps)";
+                return In.LMB;
+            }
             // the glass (inside), decor and gravel: scrub with your whole body
-            if (!Physics.Raycast(o, d, out var hit, reach, Layers.M(Layers.Glass, Layers.Prop, Layers.Default), QueryTriggerInteraction.Ignore)) { if (prompt.Length == 0) prompt = "Swim: [W/S] [A/D] + mouse, [Space] up, [Ctrl] down"; return false; }
+            // the scrubbing tools reach about an arm's length (they sit on the surface, the arm stretches to them)
+            if (!Physics.Raycast(o, d, out var hit, reach * 0.7f, Layers.M(Layers.Glass, Layers.Prop, Layers.Default), QueryTriggerInteraction.Ignore)) { if (prompt.Length == 0) prompt = "Swim: [W/S] [A/D] + mouse, [Space] up, [Ctrl] down"; return false; }
             DirtSurface ds = null; int layer = -1; bool ok = false;
             var pr = World.I.PropAt(hit.collider);
             if (hit.collider.gameObject.layer == Layers.Glass) { ds = hit.collider.GetComponent<DirtSurface>(); layer = ds != null && ds.layered ? 0 : -1; targetName = "Glass (inside)"; ok = ts.glass; }
@@ -253,6 +345,7 @@ namespace TF
             if (prompt.Length == 0) prompt = "[Hold LMB] " + ts.verb;
             if (!In.LMB) { tinyStampT = 0; return false; }
             TinyScrubbing = true;
+            if (tool != ToolId.Hands) PoseTinyTool(hit.point, hit.normal, cam);
             tinyStampT += dt;
             int removed = 0;
             while (tinyStampT >= 1f / 30f)
@@ -260,7 +353,7 @@ namespace TF
                 tinyStampT -= 1f / 30f;
                 // the whole tiny body rubs: a wobbly circle around the aim point
                 float a = Time.time * 14f;
-                var wob = ds.ToLocal(hit.point + (cam.right * Mathf.Cos(a) + cam.up * Mathf.Sin(a)) * 0.012f);
+                var wob = ds.ToLocal(hit.point + (cam.right * Mathf.Cos(a) + cam.up * Mathf.Sin(a)) * 0.0035f);
                 removed += Stamp(ds, wob, ts.rad, Mathf.RoundToInt(ts.str * Meta.I.CleanMul * TierMul(tool)), layer);
             }
             if (removed > 0)

@@ -1,6 +1,6 @@
 # Tank Flippers: Game State and Roadmap
 
-_Last updated: 2026-12-17 (multiplayer over Hamachi / Tailscale: joining failed with MaxConnectionAttempts, so the game now lists the host's LAN / Hamachi / Tailscale addresses, has an ALLOW IN FIREWALL button, finds Hamachi hosts in the Join list, explains a failed join, and solo games turn joiners away; owner round 5: Asset Store packs the owner bought, baked into the game's own toon look: the Vehicle Toon Pack drives the traffic (rolling, steering wheels) and fills the car parks, the Pandazole nature pack replaces every tree, flower and lawn and fills the town with bushes, wildflowers, mushrooms and logs; the ocean pack with the ship is waiting to be downloaded; owner round 4: tiny divers take sponge / scraper / brush / gravel vac into the tank, a real underwater look (fog, caustics, light shafts, the surface from below, low-pass sound), swim animations in first and third person, 13 new crystal / mineral / shell / coral / rock decor items and an optional Pandazole pack importer; owner round 3: outline flicker fixed (stable edge detection + SMAA, the Outline option works again), stone backdrops are real 3D rock walls, repairs happen hands-on at the shop's repair bench (take apart, scrub, scrap, replace, put back together) and Sparky's sells Spare Parts Kits instead of repairing; shrink ray: zap a friend (or yourself when solo), carry them to a tank, they swim inside and scrub, pull snails and chip lime crust that grows over time; town round 2: the town is now a street grid with traffic-light crossings, a roundabout and a curvy ring road, cars turn and obey the lights, the van no longer gets stuck when a car clips the trailer, custom tanks have free sizes and 8 shapes; town update: a whole town around the shop with traffic, pedestrians, a park and three stores you drive to in the van: Reef & Ripple fish store, Sparky's Spares electronics + repair, Glass Act custom tanks; local Unity run: the cloud session's code compiles and every test passes, new `pad` test, culture, NPC label and trophy-dot fixes; cloud session: tool hint, name tags, hand-mode dead zone, host-quit message, four new tests, trophies + career stats, controller support; before that the owner feedback round: bubbles, bonk, glass aim, shop back door, visible dirt, Fishdex collected, put-back rule, human arms, in-hand cleaning, customer faces and reactions, backyard ponds, round-2 bug batch, cleaning feel, fish life, lighting, perks, plant effects, gravel swap, workshop: cleaning table, Decor Studio, shelves, FishBay, setup jobs, night jobs: lake poaching and the fish heist; visual polish pass: house exteriors, yards and streets, phone redesign, characters, van, paintings, hedges). Round 2 is complete._ **Update this file every time you push** (move items, add the date).
+_Last updated: 2026-12-18 (owner round 6: the day jobs now happen in the town itself, in a new district Harbour Heights with a seafront: drive the van into the client's driveway (a beacon shows the way) or quick travel as before, drive back into the shop's driveway to finish; the fish bucket waits at the van; traffic no longer drives through other cars or the van; tiny divers stay in the tank, get a pickaxe (and a Mini Drill upgrade) that hacks lime crust off in chunks, and their tools are hand-sized and sit on the glass; the Ocean Assets pack is baked into 10 new tank decor items (pirate ship, submarine, sea mine, underwater base, sea chest, rowboat, buoy, corals, sea grass) and packs bake themselves when the editor opens the project; multiplayer over Hamachi / Tailscale / Tailscale: joining failed with MaxConnectionAttempts, so the game now lists the host's LAN / Hamachi / Tailscale addresses, has an ALLOW IN FIREWALL button, finds Hamachi hosts in the Join list, explains a failed join, and solo games turn joiners away; owner round 5: Asset Store packs the owner bought, baked into the game's own toon look: the Vehicle Toon Pack drives the traffic (rolling, steering wheels) and fills the car parks, the Pandazole nature pack replaces every tree, flower and lawn and fills the town with bushes, wildflowers, mushrooms and logs; the ocean pack with the ship is waiting to be downloaded; owner round 4: tiny divers take sponge / scraper / brush / gravel vac into the tank, a real underwater look (fog, caustics, light shafts, the surface from below, low-pass sound), swim animations in first and third person, 13 new crystal / mineral / shell / coral / rock decor items and an optional Pandazole pack importer; owner round 3: outline flicker fixed (stable edge detection + SMAA, the Outline option works again), stone backdrops are real 3D rock walls, repairs happen hands-on at the shop's repair bench (take apart, scrub, scrap, replace, put back together) and Sparky's sells Spare Parts Kits instead of repairing; shrink ray: zap a friend (or yourself when solo), carry them to a tank, they swim inside and scrub, pull snails and chip lime crust that grows over time; town round 2: the town is now a street grid with traffic-light crossings, a roundabout and a curvy ring road, cars turn and obey the lights, the van no longer gets stuck when a car clips the trailer, custom tanks have free sizes and 8 shapes; town update: a whole town around the shop with traffic, pedestrians, a park and three stores you drive to in the van: Reef & Ripple fish store, Sparky's Spares electronics + repair, Glass Act custom tanks; local Unity run: the cloud session's code compiles and every test passes, new `pad` test, culture, NPC label and trophy-dot fixes; cloud session: tool hint, name tags, hand-mode dead zone, host-quit message, four new tests, trophies + career stats, controller support; before that the owner feedback round: bubbles, bonk, glass aim, shop back door, visible dirt, Fishdex collected, put-back rule, human arms, in-hand cleaning, customer faces and reactions, backyard ponds, round-2 bug batch, cleaning feel, fish life, lighting, perks, plant effects, gravel swap, workshop: cleaning table, Decor Studio, shelves, FishBay, setup jobs, night jobs: lake poaching and the fish heist; visual polish pass: house exteriors, yards and streets, phone redesign, characters, van, paintings, hedges). Round 2 is complete._ **Update this file every time you push** (move items, add the date).
 
 Legend: ✅ done and verified in an automated run · 🟡 implemented, needs more testing or polish · ⬜ planned
 
@@ -553,7 +553,7 @@ the new `-tf_test shapes` (SHAPES OK, z01..z06 + zs0..zs7) and the regression ru
 * ✅ **Same layout with or without the packs.** Every tree, flower bed, lawn and parked car takes exactly one number
   from the shared seed and works from its own `Random`, so a co-op partner without the packs gets the same houses,
   roads and colliders (only the looks differ). `Tools/lan.sh`: identical sums, VAN SYNC OK.
-* ⏳ **Ocean pack (ship decor).** Not on this PC yet (only Pandazole is in the Asset Store download folder). The baker is
+* ✅ **Ocean pack (ship decor):** imported and baked on 2026-12-18, see round 6. (Earlier note:) not on this PC yet. The baker is
   ready: it finds ocean / ship / pirate prefabs, shrinks every model to tank size (≤ 0.32 m, gallery `Ocean_*`) and fits
   the biggest ship evenly into the Pirate Shipwreck's box (also chest → Treasure Chest, lighthouse, diver), so it fits
   the tank and matches the procedural model's colliders. To do: download it (Package Manager → My Assets), import, run
@@ -561,6 +561,39 @@ the new `-tf_test shapes` (SHAPES OK, z01..z06 + zs0..zs7) and the regression ru
 * Tests: new `-tf_test packs` (gallery of every baked model, row by row, on a stage above the town: gp01..gp09,
   PACKS OK); `town` TOWN OK (traffic 20 cars, 100+ turns); `tour` (job locations with pack trees and flowers);
   `saveload` OK; `Tools/lan.sh` OK.
+
+### Owner feedback round 6 (2026-12-18: "add the asset packs properly (Vehicle Toon Pack, Ocean Assets)", "the swimming player flies through the air and doesn't stay in the tank", "give him his own tools: a mini drill, or at first a pickaxe to hack pieces off the lime stones", "the cleaning tools' area is far too big inside the tank and they don't sit on the glass", "cars drive through other cars", "the bucket should always spawn at the van", "the jobs happen in another world: expand the world so the jobs are in the town itself, drive there or quick travel")
+* ✅ **Packs bake themselves.** `TFPackArt` runs on editor load (`[InitializeOnLoadMethod]`) whenever the packs on disk
+  differ from the last bake (`PackArt/bake.txt` stamp: version + which packs exist), with a progress bar and no dialogs.
+  A fresh clone with the packs imported just works. `.gitignore` also covers `Assets/Atomic Realm*` (Ocean Assets, EULA).
+* ✅ **Ocean Assets → 10 new decor items** (end of `ItemDB`, procedural fallbacks in `PropArt` for players without the
+  pack): Pirate Ship, Yellow Submarine, Sea Mine, Underwater Base, Old Sea Chest, Sunken Rowboat, Buoy, Reef Coral,
+  Coral Sprig, Sea Grass. The crashed ship, chest and anemone now replace the Shipwreck / Treasure Chest / Anemone
+  models (fitted into their boxes). Sizes 12–32 cm so they fit a tank. `-tf_test decor -tf_page 1`: DECOR OK (oc01..oc06).
+* ✅ **Tiny divers stay in the water.** Remote swimmers were posed around an unscaled pivot (0.95 m up, 0.9 m back), so
+  on other screens a 7 cm diver hovered above the tank. Fixed in `NetPlayer`; the shrink test also pushes the diver
+  out of the glass from the side, the top and the front and checks they're clamped back inside.
+* ✅ **Pickaxe and Mini Drill.** Tool 6 for divers (`ToolId.Pickaxe`): hold LMB at lime crust to swing, each hit knocks a
+  chunk off (flying rock bits that sink, camera shake, clack); the crust shrinks with the damage until it's gone. The
+  **Mini Drill** (AquaMart tool upgrade, level 2) grinds crust away continuously with dust and a whine. Other tools on
+  crust say to use the pickaxe. Shrink test: crusts removed with the pickaxe in ~1–2 s, the drill clears one too.
+* ✅ **Diver tools are hand-sized and touch the glass.** Inside a tank the sponge, scraper, brush and vac are the real
+  world tools scaled to the diver (`WorldTool.SetScale`), posed on the surface with the arm reaching to them, on every
+  screen; their cleaning radius is 6–13 mm (was several cm) and the reach is about an arm.
+* ✅ **Traffic never overlaps.** Before each step a car checks its footprint against every car ahead and the van +
+  trailer (oriented boxes); cars that start inside each other are spread out; a car stuck in a jam for 6 s leaves where
+  nobody sees it and comes back on a free lane (no more ghosting through). Town test: 0 overlaps over the run.
+* ✅ **Bucket at the van.** At every job (and the shop, if it's missing) the fish bucket stands beside the van on the
+  side without the hose reels (`WorldServer.BucketSpot`, falls back to other sides if something's there).
+* ✅ **Jobs in the town (Harbour Heights).** The 13 day jobs have real addresses: two avenues lead south from the ring
+  road to Harbour Road (houses both sides) and Coast Road along a new seafront (sand, rocks, jetties, boats, the sea).
+  At the shop every client's house stands on its lot (built by its own job builder as scenery). Accept a job, get in
+  the van, follow the beacon (a tall light with the client's name and the distance) and pull into their driveway: the
+  job loads around you with the whole town still there. Drive back into the shop's driveway to finish (or use the
+  phone / van [E], which still quick-travel). Night jobs (lake, heist) stay out of town. Each load builds the town
+  (~1.4 s). Phone and HUD show the address. `-tf_test jobtown -tf_loc N`: JOBTOWN OK (Edna, lighthouse).
+* Tests this round: `jobtown` (new), `tour` 1–13 (all load in town), `town`, `play`, `pond`, `shrink`, `decor`,
+  `saveload` all OK.
 
 ### Cloud session 2026-12-17: verified locally in Unity on 2026-12-17
 
@@ -630,7 +663,7 @@ After that, pick from section 6 (known issues) and section 5 (backlog).
 * ⬜ Rearrange jobs with a "client wish" (target layout/theme) and a style score.
 * ⬜ More job modifiers: time pressure, VIP fish, escaped fish on the floor, a dirty-water flood.
 * ⬜ Shop customisation (wallpaper, floor, sign), wall tanks. Custom sizes and 8 shapes: ✅ Glass Act (2026-12-17).
-* ⬜ Drive the van to jobs (currently the phone travels); more town: weather, day/night street lights, a car wash,
+* ✅ Drive the van to jobs (2026-12-18, Harbour Heights). Still open for the town: weather, day/night street lights, a car wash,
   pedestrians that use the zebra crossings, traffic that reacts to the player's van at lights.
 * ⬜ Fish breeding / rare variants in the shop; Fishdex completion rewards.
 * ✅ Achievements (crew trophies, saved with the game) and a statistics page: verified 2026-12-17, see section 3.

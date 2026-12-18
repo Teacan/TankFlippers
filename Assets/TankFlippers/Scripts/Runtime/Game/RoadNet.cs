@@ -53,6 +53,20 @@ namespace TF
         }
 
         /// <summary>A road from node a to node b through the given points (the node centres are added at both ends).</summary>
+        /// <summary>The same network moved by f (the town round a job site sits in its own frame).</summary>
+        public RoadNet Transformed(System.Func<Vector3, Vector3> f)
+        {
+            var n = new RoadNet();
+            foreach (var nd in nodes) n.AddNode(f(nd.p), nd.lights, nd.round);
+            foreach (var e in edges)
+            {
+                var mid = new List<Vector3>();
+                for (int i = 1; i < e.pts.Length - 1; i++) mid.Add(f(e.pts[i]));
+                n.AddEdge(e.a, e.b, mid, e.speed);
+            }
+            return n;
+        }
+
         public int AddEdge(int a, int b, IList<Vector3> mid = null, float speed = 9f)
         {
             var l = new List<Vector3> { nodes[a].p };

@@ -416,14 +416,16 @@ namespace TF
             if (m.job != null)
             {
                 var j = m.job;
-                var card = Card(list, Mats.Hex("ff8a2a"), 250);
+                var card = Card(list, Mats.Hex("ff8a2a"), Locations.InTownSite(j.loc) && w != null && (w.locId == 0 || w.locId == j.loc) ? 284 : 250);
                 T(card.transform, "ACTIVE JOB", 20, UIKit.Ink, 20, 14, 300, 30, UIKit.Title);
                 T(card.transform, j.title, 30, Color.white, 20, 42, 480, 80, UIKit.Title).outlineWidth = 0.2f;
                 T(card.transform, Locations.Def(j.loc).name + " · " + j.client + "\nPay: <b>" + UIKit.Money(j.pay) + "</b> + bonuses", 21, UIKit.Ink, 20, 118, 490, 70, UIKit.Bold);
                 bool atShop = w != null && w.locId == 0;
                 bool atJob = w != null && w.locId == j.loc;
-                if (atShop) B(card.transform, "DRIVE THERE ▶", () => { Cmd(x => x.B(TF.Cmd.Travel).I(1)); Close(); }, UIKit.Navy, 20, 186, 270, 52, 24);
+                if (atShop) B(card.transform, "QUICK TRAVEL ▶", () => { Cmd(x => x.B(TF.Cmd.Travel).I(1)); Close(); }, UIKit.Navy, 20, 186, 270, 52, 24);
                 if (atJob) B(card.transform, "FINISH & GO HOME", () => { Cmd(x => x.B(TF.Cmd.Travel).I(0)); Close(); }, UIKit.Navy, 20, 186, 300, 52, 22);
+                if (Locations.InTownSite(j.loc))
+                    T(card.transform, atJob ? "...or drive the van back into the shop's driveway." : "Address: <b>" + Locations.Address(j.loc) + "</b> · or drive there in the van", 18, UIKit.Ink, 20, 246, 480, 30, UIKit.Bold);
                 B(card.transform, "Cancel", () => Cmd(x => x.B(TF.Cmd.Abandon)), UIKit.Coral, 20, 186, 140, 52, 22, true);
             }
             if (m.board.Count == 0)

@@ -22,18 +22,50 @@ namespace TF
         static readonly CultureInfo Inv = CultureInfo.InvariantCulture;
 
         [MenuItem("Tank Flippers/Import Asset Packs (cars, nature, ocean)")]
-        public static void Import()
+        public static void Import() => Bake(false);
+
+        public static void Bake(bool quiet)
         {
             var rep = new List<string>();
             Directory.CreateDirectory(Out);
             Cars(rep);
             Nature(rep);
             Ocean(rep);
-            TFPandazole.Import();
+            TFPandazole.Quiet = quiet;
+            try { TFPandazole.Import(); } finally { TFPandazole.Quiet = false; }
+            File.WriteAllText(StampPath, Stamp());
             AssetDatabase.SaveAssets();
             AssetDatabase.Refresh();
             Debug.Log("[TFPackArt]\n" + string.Join("\n", rep));
-            if (!Application.isBatchMode) EditorUtility.DisplayDialog("Asset packs", string.Join("\n", rep.Take(40)) + "\n\nThese files stay on this PC (git-ignored). Build the game to use them.", "OK");
+            if (!Application.isBatchMode && !quiet) EditorUtility.DisplayDialog("Asset packs", string.Join("\n", rep.Take(40)) + "\n\nThese files stay on this PC (git-ignored). Build the game to use them.", "OK");
+        }
+
+        // ------------------------------------------------------------------ automatic bake
+        /// <summary>Bump when the bake changes, so every editor with the packs bakes again once.</summary>
+        const int BakeVersion = 3;
+        static string StampPath => Out + "/bake.txt";
+
+        static bool HasFolder(string part) => Directory.GetDirectories("Assets").Any(d => Path.GetFileName(d).IndexOf(part, StringComparison.OrdinalIgnoreCase) >= 0);
+
+        /// <summary>Which packs this editor has and which bake made the art: when it differs from the stamp the art is stale.</summary>
+        static string Stamp() => "v" + BakeVersion + " cars=" + HasFolder("VEHICLE TOON") + " nature=" + HasFolder("Pandazole") + " ocean=" + (OceanPrefabs().Count > 0);
+
+        /// <summary>Opening the project (or importing a pack) bakes the packs by itself, so nobody has to find the menu.</summary>
+        [InitializeOnLoadMethod]
+        static void AutoBake()
+        {
+            if (Application.isBatchMode) return;
+            EditorApplication.delayCall += () =>
+            {
+                if (EditorApplication.isPlayingOrWillChangePlaymode || EditorApplication.isCompiling || EditorApplication.isUpdating) return;
+                bool any = HasFolder("VEHICLE TOON") || HasFolder("Pandazole") || OceanPrefabs().Count > 0;
+                string old = File.Exists(StampPath) ? File.ReadAllText(StampPath).Trim() : "";
+                if (!any && old.Length == 0) return;
+                if (old == Stamp()) return;
+                Debug.Log("[TFPackArt] asset packs changed (" + (old.Length == 0 ? "first bake" : old) + " -> " + Stamp() + "): baking them into the game's look");
+                try { EditorUtility.DisplayProgressBar("Tank Flippers", "Baking the Asset Store packs into the game's toon look...", 0.5f); Bake(quiet: true); }
+                finally { EditorUtility.ClearProgressBar(); }
+            };
         }
 
         [MenuItem("Tank Flippers/Remove Asset Pack Art")]
@@ -339,10 +371,20 @@ namespace TF
             rep.Add("nature: " + total + " models baked");
         }
 
-        // ------------------------------------------------------------------ ocean (ship decor for the fish tanks)
+        // ------------------------------------------------------------------ ocean (decor for the fish tanks)
         // words that mark a prefab as part of an ocean / ship pack (any Asset Store folder but the two above)
         static readonly string[] OceanWords = { "ocean", "sea", "ship", "boat", "pirate", "marine", "underwater", "nautic", "sail", "galleon", "wreck", "island", "beach" };
-        // which existing decor a pack model replaces: the procedural model's bounds are the tank-sized box it is fitted into
+        // which decor each pack model becomes. size 0: it replaces a procedural model and is fitted evenly into that
+        // model's bounds (turned 90 degrees if that fits better). size > 0: its own decor item, its longest side = size (m),
+        // small enough for a standard tank. The procedural fallbacks in PropArt have about the same proportions.
+        static readonly (PM m, string prefab, float size)[] OceanItems =
+        {
+            (PM.ShipWreck, "CrashedShip", 0), (PM.TreasureChest, "Chest", 0), (PM.Anemone, "Anemone", 0),
+            (PM.PirateShip, "PirateShip", 0.32f), (PM.Submarine, "Submarine", 0.22f), (PM.SeaMine, "SeaMine", 0.2f),
+            (PM.SeaBase, "UnderwaterBase", 0.3f), (PM.OldChest, "ChestOld", 0.125f), (PM.Rowboat, "SmallBoat", 0.26f),
+            (PM.Buoy, "Buoy", 0.16f), (PM.ReefCoral, "Coral", 0.26f), (PM.CoralSprig, "SmallCoral", 0.14f), (PM.SeaGrass, "LongPlant", 0.24f),
+        };
+        // older ocean packs without those names: words in the prefab name, fitted into these models
         static readonly (PM m, string[] words)[] OceanMap =
         {
             (PM.ShipWreck, new[] { "ship", "boat", "galleon", "wreck", "sail" }),
@@ -351,48 +393,75 @@ namespace TF
             (PM.Diver, new[] { "diver" }),
         };
 
+        public static List<string> OceanPrefabs() => AssetDatabase.FindAssets("t:Prefab").Select(AssetDatabase.GUIDToAssetPath)
+            .Where(p => p.StartsWith("Assets/") && !p.StartsWith("Assets/TankFlippers") && p.IndexOf("Pandazole", StringComparison.OrdinalIgnoreCase) < 0
+                && p.IndexOf("VEHICLE TOON", StringComparison.OrdinalIgnoreCase) < 0 && p.IndexOf("TextMesh Pro", StringComparison.OrdinalIgnoreCase) < 0
+                && OceanWords.Any(w => p.IndexOf(w, StringComparison.OrdinalIgnoreCase) >= 0))
+            .OrderBy(p => p, StringComparer.OrdinalIgnoreCase).ToList();
+
         static void Ocean(List<string> rep)
         {
-            var all = AssetDatabase.FindAssets("t:Prefab").Select(AssetDatabase.GUIDToAssetPath)
-                .Where(p => p.StartsWith("Assets/") && !p.StartsWith("Assets/TankFlippers") && p.IndexOf("Pandazole", StringComparison.OrdinalIgnoreCase) < 0
-                    && p.IndexOf("VEHICLE TOON", StringComparison.OrdinalIgnoreCase) < 0 && p.IndexOf("TextMesh Pro", StringComparison.OrdinalIgnoreCase) < 0
-                    && OceanWords.Any(w => p.IndexOf(w, StringComparison.OrdinalIgnoreCase) >= 0))
-                .OrderBy(p => p, StringComparer.OrdinalIgnoreCase).ToList();
-            if (all.Count == 0) { rep.Add("ocean pack: not imported yet (the procedural shipwreck stays)"); return; }
-            // every model, shrunk to fit a tank (at most 0.32 m), for the "packs" gallery and later decor
+            var all = OceanPrefabs();
+            if (all.Count == 0) { rep.Add("ocean pack: not imported (the procedural ocean decor stays)"); return; }
+            // every model, shrunk to fit a tank (at most 0.32 m), for the "packs" gallery
             var geos = new Dictionary<string, Geo>();
             foreach (var p in all)
             {
-                var g = Gather(AssetDatabase.LoadAssetAtPath<GameObject>(p), null, false);
+                var g = Gather(AssetDatabase.LoadAssetAtPath<GameObject>(p), null, true);
                 if (g.Count == 0 || g.Count > 200000) continue;
                 geos[p] = g;
                 var b = g.Bounds();
                 float s = 0.32f / Mathf.Max(0.001f, Mathf.Max(b.size.x, Mathf.Max(b.size.y, b.size.z)));
                 var fitted = g.Moved(Matrix4x4.Scale(Vector3.one * s) * Matrix4x4.Translate(new Vector3(-b.center.x, -b.min.y, -b.center.z)));
-                Stylise(fitted, 1.05f, 0.03f);
+                Stylise(fitted, 1.08f, 0.04f);
                 string name = "Ocean_" + new string(Path.GetFileNameWithoutExtension(p).Select(ch => char.IsLetterOrDigit(ch) ? ch : '_').ToArray());
                 Save(fitted.ToMesh(name), "Ocean", name);
             }
             rep.Add("ocean pack: " + geos.Count + " models (PackArt/Ocean)");
-            // the decor they replace: the biggest matching model, scaled evenly into the procedural model's box
+            var done = new HashSet<PM>();
+            string Find(Func<string, bool> ok) => geos.Keys.Where(p => ok(Path.GetFileNameWithoutExtension(p))).OrderByDescending(p => geos[p].Count).FirstOrDefault();
+            foreach (var (m, prefab, size) in OceanItems)
+            {
+                string pick = Find(n => n.Equals(prefab, StringComparison.OrdinalIgnoreCase));
+                if (pick == null) continue;
+                if (size > 0) { SaveSized(m, geos[pick], size); rep.Add(m + " <- " + prefab + " (" + F(size) + " m)"); }
+                else rep.Add(m + " <- " + prefab + " (scaled x" + F(SaveFitted(m, geos[pick])) + " to fit the tank)");
+                done.Add(m);
+            }
             foreach (var (m, words) in OceanMap)
             {
-                string pick = geos.Keys.Where(p => words.Any(w => Path.GetFileNameWithoutExtension(p).IndexOf(w, StringComparison.OrdinalIgnoreCase) >= 0))
-                    .OrderByDescending(p => geos[p].Count).FirstOrDefault();
+                if (done.Contains(m)) continue;
+                string pick = Find(n => words.Any(w => n.IndexOf(w, StringComparison.OrdinalIgnoreCase) >= 0));
                 if (pick == null) continue;
-                var fit = PropArt.Get(m).bounds;
-                var g = geos[pick];
-                var b = g.Bounds();
-                // turn it 90 degrees if its long side then lines up with the box's
-                if ((b.size.x > b.size.z) != (fit.size.x > fit.size.z)) { g = g.Moved(Matrix4x4.Rotate(Quaternion.Euler(0, 90, 0))); b = g.Bounds(); }
-                float s = Mathf.Min(fit.size.x / Mathf.Max(1e-4f, b.size.x), Mathf.Min(fit.size.y / Mathf.Max(1e-4f, b.size.y), fit.size.z / Mathf.Max(1e-4f, b.size.z)));
-                var fitted = g.Moved(Matrix4x4.Translate(new Vector3(fit.center.x, fit.min.y, fit.center.z)) * Matrix4x4.Scale(Vector3.one * s) * Matrix4x4.Translate(new Vector3(-b.center.x, -b.min.y, -b.center.z)));
-                Stylise(fitted, 1.05f, 0.03f);
-                var mesh = fitted.ToMesh(m.ToString());
-                mesh.bounds = fit;
-                Save(mesh, "Props", m.ToString());
-                rep.Add(m + " <- " + Path.GetFileNameWithoutExtension(pick) + " (scaled x" + F(s) + " to fit the tank)");
+                rep.Add(m + " <- " + Path.GetFileNameWithoutExtension(pick) + " (scaled x" + F(SaveFitted(m, geos[pick])) + " to fit the tank)");
             }
+        }
+
+        /// <summary>Its own decor item: longest side = size, standing on y = 0, centred in x/z.</summary>
+        static void SaveSized(PM m, Geo g, float size)
+        {
+            var b = g.Bounds();
+            float s = size / Mathf.Max(1e-4f, Mathf.Max(b.size.x, Mathf.Max(b.size.y, b.size.z)));
+            var fitted = g.Moved(Matrix4x4.Scale(Vector3.one * s) * Matrix4x4.Translate(new Vector3(-b.center.x, -b.min.y, -b.center.z)));
+            Stylise(fitted, 1.08f, 0.04f);
+            Save(fitted.ToMesh(m.ToString()), "Props", m.ToString());
+        }
+
+        /// <summary>Replaces a procedural model: scaled evenly into its bounds (so colliders and dirt stay the same for
+        /// players without the pack). Returns the scale.</summary>
+        static float SaveFitted(PM m, Geo g)
+        {
+            var fit = PropArt.Get(m).bounds;
+            var b = g.Bounds();
+            // turn it 90 degrees if its long side then lines up with the box's
+            if ((b.size.x > b.size.z) != (fit.size.x > fit.size.z)) { g = g.Moved(Matrix4x4.Rotate(Quaternion.Euler(0, 90, 0))); b = g.Bounds(); }
+            float s = Mathf.Min(fit.size.x / Mathf.Max(1e-4f, b.size.x), Mathf.Min(fit.size.y / Mathf.Max(1e-4f, b.size.y), fit.size.z / Mathf.Max(1e-4f, b.size.z)));
+            var fitted = g.Moved(Matrix4x4.Translate(new Vector3(fit.center.x, fit.min.y, fit.center.z)) * Matrix4x4.Scale(Vector3.one * s) * Matrix4x4.Translate(new Vector3(-b.center.x, -b.min.y, -b.center.z)));
+            Stylise(fitted, 1.08f, 0.04f);
+            var mesh = fitted.ToMesh(m.ToString());
+            mesh.bounds = fit;
+            Save(mesh, "Props", m.ToString());
+            return s;
         }
     }
 }

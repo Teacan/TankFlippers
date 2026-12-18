@@ -215,6 +215,46 @@ namespace TF
                         Nozzle(root, new Vector3(0, 0.015f, 0.2f));
                         break;
                     }
+                case ToolId.Pickaxe:
+                    {
+                        if (tier < 2)
+                        {
+                            // the tiny diver's pickaxe: a wooden handle up from the fist, a steel pick across the top
+                            Color32 wood = H("9a6436"), wood2 = H("7a4a26"), steel = H("b8c2cc"), steel2 = H("8a96a2");
+                            mb.Cylinder(new Vector3(0, -0.06f, 0), 0.3f, 0.012f, 0.011f, 10, wood);
+                            for (int i = 0; i < 4; i++) mb.Torus(new Vector3(0, -0.035f + i * 0.022f, 0), 0.0125f, 0.0025f, 10, 4, wood2); // leather wrap
+                            mb.RoundBox(new Vector3(0, 0.235f, 0), new Vector3(0.03f, 0.034f, 0.034f), 0.006f, steel2);
+                            var path = new System.Collections.Generic.List<Vector3> { new Vector3(0, 0.205f, -0.12f), new Vector3(0, 0.232f, -0.05f), new Vector3(0, 0.24f, 0f), new Vector3(0, 0.232f, 0.06f), new Vector3(0, 0.21f, 0.12f), new Vector3(0, 0.18f, 0.16f) };
+                            mb.Tube(path, new[] { 0.003f, 0.011f, 0.015f, 0.012f, 0.007f, 0.002f }, 8, steel);
+                            Grip(mb, viewModel, new Vector3(0, 0f, 0), new Vector3(0, 1f, 0.05f), Forearm);
+                            Head(root, new Vector3(0, 0.18f, 0.16f));
+                        }
+                        else
+                        {
+                            // the mini drill: a pistol-grip body, a battery, a chuck and a spinning bit (its own object)
+                            Color32 body = tier >= 3 ? H("ffd040") : H("ffb020"), dark = H("2c2c34"), steel = H("c8d0d8");
+                            mb.RoundBox(new Vector3(0, -0.06f, -0.01f), new Vector3(0.034f, 0.11f, 0.044f), 0.012f, dark);
+                            mb.RoundBox(new Vector3(0, -0.125f, -0.005f), new Vector3(0.05f, 0.03f, 0.07f), 0.01f, body);
+                            mb.RoundBox(new Vector3(0, 0.02f, 0.01f), new Vector3(0.05f, 0.06f, 0.14f), 0.02f, body);
+                            mb.Box(new Vector3(0, 0.02f, -0.062f), new Vector3(0.03f, 0.03f, 0.008f), dark);
+                            for (int i = 0; i < 3; i++) mb.Box(new Vector3(0.026f, 0.025f, -0.03f + i * 0.015f), new Vector3(0.002f, 0.018f, 0.006f), dark); // vents
+                            mb.Box(new Vector3(0, -0.012f, 0.03f), new Vector3(0.012f, 0.02f, 0.012f), H("ff3a3a")); // trigger
+                            mb.Push(new Vector3(0, 0.02f, 0.08f), Quaternion.Euler(90, 0, 0));
+                            mb.Cylinder(Vector3.zero, 0.035f, 0.018f, 0.013f, 12, dark);
+                            mb.Pop();
+                            var bit = new MB();
+                            bit.Push(Vector3.zero, Quaternion.Euler(90, 0, 0));
+                            bit.Cylinder(Vector3.zero, 0.07f, 0.0045f, 0.004f, 8, steel);
+                            for (int k = 0; k < 10; k++) { bit.Push(new Vector3(0, 0.006f + k * 0.006f, 0), Quaternion.Euler(0, k * 50f, 25f)); bit.Box(Vector3.zero, new Vector3(0.012f, 0.0015f, 0.003f), H("98a2ac")); bit.Pop(); }
+                            bit.Cone(new Vector3(0, 0.07f, 0), 0.012f, 0.004f, 8, steel);
+                            bit.Pop();
+                            var bg = Mats.MakeObj("Bit", bit.ToMesh("drill_bit"), mat, root.transform, !viewModel);
+                            bg.transform.localPosition = new Vector3(0, 0.02f, 0.115f);
+                            Grip(mb, viewModel, new Vector3(0, -0.06f, -0.01f), new Vector3(0, 0.2f, 1f), Forearm);
+                            Head(root, new Vector3(0, 0.02f, 0.2f));
+                        }
+                        break;
+                    }
                 case ToolId.Washer:
                     {
                         mb.RoundBox(new Vector3(0, -0.07f, -0.04f), new Vector3(0.055f, 0.16f, 0.07f), 0.02f, H("2a2a36"), 2);

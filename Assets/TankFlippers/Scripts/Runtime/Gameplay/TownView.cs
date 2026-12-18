@@ -41,6 +41,46 @@ namespace TF
             UpdateBubbles(dt);
             Fountain(dt);
             BuildBay(dt);
+            Beacon();
+        }
+
+        // ------------------------------------------------------------------ the beacon: where to drive
+        GameObject beacon; TMPro.TextMeshPro beaconText; string beaconKey;
+        /// <summary>A tall light over the accepted job's driveway (or, at a job, over the shop's), with its name and
+        /// distance, so the van can be driven there through town.</summary>
+        void Beacon()
+        {
+            var j = Meta.I.job; Vector3 at = default; string label = null, key = null;
+            if (j != null && w.locId == 0 && Locations.SiteVan(j.loc, out var sv, out _)) { at = root.TransformPoint(sv); label = "JOB · " + Locations.Def(j.loc).name; key = "j" + j.loc; }
+            else if (j != null && w.locId == j.loc && info.hasHome) { at = root.TransformPoint(info.homeSpot); label = "SHOP · drive in to finish"; key = "h"; }
+            if (label == null) { if (beacon != null) beacon.SetActive(false); return; }
+            if (beacon == null)
+            {
+                var mb = new MB();
+                Color32 c = Mats.Glow(Mats.C32("ffd23f"));
+                mb.Cylinder(Vector3.zero, 60f, 0.28f, 0.1f, 10, c, false);
+                mb.Torus(new Vector3(0, 0.06f, 0), 3.0f, 0.12f, 32, 6, c);
+                mb.Torus(new Vector3(0, 0.06f, 0), 2.2f, 0.06f, 28, 5, Mats.Glow(Mats.C32("ffffff")));
+                beacon = Mats.MakeObj("Beacon", mb.ToMesh("beacon"), Mats.Vertex, root, false);
+                var tg = new GameObject("BeaconText"); tg.transform.SetParent(beacon.transform, false);
+                beaconText = tg.AddComponent<TMPro.TextMeshPro>();
+                beaconText.font = UIKit.Title; beaconText.fontSize = 14; beaconText.alignment = TMPro.TextAlignmentOptions.Center;
+                beaconText.color = Mats.Hex("fff4c8"); beaconText.outlineWidth = 0.25f; beaconText.outlineColor = new Color32(30, 30, 40, 255);
+                beaconText.textWrappingMode = TMPro.TextWrappingModes.NoWrap;
+                beaconText.rectTransform.sizeDelta = new Vector2(60, 8);
+            }
+            beacon.SetActive(true);
+            beacon.transform.position = at;
+            var cam = PlayerController.Cam;
+            if (cam == null) return;
+            var d = at - cam.transform.position; d.y = 0;
+            float dist = d.magnitude;
+            float s = Mathf.Clamp(dist / 28f, 0.5f, 9f);
+            beaconText.transform.position = at + Vector3.up * (5f + s * 2.6f);
+            beaconText.transform.localScale = Vector3.one * s;
+            beaconText.transform.rotation = Quaternion.LookRotation(beaconText.transform.position - cam.transform.position);
+            if (key != beaconKey || Time.frameCount % 10 == 0) { beaconKey = key; beaconText.text = label + "\n<size=70%>" + Mathf.RoundToInt(dist) + " m</size>"; }
+            beaconText.gameObject.SetActive(dist > 9f);
         }
 
         // ------------------------------------------------------------------ prices on the shelves
@@ -321,7 +361,7 @@ namespace TF
         // lets the cars already on it go first. Everyone brakes for cars, players and the van ahead.
         class Car
         {
-            public Transform tf; public float s, spd, blockedT, carT, ghostT, honkCd, len;
+            public Transform tf; public float s, spd, blockedT, carT, honkCd, len, wid = 1.85f;
             public Transform[] wheels; public bool[] front; public float wheelR, spin, steer;
             public int edge, node = -1, nEdge; public bool fwd, nFwd, turning, go;
             public RoadNet.Path path;
@@ -332,12 +372,27 @@ namespace TF
         /// <summary>How many junction turns the traffic has made (tests).</summary>
         public static int TurnsDone;
         public int CarCount => cars.Count;
+        /// <summary>Tests: the most car pairs seen overlapping in one frame (footprints without the safety margin), and respawns.</summary>
+        public static int MaxOverlaps, Respawns;
+        static readonly bool testing = Boot.HasArg("test");
+        int CountOverlaps()
+        {
+            int n = 0;
+            for (int i = 0; i < cars.Count; i++)
+                for (int j = i + 1; j < cars.Count; j++)
+                {
+                    var a = cars[i]; var b = cars[j];
+                    if ((a.tf.position - b.tf.position).sqrMagnitude > 400f) continue;
+                    if (Overlap(a.tf.position, a.tf.forward, a.len - 0.9f, a.wid - 0.4f, b.tf.position, b.tf.forward, b.len - 0.9f, b.wid - 0.4f)) n++;
+                }
+            return n;
+        }
 
         void BuildCars()
         {
             net = info.roads;
             if (net == null || net.edges.Count == 0) return;
-            int n = 20;
+            int n = net.edges.Count > 24 ? 30 : 20;
             for (int i = 0; i < n; i++)
             {
                 int style = rng.Next(4), col = rng.Next(TownArt.CarColors.Length);
@@ -369,14 +424,65 @@ namespace TF
                 }
                 go.layer = Layers.PlayerBlock;
                 var rb = go.AddComponent<Rigidbody>(); rb.isKinematic = true; rb.useGravity = false;
-                var c = new Car { tf = go.transform, len = len, spd = 5f, honkCd = (float)rng.NextDouble() * 5f, wheels = wheels, front = front, wheelR = wheelR };
+                var c = new Car { tf = go.transform, len = len, wid = cm != null ? cm.wid : 1.8f, spd = 5f, honkCd = (float)rng.NextDouble() * 5f, wheels = wheels, front = front, wheelR = wheelR };
                 c.edge = (i * 7 + 3) % net.edges.Count; c.fwd = (i / net.edges.Count) % 2 == 0 ? i % 2 == 0 : i % 2 == 1;
                 c.path = net.Lane(c.edge, c.fwd);
                 c.s = c.path.len * (0.15f + 0.55f * (float)rng.NextDouble());
+                // never start inside another car (on the same lane): move along until there's room
+                for (int tries = 0; tries < 12 && Crowded(c, c.path.At(c.s, out _), 0f); tries++) c.s = Mathf.Repeat(c.s + c.len + 3f, Mathf.Max(1f, c.path.len));
                 PickNext(c);
                 cars.Add(c);
+                PlaceCar(c, 1f);
             }
-            foreach (var c in cars) PlaceCar(c, 1f);
+        }
+
+        /// <summary>Is there another car within its own length plus `extra` of this root-local point?</summary>
+        bool Crowded(Car c, Vector3 at, float extra)
+        {
+            var w = root.TransformPoint(at);
+            foreach (var o in cars) if (o != c && (o.tf.position - w).sqrMagnitude < Mathf.Pow((c.len + o.len) * 0.5f + 1.5f + extra, 2f)) return true;
+            return false;
+        }
+
+        /// <summary>Do two cars' footprints (x/z rectangles, a little margin) overlap? Separating axis test.</summary>
+        static bool Overlap(Vector3 pa, Vector3 fa, float la, float wa, Vector3 pb, Vector3 fb, float lb, float wb)
+        {
+            var d = new Vector2(pb.x - pa.x, pb.z - pa.z);
+            var ax = new[] { new Vector2(fa.x, fa.z).normalized, new Vector2(fb.x, fb.z).normalized };
+            float hla = la * 0.5f + 0.3f, hwa = wa * 0.5f + 0.15f, hlb = lb * 0.5f + 0.3f, hwb = wb * 0.5f + 0.15f;
+            for (int k = 0; k < 2; k++)
+            {
+                var f = ax[k]; var sdir = new Vector2(f.y, -f.x);
+                foreach (var axis in new[] { f, sdir })
+                {
+                    float ra = Mathf.Abs(Vector2.Dot(ax[0], axis)) * hla + Mathf.Abs(Vector2.Dot(new Vector2(ax[0].y, -ax[0].x), axis)) * hwa;
+                    float rb = Mathf.Abs(Vector2.Dot(ax[1], axis)) * hlb + Mathf.Abs(Vector2.Dot(new Vector2(ax[1].y, -ax[1].x), axis)) * hwb;
+                    if (Mathf.Abs(Vector2.Dot(d, axis)) > ra + rb) return false;
+                }
+            }
+            return true;
+        }
+
+        /// <summary>A car stuck in a jam for ages leaves the road where nobody sees it and comes back on a free lane far away
+        /// (cars used to squeeze through each other).</summary>
+        bool Respawn(Car c)
+        {
+            var cam = PlayerController.Cam != null ? PlayerController.Cam.transform.position : c.tf.position;
+            if ((c.tf.position - cam).sqrMagnitude < 30f * 30f) return false; // not in front of the player
+            for (int tries = 0; tries < 12; tries++)
+            {
+                int e = rng.Next(net.edges.Count); bool fw = rng.Next(2) == 0;
+                var path = net.Lane(e, fw);
+                if (path.len < c.len + 6f) continue;
+                float s0 = path.len * (0.2f + 0.3f * (float)rng.NextDouble());
+                var at = path.At(s0, out _);
+                if ((root.TransformPoint(at) - cam).sqrMagnitude < 45f * 45f || Crowded(c, at, 6f)) continue;
+                c.edge = e; c.fwd = fw; c.path = path; c.s = s0; c.turning = false; c.go = false; c.node = -1; c.spd = 3f; c.carT = 0; Respawns++;
+                PickNext(c);
+                PlaceCar(c, 1f);
+                return true;
+            }
+            return false;
         }
 
         void PickNext(Car c)
@@ -466,28 +572,46 @@ namespace TF
                     float fd = Vector3.Dot(d, f), sd = Mathf.Abs(Vector3.Dot(d, side));
                     if (fd > 0 && fd < look && sd < 1.6f) { gap = Mathf.Min(gap, fd - c.len * 0.5f); byPlayer = true; }
                 }
-                if (c.ghostT <= 0)
-                    foreach (var o in cars)
-                    {
-                        if (o == c) continue;
-                        var d = o.tf.position - p; d.y = 0;
-                        float fd = Vector3.Dot(d, f), sd = Mathf.Abs(Vector3.Dot(d, side));
-                        if (fd > 0 && fd < look + o.len * 0.5f && sd < 1.9f && Vector3.Dot(o.tf.forward, f) > -0.5f) { gap = Mathf.Min(gap, fd - (c.len + o.len) * 0.5f); byCar = true; }
-                    }
+                foreach (var o in cars)
+                {
+                    if (o == c) continue;
+                    var d = o.tf.position - p; d.y = 0;
+                    float fd = Vector3.Dot(d, f), sd = Mathf.Abs(Vector3.Dot(d, side));
+                    if (fd > 0 && fd < look + o.len * 0.5f && sd < (c.wid + o.wid) * 0.5f + 0.3f && Vector3.Dot(o.tf.forward, f) > -0.5f) { gap = Mathf.Min(gap, fd - (c.len + o.len) * 0.5f); byCar = true; }
+                }
                 // the stop line
                 if (!c.turning && !c.go && toEnd < 9f) c.go = CanEnter(c);
                 if (!c.turning && !c.go) gap = Mathf.Min(gap, toEnd - c.len * 0.5f + 1.2f);
                 if (gap < 99f) want = Mathf.Min(want, Mathf.Max(0, (gap - 1.2f) * 1.4f));
                 c.spd = Mathf.MoveTowards(c.spd, want, (want < c.spd ? 9f : 3f) * dt);
                 if (c.spd < 0.3f && byPlayer) c.blockedT += dt; else c.blockedT = 0;
-                // stuck behind another car for ages (a jam in a junction): squeeze through
+                // never drive into another car: the footprint a step ahead must be free of every car in front
+                float step = c.spd * dt;
+                if (step > 0)
+                {
+                    var p2 = p + f * (step + 0.2f);
+                    foreach (var o in cars)
+                    {
+                        if (o == c || Vector3.Dot(o.tf.position - p, f) <= 0) continue;
+                        if (Overlap(p2, f, c.len, c.wid, o.tf.position, o.tf.forward, o.len, o.wid)) { c.spd = 0; step = 0; byCar = true; break; }
+                    }
+                    // nor into the van or its trailer
+                    if (step > 0 && van != null)
+                    {
+                        var vf = Quaternion.Euler(0, van.Yaw, 0) * Vector3.forward;
+                        var t0 = van.TrailerPoint(-1.2f); var t1 = van.TrailerPoint(1.2f);
+                        if ((Vector3.Dot(van.Pos - p, f) > 0 && Overlap(p2, f, c.len, c.wid, van.Pos, vf, 5.2f, 2.2f))
+                            || (Vector3.Dot(van.TrailerPoint(0f) - p, f) > 0 && Overlap(p2, f, c.len, c.wid, van.TrailerPoint(0f), t1 - t0, 3.4f, 2.1f)))
+                        { c.spd = 0; step = 0; }
+                    }
+                }
+                // stuck behind another car for ages (a jam in a junction): leave quietly and come back elsewhere
                 if (c.spd < 0.3f && byCar) c.carT += dt; else c.carT = 0;
-                if (c.carT > 5f) { c.ghostT = 2.5f; c.carT = 0; }
-                c.ghostT -= dt;
+                if (c.carT > 6f && !Respawn(c)) c.carT = 3f;
                 c.honkCd -= dt;
                 if (c.blockedT > 1.6f && c.honkCd <= 0) { c.honkCd = 5f + (float)rng.NextDouble() * 4f; Sfx.At(SfxId.Horn, p + Vector3.up, 0.6f, 1.25f + (float)rng.NextDouble() * 0.3f); }
-                c.s += c.spd * dt;
-                c.spin = Mathf.Repeat(c.spin + c.spd * dt / c.wheelR * Mathf.Rad2Deg, 360f);
+                c.s += step;
+                c.spin = Mathf.Repeat(c.spin + step / c.wheelR * Mathf.Rad2Deg, 360f);
                 for (int guard = 0; guard < 3 && c.s >= c.path.len; guard++)
                 {
                     float over = c.s - c.path.len;
@@ -506,6 +630,7 @@ namespace TF
                 }
                 PlaceCar(c, 1 - Mathf.Exp(-10 * dt));
             }
+            if (testing) MaxOverlaps = Mathf.Max(MaxOverlaps, CountOverlaps());
         }
         readonly List<Vector3> obs = new List<Vector3>();
 
@@ -565,13 +690,14 @@ namespace TF
         void Fountain(float dt)
         {
             var cam = PlayerController.Cam;
-            var spout = root.TransformPoint(new Vector3(0, 4.0f, 34.25f));
+            var town = info.townFrame != null ? info.townFrame : root;
+            var spout = town.TransformPoint(new Vector3(0, 4.0f, 34.25f));
             if (cam == null || (cam.transform.position - spout).sqrMagnitude > 60f * 60f) return;
             sprayT -= dt;
             if (sprayT > 0) return;
             sprayT = 0.06f;
             Fx.Spray(spout, (Vector3.forward * 0.6f + Vector3.up + Random.insideUnitSphere * 0.25f).normalized * 1.4f, 2);
-            if (Random.value < 0.3f) Fx.Splash(root.TransformPoint(new Vector3(Random.Range(-2f, 2f), 0.5f, 34f + Random.Range(-2f, 2f))), Vector3.up, 2);
+            if (Random.value < 0.3f) Fx.Splash(town.TransformPoint(new Vector3(Random.Range(-2f, 2f), 0.5f, 34f + Random.Range(-2f, 2f))), Vector3.up, 2);
         }
 
         // ------------------------------------------------------------------ Glass Act: the build bay + the preview podium
@@ -587,6 +713,7 @@ namespace TF
 
         void BuildBay(float dt)
         {
+            if (w.locId != 0) return; // Glass Act only builds while you're in town at the shop
             int spec = Meta.I.orderSpec;
             if (spec != buildingSpec)
             {

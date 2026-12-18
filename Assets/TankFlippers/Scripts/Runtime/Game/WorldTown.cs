@@ -20,6 +20,8 @@ namespace TF
         /// <summary>Replicated progress of the Glass Act order (see <see cref="OrderLeftNow"/>).</summary>
         public int orderSpecRep = -1; public float orderLeftRep, orderTotalRep, orderRepTime;
         public bool InTown => info != null && info.town;
+        /// <summary>In town at the shop itself (cargo, stores, orders); at a job in town only the van drives.</summary>
+        public bool AtShop => InTown && locId == 0;
         public int VanSeatOf(ulong id) { for (int i = 0; i < vanSeat.Length; i++) if (vanSeat[i] == id) return i; return -1; }
         public float OrderLeftNow => Mathf.Max(0, orderLeftRep - (Time.time - orderRepTime));
         public Vector3 VanHome => root != null && info != null ? root.TransformPoint(info.vanHome) : Vector3.zero;
@@ -132,6 +134,25 @@ namespace TF
             var p = root.TransformPoint(l); float y = Mathf.Repeat(yaw, 360f), ty = Mathf.Repeat(tyaw, 360f);
             // everyone learns where the van is (the driver streams this at 4 Hz), so it stays put when the driver gets out
             E(Op.Van).B(1).V(p).F(y).F(ty); Commit();
+            Arrive(from, p);
+        }
+
+        float arriveLock;
+        /// <summary>Driving into the accepted job's driveway takes the crew there; driving a job's van back into the shop's
+        /// driveway finishes the job (the same as the phone's quick travel, just on wheels).</summary>
+        void Arrive(ulong driver, Vector3 vanWorld)
+        {
+            var j = Meta.I.job;
+            if (j == null || Time.time < arriveLock) return;
+            Vector3 spot; float radius;
+            if (locId == 0 && Locations.SiteVan(j.loc, out var sv, out _)) { spot = root.TransformPoint(sv); radius = 6.5f; }
+            else if (locId == j.loc && info.hasHome) { spot = root.TransformPoint(info.homeSpot); radius = 6.5f; }
+            else return;
+            var d = vanWorld - spot; d.y = 0;
+            if (d.magnitude > radius) return;
+            arriveLock = Time.time + 4f;
+            if (locId == 0) { S_Toast("Arrived at " + Locations.Def(j.loc).name + "!", ToastKind.Good); GoToJob(); }
+            else if (MayLeaveJob(driver)) FinishJob();
         }
 
         readonly Dictionary<ulong, float> lastHonk = new Dictionary<ulong, float>();
@@ -154,7 +175,7 @@ namespace TF
         void VanStash(ulong from, PropRt held)
         {
             var np = NetPlayer.Get(from);
-            if (np == null || !InTown) return;
+            if (np == null || !AtShop) return;
             if (Vector3.Distance(np.transform.position, vanPos) > 7f) return;
             if (held.def.model == PM.Bucket || held.def.model == PM.CleanTable || held.parts != null) { S_Toast("That doesn't fit in the van. Carry it.", ToastKind.Info, from); return; }
             if (vanCargo.Count >= CargoMax) { S_Toast("The van is full! Park it at the shop to unload.", ToastKind.Warn, from); return; }
@@ -173,7 +194,7 @@ namespace TF
 
         void TryUnloadCargo()
         {
-            if (!InTown || vanCargo.Count == 0 || vanSeat[0] != NoOne || !AtHome()) return;
+            if (!AtShop || vanCargo.Count == 0 || vanSeat[0] != NoOne || !AtHome()) return;
             int n = vanCargo.Count;
             foreach (var c in vanCargo) SpawnCargo(c);
             vanCargo.Clear();
@@ -185,17 +206,17 @@ namespace TF
         /// <summary>Leaving town: whatever still rides in the van ends up in the back room.</summary>
         void CargoToShop()
         {
-            if (!InTown || vanCargo.Count == 0) return;
+            if (!AtShop || vanCargo.Count == 0) return;
             foreach (var c in vanCargo) SpawnCargo(c);
             vanCargo.Clear();
             E(Op.Van).B(2).I(0); Commit();
         }
 
         /// <summary>Saves write van cargo as if it were already unloaded (nothing is lost when you quit mid-drive).</summary>
-        int CargoSaveCount => InTown ? vanCargo.Count : 0;
+        int CargoSaveCount => AtShop ? vanCargo.Count : 0;
         void WriteCargoSave(W w)
         {
-            if (!InTown) return;
+            if (!AtShop) return;
             int i = 0;
             foreach (var c in vanCargo)
             {
@@ -210,7 +231,7 @@ namespace TF
         void StoreBuy(ulong from, int slot)
         {
             var np = NetPlayer.Get(from);
-            if (np == null || !InTown || slot < 0 || slot >= info.storeSlots.Count || VanSeatOf(from) >= 0) return;
+            if (np == null || !AtShop || slot < 0 || slot >= info.storeSlots.Count || VanSeatOf(from) >= 0) return;
             var s = info.storeSlots[slot];
             var at = root.TransformPoint(s.pos);
             var flat = np.transform.position - at; flat.y = 0;
@@ -270,7 +291,7 @@ namespace TF
 
         void PartsCounter(ulong from, PropRt held)
         {
-            if (!InTown) return;
+            if (!AtShop) return;
             var np = NetPlayer.Get(from);
             if (np == null || Vector3.Distance(np.transform.position, root.TransformPoint(info.repairDesk)) > 4.5f) return;
             int price = KitPrice;
@@ -289,7 +310,7 @@ namespace TF
         void CustomOrder(ulong from, int packed)
         {
             var np = NetPlayer.Get(from);
-            if (np == null || !InTown) return;
+            if (np == null || !AtShop) return;
             if (Vector3.Distance(np.transform.position, root.TransformPoint(info.tankCounter)) > 6f) return;
             if (Meta.I.orderSpec >= 0) { S_Toast("Glass Act is still building your last order.", ToastKind.Info, from); return; }
             int price = Meta.I.Price(ItemDB.CustomPrice(packed));
@@ -318,7 +339,7 @@ namespace TF
         {
             var m = Meta.I; int packed = m.orderSpec;
             m.orderSpec = -1; m.orderLeft = m.orderTotal = 0;
-            if (InTown)
+            if (AtShop)
             {
                 var at = root.TransformPoint(info.glassBay) + Vector3.up * 0.05f;
                 S_SpawnProp(ItemDB.CustomTank, at, Quaternion.identity, false, -1, -1, 0, 0, packed, 1);

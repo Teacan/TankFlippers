@@ -2209,6 +2209,75 @@ namespace TF
             yield return LookFrom(front, at + Vector3.up * (s.fish >= 0 ? 1.1f : 0.15f));
         }
 
+        /// <summary>Jobs in town (-tf_test jobtown, -tf_loc N): Harbour Heights from above, the beacon, driving the van into
+        /// the job's driveway (arrival loads the job with the town round it), the town seen from the job, then driving back
+        /// into the shop's driveway to finish (j01..j06): JOBTOWN OK / FAIL.</summary>
+        public static IEnumerator JobTown()
+        {
+            Options.Name = "Tester"; Options.Char = 1;
+            Session.Delete(4);
+            Session.Host(4, false);
+            yield return WaitGame();
+            var w = World.I;
+            Meta.I.tutorialDone = true; Meta.I.xp = 20000;
+            int loc = int.Parse(Boot.Arg("loc", "1"));
+            var j = Jobs.Make(loc, new System.Random(5), Meta.I.Level);
+            Meta.I.board.Insert(0, j); w.S_Meta();
+            Cmd(x => x.B(TF.Cmd.AcceptJob).I(0)); yield return new WaitForSeconds(0.5f);
+            HUD.CloseAllPopups();
+            bool siteOk = Locations.SiteVan(loc, out var sv, out var syaw);
+            int scen = w.root.GetComponentsInChildren<Scenery>(true).Length;
+            Log("site " + loc + " (" + Locations.Address(loc) + ") van spot " + sv + " yaw " + syaw + ", scenery sites " + scen + ", roads " + w.info.roads.edges.Count);
+            var root = w.root;
+            var spot = root.TransformPoint(sv);
+            var face = Quaternion.Euler(0, syaw, 0);
+            yield return Aerial(root.TransformPoint(new Vector3(15f, 95f, -40f)), root.TransformPoint(new Vector3(35f, 0, -175f)), "j01_harbour_heights");
+            yield return Aerial(spot + new Vector3(0, 16f, 0) + Quaternion.Euler(0, syaw - 90f, 0) * new Vector3(0, 0, 30f), spot + Vector3.up * 2f, "j02_site_from_street");
+            yield return LookFrom(root.TransformPoint(new Vector3(-3f, 0.05f, 14.5f)), spot + Vector3.up * 25f);
+            yield return new WaitForSeconds(0.6f);
+            yield return Boot.Shot("j03_beacon_from_shop");
+            // drive there: get in, roll the van into the driveway
+            yield return BoardVan();
+            bool seated = VanDrive.Seated;
+            VanDrive.I.TestPlace(spot + face * new Vector3(0, 0, 11f), syaw + 90f);
+            yield return new WaitForSeconds(0.8f);
+            VanDrive.I.TestPlace(spot, syaw);
+            for (int k = 0; k < 40 && w.locId != loc; k++) yield return new WaitForSeconds(0.1f);
+            yield return new WaitForSeconds(2.0f);
+            HUD.CloseAllPopups();
+            bool arrived = w.locId == loc;
+            bool townThere = w.info != null && w.info.town && TownView.I != null && w.info.roads != null && w.info.roads.edges.Count > 18 && w.info.hasHome;
+            bool tankThere = FirstTank() != null;
+            Log("arrived " + arrived + " (loc " + w.locId + "), town round the job " + townThere + ", tank " + tankThere + ", bucket by the van " + BucketByVan());
+            root = w.root;
+            var sp = root.TransformPoint(w.info.spawns[0]);
+            yield return LookFrom(sp, sp + root.TransformDirection(Quaternion.Euler(0, w.info.spawnYaw, 0) * Vector3.forward) * 4f + Vector3.up * 1.2f);
+            yield return new WaitForSeconds(0.5f);
+            yield return Boot.Shot("j04_arrived");
+            yield return LookFrom(sp, sp - root.TransformDirection(Quaternion.Euler(0, w.info.spawnYaw, 0) * Vector3.forward) * 4f + Vector3.up * 1.4f);
+            yield return new WaitForSeconds(0.5f);
+            yield return Boot.Shot("j05_street_from_job");
+            yield return Aerial(root.TransformPoint(new Vector3(0, 30f, -22f)), root.TransformPoint(new Vector3(0, 0, 25f)), "j06_job_in_town");
+            // and home again by van
+            yield return BoardVan();
+            var home = root.TransformPoint(w.info.homeSpot);
+            VanDrive.I.TestPlace(home, w.info.homeYaw + root.eulerAngles.y);
+            for (int k = 0; k < 40 && w.locId != 0; k++) yield return new WaitForSeconds(0.1f);
+            yield return new WaitForSeconds(1.5f);
+            HUD.CloseAllPopups();
+            bool home2 = w.locId == 0 && Meta.I.job == null;
+            Log("drove home: loc " + w.locId + " job " + (Meta.I.job != null ? Meta.I.job.title : "none"));
+            bool ok = siteOk && scen >= 13 && seated && arrived && townThere && tankThere && home2;
+            yield return Finish(ok ? "JOBTOWN OK" : "JOBTOWN FAIL (site " + siteOk + " scenery " + scen + " seated " + seated + " arrived " + arrived + " town " + townThere + " tank " + tankThere + " home " + home2 + ")");
+        }
+
+        static string BucketByVan()
+        {
+            var w = World.I;
+            foreach (var p in w.props.Values) if (p.def.model == PM.Bucket) { var d = p.T.position - w.vanPos; d.y = 0; return d.magnitude.ToString("F1") + " m"; }
+            return "none";
+        }
+
         static IEnumerator BoardVan()
         {
             var w = World.I;
@@ -2358,13 +2427,18 @@ namespace TF
                 yield return TinyLook(eye, c);
                 yield return TinyLook(eye, g.v != null ? g.v.Centre : c);
                 bool snail = g.kind == World.Snail;
+                // snails come off with the scraper, crust needs the diver's pickaxe (or drill)
+                PlayerTools.I.SetTool(snail ? ToolId.Scraper : ToolId.Pickaxe);
+                yield return new WaitForSeconds(0.3f);
                 In.FakeLMB = true;
                 float tt = 0; bool shot = false;
                 while (w.growths.ContainsKey(g.id) && tt < 4f)
                 {
                     tt += Time.deltaTime;
                     if (g.v != null) PlayerController.I.LookAtPoint(g.v.Centre);
-                    if (!shot && tt > 0.35f && (snail ? snailShot == 0 : crustShot == 0)) { shot = true; yield return Boot.Shot(snail ? shotSnail : shotCrust); if (snail) snailShot++; else crustShot++; }
+                    // the crust shot right as the pick lands (chunks flying)
+                    bool moment = snail ? tt > 0.35f : PlayerTools.Drilling ? tt > 0.5f : PlayerTools.PickPhase >= PlayerTools.PickHit && PlayerTools.PickPhase < PlayerTools.PickHit + 0.12f && tt > 0.9f;
+                    if (!shot && moment && (snail ? snailShot == 0 : crustShot == 0)) { shot = true; yield return Boot.Shot(snail ? shotSnail : shotCrust); if (snail) snailShot++; else crustShot++; }
                     yield return null;
                 }
                 In.FakeLMB = false;
@@ -2536,7 +2610,7 @@ namespace TF
             yield return Boot.Shot("sh03_inside");
             // the cleaning tools come along into the tank
             var av = PlayerTools.I.Available();
-            bool toolsOk = av.Contains(ToolId.Sponge) && av.Contains(ToolId.Scraper) && av.Contains(ToolId.Brush) && av.Contains(ToolId.GravelVac) && !av.Contains(ToolId.Shrink);
+            bool toolsOk = av.Contains(ToolId.Sponge) && av.Contains(ToolId.Scraper) && av.Contains(ToolId.Brush) && av.Contains(ToolId.GravelVac) && av.Contains(ToolId.Pickaxe) && !av.Contains(ToolId.Shrink);
             Log("tiny tools " + string.Join(",", av));
             bool uwOk = Underwater.PassActive && Underwater.Amount > 0.9f;
             Log("underwater pass " + Underwater.PassActive + " amount " + Underwater.Amount.ToString("0.00"));
@@ -2565,6 +2639,28 @@ namespace TF
             toolsOk &= PlayerTools.I.tool == ToolId.Scraper;
             int removed = 0;
             yield return ClearGrowths(t, "sh04_snail", "sh05_crust", n => removed = n);
+            // the mini drill (an upgrade) grinds a big crust away faster than the pickaxe
+            w.S_SpawnGrowth(t, World.Crust, 1f);
+            var drillDef = ItemDB.All.Find(d => d.cat == ItemCat.Tool && d.tool == ToolId.Pickaxe && d.tier == 2);
+            if (drillDef != null && !Meta.I.upgrades.Contains(drillDef.id)) Meta.I.upgrades.Add(drillDef.id);
+            PlayerTools.I.SetTool(ToolId.Hands);
+            yield return new WaitForSeconds(0.2f);
+            int drilled = 0;
+            yield return ClearGrowths(t, "sh05b_drill_snail", "sh05c_drill", n => drilled = n);
+            Log("drill removed " + drilled + " (tier " + Meta.I.ToolTier(ToolId.Pickaxe) + ")");
+            toolsOk &= drilled == 1;
+            // the diver can't leave the water: pushed out through the glass or up into the air, it's back inside at once
+            bool stayIn = true;
+            foreach (var outP in new[] { new Vector3(tv.spec.size.x * 0.5f + 0.2f, tv.glassBottom + 0.1f, 0), new Vector3(0, tv.WaterTopLocal + 0.4f, 0), new Vector3(0, tv.glassBottom + 0.1f, tv.spec.size.z * 0.5f + 0.3f) })
+            {
+                PlayerController.I.Teleport(tv.transform.TransformPoint(outP), tv.transform.eulerAngles.y, 0);
+                yield return null; yield return null;
+                var lp = tv.transform.InverseTransformPoint(PlayerController.I.transform.position);
+                bool inside = Mathf.Abs(lp.x) < tv.spec.size.x * 0.5f && Mathf.Abs(lp.z) < tv.spec.size.z * 0.5f && lp.y < tv.WaterTopLocal;
+                Log("pushed to " + outP + " -> " + lp + (inside ? " inside" : " OUTSIDE"));
+                stayIn &= inside;
+            }
+            toolsOk &= stayIn;
             PlayerTools.I.SetTool(ToolId.Sponge);
             yield return new WaitForSeconds(0.4f);
             toolsOk &= PlayerTools.I.tool == ToolId.Sponge;
@@ -2613,7 +2709,7 @@ namespace TF
             Log("after reload " + loaded);
             bool uwOff = !Underwater.PassActive;
             Log("tools ok " + toolsOk + " underwater on " + uwOk + " off after " + uwOff);
-            bool ok = dove && toolsOk && uwOk && uwOff && removed == g0 && after < before * 0.97f && surf && outOk && grown > 0 && loaded == grown;
+            bool ok = dove && toolsOk && uwOk && uwOff && removed == g0 && after < before * 0.995f && surf && outOk && grown > 0 && loaded == grown; // the tiny sponge cleans a sponge-sized patch
             yield return Finish(ok ? "SHRINK OK" : "SHRINK FAIL");
         }
 
@@ -2701,14 +2797,18 @@ namespace TF
             var t = WetTank();
             if (t == null) { yield return Finish("DECOR FAIL (no tank)"); yield break; }
             var tv = t.v;
-            PM[] models = { PM.Geode, PM.CrystalCluster, PM.QuartzSpire, PM.MineralRock, PM.ClamShell, PM.Conch, PM.Scallops, PM.Starfish, PM.TableCoral, PM.TubeCoral, PM.PillarRocks, PM.MossyBoulder, PM.WhaleBones,
+            // -tf_page 1: the ocean decor (Ocean Assets pack models where they are baked)
+            bool ocean = Boot.Arg("page", "0") == "1";
+            PM[] models = ocean
+                ? new[] { PM.ShipWreck, PM.TreasureChest, PM.Anemone, PM.PirateShip, PM.Submarine, PM.SeaMine, PM.SeaBase, PM.OldChest, PM.Rowboat, PM.Buoy, PM.ReefCoral, PM.CoralSprig, PM.SeaGrass }
+                : new[] { PM.Geode, PM.CrystalCluster, PM.QuartzSpire, PM.MineralRock, PM.ClamShell, PM.Conch, PM.Scallops, PM.Starfish, PM.TableCoral, PM.TubeCoral, PM.PillarRocks, PM.MossyBoulder, PM.WhaleBones,
                             PM.PlateCoral, PM.FingerCoral, PM.GemNode, PM.CrystalShard, PM.CopperNode, PM.Sandstone, PM.BeastSkull };
-            int fromPack = 0; foreach (var m in models) if (Resources.Load<Mesh>("Pandazole/" + m) != null) fromPack++;
-            Log("models from the Pandazole pack: " + fromPack);
+            int fromPack = 0; foreach (var m in models) if (Resources.Load<Mesh>("Pandazole/" + m) != null || Resources.Load<Mesh>("PackArt/Props/" + m) != null) fromPack++;
+            Log("models from the packs: " + fromPack + "/" + models.Length);
             int listed = 0, magenta = 0;
             foreach (var m in models)
             {
-                foreach (var d in ItemDB.All) if (d.model == m && !d.hidden && d.cat == ItemCat.Decor) { listed++; break; }
+                foreach (var d in ItemDB.All) if (d.model == m && !d.hidden && (d.cat == ItemCat.Decor || d.cat == ItemCat.Plant)) { listed++; break; }
                 var mesh = PropArt.Get(m);
                 foreach (var c in mesh.colors32) if (c.r == 255 && c.g == 0 && c.b == 255) { magenta++; break; }
                 var b = mesh.bounds;
@@ -2720,18 +2820,19 @@ namespace TF
             for (int i = 0; i < models.Length; i++)
             {
                 int row = i / 7, col = i % 7, n = row < 2 ? 7 : models.Length - 14;
+                if (ocean) { row = i < 6 ? 0 : 2; col = i < 6 ? i : i - 6; n = i < 6 ? 6 : 7; }
                 var pv = PropView.Create(models[i], tv.decorRoot, false, false);
                 float x = Mathf.Lerp(-hx, hx, n == 1 ? 0.5f : col / (float)(n - 1)) + (row == 1 ? 0.03f : 0f);
                 pv.transform.localPosition = new Vector3(x, tv.baseY, (row - 1) * tv.spec.size.z * 0.27f + 0.02f);
                 pv.transform.localRotation = Quaternion.Euler(0, -10f + i * 9f, 0);
-                pv.transform.localScale = Vector3.one * 0.8f;
+                pv.transform.localScale = Vector3.one * (ocean ? 0.62f : 0.8f);
             }
             // close-ups from outside through the front glass (free camera)
             var shotsOut = new (Vector3 eye, Vector3 at, string n)[]
             {
-                (new Vector3(0, tv.baseY + 0.2f, tv.spec.size.z * 0.5f + 0.75f), new Vector3(0, tv.baseY + 0.05f, 0), "de01_front"),
-                (new Vector3(-hx * 0.55f, tv.baseY + 0.12f, tv.spec.size.z * 0.5f + 0.1f), new Vector3(-hx * 0.55f, tv.baseY + 0.04f, -0.02f), "de02_left"),
-                (new Vector3(hx * 0.55f, tv.baseY + 0.12f, tv.spec.size.z * 0.5f + 0.1f), new Vector3(hx * 0.55f, tv.baseY + 0.04f, -0.02f), "de03_right"),
+                (new Vector3(0, tv.baseY + 0.2f, tv.spec.size.z * 0.5f + 0.75f), new Vector3(0, tv.baseY + 0.05f, 0), (ocean ? "oc" : "de") + "01_front"),
+                (new Vector3(-hx * 0.55f, tv.baseY + 0.12f, tv.spec.size.z * 0.5f + 0.1f), new Vector3(-hx * 0.55f, tv.baseY + 0.04f, -0.02f), (ocean ? "oc" : "de") + "02_left"),
+                (new Vector3(hx * 0.55f, tv.baseY + 0.12f, tv.spec.size.z * 0.5f + 0.1f), new Vector3(hx * 0.55f, tv.baseY + 0.04f, -0.02f), (ocean ? "oc" : "de") + "03_right"),
             };
             PlayerTools.I.SetTool(ToolId.Hands);
             if (ViewModel.I != null) ViewModel.I.hideModel = true;
@@ -2755,13 +2856,13 @@ namespace TF
             float gy = tv.baseY + 0.07f;
             yield return TinyLook(tv.transform.TransformPoint(new Vector3(-hx * 0.2f, gy, tv.spec.size.z * 0.42f)), tv.transform.TransformPoint(new Vector3(-hx * 0.75f, tv.baseY + 0.04f, -tv.spec.size.z * 0.15f)));
             yield return new WaitForSeconds(0.4f);
-            yield return Boot.Shot("de04_tiny_left");
+            yield return Boot.Shot((ocean ? "oc" : "de") + "04_tiny_left");
             yield return TinyLook(tv.transform.TransformPoint(new Vector3(hx * 0.2f, gy, tv.spec.size.z * 0.42f)), tv.transform.TransformPoint(new Vector3(hx * 0.75f, tv.baseY + 0.04f, -tv.spec.size.z * 0.1f)));
             yield return new WaitForSeconds(0.4f);
-            yield return Boot.Shot("de05_tiny_right");
+            yield return Boot.Shot((ocean ? "oc" : "de") + "05_tiny_right");
             yield return TinyLook(tv.transform.TransformPoint(new Vector3(0, tv.baseY + 0.03f, 0.02f)), tv.transform.TransformPoint(new Vector3(hx * 0.3f, tv.baseY + 0.12f, -tv.spec.size.z * 0.3f)));
             yield return new WaitForSeconds(0.4f);
-            yield return Boot.Shot("de06_tiny_up");
+            yield return Boot.Shot((ocean ? "oc" : "de") + "06_tiny_up");
             Log("listed " + listed + "/" + models.Length + " placeholder meshes " + magenta + " dove " + dove);
             yield return Finish(listed == models.Length && magenta == 0 && dove ? "DECOR OK" : "DECOR FAIL");
         }
@@ -3136,8 +3237,8 @@ namespace TF
             yield return new WaitForSeconds(1.0f);
             yield return Boot.Shot("t22_corner_view");
             int cars = TownView.I != null ? TownView.I.CarCount : 0;
-            bool traffic = cars >= 15 && TownView.TurnsDone >= 10;
-            Log("traffic: " + cars + " cars, " + TownView.TurnsDone + " turns through junctions so far");
+            bool traffic = cars >= 15 && TownView.TurnsDone >= 10 && TownView.MaxOverlaps == 0;
+            Log("traffic: " + cars + " cars, " + TownView.TurnsDone + " turns through junctions so far, most cars overlapping at once " + TownView.MaxOverlaps + ", jam respawns " + TownView.Respawns);
             ok &= traffic;
             // ---- save + reload keeps the order fields
             ok &= drove && hopped && fishOk && decorOk && toolOk && partsOk && repairOk && ordered && built && unloaded && setUp;

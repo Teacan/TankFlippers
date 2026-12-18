@@ -5,7 +5,7 @@ namespace TF
 {
     public enum ItemCat : byte { Tool, Equipment, Decor, Plant, Supply, Tank, Part }
     public enum EquipType : byte { None, Filter, Heater, Light, AirPump, Skimmer }
-    public enum ToolId : byte { Hands, Net, Scraper, Sponge, GravelVac, Brush, Hose, Washer, Shrink, Count }
+    public enum ToolId : byte { Hands, Net, Scraper, Sponge, GravelVac, Brush, Hose, Washer, Shrink, Pickaxe, Count }
 
     /// <summary>Prop models built procedurally by PropArt.</summary>
     public enum PM : ushort
@@ -28,7 +28,9 @@ namespace TF
         // minerals, crystals, shells, corals, rocks (appended: keep new values at the end)
         Geode, CrystalCluster, QuartzSpire, MineralRock, ClamShell, Conch, Scallops, Starfish, TableCoral, TubeCoral, PillarRocks, MossyBoulder, WhaleBones,
         // more of the same families (Pandazole models where the pack is imported, recoloured procedural ones otherwise)
-        PlateCoral, FingerCoral, GemNode, CrystalShard, CopperNode, Sandstone, BeastSkull
+        PlateCoral, FingerCoral, GemNode, CrystalShard, CopperNode, Sandstone, BeastSkull,
+        // ocean decor (the "Ocean Assets - Starter Pack" models where it is imported, procedural ones otherwise)
+        PirateShip, Submarine, SeaMine, SeaBase, OldChest, Rowboat, Buoy, ReefCoral, CoralSprig, SeaGrass
     }
 
     public class ItemDef
@@ -222,6 +224,19 @@ namespace TF
             Add("Copper Node", ItemCat.Decor, PM.CopperNode, 30, 1, 4, "Green-blue copper ore. Fish don't mine.").Th("nature");
             Add("Sandstone Rock", ItemCat.Decor, PM.Sandstone, 14, 0, 2, "Warm, soft, slightly crumbly.").Th("nature");
             Add("Beast Skull", ItemCat.Decor, PM.BeastSkull, 28, 2, 4, "Something big lived here once.").Th("spooky");
+            // ocean decor
+            Add("Pirate Ship", ItemCat.Decor, PM.PirateShip, 140, 3, 8, "Three masts, one skull flag and zero crew. The fish took over.").Th("pirate");
+            Add("Yellow Submarine", ItemCat.Decor, PM.Submarine, 85, 2, 6, "Periscope up. The guppies are in command now.").Th("scifi");
+            Add("Sea Mine", ItemCat.Decor, PM.SeaMine, 35, 1, 4, "Disarmed. Probably. Please don't tap the glass.").Th("spooky");
+            Add("Underwater Base", ItemCat.Decor, PM.SeaBase, 160, 4, 8, "Domes, tubes and tiny lights. A research station for very small scientists.").Th("scifi");
+            Add("Old Sea Chest", ItemCat.Decor, PM.OldChest, 30, 0, 4, "Barnacles included. The treasure was spent in 1712.").Th("pirate");
+            Add("Sunken Rowboat", ItemCat.Decor, PM.Rowboat, 40, 1, 4, "Someone rowed too far. Fish love the shade under it.").Th("pirate");
+            Add("Buoy", ItemCat.Decor, PM.Buoy, 20, 0, 3, "Marks the spot. The spot is your tank.").Th("goofy");
+            Add("Reef Coral", ItemCat.Decor, PM.ReefCoral, 48, 2, 6, "A tall branching coral. Every fish wants the top floor.").W(Water.Salt).Th("reef");
+            Add("Coral Sprig", ItemCat.Decor, PM.CoralSprig, 22, 0, 3, "A little coral bush for the corners.").W(Water.Salt).Th("reef");
+            Add("Sea Grass", ItemCat.Decor, PM.SeaGrass, 18, 0, 3, "Long green blades that sway in the filter current.").Th("nature");
+            // the tiny diver's own tool: the pickaxe everyone starts with, the drill is the upgrade
+            Tl("Mini Drill", ToolId.Pickaxe, 2, 260, 2, "For tiny divers: a pocket drill that grinds lime crust away three times faster than the pickaxe.");
             SaltMix = ByModel(PM.SaltBag).id; SpareParts = ByModel(PM.NewPart).id;
         }
 
@@ -328,7 +343,7 @@ namespace TF
             return null;
         }
 
-        public static readonly string[] ToolNames = { "Hands", "Fish Net", "Magnet Scraper", "Sponge", "Gravel Vac", "Algae Brush", "Siphon Hose", "Pressure Washer", "Shrink Ray" };
+        public static readonly string[] ToolNames = { "Hands", "Fish Net", "Magnet Scraper", "Sponge", "Gravel Vac", "Algae Brush", "Siphon Hose", "Pressure Washer", "Shrink Ray", "Tiny Pickaxe" };
         public static readonly string[] ToolHints =
         {
             // (keys in [brackets] so In.Prompt can rename them for a gamepad)
@@ -341,7 +356,8 @@ namespace TF
             "[Hold LMB] on decor, plants or the inside of the glass and scrub with the mouse.",
             "Click [LMB] 3x at a tank to pump the siphon, then hold to drain. Fill tanks at the water trailer!",
             "[LMB] BLAST dirt off anything (stronger up close). Do not point at friends. (Point at friends.)",
-            "[LMB] zap a friend down to pocket size (zap again to undo). [E] picks them up, [E] at a tank drops them in to clean it from the inside.   Alone: [RMB] at a tank shrinks YOU and dives in."
+            "[LMB] zap a friend down to pocket size (zap again to undo). [E] picks them up, [E] at a tank drops them in to clean it from the inside.   Alone: [RMB] at a tank shrinks YOU and dives in.",
+            "Tiny divers only: [Hold LMB] at lime crust to hack chunks off until it's gone."
         };
     }
 }

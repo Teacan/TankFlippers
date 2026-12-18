@@ -694,7 +694,7 @@ namespace TF
                 jobTime.text = "";
                 if (world.locId == 0)
                 {
-                    shopHint.text = meta.job != null ? "Job accepted: <b>" + meta.job.title + "</b>\nUse the <color=#ffd23f>van</color> outside to drive there." : In.Prompt("Open your phone <b>[TAB]</b> to accept a job,\norder supplies or buy fish.");
+                    shopHint.text = meta.job != null ? "Job accepted: <b>" + meta.job.title + "</b>\n" + (Locations.InTownSite(meta.job.loc) ? "Drive the <color=#ffd23f>van</color> to <b>" + Locations.Address(meta.job.loc) + "</b> (follow the beacon)\nor quick travel: " + In.Prompt("[E]") + " at the van." : "Use the <color=#ffd23f>van</color> outside to get there.") : In.Prompt("Open your phone <b>[TAB]</b> to accept a job,\norder supplies or buy fish.");
                     if (meta.ended == 1) shopHint.text = "<color=#ffd23f>You saved the shop!</color> Keep playing as long as you like.";
                 }
                 else shopHint.text = "";
@@ -763,7 +763,7 @@ namespace TF
             if (pt.tool != lastTool)
             {
                 lastTool = pt.tool; toolNameT = 2.2f; toolHintT = 6f;
-                toolName.text = ItemDB.ToolNames[(int)pt.tool] + (Meta.I.ToolTier(pt.tool) > 1 ? " <color=#ffd23f>Mk" + Meta.I.ToolTier(pt.tool) + "</color>" : "");
+                toolName.text = pt.tool == ToolId.Pickaxe && Meta.I.ToolTier(pt.tool) > 1 ? "Mini Drill" : ItemDB.ToolNames[(int)pt.tool] + (Meta.I.ToolTier(pt.tool) > 1 ? " <color=#ffd23f>Mk" + Meta.I.ToolTier(pt.tool) + "</color>" : "");
                 hintPad = !In.PadActive; // (forces the text below)
             }
             if (hintPad != In.PadActive)
@@ -794,6 +794,7 @@ namespace TF
                 case ToolId.Hose: return "∿";
                 case ToolId.Washer: return "➹";
                 case ToolId.Shrink: return "✺";
+                case ToolId.Pickaxe: return "⚒";
             }
             return "?";
         }

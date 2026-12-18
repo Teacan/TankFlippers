@@ -122,6 +122,7 @@ namespace TF
                 var t = (ToolId)i;
                 if (!Meta.I.HasTool(t)) continue;
                 if (ts == World.TinyTank && !TinyToolOk(t)) continue; // tiny in a tank: the cleaning tools come along
+                if (t == ToolId.Pickaxe && ts != World.TinyTank) continue; // the diver's own pickaxe / drill only exists at tiny size
                 if (ts != 0 && ts != World.TinyTank && t != ToolId.Hands) continue;
                 l.Add(t);
             }
@@ -160,12 +161,13 @@ namespace TF
         /// <summary>The local player's right shoulder, beside and below the eye (never on screen).</summary>
         static Vector3 Shoulder(Transform cam) => cam.TransformPoint(new Vector3(0.24f, -0.46f, -0.14f));
 
-        WorldTool EnsureWorldTool(ToolId t)
+        WorldTool EnsureWorldTool(ToolId t, float scale = 1f)
         {
-            if (wt != null && wt.tool == t) return wt;
+            if (wt != null && wt.tool == t) { wt.SetScale(scale); return wt; }
             if (wt != null) Destroy(wt.gameObject);
             var look = CharArt.PlayerLook(np != null ? np.CharId : Options.Char);
             wt = WorldTool.Create(t, Meta.I.ToolTier(t), look, World.I != null && World.I.root != null ? World.I.root : null);
+            wt.SetScale(scale);
             return wt;
         }
 
@@ -1496,7 +1498,7 @@ namespace TF
     public class ViewModel : MonoBehaviour
     {
         public static ViewModel I;
-        public Transform netBag, nozzle, head, hoseIn;
+        public Transform netBag, nozzle, head, hoseIn, bit;
         public bool using_, alt, hit, hideModel;
         public Vector3 hitPoint;
         GameObject model;
@@ -1528,7 +1530,9 @@ namespace TF
                 nozzle = model.transform.Find("Nozzle");
                 head = model.transform.Find("Head");
                 hoseIn = model.transform.Find("HoseIn");
+                bit = model.transform.Find("Bit");
             }
+            else bit = null;
             wrist = model != null ? model.transform.Find("Wrist") : null;
             wristPose = wrist != null ? wrist.GetComponent<HandPose>() : null;
             equipT = 0;
@@ -1560,6 +1564,7 @@ namespace TF
                 case ToolId.Hose: return new Vector3(0.2f, -0.24f, 0.36f);
                 case ToolId.Washer: return new Vector3(0.21f, -0.22f, 0.26f);
                 case ToolId.Shrink: return new Vector3(0.19f, -0.2f, 0.36f);
+                case ToolId.Pickaxe: return Meta.I.ToolTier(ToolId.Pickaxe) >= 2 ? new Vector3(0.19f, -0.2f, 0.36f) : new Vector3(0.22f, -0.3f, 0.4f);
             }
             return new Vector3(0.2f, -0.25f, 0.35f);
         }
@@ -1574,6 +1579,7 @@ namespace TF
                 case ToolId.Scraper: return new Vector3(-4, -6, 0);
                 case ToolId.Hands: return new Vector3(10, -10, 0);
                 case ToolId.Hose: return new Vector3(4, -12, 0);
+                case ToolId.Pickaxe: return Meta.I.ToolTier(ToolId.Pickaxe) >= 2 ? new Vector3(0, -4, 0) : new Vector3(-8, -10, 8);
             }
             return new Vector3(0, -4, 0);
         }
@@ -1634,7 +1640,21 @@ namespace TF
                 if (World.I != null && World.I.CarriedBy(NetBoot.LocalId) != World.NoOne) { p += new Vector3(-0.115f, 0.075f, -0.075f); r += new Vector3(-15, 0, 25); }
                 if (NetPlayer.Local.emote == 3) { p += new Vector3(-0.05f, 0.3f, 0.1f); r += new Vector3(-80, 0, 0); }
             }
-            if (PlayerTools.TinyScrubbing)
+            if (cur == ToolId.Pickaxe)
+            {
+                float ph = PlayerTools.PickPhase, hitAt = PlayerTools.PickHit, wind = hitAt - 0.15f;
+                var up = new Vector3(0.01f, 0.06f, -0.04f); var down = new Vector3(-0.03f, -0.05f, 0.1f);
+                if (ph > 0f && ph < wind) { float k = Smooth(ph / wind); r.x -= 55f * k; p += up * k; }                       // wind up: the pick goes back over the shoulder
+                else if (ph >= wind && ph < hitAt) { float k = (ph - wind) / 0.15f; k *= k; r.x += Mathf.Lerp(-55f, 75f, k); p += Vector3.Lerp(up, down, k); } // the strike
+                else if (ph >= hitAt) { float k = Smooth((ph - hitAt) / (1f - hitAt)); r.x += Mathf.Lerp(75f, 0f, k); p += Vector3.Lerp(down, Vector3.zero, k); } // bounce back
+                if (PlayerTools.Drilling)
+                {
+                    p += Random.insideUnitSphere * 0.003f + new Vector3(-0.02f, 0.02f, 0.05f);
+                    r += new Vector3(-6f, 0, Random.Range(-2f, 2f));
+                }
+                if (bit != null) bit.localRotation *= Quaternion.Euler(0, 0, (PlayerTools.Drilling ? 2200f : using_ ? 1400f : 0f) * dt);
+            }
+            else if (PlayerTools.TinyScrubbing)
             {
                 // the tiny diver works with the whole arm: quick little circles
                 float a = Time.time * (cur == ToolId.Scraper ? 11f : 16f);

@@ -58,6 +58,10 @@ namespace TF
         /// <summary>Town (the shop location only): the stores' buy spots, counters, the van's home spot, traffic and walkers.</summary>
         public bool town;
         public Vector3 vanHome; public float vanHomeYaw;
+        /// <summary>The transform the town was built under (the root at the shop; a frame round the job's lot at a job).</summary>
+        public Transform townFrame;
+        /// <summary>At a job in town: where the shop's van spot is (root-local). Driving the van there finishes the job.</summary>
+        public bool hasHome; public Vector3 homeSpot; public float homeYaw;
         public readonly List<StoreSlot> storeSlots = new List<StoreSlot>();
         public Vector3 repairDesk, tankCounter, glassBay, glassPreview, buildBay;
         /// <summary>The town's street network (traffic lanes, junctions, lights).</summary>
@@ -89,7 +93,7 @@ namespace TF
             {
                 switch (kind)
                 {
-                    case IK.Van: return World.I != null && World.I.locId == 0 ? "Van: travel to a job" : "Van: finish job & drive home";
+                    case IK.Van: return World.I != null && World.I.locId == 0 ? "Van: quick travel to the job" : "Van: finish the job & quick travel home";
                     case IK.SellBin: return "Sell bin: drop items or fish to sell";
                     case IK.Bench: return "Repair bench: take broken equipment apart here";
                     case IK.Trash: return "Trash: throw junk away";
@@ -153,25 +157,19 @@ namespace TF
             var rng = new System.Random(seed * 31 + loc);
             roomRects.Clear(); roomLights.Clear(); roomLamps.Clear();
             var info = new LocInfo { name = Def(loc).name };
+            scenery = 0; lotClip = null; activeSite = 0; treeKeepOut.Clear();
+            var sw = System.Diagnostics.Stopwatch.StartNew();
             switch (loc)
             {
-                case 0: Shop(root, info, rng); break;
-                case 1: Edna(root, info, rng); break;
-                case 2: Dorm(root, info, rng); break;
-                case 3: Dentist(root, info, rng); break;
-                case 4: Pemberton(root, info, rng); break;
-                case 5: Sushi(root, info, rng); break;
-                case 6: Villa(root, info, rng); break;
-                case 7: Lab(root, info, rng); break;
-                case 8: Farm(root, info, rng); break;
-                case 9: Oceanarium(root, info, rng); break;
-                case 10: Lighthouse(root, info, rng); break;
-                case 12: Backyard(root, info, rng, 0); break;
-                case 13: Backyard(root, info, rng, 1); break;
+                case 0: Shop(root, info, rng); info.townFrame = root; break;
                 case 14: Lake(root, info, rng); break;
                 case 15: nightMode = true; Villa(root, info, rng); nightMode = false; HeistExtras(root, info); break;
-                default: Splashtopia(root, info, rng); break;
+                default:
+                    if (InTownSite(loc)) BuildJobInTown(loc, rng, root, info);
+                    else BuildSite(loc, rng, root, info);
+                    break;
             }
+            Debug.Log("[TF] Built location " + loc + " in " + sw.ElapsedMilliseconds + " ms" + (info.town ? " (in town)" : ""));
             info.hoseReels = new[] { TrailerReel(info.van, info.vanYaw, 0), TrailerReel(info.van, info.vanYaw, 1) };
             info.trailerYaw = info.vanYaw;
             if (info.driveArea.width < 1f) info.driveArea = new Rect(info.van.x - 28f, info.van.z - 22f, 56f, 44f);
@@ -184,7 +182,7 @@ namespace TF
             }
             info.hoseLen = Mathf.Clamp(far * 1.6f + 10f, 26f, 75f);
             foreach (var r in root.GetComponentsInChildren<MeshRenderer>(true))
-                if (r.name.Contains("Lamp") || r.name.Contains("Chandelier")) roomLamps.Add(r);
+                if ((r.name.Contains("Lamp") || r.name.Contains("Chandelier")) && r.GetComponentInParent<Scenery>(true) == null) roomLamps.Add(r);
             return info;
         }
 
@@ -219,14 +217,25 @@ namespace TF
                 void Piece(float ax, float bx, float az, float bz) { if (bx - ax > 0.001f && bz - az > 0.001f) pieces.Add(new Bounds(new Vector3((ax + bx) * 0.5f, -0.06f, (az + bz) * 0.5f), new Vector3(bx - ax, 0.1f, bz - az))); }
                 Piece(x0, x1, h.yMax, z1); Piece(x0, x1, z0, h.yMin); Piece(x0, h.xMin, h.yMin, h.yMax); Piece(h.xMax, x1, h.yMin, h.yMax);
             }
+            if (lotClip.HasValue)
+                for (int i = pieces.Count - 1; i >= 0; i--)
+                {
+                    var pc = pieces[i];
+                    var cr = ClipLot(Rect.MinMaxRect(pc.min.x, pc.min.z, pc.max.x, pc.max.z));
+                    if (cr.width < 0.01f || cr.height < 0.01f) { pieces.RemoveAt(i); continue; }
+                    pieces[i] = new Bounds(new Vector3(cr.center.x, pc.center.y, cr.center.y), new Vector3(cr.width, pc.size.y, cr.height));
+                }
             foreach (var pc in pieces) mb.Box(pc.center, pc.size, new Color32(255, 255, 255, 255));
             var g = Mats.MakeObj("Ground", mb.ToMesh("ground"), GrassMat(grassA, grassB), root);
             foreach (var pc in pieces) { var bc = g.AddComponent<BoxCollider>(); bc.center = pc.center; bc.size = pc.size; }
-            // road
-            var road = new MB();
-            road.Box(center + new Vector3(0, -0.005f, size.y * 0.5f - 3f), new Vector3(size.x, 0.01f, 5f), C("5a5a64"));
-            for (float x = -size.x * 0.5f + 1; x < size.x * 0.5f; x += 3f) road.Box(center + new Vector3(x, 0.001f, size.y * 0.5f - 3f), new Vector3(1.4f, 0.01f, 0.15f), C("f0f0e0"));
-            EnvArt.Obj("Road", road, root, Vector3.zero, 0, false);
+            // road (in town the town's street runs past instead)
+            if (!lotClip.HasValue)
+            {
+                var road = new MB();
+                road.Box(center + new Vector3(0, -0.005f, size.y * 0.5f - 3f), new Vector3(size.x, 0.01f, 5f), C("5a5a64"));
+                for (float x = -size.x * 0.5f + 1; x < size.x * 0.5f; x += 3f) road.Box(center + new Vector3(x, 0.001f, size.y * 0.5f - 3f), new Vector3(1.4f, 0.01f, 0.15f), C("f0f0e0"));
+                EnvArt.Obj("Road", road, root, Vector3.zero, 0, false);
+            }
             if (trees)
             {
                 for (int i = 0; i < 14; i++)
@@ -236,6 +245,7 @@ namespace TF
                     if (Mathf.Abs(x - center.x) < size.x * 0.32f && Mathf.Abs(z - center.z) < size.y * 0.32f) continue;
                     if (InsideRoom(x, z)) continue;
                     if (z > center.z + size.y * 0.5f - 6f) continue;
+                    if (!TreeOk(x, z)) { rng.NextDouble(); continue; }
                     TreeObj(root, Tree(rng, night), new Vector3(x, 0, z), (float)rng.NextDouble() * 360);
                 }
             }
@@ -252,6 +262,7 @@ namespace TF
         /// <summary>Extra lawn (with a collider) around the lot so the world doesn't end behind the house.</summary>
         static void Ground(Transform root, Rect r, Color grassA, Color grassB)
         {
+            r = ClipLot(r);
             if (r.width < 0.05f || r.height < 0.05f) return;
             var mb = new MB();
             mb.Box(new Vector3(r.center.x, -0.06f, r.center.y), new Vector3(r.width, 0.1f, r.height), new Color32(255, 255, 255, 255));
@@ -298,6 +309,7 @@ namespace TF
 
         public static GameObject Van(Transform root, Vector3 pos, float yaw)
         {
+            if (Scenic) return null; // scenery: the one real van is wherever its crew parked it
             var go = EnvArt.Obj("Van", VanArt.Build(false), root, pos, yaw, false);
             var bc = go.AddComponent<BoxCollider>(); bc.center = new Vector3(0, 1.16f, 0.23f); bc.size = new Vector3(2.02f, 2.32f, 5.08f);
             // wheels are their own objects so they can roll and steer (VanDrive)
@@ -487,6 +499,7 @@ namespace TF
         static void HouseFront(Transform root, LocInfo info, System.Random rng, float roomD, Color grassA, Color grassB, bool night = false, float doorX = 0, int yard = 0)
         {
             var hmin = lastMin; var hmax = lastMax;
+            if (Scenic) night = false;
             if (nightMode) { night = true; grassA = H("2e5040"); grassB = H("264636"); }
             Outside(root, new Vector3(0, 0, roomD * 0.5f + 6f), new Vector2(46, 18 + roomD), grassA, grassB, rng, true, night);
             float vanX = doorX > 1.5f ? doorX - 4.6f : -3.2f;
@@ -508,7 +521,8 @@ namespace TF
         {
             var r = new System.Random(rng.Next());
             const float L = 40f;
-            float front = hmax.z + 0.16f, walk0 = roadZ - 4.3f, far1 = roadZ + 4.3f, back = hmin.z - 14f;
+            bool tm = lotClip.HasValue; // on a town lot: the town's street, sidewalks and neighbours are already there
+            float front = hmax.z + 0.16f, walk0 = tm ? roadZ - RoadNet.Clear : roadZ - 4.3f, far1 = roadZ + 4.3f, back = hmin.z - 14f;
             info.driveArea = Rect.MinMaxRect(-L + 2f, back + 2f, L - 2f, roadZ + 3.2f);
             float farEnd = yard == 3 ? far1 + 0.4f : roadZ + 30f;
             // the world goes on past the lot: lawn either side, behind the house and across the road
@@ -518,13 +532,13 @@ namespace TF
             Ground(root, Rect.MinMaxRect(-L, lawn.yMax, L, farEnd), grassA, grassB);
             var mb = new MB();
             Color32 conc = C("c9c5bd"), joint = C("a9a59d"), curb = C("dedad2"), pave = C("d2cab8");
-            foreach (var x0 in new[] { -L, lawn.xMax })
+            if (!tm) foreach (var x0 in new[] { -L, lawn.xMax })
             {
                 float x1 = x0 < 0 ? lawn.xMin : L;
                 mb.Box(new Vector3((x0 + x1) * 0.5f, -0.005f, roadZ), new Vector3(x1 - x0, 0.01f, 5f), C("5a5a64"));
                 for (float x = x0 + 1f; x < x1 - 0.7f; x += 3f) mb.Box(new Vector3(x, 0.001f, roadZ), new Vector3(1.4f, 0.01f, 0.15f), C("f0f0e0"));
             }
-            foreach (var sg in new[] { -1f, 1f })
+            if (!tm) foreach (var sg in new[] { -1f, 1f })
             {
                 float zc = roadZ + sg * 3.46f, zk = roadZ + sg * 2.55f;
                 mb.Box(new Vector3(0, 0.012f, zc), new Vector3(2 * L, 0.045f, 1.68f), conc);
@@ -575,7 +589,7 @@ namespace TF
                     EnvArt.Obj("Fence", f, root, new Vector3(fx, 0, (z0 + z1) * 0.5f), 90);
                 }
             // street lights along both sidewalks (lit after dark)
-            if (yard != 2)
+            if (yard != 2 && !tm)
             {
                 for (float x = -L + 6f; x < L - 4f; x += 12.5f)
                 {
@@ -587,7 +601,8 @@ namespace TF
                 if (yard != 3) for (float x = -L + 12f; x < L - 4f; x += 12.5f) EnvArt.Obj("Streetlight", HouseArt.StreetLight(night), root, new Vector3(x, 0, far1 - 0.3f), 180, false);
             }
             // across the road
-            if (yard <= 1)
+            if (tm) { }
+            else if (yard <= 1)
             {
                 Color32 leaf = C("4a8a3a");
                 for (int i = 0; i < 6; i++)
@@ -640,16 +655,18 @@ namespace TF
                 float x = ((float)r.NextDouble() * 2 - 1) * (L - 2), z = back + 2 + (float)r.NextDouble() * (walk0 - back - 4);
                 if (x > lawn.xMin + 1 && x < lawn.xMax - 1 && z > lawn.yMin) continue;
                 if (InsideRoom(x, z)) continue;
+                if (!TreeOk(x, z)) { r.NextDouble(); continue; }
                 TreeObj(root, Tree(r, night), new Vector3(x, 0, z), (float)r.NextDouble() * 360);
             }
             EnvArt.Obj("Yard", mb, root, Vector3.zero, 0, false);
             // grass tufts on the front lawn (off the path, driveway and beds)
             // unlit (the outline pass would ink every thin blade black), coloured like the sunlit lawn
             Color32 tb = Mats.Shade((Color32)grassB, night ? 0.9f : 1.05f), tt = Mats.Shade((Color32)grassA, night ? 1.1f : 1.38f);
-            Tufts(root, "Tufts", r, Rect.MinMaxRect(-22f, front, 22f, walk0 - 0.1f), 900, tb, tt, (x, z) =>
+            float tx = tm ? SiteHalfW - 0.4f : 22f;
+            Tufts(root, "Tufts", r, Rect.MinMaxRect(-tx, front, tx, walk0 - 0.1f), 900, tb, tt, (x, z) =>
                 Mathf.Abs(x - doorX) > 0.85f && !(x > vx - 7.6f && x < vx + 2.8f && Mathf.Abs(z - vz) < 1.7f) && !(Mathf.Abs(x - vx) < 1.6f && z > vz)
                 && !(z < front + 1.1f && x > hmin.x - 0.4f && x < hmax.x + 0.4f) && !InsideRoom(x, z) || (z > front + 1.1f && Mathf.Abs(x) > 14f));
-            if (yard != 3)
+            if (yard != 3 && !tm)
             {
                 Tufts(root, "Tufts2", r, Rect.MinMaxRect(-L, far1 + 0.3f, L, far1 + 4f), 260, tb, tt, (x, z) => true);
             }
@@ -667,6 +684,7 @@ namespace TF
 
         static void StreetGlow(Transform root, Vector3 pos)
         {
+            if (Scenic) return;
             var go = new GameObject("StreetGlow");
             go.transform.SetParent(root, false);
             go.transform.localPosition = pos;
@@ -676,6 +694,7 @@ namespace TF
 
         static void Lights(Color sun, float intensity, Vector3 euler, Color sky, Color ground, Color top, Color hor, Color bot, float clouds = 0.5f, float stars = 0f)
         {
+            if (Scenic) return;
             if (nightMode) { sun = H("7a8ad0"); intensity = 0.5f; euler = new Vector3(30, 210, 0); sky = H("4a5684"); ground = H("1e2234"); top = H("060a18"); hor = H("2a365c"); bot = H("0a0c16"); clouds = 0.25f; stars = 1f; }
             Boot.SetLighting(sun, intensity, euler, sky, ground);
             Boot.SetSky(top, hor, bot, clouds, stars);
@@ -683,6 +702,7 @@ namespace TF
 
         static void PointLight(Transform root, Vector3 pos, Color c, float range, float intensity)
         {
+            if (Scenic) return;
             var go = new GameObject("PointLight");
             go.transform.SetParent(root, false);
             go.transform.localPosition = pos;
@@ -701,6 +721,7 @@ namespace TF
         /// <summary>A wall switch for the room lights: off, the room goes dim and the tank LEDs carry the scene.</summary>
         static void LightSwitch(Transform root, Vector3 pos, float yaw)
         {
+            if (Scenic) return;
             var mb = new MB();
             mb.RoundBox(new Vector3(0, 0, 0.008f), new Vector3(0.09f, 0.13f, 0.016f), 0.006f, C("f4f0e8"));
             mb.RoundBox(new Vector3(0, 0, 0.02f), new Vector3(0.032f, 0.055f, 0.014f), 0.006f, C("e0d8cc"));
@@ -1319,9 +1340,12 @@ namespace TF
                          : new ExtStyle { wall = 0, wallC = H("f0e4cc"), trim = H("ffffff"), roofC = H("8a5a48"), shutter = H("4a6a8a"), chimney = true };
             Room(root, new Vector3(-7, 0, -10.6f), new Vector3(7, 0, -4.6f), st, null, new List<Vector4> { new Vector4(0, -3.6f, 1.6f, 1.2f), new Vector4(0, 3.6f, 1.6f, 1.2f) });
             EnvArt.Obj("BackDoor", EnvArt.Door(koi ? C("3a2a1e") : C("f4f4f4")), root, new Vector3(0, 0, -4.415f), 0, false);
+            bool onLot = lotClip.HasValue;
+            if (onLot) treeKeepOut.Add(Rect.MinMaxRect(-15f, -4.5f, -9f, 7f));
             Outside(root, new Vector3(0, 0, 3f), new Vector2(40, 28), koi ? H("6aa850") : H("7cc860"), koi ? H("5a9844") : H("62b050"), rng, true, false,
                 Rect.MinMaxRect(pc.x - ow * 0.5f, pc.z - od * 0.5f, pc.x + ow * 0.5f, pc.z + od * 0.5f));
-            info.van = new Vector3(-3.2f, 0, 11.6f); info.vanYaw = 90;
+            if (onLot) { info.van = new Vector3(-12f, 0, 3.2f); info.vanYaw = 0; }
+            else { info.van = new Vector3(-3.2f, 0, 11.6f); info.vanYaw = 90; }
             Van(root, info.van, info.vanYaw);
             Spawns(info, new Vector3(0, 0.05f, 9.6f), 180);
             info.trashPos = new Vector3(-5.6f, 0, 9.8f);

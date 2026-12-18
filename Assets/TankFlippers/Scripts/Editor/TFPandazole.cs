@@ -17,6 +17,8 @@ namespace TF
     public static class TFPandazole
     {
         const string OutDir = "Assets/TankFlippers/Resources/Pandazole";
+        /// <summary>Set by the automatic bake: no dialogs.</summary>
+        public static bool Quiet;
 
         // which prefab family replaces which model; inside a family the importer takes the prefab whose proportions
         // are closest to the procedural model (so fitting it to those bounds stretches it least). The geode, the shells
@@ -51,7 +53,7 @@ namespace TF
             if (prefabs.Count == 0)
             {
                 Debug.Log("[TFPandazole] pack not found (no prefab path contains \"Pandazole\")");
-                if (!Application.isBatchMode) EditorUtility.DisplayDialog("Pandazole pack not found",
+                if (!Application.isBatchMode && !Quiet) EditorUtility.DisplayDialog("Pandazole pack not found",
                     "No prefabs with \"Pandazole\" in their path. Get the free pack in the Asset Store (Add to My Assets), then import it in Window > Package Manager > My Assets, and run this again.", "OK");
                 return;
             }
@@ -85,7 +87,7 @@ namespace TF
             }
             AssetDatabase.SaveAssets();
             Debug.Log("[TFPandazole]\n" + string.Join("\n", report));
-            if (!Application.isBatchMode) EditorUtility.DisplayDialog("Pandazole decor", string.Join("\n", report) + "\n\nThese files stay on this PC (git-ignored). Build the game to use them.", "OK");
+            if (!Application.isBatchMode && !Quiet) EditorUtility.DisplayDialog("Pandazole decor", string.Join("\n", report) + "\n\nThese files stay on this PC (git-ignored). Build the game to use them.", "OK");
         }
 
         /// <summary>How differently two boxes are proportioned (0 = same shape): summed log ratios of their sides,

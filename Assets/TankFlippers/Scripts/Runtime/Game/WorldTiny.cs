@@ -81,7 +81,7 @@ namespace TF
             }
         }
 
-        static float GrowthHp(byte kind, float size) => kind == Snail ? 1f : 1f + size * 1.6f;
+        public static float GrowthHp(byte kind, float size) => kind == Snail ? 1f : 1f + size * 1.6f;
 
         void WriteTinySnapshot(W w)
         {

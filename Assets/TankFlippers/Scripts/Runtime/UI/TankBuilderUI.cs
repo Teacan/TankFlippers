@@ -24,7 +24,7 @@ namespace TF
 
         public static void Open()
         {
-            if (I != null || World.I == null || !World.I.InTown) return;
+            if (I != null || World.I == null || !World.I.AtShop) return;
             var go = new GameObject("TankBuilderUI");
             I = go.AddComponent<TankBuilderUI>();
             I.Build();
@@ -162,7 +162,7 @@ namespace TF
 
         void Update()
         {
-            if (World.I == null || !World.I.InTown || TownView.I == null) { Close(); return; }
+            if (World.I == null || !World.I.AtShop || TownView.I == null) { Close(); return; }
             var kb = Keyboard.current;
             if ((kb != null && kb.escapeKey.wasPressedThisFrame) || In.PadBack) { Close(); return; }
             refreshT -= Time.unscaledDeltaTime;

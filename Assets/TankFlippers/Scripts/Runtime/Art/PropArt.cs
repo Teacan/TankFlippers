@@ -1140,6 +1140,127 @@ namespace TF
                         }
                         break;
                     }
+                // ===================================================== ocean decor (sizes match the baked "Ocean Assets" models)
+                case PM.PirateShip:
+                    {
+                        Color32 w = C("7a4a26"), w2 = C("a06a3a"), sail = C("efe6cc");
+                        var prof = new List<Vector2> { new Vector2(0.001f, 0), new Vector2(0.05f, 0.012f), new Vector2(0.085f, 0.05f), new Vector2(0.1f, 0.1f) };
+                        mb.Push(Vector3.zero, Quaternion.identity, new Vector3(1f, 1f, 1.55f)); mb.Lathe(prof, 18, w); mb.Pop();
+                        mb.Box(new Vector3(0, 0.097f, 0), new Vector3(0.18f, 0.01f, 0.29f), w2);
+                        mb.Box(new Vector3(0, 0.125f, -0.12f), new Vector3(0.16f, 0.05f, 0.07f), w);  // stern castle
+                        mb.Box(new Vector3(0, 0.155f, -0.12f), new Vector3(0.17f, 0.008f, 0.075f), w2);
+                        for (int i = 0; i < 3; i++)
+                        {
+                            float z = -0.06f + i * 0.075f, h = i == 1 ? 0.17f : 0.14f;
+                            mb.Cylinder(new Vector3(0, 0.1f, z), h, 0.006f, 0.005f, 8, w);
+                            for (int k = 0; k < 2; k++)
+                            {
+                                float y0 = 0.13f + k * 0.065f * (h / 0.17f), sw = 0.15f - k * 0.04f;
+                                mb.Box(new Vector3(0, y0 + 0.052f, z), new Vector3(sw + 0.01f, 0.005f, 0.005f), w);
+                                mb.QuadFace(new Vector3(-sw * 0.5f, y0 + 0.05f, z + 0.004f), new Vector3(sw * 0.5f, y0 + 0.05f, z + 0.004f), new Vector3(sw * 0.45f, y0, z + 0.016f), new Vector3(-sw * 0.45f, y0, z + 0.016f), sail, true);
+                            }
+                        }
+                        mb.QuadFace(new Vector3(0, 0.255f, 0.015f), new Vector3(0, 0.255f, -0.03f), new Vector3(0, 0.225f, -0.03f), new Vector3(0, 0.225f, 0.015f), C("1a1a1a"), true); // the skull flag
+                        mb.Sphere(new Vector3(0.001f, 0.241f, -0.008f), 0.006f, C("f0f0f0"), 4, 6);
+                        mb.Cylinder(new Vector3(0, 0.1f, 0.15f), 0.09f, 0.004f, 0.003f, 6, w); // bowsprit (leans forward below)
+                        for (int k = -2; k <= 2; k++) mb.Cylinder(new Vector3(k < 0 ? -0.098f : 0.098f, 0.07f, k * 0.05f), 0.012f, 0.006f, 0.006f, 6, C("2a2a2a"));
+                        break;
+                    }
+                case PM.Submarine:
+                    {
+                        Color32 y = C("ffc832"), y2 = C("e0a020"), d = C("3a3a44");
+                        mb.Sphere(new Vector3(0, 0.07f, 0), new Vector3(0.065f, 0.06f, 0.105f), 12, 16, y);
+                        mb.RoundBox(new Vector3(0, 0.13f, 0.01f), new Vector3(0.045f, 0.045f, 0.06f), 0.015f, y2);
+                        mb.Cylinder(new Vector3(0.008f, 0.15f, 0.02f), 0.012f, 0.004f, 0.004f, 6, d);
+                        mb.Box(new Vector3(0.008f, 0.162f, 0.026f), new Vector3(0.008f, 0.006f, 0.016f), d);
+                        for (int i = -1; i <= 1; i++) for (int sd = -1; sd <= 1; sd += 2)
+                        {
+                            mb.Disc(new Vector3(sd * 0.06f, 0.075f, i * 0.035f), 0.011f, 10, new Vector3(sd, 0, 0), G("bfeaff"));
+                            mb.Push(new Vector3(sd * 0.059f, 0.075f, i * 0.035f), Quaternion.Euler(0, 0, 90)); mb.Torus(Vector3.zero, 0.012f, 0.0025f, 10, 4, d); mb.Pop();
+                        }
+                        mb.Push(new Vector3(0, 0.07f, -0.1f), Quaternion.Euler(-90, 0, 0)); mb.Cone(Vector3.zero, 0.02f, 0.012f, 8, d); mb.Pop();
+                        for (int k = 0; k < 3; k++) { mb.Push(new Vector3(0, 0.07f, -0.11f), Quaternion.Euler(0, 0, k * 120)); mb.Box(new Vector3(0, 0.012f, 0), new Vector3(0.006f, 0.022f, 0.004f), d); mb.Pop(); }
+                        mb.Box(new Vector3(0, 0.07f, -0.085f), new Vector3(0.12f, 0.006f, 0.02f), y2);
+                        mb.Box(new Vector3(0, 0.0f + 0.005f, 0), new Vector3(0.03f, 0.01f, 0.08f), d); // keel it rests on
+                        break;
+                    }
+                case PM.SeaMine:
+                    {
+                        Color32 mm = C("2e3036"), m2 = C("8a8f99");
+                        mb.Box(new Vector3(0, 0.01f, 0), new Vector3(0.07f, 0.02f, 0.07f), C("4a4038"));
+                        for (int i = 0; i < 6; i++) mb.Torus(new Vector3(0, 0.03f + i * 0.012f, 0), 0.005f, 0.0015f, 8, 3, m2);
+                        mb.Sphere(new Vector3(0, 0.145f, 0), 0.045f, mm, 10, 14);
+                        for (int i = 0; i < 10; i++)
+                        {
+                            float a = i * 2.4f, e = (i % 3 - 1) * 0.6f;
+                            var dir = new Vector3(Mathf.Cos(a) * Mathf.Cos(e), Mathf.Sin(e), Mathf.Sin(a) * Mathf.Cos(e)).normalized;
+                            mb.Push(new Vector3(0, 0.145f, 0) + dir * 0.04f, Quaternion.FromToRotation(Vector3.up, dir));
+                            mb.Cylinder(Vector3.zero, 0.016f, 0.005f, 0.004f, 6, m2); mb.Sphere(new Vector3(0, 0.017f, 0), 0.005f, G("ff4030"), 3, 5);
+                            mb.Pop();
+                        }
+                        mb.Cylinder(new Vector3(0, 0.185f, 0), 0.012f, 0.004f, 0.004f, 6, m2);
+                        break;
+                    }
+                case PM.SeaBase:
+                    {
+                        Color32 hull = C("d8dde4"), dark = C("5a6270"), win = G("9fe8ff");
+                        mb.Box(new Vector3(0, 0.012f, 0), new Vector3(0.21f, 0.024f, 0.29f), dark);
+                        void Dome(Vector3 c, float r)
+                        {
+                            mb.Sphere(c, new Vector3(r, r * 0.9f, r), 10, 14, hull);
+                            for (int k = 0; k < 6; k++) { float a = k / 6f * Mathf.PI * 2; mb.Disc(c + new Vector3(Mathf.Cos(a) * r * 0.97f, r * 0.35f, Mathf.Sin(a) * r * 0.97f), r * 0.16f, 8, new Vector3(Mathf.Cos(a), 0.35f, Mathf.Sin(a)), win); }
+                        }
+                        Dome(new Vector3(0, 0.03f, -0.03f), 0.085f);
+                        Dome(new Vector3(-0.06f, 0.03f, 0.1f), 0.045f);
+                        Dome(new Vector3(0.065f, 0.03f, 0.09f), 0.04f);
+                        mb.Push(new Vector3(-0.03f, 0.05f, 0.05f), Quaternion.Euler(90, 20, 0)); mb.Cylinder(Vector3.zero, 0.07f, 0.014f, 0.014f, 10, hull); mb.Pop();
+                        mb.Push(new Vector3(0.03f, 0.05f, 0.04f), Quaternion.Euler(90, -25, 0)); mb.Cylinder(Vector3.zero, 0.07f, 0.014f, 0.014f, 10, hull); mb.Pop();
+                        mb.Cylinder(new Vector3(0, 0.1f, -0.03f), 0.11f, 0.008f, 0.006f, 8, dark);   // antenna mast
+                        mb.Sphere(new Vector3(0, 0.215f, -0.03f), 0.008f, G("ff5050"), 4, 6);
+                        break;
+                    }
+                case PM.OldChest:
+                    {
+                        int s0 = mb.VertCount;
+                        mb.Push(Vector3.zero, Quaternion.identity, new Vector3(1f, 1.2f, 1.1f)); Build(mb, PM.TreasureChest, broken); mb.Pop();
+                        Hue(mb, s0, 0.08f, 0.72f);
+                        for (int i = 0; i < 6; i++) mb.Sphere(new Vector3(((float)rng.NextDouble() - 0.5f) * 0.12f, 0.02f + (float)rng.NextDouble() * 0.06f, 0.045f), 0.006f, C("d8d0c0"), 3, 5); // barnacles
+                        break;
+                    }
+                case PM.Rowboat:
+                    {
+                        Color32 w = C("8a5a32"), w2 = C("b07a46");
+                        var prof = new List<Vector2> { new Vector2(0.001f, 0), new Vector2(0.04f, 0.01f), new Vector2(0.058f, 0.04f), new Vector2(0.06f, 0.075f) };
+                        mb.Push(Vector3.zero, Quaternion.Euler(0, 0, 8), new Vector3(1f, 1f, 2.1f)); mb.Lathe(prof, 14, w); mb.Pop();
+                        for (int i = -1; i <= 1; i++) mb.Box(new Vector3(0, 0.05f, i * 0.06f), new Vector3(0.1f, 0.006f, 0.022f), w2);
+                        mb.Push(new Vector3(0.03f, 0.06f, 0), Quaternion.Euler(80, 10, 0)); mb.Cylinder(new Vector3(0, -0.1f, 0), 0.2f, 0.003f, 0.003f, 6, w2); mb.Box(new Vector3(0, 0.1f, 0), new Vector3(0.02f, 0.045f, 0.003f), w2); mb.Pop();
+                        break;
+                    }
+                case PM.Buoy:
+                    {
+                        Color32 r = C("e8403a"), wht = C("f2f2ee");
+                        mb.Cylinder(Vector3.zero, 0.05f, 0.05f, 0.045f, 14, r);
+                        mb.Cylinder(new Vector3(0, 0.05f, 0), 0.03f, 0.045f, 0.035f, 14, wht);
+                        mb.Cylinder(new Vector3(0, 0.08f, 0), 0.04f, 0.035f, 0.022f, 14, r);
+                        for (int k = 0; k < 4; k++) { float a = k * Mathf.PI * 0.5f; mb.Cylinder(new Vector3(Mathf.Cos(a) * 0.018f, 0.12f, Mathf.Sin(a) * 0.018f), 0.03f, 0.003f, 0.003f, 5, C("3a3a3a")); }
+                        mb.Box(new Vector3(0, 0.152f, 0), new Vector3(0.045f, 0.004f, 0.045f), C("3a3a3a"));
+                        mb.Sphere(new Vector3(0, 0.135f, 0), 0.012f, G("ffe060"), 5, 8);
+                        break;
+                    }
+                case PM.ReefCoral:
+                    {
+                        int s0 = mb.VertCount;
+                        mb.Push(Vector3.zero, Quaternion.identity, new Vector3(0.8f, 2.1f, 1f));
+                        Branch(mb, Vector3.zero, Vector3.up, 0.1f, 0.014f, 4, rng, C("8a3ab0"), C("e0a0ff"), false);
+                        mb.Pop();
+                        Hue(mb, s0, 0.8f, 1.05f);
+                        break;
+                    }
+                case PM.CoralSprig:
+                    Branch(mb, Vector3.zero, Vector3.up, 0.05f, 0.012f, 3, rng, C("ff7a4a"), C("ffd0a0"), false);
+                    Branch(mb, new Vector3(0.035f, 0, 0.02f), new Vector3(0.4f, 1f, 0.2f).normalized, 0.04f, 0.01f, 3, rng, C("ff7a4a"), C("ffd0a0"), false);
+                    break;
+                case PM.SeaGrass: Plant(mb, rng, 16, 0.24f, 0.016f, C("2f7a3a"), C("8fd870"), 0.2f, 0); break;
                 default:
                     mb.RoundBox(new Vector3(0, 0.05f, 0), new Vector3(0.1f, 0.1f, 0.1f), 0.02f, C("ff00ff"), 1);
                     break;
