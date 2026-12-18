@@ -626,13 +626,15 @@ namespace TF
             {
                 case IK.Van:
                     if (world.locId == 0 && held != null) return "Stash the " + (held.def.id == ItemDB.CustomTank ? "custom tank" : Workshop.Name(held)) + " in the van";
-                    if (world.locId == 0) return Meta.I.job != null ? "Drive to: " + Meta.I.job.title : "Van (accept a job on your phone first)";
+                    if (world.locId == 0) return Meta.I.job != null ? "Drive to: " + Meta.I.job.title + (world.vanCargoCount > 0 ? " (" + world.vanCargoCount + " in the back)" : "")
+                        : world.vanCargoCount > 0 ? "Unload the van (" + world.vanCargoCount + ")" : "Van (accept a job on your phone first)";
                     if (Meta.I.job != null && Meta.I.job.Night)
                     {
                         int loot = 0; foreach (var f in world.fish.Values) if (f.hot && (f.c == FC.Pocket || f.c == FC.Net)) loot++;
                         return loot > 0 ? "Drive off into the night with the loot (" + loot + " fish)" : "Drive off (empty-handed)";
                     }
-                    if (held != null) return "Stash " + held.def.name + " in the van";
+                    if (held != null && held.def.model == PM.CleanTable) return "Fold the table up first (hold [F])";
+                    if (held != null) return "Put the " + Workshop.Name(held) + " in the van";
                     if (!string.IsNullOrEmpty(world.jobOut)) return "Put back first: " + world.jobOut;
                     return "Finish job & drive home (" + Mathf.RoundToInt(world.JobCompletion() * 100) + "% done)";
                 case IK.SellBin:

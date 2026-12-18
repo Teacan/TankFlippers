@@ -36,6 +36,9 @@ namespace TF
         readonly RaycastHit[] rayHits = new RaycastHit[16];
 
         public float Speed => mySeat == 0 ? spd : visSpd;
+        /// <summary>Where a seat is right now on this screen (feet), body lean included.</summary>
+        public Vector3 SeatWorld(int seat) => visPos + Quaternion.Euler(0, visYaw, tilt) * Seats[Mathf.Clamp(seat, 0, Seats.Length - 1)];
+        float bornT;
         public Vector3 Pos => visPos;
         public float Yaw => visYaw;
 
@@ -52,6 +55,7 @@ namespace TF
             visAxle = axle = AxleOf(visPos, visYaw, visTYaw);
             proxyVan = MakeProxy("VanProxy", VanHalf); proxyTrailer = MakeProxy("TrailerProxy", TrailerHalf);
             I = this;
+            bornT = Time.time;
             Apply();
         }
 
@@ -103,7 +107,7 @@ namespace TF
             if (seat == 0) { pos = visPos; yaw = visYaw; axle = visAxle; spd = 0; steer = 0; poseSendT = 0; }
             seatYaw = visYaw; chaseYaw = visYaw; camYaw = 0; camPitch = 14f; camDist = 8f;
             PlayerController.InBoat = true;
-            if (wasOut)
+            if (wasOut && Time.time - bornT > 2f) // (not when the crew drove in and stays seated through the location change)
             {
                 Sfx.Play(SfxId.Door, 0.7f);
                 HUD.Toast(seat == 0 ? "Behind the wheel! [W]/[S] drive · [A]/[D] steer · [Shift] boost · [Space] handbrake · [LMB] honk · [F] get out"

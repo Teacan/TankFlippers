@@ -46,7 +46,7 @@ namespace TF
         void ResetTown()
         {
             for (int i = 0; i < vanSeat.Length; i++) vanSeat[i] = NoOne;
-            vanCargo.Clear(); vanCargoCount = 0;
+            vanCargo.Clear(); vanCargoCount = 0; vanAway = false;
             if (!InTown) return;
             vanPos = root.TransformPoint(info.vanHome); vanYaw = info.vanHomeYaw + root.eulerAngles.y; vanTrailerYaw = vanYaw;
             var van = root.Find("Van");
@@ -69,6 +69,7 @@ namespace TF
                 case 2: vanCargoCount = r.I(); break;
                 case 3: orderSpecRep = r.I(); orderLeftRep = r.F(); orderTotalRep = r.F(); orderRepTime = Time.time; break;
                 case 4: { var p = r.V(); if (TownView.I != null) TownView.I.Honked(p); else Sfx.At(SfxId.Horn, p, 0.9f); break; }
+                case 5: HUD.TravelFade(r.Str()); break; // a drive-in is about to swap the location
             }
         }
 
@@ -134,6 +135,7 @@ namespace TF
             var p = root.TransformPoint(l); float y = Mathf.Repeat(yaw, 360f), ty = Mathf.Repeat(tyaw, 360f);
             // everyone learns where the van is (the driver streams this at 4 Hz), so it stays put when the driver gets out
             E(Op.Van).B(1).V(p).F(y).F(ty); Commit();
+            if (AtShop && !vanAway) { var h = p - VanHome; h.y = 0; if (h.magnitude > 20f) vanAway = true; }
             Arrive(from, p);
         }
 
@@ -150,9 +152,29 @@ namespace TF
             else return;
             var d = vanWorld - spot; d.y = 0;
             if (d.magnitude > radius) return;
+            if (locId != 0 && !MayLeaveJob(driver)) { arriveLock = Time.time + 4f; return; }
             arriveLock = Time.time + 4f;
-            if (locId == 0) { S_Toast("Arrived at " + Locations.Def(j.loc).name + "!", ToastKind.Good); GoToJob(); }
-            else if (MayLeaveJob(driver)) FinishJob();
+            // fade everyone's screen out first, then swap the world while it's dark; the crew stays in its seats
+            travelKind = locId == 0 ? 1 : 2; travelAt = Time.time + 0.6f;
+            E(Op.Van).B(5).Str(locId == 0 ? Locations.Def(j.loc).name : "the shop"); Commit();
+        }
+
+        int travelKind; float travelAt;
+        /// <summary>The swap a drive-in started (see <see cref="Arrive"/>), once the screens are dark.</summary>
+        void TickTravel()
+        {
+            if (travelKind == 0 || Time.time < travelAt) return;
+            int kind = travelKind; travelKind = 0;
+            var seats = (ulong[])vanSeat.Clone();
+            int ep = epoch;
+            if (kind == 1) { var j = Meta.I.job; if (j == null) return; S_Toast("Arrived at " + Locations.Def(j.loc).name + "!", ToastKind.Good); GoToJob(); }
+            else FinishJob();
+            if (epoch == ep || !InTown) return;
+            // still sitting in the van, now parked in the new driveway
+            bool any = false;
+            for (int i = 0; i < vanSeat.Length; i++)
+                if (seats[i] != NoOne && NetPlayer.Get(seats[i]) != null && VanSeatOf(seats[i]) < 0) { vanSeat[i] = seats[i]; any = true; }
+            if (any) S_Van();
         }
 
         readonly Dictionary<ulong, float> lastHonk = new Dictionary<ulong, float>();
@@ -177,24 +199,36 @@ namespace TF
             var np = NetPlayer.Get(from);
             if (np == null || !AtShop) return;
             if (Vector3.Distance(np.transform.position, vanPos) > 7f) return;
-            if (held.def.model == PM.Bucket || held.def.model == PM.CleanTable || held.parts != null) { S_Toast("That doesn't fit in the van. Carry it.", ToastKind.Info, from); return; }
+            if (held.def.model == PM.CleanTable) { S_Toast("Fold the table up first (hold [F]), then it fits in the van.", ToastKind.Info, from); return; }
+            if (held.def.model == PM.Bucket || held.parts != null) { S_Toast("That doesn't fit in the van. Carry it.", ToastKind.Info, from); return; }
             if (vanCargo.Count >= CargoMax) { S_Toast("The van is full! Park it at the shop to unload.", ToastKind.Warn, from); return; }
             vanCargo.Add(new Cargo { item = held.def.id, content = held.content, count = held.count, broken = held.broken, ds = held.dirtSeed, da = held.dirtAmt });
             string nm = held.def.id == ItemDB.CustomTank ? "custom tank" : Workshop.Name(held);
             S_RemoveProp(held);
             E(Op.Van).B(2).I(vanCargo.Count); Commit();
             S_Sound(SfxId.Door, vanPos + Vector3.up);
-            if (AtHome()) TryUnloadCargo();
-            else S_Toast("Stashed the " + nm + " in the van (" + vanCargo.Count + "/" + CargoMax + "). Drive it home: it unloads when you park at the shop.", ToastKind.Info, from);
+            S_Toast("Stashed the " + nm + " in the van (" + vanCargo.Count + "/" + CargoMax + "). It rides along to your next job" + (Meta.I.job == null ? "" : " (" + Locations.Def(Meta.I.job.loc).name + ")") + ", or unloads when you come back and park at the shop.", ToastKind.Info, from);
         }
 
         bool AtHome() { var d = vanPos - VanHome; d.y = 0; return d.magnitude < 14f; }
+        /// <summary>The van has been out on the road since it last unloaded (parking at home only unloads after a trip,
+        /// so packing it for a job doesn't throw everything straight back out).</summary>
+        bool vanAway;
+
+        /// <summary>[E] at the parked van with empty hands and no job: unload by hand.</summary>
+        bool UnloadByHand()
+        {
+            if (!AtShop || vanCargo.Count == 0 || vanSeat[0] != NoOne || !AtHome()) return false;
+            vanAway = true; TryUnloadCargo();
+            return true;
+        }
 
         void SpawnCargo(Cargo c) => S_SpawnProp(c.item, DeliveryPoint(), Quaternion.identity, c.broken, -1, -1, c.ds, c.da, c.content, c.count);
 
         void TryUnloadCargo()
         {
-            if (!AtShop || vanCargo.Count == 0 || vanSeat[0] != NoOne || !AtHome()) return;
+            if (!AtShop || vanCargo.Count == 0 || vanSeat[0] != NoOne || !AtHome() || !vanAway) return;
+            vanAway = false;
             int n = vanCargo.Count;
             foreach (var c in vanCargo) SpawnCargo(c);
             vanCargo.Clear();
@@ -327,6 +361,7 @@ namespace TF
 
         void TownTick(float dt)
         {
+            TickTravel();
             var m = Meta.I;
             if (m.orderSpec < 0) return;
             m.orderLeft -= dt;

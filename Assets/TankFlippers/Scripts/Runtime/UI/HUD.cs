@@ -46,6 +46,7 @@ namespace TF
         readonly Queue<(string, string)> popQueue = new Queue<(string, string)>();
         // misc
         Image fade; float fadeT;
+        TextMeshProUGUI fadeText; float fadeUpUntil;
         TextMeshProUGUI fps, phoneHint, shopHint; float fpsAcc; int fpsN;
         TextMeshProUGUI putBack; float jobBaseH = 96;
         float inspShift, inspShiftShown;
@@ -181,6 +182,8 @@ namespace TF
 
             fade = UIKit.Node(root, "Fade").gameObject.AddComponent<Image>();
             fade.rectTransform.Fill(); fade.color = new Color(0.05f, 0.07f, 0.15f, 1); fade.raycastTarget = false;
+            fadeText = UIKit.Text(fade.transform, "", 34, new Color(1, 1, 1, 0.9f), UIKit.Title, TextAlignmentOptions.Center, "FadeText");
+            fadeText.rectTransform.At(0.5f, 0.5f, Vector2.zero, new Vector2(1400, 80));
             fadeT = 1;
             World.OnLocationLoaded += OnLoc;
             Meta.OnChanged += () =>
@@ -194,7 +197,16 @@ namespace TF
         }
 
         int seenLevel;
-        void OnLoc() { fadeT = 1; cardShown = null; cardLinger = 0; }
+        void OnLoc() { fadeT = 1; fadeUpUntil = 0; cardShown = null; cardLinger = 0; }
+
+        /// <summary>Darkens the screen before a drive-in swaps the location (the build then happens under the curtain
+        /// instead of freezing the picture), with where you're heading in the middle.</summary>
+        public static void TravelFade(string where)
+        {
+            if (I == null) return;
+            I.fadeUpUntil = Time.unscaledTime + 3f; // (safety: lifts by itself if the swap never comes)
+            I.fadeText.text = string.IsNullOrEmpty(where) ? "" : "Driving to " + where + "…";
+        }
 
         // ------------------------------------------------------------------ tank card (bottom-right)
         // A small card with the stats of the tank you're looking at: water, glass, gravel, fish. It lingers a moment after
@@ -478,8 +490,12 @@ namespace TF
             var world = World.I; var meta = Meta.I;
             bool inGame = world != null && world.root != null && NetPlayer.Local != null;
             // fade
-            if (fadeT > 0) { fadeT -= dt * 1.3f; }
+            float fdt = Mathf.Min(dt, 0.05f); // (the frame after a location build is long: don't skip the fade-in)
+            if (Time.unscaledTime < fadeUpUntil) fadeT = Mathf.Min(1.15f, fadeT + fdt * 2.6f);
+            else if (fadeT > 0) { fadeT -= fdt * 1.3f; }
             fade.color = new Color(0.05f, 0.07f, 0.15f, Mathf.Clamp01(fadeT));
+            fadeText.alpha = Mathf.Clamp01(fadeT * 2f - 1f);
+            if (fadeT <= 0 && fadeText.text.Length > 0) fadeText.text = "";
             fade.gameObject.SetActive(fadeT > 0);
             if (popup.gameObject.activeSelf)
             {

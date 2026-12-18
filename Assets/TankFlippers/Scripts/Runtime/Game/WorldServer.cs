@@ -71,6 +71,7 @@ namespace TF
             jobFish.Clear(); jobDecorNew.Clear(); jobJunk.Clear(); jobSlotsNeeded.Clear(); jobDecorOrig.Clear(); jobSlotOrig.Clear(); jobEquipIds.Clear(); jobSlotTouched.Clear(); jobOut = "";
             latchedDrain = latchedRefill = allCaughtOnce = false; jobFishCaught.Clear(); tanksDrained.Clear(); tanksRefilled.Clear(); customerNpc = -1; shoppers.Clear(); shopperTimer = 8f;
             jobGravelOrig.Clear(); jobGravelPoured.Clear(); jobStockTotal = 0;
+            jobBrought.Clear(); loadNext = 0;
             ResetNightServer();
             nextPropId = 10000; nextFishId = 1; nextTankId = 0; nextNpcId = 1;
             Discovery.Info.where = Locations.Def(loc).name;
@@ -1395,7 +1396,7 @@ namespace TF
                         if (held != null) { VanStash(from, held); return; }
                         if (vanSeat[0] != NoOne) { S_Toast("Someone's driving the van! Wait until it's parked.", ToastKind.Info, from); return; }
                         if (Meta.I.job != null) GoToJob();
-                        else S_Toast("No job accepted. Open your phone (TAB) > Jobs.", ToastKind.Info, from);
+                        else if (!UnloadByHand()) S_Toast("No job accepted. Open your phone (TAB) > Jobs.", ToastKind.Info, from);
                     }
                     else
                     {
@@ -1404,10 +1405,26 @@ namespace TF
                             S_Toast("That's the client's " + held.def.name + "! It goes back in the tank.", ToastKind.Warn, from);
                             return;
                         }
-                        if (held != null && (held.def.cat == ItemCat.Equipment || held.def.cat == ItemCat.Decor || held.def.cat == ItemCat.Plant))
+                        if (held != null && held.def.model == PM.CleanTable) { S_Toast("Fold the table up first (hold [F]).", ToastKind.Info, from); return; }
+                        if (held != null)
+                        {
+                            int bk = BroughtKey(held);
+                            if (bk != int.MinValue)
+                            {
+                                // your own things that came along: back in the van, home with you
+                                jobBrought.Remove(bk);
+                                string nm = Workshop.Name(held); var hp = held.T.position;
+                                S_RemoveProp(held);
+                                S_Sound(SfxId.Door, hp);
+                                S_Toast("Packed the " + nm + " back into the van.", ToastKind.Info, from);
+                                return;
+                            }
+                        }
+                        if (held != null && (held.def.cat == ItemCat.Equipment || held.def.cat == ItemCat.Decor || held.def.cat == ItemCat.Plant || held.def.model == PM.Package))
                         {
                             // stash an item in the van to take it home
-                            pendingDeliveries.Add((held.def.id == ItemDB.Package ? ItemDB.Package : -2, held.def.id, held.broken ? 1 : 0));
+                            if (held.def.model == PM.Package) pendingDeliveries.Add((ItemDB.Package, held.content, Mathf.Max(1, held.count)));
+                            else pendingDeliveries.Add((-2, held.def.id, held.broken ? 1 : 0));
                             S_RemoveProp(held);
                             S_Toast("Stashed in the van. It will be at your shop.", ToastKind.Info, from);
                             return;
@@ -1486,7 +1503,10 @@ namespace TF
         {
             var j = Meta.I.job;
             if (j == null) return;
-            CargoToShop();
+            // the van's cargo rides along (night jobs: it stays at the shop); the shop save below still holds it
+            // as if unloaded on the delivery pad, so nothing is lost if the game ends at the job
+            var along = AtShop && !j.Night ? new List<Cargo>(vanCargo) : new List<Cargo>();
+            if (j.Night) CargoToShop();
             // anything still in someone's hands stays in the shop, set down where they stood (it used to vanish)
             foreach (var p in new List<PropRt>(props.Values))
             {
@@ -1501,6 +1521,7 @@ namespace TF
             CarryFish();
             S_LoadLocation(j.loc, j.seed);
             PopulateJob(j);
+            UnloadAlong(along);
             RestoreCarry();
             for (int i = 0; i < Meta.I.prog.Length; i++) Meta.I.prog[i] = 0;
             Meta.I.jobTime = 0;
@@ -1548,8 +1569,7 @@ namespace TF
                         jobSlotsNeeded[t.id * 8 + (int)et] = 1;
                         // replacement in a package next to the van
                         var rep = ItemDB.Equip(et, ed.tier);
-                        var vp = root.TransformPoint(info.van + Quaternion.Euler(0, info.vanYaw, 0) * new Vector3(-1.6f, 0.02f, -0.5f + jobSlotsNeeded.Count * 0.5f));
-                        S_SpawnProp(ItemDB.Package, vp, Quaternion.Euler(0, info.vanYaw, 0), false, -1, -1, 0, 0, rep.id, 1);
+                        S_SpawnProp(ItemDB.Package, LoadSpot(loadNext++), LoadRot, false, -1, -1, 0, 0, rep.id, 1);
                     }
                 }
                 // decor
@@ -1597,8 +1617,7 @@ namespace TF
                     jobGravelOrig[t.id] = t.v.spec.substrate & 63;
                     int sub = (t.v.spec.substrate + 1 + rng.Next(0, 4)) % 6;
                     if (j.water == Water.Salt && sub == 5) sub = 4;
-                    var gp = root.TransformPoint(info.van + Quaternion.Euler(0, info.vanYaw, 0) * new Vector3(1.6f, 0.02f, -1.8f - k * 0.5f));
-                    S_SpawnProp(ItemDB.GravelFirst + sub, gp, Quaternion.Euler(0, info.vanYaw, 0));
+                    S_SpawnProp(ItemDB.GravelFirst + sub, LoadSpot(loadNext++), LoadRot);
                     k++;
                 }
             }
@@ -1606,8 +1625,7 @@ namespace TF
             for (int k = 0; k < j.decorWanted; k++)
             {
                 var d = decorPool[rng.Next(decorPool.Count)];
-                var vp = root.TransformPoint(info.van + Quaternion.Euler(0, info.vanYaw, 0) * new Vector3(-1.6f, 0.02f, -1.8f - k * 0.5f));
-                S_SpawnProp(ItemDB.Package, vp, Quaternion.Euler(0, info.vanYaw, 0), false, -1, -1, 0, 0, d.id, 1);
+                S_SpawnProp(ItemDB.Package, LoadSpot(loadNext++), LoadRot, false, -1, -1, 0, 0, d.id, 1);
             }
             // customer
             customerNpc = nextNpcId++;
@@ -1632,10 +1650,9 @@ namespace TF
             var rng = new System.Random(j.seed);
             var def = Locations.Def(j.loc);
             int maxR = Mathf.Clamp(def.level / 2, 0, 3);
-            var vr = Quaternion.Euler(0, info.vanYaw, 0);
-            int spot = 0;
-            // a neat grid beside the van (left side), three columns deep
-            Vector3 Next() { int i = spot++; return root.TransformPoint(info.van + vr * new Vector3(-1.6f - (i / 6) * 0.6f, 0.02f, 1.3f - (i % 6) * 0.55f)); }
+            var vr = LoadRot;
+            // a neat grid in the loading zone in front of the house (or beside the van)
+            Vector3 Next() => LoadSpot(loadNext++);
             int fishLeft = j.fish;
             var decorPool = new List<ItemDef>();
             foreach (var d in ItemDB.All) if ((d.cat == ItemCat.Decor || d.cat == ItemCat.Plant) && (d.water == Water.None || d.water == j.water) && !d.hidden && d.price >= 12) decorPool.Add(d);
@@ -1874,10 +1891,12 @@ namespace TF
         public void TravelHome(string why)
         {
             CarryFish();
-            // stash broken equipment held by players
-            foreach (var p in props.Values) if (p.holder != NoOne && p.def.cat == ItemCat.Equipment) pendingDeliveries.Add((-2, p.def.id, p.broken ? 1 : 0));
+            var usedUp = BroughtUsedUp();
+            // stash broken equipment held by players (your own gear that came along is already in the shop save)
+            foreach (var p in props.Values) if (p.holder != NoOne && p.def.cat == ItemCat.Equipment && BroughtKey(p) == int.MinValue) pendingDeliveries.Add((-2, p.def.id, p.broken ? 1 : 0));
             S_LoadLocation(0, 1);
             LoadShop();
+            foreach (var c in usedUp) RemoveShopCopy(c);
             RestoreCarry();
             foreach (var d in pendingDeliveries)
             {
@@ -2167,6 +2186,93 @@ namespace TF
                 return SafeGround(at, from);
             }
             return SafeGround(vp + q * new Vector3(-1.75f, 0, -0.5f), from);
+        }
+
+        // ------------------------------------------------------------------ the loading zone and what rides along
+        /// <summary>Things that came along to the job in the van: prop id → what it was. The shop save holds a copy
+        /// of each (see <see cref="WriteCargoSave"/>), so on the way home only what got used up is taken out of it.</summary>
+        readonly Dictionary<int, Cargo> jobBrought = new Dictionary<int, Cargo>();
+        int loadNext;
+
+        /// <summary>The i-th spot in the job's loading zone: rows of five, filled from the house side outwards
+        /// (beside the van where a job has no zone).</summary>
+        public Vector3 LoadSpot(int i)
+        {
+            if (info.hasLoadZone)
+            {
+                int col = i % 5, row = i / 5;
+                return root.TransformPoint(info.loadZone + Quaternion.Euler(0, info.loadZoneYaw, 0) * new Vector3((col - 2) * 0.5f, 0.03f, -0.5f + row * 0.5f));
+            }
+            var vr = Quaternion.Euler(0, info.vanYaw, 0);
+            return root.TransformPoint(info.van + vr * new Vector3(-1.6f - (i / 6) * 0.6f, 0.02f, 1.3f - (i % 6) * 0.55f));
+        }
+        Quaternion LoadRot => Quaternion.Euler(0, (info.hasLoadZone ? info.loadZoneYaw : info.vanYaw) + root.eulerAngles.y, 0);
+
+        void UnloadAlong(List<Cargo> along)
+        {
+            if (along.Count == 0) return;
+            var names = new List<string>();
+            foreach (var c in along)
+            {
+                var p = S_SpawnProp(c.item, LoadSpot(loadNext++), LoadRot, c.broken, -1, -1, c.ds, c.da, c.content, c.count);
+                if (p == null) continue;
+                jobBrought[p.id] = c;
+                names.Add(c.item == ItemDB.CustomTank ? "custom tank" : Workshop.Name(p));
+            }
+            if (names.Count == 0) return;
+            string list = names.Count > 3 ? string.Join(", ", names.GetRange(0, 3)) + " +" + (names.Count - 3) + " more" : string.Join(", ", names);
+            S_Toast("Unloaded the van " + (info.hasLoadZone ? "into the loading zone" : "beside it") + ": " + list + ". It all rides home with you.", ToastKind.Info);
+            S_Sound(SfxId.Clack, LoadSpot(0) + Vector3.up * 0.4f);
+        }
+
+        /// <summary>Same kind of thing as a cargo record (the cleaning table may have been unfolded and folded since).</summary>
+        static bool SameAs(PropRt p, Cargo c)
+        {
+            var d = ItemDB.Get(c.item);
+            if (d != null && d.model == PM.TableCase) return p.def.model == PM.TableCase || p.def.model == PM.CleanTable;
+            return p.def.id == c.item && p.content == c.content;
+        }
+
+        /// <summary>The <see cref="jobBrought"/> key this prop stands for (int.MinValue: it didn't come along).</summary>
+        int BroughtKey(PropRt held)
+        {
+            if (jobBrought.ContainsKey(held.id)) return held.id;
+            if (jobDecorOrig.ContainsKey(held.id) || jobEquipIds.Contains(held.id)) return int.MinValue;
+            foreach (var kv in jobBrought)
+                if (SameAs(held, kv.Value) && (!props.TryGetValue(kv.Key, out var orig) || orig.tank >= 0)) return kv.Key;
+            return int.MinValue;
+        }
+
+        /// <summary>What came along and won't come back: put in the client's tank, glued, sold or binned. Everything
+        /// still lying about (or in someone's hands) rides home.</summary>
+        List<Cargo> BroughtUsedUp()
+        {
+            var used = new List<Cargo>();
+            if (jobBrought.Count == 0) return used;
+            var pool = new List<PropRt>();
+            foreach (var p in props.Values) if (p.tank < 0 && !jobDecorOrig.ContainsKey(p.id) && !jobEquipIds.Contains(p.id)) pool.Add(p);
+            foreach (var kv in jobBrought)
+            {
+                int idx = props.TryGetValue(kv.Key, out var same) ? pool.IndexOf(same) : -1;
+                if (idx < 0) for (int i = 0; i < pool.Count; i++) if (!jobBrought.ContainsKey(pool[i].id) && SameAs(pool[i], kv.Value)) { idx = i; break; }
+                if (idx >= 0) pool.RemoveAt(idx); else used.Add(kv.Value);
+            }
+            jobBrought.Clear();
+            return used;
+        }
+
+        /// <summary>Takes the shop save's copy of a used-up cargo item off the delivery pad.</summary>
+        void RemoveShopCopy(Cargo c)
+        {
+            var pad = root.TransformPoint(info.deliveryPos);
+            PropRt best = null; float bd = float.MaxValue;
+            foreach (var p in props.Values)
+            {
+                if (p.tank >= 0 || p.holder != NoOne || p.def.id != c.item || p.content != c.content) continue;
+                float d = (p.T.position - pad).sqrMagnitude;
+                if (d < bd) { bd = d; best = p; }
+            }
+            if (best != null) S_RemoveProp(best);
         }
     }
 }

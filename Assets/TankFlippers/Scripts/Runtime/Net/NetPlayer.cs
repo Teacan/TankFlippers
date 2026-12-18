@@ -176,6 +176,10 @@ namespace TF
                     var h = Get(tr.holder);
                     if (h != null) transform.position = HoldPoint(h);
                 }
+                // riding in the van: sit in the seat of the van as this screen places it (the streamed position lags
+                // behind a moving van, so a passenger used to stand somewhere in the cab or poke out of the bonnet)
+                int vs = VanSeat;
+                if (vs >= 0) transform.SetPositionAndRotation(VanDrive.I.SeatWorld(vs), Quaternion.Euler(0, VanDrive.I.Yaw, 0));
                 if (tag)
                 {
                     var cam = Camera.main;
@@ -198,10 +202,13 @@ namespace TF
             UpdateScale(dt);
             if (rig != null)
             {
-                rig.speed = scale < 0.99f ? speed / Mathf.Lerp(0.22f, 1f, Mathf.InverseLerp(World.TinyScale, 1f, scale)) : speed;
-                rig.grounded = grounded;
+                int seat = VanSeat;
+                rig.speed = seat >= 0 ? 0f : scale < 0.99f ? speed / Mathf.Lerp(0.22f, 1f, Mathf.InverseLerp(World.TinyScale, 1f, scale)) : speed;
+                rig.grounded = grounded || seat >= 0;
                 rig.scrub = 0;
-                if (rig.emote != emote) { rig.emote = emote; rig.emoteT = 0; }
+                // seated in the van: the driver holds the wheel, passengers sit back
+                int em = seat == 0 ? 9 : seat > 0 ? 5 : emote;
+                if (rig.emote != em) { rig.emote = em; rig.emoteT = 0; }
                 rig.hasLook = !IsOwner;
                 rig.lookAt = EyePos + Aim * 3f;
                 if (!IsOwner && rig.body) rig.transform.localRotation = Quaternion.identity;
@@ -226,12 +233,13 @@ namespace TF
                     handTool = ToolArt.BuildHandModel((ToolId)tool, rig.handR);
                     if (handTool) Mats.SetLayerRecursive(handTool, Layers.Player);
                 }
-                bool worldTool = !IsOwner && UpdateRemoteWorldTool(Time.deltaTime);
-                if (handTool && handTool.activeSelf == worldTool) handTool.SetActive(!worldTool);
+                bool worldTool = !IsOwner && seat < 0 && UpdateRemoteWorldTool(Time.deltaTime);
+                bool showHand = !worldTool && seat < 0;
+                if (handTool && handTool.activeSelf != showHand) handTool.SetActive(showHand);
                 rig.gripping = handTool != null && handTool.activeSelf || worldTool;
                 rig.armOverrideL = false; rig.grippingL = false;
                 // (the local player too: their shadow carries the same way)
-                var carried = emote == 0 && World.I != null ? World.I.HeldBy(OwnerClientId) : null;
+                var carried = em == 0 && World.I != null ? World.I.HeldBy(OwnerClientId) : null;
                 if (carried != null && carried.v != null && Carry.ThirdPerson(this, carried, out var ct))
                 {
                     // carrying: the arms reach round the box / hang with the bucket / hold the thing out on a flat hand
@@ -239,7 +247,7 @@ namespace TF
                     rig.gripping = ct.fistR;
                     if (ct.left) { rig.armTargetL = Carry.ArmRot(rig.armL, rig.palmL, ct.dirL, ct.palmL, false); rig.armOverrideL = true; }
                 }
-                else if (!IsOwner && tool != 0 && emote == 0)
+                else if (!IsOwner && tool != 0 && em == 0)
                 {
                     // reach the tool arm towards whatever the tool is doing
                     var target = worldTool && remoteWt != null ? remoteWt.grip.position : AimPoint;
@@ -258,6 +266,9 @@ namespace TF
                 else rig.armOverride = false;
             }
         }
+
+        /// <summary>The van seat this player sits in on this screen (-1: not in the van).</summary>
+        int VanSeat => VanDrive.I != null && World.I != null && World.I.InTown ? World.I.VanSeatOf(OwnerClientId) : -1;
 
         static bool WorldToolKind(int t) => t == (int)ToolId.Sponge || t == (int)ToolId.Scraper || t == (int)ToolId.Brush || t == (int)ToolId.GravelVac || t == (int)ToolId.Net || t == (int)ToolId.Hose;
 

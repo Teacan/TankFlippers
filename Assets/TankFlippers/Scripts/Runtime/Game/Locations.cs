@@ -12,6 +12,9 @@ namespace TF
         public Vector3[] spawns = new Vector3[4];
         public float spawnYaw;
         public Vector3 van; public float vanYaw;
+        /// <summary>Jobs: a painted loading zone in front of the house (root-local centre, yaw) where the client's
+        /// delivery and whatever rode along in the van is laid out.</summary>
+        public bool hasLoadZone; public Vector3 loadZone; public float loadZoneYaw;
         public List<TankSlot> tankSlots = new List<TankSlot>();
         public Vector3 customerPos; public float customerYaw; public int customerLook;
         public Vector3 bucketPos, trashPos, deliveryPos, sellPos, benchPos;
@@ -169,6 +172,7 @@ namespace TF
                     else BuildSite(loc, rng, root, info);
                     break;
             }
+            if (loc >= 1 && loc <= 13) LoadingZone(root, info, InTownSite(loc) ? SiteLotLocal(loc) : (Rect?)null);
             Debug.Log("[TF] Built location " + loc + " in " + sw.ElapsedMilliseconds + " ms" + (info.town ? " (in town)" : ""));
             info.hoseReels = new[] { TrailerReel(info.van, info.vanYaw, 0), TrailerReel(info.van, info.vanYaw, 1) };
             info.trailerYaw = info.vanYaw;
@@ -484,6 +488,106 @@ namespace TF
             mb.Cylinder(new Vector3(0, 0.7f, 0), 0.06f, 0.3f, 0.3f, 14, Mats.Shade(c, 0.8f));
             mb.Torus(new Vector3(0, 0.82f, 0), 0.08f, 0.015f, 10, 5, Mats.Shade(c, 0.7f), 0.5f);
             return mb;
+        }
+
+        /// <summary>Finds a flat, free patch beside the path in front of the client's door and paints a loading zone
+        /// on it (yellow border, corner chevrons, hatching, LOADING ZONE). Every peer finds the same spot: it runs on
+        /// the freshly built, identical level geometry before any prop exists.</summary>
+        static void LoadingZone(Transform root, LocInfo info, Rect? lot)
+        {
+            Physics.SyncTransforms();
+            var door = info.spawns[0]; door.y = 0;
+            var inward = Quaternion.Euler(0, info.spawnYaw, 0) * Vector3.forward;
+            var outward = -inward; var right = new Vector3(outward.z, 0, -outward.x);
+            // prefer the side the van is on (shorter walk with the boxes)
+            var toVan = info.van - door; toVan.y = 0;
+            float vanSide = Vector3.Dot(toVan, right) >= 0 ? 1f : -1f;
+            var half = new Vector3(1.35f, 0.45f, 0.95f);
+            float yaw = Mathf.Atan2(outward.x, outward.z) * Mathf.Rad2Deg;
+            var rot = Quaternion.Euler(0, yaw + root.eulerAngles.y, 0);
+            float[] outD = { 2.8f, 3.8f, 2.0f, 4.8f, 6.0f };
+            float[] sideD = { 2.6f, -2.6f, 3.6f, -3.6f, 1.9f, -1.9f, 4.8f, -4.8f };
+            foreach (var d in outD)
+                foreach (var so in sideD)
+                {
+                    var c = door + outward * d + right * (so * vanSide);
+                    if (lot.HasValue && !(c.x > lot.Value.xMin + 1.6f && c.x < lot.Value.xMax - 1.6f && c.z > lot.Value.yMin + 1.6f && c.z < lot.Value.yMax - 1.6f)) continue;
+                    var wc = root.TransformPoint(c);
+                    if (!Physics.Raycast(wc + Vector3.up * 1.2f, Vector3.down, out var g0, 2.5f, Layers.World, QueryTriggerInteraction.Ignore)) continue;
+                    float gy = g0.point.y;
+                    if (Mathf.Abs(gy - root.position.y) > 0.4f) continue;
+                    if (Physics.CheckBox(new Vector3(wc.x, gy + 0.75f, wc.z), half, rot, Layers.M(Layers.Default, Layers.Glass, Layers.Interact, Layers.PlayerBlock), QueryTriggerInteraction.Ignore)) continue;
+                    bool ok = true;
+                    foreach (var cx in new[] { -1f, 0f, 1f })
+                        foreach (var cz in new[] { -1f, 1f })
+                        {
+                            var cp = new Vector3(wc.x, 0, wc.z) + rot * new Vector3(cx * half.x, 0, cz * half.z);
+                            if (!Physics.Raycast(new Vector3(cp.x, gy + 1.2f, cp.z), Vector3.down, out var g, 2f, Layers.World, QueryTriggerInteraction.Ignore) || Mathf.Abs(g.point.y - gy) > 0.08f) ok = false;
+                            var lc = root.InverseTransformPoint(cp);
+                            foreach (var rr in roomRects)
+                                if (lc.x > rr.xMin + 1.6f && lc.x < rr.xMax - 1.6f && lc.z > rr.yMin + 1.6f && lc.z < rr.yMax - 1.6f) ok = false; // indoors
+                        }
+                    if (!ok || OverVan(info, c, yaw, half)) continue;
+                    c.y = gy - root.position.y;
+                    info.hasLoadZone = true; info.loadZone = c; info.loadZoneYaw = yaw;
+                    LoadPad(root, c, yaw, new Vector2(half.x, half.z));
+                    return;
+                }
+        }
+
+        /// <summary>True when the zone would overlap the van's parking box (the driven van is not built yet when the
+        /// level is, so the physics test above can't see it).</summary>
+        static bool OverVan(LocInfo info, Vector3 c, float yaw, Vector3 half)
+        {
+            var toVan = Quaternion.Inverse(Quaternion.Euler(0, info.vanYaw, 0));
+            var zr = Quaternion.Euler(0, yaw, 0);
+            for (int ix = -2; ix <= 2; ix++)
+                for (int iz = -1; iz <= 1; iz++)
+                {
+                    var p = toVan * (c + zr * new Vector3(ix * half.x * 0.5f, 0, iz * half.z) - info.van);
+                    if (Mathf.Abs(p.x) < 1.5f && Mathf.Abs(p.z) < 3.1f) return true;
+                }
+            var fromZone = Quaternion.Inverse(zr);
+            foreach (var cx in new[] { -1.5f, 1.5f })
+                foreach (var cz in new[] { -3.1f, 0f, 3.1f })
+                {
+                    var p = fromZone * (info.van + Quaternion.Euler(0, info.vanYaw, 0) * new Vector3(cx, 0, cz) - c);
+                    if (Mathf.Abs(p.x) < half.x && Mathf.Abs(p.z) < half.z) return true;
+                }
+            return false;
+        }
+
+        static void LoadPad(Transform root, Vector3 c, float yaw, Vector2 half)
+        {
+            var mb = new MB();
+            Color32 yel = C("ffc82e"), dark = C("2c2f38");
+            const float lw = 0.09f, y = 0.012f, th = 0.012f;
+            // a dark painted bed, the yellow border, then diagonal hatching across it
+            mb.Box(new Vector3(0, y - 0.004f, 0), new Vector3(half.x * 2f, th, half.y * 2f), dark);
+            mb.Box(new Vector3(0, y, half.y - lw * 0.5f), new Vector3(half.x * 2f, th, lw), yel);
+            mb.Box(new Vector3(0, y, -half.y + lw * 0.5f), new Vector3(half.x * 2f, th, lw), yel);
+            mb.Box(new Vector3(half.x - lw * 0.5f, y, 0), new Vector3(lw, th, half.y * 2f), yel);
+            mb.Box(new Vector3(-half.x + lw * 0.5f, y, 0), new Vector3(lw, th, half.y * 2f), yel);
+            float inX = half.x - lw * 1.6f, inZ = half.y - lw * 1.6f;
+            for (float x = -inX - inZ * 2f; x < inX + inZ * 2f; x += 0.42f)
+            {
+                // a 45° stripe from (x, -inZ) to (x + 2 inZ, inZ), clipped to the bed in x
+                float x0 = x, z0 = -inZ, x1 = x + 2f * inZ, z1 = inZ;
+                if (x0 < -inX) { z0 += (-inX - x0) * (z1 - z0) / (x1 - x0); x0 = -inX; }
+                if (x1 > inX) { z1 -= (x1 - inX) * (z1 - z0) / (x1 - x); x1 = inX; }
+                if (x1 - x0 < 0.05f) continue;
+                var mid = new Vector3((x0 + x1) * 0.5f, y + 0.001f, (z0 + z1) * 0.5f);
+                float len = Mathf.Sqrt((x1 - x0) * (x1 - x0) + (z1 - z0) * (z1 - z0));
+                float ang = Mathf.Atan2(x1 - x0, z1 - z0) * Mathf.Rad2Deg;
+                mb.Push(Matrix4x4.TRS(mid, Quaternion.Euler(0, ang, 0), Vector3.one));
+                mb.Box(Vector3.zero, new Vector3(0.07f, th, len), Mats.Shade(yel, 0.86f));
+                mb.Pop();
+            }
+            var go = EnvArt.Obj("LoadingZone", mb, root, c, yaw, false);
+            go.GetComponent<MeshRenderer>().shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            // the words along the edge nearest the house, read by someone walking out of the door
+            var lbl = Label(root, "LOADING ZONE", c + Quaternion.Euler(0, yaw, 0) * new Vector3(0, 0.03f, -half.y - 0.22f), yaw, 0.2f, H("ffc82e"));
+            lbl.transform.localRotation = Quaternion.Euler(90, yaw, 0);
         }
 
         static void Spawns(LocInfo info, Vector3 at, float yaw)

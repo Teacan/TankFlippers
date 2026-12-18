@@ -18,7 +18,7 @@ namespace TF
         // animation state
         public float speed;            // m/s horizontal
         public bool grounded = true;
-        public int emote;              // 0 none, 1 wave, 2 dance, 3 highfive, 4 scrub, 5 sit, 6 phone, 7 point, 8 stunned
+        public int emote;              // 0 none, 1 wave, 2 dance, 3 highfive, 4 scrub, 5 sit, 6 phone, 7 point, 8 stunned, 9 driving
         public float emoteT;
         public Vector3 lookAt; public bool hasLook;
         public float scrub;            // 0..1 arm working
@@ -145,6 +145,13 @@ namespace TF
                     break;
                 case 3: aR = new Vector3(-170, 0, 0); break;
                 case 5: lL = lR = new Vector3(-90, 0, 0); bodyY = -0.45f; aL = aR = new Vector3(-40, 0, 0); break;
+                case 9: // behind the wheel: seated, both hands forward on the steering wheel, a little sway
+                    {
+                        float sw = Mathf.Sin(emoteT * 1.3f) * 6f;
+                        lL = lR = new Vector3(-88, 0, 0); bodyY = -0.45f;
+                        aL = new Vector3(-68 + sw, 0, -14); aR = new Vector3(-68 - sw, 0, 14);
+                        break;
+                    }
                 case 6: aR = new Vector3(-100, 0, 20); aL = new Vector3(-90, 0, -20); bodyTilt = 8; break;
                 case 7: aR = new Vector3(-90, 0, 0); break;
                 case 8: bodyTilt = Mathf.Sin(emoteT * 20) * 8; aL = new Vector3(-30, 0, -60); aR = new Vector3(-30, 0, 60); break;
