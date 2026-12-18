@@ -229,7 +229,17 @@ namespace TF
                 bool worldTool = !IsOwner && UpdateRemoteWorldTool(Time.deltaTime);
                 if (handTool && handTool.activeSelf == worldTool) handTool.SetActive(!worldTool);
                 rig.gripping = handTool != null && handTool.activeSelf || worldTool;
-                if (!IsOwner && tool != 0 && emote == 0)
+                rig.armOverrideL = false; rig.grippingL = false;
+                // (the local player too: their shadow carries the same way)
+                var carried = emote == 0 && World.I != null ? World.I.HeldBy(OwnerClientId) : null;
+                if (carried != null && carried.v != null && Carry.ThirdPerson(this, carried, out var ct))
+                {
+                    // carrying: the arms reach round the box / hang with the bucket / hold the thing out on a flat hand
+                    rig.armTarget = Carry.ArmRot(rig.armR, ct.fistR ? rig.fistR : rig.palmR, ct.dirR, ct.palmR, true); rig.armOverride = true;
+                    rig.gripping = ct.fistR;
+                    if (ct.left) { rig.armTargetL = Carry.ArmRot(rig.armL, rig.palmL, ct.dirL, ct.palmL, false); rig.armOverrideL = true; }
+                }
+                else if (!IsOwner && tool != 0 && emote == 0)
                 {
                     // reach the tool arm towards whatever the tool is doing
                     var target = worldTool && remoteWt != null ? remoteWt.grip.position : AimPoint;
@@ -424,6 +434,8 @@ namespace TF
         public (Vector3 pos, Quaternion rot) HoldPoint(PropRt p)
         {
             if (IsOwner && PlayerTools.I != null && PlayerTools.I.InspectPose(p, out var ip, out var ir)) return (ip, ir);
+            if (IsOwner && !Carry.ShowSelf && PlayerController.Cam != null) return Carry.FirstPerson(PlayerController.Cam.transform, holdYaw, p);
+            if (Carry.ThirdPerson(this, p, out var cr)) return (cr.pos, cr.rot);
             var b = p.v.mf != null && p.v.mf.sharedMesh != null ? p.v.mf.sharedMesh.bounds : new Bounds(Vector3.zero, Vector3.one * 0.3f);
             float size = b.extents.magnitude * p.def.scale;
             float dist = 0.7f + size * 1.2f;

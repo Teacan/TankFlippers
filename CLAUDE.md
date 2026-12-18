@@ -52,6 +52,7 @@ Tools/hostquit.sh                      # host quits mid-job, the client lands on
 Tools/run.sh -tf_test town             # town: drive the van, clipped trailer, buy in all 3 stores, repair desk, custom tank order, cargo unload, city aerials, traffic turns (t01..t22): TOWN OK / FAIL
 Tools/run.sh -tf_test jobtown -tf_loc 1 # jobs in town: Harbour Heights aerial, beacon, drive into the job's driveway (loads it), drive home to finish (j01..j06): JOBTOWN OK / FAIL
 Tools/run.sh -tf_test decor -tf_page 1 # the Ocean Assets models as tank decor (oc01..oc06): DECOR OK / FAIL
+Tools/run.sh -tf_test carry          # carrying: box / tank box two-handed, bucket / case / sack / fish bag by the handle, decor / plant / gear in the palm, first person + outside view, bucket swing (cy01..cy09): CARRY OK / FAIL
 Tools/run.sh -tf_test shapes           # custom tank shapes: spec io, all 8 shapes in the shop, bent-glass dirt + sponge, designer (z01..z06, zs0..zs7): SHAPES OK / FAIL
 Tools/run.sh -tf_test pad              # virtual gamepad: walk, look, RB tool, pad prompts, View phone, stick cursor, A click, scroll, B, Menu (pd01..pd03): PAD OK / FAIL
 Tools/run.sh -tf_test shrink           # shrink ray solo: dive in, pull snails, chip crust, scrub inside glass, climb out, growth + save (sh00..sh08): SHRINK OK / FAIL
@@ -171,6 +172,13 @@ Tools/run.sh -tf_test netui            # host addresses (pause, Crew app) + join
     models and an ocean pack into vertex-coloured meshes under `Resources/PackArt/` (git-ignored). `Art/PackArt.cs`
     loads them (`Get`, `Family`, `Pick`, `Cars` with wheel positions, `Painted` recolours a car body), `Art/NatureArt.cs`
     has the hand-picked tree / bush / grass / flower sets. Every caller keeps a procedural fallback.
+  * **Carrying** (`Gameplay/Carry.cs`): every held prop gets a `CarryStyle` (Two hands on its sides, a Handle fist,
+    or the Palm under it) from its measured shape (`Carry.Of`, cached per prop: bounds, handle point for bucket / case /
+    sacks / fish bag, the palm support spot and side grips found by `MeshRay` on the real mesh). `NetPlayer.HoldPoint`
+    → `Carry.FirstPerson` (owner, in view) or `Carry.ThirdPerson` (everyone else: from the rig's shoulders). First
+    person, `ViewModel.UpdateCarry` poses two world-layer `ArmRig`s onto the prop's *actual* transform (it trails the
+    hold pose, the hands stay on it); remote rigs aim their straight arms with `Carry.ArmRot` (`CharRig.armOverrideL`,
+    `palmR/L`, `fistR` markers). Handle items swing (`Carry.Swing`). `Carry.ShowSelf` (tests) shows your own carry.
   * **Net minigame:** `NetUpdate` dips the hoop into the tank (`np.NetInWorld`, `worldNetBag`), the client sends
     `Cmd.NetCatch` (39) per fish and the server validates distance to the hoop.
 * **Art:** `MB` mesh builder (transform stack, primitives, rounded boxes), `Mats` (material cache, `Toon`,

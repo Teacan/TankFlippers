@@ -48,6 +48,7 @@ namespace TF
                 case "fish": yield return RunFishGallery(); break;
                 case "decor": yield return TestBot.DecorTest(); break;
                 case "jobtown": yield return TestBot.JobTown(); break;
+                case "carry": yield return TestBot.CarryTest(); break;
                 case "packs": yield return TestBot.PacksTest(); break;
                 case "chars": yield return RunCharGallery(); break;
                 case "title": yield return TestBot.Title(); break;

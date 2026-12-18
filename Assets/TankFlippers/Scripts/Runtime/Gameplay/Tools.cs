@@ -1732,6 +1732,7 @@ namespace TF
                 var look = CharArt.PlayerLook(NetPlayer.Local != null ? NetPlayer.Local.CharId : Options.Char);
                 arm = ArmRig.Create("VMArm", transform, look, true, ToolArt.ViewModelMat, Layers.ViewModel);
             }
+            if (UpdateCarry(hide) || Carry.ShowSelf) { arm.Show(false); UpdateLeftArm(false); stroking = false; return; }
             bool show = !hide && wrist != null && wristPose != null;
             arm.Show(show);
             bool swimArms = show && stroking;
@@ -1761,6 +1762,45 @@ namespace TF
             // shoulder in view-model space (it shrinks with a tiny player)
             arm.Pose(transform.TransformPoint(VmShoulder), wrist.position, wrist.rotation, ArmRig.ElbowHint(cam, true));
             UpdateLeftArm(swimArms);
+        }
+
+        // ---- carrying a prop: both hands on a box, a fist round a handle, or the item in the cupped hand.
+        // These arms live in the world (not squashed like the view model) so the hands sit on the item with real depth.
+        ArmRig carryR, carryL;
+
+        bool UpdateCarry(bool hide)
+        {
+            var held = cur == ToolId.Hands && World.I != null ? World.I.HeldBy(NetBoot.LocalId) : null;
+            var cam = transform.parent;
+            bool on = !hide && held != null && held.v != null && cam != null && PlayerTools.I != null && !PlayerTools.I.Inspecting && !Carry.ShowSelf;
+            if (!on)
+            {
+                if (carryR != null) carryR.Show(false);
+                if (carryL != null) carryL.Show(false);
+                return false;
+            }
+            if (carryR == null)
+            {
+                var look = CharArt.PlayerLook(NetPlayer.Local != null ? NetPlayer.Local.CharId : Options.Char);
+                carryR = ArmRig.Create("CarryR", transform, look, true, Mats.Vertex);
+                carryL = ArmRig.Create("CarryL", transform, look, false, Mats.Vertex);
+            }
+            Carry.FirstPersonHands(cam, held, out var hr, out var hl, out bool two);
+            PoseCarry(carryR, cam, hr, true);
+            if (two) PoseCarry(carryL, cam, hl, false); else carryL.Show(false);
+            return true;
+        }
+
+        static void PoseCarry(ArmRig a, Transform cam, Carry.Hand h, bool right)
+        {
+            a.Show(true);
+            a.SetHand(h.curl, h.thumb);
+            var sh = Carry.Shoulder(cam, right);
+            // still flying into your hands: reach out towards it rather than stretching like rubber
+            var d = h.wrist - sh;
+            float max = (ArmRig.UpperLen + ArmRig.ForeLen) * 1.03f;
+            var w = d.magnitude > max ? sh + d.normalized * max : h.wrist;
+            a.Pose(sh, w, h.rot, Carry.ElbowHint(cam, right));
         }
 
         static float Smooth(float t) => t * t * (3 - 2 * t);

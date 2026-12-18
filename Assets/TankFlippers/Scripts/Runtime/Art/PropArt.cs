@@ -772,7 +772,7 @@ namespace TF
                         }
                         // handle on two gold mounts
                         foreach (var x in new[] { -0.085f, 0.085f }) mb.RoundBox(new Vector3(x, 0.44f, 0), new Vector3(0.03f, 0.025f, 0.04f), 0.008f, gold, 2);
-                        mb.Push(new Vector3(0, 0.445f, 0), Quaternion.Euler(90, 0, 0));
+                        mb.Push(new Vector3(0, 0.445f, 0), Quaternion.Euler(-90, 0, 0));
                         mb.Torus(Vector3.zero, 0.085f, 0.014f, 14, 6, leaD, 0.5f);
                         mb.Pop();
                         // monogram plate + engraved lines

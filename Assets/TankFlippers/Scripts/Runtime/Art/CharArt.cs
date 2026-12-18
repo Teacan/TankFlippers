@@ -6,9 +6,13 @@ namespace TF
     {
         public Transform body, head, armL, armR, legL, legR, handR, handL, eyes;
         public GameObject gripR, openR;   // right hand meshes: relaxed / closed around a held thing
-        public bool gripping;
-        public bool armOverride;           // NetPlayer aims the right arm (tool use)
+        public GameObject gripL, openL;
+        public bool gripping, grippingL;
+        public bool armOverride;           // NetPlayer aims the right arm (tool use, carrying)
         public Quaternion armTarget = Quaternion.identity;
+        public bool armOverrideL;          // NetPlayer aims the left arm (carrying with both hands)
+        public Quaternion armTargetL = Quaternion.identity;
+        public Transform palmR, palmL, fistR, fistL; // markers on each hand: the palm's centre, the middle of the fist
         public float height = 1.75f;
         public Renderer[] rends;
         // animation state
@@ -170,7 +174,7 @@ namespace TF
             bool reacting = react >= 0;
             if (reacting) ReactPose(ref aL, ref aR, ref lL, ref lR, ref bodyTilt, ref bodyYaw, ref bodyRoll, ref bodyY, ref bodyOff, ref headAdd);
             float limbK = 1 - Mathf.Exp(-(reacting ? 24 : 14) * dt);
-            if (armL) armL.localRotation = Quaternion.Slerp(armL.localRotation, Quaternion.Euler(aL), limbK);
+            if (armL) armL.localRotation = Quaternion.Slerp(armL.localRotation, armOverrideL && emote == 0 ? armTargetL : Quaternion.Euler(aL), limbK);
             if (armR) armR.localRotation = Quaternion.Slerp(armR.localRotation, armOverride && emote == 0 ? armTarget : Quaternion.Euler(aR), limbK);
             if (legL) legL.localRotation = Quaternion.Slerp(legL.localRotation, Quaternion.Euler(lL), limbK);
             if (legR) legR.localRotation = Quaternion.Slerp(legR.localRotation, Quaternion.Euler(lR), limbK);
@@ -195,6 +199,7 @@ namespace TF
                 head.localRotation = Quaternion.Slerp(head.localRotation, target * headAdd, 1 - Mathf.Exp(-(reacting ? 20 : 8) * dt));
             }
             if (gripR && gripR.activeSelf != gripping) { gripR.SetActive(gripping); if (openR) openR.SetActive(!gripping); }
+            if (gripL && gripL.activeSelf != grippingL) { gripL.SetActive(grippingL); if (openL) openL.SetActive(!grippingL); }
             if (faces != null && expr != exprShown && expr >= 0 && expr < faces.Length)
             {
                 if (faces[exprShown] != null) faces[exprShown].SetActive(false);
@@ -348,6 +353,10 @@ namespace TF
             rig.armR = Limb(body, "ArmR", new Vector3(0.27f * Wd, 1.2f * H, 0), 0.6f * H, 0.065f, shirt, handC, layer, true, out rig.handR, l);
             rig.gripR = rig.armR.Find("ArmRGrip") ? rig.armR.Find("ArmRGrip").gameObject : null;
             rig.openR = rig.armR.Find("ArmROpen") ? rig.armR.Find("ArmROpen").gameObject : null;
+            rig.gripL = rig.armL.Find("ArmLGrip") ? rig.armL.Find("ArmLGrip").gameObject : null;
+            rig.openL = rig.armL.Find("ArmLOpen") ? rig.armL.Find("ArmLOpen").gameObject : null;
+            rig.palmR = rig.armR.Find("Palm"); rig.fistR = rig.armR.Find("Fist");
+            rig.palmL = rig.armL.Find("Palm"); rig.fistL = rig.armL.Find("Fist");
             rig.legL = Limb(root.transform, "LegL", new Vector3(-0.11f * Wd, 0.72f * H, 0), 0.72f * H, 0.085f, pants, shoes, layer, false, out _, l);
             rig.legR = Limb(root.transform, "LegR", new Vector3(0.11f * Wd, 0.72f * H, 0), 0.72f * H, 0.085f, pants, shoes, layer, false, out _, l);
             rig.height = 1.75f * H;
@@ -592,6 +601,9 @@ namespace TF
                 var grip = new MB(); BodyArt.Hand(grip, wrist, rot, 1.18f, 0.82f, end, right, null, 0.7f);
                 var og = Mats.MakeObj(name + "Open", open.ToMesh(name + "Open"), Mats.Vertex, t); og.layer = layer;
                 var gg = Mats.MakeObj(name + "Grip", grip.ToMesh(name + "Grip"), Mats.Vertex, t); gg.layer = layer; gg.SetActive(false);
+                // where a carried thing touches this hand (Carry): the palm's centre and the middle of the fist
+                var pm = new GameObject("Palm").transform; pm.SetParent(t, false); pm.localPosition = wrist + rot * (new Vector3(0, -0.016f, 0.046f) * 1.18f);
+                var fm = new GameObject("Fist").transform; fm.SetParent(t, false); fm.localPosition = wrist + rot * (BodyArt.FistCentre * 1.18f);
             }
             else
             {

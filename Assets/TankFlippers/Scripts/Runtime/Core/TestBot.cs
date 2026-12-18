@@ -29,6 +29,109 @@ namespace TF
             HUD.CloseAllPopups();
         }
 
+        /// <summary>Carrying: a box and a tank box with both hands, the bucket / suitcase / gravel sack / fish bag by
+        /// the handle, decor, a plant and gear in one hand. First person (cy..a) and seen from outside (cy..b).</summary>
+        public static IEnumerator CarryTest()
+        {
+            Options.Name = "Tester"; Options.Char = 1;
+            Session.Delete(4);
+            Session.Host(4, false);
+            yield return WaitGame();
+            var w = World.I;
+            ItemDef First(ItemCat c, System.Func<ItemDef, bool> okf = null) { foreach (var d in ItemDB.InCat(c)) if (okf == null || okf(d)) return d; return null; }
+            var heater = First(ItemCat.Equipment);
+            var ship = First(ItemCat.Decor, d => d.name == "Pirate Ship");
+            if (ship == null) ship = First(ItemCat.Decor);
+            var items = new System.Collections.Generic.List<(string, int, int, int)>
+            {
+                ("box", ItemDB.Package, 0, 0), ("tankbox", ItemDB.TankStd, -1, 0), ("bucket", ItemDB.Bucket, -1, 0), ("case", ItemDB.TableCase, -1, 0),
+                ("sack", ItemDB.GravelFirst, -1, 0), ("fishbag", ItemDB.FishBag, 0, 1), ("ship", ship.id, -1, 0),
+                ("fern", First(ItemCat.Plant).id, -1, 0), ("heater", heater.id, -1, 0),
+            };
+            var pl = NetPlayer.Local;
+            Log("carry setup: heater " + (heater != null) + " ship " + (ship != null) + " pc " + (PlayerController.I != null) + " cam " + (PlayerController.Cam != null) + " rig " + (pl.rig != null));
+            var stand = PlayerController.I.transform.position;
+            float yaw = pl.yaw;
+            var F = Quaternion.Euler(0, yaw, 0) * Vector3.forward; var R = Quaternion.Euler(0, yaw, 0) * Vector3.right;
+            var cam = PlayerController.Cam;
+            int mask = cam.cullingMask;
+            bool ok = true;
+            int n = 0;
+            foreach (var (name, id, content, count) in items)
+            {
+                n++;
+                string tag = "cy" + n.ToString("00");
+                yield return LookFrom(stand, stand + F * 3f + Vector3.up * 1.25f);
+                var p = w.S_SpawnProp(id, stand + F + Vector3.up, Quaternion.identity, false, -1, -1, 0, 0, content, count, NetBoot.LocalId);
+                yield return new WaitForSeconds(0.8f);
+                var s = Carry.Of(p);
+                Carry.FirstPersonHands(cam.transform, p, out var hr, out var hl, out bool two);
+                // the hands really touch it: the palm / fist sits on the item's bounds (+ a little slack)
+                var inv = Quaternion.Inverse(p.T.rotation);
+                float Gap(Carry.Hand h, bool fist)
+                {
+                    var at = h.wrist + h.rot * (fist ? ArmRig.FistCentre : new Vector3(0, -0.016f, 0.046f) * ArmRig.HandScale);
+                    var l = inv * (at - p.T.position);
+                    var q = Vector3.Max(s.min, Vector3.Min(s.max, l));
+                    return (l - q).magnitude;
+                }
+                float gr = Gap(hr, s.style == CarryStyle.Handle), gl = two ? Gap(hl, false) : 0f;
+                var vp = cam.WorldToViewportPoint(hr.wrist);
+                bool seen = vp.z > 0 && vp.x > 0 && vp.x < 1 && vp.y > 0 && vp.y < 1;
+                bool good = gr < 0.03f && gl < 0.03f && (s.style == CarryStyle.Two) == two;
+                if (!good) ok = false;
+                Log("carry " + name + ": style " + s.style + " size " + s.Size.ToString("F2") + " two hands " + two + " gap R " + gr.ToString("F3") + " L " + gl.ToString("F3") + " right hand on screen " + seen + (good ? "" : "  BAD"));
+                yield return Boot.Shot(tag + "a_" + name);
+                if (name == "bucket")
+                {
+                    // swing it: a quick turn of the view, the bucket lags behind and swings, then settles
+                    float maxTilt = 0;
+                    float pitch0 = -Mathf.Atan2(1.25f - 1.62f, 3f) * Mathf.Rad2Deg;
+                    bool shot = false;
+                    for (float t = 0; t < 1.2f; t += Time.deltaTime)
+                    {
+                        // a brisk mouse turn: 100 degrees in 0.35 s, eased
+                        float k = Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(t / 0.35f));
+                        PlayerController.I.Teleport(stand, yaw + 100f * k, pitch0);
+                        maxTilt = Mathf.Max(maxTilt, Vector3.Angle(p.T.up, Vector3.up));
+                        if (!shot && t > 0.4f) { shot = true; yield return Boot.Shot(tag + "d_bucket_swing"); }
+                        yield return null;
+                    }
+                    yield return new WaitForSeconds(2.5f);
+                    float settled = Vector3.Angle(p.T.up, Vector3.up);
+                    bool swung = maxTilt > 3f && settled < 2f;
+                    if (!swung) ok = false;
+                    Log("bucket swing: max tilt " + maxTilt.ToString("F1") + " deg, after 3 s " + settled.ToString("F1") + " deg" + (swung ? "" : "  BAD"));
+                }
+                if (name == "box" || name == "bucket" || name == "fern")
+                {
+                    // looking down at it
+                    yield return LookFrom(stand, stand + F * 1.2f);
+                    yield return new WaitForSeconds(0.3f);
+                    yield return Boot.Shot(tag + "c_" + name + "_down");
+                }
+                // from outside: the same carry other players see
+                Carry.ShowSelf = true;
+                foreach (var r in pl.rig.rends) if (r != null) r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.On;
+                cam.cullingMask = mask | (1 << Layers.LocalPlayer);
+                PlayerController.CamOverride = true;
+                if (ViewModel.I != null) ViewModel.I.hideModel = true;
+                PlayerController.CamPos = stand + F * 1.35f + R * 0.75f + Vector3.up * 1.4f;
+                PlayerController.CamRot = Quaternion.LookRotation(stand + Vector3.up * 1.0f - PlayerController.CamPos);
+                yield return new WaitForSeconds(0.9f);
+                yield return Boot.Shot(tag + "b_" + name + "_3p");
+                PlayerController.CamOverride = false;
+                if (ViewModel.I != null) ViewModel.I.hideModel = false;
+                cam.cullingMask = mask;
+                foreach (var r in pl.rig.rends) if (r != null) r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.ShadowsOnly;
+                Carry.ShowSelf = false;
+                w.S_RemoveProp(p);
+                yield return new WaitForSeconds(0.3f);
+            }
+            Log(ok ? "CARRY OK" : "CARRY FAIL");
+            Application.Quit();
+        }
+
         static IEnumerator LookFrom(Vector3 pos, Vector3 target)
         {
             var d = target - (pos + Vector3.up * 1.62f);
