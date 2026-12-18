@@ -665,15 +665,23 @@ namespace TF
                     }
                 case Cmd.Water:
                     {
-                        int tid = r.I(); float delta = r.F(); var type = (Water)r.B();
+                        int tid = r.I(); float delta = r.F(); byte tb = r.B();
+                        bool wash = (tb & 0x80) != 0; var type = (Water)(tb & 0x7f); // bit 7: spray from the pressure washer
                         NightNoise(3f);
                         if (!tanks.TryGetValue(tid, out var t)) break;
                         delta = Mathf.Clamp(delta, -0.2f, 0.2f);
                         if (delta > 0)
                         {
+                            if (wash)
+                            {
+                                // the pressure washer runs on tap water: a slow trickle, only from someone holding one near the tank
+                                if (type != Water.Fresh || np == null || (ToolId)np.tool != ToolId.Washer || !Meta.I.HasTool(ToolId.Washer)) break;
+                                if (t.v == null || Vector3.Distance(np.transform.position, t.v.transform.position) > 10f) break;
+                                delta = Mathf.Min(delta, 0.006f);
+                            }
                             // filling only comes out of the water trailer's hoses: you must be holding the right one
-                            if (type != Water.Fresh && type != Water.Salt) break;
-                            if (hoseHolder[type == Water.Salt ? 1 : 0] != from) { S_Toast("Grab the " + (type == Water.Salt ? "SALT" : "FRESH") + " hose from the water trailer first!", ToastKind.Warn, from); break; }
+                            else if (type != Water.Fresh && type != Water.Salt) break;
+                            else if (hoseHolder[type == Water.Salt ? 1 : 0] != from) { S_Toast("Grab the " + (type == Water.Salt ? "SALT" : "FRESH") + " hose from the water trailer first!", ToastKind.Warn, from); break; }
                             if (t.level < 0.06f && type != t.type)
                             {
                                 if (type == Water.Salt)

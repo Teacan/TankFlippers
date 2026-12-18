@@ -289,7 +289,7 @@ namespace TF
             if (remoteWt == null || remoteWt.tool != want)
             {
                 if (remoteWt != null) Destroy(remoteWt.gameObject);
-                remoteWt = WorldTool.Create(want, 1, null, World.I.root);
+                remoteWt = WorldTool.Create(want, Meta.I != null ? Meta.I.ToolTier(want) : 1, null, World.I.root);
             }
             remoteWt.SetScale(tiny ? scale : 1f);
             remoteWt.Show(true);
@@ -327,7 +327,9 @@ namespace TF
             switch ((ToolId)tool)
             {
                 case ToolId.Sponge:
-                    remoteWt.PoseSurface(p, n, 0.4f + Mathf.Sin(Time.time * 20f) * 0.1f);
+                    remoteWt.PoseSurface(p, n, 0.4f + (Mathf.PerlinNoise(Time.time * 4f, OwnerClientId * 0.37f) - 0.5f) * 0.2f);
+                    // Magnet Sponge on a pane: its inside pad rides along through the glass
+                    if (remoteWt.magnet) remoteWt.PoseInner(p - n * 0.013f, n, hit.collider != null && hit.collider.gameObject.layer == Layers.Glass && (hit.point - p).sqrMagnitude < 0.09f);
                     break;
                 case ToolId.Scraper:
                     remoteWt.PoseSurface(p, n, 0);

@@ -123,6 +123,14 @@ namespace TF
                         mb.RoundBox(new Vector3(0, 0, 0.1f), new Vector3(0.16f, 0.09f, 0.11f), 0.03f, sc, 2);
                         mb.RoundBox(new Vector3(0, 0, 0.17f), new Vector3(0.165f, 0.095f, 0.03f), 0.012f, pad, 1);
                         for (int i = 0; i < 6; i++) mb.Sphere(new Vector3(-0.05f + (i % 3) * 0.05f, 0.044f, 0.07f + (i / 3) * 0.05f), new Vector3(0.008f, 0.003f, 0.008f), Mats.Shade(sc, 0.75f), 3, 5);
+                        if (tier >= 3)
+                        {
+                            // Magnet Sponge: a magnet shell on the back, and the inside pad clipped to it while carried
+                            mb.RoundBox(new Vector3(0, 0, 0.038f), new Vector3(0.155f, 0.096f, 0.022f), 0.008f, H("2a7ae0"), 2);
+                            mb.Box(new Vector3(-0.04f, 0.049f, 0.04f), new Vector3(0.045f, 0.004f, 0.016f), H("e03a3a"));
+                            mb.Box(new Vector3(0.04f, 0.049f, 0.04f), new Vector3(0.045f, 0.004f, 0.016f), accent);
+                            mb.RoundBox(new Vector3(0, 0.062f, 0.1f), new Vector3(0.12f, 0.022f, 0.075f), 0.008f, H("3ab060"), 1);
+                        }
                         Grip(mb, viewModel, new Vector3(0.0f, -0.02f, 0.08f), Vector3.right, new Vector3(0.35f, -0.6f, -0.7f), 0.55f);
                         Head(root, new Vector3(0, 0, 0.19f));
                         break;

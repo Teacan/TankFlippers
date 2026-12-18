@@ -130,6 +130,24 @@ namespace TF
             }
         }
 
+        /// <summary>Magnet Sponge: a magnet shell on the back of the sponge block (the hand grips it).</summary>
+        public static void SpongeMagnetCap(MB mb, Color32 accent)
+        {
+            Color32 shell = C("2a7ae0");
+            mb.RoundBox(new Vector3(0, 0, -0.123f), new Vector3(0.15f, 0.094f, 0.018f), 0.008f, shell, 2);
+            mb.Box(new Vector3(-0.04f, 0, -0.133f), new Vector3(0.045f, 0.06f, 0.004f), C("e03a3a"));
+            mb.Box(new Vector3(0.04f, 0, -0.133f), new Vector3(0.045f, 0.06f, 0.004f), accent);
+        }
+
+        /// <summary>Magnet Sponge inner pad: scour face on the glass (+z at the origin), a slim magnet block behind it.</summary>
+        public static void SpongeInner(MB mb, Color32 accent)
+        {
+            mb.RoundBox(new Vector3(0, 0, -0.008f), new Vector3(0.13f, 0.08f, 0.016f), 0.006f, C("3ab060"), 1);
+            mb.RoundBox(new Vector3(0, 0, -0.026f), new Vector3(0.125f, 0.075f, 0.022f), 0.01f, C("ffe040"), 2);
+            mb.RoundBox(new Vector3(0, 0, -0.043f), new Vector3(0.11f, 0.06f, 0.012f), 0.005f, C("2a7ae0"), 2);
+            mb.Box(new Vector3(0, 0.02f, -0.05f), new Vector3(0.03f, 0.012f, 0.004f), accent);
+        }
+
         // ------------------------------------------------------------------ magnet scraper
         /// <summary>Outer half: felt pad on the glass (contact face +z at the origin), rounded body, handle loop.</summary>
         public static void MagnetOuter(MB mb, Color32 accent)

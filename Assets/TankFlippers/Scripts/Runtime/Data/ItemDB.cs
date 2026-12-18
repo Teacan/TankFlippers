@@ -237,6 +237,8 @@ namespace TF
             Add("Sea Grass", ItemCat.Decor, PM.SeaGrass, 18, 0, 3, "Long green blades that sway in the filter current.").Th("nature");
             // the tiny diver's own tool: the pickaxe everyone starts with, the drill is the upgrade
             Tl("Mini Drill", ToolId.Pickaxe, 2, 260, 2, "For tiny divers: a pocket drill that grinds lime crust away three times faster than the pickaxe.");
+            // late sponge upgrade: two magnetic pads, one on each side of the pane
+            Tl("Magnet Sponge", ToolId.Sponge, 3, 780, 6, "Two pads held together by a magnet through the glass: every stroke cleans the outside and the inside at once.");
             SaltMix = ByModel(PM.SaltBag).id; SpareParts = ByModel(PM.NewPart).id;
         }
 

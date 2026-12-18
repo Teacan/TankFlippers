@@ -19,6 +19,8 @@ namespace TF
         ArmRig arm;
         MeshFilter mf;
         Color32 accent;
+        /// <summary>Magnet Sponge (tier 3): a second pad rides on the inside of the glass.</summary>
+        public bool magnet;
         float builtLen = -1f, builtGrime = -1f;
         readonly List<Vector3> tailPts = new List<Vector3>(8);
 
@@ -39,7 +41,16 @@ namespace TF
             var mb = new MB();
             switch (t)
             {
-                case ToolId.Sponge: w.SetGrime(0); g.localPosition = new Vector3(0, 0, -0.11f); break;
+                case ToolId.Sponge:
+                    w.magnet = tier >= 3; w.SetGrime(0); g.localPosition = new Vector3(0, 0, -0.11f);
+                    if (w.magnet)
+                    {
+                        // the inside pad: rides on the far side of the pane, pulled along by the magnet
+                        var sb = new MB(); GearArt.SpongeInner(sb, w.accent);
+                        var sg = Mats.MakeObj("SpongeInner", sb.ToMesh("sponge_in"), Mats.Vertex, go.transform);
+                        w.inner = sg.transform; sg.SetActive(false);
+                    }
+                    break;
                 case HandBrushId: GearArt.HandBrush(mb, w.accent); w.mf.sharedMesh = mb.ToMesh("hand_brush"); g.localPosition = GearArt.HandBrushGrip; break;
                 case ToolId.Scraper:
                     GearArt.MagnetOuter(mb, w.accent); w.mf.sharedMesh = mb.ToMesh("magnet_out");
@@ -139,6 +150,7 @@ namespace TF
             var c = Color.Lerp(Mats.Hex("ffe040"), Mats.Hex("7a8a3a"), g);
             var s = Color.Lerp(Mats.Hex("3ab060"), Mats.Hex("3a4a2a"), g);
             GearArt.Sponge(mb, (Color32)c, (Color32)s);
+            if (magnet) GearArt.SpongeMagnetCap(mb, accent);
             if (mf.sharedMesh != null) Destroy(mf.sharedMesh);
             mf.sharedMesh = mb.ToMesh("sponge_world");
         }
