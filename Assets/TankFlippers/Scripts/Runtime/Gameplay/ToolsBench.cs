@@ -10,6 +10,7 @@ namespace TF
     public partial class PlayerTools
     {
         public bool AtBench { get; private set; }
+        bool benchScrubNow;
         Vector2 benchCursor;
         float benchHold, benchSendT, benchScrubAcc, benchAutoT, benchSquishT;
         int benchScrubPiece = -1;
@@ -44,7 +45,7 @@ namespace TF
         {
             if (!AtBench) return;
             FlushBenchScrub();
-            AtBench = false;
+            AtBench = false; benchScrubNow = false;
             PlayerController.ViewOn = false; PlayerController.Frozen = false; PlayerController.FovMul = 1f;
             lastValid = false;
             if (BenchView.I != null) { BenchView.I.hover = BenchView.I.hint = -1; BenchView.I.Jiggle(-1, 0); }
@@ -187,6 +188,7 @@ namespace TF
                 else if (attached && b.stage == 2 && block == null && next >= 0)
                     prompt = "[LMB] the glowing " + Bench.Name(b.pieces[next].kind).ToLowerInvariant() + " to put it back on";
             }
+            benchScrubNow = scrubbing;
             if (!scrubbing) { benchLastValid = false; }
             else { benchLast = hp; benchLastValid = true; }
             benchSendT -= dt;
@@ -196,7 +198,7 @@ namespace TF
             EnsureWorldTool(WorldTool.HandBrushId);
             wt.Show(true);
             var sh = Shoulder(cam);
-            float press = scrubbing ? Mathf.Clamp01(0.6f + Mathf.Sin(Time.time * 22f) * 0.4f) : unscrew && In.LMB ? 0.5f : 0f;
+            float press = scrubbing ? 0.85f + 0.15f * Mathf.PerlinNoise(Time.time * 5f, 3.1f) : unscrew && In.LMB ? 0.5f : 0f;
             wt.PoseHandBrush(hp, hn, sh, press);
             wt.PoseArm(sh, wt.model.TransformDirection(GearArt.HandBrushAxis));
             return scrubbing || (unscrew && In.LMB);

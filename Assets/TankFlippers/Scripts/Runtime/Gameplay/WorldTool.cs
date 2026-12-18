@@ -29,7 +29,7 @@ namespace TF
             var w = go.AddComponent<WorldTool>();
             w.tool = t;
             w.accent = tier >= 3 ? Mats.C32("ffd040") : tier == 2 ? Mats.C32("40e0ff") : Mats.C32("ff6a3a");
-            w.hoopR = t == ToolId.Net && tier >= 2 ? 0.18f : 0.14f;
+            w.hoopR = t == ToolId.Net && tier >= 2 ? 0.125f : 0.1f; // small enough to work a nano tank and get into the corners
             var m = new GameObject("Model");
             m.transform.SetParent(go.transform, false);
             w.model = m.transform;
@@ -94,10 +94,33 @@ namespace TF
         /// towards `from` (the hand); a little scrub wobble with `press`.</summary>
         public void PoseHandBrush(Vector3 p, Vector3 n, Vector3 from, float press)
         {
+            Smooth(ref p, ref n, press > 0.01f, out float rock);
             var back = Vector3.ProjectOnPlane(from - p, n);
             if (back.sqrMagnitude < 1e-5f) back = UpOn(n);
-            model.SetPositionAndRotation(p + n * (0.002f + (1f - press) * 0.01f) * S, Quaternion.LookRotation(-n, back.normalized));
+            sPress = Mathf.Lerp(sPress, press, 1 - Mathf.Exp(-14f * Mathf.Clamp(Time.deltaTime, 1e-4f, 0.1f)));
+            model.SetPositionAndRotation(p + n * (0.002f + (1f - sPress) * 0.01f) * S, Quaternion.LookRotation(-n, back.normalized) * Quaternion.Euler(0, 0, rock));
             model.localScale = Vector3.one * 0.8f;
+        }
+
+        // contact smoothing for the hand-held contact tools: a ray on a low-poly mesh jumps from face to face, so the
+        // raw normal made the brush / sponge flicker between angles. The pose eases after the contact (fast enough to
+        // stay on it) and the tool rocks a little with the stroke, so it reads as a hand scrubbing, not a decal sliding.
+        Vector3 sP, sN; float sRock, sPress; int sFrame = -10;
+        void Smooth(ref Vector3 p, ref Vector3 n, bool scrubbing, out float rock)
+        {
+            float dt = Mathf.Clamp(Time.deltaTime, 1e-4f, 0.1f);
+            if (Time.frameCount - sFrame > 3 || (p - sP).sqrMagnitude > 0.09f || Vector3.Dot(n, sN) < 0.2f) { sP = p; sN = n; sRock = 0; }
+            else
+            {
+                var vel = (p - sP) / dt;
+                sP = Vector3.Lerp(sP, p, 1 - Mathf.Exp(-40f * dt));
+                sN = Vector3.Slerp(sN, n, 1 - Mathf.Exp(-16f * dt)).normalized;
+                var side = Vector3.Cross(sN, UpOn(sN));
+                float want = scrubbing ? Mathf.Clamp(Vector3.Dot(vel, side) * 28f, -13f, 13f) : 0f;
+                sRock = Mathf.Lerp(sRock, want, 1 - Mathf.Exp(-9f * dt));
+            }
+            sFrame = Time.frameCount;
+            p = sP; n = sN; rock = sRock;
         }
 
         public void ShowArm(bool on) { if (arm != null) arm.Show(on); }
@@ -146,7 +169,8 @@ namespace TF
         /// <summary>Sponge / outer magnet pressed onto a surface. n points out of the surface (towards the user).</summary>
         public void PoseSurface(Vector3 p, Vector3 n, float press)
         {
-            model.SetPositionAndRotation(p + n * 0.003f * S, Quaternion.LookRotation(-n, UpOn(n)));
+            Smooth(ref p, ref n, tool == ToolId.Sponge, out float rock);
+            model.SetPositionAndRotation(p + n * 0.003f * S, Quaternion.LookRotation(-n, UpOn(n)) * Quaternion.Euler(0, 0, rock));
             if (tool == ToolId.Sponge) model.localScale = new Vector3(1f + press * 0.1f, 1f + press * 0.1f, 1f - press * 0.32f);
             else model.localScale = Vector3.one;
         }

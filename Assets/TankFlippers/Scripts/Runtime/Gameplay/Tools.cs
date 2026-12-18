@@ -233,6 +233,20 @@ namespace TF
                 if (aimTank == null && hitN) aimTank = world.TankOf(hn.collider);
                 if (aimProp == null && hitN && tool != ToolId.Hands) aimProp = world.PropAt(hn.collider);
                 if (aimProp != null && aimProp.tank >= 0 && aimTank == null) world.tanks.TryGetValue(aimProp.tank, out aimTank);
+                // something lying on a station (the pump you just repaired on the bench, a box on a counter) sits inside
+                // the station's box collider: the ray meets the station first, but the thing is what you look at
+                if (aimProp == null && aimStation != null && tool == ToolId.Hands && Held == null)
+                {
+                    var sb = main.collider.bounds; sb.Expand(0.1f);
+                    PropRt best = null; float bd = 1e9f; Vector3 bp = Vector3.zero;
+                    foreach (var h in Physics.RaycastAll(origin, dir, Mathf.Min(reach, main.distance + 1.5f), Layers.AimNoGlass, QueryTriggerInteraction.Ignore))
+                    {
+                        if (h.collider == main.collider || h.distance >= bd || !sb.Contains(h.point)) continue;
+                        var pr = world.PropAt(h.collider);
+                        if (pr != null && pr.holder == World.NoOne && pr.tank < 0) { best = pr; bd = h.distance; bp = h.point; }
+                    }
+                    if (best != null) { aimProp = best; aimStation = null; aimPoint = bp; }
+                }
             }
             else aimPoint = origin + dir * reach;
             np.AimPoint = aimPoint;
@@ -863,10 +877,13 @@ namespace TF
         Bounds NetBounds(TankView tv)
         {
             var b = tv.SwimBoundsLocal;
-            float r = wt != null ? wt.hoopR : 0.14f;
-            var e = b.extents;
-            e.x = Mathf.Max(0.02f, e.x - r * 0.5f); e.z = Mathf.Max(0.02f, e.z - r * 0.5f); e.y = Mathf.Max(0.02f, e.y - 0.02f);
-            b.extents = e;
+            float r = wt != null ? wt.hoopR : 0.1f;
+            // sideways the hoop stays a little off the glass; down it skims the gravel, so bottom dwellers can be netted
+            var mn = b.min; var mx = b.max;
+            mn.x += r * 0.5f; mx.x -= r * 0.5f; mn.z += r * 0.5f; mx.z -= r * 0.5f;
+            mn.y = tv.baseY + 0.012f; mx.y -= 0.02f;
+            if (mx.x < mn.x) mn.x = mx.x = b.center.x; if (mx.z < mn.z) mn.z = mx.z = b.center.z; if (mx.y < mn.y) mx.y = mn.y;
+            b.SetMinMax(mn, mx);
             return b;
         }
 
@@ -883,7 +900,7 @@ namespace TF
 
         void DipNet(TankRt t, Vector3 origin, Vector3 dir)
         {
-            netIn = true; netTank = t; netDepth = 0.45f;
+            netIn = true; netTank = t; netDepth = 0.8f; // follows the aim down to what you look at (gravel, back glass)
             EnsureWorldTool(ToolId.Net);
             wt.Show(true);
             var target = NetTarget(t.v, origin, dir);
@@ -918,8 +935,8 @@ namespace TF
             var tv = netTank.v;
             var cam = PlayerController.Cam.transform;
             var sc = In.Scroll;
-            if (sc > 0.1f) netDepth = Mathf.Clamp(netDepth - 0.1f, 0.05f, 0.95f);
-            else if (sc < -0.1f) netDepth = Mathf.Clamp(netDepth + 0.1f, 0.05f, 0.95f);
+            if (sc > 0.1f) netDepth = Mathf.Clamp(netDepth - 0.1f, 0.05f, 1f);
+            else if (sc < -0.1f) netDepth = Mathf.Clamp(netDepth + 0.1f, 0.05f, 1f);
             var target = NetTarget(tv, origin, HandDir(cam));
             int tier = Meta.I.ToolTier(ToolId.Net);
             float maxV = tier >= 2 ? 3.3f : 2.4f;
@@ -946,7 +963,7 @@ namespace TF
             {
                 if (f.c != FC.Tank || f.cid != netTank.id || f.v == null) continue;
                 var fp = f.v.transform.position;
-                float r = wt.hoopR * 0.95f + f.a.sp.length * 0.25f;
+                float r = wt.hoopR + 0.03f + f.a.sp.length * 0.25f; // the mesh bag reaches a bit past the ring
                 if ((fp - hoopPos).sqrMagnitude > r * r) continue;
                 if (catchCd.TryGetValue(f.a.uid, out var until) && until > now) continue;
                 catchCd[f.a.uid] = now + 0.35f;
@@ -1072,7 +1089,7 @@ namespace TF
         bool pondWall; // the scraper is on a pond liner (no magnet: there is no outside)
         // sticky contact (see CleanUpdate)
         DirtSurface stickSurf; Collider stickCol; Vector3 stickPoint, stickNormal; int stickLayer; TankRt stickTank; float stickAt;
-        bool scrubbedLast; float engageLen;
+        bool scrubbedLast; float engageLen; Vector3 leashPoint;
         const float PondReach = 2.0f; // hand tools on pond walls: the walls are below your waist, you bend down
         static bool ContactTool(ToolId t) => t == ToolId.Sponge || t == ToolId.Scraper || t == ToolId.Brush || t == ToolId.GravelVac;
 
@@ -1260,6 +1277,15 @@ namespace TF
                     var feet = PlayerController.I.transform.position;
                     var off = point - feet; off.y = 0;
                     if (!scrubbedLast) engageLen = Mathf.Max(0.55f, off.magnitude + 0.12f);
+                    else
+                    {
+                        // the contact sliding away (sweeping the vac or a brush far left / right) lengthens the leash:
+                        // only walking away is held, the tool moving never drags you after it
+                        var prev = leashPoint - feet; prev.y = 0;
+                        float grow = off.magnitude - prev.magnitude;
+                        if (grow > 0) engageLen += grow;
+                    }
+                    leashPoint = point;
                     PlayerController.I.SetLeash(new Vector3(point.x, feet.y, point.z), engageLen);
                 }
                 if (lastContactValid) contactSpeed = Mathf.Lerp(contactSpeed, (point - lastContact).magnitude / Mathf.Max(dt, 0.001f), 1 - Mathf.Exp(-14f * dt));
@@ -1313,7 +1339,7 @@ namespace TF
                 {
                     // grime by the area of dirt soaked up: a sponge holds about 0.3 m² of thick dirt (a tank side or two of smudges)
                     float cellArea = surf.size.x / surf.nx * (surf.size.y / surf.ny);
-                    SpongeGrime = Mathf.Min(1f, SpongeGrime + removedTotal / 255f * cellArea / (0.3f * tierMul) * Meta.I.GrimeMul);
+                    SpongeGrime = Mathf.Min(1f, SpongeGrime + removedTotal / 255f * cellArea / (0.3f * Mathf.Max(1f, tierMul)) * Meta.I.GrimeMul);
                     if (SpongeGrime >= 0.95f && grimeWarnCd <= 0) { grimeWarnCd = 6f; HUD.Toast("Your sponge is filthy! Press R to wring it out.", ToastKind.Warn); }
                 }
                 var n = normal.sqrMagnitude > 0.01f ? normal : (PlayerController.Cam.transform.position - point).normalized;
@@ -1330,6 +1356,10 @@ namespace TF
         }
 
         /// <summary>Places the in-world tool on the contact and the player's arm reaching to it.</summary>
+        /// <summary>How hard the hand brush presses: firmer the faster you scrub, with a little uneven hand pressure
+        /// (no mechanical pumping).</summary>
+        float ScrubPress() => Mathf.Clamp01(0.62f + 0.3f * Mathf.Clamp01(contactSpeed / 0.3f) + (Mathf.PerlinNoise(Time.time * 5f, 1.3f) - 0.5f) * 0.12f);
+
         void PoseContact(Vector3 point, Vector3 normal, TankRt tank, Vector3 origin, float dt)
         {
             EnsureWorldTool(tool);
@@ -1339,7 +1369,7 @@ namespace TF
             {
                 case ToolId.Sponge:
                     wt.SetGrime(SpongeGrime);
-                    wt.PoseSurface(point, normal, Mathf.Clamp01(0.35f + contactSpeed * 0.6f + Mathf.Sin(Time.time * 20f) * 0.08f));
+                    wt.PoseSurface(point, normal, Mathf.Clamp01(0.35f + contactSpeed * 0.6f + (Mathf.PerlinNoise(Time.time * 4f, 0.7f) - 0.5f) * 0.12f));
                     wt.PoseArm(Shoulder(cam), Vector3.up);
                     break;
                 case ToolId.Scraper:
@@ -1487,10 +1517,14 @@ namespace TF
         void UpdateLoops(bool using_)
         {
             float scrub = scrubIntensity;
-            bool rubbing = engaged && (tool == ToolId.Scraper || tool == ToolId.Sponge || tool == ToolId.Brush || Inspecting) && contactSpeed > 0.05f && !(tool == ToolId.Scraper && magnetLost);
+            bool handBrush = Inspecting || AtTable;
+            bool rubbing = engaged && (tool == ToolId.Scraper || tool == ToolId.Sponge || tool == ToolId.Brush || handBrush) && contactSpeed > 0.05f && !(tool == ToolId.Scraper && magnetLost && !handBrush);
             float rubAmt = Mathf.Clamp01(contactSpeed / 0.6f);
+            if (AtTable && tableScrubNow) { rubbing = true; rubAmt = Mathf.Max(rubAmt, 0.35f); } // a spinning ornament under a still brush scrubs too
+            if (AtBench && benchScrubNow) { rubbing = true; rubAmt = 0.6f; }
             if (TinyScrubbing && tool != ToolId.GravelVac) { rubbing = true; rubAmt = 0.55f; }
-            Sfx.Loop(0, rubbing, 0.2f + rubAmt * 0.45f, (tool == ToolId.Scraper ? 1.25f : tool == ToolId.Brush ? 1.5f : 0.9f) + rubAmt * 0.25f);
+            if (handBrush || AtBench) Sfx.Loop(0, rubbing, 0.25f + rubAmt * 0.5f, 1.45f + rubAmt * 0.3f); // the short stiff hand brush: a higher scritch
+            else Sfx.Loop(0, rubbing, 0.2f + rubAmt * 0.45f, (tool == ToolId.Scraper ? 1.25f : tool == ToolId.Brush ? 1.5f : 0.9f) + rubAmt * 0.25f);
             bool water = (Carrying >= 0 && using_) || (tool == ToolId.Hose && siphonFlow);
             Sfx.Loop(1, water, 0.5f, Carrying >= 0 ? 1.1f : 0.7f);
             Sfx.Loop(2, tool == ToolId.Washer && using_ && Carrying < 0, 0.6f, 1f + scrub * 0.15f);

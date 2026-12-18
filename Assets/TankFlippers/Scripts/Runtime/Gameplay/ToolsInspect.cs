@@ -130,7 +130,7 @@ namespace TF
                 else if (!scrub) contactSpeed = 0;
                 inspLastHit = hp; inspLastValid = scrub;
                 inspHits += scrub ? 1 : 0;
-                wt.PoseHandBrush(hp, hn, sh, scrub ? Mathf.Clamp01(0.6f + Mathf.Sin(Time.time * 22f) * 0.4f) : 0f);
+                wt.PoseHandBrush(hp, hn, sh, scrub ? ScrubPress() : 0f);
             }
             else
             {
@@ -159,6 +159,7 @@ namespace TF
 
         /// <summary>Hand-brush stamping on an object's dirt volume (in the hands and at the cleaning table).
         /// The hand brush scrubs harder than tools poking into a tank: this is the proper way to clean decor.</summary>
+        DirtSurface handCleanDs; float handClean;
         int HandScrub(DirtSurface ds, Vector3 hp, Vector3 hn, float size, float strMul, float radMul, float dt)
         {
             int tier = Meta.I.ToolTier(ToolId.Brush);
@@ -186,6 +187,15 @@ namespace TF
             {
                 scrubIntensity = Mathf.Clamp01(scrubIntensity + removed / 800f);
                 if (Random.value < 0.45f) Fx.Dust(hp + hn * 0.015f, hn, new Color(0.32f, 0.5f, 0.22f), 2);
+                // the moment it comes clean: a sparkle and a ding (once per object, not every frame near the end)
+                float c = ds.Clean01;
+                if (handCleanDs == ds && handClean < 0.97f && c >= 0.97f)
+                {
+                    Sfx.Play(SfxId.Sparkle, 0.6f, 1.15f);
+                    Fx.Sparkle(ds.transform.position + Vector3.up * 0.05f, 14);
+                    HUD.Toast("Spotless!", ToastKind.Good);
+                }
+                handCleanDs = ds; handClean = c;
             }
             return removed;
         }

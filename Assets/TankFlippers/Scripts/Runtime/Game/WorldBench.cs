@@ -204,10 +204,12 @@ namespace TF
             }
             if (!props.TryGetValue(b.prop, out var p)) { bench = new BenchState(); SendBench(); return; }
             bool wasBroken = p.broken;
-            bench = new BenchState();
-            SendBench();
+            // clean and fixed BEFORE the bench lets go of it: the device shows up again with the bench reset, and it
+            // must not flash its old grime (or the broken look) for a frame
             if (wasBroken) { E(Op.PropBroken).I(p.id).Bo(false); Commit(); }
             if (p.v != null && p.v.dirt != null) { E(Op.DirtClear).I(epoch).I(p.v.dirt.id); Commit(); }
+            bench = new BenchState();
+            SendBench();
             S_Sound(SfxId.Ding, at);
             S_Fx(7, at, Vector3.up);
             S_Toast(wasBroken ? "It hums! " + p.def.name + " repaired, good as new." : p.def.name + " serviced: spotless inside and out.", ToastKind.Good);

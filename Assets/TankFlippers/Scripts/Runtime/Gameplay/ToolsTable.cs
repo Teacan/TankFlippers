@@ -8,6 +8,7 @@ namespace TF
     /// pottery wheel, the mouse moves the brush and LMB scrubs, about twice as fast as cleaning in the hands.</summary>
     public partial class PlayerTools
     {
+        bool tableScrubNow; float tableFoamT;
         public bool AtTable { get; private set; }
         int tableId = -1, tableItemId = -1, tableAutoFor = -1;
         float tableAutoT, tableZoom = 1f, tableSendT;
@@ -100,7 +101,7 @@ namespace TF
             { StopTable(); return false; }
             var cam = PlayerController.Cam.transform;
             var ds = item.v.dirt;
-            engaged = true;
+            engaged = true; tableScrubNow = false;
             if (vm != null) vm.hideModel = true;
             PlayerController.Frozen = true; PlayerController.FovMul = 1f;
             targetName = Workshop.Name(item);
@@ -172,7 +173,7 @@ namespace TF
                 if (scrub && tableLastValid) contactSpeed = Mathf.Lerp(contactSpeed, (local - tableLastLocal).magnitude / Mathf.Max(dt, 0.001f), 1 - Mathf.Exp(-14f * dt));
                 else if (!scrub) contactSpeed = 0;
                 tableLastLocal = local; tableLastValid = scrub;
-                wt.PoseHandBrush(hp, hn, sh, scrub ? Mathf.Clamp01(0.6f + Mathf.Sin(Time.time * 22f) * 0.4f) : 0f);
+                wt.PoseHandBrush(hp, hn, sh, scrub ? ScrubPress() : 0f);
             }
             else
             {
@@ -185,7 +186,9 @@ namespace TF
             prompt2 = "[Space] Turntable " + (tableSpin ? "ON" : "off") + "   [Wheel] Zoom   [Q] Take it   [E] Done";
             if (!scrub) { lastValid = false; return turning; }
             tableHits++;
-            HandScrub(ds, hp, hn, R, TableBoost, 1.15f, dt);
+            tableScrubNow = true;
+            int got = HandScrub(ds, hp, hn, R, TableBoost, 1.15f, dt);
+            if (got > 0) { tableFoamT -= dt; if (tableFoamT <= 0) { tableFoamT = 0.18f; Fx.Foam(hp + hn * 0.01f, hn, 2); if (Random.value < 0.35f) Sfx.Play(SfxId.Squish, 0.22f, 1.2f + Random.value * 0.3f); } }
             return true;
         }
     }

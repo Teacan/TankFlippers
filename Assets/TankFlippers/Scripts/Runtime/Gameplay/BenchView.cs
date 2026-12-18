@@ -56,7 +56,7 @@ namespace TF
             if (i < 0 || i >= list.Count) return;
             var p = list[i];
             float cur = Dirt(i);
-            p.pred = Mathf.Max(0, cur - amount); p.predT = 0.6f;
+            p.pred = Mathf.Max(0, cur - amount); p.predT = 3f; // held until the server's number catches up (see Update)
         }
 
         public float Dirt(int i)
@@ -195,6 +195,7 @@ namespace TF
 
                 // gunk, tint, damage, glow
                 p.predT -= dt;
+                if (p.predT > 0 && pc.dirt <= p.pred + 0.005f) p.predT = 0; // the server caught up: no snap back to old grime
                 float d = Dirt(i);
                 int lvl = d < Bench.CleanDirt ? 0 : Mathf.Clamp(Mathf.CeilToInt(d * 6f), 1, 6);
                 if (lvl != p.grimeLevel) { p.grimeLevel = lvl; p.grimeMf.sharedMesh = lvl == 0 ? null : GrimeAt(p.kind, lvl); }
