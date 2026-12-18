@@ -1128,7 +1128,8 @@ namespace TF
             return null;
         }
 
-        int NetCapacity() => Meta.I.ToolTier(ToolId.Net) >= 2 ? 4 : 3;
+        /// <summary>How many fish fit in the net (the client's counter uses the same number).</summary>
+        public static int NetCapacity() => Meta.I.ToolTier(ToolId.Net) >= 2 ? 6 : 3;
 
         Vector3 ToLocalRoot(Vector3 world) => root.InverseTransformPoint(world);
 
@@ -1829,8 +1830,18 @@ namespace TF
         {
             var j = Meta.I.job; if (j == null) return 0;
             float s = 0; int n = 0;
-            for (int i = 0; i < (int)Task.Count; i++) if (j.Has((Task)i)) { s += Mathf.Clamp01(Meta.I.prog[i] >= 0.95f ? 1 : Meta.I.prog[i]); n++; }
+            for (int i = 0; i < (int)Task.Count; i++) if (j.Has((Task)i)) { s += Mathf.Clamp01(Meta.I.prog[i] / Jobs.DoneAt((Task)i)); n++; }
             return n == 0 ? 1 : s / n;
+        }
+
+        /// <summary>The job has cleaning tasks and every one of them is polished to <see cref="Jobs.Spotless"/>.</summary>
+        public static bool JobSpotless()
+        {
+            var j = Meta.I.job; if (j == null) return false;
+            int n = 0;
+            for (int i = 0; i < (int)Task.Count; i++)
+                if (j.Has((Task)i) && Jobs.IsCleaning((Task)i)) { n++; if (Meta.I.prog[i] < Jobs.Spotless) return false; }
+            return n > 0;
         }
 
         public void FinishJob()
@@ -1856,6 +1867,9 @@ namespace TF
             int timeBonus = 0;
             float par = 240 + j.stars * 120;
             if (comp > 0.9f && Meta.I.jobTime < par) { timeBonus = Mathf.RoundToInt(j.pay * 0.2f); sb.Append("Speed bonus: +$" + timeBonus + "\n"); }
+            bool spotless = JobSpotless() && comp > 0.99f;
+            int spotlessBonus = spotless ? Mathf.RoundToInt(j.pay * 0.25f * Meta.I.PayMul) : 0;
+            if (spotless) sb.Append("<color=#7ff0ff>Spotless! Every surface sparkles: +$" + spotlessBonus + "</color>\n");
             int deathPenalty = dead * Mathf.Max(20, j.pay / 10);
             if (dead > 0) sb.Append("Dead fish (" + dead + "): -$" + deathPenalty + "\n");
             int missPenalty = missing * Mathf.Max(15, j.pay / 15);
@@ -1874,11 +1888,11 @@ namespace TF
             }
             int lost = LostClientItems(out int lostValue), lostPenalty = 0;
             if (lost > 0) { lostPenalty = Mathf.RoundToInt(lostValue * 1.5f) + 10 * lost; sb.Append("<color=#ff9a40>Client's items lost (" + lost + "): -$" + lostPenalty + "</color>\n"); }
-            int total = Mathf.Max(0, pay + timeBonus - deathPenalty - missPenalty - stealPenalty - lostPenalty);
-            int stars = Mathf.Clamp(Mathf.RoundToInt(comp * 5 - dead - (stealPenalty > 0 ? 2 : 0)), 1, 5);
-            int xp = Mathf.RoundToInt((40 + j.pay * 0.15f) * (0.4f + stars * 0.12f) * (0.25f + 0.75f * comp));
+            int total = Mathf.Max(0, pay + timeBonus + spotlessBonus - deathPenalty - missPenalty - stealPenalty - lostPenalty);
+            int stars = Mathf.Clamp(Mathf.RoundToInt(comp * 4.4f + (spotless ? 0.6f : 0f) - dead - (stealPenalty > 0 ? 2 : 0)), 1, 5); // 5 stars = spotless
+            int xp = Mathf.RoundToInt((40 + j.pay * 0.15f) * (0.4f + stars * 0.12f) * (0.25f + 0.75f * comp) * (spotless ? 1.35f : 1f));
             sb.Append("\n<size=140%>Total: <b>$" + total + "</b></size>\n");
-            sb.Append(new string('★', stars) + new string('☆', 5 - stars) + "   +" + xp + " XP");
+            sb.Append(new string('★', stars) + new string('☆', 5 - stars) + "   +" + xp + " XP" + (spotless ? " <color=#7ff0ff>(spotless +35%)</color>" : ""));
             int oldLevel = Meta.I.Level;
             Meta.I.money += total; Meta.I.xp += xp; Meta.I.jobsDone++;
             S_Stat(Stat.Earned, total); if (stars >= 5) S_Stat(Stat.PerfectJobs);

@@ -100,7 +100,23 @@ namespace TF
         public float HardyMul => 1f / (1f + 0.5f * Rank(Perk.FishWhisperer));
         public int Price(int basePrice) => Mathf.Max(1, Mathf.RoundToInt(basePrice * (1f - 0.1f * Rank(Perk.Haggler))));
 
-        public static readonly int[] LevelXp = { 0, 120, 350, 700, 1200, 1900, 2800, 4000, 5500, 7500, 10000 };
+        /// <summary>How hard a tool of this tier cleans. The starter tools are deliberately weak (a cheap sponge
+        /// smears more than it lifts): every upgrade is a jump you feel.</summary>
+        public static float TierPower(int tier) => tier >= 3 ? 2.3f : tier == 2 ? 1.3f : 0.6f;
+
+        public static readonly int[] LevelXp = { 0, 200, 600, 1200, 2050, 3200, 4700, 6600, 9000, 12000, 16000 };
+        /// <summary>The level curve before it was slowed down (saves without an <see cref="XpCurve"/> mark use it).</summary>
+        static readonly int[] OldLevelXp = { 0, 120, 350, 700, 1200, 1900, 2800, 4000, 5500, 7500, 10000 };
+        const int XpCurve = 2;
+        /// <summary>The same level and progress into it on the new curve (old saves keep their level).</summary>
+        static int RescaleXp(int x)
+        {
+            int last = OldLevelXp.Length - 1;
+            if (x >= OldLevelXp[last]) return Mathf.RoundToInt(x * (LevelXp[last] / (float)OldLevelXp[last]));
+            int l = 0; while (l + 1 < OldLevelXp.Length && x >= OldLevelXp[l + 1]) l++;
+            float f = (x - OldLevelXp[l]) / (float)(OldLevelXp[l + 1] - OldLevelXp[l]);
+            return Mathf.RoundToInt(LevelXp[l] + f * (LevelXp[l + 1] - LevelXp[l]));
+        }
         public int Level { get { int l = 0; while (l + 1 < LevelXp.Length && xp >= LevelXp[l + 1]) l++; return l + 1; } }
         public float LevelProgress
         {
@@ -144,6 +160,7 @@ namespace TF
             w.F(heat).I(hotSold);
             w.U16((ushort)stats.Length); foreach (var v in stats) w.I(v);
             w.I(orderSpec).F(orderLeft).F(orderTotal);
+            w.I(XpCurve);
         }
 
         /// <summary>Tasks that existed when the save format was fixed; newer ones are written at the end.</summary>
@@ -173,6 +190,8 @@ namespace TF
             Array.Clear(stats, 0, stats.Length);
             if (r.More) { int ns = r.U16(); for (int i = 0; i < ns; i++) { int v = r.I(); if (i < stats.Length) stats[i] = v; } }
             if (r.More) { orderSpec = r.I(); orderLeft = r.F(); orderTotal = r.F(); } else { orderSpec = -1; orderLeft = orderTotal = 0; }
+            int curve = r.More ? r.I() : 1;
+            if (curve < XpCurve) xp = RescaleXp(xp);
         }
 
         public int Unread { get { int n = 0; foreach (var m in inbox) if (!m.read) n++; return n; } }

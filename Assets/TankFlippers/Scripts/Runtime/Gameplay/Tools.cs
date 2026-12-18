@@ -773,7 +773,7 @@ namespace TF
             var world = World.I;
             int inNet = world.CountFish(FC.Net, (int)NetBoot.LocalId);
             int pocket = world.CountFish(FC.Pocket, (int)NetBoot.LocalId);
-            int cap = Meta.I.ToolTier(ToolId.Net) >= 2 ? 6 : 3;
+            int cap = World.NetCapacity();
             prompt2 = "Net: " + inNet + "/" + cap + "   Pocket: " + pocket + "   [F] Pocket   [G] Drop";
             if (reelHandled) return false;
             bool aimBucket = aimProp != null && aimProp.def.model == PM.Bucket;
@@ -1079,7 +1079,7 @@ namespace TF
         bool CleanUpdate(bool hitG, RaycastHit hg, bool hitN, RaycastHit hn, float dt, Vector3 origin, Vector3 dir)
         {
             int tier = Meta.I.ToolTier(tool);
-            float tierMul = (tier >= 3 ? 2.5f : tier == 2 ? 1.6f : 1f) * Meta.I.CleanMul;
+            float tierMul = Meta.TierPower(tier) * Meta.I.CleanMul;
             DirtSurface surf = null; int layer = -1; Vector3 point = aimPoint, normal = -dir; float radius = 0.07f; int strength = 24;
             pondWall = false;
             float maxDist = 2.6f; bool tooFar = false; TankRt tank = aimTank;

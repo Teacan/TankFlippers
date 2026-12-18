@@ -689,21 +689,25 @@ namespace TF
             shopHint.rectTransform.anchoredPosition = new Vector2(-30, -24 - jobPanel.sizeDelta.y - 16);
             if (atJob)
             {
-                int done = 0;
+                int done = 0; bool anyClean = false, sparkle = true;
                 foreach (var r in taskRows)
                 {
                     float p = meta.prog[(int)r.t];
+                    bool cleanTask = Jobs.IsCleaning(r.t);
+                    // cleaning bars fill to "done" at 80%; the rest of the bar is the polish toward the spotless bonus
                     r.fill.rectTransform.anchorMax = new Vector2(Mathf.Clamp01(p), 1);
-                    bool ok = p >= 0.95f;
-                    r.check.color = ok ? UIKit.Lime : new Color(1, 1, 1, 0.15f);
-                    r.label.color = ok ? new Color(0.6f, 1f, 0.6f) : Color.white;
+                    bool ok = Jobs.Done(r.t, p), shiny = cleanTask && p >= Jobs.Spotless;
+                    if (cleanTask) { anyClean = true; if (!shiny) sparkle = false; }
+                    r.check.color = shiny ? new Color(0.5f, 0.95f, 1f) : ok ? UIKit.Lime : new Color(1, 1, 1, 0.15f);
+                    r.label.color = shiny ? new Color(0.65f, 0.95f, 1f) : ok ? new Color(0.6f, 1f, 0.6f) : Color.white;
                     var pct = r.label.transform.parent.Find("P").GetComponent<TextMeshProUGUI>();
-                    pct.text = ok ? "✓" : Mathf.FloorToInt(p * 100) + "%";
+                    pct.text = shiny ? "★" : ok && cleanTask ? "✓" + Mathf.FloorToInt(p * 100) : ok ? "✓" : Mathf.FloorToInt(p * 100) + "%";
                     if (ok) done++;
                 }
                 int sec = Mathf.FloorToInt(meta.jobTime);
                 jobTime.text = (sec / 60) + ":" + (sec % 60).ToString("00");
-                shopHint.text = done == taskRows.Count ? (showOut ? "<color=#ffb040><b>Almost!</b></color> Put the client's things back,\nthen drive home with the van." : In.Prompt("<color=#8cff5a><b>All tasks done!</b></color> Go to the van and press <b>[E]</b> to finish.")) : "";
+                string polish = anyClean ? (sparkle ? "\n<color=#7ff0ff>Spotless! Bonus pay and XP when you finish.</color>" : "\n<color=#9fdcff>Polish the cleaning to 97% for a spotless bonus.</color>") : "";
+                shopHint.text = done == taskRows.Count ? (showOut ? "<color=#ffb040><b>Almost!</b></color> Put the client's things back,\nthen drive home with the van." : In.Prompt("<color=#8cff5a><b>All tasks done!</b></color> Drive home with the van (or [E] at the van) to finish.") + polish) : "";
             }
             else
             {

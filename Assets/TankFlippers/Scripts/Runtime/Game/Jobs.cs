@@ -5,6 +5,14 @@ namespace TF
 {
     public static class Jobs
     {
+        /// <summary>Cleaning tasks: done at <see cref="CleanDone"/> (nobody wants you chasing the last speck), and a job
+        /// whose cleaning all reaches <see cref="Spotless"/> pays the spotless bonus.</summary>
+        public static bool IsCleaning(Task t) => t == Task.GlassIn || t == Task.GlassOut || t == Task.Gravel || t == Task.Decor;
+        public const float CleanDone = 0.8f, Spotless = 0.97f;
+        /// <summary>Progress at which a task counts as done.</summary>
+        public static float DoneAt(Task t) => IsCleaning(t) ? CleanDone : 0.95f;
+        public static bool Done(Task t, float p) => p >= DoneAt(t);
+
         public static readonly string[] TaskNames =
         {
             "Catch all fish (net > bucket)", "Drain the water (hose LMB)", "Scrape algae inside glass", "Wipe smudges outside glass",
@@ -115,7 +123,7 @@ namespace TF
             area = areaBy[Mathf.Clamp(loc, 0, areaBy.Length - 1)];
             j.fish = Mathf.Clamp(Mathf.RoundToInt(area * 5 + rng.Next(0, 4)), 3, 30);
             if (loc == 11) j.fish = 14;
-            j.pay = Mathf.RoundToInt((70 + def.level * 70 + nt * 22 + area * 45) * (0.85f + (float)rng.NextDouble() * 0.3f));
+            j.pay = Mathf.RoundToInt((60 + def.level * 58 + nt * 18 + area * 38) * (0.85f + (float)rng.NextDouble() * 0.3f));
             j.stars = Mathf.Clamp(def.level / 2 + 1, 1, 5);
             if (loc == 11) { j.pay = 6000; j.stars = 5; j.story = true; j.title = "THE LEVIATHAN TANK"; }
             j.blurb = Blurb(loc, rng) + (j.Has(Task.GravelSwap) ? " They want new gravel: the bag is in the van." : "") + (j.broken > 0 ? " Something in there is broken, too." : "") + (j.junk > 0 ? " There is... stuff in the tank." : "") + (j.decorWanted > 0 ? " They ordered new decorations - they're in the van." : "");

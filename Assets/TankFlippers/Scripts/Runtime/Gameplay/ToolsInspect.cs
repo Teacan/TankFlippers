@@ -162,7 +162,7 @@ namespace TF
         int HandScrub(DirtSurface ds, Vector3 hp, Vector3 hn, float size, float strMul, float radMul, float dt)
         {
             int tier = Meta.I.ToolTier(ToolId.Brush);
-            float tierMul = (tier >= 3 ? 2.5f : tier == 2 ? 1.6f : 1f) * Meta.I.CleanMul * strMul;
+            float tierMul = Meta.TierPower(tier) * Meta.I.CleanMul * strMul;
             float rub = Mathf.Lerp(0.2f, 1.5f, Mathf.Clamp01(contactSpeed / 0.22f));
             int str = Mathf.Max(1, Mathf.RoundToInt(34 * tierMul * rub));
             float radius = Mathf.Clamp(size * 0.26f, 0.03f, 0.08f) * radMul;

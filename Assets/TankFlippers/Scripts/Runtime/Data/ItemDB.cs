@@ -168,7 +168,7 @@ namespace TF
             Tl("Nano Gravel Vac", ToolId.GravelVac, 3, 700, 5, "Sucks up dirt from another dimension.");
             Tl("Wire Brush", ToolId.Brush, 2, 140, 2, "Stiff bristles for stubborn algae.");
             Tl("Mega Hose", ToolId.Hose, 2, 180, 2, "Pumps twice as fast.");
-            Tl("Pro Net", ToolId.Net, 2, 160, 2, "Bigger net. Faster swings. Fish fear it.");
+            Tl("Pro Net", ToolId.Net, 2, 160, 2, "Bigger net: holds 6 fish. Faster swings. Fish fear it.");
             Tl("Pressure Washer", ToolId.Washer, 1, 900, 3, "BLASTS grime off decor and equipment. Also off friends.");
             Tl("Pressure Washer MK2", ToolId.Washer, 2, 2200, 6, "More pressure. More blasting.");
 
