@@ -12,7 +12,7 @@ namespace TF
             PropSpawn = 7, PropPlace = 8, PropHold = 9, PropRemove = 10, PropBroken = 11, PropThrow = 12,
             FishSpawn = 13, FishMove = 14, FishRemove = 15, Strokes = 16, DirtSnap = 17, Fx = 18, Toast = 19,
             Chat = 20, Meta = 21, NpcSpawn = 22, NpcGoal = 23, NpcRemove = 24, NpcSay = 25, PropContent = 26,
-            Sound = 27, Popup = 28, DirtClear = 29, Caught = 30, Hose = 31, NpcReact = 32, Air = 33, Lights = 34, Gravel = 35, PropParts = 36, Night = 37, Van = 38, Bench = 39, Tiny = 40, Growth = 41;
+            Sound = 27, Popup = 28, DirtClear = 29, Caught = 30, Hose = 31, NpcReact = 32, Air = 33, Lights = 34, Gravel = 35, PropParts = 36, Night = 37, Van = 38, Bench = 39, Tiny = 40, Growth = 41, TankMove = 42;
     }
 
     public class TankRt
@@ -217,6 +217,7 @@ namespace TF
                 case Op.Bench: ApplyBench(r); break;
                 case Op.Tiny: ApplyTiny(r); break;
                 case Op.Growth: ApplyGrowth(r); break;
+                case Op.TankMove: ApplyTankMove(r); break;
                 case Op.Lights:
                     {
                         lightsOff = r.Bo();
@@ -232,7 +233,7 @@ namespace TF
                 case Op.TankRemove:
                     {
                         int id = r.I();
-                        if (tanks.TryGetValue(id, out var t)) { UnregisterTankDirt(t); Destroy(t.v.gameObject); tanks.Remove(id); }
+                        if (tanks.TryGetValue(id, out var t)) { UnregisterTankDirt(t); Destroy(t.v.gameObject); tanks.Remove(id); NavGrid.Invalidate(); }
                         var gone = new List<int>(); foreach (var g in growths.Values) if (g.tank == id) gone.Add(g.id);
                         foreach (var gid in gone) growths.Remove(gid);
                         break;
@@ -491,6 +492,7 @@ namespace TF
             }
             tanks[id] = t;
             if (id >= nextTankId) nextTankId = id + 1;
+            NavGrid.Invalidate(); // shoppers walk round the new tank
         }
 
         void UnregisterTankDirt(TankRt t)

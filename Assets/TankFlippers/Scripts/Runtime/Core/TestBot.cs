@@ -1941,6 +1941,64 @@ namespace TF
         static PropRt FindProp(System.Func<PropRt, bool> f) { foreach (var p in World.I.props.Values) if (f(p)) return p; return null; }
 
         /// <summary>Shop systems: unbox, repair, install, decorate, buy, sell, release bagged fish, steal at a job.</summary>
+        /// <summary>Moving a display tank in the shop: the ghost (green / red), a refused spot, a free spot, the fish ride along.</summary>
+        public static IEnumerator TankMove()
+        {
+            Options.Name = "Tester"; Options.Char = 1;
+            Session.Delete(7);
+            Session.Host(7, false);
+            yield return WaitGame();
+            var w = World.I; var root = w.root;
+            var t = FirstTank(); var other = (TankRt)null;
+            foreach (var o in w.tanks.Values) if (o != t) other = o;
+            int fishBefore = w.CountAlive(t.id);
+            var start = t.v.transform.localPosition;
+            bool ok = t != null;
+            // the ghost over a free spot and over the other tank
+            var me = NetPlayer.Local.transform.position;
+            Vector3 free = Vector3.zero; bool found = false;
+            var pa = w.info.placeArea;
+            for (float x = pa.min.x; x <= pa.max.x && !found; x += World.Grid)
+                for (float z = pa.min.z; z <= pa.max.z && !found; z += World.Grid)
+                {
+                    var wp = root.TransformPoint(World.SnapGrid(new Vector3(x, start.y, z)));
+                    if ((wp - t.v.transform.position).magnitude < 1.5f || (wp - me).magnitude > 7.5f) continue;
+                    if (w.TankMoveBlock(t, wp, 90) == null) { free = wp; found = true; }
+                }
+            Log("free spot " + (found ? root.InverseTransformPoint(free).ToString("0.00") : "none"));
+            ok &= found;
+            if (found)
+            {
+                var stand = free + root.TransformDirection(Vector3.forward) * 2.6f; stand.y = root.position.y;
+                yield return LookFrom(stand, free);
+                PlayerTools.I.TestBeginMove(t);
+                yield return new WaitForSeconds(0.5f);
+                Boot.Shot("mv01_ghost_ok");
+                if (other != null)
+                {
+                    yield return LookFrom(stand, other.v.transform.position);
+                    yield return new WaitForSeconds(0.3f);
+                    Boot.Shot("mv02_ghost_blocked");
+                    string why = w.TankMoveBlock(t, other.v.transform.position, 0);
+                    Log("over the other tank: " + (why ?? "allowed?!"));
+                    ok &= why != null;
+                    int tid0 = t.id; var op = other.v.transform.position;
+                    Cmd(x => x.B(TF.Cmd.PlaceTank).I(tid0).V(op).F(0)); yield return new WaitForSeconds(0.4f);
+                    ok &= (t.v.transform.localPosition - start).sqrMagnitude < 0.0001f;
+                }
+                PlayerTools.I.EndMove();
+                int tid = t.id; var fp = free;
+                Cmd(x => x.B(TF.Cmd.PlaceTank).I(tid).V(fp).F(90)); yield return new WaitForSeconds(0.6f);
+                var now = t.v.transform.localPosition;
+                Log("tank moved " + start.ToString("0.00") + " -> " + now.ToString("0.00") + " yaw " + t.v.transform.localEulerAngles.y.ToString("0") + " fish " + fishBefore + " -> " + w.CountAlive(t.id));
+                ok &= (now - root.InverseTransformPoint(free)).sqrMagnitude < 0.01f && Mathf.Abs(Mathf.DeltaAngle(t.v.transform.localEulerAngles.y, 90)) < 1 && w.CountAlive(t.id) == fishBefore;
+                yield return FaceTank(t, 1.6f, 0.3f);
+                Boot.Shot("mv03_moved");
+            }
+            Log(ok ? "MOVE OK" : "MOVE FAIL");
+            Application.Quit();
+        }
+
         public static IEnumerator Shop()
         {
             Options.Name = "Tester"; Options.Char = 1;
@@ -1957,6 +2015,7 @@ namespace TF
             {
                 int bid = broken.id;
                 bool benchOk = false;
+                if (broken.slot >= 0) { Cmd(w => w.B(TF.Cmd.Unmount).I(bid)); yield return new WaitForSeconds(0.4f); } // the nano tank's own filter
                 yield return BenchRepair(broken, "s01_repair", ok => benchOk = ok);
                 Log("after repair broken=" + broken.broken + " spare parts " + Meta.I.supplies[1] + " bench " + benchOk);
                 Cmd(w => w.B(TF.Cmd.Hold).I(bid)); yield return new WaitForSeconds(0.5f);

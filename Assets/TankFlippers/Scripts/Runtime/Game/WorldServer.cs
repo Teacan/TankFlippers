@@ -1067,6 +1067,12 @@ namespace TF
                         Meta.I.shopName = n; S_Meta();
                         break;
                     }
+                case Cmd.PlaceTank:
+                    {
+                        int tid = r.I(); var pos = r.V(); float yaw = r.F();
+                        MoveTankCmd(from, tid, pos, yaw);
+                        break;
+                    }
                 case Cmd.SellTank:
                     {
                         int tid = r.I();
@@ -1318,7 +1324,7 @@ namespace TF
         }
 
         /// <summary>Half extents (x, z) of a tank's footprint (frame and stand included) turned to a 90-degree yaw.</summary>
-        static Vector2 FootHalf(TankSpec s, float yaw)
+        public static Vector2 FootHalf(TankSpec s, float yaw)
         {
             var e = TankShape.Extents(s.shape, s.size) + new Vector2(0.06f, 0.06f);
             int q = Mathf.RoundToInt(yaw / 90f) & 1;
@@ -2131,10 +2137,19 @@ namespace TF
                     if (map.TryGetValue(tank, out var nt3)) { E(Op.Growth).B(0).I(nextGrowthId++).I(nt3).B(kind).V(gp).V(gn).F(size); Commit(); }
                 }
             }
+            if (ver < 6)
+            {
+                // v6: the starter tanks come with air pumps; older shops get one for every filled tank that has none
+                var pump = ItemDB.Equip(EquipType.AirPump, 1);
+                foreach (var t in new List<TankRt>(tanks.Values))
+                    if (t.shop && t.level > 0.1f && EquipIn(t, EquipType.AirPump) == null && pump != null)
+                        S_SpawnProp(pump.id, Vector3.zero, Quaternion.identity, false, t.id, (int)EquipType.AirPump);
+            }
             if (exactDirt) ResendShopDirt();
         }
 
-        const int ShopFormat = 5;
+        /// <summary>v6 = v5 plus the air pump hand-out for older shops (same layout).</summary>
+        const int ShopFormat = 6;
 
         static DirtSurface TankSurface(TankRt t, int i) => i < 4 ? t.v.panes[i] : t.v.gravel;
 
@@ -2148,17 +2163,17 @@ namespace TF
             var t2 = S_SpawnTank(s2, new Vector3(-1.5f, 0, -4.5f), 0, 0.95f, 0.1f, Water.Fresh, 6, 60, true);
             foreach (var t in new[] { t1, t2 })
             {
-                // the nano tank's filter is the broken one at the delivery spot: repairing it is the tutorial
-                if (t != t2) S_SpawnProp(ItemDB.Equip(EquipType.Filter, 1).id, Vector3.zero, Quaternion.identity, false, t.id, (int)EquipType.Filter);
+                // the nano tank's filter is broken (it sits in the tank, sputtering): unmounting it and fixing it at the
+                // repair bench is the tutorial
+                S_SpawnProp(ItemDB.Equip(EquipType.Filter, 1).id, Vector3.zero, Quaternion.identity, t == t2, t.id, (int)EquipType.Filter);
                 S_SpawnProp(ItemDB.Equip(EquipType.Heater, 1).id, Vector3.zero, Quaternion.identity, false, t.id, (int)EquipType.Heater);
                 S_SpawnProp(ItemDB.Equip(EquipType.Light, 1).id, Vector3.zero, Quaternion.identity, false, t.id, (int)EquipType.Light);
+                S_SpawnProp(ItemDB.Equip(EquipType.AirPump, 1).id, Vector3.zero, Quaternion.identity, false, t.id, (int)EquipType.AirPump);
             }
             S_SpawnProp(ItemDB.ByModel(PM.JavaFern).id, t1.v.LocalToWorld(new Vector3(-0.3f, t1.v.baseY, -0.05f)), Quaternion.identity, false, t1.id);
             S_SpawnProp(ItemDB.ByModel(PM.RiverStone).id, t1.v.LocalToWorld(new Vector3(0.25f, t1.v.baseY, 0.02f)), Quaternion.identity, false, t1.id);
             for (int i = 0; i < 4; i++) S_SpawnFish(FishDB.ByName("Guppy").id, FC.Tank, t1.id, FishSim.RandomIn(t1.v.SwimBoundsLocal, rng), 0, false, false);
             for (int i = 0; i < 2; i++) S_SpawnFish(FishDB.ByName("Zebra Danio").id, FC.Tank, t2.id, FishSim.RandomIn(t2.v.SwimBoundsLocal, rng), 0, false, false);
-            // a broken filter to learn repairing
-            S_SpawnProp(ItemDB.Equip(EquipType.Filter, 1).id, DeliveryPoint(), Quaternion.identity, true);
             S_SpawnProp(ItemDB.Package, DeliveryPoint(), Quaternion.identity, false, -1, -1, 0, 0, ItemDB.ByModel(PM.Castle).id, 1);
             Meta.I.supplies[0] = 1; Meta.I.supplies[1] = 1; Meta.I.supplies[2] = 3;
             ShopExtras();

@@ -94,6 +94,8 @@ namespace TF
             if (vm) Destroy(vm.gameObject);
             if (wt) Destroy(wt.gameObject);
             if (leftArm) Destroy(leftArm.gameObject);
+            EndMove();
+            if (gridViz != null) Destroy(gridViz.gameObject);
             PlayerController.Frozen = false; PlayerController.FovMul = 1f;
             if (AtBench || AtTable) PlayerController.ViewOn = false;
             if (I == this) { I = null; PlayerController.LookFilter = null; }
@@ -377,6 +379,7 @@ namespace TF
         bool HandsUpdate(PropRt held, bool hitG, RaycastHit hg, bool hitN, RaycastHit hn, float dt, bool reelHandled)
         {
             var world = World.I;
+            if (moveTank >= 0 && MoveUpdate(held, dt)) return false;
             if (held == null)
             {
                 if (marker.gameObject.activeSelf) marker.gameObject.SetActive(false);
@@ -485,6 +488,7 @@ namespace TF
                         }
                     }
                     else scoopT = 0;
+                    MoveOffer(aimTank, dt);
                     return false;
                 }
                 if (aimTank != null)
@@ -496,7 +500,9 @@ namespace TF
                            : aimTank.level < 0.4f ? "Fill it with the hose, then add fish" : "No fish yet: hold a fish bag and press [E]";
                     prompt2 = TankInfo(aimTank);
                     if (anyFish && In.Down(Key.E)) { int tid = aimTank.id; Cmd(w => w.B(TF.Cmd.Feed).I(tid)); }
+                    MoveOffer(aimTank, dt);
                 }
+                else moveHoldT = 0;
                 return false;
             }
 
@@ -582,14 +588,17 @@ namespace TF
                 if (pr != held) { canPlace = true; pp = hn.point; }
                 if (ptank < 0 && t != null && col != t.v.substrateCol) canPlace = false; // no placing on tank frames
             }
+            var prot = Quaternion.Euler(0, np.yaw + np.holdYaw, 0);
+            if (world.locId == 0 && In.Down(Key.V)) { GridOn = !GridOn; HUD.Toast(GridOn ? "Floor grid on [V]" : "Floor grid off [V]", ToastKind.Info); }
+            bool snapped = canPlace && ptank < 0 && GridSnap(ref pp, ref prot, hn);
             marker.gameObject.SetActive(canPlace);
-            if (canPlace) { marker.position = pp + Vector3.up * 0.01f; marker.rotation = Quaternion.identity; }
-            if (string.IsNullOrEmpty(prompt)) prompt = canPlace ? (ptank >= 0 ? "[LMB] Place in tank" : "[LMB] Place") : "";
-            prompt2 = extra + "[RMB] Throw   [Q/R] Rotate   [G] Drop";
+            if (canPlace) { marker.position = pp + Vector3.up * 0.01f; marker.rotation = snapped ? prot : Quaternion.identity; }
+            if (string.IsNullOrEmpty(prompt)) prompt = canPlace ? (ptank >= 0 ? "[LMB] Place in tank" : snapped ? "[LMB] Place (on the grid)" : "[LMB] Place") : "";
+            prompt2 = extra + "[RMB] Throw   [Q/R] Rotate   [G] Drop" + (world.locId == 0 ? (GridOn ? "   [V] Grid off" : "   [V] Grid on") : "");
             if (In.LMBDown && canPlace)
             {
-                int id = held.id; var rot = Quaternion.Euler(0, np.yaw + np.holdYaw, 0);
-                Cmd(w => w.B(TF.Cmd.Place).I(id).V(pp).Q(rot).I(ptank));
+                int id = held.id;
+                Cmd(w => w.B(TF.Cmd.Place).I(id).V(pp).Q(prot).I(ptank));
             }
             else if (In.RMBDown)
             {

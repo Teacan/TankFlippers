@@ -13,6 +13,9 @@ namespace TF
         static float cacheY = float.NaN;
         static int cacheLoc = -1;
 
+        /// <summary>Something solid moved (a tank was set up, moved or sold): probe the cells again.</summary>
+        public static void Invalidate() => free.Clear();
+
         static long Key(int x, int z) => ((long)x << 32) ^ (uint)z;
 
         /// <summary>A person can walk straight from a to b (nothing solid in the way, flat ground).</summary>

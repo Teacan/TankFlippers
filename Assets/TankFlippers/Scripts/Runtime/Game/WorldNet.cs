@@ -257,7 +257,9 @@ namespace TF
                     var t = candidates[srng.Next(candidates.Count)];
                     int id = nextNpcId++;
                     var door = root.TransformPoint(info.shopperDoor);
-                    var front = t.v.transform.TransformPoint(new Vector3(((float)srng.NextDouble() - 0.5f) * t.v.spec.size.x * 0.6f, 0, -t.v.spec.size.z * 0.5f - 0.9f));
+                    // the glass people look through is the tank's +z side (the -z side faces the wall: shoppers used to
+                    // walk round into the back room to stare at the tanks from behind)
+                    var front = t.v.transform.TransformPoint(new Vector3(((float)srng.NextDouble() - 0.5f) * t.v.spec.size.x * 0.6f, 0, t.v.spec.size.z * 0.5f + 0.9f));
                     front.y = 0;
                     string[] names = { "Shopper", "Fish Fan", "Curious Kid", "Tourist", "Collector", "Regular" };
                     E(Op.NpcSpawn).I(id).I(1).V(door).F(180).I(0).Str(names[srng.Next(names.Length)]);
