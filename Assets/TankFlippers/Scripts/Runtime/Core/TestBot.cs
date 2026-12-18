@@ -31,6 +31,43 @@ namespace TF
 
         /// <summary>Carrying: a box and a tank box with both hands, the bucket / suitcase / gravel sack / fish bag by
         /// the handle, decor, a plant and gear in one hand. First person (cy..a) and seen from outside (cy..b).</summary>
+        /// <summary>Every window pane sits on a wall of its own room (job houses stand all over the town: their glass
+        /// used to land round the shop as loose slivers).</summary>
+        public static IEnumerator WindowsTest()
+        {
+            Options.Name = "Tester"; Options.Char = 1;
+            Session.Delete(4); Session.Host(4, false);
+            yield return WaitGame();
+            yield return new WaitForSeconds(1f);
+            int n = 0, bad = 0;
+            foreach (var mr in Object.FindObjectsByType<MeshRenderer>(FindObjectsSortMode.None))
+            {
+                if (mr.name != "WindowGlass") continue;
+                n++;
+                var room = mr.transform.parent;
+                Bounds b = default; bool any = false;
+                foreach (var r in room.GetComponentsInChildren<MeshRenderer>())
+                {
+                    if (r.name == "WindowGlass" || r.name == "Trim") continue;
+                    if (!any) { b = r.bounds; any = true; } else b.Encapsulate(r.bounds);
+                }
+                b.Expand(0.3f);
+                bool ok = any && b.Contains(mr.bounds.center);
+                if (!ok) { bad++; if (bad <= 8) Log("pane off its room: " + mr.bounds.center.ToString("F1") + " room " + b.center.ToString("F1") + " size " + b.size.ToString("F1")); }
+            }
+            Log("window panes " + n + ", off their room " + bad);
+            var pl = PlayerController.I;
+            var stand = pl.transform.position;
+            float yaw0 = NetPlayer.Local.yaw;
+            for (int i = 0; i < 4; i++)
+            {
+                pl.Teleport(stand, yaw0 + 90f * i, 0f);
+                yield return new WaitForSeconds(0.3f);
+                yield return Boot.Shot("wn0" + i);
+            }
+            Log(n > 0 && bad == 0 ? "WINDOWS OK" : "WINDOWS FAIL");
+        }
+
         public static IEnumerator CarryTest()
         {
             Options.Name = "Tester"; Options.Char = 1;
@@ -49,7 +86,6 @@ namespace TF
                 ("fern", First(ItemCat.Plant).id, -1, 0), ("heater", heater.id, -1, 0),
             };
             var pl = NetPlayer.Local;
-            Log("carry setup: heater " + (heater != null) + " ship " + (ship != null) + " pc " + (PlayerController.I != null) + " cam " + (PlayerController.Cam != null) + " rig " + (pl.rig != null));
             var stand = PlayerController.I.transform.position;
             float yaw = pl.yaw;
             var F = Quaternion.Euler(0, yaw, 0) * Vector3.forward; var R = Quaternion.Euler(0, yaw, 0) * Vector3.right;

@@ -151,9 +151,10 @@ namespace TF
                     var pane = GameObject.CreatePrimitive(PrimitiveType.Quad);
                     Object.Destroy(pane.GetComponent<Collider>());
                     pane.name = "WindowGlass";
+                    // room-local: the room may stand anywhere (job houses are built round the town, the town round a job)
                     pane.transform.SetParent(root.transform, false);
-                    pane.transform.position = c;
-                    pane.transform.rotation = Quaternion.LookRotation(-inward);
+                    pane.transform.localPosition = c;
+                    pane.transform.localRotation = Quaternion.LookRotation(-inward);
                     pane.transform.localScale = new Vector3(o.z, o.w, 1);
                     var gm = Mats.Glass();
                     gm.SetColor("_Tint", new Color(0.7f, 0.9f, 1f, 0.12f));
@@ -161,8 +162,8 @@ namespace TF
                     // invisible collider so players don't fall out
                     var col = new GameObject("WindowCol");
                     col.transform.SetParent(root.transform, false);
-                    col.transform.position = c;
-                    col.transform.rotation = pane.transform.rotation;
+                    col.transform.localPosition = c;
+                    col.transform.localRotation = pane.transform.localRotation;
                     col.AddComponent<BoxCollider>().size = new Vector3(o.z, o.w, 0.1f);
                 }
             }

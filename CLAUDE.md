@@ -53,6 +53,7 @@ Tools/run.sh -tf_test town             # town: drive the van, clipped trailer, b
 Tools/run.sh -tf_test jobtown -tf_loc 1 # jobs in town: Harbour Heights aerial, beacon, drive into the job's driveway (loads it), drive home to finish (j01..j06): JOBTOWN OK / FAIL
 Tools/run.sh -tf_test decor -tf_page 1 # the Ocean Assets models as tank decor (oc01..oc06): DECOR OK / FAIL
 Tools/run.sh -tf_test carry          # carrying: box / tank box two-handed, bucket / case / sack / fish bag by the handle, decor / plant / gear in the palm, first person + outside view, bucket swing (cy01..cy09): CARRY OK / FAIL
+Tools/run.sh -tf_test windows        # every window pane sits on a wall of its own room (wn00..wn03): WINDOWS OK / FAIL
 Tools/run.sh -tf_test shapes           # custom tank shapes: spec io, all 8 shapes in the shop, bent-glass dirt + sponge, designer (z01..z06, zs0..zs7): SHAPES OK / FAIL
 Tools/run.sh -tf_test pad              # virtual gamepad: walk, look, RB tool, pad prompts, View phone, stick cursor, A click, scroll, B, Menu (pd01..pd03): PAD OK / FAIL
 Tools/run.sh -tf_test shrink           # shrink ray solo: dive in, pull snails, chip crust, scrub inside glass, climb out, growth + save (sh00..sh08): SHRINK OK / FAIL
@@ -247,6 +248,8 @@ Tools/run.sh -tf_test netui            # host addresses (pause, Crew app) + join
   statics, `info` fields of the live location) must be skipped while `Scenic`; builders get a dummy `LocInfo` then.
   New outdoor extras of a job (beyond its lot) need a `lotClip` check, or they land in the street / the neighbours.
 * A location load builds the whole town (~1.4 s): tests wait ≥ 2.5 s after a travel / arrival.
+* Builders place everything with `localPosition` / `localRotation`, never world `position`: rooms are built under
+  offset, rotated roots (job houses stand all over the town). World-space window panes once piled up in the shop.
 * **New items go at the END of `ItemDB`'s constructor** (and new `PM` values at the end of the enum): saves store
   item ids by position. Inserting in the middle shifts every later id.
 
