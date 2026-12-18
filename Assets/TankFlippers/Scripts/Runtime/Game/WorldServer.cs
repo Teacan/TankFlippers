@@ -11,7 +11,8 @@ namespace TF
             PayDebt = 18, Spray = 37, Shove = 38, Chat = 19, BagRelease = 20, Feed = 21, Strokes = 22, DropAll = 23, NetDrop = 24, ReadMsg = 25, Sleep = 26,
             RenameShop = 27, SellTank = 28, Travel = 29, NetSlap = 30, Abandon = 31, PlaceTank = 32, BuyFish = 33, HighFive = 34, Emote = 35, DirtReq = 36,
             NetCatch = 39, HoseGrab = 40, HoseDrop = 41, NpcGag = 42, Stomp = 43, Perk = 44, Scoop = 45, Pour = 46, Unfold = 47, Fold = 48, TableTurn = 49, Shelve = 50, BayBuy = 51, Night = 52, Unboard = 53, Poach = 54,
-            VanSeat = 55, VanLeave = 56, VanPose = 57, VanHonk = 58, StoreBuy = 59, CustomOrder = 60, Bench = 61, Tiny = 62;
+            VanSeat = 55, VanLeave = 56, VanPose = 57, VanHonk = 58, StoreBuy = 59, CustomOrder = 60, Bench = 61, Tiny = 62,
+            Bucket = 63, Mop = 64;
     }
 
     public partial class World
@@ -160,6 +161,7 @@ namespace TF
             TownTick(dt);
             BenchTick(dt);
             TinyTick(dt);
+            PuddleTick(dt);
             // tanks: water level animation & fish
             foreach (var t in tanks.Values)
             {
@@ -258,6 +260,7 @@ namespace TF
                     f.a.dryTime += dt * Meta.I.HardyMul;
                     if (f.a.dryTime > 22f) KillFish(f, "flopped too long");
                 }
+                else if (f.c == FC.Bucket) BucketFishTick(f, dt);
                 else if (f.c == FC.Net)
                 {
                     f.a.dryTime += dt;
@@ -492,6 +495,7 @@ namespace TF
             WriteTownSnapshot(w);
             if (bench.prop >= 0) WriteBench(w.B(Op.Bench));
             WriteTinySnapshot(w);
+            WritePuddleSnapshot(w);
             var mw = new W(); Meta.I.Write(mw);
             w.B(Op.Meta).Bytes(mw.ToArray()).Str(jobOut ?? "");
             w.B(Op.SnapEnd);
@@ -600,6 +604,8 @@ namespace TF
                         NetSwing(from, origin, dir, tankId, hit);
                         break;
                     }
+                case Cmd.Bucket: BucketCmd(from, r); break;
+                case Cmd.Mop: MopCmd(from, r); break;
                 case Cmd.NetRelease:
                     {
                         byte kind = r.B(); int target = r.I(); var at = r.V();
@@ -702,7 +708,9 @@ namespace TF
                             litresAcc += Mathf.Min(delta, 1f - t.level) * sz.x * sz.y * sz.z * 1000f;
                             if (litresAcc >= 1f) { int l = (int)litresAcc; litresAcc -= l; S_Stat(Stat.Litres, l); }
                         }
+                        float before = t.level;
                         t.level = Mathf.Clamp01(t.level + delta);
+                        if (delta > 0 && before + delta > 1f) Overflow(t, (before + delta - 1f) * TankLitres(t)); // keeps running over the rim
                         if (delta < 0 && t.level <= 0.15f) tanksDrained.Add(t.id);
                         if (t.level <= 0.01f) { t.murk = 0; }
                         break;
@@ -1031,8 +1039,7 @@ namespace TF
                         for (int i = 0; i < Mathf.Max(1, p.count); i++)
                         {
                             var f = S_SpawnFish(p.content, FC.Tank, tid, t.v.WorldToLocal(t.v.transform.position + Vector3.up * (t.v.WaterTopWorld - t.v.transform.position.y - 0.08f)), 0, false, false);
-                            // a setup job's fish belong to the client from now on (counted, and fined if they die)
-                            if (Meta.I.job != null && Meta.I.job.Setup && locId == Meta.I.job.loc) { jobFish.Add(f.a.uid); jobFishCaught.Add(f.a.uid); jobFishTotal = jobFish.Count; }
+                            MarkSetupFish(f); // a setup job's fish belong to the client from now on (counted, and fined if they die)
                         }
                         if (sp.water != t.type) S_Toast(sp.name + " needs " + sp.water + "water! It will get sick in here.", ToastKind.Warn, from);
                         S_Fx(0, t.v.transform.position + Vector3.up * (t.v.WaterTopWorld - t.v.transform.position.y), Vector3.up);
@@ -1221,6 +1228,7 @@ namespace TF
             if (kind == 0) // bucket
             {
                 if (!props.TryGetValue(target, out var b) || b.def.model != PM.Bucket) return;
+                if (BucketPct(b) < BucketLow) { S_Toast("The bucket is empty! Fill it with water first: hold it at a tank and press [E], or spray it with a trailer hose.", ToastKind.Warn, from); return; }
                 foreach (var f in net) { f.a.dryTime = 0; S_MoveFish(f, FC.Bucket, b.id, Vector3.zero); if (f.a.owned) Meta.I.fishSaved++; }
                 S_Fx(0, b.T.position + Vector3.up * 0.3f, Vector3.up);
                 S_Meta();
@@ -1280,7 +1288,7 @@ namespace TF
             PropRt bucket = null; foreach (var p in props.Values) if (p.def.model == PM.Bucket) bucket = p;
             foreach (var nf in FishIn(FC.Net, (int)who))
             {
-                if (bucket != null) S_MoveFish(nf, FC.Bucket, bucket.id, Vector3.zero);
+                if (bucket != null) { BucketWaterFor(bucket); S_MoveFish(nf, FC.Bucket, bucket.id, Vector3.zero); }
                 else S_MoveFish(nf, FC.Tank, 0, tanks.ContainsKey(0) ? tanks[0].v.SwimBoundsLocal.center : Vector3.zero);
             }
             E(Op.Caught).U(who).I(customerNpc);
@@ -1896,7 +1904,9 @@ namespace TF
             }
             int lost = LostClientItems(out int lostValue), lostPenalty = 0;
             if (lost > 0) { lostPenalty = Mathf.RoundToInt(lostValue * 1.5f) + 10 * lost; sb.Append("<color=#ff9a40>Client's items lost (" + lost + "): -$" + lostPenalty + "</color>\n"); }
-            int total = Mathf.Max(0, pay + timeBonus + spotlessBonus - deathPenalty - missPenalty - stealPenalty - lostPenalty);
+            float wet = WetLitres(); int wetPenalty = 0;
+            if (wet > 0.3f) { wetPenalty = Mathf.RoundToInt(15 + wet * 4); sb.Append("<color=#ff9a40>Water on " + j.client + "'s floor (" + Mathf.RoundToInt(Mathf.Max(1, wet)) + " L): -$" + wetPenalty + "</color>\n"); }
+            int total = Mathf.Max(0, pay + timeBonus + spotlessBonus - deathPenalty - missPenalty - stealPenalty - lostPenalty - wetPenalty);
             int stars = Mathf.Clamp(Mathf.RoundToInt(comp * 4.4f + (spotless ? 0.6f : 0f) - dead - (stealPenalty > 0 ? 2 : 0)), 1, 5); // 5 stars = spotless
             int xp = Mathf.RoundToInt((40 + j.pay * 0.15f) * (0.4f + stars * 0.12f) * (0.25f + 0.75f * comp) * (spotless ? 1.35f : 1f));
             sb.Append("\n<size=140%>Total: <b>$" + total + "</b></size>\n");
@@ -2148,7 +2158,7 @@ namespace TF
                 int sp = r.I(), tank = r.I(); var pos = r.V(); float sick = r.F(); bool dead = r.Bo();
                 bool hot = ver >= 4 && r.Bo();
                 if (tank >= 0 && map.TryGetValue(tank, out var nt2)) S_SpawnFish(sp, FC.Tank, nt2, pos, sick, dead, false, false, hot);
-                else if (tank == -2 && bucket != null) S_SpawnFish(sp, FC.Bucket, bucket.id, Vector3.zero, sick, dead, false, false, hot);
+                else if (tank == -2 && bucket != null) { BucketWaterFor(bucket); S_SpawnFish(sp, FC.Bucket, bucket.id, Vector3.zero, sick, dead, false, false, hot); }
             }
             if (ver >= 5)
             {

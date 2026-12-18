@@ -5,7 +5,7 @@ namespace TF
 {
     public enum ItemCat : byte { Tool, Equipment, Decor, Plant, Supply, Tank, Part }
     public enum EquipType : byte { None, Filter, Heater, Light, AirPump, Skimmer }
-    public enum ToolId : byte { Hands, Net, Scraper, Sponge, GravelVac, Brush, Hose, Washer, Shrink, Pickaxe, Count }
+    public enum ToolId : byte { Hands, Net, Scraper, Sponge, GravelVac, Brush, Hose, Washer, Shrink, Pickaxe, Mop, Count }
 
     /// <summary>Prop models built procedurally by PropArt.</summary>
     public enum PM : ushort
@@ -345,7 +345,7 @@ namespace TF
             return null;
         }
 
-        public static readonly string[] ToolNames = { "Hands", "Fish Net", "Magnet Scraper", "Sponge", "Gravel Vac", "Algae Brush", "Siphon Hose", "Pressure Washer", "Shrink Ray", "Tiny Pickaxe" };
+        public static readonly string[] ToolNames = { "Hands", "Fish Net", "Magnet Scraper", "Sponge", "Gravel Vac", "Algae Brush", "Siphon Hose", "Pressure Washer", "Shrink Ray", "Tiny Pickaxe", "Mop" };
         public static readonly string[] ToolHints =
         {
             // (keys in [brackets] so In.Prompt can rename them for a gamepad)
@@ -359,7 +359,8 @@ namespace TF
             "Click [LMB] 3x at a tank to pump the siphon, then hold to drain. Fill tanks at the water trailer!",
             "[LMB] BLAST dirt off anything (stronger up close). Do not point at friends. (Point at friends.)",
             "[LMB] zap a friend down to pocket size (zap again to undo). [E] picks them up, [E] at a tank drops them in to clean it from the inside.   Alone: [RMB] at a tank shrinks YOU and dives in.",
-            "Tiny divers only: [Hold LMB] at lime crust to hack chunks off until it's gone."
+            "Tiny divers only: [Hold LMB] at lime crust to hack chunks off until it's gone.",
+            "Spilled water? [Hold LMB] on a puddle and wipe it up with the mouse. Only shows up while there's water on the floor."
         };
     }
 }

@@ -12,7 +12,7 @@ namespace TF
             PropSpawn = 7, PropPlace = 8, PropHold = 9, PropRemove = 10, PropBroken = 11, PropThrow = 12,
             FishSpawn = 13, FishMove = 14, FishRemove = 15, Strokes = 16, DirtSnap = 17, Fx = 18, Toast = 19,
             Chat = 20, Meta = 21, NpcSpawn = 22, NpcGoal = 23, NpcRemove = 24, NpcSay = 25, PropContent = 26,
-            Sound = 27, Popup = 28, DirtClear = 29, Caught = 30, Hose = 31, NpcReact = 32, Air = 33, Lights = 34, Gravel = 35, PropParts = 36, Night = 37, Van = 38, Bench = 39, Tiny = 40, Growth = 41, TankMove = 42;
+            Sound = 27, Popup = 28, DirtClear = 29, Caught = 30, Hose = 31, NpcReact = 32, Air = 33, Lights = 34, Gravel = 35, PropParts = 36, Night = 37, Van = 38, Bench = 39, Tiny = 40, Growth = 41, TankMove = 42, Puddle = 43;
     }
 
     public class TankRt
@@ -218,6 +218,7 @@ namespace TF
                 case Op.Tiny: ApplyTiny(r); break;
                 case Op.Growth: ApplyGrowth(r); break;
                 case Op.TankMove: ApplyTankMove(r); break;
+                case Op.Puddle: ApplyPuddle(r); break;
                 case Op.Lights:
                     {
                         lightsOff = r.Bo();
@@ -452,6 +453,7 @@ namespace TF
         {
             ResetBench();
             ClearTiny();
+            ClearPuddles();
             foreach (var t in tanks.Values) if (t.v) Destroy(t.v.gameObject);
             foreach (var p in props.Values) if (p.v) Destroy(p.v.gameObject);
             foreach (var f in fish.Values) if (f.v) Destroy(f.v.gameObject);
@@ -608,7 +610,8 @@ namespace TF
             f.v.viewModel = c == FC.Net && (ulong)cid == NetBoot.LocalId;
             bool visible = c == FC.Tank || c == FC.Floor || c == FC.Net || c == FC.Bucket;
             f.v.gameObject.SetActive(visible && c != FC.Gone);
-            f.floorVel = Vector3.zero;
+            // landing on the floor: a first big flop off wherever it fell from
+            f.floorVel = c == FC.Floor && !dead ? new Vector3(UnityEngine.Random.Range(-1.2f, 1.2f), UnityEngine.Random.Range(1.2f, 2.4f), UnityEngine.Random.Range(-1.2f, 1.2f)) : Vector3.zero;
         }
 
         public List<FishRt> FishIn(FC c, int cid)
@@ -702,6 +705,7 @@ namespace TF
                 }
                 else if (p.flying) FlyProp(p, dt);
             }
+            if (IsServer) RunSpills(); // outside the loop: a bursting bag removes its prop
             // fish visuals
             foreach (var f in fish.Values)
             {
@@ -751,10 +755,24 @@ namespace TF
                 {
                     if (props.TryGetValue(f.cid, out var b))
                     {
-                        float ang = Time.time * (0.6f + (f.a.uid % 5) * 0.2f) + f.a.uid;
-                        f.v.transform.position = b.T.TransformPoint(new Vector3(Mathf.Cos(ang) * 0.07f, 0.17f + (f.a.uid % 3) * 0.03f, Mathf.Sin(ang) * 0.07f));
-                        f.v.transform.rotation = Quaternion.Euler(0, -ang * Mathf.Rad2Deg, 0);
-                        f.v.flopping = false; f.v.swimSpeed01 = 0.2f;
+                        int pct = BucketPct(b);
+                        if (pct < BucketLow)
+                        {
+                            // no water: lying on the bottom, flopping
+                            float k = (f.a.uid % 5) * 1.256f;
+                            f.v.transform.position = b.T.TransformPoint(new Vector3(Mathf.Cos(k) * 0.05f, 0.04f, Mathf.Sin(k) * 0.05f));
+                            f.v.transform.rotation = b.T.rotation * Quaternion.Euler(0, k * Mathf.Rad2Deg, 0);
+                            f.v.flopping = true;
+                        }
+                        else
+                        {
+                            float ang = Time.time * (0.6f + (f.a.uid % 5) * 0.2f) + f.a.uid;
+                            float top = PropView.BucketWaterY(pct / 100f) - 0.04f;
+                            float y = Mathf.Min(0.17f + (f.a.uid % 3) * 0.03f, top - (f.a.uid % 3) * 0.02f);
+                            f.v.transform.position = b.T.TransformPoint(new Vector3(Mathf.Cos(ang) * 0.07f, Mathf.Max(0.05f, y), Mathf.Sin(ang) * 0.07f));
+                            f.v.transform.rotation = Quaternion.Euler(0, -ang * Mathf.Rad2Deg, 0);
+                            f.v.flopping = false; f.v.swimSpeed01 = 0.2f;
+                        }
                     }
                     else f.v.gameObject.SetActive(false);
                 }
@@ -826,6 +844,7 @@ namespace TF
                     var w = E(Op.PropPlace); w.I(p.id).V(land).Q(Quaternion.Euler(0, yaw, 0)).I(-1).I(-1);
                     E(Op.Sound).B((byte)SfxId.Thud).V(land);
                     Commit();
+                    QueueSpill(p, hit.collider != null ? hit.point : to, false); // a bucket empties, a fish bag bursts
                 }
                 else p.T.position = hit.collider != null ? hit.point : to;
             }

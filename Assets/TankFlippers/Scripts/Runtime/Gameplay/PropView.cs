@@ -53,6 +53,7 @@ namespace TF
             }
             if (m == PM.Bucket && water == null) water = BucketWater(transform);
             if (m == PM.CleanTable && GetComponent<CleanTableView>() == null) CleanTableView.Attach(this);
+            if (m == PM.FishBag) BagView.Attach(this);
             swayAmp = IsPlant(m) ? 2.5f : 0f;
             sway = Random.value * 10f;
         }
@@ -88,16 +89,19 @@ namespace TF
         }
 
         Transform water;
-        /// <summary>The bucket's water: a disc just under the rim, drawn with the tank water shader (depth-tinted, foam rim).</summary>
+        float waterShown = -1; int propId = -1; bool wStarted;
+        Vector3 wLastPos, wLastVel; Vector2 wTilt, wTiltVel;
+        /// <summary>The bucket's water: a disc drawn with the tank water shader (depth-tinted, foam rim). Its height
+        /// follows how full the bucket is (<see cref="PropRt.count"/> = percent), it stays level and sloshes.</summary>
         static Transform BucketWater(Transform parent)
         {
             var mb = new MB();
-            const int seg = 28; const float r = 0.147f, y = 0.245f;
-            int c0 = mb.Vert(new Vector3(0, y, 0), Vector3.up, new Vector2(0.5f, 0.5f), new Color32(255, 255, 255, 255));
+            const int seg = 28; const float r = 1f;
+            int c0 = mb.Vert(Vector3.zero, Vector3.up, new Vector2(0.5f, 0.5f), new Color32(255, 255, 255, 255));
             for (int i = 0; i <= seg; i++)
             {
                 float a = (float)i / seg * Mathf.PI * 2f;
-                mb.Vert(new Vector3(Mathf.Cos(a) * r, y, Mathf.Sin(a) * r), Vector3.up, new Vector2(0f, 0.5f), new Color32(255, 255, 255, 255)); // uv.x = 0 at the rim: foam ring
+                mb.Vert(new Vector3(Mathf.Cos(a) * r, 0, Mathf.Sin(a) * r), Vector3.up, new Vector2(0f, 0.5f), new Color32(255, 255, 255, 255)); // uv.x = 0 at the rim: foam ring
             }
             for (int i = 0; i < seg; i++) mb.Tri(c0, c0 + 2 + i, c0 + 1 + i);
             var mat = Mats.Water(); mat.renderQueue = 3000;
@@ -106,13 +110,44 @@ namespace TF
             var go = Mats.MakeObj("BucketWater", mb.ToMesh("bucket_water"), mat, parent, false);
             go.layer = Layers.Water;
             go.GetComponent<MeshRenderer>().shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            go.SetActive(false);
             return go.transform;
+        }
+
+        /// <summary>Fill height of the bucket's water (local y) for a fill fraction: the inner wall runs from
+        /// (r 0.125, y 0.02) to (r 0.155, y 0.305).</summary>
+        public static float BucketWaterY(float k) => Mathf.Lerp(0.03f, 0.285f, Mathf.Clamp01(k));
+
+        void UpdateBucket(float dt)
+        {
+            if (propId < 0) { var tag = GetComponent<PropTag>(); if (tag != null) propId = tag.id; }
+            float want = 0; bool flying = false;
+            if (World.I != null && propId >= 0 && World.I.props.TryGetValue(propId, out var p)) { want = Mathf.Clamp01(p.count / 100f); flying = p.flying; }
+            if (flying) want = 0;
+            waterShown = waterShown < 0 ? want : Mathf.MoveTowards(waterShown, want, dt * (want < waterShown ? 2.5f : 0.6f));
+            bool vis = waterShown > 0.02f;
+            if (water.gameObject.activeSelf != vis) water.gameObject.SetActive(vis);
+            var wp = transform.position;
+            if (!wStarted) { wLastPos = wp; wStarted = true; }
+            var vel = (wp - wLastPos) / Mathf.Max(dt, 1e-4f); wLastPos = wp;
+            var acc = Vector3.ClampMagnitude((vel - wLastVel) / Mathf.Max(dt, 1e-4f), 40f); wLastVel = vel;
+            var target = new Vector2(acc.x, acc.z) * 0.9f;
+            wTiltVel += ((target - wTilt) * 60f - wTiltVel * 4.5f) * dt;
+            wTilt += wTiltVel * dt;
+            wTilt = Vector2.ClampMagnitude(wTilt, 11f);
+            if (!vis) return;
+            float h = BucketWaterY(waterShown);
+            float r = (0.125f + 0.03f * (h - 0.02f) / 0.285f) * 0.985f;
+            water.position = transform.TransformPoint(new Vector3(0, h, 0));
+            water.rotation = Quaternion.Euler(wTilt.y, 0, -wTilt.x) * Quaternion.Euler(0, transform.eulerAngles.y, 0);
+            water.localScale = new Vector3(r, 1, r);
         }
 
         public static bool IsPlant(PM m) => m >= PM.JavaFern && m <= PM.CactusPlant || m == PM.PlasticPlant;
 
         void Update()
         {
+            if (water != null) UpdateBucket(Time.deltaTime);
             if (swayAmp > 0 && rend != null)
             {
                 sway += Time.deltaTime;

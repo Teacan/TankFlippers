@@ -49,6 +49,7 @@ Tools/run.sh -tf_test tools            # level-gated tool purchase: refused, bou
 Tools/run.sh -tf_test selltank         # sell an empty display tank (v01..v02): SELLTANK OK / FAIL
 Tools/run.sh -tf_test move             # move a display tank on the 25 cm grid: ghost ok / blocked, refused spot, fish ride along (mv01..mv03): MOVE OK / FAIL
 Tools/run.sh -tf_test caught           # pocket a fish while a customer watches (w01): CAUGHT OK / FAIL
+Tools/run.sh -tf_test water            # bucket starts empty, scoop, fish in, throw = spill + flopping fish, bag bursts, tank overflow, mop (wa01..wa05): WATER OK / FAIL
 Tools/hostquit.sh                      # host quits mid-job, the client lands on the error screen (x01): HOSTQUIT OK / FAIL
 Tools/run.sh -tf_test town             # town: drive the van, clipped trailer, buy in all 3 stores, repair desk, custom tank order, cargo unload, city aerials, traffic turns (t01..t22): TOWN OK / FAIL
 Tools/run.sh -tf_test jobtown -tf_loc 1 # jobs in town: Harbour Heights aerial, beacon, drive into the job's driveway (loads it), drive home to finish (j01..j06): JOBTOWN OK / FAIL

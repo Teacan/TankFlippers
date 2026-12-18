@@ -739,7 +739,7 @@ namespace TF
                     UIKit.Outline(bg, new Color(0, 0, 0, 0.6f), 3);
                     var ic = UIKit.Text(bg.transform, ToolGlyph(id), 40, Color.white, UIKit.Bold, TextAlignmentOptions.Center, "Icon");
                     ic.rectTransform.Fill(0, 10, 0, 0);
-                    var num = UIKit.Text(bg.transform, (i + 1).ToString(), 18, new Color(1, 1, 1, 0.7f), UIKit.Title, TextAlignmentOptions.TopLeft, "Num");
+                    var num = UIKit.Text(bg.transform, ((i + 1) % 10).ToString(), 18, new Color(1, 1, 1, 0.7f), UIKit.Title, TextAlignmentOptions.TopLeft, "Num");
                     num.rectTransform.Fill(8, 4, 4, 4);
                     int tier = Meta.I.ToolTier(id);
                     var tr = UIKit.Text(bg.transform, tier > 1 ? new string('★', tier - 1) : "", 16, UIKit.Sun, UIKit.Bold, TextAlignmentOptions.Bottom, "Tier");
@@ -815,6 +815,7 @@ namespace TF
                 case ToolId.Washer: return "➹";
                 case ToolId.Shrink: return "✺";
                 case ToolId.Pickaxe: return "⚒";
+                case ToolId.Mop: return "≋";
             }
             return "?";
         }

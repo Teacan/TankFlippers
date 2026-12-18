@@ -65,7 +65,7 @@ namespace TF
         Transform marker;
         float cleanedFlash;
 
-        static readonly Key[] NumKeys = { Key.Digit1, Key.Digit2, Key.Digit3, Key.Digit4, Key.Digit5, Key.Digit6, Key.Digit7, Key.Digit8 };
+        static readonly Key[] NumKeys = { Key.Digit1, Key.Digit2, Key.Digit3, Key.Digit4, Key.Digit5, Key.Digit6, Key.Digit7, Key.Digit8, Key.Digit9, Key.Digit0 };
 
         void Start()
         {
@@ -126,6 +126,7 @@ namespace TF
                 if (!Meta.I.HasTool(t)) continue;
                 if (ts == World.TinyTank && !TinyToolOk(t)) continue; // tiny in a tank: the cleaning tools come along
                 if (t == ToolId.Pickaxe && ts != World.TinyTank) continue; // the diver's own pickaxe / drill only exists at tiny size
+                if (t == ToolId.Mop && (World.I == null || World.I.puddles.Count == 0)) continue; // the mop comes out when there's water on the floor
                 if (ts != 0 && ts != World.TinyTank && t != ToolId.Hands) continue;
                 l.Add(t);
             }
@@ -320,6 +321,7 @@ namespace TF
                     case ToolId.Washer: using_ = CleanUpdate(hitG, hg, hitN, hn, dt, origin, dir); break;
                     case ToolId.Hose: using_ = SiphonUpdate(origin, dt, out alt); break;
                     case ToolId.Shrink: using_ = ShrinkUpdate(origin, dir, dt); break;
+                    case ToolId.Mop: using_ = MopUpdate(origin, dir, dt); break;
                 }
             }
             if (reelHandled) { prompt = reelPrompt; prompt2 = reelPrompt2; targetName = reelName; }
@@ -447,7 +449,11 @@ namespace TF
                     else
                     {
                         prompt = "[E] Pick up " + Workshop.Name(aimProp);
-                        if (aimProp.def.model == PM.Bucket && world.CountFish(FC.Bucket, aimProp.id) > 0) prompt2 = world.CountFish(FC.Bucket, aimProp.id) + " fish inside";
+                        if (aimProp.def.model == PM.Bucket)
+                        {
+                            int bp = World.BucketPct(aimProp), bf = world.CountFish(FC.Bucket, aimProp.id);
+                            prompt2 = (bp < 2 ? "Empty: scoop water from a tank or spray it with a trailer hose" : bp + "% " + World.BucketType(aimProp).ToString().ToLower() + " water") + (bf > 0 ? ", " + bf + " fish inside" : "");
+                        }
                         if (aimProp.def.id == ItemDB.CustomTank) prompt2 = "Contains: " + ItemDB.CustomName(aimProp.content);
                         else if (aimProp.def.model == PM.Package || aimProp.def.model == PM.TankBox) { var c = ItemDB.Get(aimProp.content); if (c != null) prompt2 = "Contains: " + c.name; }
                         if (aimProp.def.model == PM.FishBag) prompt2 = Mathf.Max(1, aimProp.count) + "x " + FishDB.Get(aimProp.content).name;
@@ -531,6 +537,12 @@ namespace TF
             bool isPackage = held.def.model == PM.Package || held.def.model == PM.TankBox;
             if (isPackage) extra = "[F] Open   ";
             if (held.def.model == PM.TableCase) extra = "[F] Unfold the cleaning table here   ";
+            int bucketPct = held.def.model == PM.Bucket ? World.BucketPct(held) : 0, bucketFish = held.def.model == PM.Bucket ? world.CountFish(FC.Bucket, held.id) : 0;
+            if (held.def.model == PM.Bucket)
+            {
+                targetName = "Fish bucket: " + (bucketPct < 2 ? "empty" : bucketPct + "% " + World.BucketType(held).ToString().ToLower() + " water") + (bucketFish > 0 ? ", " + bucketFish + " fish" : "");
+                if (aimTank == null && (bucketPct >= 2 || bucketFish > 0)) extra = "[F] Tip it out   ";
+            }
             if (CanInspect(held))
             {
                 extra = "[F] Clean it in your hands   ";
@@ -583,6 +595,18 @@ namespace TF
                 prompt = "[E] Release fish into tank";
                 if (In.Down(Key.E)) { int id = held.id, tid = aimTank.id; Cmd(w => w.B(TF.Cmd.BagRelease).I(id).I(tid)); }
             }
+            else if (aimTank != null && held.def.model == PM.Bucket)
+            {
+                // the bucket at a tank: scoop water out of it, or pour the bucket (water and fish) in
+                bool canScoop = bucketPct < 100 && aimTank.level >= 0.08f, canPour = bucketPct >= 2 || bucketFish > 0;
+                prompt = canScoop && canPour ? "[E] Scoop water   [F] Pour it in" : canScoop ? "[E] Scoop water into the bucket" : canPour ? "[F] Pour the bucket in" : "The tank is empty: fill it with the hose";
+                if (canPour && bucketFish > 0) prompt += " (with the " + bucketFish + " fish)";
+                int id = held.id, tid = aimTank.id;
+                if (canScoop && In.Down(Key.E)) { Cmd(w => w.B(TF.Cmd.Bucket).B(0).I(id).I(tid)); if (vm) vm.Kick(0.4f); }
+                else if (canPour && In.Down(Key.F)) { Cmd(w => w.B(TF.Cmd.Bucket).B(1).I(id).I(tid)); if (vm) vm.Kick(0.6f); }
+            }
+            if (held.def.model == PM.Bucket && aimTank == null && aimStation == null && aimTable == null && (bucketPct >= 2 || bucketFish > 0) && In.Down(Key.F))
+            { int id = held.id; Cmd(w => w.B(TF.Cmd.Bucket).B(3).I(id).I(-1)); if (vm) vm.Kick(0.6f); }
             if (isPackage && In.Down(Key.F)) { int id = held.id; float y = np.yaw; Cmd(w => w.B(TF.Cmd.Open).I(id).F(y)); }
             if (held.def.model == PM.TableCase && In.Down(Key.F))
             {
@@ -818,8 +842,9 @@ namespace TF
             }
             else if (aimBucket)
             {
-                targetName = "Fish bucket (" + world.CountFish(FC.Bucket, aimProp.id) + ")";
-                prompt = (inNet > 0 ? "[E] Put fish in bucket   " : "") + "[RMB] Scoop fish out";
+                int bp = World.BucketPct(aimProp);
+                targetName = "Fish bucket (" + world.CountFish(FC.Bucket, aimProp.id) + ")" + (bp < World.BucketLow ? " - no water!" : " " + bp + "%");
+                prompt = (inNet > 0 ? (bp < World.BucketLow ? "Bucket is empty: fill it with water first   " : "[E] Put fish in bucket   ") : "") + "[RMB] Scoop fish out";
             }
             else if (aimSell) { targetName = "Sell bin"; prompt = inNet > 0 ? "[E] Sell netted fish" : "Sell bin"; }
             else if (aimPlayer != null && aimPlayer != np) { targetName = aimPlayer.PlayerName; prompt = inNet > 0 ? "[LMB] FISH SLAP" : "Fish in net needed for a slap"; }
@@ -1034,9 +1059,11 @@ namespace TF
         }
 
         // ================================================================== TRAILER HOSE (fill)
+        float fullHold, bucketFillT;
         bool CarryUpdate(int idx, float dt, out bool alt)
         {
             alt = false;
+            if (!In.LMB) fullHold = 0;
             hoseType = idx == 1 ? Water.Salt : Water.Fresh;
             string wn = idx == 1 ? "<color=#60c0ff>SALT</color>" : "<color=#80ffc0>FRESH</color>";
             var hoses = Hoses.I;
@@ -1045,19 +1072,44 @@ namespace TF
             if (aimTank != null)
             {
                 targetName = aimTank.shop ? "Display tank" : aimTank.v.spec.Pond ? "Pond" : "Tank";
-                prompt = aimTank.level >= 0.999f ? "Tank is full" : "[LMB] Fill with " + wn + " water";
+                bool full = aimTank.level >= 0.999f && !aimTank.v.spec.Pond;
+                prompt = full ? "<color=#ff9a40>It's full! [LMB] would run it over the rim.</color>" : "[LMB] Fill with " + wn + " water";
                 prompt2 = Lines(TankInfo(aimTank), prompt2);
                 if (waterTank != aimTank.id && waterTank >= 0) { waterAcc = 0; murkAcc = 0; }
                 waterTank = aimTank.id;
                 if (In.LMB)
                 {
                     SprayFx(7f, 3);
-                    if (aimTank.level < 0.999f)
+                    // brim-full: half a second's grace (you see it's full), then it runs over the rim
+                    fullHold = aimTank.level >= 0.999f ? fullHold + dt : 0f;
+                    if (aimTank.level < 0.999f || (!aimTank.v.spec.Pond && fullHold > 0.5f))
                     {
                         waterAcc += dt * 0.14f * Meta.I.HoseMul;
                         murkAcc -= dt * 0.05f;
                         if (Random.value < dt * 12) Fx.Splash(aimTank.v.LocalToWorld(new Vector3(0, aimTank.v.WaterTopLocal, 0)) + Random.insideUnitSphere * 0.12f, Vector3.up, 2);
+                        if (aimTank.level >= 0.999f && Random.value < dt * 10)
+                        {
+                            // over the top: a sheet of water down the front glass
+                            var sz = aimTank.v.spec.size;
+                            var rim = aimTank.v.transform.TransformPoint(new Vector3(Random.Range(-0.45f, 0.45f) * sz.x, aimTank.v.glassBottom + sz.y, sz.z * 0.5f + 0.01f));
+                            Fx.Drip(rim, new Color(0.6f, 0.85f, 1f, 0.8f), 3);
+                            Fx.Splash(rim, aimTank.v.transform.forward + Vector3.down, 2);
+                        }
                     }
+                    return true;
+                }
+            }
+            else if (aimProp != null && aimProp.def.model == PM.Bucket)
+            {
+                int bp = World.BucketPct(aimProp);
+                targetName = "Fish bucket: " + (bp < 2 ? "empty" : bp + "% " + World.BucketType(aimProp).ToString().ToLower() + " water");
+                prompt = bp >= 100 ? "The bucket is full" : "[LMB] Fill the bucket with " + wn + " water";
+                if (In.LMB)
+                {
+                    SprayFx(7f, 3);
+                    bucketFillT += dt;
+                    if (bucketFillT >= 0.2f) { bucketFillT = 0; int id = aimProp.id, hi = idx; Cmd(w => w.B(TF.Cmd.Bucket).B(2).I(id).I(hi)); }
+                    if (Random.value < dt * 10) Fx.Splash(aimProp.T.TransformPoint(new Vector3(0, PropView.BucketWaterY(bp / 100f), 0)), Vector3.up, 2);
                     return true;
                 }
             }
@@ -1661,6 +1713,7 @@ namespace TF
                 case ToolId.Hose: return new Vector3(0.2f, -0.24f, 0.36f);
                 case ToolId.Washer: return new Vector3(0.21f, -0.22f, 0.26f);
                 case ToolId.Shrink: return new Vector3(0.19f, -0.2f, 0.36f);
+                case ToolId.Mop: return new Vector3(0.22f, -0.3f, 0.12f);
                 case ToolId.Pickaxe: return Meta.I.ToolTier(ToolId.Pickaxe) >= 2 ? new Vector3(0.19f, -0.2f, 0.36f) : new Vector3(0.22f, -0.3f, 0.4f);
             }
             return new Vector3(0.2f, -0.25f, 0.35f);
@@ -1676,6 +1729,7 @@ namespace TF
                 case ToolId.Scraper: return new Vector3(-4, -6, 0);
                 case ToolId.Hands: return new Vector3(10, -10, 0);
                 case ToolId.Hose: return new Vector3(4, -12, 0);
+                case ToolId.Mop: return new Vector3(26, -8, 0);
                 case ToolId.Pickaxe: return Meta.I.ToolTier(ToolId.Pickaxe) >= 2 ? new Vector3(0, -4, 0) : new Vector3(-8, -10, 8);
             }
             return new Vector3(0, -4, 0);

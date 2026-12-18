@@ -83,6 +83,7 @@ namespace TF
                 case "tools": yield return TestBot.ToolsBuy(); break;
                 case "selltank": yield return TestBot.SellTank(); break;
                 case "caught": yield return TestBot.Caught(); break;
+                case "water": yield return TestBot.WaterTest(); break;
                 case "hostquit": yield return TestBot.HostQuit(); break;
                 case "joinquit": yield return TestBot.JoinQuit(); break;
                 case "pad": yield return TestBot.PadTest(); break;

@@ -160,6 +160,20 @@ namespace TF
                         Head(root, new Vector3(0, -0.04f, 0.66f));
                         break;
                     }
+                case ToolId.Mop:
+                    {
+                        // a mop held low: the long handle reaching forward and down, the string head at its end
+                        mb.Push(new Vector3(0, 0, -0.2f), Quaternion.Euler(90, 0, 0));
+                        mb.Cylinder(Vector3.zero, 1.1f, 0.015f, 0.015f, 8, H("e8c890"));
+                        mb.Cylinder(Vector3.zero, 0.22f, 0.02f, 0.02f, 8, accent);
+                        mb.Pop();
+                        mb.Push(new Vector3(0, -0.03f, 0.9f), Quaternion.Euler(-70, 0, 0));
+                        GearArt.MopHead(mb, 0.35f);
+                        mb.Pop();
+                        Grip(mb, viewModel, new Vector3(0, 0, 0.0f), Vector3.forward, Forearm);
+                        Head(root, new Vector3(0, -0.04f, 0.9f));
+                        break;
+                    }
                 case ToolId.Hose:
                     {
                         // siphon: a squeeze bulb in the hand, hose leading off towards the tank and down to the floor

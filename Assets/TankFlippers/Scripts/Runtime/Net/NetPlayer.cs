@@ -270,7 +270,7 @@ namespace TF
         /// <summary>The van seat this player sits in on this screen (-1: not in the van).</summary>
         int VanSeat => VanDrive.I != null && World.I != null && World.I.InTown ? World.I.VanSeatOf(OwnerClientId) : -1;
 
-        static bool WorldToolKind(int t) => t == (int)ToolId.Sponge || t == (int)ToolId.Scraper || t == (int)ToolId.Brush || t == (int)ToolId.GravelVac || t == (int)ToolId.Net || t == (int)ToolId.Hose;
+        static bool WorldToolKind(int t) => t == (int)ToolId.Sponge || t == (int)ToolId.Scraper || t == (int)ToolId.Brush || t == (int)ToolId.GravelVac || t == (int)ToolId.Net || t == (int)ToolId.Hose || t == (int)ToolId.Mop;
 
         /// <summary>Shows another player's tool where they are using it (on the glass, in the tank).</summary>
         bool UpdateRemoteWorldTool(float dt)
@@ -339,6 +339,15 @@ namespace TF
                     {
                         var pd = WorldTool.PoleDir(tv, p, eye, out float len);
                         remoteWt.PosePole(p, Vector3.up, pd, aimVel.sqrMagnitude > 0.01f ? aimVel : Aim, len);
+                        break;
+                    }
+                case ToolId.Mop:
+                    {
+                        // the head flat on the floor at the aim point, the handle up to their hands
+                        var hands = transform.position + Vector3.up * 1.05f + transform.right * 0.18f;
+                        var pd = (hands - p).normalized;
+                        float len = Mathf.Clamp(Vector3.Distance(hands, p) + 0.25f, 1.1f, 1.6f);
+                        remoteWt.PoseMop(p, pd, aimVel.sqrMagnitude > 0.01f ? aimVel : Aim, len, Mathf.Sin(Time.time * 9f) * 6f);
                         break;
                     }
                 case ToolId.Hose:

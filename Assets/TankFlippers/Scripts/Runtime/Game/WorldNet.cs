@@ -28,7 +28,7 @@ namespace TF
             {
                 if ((f.c == FC.Net || f.c == FC.Pocket) && f.cid == (int)id)
                 {
-                    if (bucket != null) S_MoveFish(f, FC.Bucket, bucket.id, Vector3.zero);
+                    if (bucket != null) { BucketWaterFor(bucket); S_MoveFish(f, FC.Bucket, bucket.id, Vector3.zero); }
                     else S_RemoveFish(f);
                 }
             }
@@ -101,6 +101,7 @@ namespace TF
                     S_Fx(3, p.T.position, Vector3.up);
                     S_Toast(np.PlayerName + " got bonked by a flying " + p.def.name + "!", ToastKind.Info);
                     Rebound(p, c, key);
+                    QueueSpill(p, p.T.position, true);
                     return;
                 }
             }
@@ -114,6 +115,7 @@ namespace TF
                     S_Fx(3, p.T.position, Vector3.up);
                     S_NpcHit(n, NpcHit.Bonk, p.vel, p.def.name);
                     Rebound(p, c, key);
+                    QueueSpill(p, p.T.position, true);
                     return;
                 }
             }

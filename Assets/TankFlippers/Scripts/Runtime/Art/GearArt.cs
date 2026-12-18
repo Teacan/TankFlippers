@@ -186,6 +186,41 @@ namespace TF
         }
         public static Vector3 BrushGrip(float len) => new Vector3(0, len - 0.14f, -0.065f);
 
+        /// <summary>Mop handle: from the swivel at the origin up +y (the head is a separate piece, <see cref="MopHead"/>).</summary>
+        public static void MopPole(MB mb, Color32 accent, float len)
+        {
+            mb.Sphere(new Vector3(0, 0.02f, 0), 0.022f, C("9098a8"), 5, 8);                  // swivel
+            mb.Cylinder(new Vector3(0, 0.02f, 0), 0.06f, 0.019f, 0.016f, 8, C("9098a8"));     // ferrule
+            mb.Cylinder(new Vector3(0, 0.07f, 0), len - 0.07f, 0.015f, 0.015f, 8, C("e8c890"));
+            mb.Cylinder(new Vector3(0, len - 0.32f, 0), 0.24f, 0.02f, 0.02f, 8, accent);       // grip
+            mb.Sphere(new Vector3(0, len, 0), 0.02f, accent, 5, 8);
+        }
+        public static Vector3 MopGrip(float len) => new Vector3(0, len - 0.16f, 0);
+
+        /// <summary>Mop head lying on the floor: origin on the floor under its middle, +z = the way it is pushed.
+        /// <paramref name="wet"/> 0..1 darkens the strands.</summary>
+        public static void MopHead(MB mb, float wet)
+        {
+            var strand = (Color32)Color.Lerp(Mats.Hex("f2f0e8"), Mats.Hex("9aa8b0"), wet);
+            var strand2 = (Color32)Color.Lerp(Mats.Hex("e4e0d4"), Mats.Hex("84929c"), wet);
+            mb.RoundBox(new Vector3(0, 0.03f, 0), new Vector3(0.3f, 0.022f, 0.06f), 0.008f, C("3a7ad8"), 2); // the bar
+            var rng = new System.Random(5);
+            for (int i = 0; i < 26; i++)
+            {
+                float x = -0.15f + i / 25f * 0.3f;
+                for (int k = -1; k <= 1; k += 2)
+                {
+                    float z = k * (0.035f + (float)rng.NextDouble() * 0.05f);
+                    var top = new Vector3(x, 0.025f, k * 0.02f);
+                    var foot = new Vector3(x + ((float)rng.NextDouble() - 0.5f) * 0.03f, 0.006f, z);
+                    var d = foot - top;
+                    mb.Push(top, Quaternion.FromToRotation(Vector3.down, d.normalized));
+                    mb.Cylinder(new Vector3(0, -d.magnitude, 0), d.magnitude, 0.008f, 0.007f, 4, (i + k) % 3 == 0 ? strand2 : strand, false, false);
+                    mb.Pop();
+                }
+            }
+        }
+
         /// <summary>Small hand scrub brush for cleaning objects in the hands: bristles touch at the origin (+z into the
         /// surface), the handle runs back along +y towards the hand.</summary>
         public static void HandBrush(MB mb, Color32 accent)

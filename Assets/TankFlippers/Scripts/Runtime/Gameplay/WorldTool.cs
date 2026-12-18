@@ -78,6 +78,13 @@ namespace TF
                 case ToolId.Hose:
                     w.tail = HoseLine.Create("SiphonHose", go.transform, Mats.C32("3a6ad0"), 0.02f);
                     break;
+                case ToolId.Mop:
+                    {
+                        var hb = new MB(); GearArt.MopHead(hb, 0.4f);
+                        var hg = Mats.MakeObj("MopHead", hb.ToMesh("mop_head"), Mats.Vertex, go.transform);
+                        w.inner = hg.transform; // the head lies flat on the floor, posed on its own (PoseMop)
+                        break;
+                    }
             }
             if (arm != null)
             {
@@ -165,6 +172,7 @@ namespace TF
                 case ToolId.Brush: GearArt.Brush(mb, accent, len); grip.localPosition = GearArt.BrushGrip(len); break;
                 case ToolId.Net: GearArt.Net(mb, accent, len, hoopR); grip.localPosition = GearArt.NetGrip(len, hoopR); break;
                 case ToolId.Hose: GearArt.SiphonHook(mb, len, Mats.C32("3a6ad0")); grip.localPosition = GearArt.SiphonOut(len); break;
+                case ToolId.Mop: GearArt.MopPole(mb, accent, len); grip.localPosition = GearArt.MopGrip(len); break;
                 default: return;
             }
             if (mf.sharedMesh != null) Destroy(mf.sharedMesh);
@@ -231,6 +239,23 @@ namespace TF
             model.localScale = Vector3.one;
         }
 
+        /// <summary>Mop: the head flat on the floor at p, pushed along `sweep`; the handle from its swivel up to the hands.</summary>
+        public void PoseMop(Vector3 p, Vector3 poleDir, Vector3 sweep, float len, float wiggle)
+        {
+            EnsureLen(len);
+            var f = Vector3.ProjectOnPlane(sweep, Vector3.up);
+            if (f.sqrMagnitude < 1e-4f) f = Vector3.ProjectOnPlane(-poleDir, Vector3.up);
+            if (f.sqrMagnitude < 1e-4f) f = Vector3.forward;
+            if (inner != null)
+            {
+                if (!inner.gameObject.activeSelf) inner.gameObject.SetActive(true);
+                inner.SetPositionAndRotation(p, Quaternion.LookRotation(f.normalized, Vector3.up) * Quaternion.Euler(0, wiggle, 0));
+                inner.localScale = Vector3.one;
+            }
+            model.SetPositionAndRotation(p + Vector3.up * 0.03f * S, Quaternion.FromToRotation(Vector3.up, poleDir));
+            model.localScale = Vector3.one;
+        }
+
         public void SetClog(float clog)
         {
             if (gravel != null) gravel.localScale = new Vector3(1, Mathf.Max(0.001f, clog * 0.44f), 1);
@@ -279,7 +304,7 @@ namespace TF
                 arm.Pose(shoulder, wrist, prot, ArmRig.ElbowHint(cam, true));
                 return;
             }
-            if (tool == ToolId.Brush || tool == ToolId.GravelVac || tool == ToolId.Net)
+            if (tool == ToolId.Brush || tool == ToolId.GravelVac || tool == ToolId.Net || tool == ToolId.Mop)
             {
                 // hold long handles where a hand naturally is (in front of the chest), not at the very top by the face
                 var axis = model.up;
