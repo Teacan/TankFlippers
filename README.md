@@ -60,12 +60,15 @@ in code at runtime**. The repo contains almost no binary assets.
 | 1 – 9, mouse wheel | Tools: Hands, Net, Magnet Scraper, Sponge, Gravel Vac, Algae Brush, Siphon Hose, Pressure Washer, Shrink Ray (locked tools are bought in AquaMart) |
 | Hold LMB + move mouse | Scrub / scrape / vacuum / brush: the tool stays on the surface and the mouse moves it (faster = cleaner). Net: dip it into the tank and sweep it through the fish (mouse wheel = depth) |
 | LMB | Siphon: click 3× to pump, then hold to drain. Trailer hose: hold to fill. Washer: blast. With hands: pick up |
-| RMB | Hands shove, net slaps, take a fish out of your pocket |
+| RMB | Hands shove, net slaps, take a fish out of your pocket, throw what you hold (a tiny friend too) |
 | R | Sponge: wring it out |
 | E at the trailer reel / G | Grab the FRESH (green) or SALT (blue) hose / hang it back up |
-| Q / R (holding an item) | Rotate the held item |
+| Q / R (holding an item) | Rotate the held item. V (shop): floor grid on / off |
+| Hold F at a display tank (shop) | Move it: the ghost snaps to the 25 cm grid, Q / R turn it, LMB sets it down with everything inside |
+| E / F with the fish bucket | E at a tank: scoop water in (it starts empty). F: pour it into the tank or tip it out |
+| Mop (appears when water is on the floor) | Hold LMB and wipe the puddle up |
 | E (tap / hold) | Interact: release fish from the net into bucket/tank, place items, use stations, open packages, install equipment. Hold E on installed equipment to remove it |
-| F | Net: pocket the fish (steal 🤫). In a jet boat: hop out at the dock |
+| F | Net: pocket the fish (steal 🤫). At a treasure chest: open / close the lid. In a jet boat: hop out at the dock |
 | F at the van (town) | Get in (driver first, up to 3 passengers). Driving: W/S drive / reverse, A/D steer, Shift boost, Space handbrake, LMB honk, mouse look around, F get out. E on the van while holding something: stash it |
 | E in the town stores | Buy what you look at (fish go into a bag you carry). Glass Act counter: design a custom tank. Sparky's parts counter: buy a Spare Parts Kit |
 | E at the repair bench (shop) | Put equipment on the bench. Hold LMB: unscrew the pieces, hold LMB + rub: scrub one, RMB: scrap it, LMB on the "+" pad: fit a new part (Spare Parts Kit), LMB on a clean piece: put it back. E / Esc: step away |
@@ -74,6 +77,7 @@ in code at runtime**. The repo contains almost no binary assets.
 | Shrink Ray: LMB / RMB | Zap a player to pocket size (again: back to normal). Solo: RMB at a tank shrinks you and dives in |
 | E at a tiny player / E at a tank | Pick them up (they ride on your palm) / drop them into the tank |
 | Tiny: WASD + mouse, Space / Ctrl | Swim in the tank, up / down. Hold LMB: scrub the glass from inside, pull snails, chip lime crust. E at the surface: climb out. Hold R on the floor: grow back |
+| Tiny: E at a decor car / sub / UFO / boat / duck / bathtub | Get in and drive it: W/S, A/D (flyers: Space / Ctrl up / down), Shift boost, LMB honk, mouse orbits the camera, E get out. E at a chest: open / close it |
 | Tiny: 1 – 5, mouse wheel | Tools you take into the tank: Hands, Scraper (glass, crust), Sponge (glass, decor), Gravel Vac (gravel, snails), Brush (all-rounder) |
 | TAB | Phone (apps include Trophies: 21 crew trophies with bronze / silver / gold tiers, and career stats) |
 | T | Chat |

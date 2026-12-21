@@ -32,7 +32,7 @@ Tools/run.sh -tf_test shop             # shop systems: repair, unbox, buy, plant
 Tools/run.sh -tf_test saveload         # save → title → load: prints SAVELOAD OK / DIFF
 Tools/lan4.sh                          # host + 3 clients: gags, late join, leave/rejoin; prints MATCH per client
 Tools/run.sh -tf_test progression      # debt → finale → refusal → ending: prints PROGRESSION OK / FAIL
-Tools/run.sh -tf_test pond -tf_loc 12  # pond job: block, climb in, scrape, climb out, payout (12 or 13)
+Tools/run.sh -tf_test pond -tf_loc 12  # pond job: block, climb in, scrape, climb out, payout (12 or 13); POND GEAR (pond-only filters / pumps) + POND STEPS CLEAN
 Tools/run.sh -tf_test bugs2            # wall push, throw through wall, NPC path, two-tank job
 Tools/run.sh -tf_test cleanfeel        # prop reachability, fish mesh NaNs, sponge grime, sticky scrub, scrub hold
 Tools/run.sh -tf_test fishlife         # air pump timer, stranded fish flopping and dying, wading squashes fish
@@ -41,7 +41,7 @@ Tools/run.sh -tf_test perks            # perk buy + level gate, Haggler price, p
 Tools/run.sh -tf_test workshop         # gift, cleaning table unfold/clamp/scrub/fold, Decor Studio glue, shelf sale, save (w00..w11)
 Tools/run.sh -tf_test fishbay          # FishBay app: buy every listing, check conditions / scams / deliveries (b01..b04)
 Tools/run.sh -tf_test setup            # setup job: bare tank → gravel, gear, decor, water, fish, payout (n01..n06; -tf_loc N)
-Tools/run.sh -tf_test night            # night jobs: lock, lake poach + getaway, busted, heist + owner, raid, cool-off (q00..q14)
+Tools/run.sh -tf_test night            # night jobs: lock, lake poach + getaway, busted, heist + owner, raid, cool-off (q00..q14); LOOT BUCKET + LOOT HOME
 Tools/run.sh -tf_test tour             # visit every job location (-tf_from 1 -tf_to 13), 2 shots each; -tf_ext 1 = street/corner/across/van shots
 TF_W=2560 TF_H=1440 Tools/run.sh -tf_test ui -tf_shotname r1440   # every menu + phone app
 python Tools/sheet.py Tools/out/sheet.png "Tools/out/shots/t*.png"  # contact sheet to review many shots at once
@@ -59,6 +59,7 @@ Tools/run.sh -tf_test windows        # every window pane sits on a wall of its o
 Tools/run.sh -tf_test shapes           # custom tank shapes: spec io, all 8 shapes in the shop, bent-glass dirt + sponge, designer (z01..z06, zs0..zs7): SHAPES OK / FAIL
 Tools/run.sh -tf_test pad              # virtual gamepad: walk, look, RB tool, pad prompts, View phone, stick cursor, A click, scroll, B, Menu (pd01..pd03): PAD OK / FAIL
 Tools/run.sh -tf_test shrink           # shrink ray solo: dive in, pull snails, chip crust, scrub inside glass, climb out, shrunk on top of the tank = swim, growth + save (sh00..sh09): SHRINK OK / FAIL
+Tools/run.sh -tf_test ride             # tiny diver drives the Sunken Car, rows the Rowboat to the surface and parks it afloat, opens + shuts a chest (rd01..rd08): RIDES OK / FAIL
 Tools/run.sh -tf_test packs            # gallery of the art baked from Asset Store packs (cars, trees, plants, ship decor): gp01..gp09, PACKS OK
 Tools/build.sh TF.TFPackArt.Import     # bake the locally imported packs into Resources/PackArt (+ Pandazole decor); git-ignored
 Tools/run.sh -tf_test decor            # the 13 crystal / mineral / shell / coral / rock models in a tank, outside + tiny shots (de01..de06): DECOR OK / FAIL
@@ -168,6 +169,27 @@ Tools/run.sh -tf_test netui            # host addresses (pause, Crew app) + join
     In a tank the diver keeps `TinyToolOk` tools (`TinyStats` per tool). `Art/Underwater.cs` adds a
     `FullScreenPassRendererFeature` (TF_Underwater shader) to the renderer **at runtime** and enables it only while the
     local player is under water; it gets the tank's world→local matrix and water box as `_UW_*` globals.
+  * **Drivable decor** (`Game/WorldRide.cs`, `Gameplay/Rides.cs`): a tiny diver boards decor whose `Rides.KindOf(PropRt)`
+    is not None (model in `KindOf(PM)`: Ground car, Fly sub / UFO, Float boats / duck / tub; collider radius 4.5–25 cm)
+    with `Cmd.Tiny` sub 9 (a = prop id); 10 gets out (+ `V pos`, `Q rot`: the parked pose), 11 honks (PlayFx kind 10,
+    PM in `d.x`). The server only keeps `World.rides` (player → prop, `Op.Ride` 44, in the tiny snapshot) and ends a ride
+    in `S_Tiny` when the rider leaves the tank. The rider's client simulates in tank-local space and places the prop
+    every frame (`seatW − frame*seat`); peers place it from the rider's position and `holdYaw`. A Float vehicle parked
+    on the surface has `count` 1 and `Rides.Afloat` keeps it on the water level; picking it up resets it.
+  * **Chests** (`Gameplay/ChestView.cs`, `PropArt.ChestBody/ChestLid/ChestHinge`): the lid is a child mesh (the body
+    keeps the full model's bounds, so collider and dirt map are unchanged). `count` 0 = ajar (as bought), 1 open,
+    2 shut; `Cmd.Chest` (65) toggles it (full size: [F] within 3.2 m; tiny diver in the same tank: [E] within 0.3 m).
+  * **Water on the floor** (`Game/WorldWater.cs`, `PuddleView`, `ToolsMop`, `BagView`): a bucket's `count` = percent
+    full, `content` = water type; `Cmd.Bucket` (63) scoops / pours, `Cmd.Mop` (64) wipes. Puddles are server state
+    (`Op.Puddle` 43, root-local). Thrown buckets spill, thrown fish bags burst, overfull tanks overflow.
+  * **Moving tanks** (`Game/WorldMove.cs`, `Gameplay/ToolsMove.cs`): [Hold F] on a display tank shows a ghost snapped to
+    `World.Grid` (25 cm); `Cmd.PlaceTank` (32: id, pos, yaw) → server check → `Op.TankMove` (42). Floor drops snap to
+    the grid too ([V]).
+  * **Loading zone:** `LocInfo.hasLoadZone / loadZone / loadZoneYaw` (jobs 1–13, found on the built level). Job
+    deliveries and van cargo land there.
+  * **Balance:** cleaning tasks are done at `Jobs.CleanDone` (0.8); all of them at `Jobs.Spotless` (0.97) pays the
+    spotless bonus (`WorldServer.JobSpotless`). Pond gear has `ItemDef.pond` (`.Pd()`): ponds take only pond gear.
+    Unreachable dirt cells (behind pond steps) are cleared with `DirtSurface.MaskOut`.
   * **Pandazole decor (optional):** `Scripts/Editor/TFPandazole.cs` bakes prefabs of a locally imported Asset Store
     pack into `Resources/Pandazole/<PM>.asset` meshes, fitted to the procedural model's bounds; `PropArt.Get` prefers
     them. Both the pack and the baked meshes are git-ignored (EULA): never commit them.
@@ -252,6 +274,9 @@ Tools/run.sh -tf_test netui            # host addresses (pause, Crew app) + join
 * A location load builds the whole town (~1.4 s): tests wait ≥ 2.5 s after a travel / arrival.
 * Builders place everything with `localPosition` / `localRotation`, never world `position`: rooms are built under
   offset, rotated roots (job houses stand all over the town). World-space window panes once piled up in the shop.
+* Sfx loops: 0 scrub, 1 hose, 2 washer, 3 vac, 4 net swish, 5 engine, 6 siren, 7 toy motor (rides). A new loop goes at the
+  end of `loopClips` in `Sfx.Init`.
+* A Float vehicle's `count` means "afloat", a chest's `count` its lid: don't reuse `count` for anything else on decor.
 * **New items go at the END of `ItemDB`'s constructor** (and new `PM` values at the end of the enum): saves store
   item ids by position. Inserting in the middle shifts every later id.
 
