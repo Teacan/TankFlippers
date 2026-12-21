@@ -521,6 +521,194 @@ namespace TF
             return mb;
         }
 
+        // ------------------------------------------------------------------ house rooms: kitchen, bathroom, bedroom
+        /// <summary>A fitted kitchen run (origin bottom centre, front +z, its back on the wall at z = -0.3): base units under a
+        /// worktop, a sink with a mixer tap at <paramref name="sinkX"/>, a hob over an oven at <paramref name="hobX"/>, a
+        /// tiled splashback, wall cupboards and a cooker hood. A window (<paramref name="gapX"/>, <paramref name="gapW"/>) keeps
+        /// its stretch of wall free of tiles and cupboards.</summary>
+        public static MB Kitchen(float length, Color32 body, Color32 top, Color32 tile, float sinkX, float hobX, float gapX = float.NaN, float gapW = 0f)
+        {
+            bool InGap(float a, float b) => !float.IsNaN(gapX) && b > gapX - gapW * 0.5f && a < gapX + gapW * 0.5f;
+            var mb = Counter(length, body, top, false);
+            Color32 steel = C("d4d8dc"), steelD = C("8a8e94");
+            // sink: a steel bowl sunk into the worktop, a draining board and a swan-neck tap
+            mb.Box(new Vector3(sinkX, 0.905f, 0.02f), new Vector3(0.78f, 0.012f, 0.48f), steel);
+            mb.Box(new Vector3(sinkX - 0.12f, 0.906f, 0.02f), new Vector3(0.44f, 0.014f, 0.38f), steelD);
+            for (int i = 0; i < 5; i++) mb.Box(new Vector3(sinkX + 0.24f, 0.913f, -0.12f + i * 0.07f), new Vector3(0.24f, 0.004f, 0.012f), Mats.Shade(steel, 0.9f));
+            mb.Cylinder(new Vector3(sinkX - 0.12f, 0.92f, -0.2f), 0.27f, 0.017f, 0.014f, 8, steel);
+            mb.Box(new Vector3(sinkX - 0.12f, 1.18f, -0.12f), new Vector3(0.024f, 0.024f, 0.18f), steel);
+            mb.Cylinder(new Vector3(sinkX - 0.12f, 1.12f, -0.04f), 0.07f, 0.012f, 0.012f, 6, steel);
+            mb.Box(new Vector3(sinkX - 0.03f, 1.0f, -0.2f), new Vector3(0.1f, 0.018f, 0.018f), steel);
+            // hob: black glass with four rings, controls on the front edge, an oven under it
+            mb.Box(new Vector3(hobX, 0.924f, 0.02f), new Vector3(0.6f, 0.01f, 0.52f), C("16161a"));
+            for (int i = 0; i < 4; i++)
+                mb.Torus(new Vector3(hobX + (i % 2 == 0 ? -0.14f : 0.14f), 0.931f, 0.02f + (i < 2 ? -0.12f : 0.12f)), i == 1 ? 0.085f : 0.065f, 0.005f, 18, 3, i == 1 ? G("ff5a2a") : C("4a4a52"));
+            mb.Box(new Vector3(hobX, 0.42f, 0.312f), new Vector3(0.58f, 0.62f, 0.014f), C("2a2a30"));
+            mb.Box(new Vector3(hobX, 0.4f, 0.321f), new Vector3(0.44f, 0.32f, 0.004f), C("4a3a34"));
+            mb.Box(new Vector3(hobX, 0.67f, 0.34f), new Vector3(0.44f, 0.022f, 0.022f), steel);
+            for (int i = 0; i < 4; i++) mb.Cylinder(new Vector3(hobX - 0.2f + i * 0.13f, 0.79f, 0.318f), 0.02f, 0.022f, 0.02f, 10, steelD);
+            // splashback: small glazed tiles up to the wall cupboards
+            float tx0 = -length * 0.5f, tx1 = length * 0.5f;
+            foreach (var (a, b) in float.IsNaN(gapX) ? new[] { (tx0, tx1) } : new[] { (tx0, gapX - gapW * 0.5f), (gapX + gapW * 0.5f, tx1) })
+                if (b - a > 0.05f) mb.Box(new Vector3((a + b) * 0.5f, 1.21f, -0.293f), new Vector3(b - a, 0.58f, 0.012f), Mats.Shade(tile, 0.8f));
+            for (float y = 0.935f; y < 1.48f; y += 0.1f)
+                for (float x = tx0 + 0.005f; x < tx1 - 0.05f; x += 0.15f)
+                {
+                    float w = Mathf.Min(0.14f, tx1 - 0.005f - x);
+                    if (InGap(x, x + w)) continue;
+                    mb.Box(new Vector3(x + w * 0.5f, y + 0.045f, -0.285f), new Vector3(w, 0.09f, 0.006f), Mats.Shade(tile, 0.96f + (Mathf.Abs(Mathf.Sin(x * 37f + y * 91f)) * 0.08f)));
+                }
+            // wall cupboards (a cooker hood over the hob)
+            int n = Mathf.Max(1, Mathf.RoundToInt(length / 0.6f));
+            float uw = length / n;
+            for (int i = 0; i < n; i++)
+            {
+                float x = tx0 + uw * (i + 0.5f);
+                if (InGap(x - uw * 0.5f, x + uw * 0.5f)) continue;
+                if (Mathf.Abs(x - hobX) < uw * 0.5f)
+                {
+                    mb.Box(new Vector3(hobX, 1.6f, -0.08f), new Vector3(0.62f, 0.1f, 0.44f), steel);
+                    mb.Box(new Vector3(hobX, 1.55f, 0.06f), new Vector3(0.5f, 0.006f, 0.12f), G("fff0c8"));
+                    mb.Box(new Vector3(hobX, 1.98f, -0.17f), new Vector3(0.28f, 0.66f, 0.24f), steel);
+                    continue;
+                }
+                mb.Box(new Vector3(x, 1.86f, -0.13f), new Vector3(uw - 0.01f, 0.68f, 0.34f), body);
+                mb.Box(new Vector3(x, 1.86f, 0.044f), new Vector3(uw - 0.04f, 0.64f, 0.01f), Mats.Shade(body, 1.08f));
+                mb.Box(new Vector3(x + (i % 2 == 0 ? 1 : -1) * (uw * 0.5f - 0.07f), 1.6f, 0.055f), new Vector3(0.015f, 0.12f, 0.015f), C("c0c0c8"));
+            }
+            // a few things on the worktop: a kettle, a fruit bowl, a chopping board
+            float kx = hobX + (hobX < sinkX ? -0.55f : 0.55f);
+            if (kx > tx0 + 0.15f && kx < tx1 - 0.15f)
+            {
+                mb.Cylinder(new Vector3(kx, 0.92f, -0.12f), 0.2f, 0.08f, 0.065f, 12, C("d84a3a"));
+                mb.Box(new Vector3(kx + 0.09f, 1.03f, -0.12f), new Vector3(0.03f, 0.12f, 0.03f), C("2a2a30"));
+            }
+            float bx = (sinkX + hobX) * 0.5f;
+            if (Mathf.Abs(bx - sinkX) > 0.6f && Mathf.Abs(bx - hobX) > 0.5f)
+            {
+                mb.Cylinder(new Vector3(bx, 0.92f, -0.05f), 0.07f, 0.1f, 0.14f, 14, C("e8e0d4"));
+                mb.Sphere(new Vector3(bx - 0.04f, 1.0f, -0.05f), 0.045f, C("e84a3a"), 6, 8);
+                mb.Sphere(new Vector3(bx + 0.05f, 1.0f, -0.03f), 0.045f, C("f0b030"), 6, 8);
+                mb.Sphere(new Vector3(bx, 1.0f, -0.1f), 0.045f, C("8ac040"), 6, 8);
+            }
+            return mb;
+        }
+
+        /// <summary>A bathtub on its side of the room (origin bottom centre, 1.7 m along x, taps at -x), full of foam.</summary>
+        public static MB Bathtub(Color32 c, bool feet = false)
+        {
+            var mb = new MB();
+            float lift = feet ? 0.12f : 0f;
+            mb.RoundBox(new Vector3(0, lift + 0.25f, 0), new Vector3(1.7f, 0.5f, 0.76f), 0.05f, c, 2);
+            Color32 rim = Mats.Shade(c, 1.06f);
+            mb.RoundBox(new Vector3(0, lift + 0.52f, 0.33f), new Vector3(1.72f, 0.06f, 0.1f), 0.025f, rim, 1);
+            mb.RoundBox(new Vector3(0, lift + 0.52f, -0.33f), new Vector3(1.72f, 0.06f, 0.1f), 0.025f, rim, 1);
+            mb.RoundBox(new Vector3(-0.8f, lift + 0.52f, 0), new Vector3(0.12f, 0.06f, 0.76f), 0.025f, rim, 1);
+            mb.RoundBox(new Vector3(0.8f, lift + 0.52f, 0), new Vector3(0.12f, 0.06f, 0.76f), 0.025f, rim, 1);
+            mb.Box(new Vector3(0, lift + 0.47f, 0), new Vector3(1.5f, 0.01f, 0.56f), C("9ac8e4"));
+            var r = new System.Random(5);
+            for (int i = 0; i < 14; i++)
+                mb.Sphere(new Vector3(-0.55f + (float)r.NextDouble() * 1.2f, lift + 0.49f, ((float)r.NextDouble() - 0.5f) * 0.44f), 0.04f + (float)r.NextDouble() * 0.05f, C("f8fbff"), 5, 7);
+            mb.Cylinder(new Vector3(-0.8f, lift + 0.55f, -0.2f), 0.14f, 0.016f, 0.014f, 8, C("d4d8dc"));
+            mb.Box(new Vector3(-0.74f, lift + 0.68f, -0.2f), new Vector3(0.14f, 0.02f, 0.02f), C("d4d8dc"));
+            if (feet)
+                for (int i = 0; i < 4; i++) mb.Sphere(new Vector3((i % 2 == 0 ? -1 : 1) * 0.7f, 0.06f, (i < 2 ? -1 : 1) * 0.28f), new Vector3(0.06f, 0.07f, 0.06f), C("d4aa3a"), 5, 7);
+            return mb;
+        }
+
+        /// <summary>A toilet (origin bottom centre, front +z, the cistern against the wall at -z), lid up.</summary>
+        public static MB Toilet()
+        {
+            var mb = new MB();
+            Color32 w = C("f4f6f8"), w2 = C("e4e8ec");
+            mb.Cylinder(new Vector3(0, 0, 0.04f), 0.36f, 0.13f, 0.17f, 16, w);
+            mb.Push(new Vector3(0, 0.38f, 0.08f), Quaternion.identity, new Vector3(1f, 1f, 1.3f));
+            mb.Cylinder(new Vector3(0, -0.04f, 0), 0.06f, 0.17f, 0.19f, 18, w);
+            mb.Torus(new Vector3(0, 0.035f, 0), 0.155f, 0.03f, 18, 6, w2);
+            mb.Disc(new Vector3(0, 0.025f, 0), 0.13f, 16, Vector3.up, C("a8c8dc"));
+            mb.Pop();
+            mb.Push(new Vector3(0, 0.44f, -0.12f), Quaternion.Euler(-12, 0, 0));
+            mb.RoundBox(new Vector3(0, 0.2f, 0), new Vector3(0.38f, 0.42f, 0.03f), 0.04f, w2, 2);
+            mb.Pop();
+            mb.RoundBox(new Vector3(0, 0.62f, -0.25f), new Vector3(0.42f, 0.42f, 0.17f), 0.03f, w, 2);
+            mb.RoundBox(new Vector3(0, 0.845f, -0.25f), new Vector3(0.44f, 0.03f, 0.19f), 0.012f, w2, 1);
+            mb.Cylinder(new Vector3(0, 0.858f, -0.25f), 0.012f, 0.03f, 0.03f, 10, C("c0c4c8"));
+            return mb;
+        }
+
+        /// <summary>A washbasin unit with a mirror and a light over it (origin bottom centre, front +z, back on the wall at -0.25).</summary>
+        public static MB Vanity(float width, Color32 body)
+        {
+            var mb = new MB();
+            mb.Box(new Vector3(0, 0.42f, 0), new Vector3(width, 0.76f, 0.46f), body);
+            mb.Box(new Vector3(0, 0.03f, 0.02f), new Vector3(width - 0.04f, 0.06f, 0.44f), Mats.Shade(body, 0.6f));
+            int doors = Mathf.Max(1, Mathf.RoundToInt(width / 0.45f));
+            for (int i = 0; i < doors; i++)
+            {
+                float x = -width * 0.5f + width * (i + 0.5f) / doors;
+                mb.Box(new Vector3(x, 0.44f, 0.232f), new Vector3(width / doors - 0.03f, 0.62f, 0.01f), Mats.Shade(body, 1.08f));
+                mb.Box(new Vector3(x, 0.66f, 0.243f), new Vector3(0.1f, 0.014f, 0.014f), C("c0c0c8"));
+            }
+            mb.Box(new Vector3(0, 0.82f, 0.01f), new Vector3(width + 0.02f, 0.04f, 0.5f), C("eceae4"));
+            mb.Push(new Vector3(0, 0.842f, 0.03f), Quaternion.identity, new Vector3(1f, 1f, 0.72f));
+            mb.Cylinder(Vector3.zero, 0.012f, 0.2f, 0.2f, 20, C("f6f8fa"));
+            mb.Disc(new Vector3(0, 0.013f, 0), 0.17f, 20, Vector3.up, C("c8d4dc"));
+            mb.Pop();
+            mb.Cylinder(new Vector3(0, 0.84f, -0.17f), 0.16f, 0.014f, 0.012f, 8, C("d4d8dc"));
+            mb.Box(new Vector3(0, 0.99f, -0.12f), new Vector3(0.022f, 0.022f, 0.12f), C("d4d8dc"));
+            float mw = Mathf.Min(width * 0.85f, 1.1f);
+            mb.Box(new Vector3(0, 1.45f, -0.235f), new Vector3(mw + 0.06f, 0.78f, 0.025f), C("e8e4da"));
+            mb.Box(new Vector3(0, 1.45f, -0.22f), new Vector3(mw, 0.72f, 0.006f), C("b4ccd8"));
+            mb.Push(new Vector3(-mw * 0.18f, 1.5f, -0.215f), Quaternion.Euler(0, 0, 35));
+            mb.Box(Vector3.zero, new Vector3(0.05f, 0.5f, 0.002f), C("e4f0f6"));
+            mb.Box(new Vector3(0.09f, 0, 0), new Vector3(0.02f, 0.4f, 0.002f), C("e4f0f6"));
+            mb.Pop();
+            mb.Box(new Vector3(0, 1.9f, -0.2f), new Vector3(mw * 0.7f, 0.05f, 0.08f), C("d4d8dc"));
+            mb.Box(new Vector3(0, 1.872f, -0.17f), new Vector3(mw * 0.66f, 0.008f, 0.04f), G("fff4dc"));
+            // a toothbrush mug and a soap bottle
+            mb.Cylinder(new Vector3(width * 0.5f - 0.15f, 0.84f, -0.12f), 0.1f, 0.035f, 0.035f, 10, C("6ab0d8"));
+            mb.Cylinder(new Vector3(width * 0.5f - 0.15f, 0.92f, -0.12f), 0.1f, 0.006f, 0.006f, 4, C("f04a6a"));
+            mb.RoundBox(new Vector3(-width * 0.5f + 0.15f, 0.92f, -0.12f), new Vector3(0.07f, 0.16f, 0.05f), 0.02f, C("f0d060"), 1);
+            return mb;
+        }
+
+        /// <summary>A two-door wardrobe (origin bottom centre, front +z, back on the wall).</summary>
+        public static MB Wardrobe(float width, Color32 wood)
+        {
+            var mb = new MB();
+            Color32 d = Mats.Shade(wood, 1.08f), dd = Mats.Shade(wood, 0.8f);
+            mb.Box(new Vector3(0, 0.06f, 0), new Vector3(width - 0.04f, 0.12f, 0.56f), dd);
+            mb.Box(new Vector3(0, 1.06f, 0), new Vector3(width, 1.88f, 0.6f), wood);
+            mb.Box(new Vector3(0, 2.03f, 0.01f), new Vector3(width + 0.06f, 0.06f, 0.64f), dd);
+            for (int k = 0; k < 2; k++)
+            {
+                float x = (k == 0 ? -1 : 1) * width * 0.25f;
+                mb.Box(new Vector3(x, 1.06f, 0.304f), new Vector3(width * 0.5f - 0.03f, 1.8f, 0.012f), d);
+                mb.Box(new Vector3(x, 1.5f, 0.312f), new Vector3(width * 0.5f - 0.15f, 0.7f, 0.006f), Mats.Shade(d, 0.95f));
+                mb.Box(new Vector3(x, 0.66f, 0.312f), new Vector3(width * 0.5f - 0.15f, 0.7f, 0.006f), Mats.Shade(d, 0.95f));
+                mb.Box(new Vector3(k == 0 ? -0.05f : 0.05f, 1.08f, 0.325f), new Vector3(0.02f, 0.16f, 0.02f), C("c8a848"));
+            }
+            // a suitcase on top
+            mb.RoundBox(new Vector3(width * 0.15f, 2.18f, 0), new Vector3(0.55f, 0.24f, 0.36f), 0.03f, C("6a3a2a"), 1);
+            return mb;
+        }
+
+        /// <summary>A bedside table with a drawer and a little lamp (origin bottom centre, front +z).</summary>
+        public static MB Nightstand(Color32 wood, Color32 shade)
+        {
+            var mb = new MB();
+            mb.Box(new Vector3(0, 0.27f, 0), new Vector3(0.46f, 0.5f, 0.4f), wood);
+            mb.Box(new Vector3(0, 0.525f, 0), new Vector3(0.5f, 0.03f, 0.43f), Mats.Shade(wood, 0.85f));
+            mb.Box(new Vector3(0, 0.38f, 0.202f), new Vector3(0.4f, 0.18f, 0.01f), Mats.Shade(wood, 1.1f));
+            mb.Box(new Vector3(0, 0.38f, 0.212f), new Vector3(0.1f, 0.016f, 0.016f), C("c8a848"));
+            for (int i = 0; i < 4; i++) mb.Box(new Vector3((i % 2 == 0 ? -1 : 1) * 0.2f, 0.01f, (i < 2 ? -1 : 1) * 0.16f), new Vector3(0.04f, 0.02f, 0.04f), Mats.Shade(wood, 0.6f));
+            mb.Cylinder(new Vector3(-0.08f, 0.54f, -0.04f), 0.03f, 0.07f, 0.07f, 12, C("e8e0d4"));
+            mb.Cylinder(new Vector3(-0.08f, 0.57f, -0.04f), 0.18f, 0.014f, 0.014f, 6, C("c8a848"));
+            mb.Cylinder(new Vector3(-0.08f, 0.7f, -0.04f), 0.16f, 0.12f, 0.08f, 16, Mats.Glow(shade), false);
+            mb.RoundBox(new Vector3(0.12f, 0.56f, 0.04f), new Vector3(0.14f, 0.03f, 0.2f), 0.01f, C("4a6aa8"), 1); // a book
+            return mb;
+        }
+
         /// <summary>A framed picture (origin centre, facing +Z). Vertex-coloured shapes with gradients make a small
         /// painting: a mountain landscape, a seascape with a sailboat, a goldfish portrait, an abstract or flowers in a
         /// vase. Seed 77 is the portrait of Great-Uncle Barnaby.</summary>

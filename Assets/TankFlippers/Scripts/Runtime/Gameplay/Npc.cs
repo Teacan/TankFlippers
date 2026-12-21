@@ -204,7 +204,12 @@ namespace TF
             if ((goal - pathGoal).sqrMagnitude > 0.0001f || pathRetry > 0 && (pathRetry -= dt) <= 0)
             {
                 pathGoal = goal; pathRetry = 0;
-                if (!NavGrid.Find(pos, goal, path)) { path.Clear(); pathRetry = 1.5f; }
+                if (!NavGrid.Find(pos, goal, path))
+                {
+                    path.Clear(); pathRetry = 1.5f;
+                    // spawned or pushed into the furniture: step out to the nearest free spot first, then plan again
+                    if (NavGrid.Stuck(pos)) { var o = NavGrid.FreeSpot(pos, 2f); if ((o - pos).sqrMagnitude > 0.0001f) { path.Add(o); pathRetry = 0.6f; } }
+                }
             }
             while (path.Count > 1 && Flat(path[0] - pos).magnitude < 0.12f) path.RemoveAt(0);
             var next = path.Count > 0 ? path[0] : pos;

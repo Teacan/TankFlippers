@@ -77,6 +77,7 @@ namespace TF
                 case "move": yield return TestBot.TankMove(); break;
                 case "saveload": yield return TestBot.SaveLoad(); break;
                 case "tour": yield return TestBot.Tour(); break;
+                case "houses": yield return TestBot.Houses(); break;
                 case "ui": yield return TestBot.Ui(); break;
                 case "netui": yield return TestBot.NetUi(); break;
                 case "progression": yield return TestBot.Progression(); break;

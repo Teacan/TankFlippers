@@ -199,9 +199,26 @@ namespace TF
         public static bool TestShelfShoppers;
         public void ShopperNow() => shopperTimer = 0;
         /// <summary>Test hooks: the job customer starts watching the crew now and keeps watching for a while.</summary>
-        public void TestCustomerWatch(float secs) { customerWatching = true; customerStateT = secs; }
+        public void TestCustomerWatch(float secs)
+        {
+            customerWatching = true; customerStateT = secs;
+            // she may be pottering about in the kitchen: put her back at her watch spot, facing the room
+            var n = customerNpc >= 0 && npcs.TryGetValue(customerNpc, out var c) ? c : null;
+            if (n == null) return;
+            var at = CustomerSpot(info.customerPos);
+            n.transform.SetPositionAndRotation(at, Quaternion.Euler(0, info.customerYaw + root.eulerAngles.y, 0));
+            E(Op.NpcGoal).I(n.id).V(at).B(1); Commit();
+        }
         public Npc CustomerNpc => customerNpc >= 0 && npcs.TryGetValue(customerNpc, out var n) ? n : null;
         readonly List<Shopper> shoppers = new List<Shopper>();
+
+        /// <summary>A root-local spot for the job's resident, moved out of any furniture it would stand in (world space).</summary>
+        Vector3 CustomerSpot(Vector3 local)
+        {
+            var p = root.TransformPoint(local);
+            if (p.y < root.position.y + 0.2f) p.y = root.position.y;
+            return NavGrid.FreeSpot(p, 2.5f);
+        }
 
         void ServerNpcs(float dt)
         {
@@ -211,20 +228,27 @@ namespace TF
                 customerStateT -= dt;
                 if (customerStateT <= 0)
                 {
-                    customerWatching = !customerWatching;
+                    // a house with rooms: mostly pottering about (kitchen, bathroom, bedroom, the sofa), now and then coming
+                    // over to see how the crew is doing; a shop or office: busy at the desk, watching now and then
+                    bool roams = info.roam.Count > 0;
+                    customerWatching = !customerWatching && (!roams || srng.NextDouble() < 0.45);
                     if (customerWatching)
                     {
                         customerStateT = 5f + (float)srng.NextDouble() * 4f;
-                        var home = root.TransformPoint(info.customerPos);
-                        var to = home + new Vector3((float)srng.NextDouble() - 0.5f, 0, (float)srng.NextDouble() - 0.5f) * 1.2f;
+                        var to = CustomerSpot(info.customerPos + new Vector3((float)srng.NextDouble() - 0.5f, 0, (float)srng.NextDouble() - 0.5f) * 1.2f);
                         E(Op.NpcGoal).I(cust.id).V(to).B(1);
                         if (srng.NextDouble() < 0.4) E(Op.NpcSay).I(cust.id).Str(Story.CustomerLine(Meta.I.job ?? new JobOffer { loc = locId }, srng));
+                    }
+                    else if (roams)
+                    {
+                        customerStateT = 8f + (float)srng.NextDouble() * 9f;
+                        var spot = info.roam[srng.Next(info.roam.Count)];
+                        E(Op.NpcGoal).I(cust.id).V(CustomerSpot(spot)).B((byte)(srng.NextDouble() < 0.5 ? 0 : 2));
                     }
                     else
                     {
                         customerStateT = 9f + (float)srng.NextDouble() * 8f;
-                        var home = root.TransformPoint(info.customerPos);
-                        E(Op.NpcGoal).I(cust.id).V(home).B(0);
+                        E(Op.NpcGoal).I(cust.id).V(CustomerSpot(info.customerPos)).B(0);
                     }
                     Commit();
                 }

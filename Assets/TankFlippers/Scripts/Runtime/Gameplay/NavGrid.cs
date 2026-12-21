@@ -34,12 +34,42 @@ namespace TF
             if (loc != cacheLoc || Mathf.Abs(y - cacheY) > 0.2f) { free.Clear(); cacheLoc = loc; cacheY = y; }
             long k = Key(x, z);
             if (free.TryGetValue(k, out var f)) return f;
-            var c = new Vector3(x * Cell, y, z * Cell);
-            f = !Physics.CheckCapsule(c + Vector3.up * (0.32f + Radius), c + Vector3.up * 1.5f, Radius, Layers.World, QueryTriggerInteraction.Ignore)
-                && Physics.Raycast(c + Vector3.up * 0.3f, Vector3.down, out var g, 0.7f, Layers.World, QueryTriggerInteraction.Ignore)
-                && Mathf.Abs(g.point.y - y) < 0.2f;
+            f = FitsAt(new Vector3(x * Cell, y, z * Cell), y);
             free[k] = f;
             return f;
+        }
+
+        /// <summary>A person fits at <paramref name="c"/> (nothing solid round them, a floor under them at height y).</summary>
+        static bool FitsAt(Vector3 c, float y)
+        {
+            return !Physics.CheckCapsule(c + Vector3.up * (0.32f + Radius), c + Vector3.up * 1.5f, Radius, Layers.World, QueryTriggerInteraction.Ignore)
+                && Physics.Raycast(c + Vector3.up * 0.3f, Vector3.down, out var g, 0.7f, Layers.World, QueryTriggerInteraction.Ignore)
+                && Mathf.Abs(g.point.y - y) < 0.2f;
+        }
+
+        /// <summary>True if a person standing at p would be inside something (a sofa, a counter, a wall).</summary>
+        public static bool Stuck(Vector3 p) => !FitsAt(p, p.y);
+
+        /// <summary>The closest spot to p where a person fits, searched ring by ring out to <paramref name="maxR"/> metres
+        /// (p itself when it's free, or when nothing nearby is).</summary>
+        public static Vector3 FreeSpot(Vector3 p, float maxR = 2.5f)
+        {
+            if (FitsAt(p, p.y)) return p;
+            int cx = Mathf.RoundToInt(p.x / Cell), cz = Mathf.RoundToInt(p.z / Cell), rings = Mathf.CeilToInt(maxR / Cell);
+            for (int r = 1; r <= rings; r++)
+            {
+                float best = float.MaxValue; var bp = p;
+                for (int dx = -r; dx <= r; dx++)
+                    for (int dz = -r; dz <= r; dz++)
+                    {
+                        if (Mathf.Max(Mathf.Abs(dx), Mathf.Abs(dz)) != r || !Free(cx + dx, cz + dz, p.y)) continue;
+                        var c = new Vector3((cx + dx) * Cell, p.y, (cz + dz) * Cell);
+                        float d = (c - p).sqrMagnitude;
+                        if (d < best) { best = d; bp = c; }
+                    }
+                if (best < float.MaxValue) return bp;
+            }
+            return p;
         }
 
         static readonly List<Vector3> tmp = new List<Vector3>();

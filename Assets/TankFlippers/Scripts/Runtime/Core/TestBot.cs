@@ -2272,6 +2272,64 @@ namespace TF
             Application.Quit();
         }
 
+        /// <summary>Houses with back wings (Edna 1, Dorm 2, Pemberton 4, Villa 6): a shot into every wing room through its door,
+        /// one of the back of the house, and the resident must not stand inside furniture and must walk to her spots round
+        /// the house (hs01..). Prints HOUSES OK / FAIL.</summary>
+        public static IEnumerator Houses()
+        {
+            Options.Name = "Tester"; Options.Char = 0;
+            Session.Delete(5);
+            Session.Host(5, false);
+            yield return WaitGame();
+            Meta.I.tutorialDone = true; Meta.I.xp = 20000;
+            var rng = new System.Random(7);
+            bool ok = true; int shot = 1;
+            foreach (int loc in new[] { 1, 2, 4, 6 })
+            {
+                var j = Jobs.Make(loc, rng, Meta.I.Level);
+                Meta.I.board.Insert(0, j);
+                Cmd(w => w.B(TF.Cmd.AcceptJob).I(0)); yield return new WaitForSeconds(0.3f);
+                Cmd(w => w.B(TF.Cmd.Travel).I(1)); yield return new WaitForSeconds(2.8f);
+                HUD.CloseAllPopups();
+                var rt = World.I.root; var info = World.I.info;
+                Vector3 W(float x, float y, float z) => rt.TransformPoint(new Vector3(x, y, z));
+                // every wing room: one shot from its doorway into the room, one from the far corner back at the door
+                int rooms = info.wing.Count;
+                foreach (var ws in info.wing)
+                {
+                    string nm = ws.kind.ToString().ToLower();
+                    var inDoor = ws.door + new Vector3(0, 0, -0.45f);
+                    yield return LookFrom(W(inDoor.x, 0, inDoor.z), W(ws.Center.x, 0.9f, ws.min.z));
+                    yield return new WaitForSeconds(0.3f);
+                    yield return Boot.Shot("hs" + (shot++).ToString("00") + "_l" + loc + "_" + nm);
+                    float cx = ws.door.x < ws.Center.x ? ws.max.x - 0.45f : ws.min.x + 0.45f;
+                    yield return LookFrom(W(cx, 0, ws.min.z + 0.45f), W(ws.door.x, 1.2f, ws.door.z));
+                    yield return new WaitForSeconds(0.3f);
+                    yield return Boot.Shot("hs" + (shot++).ToString("00") + "_l" + loc + "_" + nm + "_back");
+                }
+                // the back of the house from the garden
+                float backZ = info.wing.Count > 0 ? info.wing[0].min.z : -6f;
+                yield return LookFrom(W(-6f, 0, backZ - 5f), W(0, 1.4f, backZ + 1.5f)); yield return new WaitForSeconds(0.3f);
+                yield return Boot.Shot("hs" + (shot++).ToString("00") + "_l" + loc + "_back");
+                // the resident: never inside the furniture, and off round the house now and then
+                var cust = World.I.CustomerNpc;
+                bool stuck = cust == null || NavGrid.Stuck(cust.transform.position);
+                var p0 = cust != null ? cust.transform.position : Vector3.zero; float moved = 0;
+                for (int k = 0; k < 40 && cust != null; k++)
+                {
+                    yield return new WaitForSeconds(0.5f);
+                    moved = Mathf.Max(moved, Vector3.Distance(cust.transform.position, p0));
+                    if (NavGrid.Stuck(cust.transform.position) && k > 6) stuck = true;
+                }
+                bool roomsOk = rooms >= (loc == 2 ? 2 : 3);
+                Log("loc " + loc + ": wing rooms " + rooms + ", roam spots " + info.roam.Count + ", customer stuck " + stuck + ", moved " + moved.ToString("0.0") + " m");
+                if (!roomsOk || stuck || moved < 1.0f) ok = false;
+                Cmd(w => w.B(TF.Cmd.Abandon)); yield return new WaitForSeconds(2.5f);
+                HUD.CloseAllPopups();
+            }
+            yield return Finish(ok ? "HOUSES OK" : "HOUSES FAIL");
+        }
+
         /// <summary>Hosting and joining help: the host's addresses (pause menu, Crew app), then a join to an address
         /// nobody answers at (-tf_deadip, default 10.255.255.1) must end in the readable "Couldn't reach" screen.</summary>
         public static IEnumerator NetUi()

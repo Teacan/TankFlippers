@@ -1659,8 +1659,10 @@ namespace TF
             }
             // customer
             customerNpc = nextNpcId++;
-            E(Op.NpcSpawn).I(customerNpc).I(0).V(root.TransformPoint(info.customerPos)).F(info.customerYaw).I(info.customerLook).Str(j.client);
-            E(Op.NpcGoal).I(customerNpc).V(root.TransformPoint(info.customerPos)).B(0);
+            Physics.SyncTransforms(); NavGrid.Invalidate();
+            var custAt = CustomerSpot(info.customerPos);
+            E(Op.NpcSpawn).I(customerNpc).I(0).V(custAt).F(info.customerYaw).I(info.customerLook).Str(j.client);
+            E(Op.NpcGoal).I(customerNpc).V(custAt).B(0);
             Commit();
             customerStateT = 6f; customerWatching = false;
             // the neglected tanks have snails and lime crust inside: a job for a shrunk diver (paid per critter)
@@ -1726,8 +1728,10 @@ namespace TF
             }
             jobFishTotal = 0;
             customerNpc = nextNpcId++;
-            E(Op.NpcSpawn).I(customerNpc).I(0).V(root.TransformPoint(info.customerPos)).F(info.customerYaw).I(info.customerLook).Str(j.client);
-            E(Op.NpcGoal).I(customerNpc).V(root.TransformPoint(info.customerPos)).B(0);
+            Physics.SyncTransforms(); NavGrid.Invalidate();
+            var custAt = CustomerSpot(info.customerPos);
+            E(Op.NpcSpawn).I(customerNpc).I(0).V(custAt).F(info.customerYaw).I(info.customerLook).Str(j.client);
+            E(Op.NpcGoal).I(customerNpc).V(custAt).B(0);
             Commit();
             customerStateT = 6f; customerWatching = false;
         }

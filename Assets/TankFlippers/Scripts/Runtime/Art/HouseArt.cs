@@ -19,9 +19,13 @@ namespace TF
         public Color door = Mats.Hex("c8503a");
         public bool windowBoxes, chimney, porchLight = true, canopy = true, gutters = true, portico;
         public int skip;                                   // bitmask of walls without an exterior (shared with another room)
+        /// <summary>Bitmask of walls with another part of the house built against them (a back wing): no downspouts,
+        /// door steps, porch lights or canopies there, and a gable roof stops at a plain back wall (no eave over the wing).</summary>
+        public int plain;
         public float pitch = 30f;
         public float parapet = 0.55f;
         public string number;
+        public ExtStyle Copy() => (ExtStyle)MemberwiseClone();
     }
 
     /// <summary>Exteriors for rooms (textured wall skins, roofs, window and door trim) plus yard and street pieces.</summary>
@@ -280,7 +284,8 @@ namespace TF
                     WBox(trim, W, s0 - 0.01f, s1 + 0.01f, h + 0.12f, h + 0.24f, D1, D1 + 0.035f, trimC);
                 }
                 // downspouts at the ends of the eave walls
-                if (pitched && e.gutters && w < 2)
+                bool plainW = (e.plain & (1 << w)) != 0;
+                if (pitched && e.gutters && w < 2 && !plainW)
                     foreach (var ds in new[] { s0 + 0.2f, s1 - 0.3f })
                     {
                         if (!Free(holes, ds - 0.1f, ds + 0.2f)) continue;
@@ -302,7 +307,7 @@ namespace TF
                     if (!door) WBox(trim, W, a0, a1, y0, y0 + 0.015f, rd0, D1, trimC);
                     WBox(trim, W, a0 - fw, a0, door ? 0 : y0, y1 + fw, D1, D1 + 0.04f, trimC);
                     WBox(trim, W, a1, a1 + fw, door ? 0 : y0, y1 + fw, D1, D1 + 0.04f, trimC);
-                    WBox(trim, W, a0 - fw - 0.04f, a1 + fw + 0.04f, y1 + fw, y1 + fw + 0.08f, D1, D1 + 0.07f, trimC);
+                    WBox(trim, W, a0 - fw - 0.04f, a1 + fw + 0.04f, y1 + fw, y1 + fw + 0.08f, D1, D1 + (plainW ? 0.04f : 0.07f), trimC);
                     if (!door)
                     {
                         WBox(trim, W, a0 - fw - 0.06f, a1 + fw + 0.06f, y0 - 0.07f, y0, D1 - 0.01f, D1 + 0.12f, trimC);
@@ -325,7 +330,7 @@ namespace TF
                         if (e.windowBoxes && w != 1) WindowBox(trim, W, a0, a1, y0, new System.Random(w * 17 + (int)(a0 * 10)));
                         if (e.awning.a > 0.01f && w == 0) Awning(trim, W, a0 - fw - 0.1f, a1 + fw + 0.1f, y1 + fw + 0.32f, (Color32)e.awning);
                     }
-                    else
+                    else if (!plainW)
                     {
                         float wd = a1 - a0;
                         WBox(trim, W, a0 - 0.3f, a1 + 0.3f, -0.04f, 0.05f, D1, D1 + 0.6f, stepC);
@@ -455,6 +460,9 @@ namespace TF
                     prof.Add(new Vector2(Z1 + o, eaveY - o * tp)); prof.Add(new Vector2(cz, ry)); prof.Add(new Vector2(Z0 - o, eaveY - o * tp));
                     ridgeY = ry;
                 }
+                // a wing against the back wall: the roof stops at the wall line, the wing's flat roof runs on under it
+                bool plainBack = (e.plain & 2) != 0;
+                if (plainBack) prof[prof.Count - 1] = new Vector2(Z0, eaveY);
                 float xl = X0 - orake, xr = X1 + orake;
                 const float th = 0.13f;
                 int n = prof.Count;
@@ -475,6 +483,7 @@ namespace TF
                 // fascia on both eaves, ridge cap
                 foreach (int i in new[] { 0, n - 1 })
                 {
+                    if (plainBack && i == n - 1) continue;
                     var p = prof[i]; float zz = p.x + (i == 0 ? 0.02f : -0.02f);
                     trim.Box(new Vector3((xl + xr) * 0.5f, p.y - th * 0.5f, zz), new Vector3(xr - xl + 0.02f, th + 0.04f, 0.05f), trimC);
                     if (e.gutters) trim.Box(new Vector3((xl + xr) * 0.5f, p.y - th - 0.02f, p.x + (i == 0 ? 0.09f : -0.09f)), new Vector3(xr - xl, 0.1f, 0.13f), gutterC);

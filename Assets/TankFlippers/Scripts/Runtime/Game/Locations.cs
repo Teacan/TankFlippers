@@ -21,6 +21,11 @@ namespace TF
         public Bounds placeArea;
         /// <summary>Root-local zones (doorways) where no tank may stand.</summary>
         public List<Bounds> keepClear = new List<Bounds>();
+        /// <summary>Root-local spots all over a house (sofa, kitchen sink, bathroom basin, bedroom...) where its residents
+        /// potter about. Empty = they keep to <see cref="customerPos"/>.</summary>
+        public readonly List<Vector3> roam = new List<Vector3>();
+        /// <summary>The rooms of the house's back wing (Houses.cs).</summary>
+        public readonly List<WingSpace> wing = new List<WingSpace>();
         /// <summary>Moves a tank footprint (root-local centre, half width) sideways out of any keep-clear zone.</summary>
         public Vector3 ClearOfDoors(Vector3 pos, float half)
         {
@@ -998,11 +1003,11 @@ namespace TF
         /// the rooms she checks when something wakes her.</summary>
         static void HeistExtras(Transform root, LocInfo info)
         {
-            EnvArt.Obj("StairDoor", EnvArt.Door(C("5a3a24")), root, new Vector3(-5.2f, 0, -5.96f), 0, false);
-            Label(root, "BEDROOMS", new Vector3(-5.2f, 2.5f, -5.85f), 0, 0.24f, H("d4aa3a"));
-            info.house = Rect.MinMaxRect(-7f, -6f, 7f, 6f);
-            info.ownerDoor = new Vector3(-5.2f, 0, -5.3f);
-            info.searchRoute.AddRange(new[] { new Vector3(-4.6f, 0, -3.4f), new Vector3(-2.0f, 0, 0.4f), new Vector3(1.8f, 0, 3.2f), new Vector3(5.0f, 0, 3.0f), new Vector3(5.4f, 0, -1.2f), new Vector3(2.6f, 0, -3.9f), new Vector3(-0.6f, 0, -3.8f), new Vector3(-4.6f, 0, -4.6f) });
+            // she sleeps in the master bedroom in the back wing (Villa: z -11.2 .. -6.2, its door at x 2.0)
+            info.house = Rect.MinMaxRect(-7f, -11.4f, 7f, 6f);
+            info.ownerDoor = new Vector3(2.0f, 0, -7.0f);
+            info.searchRoute.AddRange(new[] { new Vector3(2.0f, 0, -4.9f), new Vector3(-4.5f, 0, -4.6f), new Vector3(-4.9f, 0, -8.4f), new Vector3(-4.6f, 0, -3.4f), new Vector3(-2.0f, 0, 0.4f),
+                new Vector3(1.8f, 0, 3.2f), new Vector3(5.0f, 0, 3.0f), new Vector3(5.4f, 0, -1.2f), new Vector3(4.5f, 0, -4.9f), new Vector3(4.4f, 0, -8.6f), new Vector3(2.6f, 0, -3.9f), new Vector3(-0.6f, 0, -3.8f) });
             info.customerPos = new Vector3(0, 0, -90);
             info.music = 6;
         }
@@ -1130,21 +1135,32 @@ namespace TF
             Lights(H("ffe8c8"), 1.2f, new Vector3(40, 60, 0), H("b0b0c8"), H("6a5040"), H("5aa0e8"), H("ffe0c0"), H("9aa0a0"));
             var st = new RoomStyle { wallA = H("f0d8d8"), wallB = H("e0b8c0"), wallPattern = 1, floorA = H("9a6a4a"), floorB = H("6a4630"), floorType = 0 };
             float D = 7;
-            st.ext = new ExtStyle { wall = 0, wallC = H("f4dcd4"), trim = H("fffaf4"), roofC = H("6a4a58"), shutter = H("8a4a6a"), windowBoxes = true, chimney = true, door = H("6a9a6a"), number = "12" };
-            Room(root, new Vector3(-3.5f, 0, -D / 2), new Vector3(3.5f, 0, D / 2), st, new List<Vector4> { new Vector4(0, 1.6f, 1.1f, 2.2f) }, new List<Vector4> { new Vector4(2, 0, 1.6f, 1.2f) });
+            st.ext = new ExtStyle { wall = 0, wallC = H("f4dcd4"), trim = H("fffaf4"), roofC = H("6a4a58"), shutter = H("8a4a6a"), windowBoxes = true, chimney = true, door = H("6a9a6a"), number = "12", plain = 2 };
+            // behind the parlour: her kitchen (a side door to the garden), the bathroom and her bedroom
+            var wing = new[] { new WingRoom(RoomKind.Kitchen, -3.4f, -1.0f, -2.4f, true), new WingRoom(RoomKind.Bath, -0.8f, 1.05f, 0.25f), new WingRoom(RoomKind.Bedroom, 1.25f, 3.4f, 2.4f) };
+            Wing(root, info, -D / 2, 4.2f, 2.5f, st.ext, new WingLook
+            {
+                units = C("cfdcc0"), worktop = C("8a6a4a"), tile = C("f4e4d4"), kitchenWall = H("f6eedc"), kitchenWall2 = H("e4d8bc"),
+                bathWall = H("f6e0e6"), bathWall2 = H("e8c8d2"), tub = C("f4f0f6"), vanity = C("f0e8ec"),
+                bedWall = H("f0e2e8"), bedWall2 = H("d8b8c8"), bedPattern = 2, carpetA = H("b89aa8"), carpetB = H("98788a"), sheet = C("d88aa8"), bedWood = C("8a5a3a"), wardrobe = C("8a5a3a"),
+            }, wing, 1101);
+            var open = new List<Vector4> { new Vector4(0, 1.6f, 1.1f, 2.2f) };
+            WingDoors(open, -3.5f, 3.5f, wing);
+            Room(root, new Vector3(-3.5f, 0, -D / 2), new Vector3(3.5f, 0, D / 2), st, open, new List<Vector4> { new Vector4(2, 0, 1.6f, 1.2f) });
             HouseFront(root, info, rng, D, H("7cc860"), H("62b050"), false, 1.6f, 0);
             EnvArt.Obj("Sofa", EnvArt.Sofa(C("c86a8a"), 2.0f), root, new Vector3(0.4f, 0, 1.9f), 180);
             EnvArt.Obj("Rug", EnvArt.Rug(new Vector2(2.4f, 1.6f), C("8a4a6a"), C("f0c870")), root, new Vector3(0.4f, 0, 0.4f), 0, false);
             EnvArt.Obj("Table", EnvArt.Table(new Vector3(0.7f, 0.45f, 0.7f), C("8a5a34"), true), root, new Vector3(0.4f, 0, 0.5f), 0);
             EnvArt.Obj("Lamp", EnvArt.Lamp(C("f4d0a0")), root, new Vector3(-2.9f, 0, 2.9f), 0);
             EnvArt.Obj("Shelf", EnvArt.Shelf(new Vector3(1.0f, 1.8f, 0.35f), C("7a4a2a"), 4, rng), root, new Vector3(2.8f, 0, -1.0f), -90);
-            EnvArt.Obj("Painting", EnvArt.Painting(new Vector2(0.7f, 0.5f), 3), root, new Vector3(1.6f, 1.7f, -3.42f), 0, false);
+            EnvArt.Obj("Painting", EnvArt.Painting(new Vector2(0.7f, 0.5f), 3), root, new Vector3(-1.5f, 1.7f, 3.42f), 180, false);
             EnvArt.Obj("Painting2", EnvArt.Painting(new Vector2(0.5f, 0.6f), 5), root, new Vector3(-3.42f, 1.6f, -1.6f), 90, false);
             EnvArt.Obj("Chair", EnvArt.Chair(C("c86a8a")), root, new Vector3(-2.4f, 0, 0.8f), 120);
             EnvArt.Obj("CeilLamp", EnvArt.CeilingLamp(C("f8e0c0")), root, new Vector3(0, 2.8f, 0), 0, false);
             PointLight(root, new Vector3(0, 2.4f, 0), H("ffe0c0"), 7, 0.8f);
             info.tankSlots.Add(new TankSlot { spec = new TankSpec { size = new Vector3(0.9f, 0.5f, 0.4f), frame = 1, stand = 1, standHeight = 0.7f, substrate = 0, background = 1, seed = rng.Next() }, pos = new Vector3(-1.0f, 0, -3.05f), yaw = 0 });
-            info.customerPos = new Vector3(1.0f, 0, 2.0f); info.customerYaw = 200; info.customerLook = 1;
+            info.customerPos = new Vector3(1.9f, 0, 1.0f); info.customerYaw = 200; info.customerLook = 1;
+            info.roam.AddRange(new[] { new Vector3(0.4f, 0, 1.12f), new Vector3(-1.8f, 0, 1.7f), new Vector3(2.1f, 0, -0.6f), new Vector3(-2.6f, 0, -0.6f) });
             info.music = 1;
         }
 
@@ -1154,8 +1170,17 @@ namespace TF
             Lights(H("e8e0ff"), 0.9f, new Vector3(25, 120, 0), H("9090b8"), H("4a4050"), H("2a3a6a"), H("e08a6a"), H("5a5060"), 0.3f, 0.2f);
             var st = new RoomStyle { wallA = H("c8d8a8"), wallB = H("a8b888"), wallPattern = 0, floorA = H("6a6a8a"), floorB = H("4a4a6a"), floorType = 3, height = 2.6f };
             float D = 5;
-            st.ext = new ExtStyle { wall = 1, wallC = H("a85a40"), wallC2 = H("d8cfc4"), trim = H("e8e2d6"), roof = 1, door = H("3a5a8a"), number = "4B", canopy = false };
-            Room(root, new Vector3(-2.5f, 0, -D / 2), new Vector3(2.5f, 0, D / 2), st, new List<Vector4> { new Vector4(0, 1.3f, 1.0f, 2.1f) }, new List<Vector4> { new Vector4(2, 0.5f, 1.2f, 1.0f) });
+            st.ext = new ExtStyle { wall = 1, wallC = H("a85a40"), wallC2 = H("d8cfc4"), trim = H("e8e2d6"), roof = 1, door = H("3a5a8a"), number = "4B", canopy = false, plain = 2 };
+            // a shower room and a kitchenette at the back
+            var wing = new[] { new WingRoom(RoomKind.Bath, -2.4f, -0.6f, -1.5f), new WingRoom(RoomKind.Kitchen, -0.4f, 2.4f, 1.7f) };
+            Wing(root, info, -D / 2, 2.6f, 2.35f, st.ext, new WingLook
+            {
+                units = C("e4e4e0"), worktop = C("3a3a40"), tile = C("d4dce4"), kitchenWall = H("e4ead4"), kitchenWall2 = H("c8d0b4"), kitchenFloorA = H("c8c4bc"), kitchenFloorB = H("8a8680"),
+                bathWall = H("dce8e4"), bathWall2 = H("b8ccc4"), vanity = C("d8d8d4"),
+            }, wing, 1102);
+            var open = new List<Vector4> { new Vector4(0, 1.3f, 1.0f, 2.1f) };
+            WingDoors(open, -2.5f, 2.5f, wing);
+            Room(root, new Vector3(-2.5f, 0, -D / 2), new Vector3(2.5f, 0, D / 2), st, open, new List<Vector4> { new Vector4(2, 0.5f, 1.2f, 1.0f) });
             HouseFront(root, info, rng, D, H("5aa048"), H("4a8a3a"), false, 1.3f, 1);
             EnvArt.Obj("Bed", EnvArt.Bed(C("5a7ac8"), C("4a3a2a")), root, new Vector3(-1.4f, 0, 0.3f), 90);
             EnvArt.Obj("Desk", EnvArt.Desk(C("9a7a5a"), true), root, new Vector3(1.7f, 0, -0.4f), -90);
@@ -1170,7 +1195,8 @@ namespace TF
             PointLight(root, new Vector3(0.5f, 2.2f, 0), H("d0c0ff"), 6, 0.9f);
             PointLight(root, new Vector3(1.6f, 1.0f, -0.4f), H("40ff80"), 2.5f, 0.6f);
             info.tankSlots.Add(new TankSlot { spec = new TankSpec { size = new Vector3(0.6f, 0.4f, 0.35f), frame = 5, stand = 2, standHeight = 0.75f, substrate = 3, background = 5, seed = rng.Next() }, pos = new Vector3(0.6f, 0, -2.1f), yaw = 0 });
-            info.customerPos = new Vector3(-1.2f, 0.45f, 0.4f); info.customerYaw = 160; info.customerLook = 2;
+            info.customerPos = new Vector3(-0.4f, 0, 1.6f); info.customerYaw = 160; info.customerLook = 2;
+            info.roam.AddRange(new[] { new Vector3(0.5f, 0, 0.4f), new Vector3(-0.3f, 0, -1.3f), new Vector3(-1.4f, 0, 1.7f) });
             info.music = 2;
         }
 
@@ -1206,11 +1232,20 @@ namespace TF
             Lights(H("fff0d0"), 1.3f, new Vector3(45, 70, 0), H("b0c0d8"), H("6a5a40"), H("5aa0f0"), H("d8ecff"), H("90a0a8"));
             var st = new RoomStyle { wallA = H("f4e8c8"), wallB = H("e0d0a8"), wallPattern = 2, floorA = H("b88a5a"), floorB = H("8a603a"), floorType = 0, height = 2.8f };
             float D = 9;
-            st.ext = new ExtStyle { wall = 0, wallC = H("c8dcec"), trim = H("ffffff"), roofC = H("4a5060"), shutter = H("2a4a6a"), windowBoxes = true, chimney = true, door = H("c84a3a"), number = "27" };
-            Room(root, new Vector3(-5, 0, -D / 2), new Vector3(5, 0, D / 2), st, new List<Vector4> { new Vector4(0, 2.5f, 1.2f, 2.2f) }, new List<Vector4> { new Vector4(0, -2, 2.4f, 1.3f), new Vector4(2, 0, 2.0f, 1.3f) });
+            st.ext = new ExtStyle { wall = 0, wallC = H("c8dcec"), trim = H("ffffff"), roofC = H("4a5060"), shutter = H("2a4a6a"), windowBoxes = true, chimney = true, door = H("c84a3a"), number = "27", plain = 2 };
+            // a family home: a big kitchen (side door to the garden), the bathroom and the parents' bedroom at the back
+            var wing = new[] { new WingRoom(RoomKind.Kitchen, -4.9f, -0.4f, -3.4f, true), new WingRoom(RoomKind.Bath, -0.2f, 2.0f, 1.4f), new WingRoom(RoomKind.Bedroom, 2.2f, 4.9f, 4.2f) };
+            Wing(root, info, -D / 2, 4.2f, 2.5f, st.ext, new WingLook
+            {
+                units = C("f2efe8"), worktop = C("4a4a52"), tile = C("dce8f0"), kitchenWall = H("eef2f4"), kitchenWall2 = H("d4dce4"),
+                bedWall = H("dce6f0"), bedWall2 = H("b8c8dc"), bedPattern = 0, carpetA = H("8a9ab0"), carpetB = H("6a7a90"), sheet = C("e8e4d8"), bedWood = C("6a4a34"), wardrobe = C("f0ece4"),
+            }, wing, 1104);
+            var open = new List<Vector4> { new Vector4(0, 2.5f, 1.2f, 2.2f) };
+            WingDoors(open, -5f, 5f, wing);
+            Room(root, new Vector3(-5, 0, -D / 2), new Vector3(5, 0, D / 2), st, open, new List<Vector4> { new Vector4(0, -2, 2.4f, 1.3f), new Vector4(2, 0, 2.0f, 1.3f) });
             HouseFront(root, info, rng, D, H("80d068"), H("68b858"), false, 2.5f, 0);
             EnvArt.Obj("Sofa", EnvArt.Sofa(C("5a8ac8"), 2.6f), root, new Vector3(0, 0, 1.6f), 180);
-            EnvArt.Obj("TV", EnvArt.TV(1.4f), root, new Vector3(0, 0, -4.2f), 0);
+            EnvArt.Obj("TV", EnvArt.TV(1.4f), root, new Vector3(-0.3f, 0, -4.2f), 0);
             EnvArt.Obj("Rug", EnvArt.Rug(new Vector2(3.0f, 2.2f), C("c86a3a"), C("f0e0a0")), root, new Vector3(0, 0, -0.5f), 0, false);
             EnvArt.Obj("Table", EnvArt.Table(new Vector3(1.2f, 0.42f, 0.6f), C("8a5a34")), root, new Vector3(0, 0, 0.2f), 0);
             EnvArt.Obj("Shelf", EnvArt.Shelf(new Vector3(1.2f, 2.0f, 0.4f), C("8a5a34"), 4, rng), root, new Vector3(4.6f, 0, 2.5f), -90);
@@ -1223,7 +1258,8 @@ namespace TF
             PointLight(root, new Vector3(0, 2.4f, 0), H("fff0d0"), 9, 0.8f);
             info.tankSlots.Add(new TankSlot { spec = new TankSpec { size = new Vector3(1.2f, 0.55f, 0.45f), frame = 0, stand = 1, standHeight = 0.72f, substrate = 0, background = 4, seed = rng.Next() }, pos = new Vector3(-4.55f, 0, -1.4f), yaw = 90 });
             info.tankSlots.Add(new TankSlot { spec = new TankSpec { size = new Vector3(0.7f, 0.45f, 0.4f), frame = 1, stand = 1, standHeight = 0.8f, substrate = 1, background = 1, seed = rng.Next() }, pos = new Vector3(3.0f, 0, -4.1f), yaw = 0 });
-            info.customerPos = new Vector3(-1.0f, 0, 1.6f); info.customerYaw = 200; info.customerLook = 4;
+            info.customerPos = new Vector3(-2.0f, 0, 1.3f); info.customerYaw = 200; info.customerLook = 4;
+            info.roam.AddRange(new[] { new Vector3(1.9f, 0, 0.5f), new Vector3(3.8f, 0, 2.6f), new Vector3(-3.6f, 0, -1.4f), new Vector3(0.6f, 0, 2.6f) });
             info.music = 1;
         }
 
@@ -1272,8 +1308,18 @@ namespace TF
             Lights(H("fff4e0"), 1.35f, new Vector3(55, 40, 0), H("c0c0d8"), H("7a6a50"), H("5ab0ff"), H("e8f4ff"), H("b0b8c0"));
             var st = new RoomStyle { wallA = H("f8f0e0"), wallB = H("e8d8b8"), wallPattern = 2, floorA = H("f0ece4"), floorB = H("2a2a2a"), floorType = 4, height = 4.0f, trim = H("d4aa3a") };
             float D = 12;
-            st.ext = new ExtStyle { wall = 2, wallC = H("f4e6cc"), trim = H("fffaf0"), roof = 2, roofTex = 1, roofC = H("c0603a"), shutter = H("3a6a5a"), windowBoxes = true, chimney = true, portico = true, door = H("6a3a2a"), plinth = H("b8ac98"), pitch = 24f, number = "1" };
-            Room(root, new Vector3(-7, 0, -D / 2), new Vector3(7, 0, D / 2), st, new List<Vector4> { new Vector4(0, 0, 2.2f, 3.0f) }, new List<Vector4> { new Vector4(0, -4, 2.6f, 2.0f), new Vector4(0, 4, 2.6f, 2.0f), new Vector4(2, 0, 3f, 2f), new Vector4(3, 0, 3f, 2f) });
+            st.ext = new ExtStyle { wall = 2, wallC = H("f4e6cc"), trim = H("fffaf0"), roof = 2, roofTex = 1, roofC = H("c0603a"), shutter = H("3a6a5a"), windowBoxes = true, chimney = true, portico = true, door = H("6a3a2a"), plinth = H("b8ac98"), pitch = 24f, number = "1", plain = 2 };
+            // the private rooms behind the hall: a kitchen with a side door, the master bedroom, a marble bathroom
+            var wing = new[] { new WingRoom(RoomKind.Kitchen, -6.8f, -3.0f, -4.5f, true), new WingRoom(RoomKind.Bedroom, -2.8f, 2.8f, 2.0f), new WingRoom(RoomKind.Bath, 3.0f, 6.8f, 4.5f) };
+            Wing(root, info, -D / 2, 5.0f, 3.0f, st.ext, new WingLook
+            {
+                units = C("2a3a4a"), worktop = C("ece8e0"), tile = C("f4f0ea"), kitchenWall = H("f4efe4"), kitchenWall2 = H("e0d6c4"), kitchenFloorA = H("f0ece4"), kitchenFloorB = H("2a2a2a"),
+                bathWall = H("f4f0ea"), bathWall2 = H("e0d8cc"), bathFloorA = H("f4f2ee"), bathFloorB = H("c8bca8"), tub = C("fbfaf6"), vanity = C("2a3a4a"),
+                bedWall = H("f0e6d2"), bedWall2 = H("dccaa8"), bedPattern = 2, carpetA = H("8a2a4a"), carpetB = H("6a1a34"), sheet = C("8a2a4a"), bedWood = C("4a2a1a"), wardrobe = C("5a3a24"), trim = H("d4aa3a"),
+            }, wing, 1106);
+            var open = new List<Vector4> { new Vector4(0, 0, 2.2f, 3.0f) };
+            WingDoors(open, -7f, 7f, wing);
+            Room(root, new Vector3(-7, 0, -D / 2), new Vector3(7, 0, D / 2), st, open, new List<Vector4> { new Vector4(0, -4, 2.6f, 2.0f), new Vector4(0, 4, 2.6f, 2.0f), new Vector4(2, 0, 3f, 2f), new Vector4(3, 0, 3f, 2f) });
             HouseFront(root, info, rng, D, H("78d060"), H("60b850"), false, 0, 0);
             EnvArt.Obj("Sofa1", EnvArt.Sofa(C("8a2a4a"), 2.6f), root, new Vector3(-3.5f, 0, 2.5f), 180);
             EnvArt.Obj("Sofa2", EnvArt.Sofa(C("8a2a4a"), 2.6f), root, new Vector3(3.5f, 0, 2.5f), 180);
@@ -1285,12 +1331,13 @@ namespace TF
             }
             var statue = new MB(); statue.Box(new Vector3(0, 0.5f, 0), new Vector3(0.6f, 1f, 0.6f), C("e8e0d0")); statue.Sphere(new Vector3(0, 1.4f, 0), new Vector3(0.35f, 0.5f, 0.3f), C("d4aa3a"), 8, 12);
             EnvArt.Obj("Statue", statue, root, new Vector3(-6.0f, 0, -4.8f), 0);
-            EnvArt.Obj("Painting", EnvArt.Painting(new Vector2(1.6f, 1.1f), 21), root, new Vector3(-4f, 2.2f, -5.92f), 0, false);
+            EnvArt.Obj("Painting", EnvArt.Painting(new Vector2(1.6f, 1.1f), 21), root, new Vector3(0, 3.1f, -5.92f), 0, false);
             EnvArt.Obj("Chandelier", EnvArt.CeilingLamp(C("f4d470")), root, new Vector3(0, 4.0f, 0.5f), 0, false);
             PointLight(root, new Vector3(0, 3.4f, 0.5f), H("fff0c8"), 12, 1.1f);
             info.tankSlots.Add(new TankSlot { spec = new TankSpec { size = new Vector3(2.4f, 0.8f, 0.7f), frame = 3, stand = 3, standHeight = 0.65f, substrate = 4, background = 1, seed = rng.Next() }, pos = new Vector3(0, 0, -5.3f), yaw = 0 });
             info.tankSlots.Add(new TankSlot { spec = new TankSpec { size = new Vector3(0.8f, 0.5f, 0.45f), frame = 3, stand = 3, standHeight = 0.8f, substrate = 1, background = 1, seed = rng.Next() }, pos = new Vector3(6.4f, 0, 0.5f), yaw = -90 });
-            info.customerPos = new Vector3(3.5f, 0, 2.4f); info.customerYaw = 200; info.customerLook = 6;
+            info.customerPos = new Vector3(1.2f, 0, 1.4f); info.customerYaw = 200; info.customerLook = 6;
+            info.roam.AddRange(new[] { new Vector3(-2.0f, 0, 1.0f), new Vector3(2.0f, 0, 0.9f), new Vector3(-4.8f, 0, -3.2f), new Vector3(5.2f, 0, 0.5f), new Vector3(-3.5f, 0, 3.6f) });
             info.music = 4;
         }
 
