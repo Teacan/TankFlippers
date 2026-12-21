@@ -56,6 +56,7 @@ namespace TF
         readonly Dictionary<int, float> catchCd = new Dictionary<int, float>();
         // siphon
         int pumps; float primeT; bool siphonFlow; TankRt siphonTank; Vector3 siphonAt;
+        float deepReach; // extra ray length for the brush / vac at a deep tank (see Update)
 
         // water
         float waterAcc, murkAcc, waterSend; int waterTank = -1;
@@ -219,7 +220,7 @@ namespace TF
             if (!handMode) handOff = Vector2.Lerp(handOff, Vector2.zero, 1 - Mathf.Exp(-10 * dt));
             // aim from the upright eye: leaning in (PlayerController.LeanTo) must not extend the reach
             var origin = cam.transform.position - (PlayerController.I != null ? PlayerController.I.LeanOffset : Vector3.zero); var dir = HandDir(cam.transform);
-            float reach = carry >= 0 ? 6f : tool == ToolId.Washer ? 6.5f : tool == ToolId.Net ? 3.2f : tool == ToolId.Shrink ? 4f : 2.8f;
+            float reach = carry >= 0 ? 6f : tool == ToolId.Washer ? 6.5f : tool == ToolId.Net ? 3.2f : tool == ToolId.Shrink ? 4f : 2.8f + deepReach;
             bool hitG = Physics.Raycast(origin, dir, out var hg, reach, Layers.Aim, QueryTriggerInteraction.Ignore);
             bool hitN = Physics.Raycast(origin, dir, out var hn, reach, Layers.AimNoGlass, QueryTriggerInteraction.Ignore);
             // the glass-ignoring ray may only reach INTO a tank through one pane: never out through a second pane
@@ -254,6 +255,8 @@ namespace TF
             }
             else aimPoint = origin + dir * reach;
             np.AimPoint = aimPoint;
+            // the brush and the vac reach further into a deep tank (next frame's ray; the glass is always hit first)
+            deepReach = (tool == ToolId.Brush || tool == ToolId.GravelVac) && aimTank != null && aimTank.v != null ? aimTank.v.DeepReach : 0f;
 
             bool reelHandled = false;
             if (!In.Blocked)
@@ -844,12 +847,12 @@ namespace TF
             if (reelHandled) return false;
             bool aimBucket = aimProp != null && aimProp.def.model == PM.Bucket;
             bool aimSell = aimStation != null && aimStation.kind == IK.SellBin;
-            bool canDip = aimTank != null && aimTank.level > 0.12f && Vector3.Distance(origin, aimTank.v.transform.position) < 3.4f;
+            bool canDip = aimTank != null && aimTank.level > 0.12f && Mathf.Min(Vector3.Distance(origin, aimTank.v.transform.position), aimTank.v.DistTo(origin) + 1.2f) < 3.4f;
 
             // ---- the net is in the water: chase fish with the mouse
             if (netIn)
             {
-                if (!In.LMB || netTank == null || netTank.v == null || netTank.level < 0.08f || Vector3.Distance(origin, netTank.v.transform.position) > 4.6f) LiftNet();
+                if (!In.LMB || netTank == null || netTank.v == null || netTank.level < 0.08f || Mathf.Min(Vector3.Distance(origin, netTank.v.transform.position), netTank.v.DistTo(origin) + 1.2f) > 4.6f) LiftNet();
                 else
                 {
                     NetDrive(origin, dt);
@@ -1078,10 +1081,19 @@ namespace TF
             np.AimPoint = siphonAt;
             if (!siphonFlow) return true;
             waterTank = siphonTank.id;
-            waterAcc -= dt * 0.09f * rate * Meta.I.HoseMul;
+            waterAcc -= dt * 0.09f * rate * Meta.I.HoseMul * VolMul(siphonTank);
             if (Random.value < dt * 14) Fx.Bubbles(siphonAt + Vector3.up * 0.05f, 2);
             if (Random.value < dt * 10) Fx.Splash(floor + toUser * 0.25f, Vector3.up, 2);
             return true;
+        }
+
+        /// <summary>Hoses and siphons move litres, not "tank fractions": a venue tank with forty cubic metres fills (and
+        /// drains) slower than a living-room tank. Anything up to 4 m³ (every house job) is unchanged; ponds too.</summary>
+        static float VolMul(TankRt t)
+        {
+            if (t == null || t.v == null || t.v.spec.Pond) return 1f;
+            var s = t.v.spec.size;
+            return 1f / Mathf.Max(1f, Mathf.Sqrt(s.x * s.y * s.z / 4f));
         }
 
         // ================================================================== TRAILER HOSE (fill)
@@ -1110,7 +1122,7 @@ namespace TF
                     fullHold = aimTank.level >= 0.999f ? fullHold + dt : 0f;
                     if (aimTank.level < 0.999f || (!aimTank.v.spec.Pond && fullHold > 0.5f))
                     {
-                        waterAcc += dt * 0.14f * Meta.I.HoseMul;
+                        waterAcc += dt * 0.14f * Meta.I.HoseMul * VolMul(aimTank);
                         murkAcc -= dt * 0.05f;
                         if (Random.value < dt * 12) Fx.Splash(aimTank.v.LocalToWorld(new Vector3(0, aimTank.v.WaterTopLocal, 0)) + Random.insideUnitSphere * 0.12f, Vector3.up, 2);
                         if (aimTank.level >= 0.999f && Random.value < dt * 10)
@@ -1211,7 +1223,7 @@ namespace TF
                     }
                     break;
                 case ToolId.Brush:
-                    radius = 0.06f; strength = Mathf.RoundToInt(22 * tierMul); maxDist = aimTank != null && aimTank.v.spec.Pond ? 3.0f : 2.4f; // long handle: reaches across a pond
+                    radius = 0.06f; strength = Mathf.RoundToInt(22 * tierMul); maxDist = aimTank != null && aimTank.v.spec.Pond ? 3.0f : 2.4f + (aimTank != null ? aimTank.v.DeepReach : 0f); // long handle: reaches across a pond (and into a deep venue tank)
                     if (hitN)
                     {
                         var pr = World.I.PropAt(hn.collider);
@@ -1234,7 +1246,7 @@ namespace TF
                     }
                     break;
                 case ToolId.GravelVac:
-                    radius = tier >= 3 ? 0.11f : tier == 2 ? 0.09f : 0.07f; strength = Mathf.RoundToInt(20 * tierMul); maxDist = 2.4f;
+                    radius = tier >= 3 ? 0.11f : tier == 2 ? 0.09f : 0.07f; strength = Mathf.RoundToInt(20 * tierMul); maxDist = 2.4f + (aimTank != null && aimTank.v != null ? aimTank.v.DeepReach : 0f);
                     if (hitN)
                     {
                         var ds = hn.collider.GetComponent<DirtSurface>();

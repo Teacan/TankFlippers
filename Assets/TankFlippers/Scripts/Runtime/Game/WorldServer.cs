@@ -70,7 +70,7 @@ namespace TF
             E(Op.LoadLoc).I(epoch + 1).I(loc).I(seed);
             Commit();
             jobFish.Clear(); jobDecorNew.Clear(); jobJunk.Clear(); jobSlotsNeeded.Clear(); jobDecorOrig.Clear(); jobSlotOrig.Clear(); jobEquipIds.Clear(); jobSlotTouched.Clear(); jobOut = "";
-            latchedDrain = latchedRefill = allCaughtOnce = false; jobFishCaught.Clear(); tanksDrained.Clear(); tanksRefilled.Clear(); customerNpc = -1; shoppers.Clear(); shopperTimer = 8f;
+            latchedDrain = latchedRefill = allCaughtOnce = false; jobFishCaught.Clear(); tanksDrained.Clear(); tanksRefilled.Clear(); customerNpc = -1; shoppers.Clear(); visitors.Clear(); shopperTimer = 8f;
             jobGravelOrig.Clear(); jobGravelPoured.Clear(); jobStockTotal = 0;
             jobBrought.Clear(); loadNext = 0;
             ResetNightServer();
@@ -1604,7 +1604,7 @@ namespace TF
                     }
                 }
                 // decor
-                int nDecor = pond ? 3 + rng.Next(0, 3) : Mathf.RoundToInt(spec.size.x * 4 + rng.Next(0, 3));
+                int nDecor = pond ? 3 + rng.Next(0, 3) : Mathf.Min(24, Mathf.RoundToInt(spec.size.x * 4 + rng.Next(0, 3))); // a 14 m tank had 56
                 for (int k = 0; k < nDecor; k++)
                 {
                     var d = decorPool[rng.Next(decorPool.Count)];
@@ -1666,6 +1666,7 @@ namespace TF
             E(Op.NpcGoal).I(customerNpc).V(custAt).B(0);
             Commit();
             customerStateT = 6f; customerWatching = false;
+            SpawnVisitors();
             // the neglected tanks have snails and lime crust inside: a job for a shrunk diver (paid per critter)
             foreach (var t in new List<TankRt>(tanks.Values))
                 if (!t.shop && t.level > 0.3f && !t.v.spec.Pond)
@@ -1735,6 +1736,7 @@ namespace TF
             E(Op.NpcGoal).I(customerNpc).V(custAt).B(0);
             Commit();
             customerStateT = 6f; customerWatching = false;
+            SpawnVisitors();
         }
 
         void EvaluateTasks()

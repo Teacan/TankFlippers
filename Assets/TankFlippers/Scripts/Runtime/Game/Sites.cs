@@ -8,7 +8,7 @@ namespace TF
     public class Scenery : MonoBehaviour { }
 
     // ====================================================================== job sites in the town
-    // The day jobs (locations 1-13) stand on their own lots in Harbour Heights, the district south of the town:
+    // The day jobs (locations 1-13, and the big venues 16-18) stand on their own lots in Harbour Heights, the district south of the town:
     // Harbour Road with houses on both sides and Coast Road along the sea. Only one location is "live" at a time:
     //  * at the shop (loc 0) the town is built round the shop and every job site stands on its lot as scenery;
     //  * at a job the job's own builder runs at the origin as always, and the whole town (shop, stores, the other
@@ -20,16 +20,24 @@ namespace TF
         /// <summary>Set false (-tf_townjobs 0) to build the jobs as the old stand-alone worlds.</summary>
         public static bool TownJobs = true;
 
-        struct SiteDef { public int loc; public float x, road, yaw; public SiteDef(int l, float x, float road, float yaw) { loc = l; this.x = x; this.road = road; this.yaw = yaw; } }
+        struct SiteDef
+        {
+            public int loc; public float x, road, yaw, halfW;
+            public SiteDef(int l, float x, float road, float yaw, float halfW = SiteHalfW) { loc = l; this.x = x; this.road = road; this.yaw = yaw; this.halfW = halfW; }
+        }
         // yaw 180: the house is north of the road (its front faces -z); yaw 0: south of it, facing +z
         static readonly SiteDef[] SiteTable =
         {
             new SiteDef(1, -71f, HarbourZ, 180), new SiteDef(2, 4f, HarbourZ, 180), new SiteDef(3, 46f, HarbourZ, 180), new SiteDef(4, 110f, HarbourZ, 180), new SiteDef(5, 149f, HarbourZ, 180),
             new SiteDef(12, -71f, HarbourZ, 0), new SiteDef(6, 4f, HarbourZ, 0), new SiteDef(7, 46f, HarbourZ, 0), new SiteDef(13, 110f, HarbourZ, 0), new SiteDef(9, 149f, HarbourZ, 0),
             new SiteDef(8, -71f, CoastZ, 180), new SiteDef(10, 4f, CoastZ, 180), new SiteDef(11, 110f, CoastZ, 180),
+            // the big venues fill the gaps along the bay: wider lots for wider buildings
+            new SiteDef(16, -33.5f, CoastZ, 180, 17.5f), new SiteDef(18, 57f, CoastZ, 180, 32f), new SiteDef(17, 149f, CoastZ, 180, 19f),
         };
 
-        public static bool InTownSite(int loc) => TownJobs && loc >= 1 && loc <= 13;
+        public static bool InTownSite(int loc) => TownJobs && IsDayJob(loc);
+        /// <summary>Half the width of a job's lot.</summary>
+        static float SiteHW(int loc) => Site(loc, out var d) ? d.halfW : SiteHalfW;
         public static IEnumerable<int> SiteLocs() { foreach (var s in SiteTable) yield return s.loc; }
         static bool Site(int loc, out SiteDef d)
         {
@@ -43,7 +51,8 @@ namespace TF
             switch (loc)
             {
                 case 1: return 7; case 2: return 5; case 3: return 8; case 4: return 9; case 5: return 9; case 6: return 12;
-                case 7: return 10; case 8: return 16; case 9: return 16; case 10: return 8; case 11: return 20; default: return 8;
+                case 7: return 10; case 8: return 16; case 9: return 16; case 10: return 8; case 11: return 20;
+                case 16: return 16; case 17: return 20; case 18: return 26; default: return 8;
             }
         }
         static bool IsYardJob(int loc) => loc == 12 || loc == 13;
@@ -53,7 +62,8 @@ namespace TF
         public static Rect SiteLotLocal(int loc)
         {
             float back = IsYardJob(loc) ? -11f : -SiteD(loc) * 0.5f - 10f;
-            return Rect.MinMaxRect(-SiteHalfW, back, SiteHalfW, SiteRoadZ(loc) - RoadNet.Clear);
+            float hw = SiteHW(loc);
+            return Rect.MinMaxRect(-hw, back, hw, SiteRoadZ(loc) - RoadNet.Clear);
         }
         /// <summary>Where the site's origin stands in the town, and which way its front faces.</summary>
         public static void SiteFrame(int loc, out Vector3 pos, out float yaw)
@@ -132,6 +142,9 @@ namespace TF
                 case 10: Lighthouse(root, info, rng); break;
                 case 12: Backyard(root, info, rng, 0); break;
                 case 13: Backyard(root, info, rng, 1); break;
+                case 16: Manor(root, info, rng); break;
+                case 17: ZooHouse(root, info, rng); break;
+                case 18: SeaLife(root, info, rng); break;
                 default: Splashtopia(root, info, rng); break;
             }
         }

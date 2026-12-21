@@ -212,6 +212,51 @@ namespace TF
         public Npc CustomerNpc => customerNpc >= 0 && npcs.TryGetValue(customerNpc, out var n) ? n : null;
         readonly List<Shopper> shoppers = new List<Shopper>();
 
+        // ------------------------------------------------------------------ venue visitors
+        // The zoo and Sea Life Bay are open while you work: visitors (kind 1, so no fines, they just yelp when splashed)
+        // stroll from tank to tank, stop, point and chat. One of them moves on every couple of seconds.
+        readonly List<int> visitors = new List<int>();
+        float visitorT;
+        static readonly string[] VisitorNames = { "Tourist", "School Kid", "Fish Fan", "Grandpa", "Photographer", "Teacher", "Toddler", "Student", "Day Tripper", "Grandma", "Couple", "Biology Nerd" };
+        static readonly string[] VisitorLines = { "Mum, look! That one's huge!", "Is that Nemo?", "Don't tap the glass, Kevin.", "They clean it by hand?!", "That fish is staring at me.",
+            "Can I swim in there?", "I want one for my room.", "Do fish sleep?", "Ooh, shiny.", "Take a picture of me with the fish!", "Excuse me, where's the toilet?", "Is the cleaner part of the show?" };
+        static readonly string[] ZooLines = { "Where are the monkeys?", "It's so humid in here.", "Is that a piranha?!", "That log just moved.", "The frogs are in the next house, love." };
+        static readonly string[] SeaLines = { "Daddy, a SHARK!", "Look at the jellyfish!", "How deep is it?", "Is the whale real?", "Can we touch the starfish?", "Do the sharks eat the cleaners?" };
+
+        void SpawnVisitors()
+        {
+            visitors.Clear();
+            if (info.visitors <= 0 || info.visitSpots.Count == 0) return;
+            for (int i = 0; i < info.visitors; i++)
+            {
+                int id = nextNpcId++;
+                var at = CustomerSpot(info.visitSpots[srng.Next(info.visitSpots.Count)] + new Vector3((float)srng.NextDouble() - 0.5f, 0, (float)srng.NextDouble() - 0.5f));
+                E(Op.NpcSpawn).I(id).I(1).V(at).F((float)srng.NextDouble() * 360f).I(0).Str(VisitorNames[srng.Next(VisitorNames.Length)]);
+                E(Op.NpcGoal).I(id).V(at).B(2);
+                visitors.Add(id);
+            }
+            Commit();
+            visitorT = 2f;
+        }
+
+        void ServerVisitors(float dt)
+        {
+            if (visitors.Count == 0) return;
+            visitorT -= dt;
+            if (visitorT > 0) return;
+            visitorT = 1.5f + (float)srng.NextDouble() * 1.8f;
+            int id = visitors[srng.Next(visitors.Count)];
+            if (!npcs.ContainsKey(id)) { visitors.Remove(id); return; }
+            var spot = info.visitSpots[srng.Next(info.visitSpots.Count)] + new Vector3((float)srng.NextDouble() - 0.5f, 0, (float)srng.NextDouble() - 0.5f) * 1.4f;
+            E(Op.NpcGoal).I(id).V(CustomerSpot(spot)).B(2);
+            if (srng.NextDouble() < 0.22)
+            {
+                var pool = locId == 17 && srng.NextDouble() < 0.5 ? ZooLines : locId == 18 && srng.NextDouble() < 0.5 ? SeaLines : VisitorLines;
+                E(Op.NpcSay).I(id).Str(pool[srng.Next(pool.Length)]);
+            }
+            Commit();
+        }
+
         /// <summary>A root-local spot for the job's resident, moved out of any furniture it would stand in (world space).</summary>
         Vector3 CustomerSpot(Vector3 local)
         {
@@ -253,7 +298,7 @@ namespace TF
                     Commit();
                 }
             }
-            if (locId != 0) return;
+            if (locId != 0) { ServerVisitors(dt); return; }
             // shop: shoppers come in, look at display tanks, buy fish
             shopperTimer -= dt;
             if (shopperTimer <= 0)

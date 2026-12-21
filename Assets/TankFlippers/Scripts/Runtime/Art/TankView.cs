@@ -46,6 +46,18 @@ namespace TF
         float shownLevel = -1;
 
         public Vector3 Inner => spec.size;
+        /// <summary>Distance from a world point to the glass box (0 inside it). Reach checks use this instead of the distance
+        /// to the tank's centre, which is 7 m away at the end of the 14 m Sea Life tank.</summary>
+        public float DistTo(Vector3 world)
+        {
+            var p = transform.InverseTransformPoint(world);
+            float dx = Mathf.Max(0, Mathf.Abs(p.x) - spec.size.x * 0.5f), dz = Mathf.Max(0, Mathf.Abs(p.z) - spec.size.z * 0.5f);
+            float y0 = glassBottom, y1 = glassBottom + spec.size.y;
+            float dy = p.y < y0 ? y0 - p.y : p.y > y1 ? p.y - y1 : 0;
+            return Mathf.Sqrt(dx * dx + dy * dy + dz * dz);
+        }
+        /// <summary>Extra reach for the long-handled brush and the gravel vac in deep tanks (venues): 0 up to 1.2 m deep.</summary>
+        public float DeepReach => spec.Pond ? 0f : Mathf.Clamp((spec.size.z - 1.2f) * 0.8f, 0f, 2.4f);
         /// <summary>How far the rock wall (backdrop 2) reaches into the inner box from the back; fish keep clear of it.</summary>
         public float backInset;
         /// <summary>The 3D rock wall of a "Rock Wall" backdrop (null otherwise). It hides the back glass from the inside.</summary>
@@ -884,7 +896,8 @@ namespace TF
             var rng = new System.Random(spec.seed * 31 + 7 + type);
             float area = s.x * s.z;
             float pr = coarse ? 0.0075f : 0.0045f, density = coarse ? 1f : type == 5 ? 0.16f : 0.1f;
-            int maxN = coarse ? 1700 : 480;
+            // big venue tanks get more (and so finer) pebbles: a fixed count made 20 cm boulders across a 14 m bed
+            int maxN = coarse ? Mathf.RoundToInt(Mathf.Clamp(1700f * Mathf.Sqrt(area / 1.5f), 1700f, 5000f)) : 480;
             float cell = 1.8f * pr;
             float cnt = area / (cell * cell) * density;
             if (cnt > maxN) pr *= Mathf.Sqrt(cnt / maxN);

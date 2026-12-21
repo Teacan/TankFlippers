@@ -78,6 +78,7 @@ namespace TF
                 case "saveload": yield return TestBot.SaveLoad(); break;
                 case "tour": yield return TestBot.Tour(); break;
                 case "houses": yield return TestBot.Houses(); break;
+                case "venues": yield return TestBot.Venues(); break;
                 case "heist": yield return TestBot.Heist(); break;
                 case "decorate": yield return TestBot.Decorate(); break;
                 case "ui": yield return TestBot.Ui(); break;

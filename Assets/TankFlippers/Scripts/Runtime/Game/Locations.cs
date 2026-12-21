@@ -24,6 +24,10 @@ namespace TF
         /// <summary>Root-local spots all over a house (sofa, kitchen sink, bathroom basin, bedroom...) where its residents
         /// potter about. Empty = they keep to <see cref="customerPos"/>.</summary>
         public readonly List<Vector3> roam = new List<Vector3>();
+        /// <summary>Big venues (zoo, Sea Life): root-local spots where visitors wander, look at the tanks and get in the
+        /// way. <see cref="visitors"/> = how many come.</summary>
+        public readonly List<Vector3> visitSpots = new List<Vector3>();
+        public int visitors;
         /// <summary>The rooms of the house's back wing (Houses.cs).</summary>
         public readonly List<WingSpace> wing = new List<WingSpace>();
         /// <summary>Moves a tank footprint (root-local centre, half width) sideways out of any keep-clear zone.</summary>
@@ -157,6 +161,10 @@ namespace TF
             new LocDef { id = 13, name = "Tanaka Koi Garden", blurb = "A serene koi garden with stone lanterns. The koi are older than you and twice as calm.", client = "Mrs. Tanaka", level = 5, water = Water.Fresh, look = 13 },
             new LocDef { id = 14, name = "Moon Lake Nature Reserve", blurb = "A protected lake. No fishing. Especially not at night.", client = "Ranger Rick", level = 3, water = Water.Fresh, look = 14 },
             new LocDef { id = 15, name = "Villa Goldfinch (at night)", blurb = "The lights are on, the doors are locked. Somebody's home.", client = "Lady Goldfinch", level = 3, water = Water.Fresh, look = 6 },
+            // the big clients (Coast Road): a manor with a grand hall, the zoo's aquarium house, the Sea Life centre
+            new LocDef { id = 16, name = "Castellane Manor", blurb = "A manor on the coast. A marble hall, a library gallery and a tank the length of a bus.", client = "Baroness Castellane", level = 7, water = Water.Fresh, look = 17 },
+            new LocDef { id = 17, name = "Wildwood Zoo Aquarium House", blurb = "The zoo's rainforest house: a flooded forest tank, a Lake Malawi wall and a lot of school trips.", client = "Keeper Moss", level = 9, water = Water.Fresh, look = 18 },
+            new LocDef { id = 18, name = "Sea Life Bay", blurb = "The ocean centre on the bay. Its main tank holds 300,000 litres and a gallery runs round the top.", client = "Director Marlow", level = 11, water = Water.Salt, look = 19 },
         };
 
         public static LocDef Def(int id) => id >= 0 && id < Defs.Count ? Defs[id] : Defs[0];
@@ -164,6 +172,12 @@ namespace TF
         public static bool IsPond(int id) => id == 12 || id == 13;
         /// <summary>Night-job locations (lake poaching, fish heist).</summary>
         public static bool IsNight(int id) => id == 14 || id == 15;
+        /// <summary>The big venues (16-18): bigger buildings, bigger tanks, better pay.</summary>
+        public static bool IsVenue(int id) => id >= 16 && id <= 18;
+        /// <summary>Day-job locations: 1-13 and the venues.</summary>
+        public static bool IsDayJob(int id) => id >= 1 && id <= 13 || IsVenue(id);
+        /// <summary>Sea Life Bay: a tank so big it is never drained, re-stocked or rebuilt (no deep tasks, no gear swaps).</summary>
+        public static bool Massive(int id) => id == 18;
         /// <summary>The heist house starts with every room light off.</summary>
         public static bool StartsDark(int id) => false; // (the heist villa used to be dark: now its residents are up and about)
         /// <summary>Set while building a night variant of a day location (lights become moonlight).</summary>
@@ -190,7 +204,7 @@ namespace TF
                     else BuildSite(loc, rng, root, info);
                     break;
             }
-            if (loc >= 1 && loc <= 13) LoadingZone(root, info, InTownSite(loc) ? SiteLotLocal(loc) : (Rect?)null);
+            if (IsDayJob(loc)) LoadingZone(root, info, InTownSite(loc) ? SiteLotLocal(loc) : (Rect?)null);
             Debug.Log("[TF] Built location " + loc + " in " + sw.ElapsedMilliseconds + " ms" + (info.town ? " (in town)" : ""));
             info.hoseReels = new[] { TrailerReel(info.van, info.vanYaw, 0), TrailerReel(info.van, info.vanYaw, 1) };
             info.trailerYaw = info.vanYaw;
@@ -784,7 +798,7 @@ namespace TF
             // grass tufts on the front lawn (off the path, driveway and beds)
             // unlit (the outline pass would ink every thin blade black), coloured like the sunlit lawn
             Color32 tb = Mats.Shade((Color32)grassB, night ? 0.9f : 1.05f), tt = Mats.Shade((Color32)grassA, night ? 1.1f : 1.38f);
-            float tx = tm ? SiteHalfW - 0.4f : 22f;
+            float tx = tm ? Mathf.Min(-lotClip.Value.xMin, lotClip.Value.xMax) - 0.4f : 22f;
             Tufts(root, "Tufts", r, Rect.MinMaxRect(-tx, front, tx, walk0 - 0.1f), 900, tb, tt, (x, z) =>
                 Mathf.Abs(x - doorX) > 0.85f && !(x > vx - 7.6f && x < vx + 2.8f && Mathf.Abs(z - vz) < 1.7f) && !(Mathf.Abs(x - vx) < 1.6f && z > vz)
                 && !(z < front + 1.1f && x > hmin.x - 0.4f && x < hmax.x + 0.4f) && !InsideRoom(x, z) || (z > front + 1.1f && Mathf.Abs(x) > 14f));

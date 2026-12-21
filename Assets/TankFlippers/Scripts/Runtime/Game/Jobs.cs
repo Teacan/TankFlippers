@@ -82,7 +82,15 @@ namespace TF
             new[] { "THE LEVIATHAN TANK" },
             new[] { "Pond Life Rescue", "The Gnomes Are Watching", "Barbecue Season Prep", "Leaf Soup Emergency" },
             new[] { "Koi Garden Harmony", "The Ancient Koi", "Zen and the Art of Pond Cleaning" },
+            new[] { "Moonlit Poaching" },
+            new[] { "The Goldfinch Job" },
+            new[] { "The Baroness Entertains", "A Tank the Length of a Bus", "Marble, Gold and Algae" },
+            new[] { "Flooded Forest Spring Clean", "School Trip Season", "The Keeper's Big Day" },
+            new[] { "300,000 Litres of Trouble", "The Big Blue", "Gallery Day at Sea Life Bay" },
         };
+
+        /// <summary>Rough tank area by location (sets fish count and pay). 16-18 are the big venues.</summary>
+        static readonly float[] AreaBy = { 0, 0.9f, 0.6f, 1.6f, 1.9f, 2.0f, 3.2f, 2.6f, 6.6f, 6.4f, 1.4f, 9f, 1.5f, 2.6f, 0, 0, 12f, 16f, 30f };
 
         public static JobOffer Make(int loc, System.Random rng, int level, bool tutorial = false)
         {
@@ -103,13 +111,15 @@ namespace TF
                 j.tasks = t;
                 return j;
             }
-            bool deep = loc == 11 || rng.NextDouble() < 0.6;
+            bool massive = Locations.Massive(loc); // a 300,000 litre tank is never drained for a cleaning
+            bool deep = loc == 11 || !massive && rng.NextDouble() < 0.6;
             if (deep) { Add(Task.Catch); Add(Task.Drain); Add(Task.Refill); Add(Task.Return); }
             if (j.dirt > 100 || rng.NextDouble() < 0.5) Add(Task.Gravel);
             if (rng.NextDouble() < 0.6) Add(Task.Decor);
-            if (level >= 2 && rng.NextDouble() < 0.5) { Add(Task.Equip); j.broken = 1 + (rng.NextDouble() < 0.3 + def.level * 0.05 ? 1 : 0); }
-            if (rng.NextDouble() < 0.35 || loc == 2) { Add(Task.Junk); j.junk = 1 + rng.Next(0, 3); }
-            if (rng.NextDouble() < 0.3) { Add(Task.Rearrange); j.decorWanted = 1 + rng.Next(0, 3); }
+            if (level >= 2 && !massive && rng.NextDouble() < 0.5) { Add(Task.Equip); j.broken = 1 + (rng.NextDouble() < 0.3 + def.level * 0.05 ? 1 : 0); }
+            if (!massive && (rng.NextDouble() < 0.35 || loc == 2)) { Add(Task.Junk); j.junk = 1 + rng.Next(0, 3); }
+            if (!massive && rng.NextDouble() < 0.3) { Add(Task.Rearrange); j.decorWanted = 1 + rng.Next(0, 3); }
+            if (massive) Add(Task.Gravel); // the bed of a show tank is always vacuumed
             // gravel swap: a deep clean where the old bed goes and a new bag comes (not ponds, not the mega tank)
             if (level >= 3 && deep && !Locations.IsPond(loc) && loc != 11 && rng.NextDouble() < 0.3)
             {
@@ -119,11 +129,12 @@ namespace TF
             j.tasks = t;
             int nt = 0; for (int i = 0; i < (int)Task.Count; i++) if (j.Has((Task)i)) nt++;
             float area = 0; // rough tank size by location
-            float[] areaBy = { 0, 0.9f, 0.6f, 1.6f, 1.9f, 2.0f, 3.2f, 2.6f, 6.6f, 6.4f, 1.4f, 9f, 1.5f, 2.6f };
+            float[] areaBy = AreaBy;
             area = areaBy[Mathf.Clamp(loc, 0, areaBy.Length - 1)];
-            j.fish = Mathf.Clamp(Mathf.RoundToInt(area * 5 + rng.Next(0, 4)), 3, 30);
+            bool venue = Locations.IsVenue(loc);
+            j.fish = Mathf.Clamp(Mathf.RoundToInt(area * (venue ? 2.2f : 5f) + rng.Next(0, 4)), 3, venue ? 42 : 30);
             if (loc == 11) j.fish = 14;
-            j.pay = Mathf.RoundToInt((60 + def.level * 58 + nt * 18 + area * 38) * (0.85f + (float)rng.NextDouble() * 0.3f));
+            j.pay = Mathf.RoundToInt((60 + def.level * 58 + nt * 18 + area * 38) * (0.85f + (float)rng.NextDouble() * 0.3f) * (venue ? 1.5f : 1f));
             j.stars = Mathf.Clamp(def.level / 2 + 1, 1, 5);
             if (loc == 11) { j.pay = 6000; j.stars = 5; j.story = true; j.title = "THE LEVIATHAN TANK"; }
             j.blurb = Blurb(loc, rng) + (j.Has(Task.GravelSwap) ? " They want new gravel: the bag is in the van." : "") + (j.broken > 0 ? " Something in there is broken, too." : "") + (j.junk > 0 ? " There is... stuff in the tank." : "") + (j.decorWanted > 0 ? " They ordered new decorations - they're in the van." : "");
@@ -149,9 +160,9 @@ namespace TF
             j.tasks = (1 << (int)Task.Pour) | (1 << (int)Task.Rearrange) | (1 << (int)Task.Install) | (1 << (int)Task.Refill) | (1 << (int)Task.Stock) | (1 << (int)Task.GlassOut);
             j.dirt = 70; // fingerprints and dust from the delivery
             j.decorWanted = 2 + rng.Next(0, 3);
-            float[] areaBy = { 0, 0.9f, 0.6f, 1.6f, 1.9f, 2.0f, 3.2f, 2.6f, 6.6f, 6.4f, 1.4f, 9f, 1.5f, 2.6f };
+            float[] areaBy = AreaBy;
             float area = areaBy[Mathf.Clamp(loc, 0, areaBy.Length - 1)];
-            j.fish = Mathf.Clamp(Mathf.RoundToInt(area * 3 + rng.Next(1, 4)), 3, 18);
+            j.fish = Mathf.Clamp(Mathf.RoundToInt(area * (Locations.IsVenue(loc) ? 1.4f : 3f) + rng.Next(1, 4)), 3, Locations.IsVenue(loc) ? 30 : 18);
             j.pay = Mathf.RoundToInt((120 + def.level * 80 + 6 * 26 + area * 55) * (0.9f + (float)rng.NextDouble() * 0.25f));
             j.stars = Mathf.Clamp(def.level / 2 + 1, 1, 5);
             return j;
@@ -204,6 +215,11 @@ namespace TF
                 new[] { "Gillbert Sharkowitz challenges you: clean the legendary Splashtopia mega tank and the debt is history." },
                 new[] { "Dave wants the pond spotless before Saturday's barbecue. The gnomes have been 'supervising' it for years.", "The Hendersons' pond turned into pea soup. Dave suspects the neighbour's cat. The cat suspects Dave." },
                 new[] { "Mrs. Tanaka's koi have lived in this garden for decades. Be calm. Be gentle. Be quick.", "The koi garden needs a deep clean before the tea ceremony. The lanterns are watching." },
+                new[] { "" },
+                new[] { "" },
+                new[] { "Baroness Castellane holds a ball on Saturday. The six-metre tank in the marble hall must shine like the chandeliers. Do not touch the library.", "The Baroness's grand tank has a bus-length front pane and a round column tank in the hall. The butler has polished everything else twice." },
+                new[] { "The zoo's Flooded Forest tank is the size of a garage. School trips start at nine: the visitors will be watching.", "Keeper Moss wants every tank in the rainforest house spotless before the zoo's open day. Mind the kids." },
+                new[] { "Sea Life Bay's main tank holds 300,000 litres. Scrub the front glass from the floor and from the gallery up top, and vacuum a bed the size of a living room. Visitors all day.", "The director wants the giant ocean tank and the jellyfish column crystal clear for the TV crew. Use the gallery for the high glass." },
             };
             var arr = b[Mathf.Clamp(loc, 0, b.Length - 1)];
             return arr[rng.Next(arr.Length)];
@@ -222,7 +238,7 @@ namespace TF
             int level = m.Level;
             var unlocked = new List<int>();
             for (int l = 1; l <= 10; l++) if (Locations.Def(l).level <= level) unlocked.Add(l);
-            foreach (int l in new[] { 12, 13 }) // ponds slot in by level (the board favours the newest unlocks)
+            foreach (int l in new[] { 12, 13, 16, 17, 18 }) // ponds and the big venues slot in by level (the board favours the newest unlocks)
             {
                 if (Locations.Def(l).level > level) continue;
                 int at = unlocked.FindIndex(u => Locations.Def(u).level > Locations.Def(l).level);
@@ -238,7 +254,7 @@ namespace TF
             // now and then a client wants a brand-new tank set up from scratch
             if (level >= 2 && rng.NextDouble() < 0.5)
             {
-                var setupLocs = unlocked.FindAll(l => !Locations.IsPond(l) && l != 11);
+                var setupLocs = unlocked.FindAll(l => !Locations.IsPond(l) && l != 11 && !Locations.Massive(l));
                 if (setupLocs.Count > 0) m.board.Insert(Mathf.Min(1, m.board.Count), MakeSetup(setupLocs[rng.Next(setupLocs.Count)], rng, level));
             }
             if (m.debt <= 0 && m.ended == 0) m.board.Insert(0, Make(11, rng, level));
@@ -274,6 +290,9 @@ namespace TF
             if (m.Level >= 3 && (m.story & 2) == 0) { m.story |= 2; m.AddMsg("Dispatch", "You're getting famous! Saltwater clients are calling. Remember: saltwater tanks need Sea Salt Mix when you refill them. Use the blue SALT hose on the water trailer!"); }
             if (m.Level >= 5 && (m.story & 4) == 0) { m.story |= 4; m.AddMsg("Dr. Kraken", "I have... specimens. They need a cleaner who doesn't ask questions. Or scream. Mostly the screaming."); }
             if (m.Level >= 7 && (m.story & 8) == 0) { m.story |= 8; m.AddMsg("AquaCorp (Gillbert Sharkowitz)", "So, the little shop is doing well. Pay off the debt and I'll give you a shot at MY tank at Splashtopia. Nobody has ever cleaned it. Nobody has ever come BACK."); }
+            if (m.Level >= Locations.Def(16).level && (m.story & 32) == 0) { m.story |= 32; m.AddMsg("Baroness Castellane", "Darling, Lady Goldfinch simply raves about you. I have a tank in the marble hall that is longer than a bus. Come and make it sparkle before my ball. The job is on your board."); }
+            if (m.Level >= Locations.Def(17).level && (m.story & 64) == 0) { m.story |= 64; m.AddMsg("Keeper Moss (Wildwood Zoo)", "Hi! The zoo's rainforest house has a flooded forest tank the size of a garage, and our cleaner ran off with a capybara. You come recommended. Interested?"); }
+            if (m.Level >= Locations.Def(18).level && (m.story & 128) == 0) { m.story |= 128; m.AddMsg("Director Marlow (Sea Life Bay)", "We run the biggest tank on the coast: 300,000 litres, a gallery round the top and a lot of visitors. We only hire the best. I hear that's you."); }
             if (j.loc == 11 && stars < 3)
             {
                 m.AddMsg("AquaCorp (Gillbert Sharkowitz)", "HA! You call THAT clean? The Leviathan Guppy can't even see its own reflection. The deal stands until my tank SPARKLES. The job is back on your board.");
@@ -317,6 +336,11 @@ namespace TF
                 new[] { "Nobody has ever cleaned this tank. NOBODY.", "The Leviathan Guppy doesn't like strangers.", "If you fail, the shop is MINE." },
                 new[] { "Want a burger? No? More for me.", "Careful, Gerald the gnome is very sensitive.", "I just throw bread in. Is that bad? That's bad, isn't it.", "The kids named every fish 'Goldie'. All of them." },
                 new[] { "Slowly. Koi feel your hurry.", "That one is older than my house.", "A clean pond is a clear mind.", "Please do not step on the moss." },
+                new[] { "..." },
+                new[] { "..." },
+                new[] { "Do mind the marble, darling.", "The ball is on Saturday. The tank must outshine the chandeliers.", "My late husband bought that tank instead of a yacht. I approved.", "Jenkins! Tea for the fish person." },
+                new[] { "Please don't tap the glass. Kids! Don't tap the glass!", "The arapaima is called Bernard. Say hello to Bernard.", "We had a school trip of ninety this morning. Ninety.", "If a capybara wanders in, just ignore it." },
+                new[] { "Three hundred thousand litres. Nobody panic.", "The sharks are perfectly friendly. Mostly.", "Use the gallery for the top of the glass.", "The TV crew arrives at four. No pressure." },
             };
             var arr = lines[Mathf.Clamp(j.loc, 0, lines.Length - 1)];
             return arr[rng.Next(arr.Length)];

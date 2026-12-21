@@ -104,7 +104,7 @@ namespace TF
         /// smears more than it lifts): every upgrade is a jump you feel.</summary>
         public static float TierPower(int tier) => tier >= 3 ? 2.3f : tier == 2 ? 1.3f : 0.6f;
 
-        public static readonly int[] LevelXp = { 0, 200, 600, 1200, 2050, 3200, 4700, 6600, 9000, 12000, 16000 };
+        public static readonly int[] LevelXp = { 0, 200, 600, 1200, 2050, 3200, 4700, 6600, 9000, 12000, 16000, 21000, 27000 };
         /// <summary>The level curve before it was slowed down (saves without an <see cref="XpCurve"/> mark use it).</summary>
         static readonly int[] OldLevelXp = { 0, 120, 350, 700, 1200, 1900, 2800, 4000, 5500, 7500, 10000 };
         const int XpCurve = 2;

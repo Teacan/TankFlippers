@@ -2231,9 +2231,11 @@ namespace TF
             yield return WaitGame();
             Meta.I.tutorialDone = true; Meta.I.xp = 20000;
             var rng = new System.Random(5);
-            int from = int.Parse(Boot.Arg("from", "1")), to = int.Parse(Boot.Arg("to", "13"));
+            Meta.I.xp = 30000; // the venues need level 11
+            int from = int.Parse(Boot.Arg("from", "1")), to = int.Parse(Boot.Arg("to", "18"));
             for (int loc = from; loc <= to; loc++)
             {
+                if (!Locations.IsDayJob(loc)) continue; // 14, 15: the night worlds have their own test
                 var j = Jobs.Make(loc, rng, Meta.I.Level);
                 Meta.I.board.Insert(0, j);
                 Cmd(w => w.B(TF.Cmd.AcceptJob).I(0)); yield return new WaitForSeconds(0.3f);
@@ -2328,6 +2330,104 @@ namespace TF
                 HUD.CloseAllPopups();
             }
             yield return Finish(ok ? "HOUSES OK" : "HOUSES FAIL");
+        }
+
+        /// <summary>The big venues (16 Castellane Manor, 17 Wildwood Zoo, 18 Sea Life Bay): tank counts and sizes, the manor's
+        /// gallery and the Sea Life catwalk hold a player, the upper glass is in sponge reach from the catwalk and the band
+        /// below it from the floor, the visitors wander and never stand in anything; shots from the door, at the big tank,
+        /// from the gallery / catwalk and from outside (ve01..). Prints VENUES OK / FAIL.</summary>
+        public static IEnumerator Venues()
+        {
+            Options.Name = "Tester"; Options.Char = 1;
+            Session.Delete(5);
+            Session.Host(5, false);
+            yield return WaitGame();
+            Meta.I.tutorialDone = true; Meta.I.xp = 30000;
+            var rng = new System.Random(16);
+            bool ok = true; int shot = 1;
+            int standMask = Layers.Solid | (1 << Layers.PlayerBlock);
+            foreach (int loc in new[] { 16, 17, 18 })
+            {
+                var j = Jobs.Make(loc, rng, Meta.I.Level);
+                Meta.I.board.Insert(0, j);
+                Cmd(w => w.B(TF.Cmd.AcceptJob).I(0)); yield return new WaitForSeconds(0.3f);
+                Cmd(w => w.B(TF.Cmd.Travel).I(1)); yield return new WaitForSeconds(3.0f);
+                HUD.CloseAllPopups();
+                var rt = World.I.root; var info = World.I.info;
+                Vector3 W(float x, float y, float z) => rt.TransformPoint(new Vector3(x, y, z));
+                string S() => "ve" + (shot++).ToString("00") + "_l" + loc;
+                float D = loc == 16 ? 16f : loc == 17 ? 20f : 26f;
+                float maxH = 0, maxW = 0; foreach (var t in World.I.tanks.Values) { maxH = Mathf.Max(maxH, t.v.spec.size.y); maxW = Mathf.Max(maxW, t.v.spec.size.x); }
+                int want = loc == 17 ? 4 : 3;
+                bool sizeOk = loc == 18 ? maxH > 4f && maxW > 12f : maxW >= 5.9f;
+                Log("loc " + loc + " " + Locations.Def(loc).name + ": tanks " + World.I.tanks.Count + " (biggest " + maxW.ToString("0.0") + " x " + maxH.ToString("0.0") + " m), fish " + World.I.fish.Count + ", props " + World.I.props.Count + ", npcs " + World.I.npcs.Count + ", tasks 0x" + j.tasks.ToString("X") + ", pay $" + j.pay);
+                if (World.I.tanks.Count != want || !sizeOk) { ok = false; Log("  FAIL: tank count / size"); }
+                // from outside, from inside the door, and at the big tank
+                yield return Aerial(W(14f, 9f, D / 2 + 22f), W(0, 3f, 0), S() + "_outside");
+                yield return LookFrom(W(0.6f, 0, D / 2 - 1.2f), W(0, 1.8f, -D / 2 + 1f)); yield return new WaitForSeconds(0.3f);
+                yield return Boot.Shot(S() + "_door");
+                var big = FirstTank();
+                if (big != null) { yield return FaceTank(big, 1.4f + big.v.spec.size.x * 0.25f, 0.2f); yield return Boot.Shot(S() + "_bigtank"); }
+                if (loc == 16)
+                {
+                    // the library gallery: stands at 2.6 m, and the view down into the hall
+                    bool gal = Physics.Raycast(W(-9.8f, 4.5f, 1.5f), Vector3.down, out var gh, 4f, standMask, QueryTriggerInteraction.Ignore) && Mathf.Abs(gh.point.y - rt.position.y - 2.6f) < 0.08f;
+                    bool stairs = Physics.Raycast(W(-5.1f, 3.5f, 7.2f), Vector3.down, out var sh, 4f, standMask, QueryTriggerInteraction.Ignore) && sh.point.y - rt.position.y > 0.8f && sh.point.y - rt.position.y < 1.9f;
+                    Log("  gallery floor " + gal + ", stairs half way up " + stairs + (stairs ? " (" + (sh.point.y - rt.position.y).ToString("0.00") + " m)" : ""));
+                    if (!gal || !stairs) ok = false;
+                    yield return LookFrom(W(-9.4f, 2.65f, 6.6f), W(0, 1.0f, -3f)); yield return new WaitForSeconds(0.6f);
+                    yield return Boot.Shot(S() + "_gallery");
+                    yield return LookFrom(W(-1.6f, 0, 5.4f), W(-6f, 1.6f, 7.2f)); yield return new WaitForSeconds(0.3f);
+                    yield return Boot.Shot(S() + "_stairs");
+                }
+                if (loc == 18)
+                {
+                    // the catwalk holds you at 2.4 m; from it the top of the glass is in sponge reach, from the floor the band
+                    // up to the catwalk (the two overlap)
+                    bool deck = Physics.Raycast(W(0, 4.2f, -7.0f), Vector3.down, out var dh, 4f, standMask, QueryTriggerInteraction.Ignore) && Mathf.Abs(dh.point.y - rt.position.y - 2.4f) < 0.06f;
+                    yield return LookFrom(W(-3f, 2.45f, -8.1f), W(-3f, 4.4f, -8.6f)); yield return new WaitForSeconds(0.6f);
+                    var cam = PlayerController.Cam.transform;
+                    bool hiReach = Physics.Raycast(cam.position, cam.forward, out var hh, 1.45f, Layers.Aim, QueryTriggerInteraction.Ignore) && hh.collider.GetComponent<DirtSurface>() != null;
+                    float footY = PlayerController.I.transform.position.y - rt.position.y;
+                    yield return Boot.Shot(S() + "_catwalk_top");
+                    yield return LookFrom(W(-3f, 2.45f, -8.1f), W(-3f, 2.75f, -8.6f)); yield return new WaitForSeconds(0.3f);
+                    cam = PlayerController.Cam.transform;
+                    bool midReachTop = Physics.Raycast(cam.position, cam.forward, out var mh, 1.45f, Layers.Aim, QueryTriggerInteraction.Ignore) && mh.collider.GetComponent<DirtSurface>() != null;
+                    yield return LookFrom(W(3f, 0, -8.2f), W(3f, 2.9f, -8.6f)); yield return new WaitForSeconds(0.4f);
+                    cam = PlayerController.Cam.transform;
+                    bool midReachFloor = Physics.Raycast(cam.position, cam.forward, out var fh, 1.45f, Layers.Aim, QueryTriggerInteraction.Ignore) && fh.collider.GetComponent<DirtSurface>() != null;
+                    yield return Boot.Shot(S() + "_under_catwalk");
+                    yield return LookFrom(W(7.6f, 2.45f, -10.5f), W(7f, 3.5f, -10.5f)); yield return new WaitForSeconds(0.4f);
+                    cam = PlayerController.Cam.transform;
+                    bool sideReach = Physics.Raycast(cam.position, cam.forward, out var sdh, 1.45f, Layers.Aim, QueryTriggerInteraction.Ignore) && sdh.collider.GetComponent<DirtSurface>() != null;
+                    yield return Boot.Shot(S() + "_side_catwalk");
+                    Log("  catwalk deck " + deck + " (stood at " + footY.ToString("0.00") + " m), sponge reach: top from deck " + hiReach + ", 2.75 m from deck " + midReachTop + ", 2.9 m from floor " + midReachFloor + ", side pane " + sideReach);
+                    if (!deck || footY < 2.3f || !hiReach || !midReachTop || !midReachFloor || !sideReach) ok = false;
+                    // the whole hall from the stairs' foot
+                    yield return LookFrom(W(9f, 0, 4f), W(-2f, 3.2f, -9f)); yield return new WaitForSeconds(0.3f);
+                    yield return Boot.Shot(S() + "_hall");
+                }
+                // visitors (zoo, Sea Life): they wander and never stand in anything
+                if (info.visitors > 0)
+                {
+                    var pos0 = new Dictionary<int, Vector3>();
+                    foreach (var n in World.I.npcs.Values) if (n.id != (World.I.CustomerNpc != null ? World.I.CustomerNpc.id : -1)) pos0[n.id] = n.transform.position;
+                    int stuck = 0;
+                    for (int k = 0; k < 30; k++)
+                    {
+                        yield return new WaitForSeconds(0.5f);
+                        if (k > 8) foreach (var n in World.I.npcs.Values) if (pos0.ContainsKey(n.id) && NavGrid.Stuck(n.transform.position)) stuck++;
+                    }
+                    int moved = 0; foreach (var kv in pos0) if (World.I.npcs.TryGetValue(kv.Key, out var n) && Vector3.Distance(n.transform.position, kv.Value) > 1f) moved++;
+                    Log("  visitors " + pos0.Count + " (want " + info.visitors + "), moved " + moved + ", stuck samples " + stuck);
+                    if (pos0.Count < info.visitors || moved < 2 || stuck > 6) ok = false;
+                    yield return LookFrom(W(0, 0, D / 2 - 2f), W(0, 1.2f, 0)); yield return new WaitForSeconds(0.3f);
+                    yield return Boot.Shot(S() + "_visitors");
+                }
+                Cmd(w => w.B(TF.Cmd.Abandon)); yield return new WaitForSeconds(2.5f);
+                HUD.CloseAllPopups();
+            }
+            yield return Finish(ok ? "VENUES OK" : "VENUES FAIL");
         }
 
         /// <summary>Hosting and joining help: the host's addresses (pause menu, Crew app), then a join to an address
