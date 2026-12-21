@@ -471,6 +471,7 @@ namespace TF
                 }
                 holdProgress = 0;
                 if (reelHandled) return false;
+                if (aimStation != null && HeistAim(dt, false)) return false;
                 if (aimStation != null)
                 {
                     targetName = aimStation.kind == IK.Customer ? NpcName(aimStation.id) : "";
@@ -578,6 +579,7 @@ namespace TF
                     }
                 }
             }
+            else if (aimStation != null && HeistAim(dt, true)) { }
             else if (aimStation != null)
             {
                 prompt = "[E] " + StationPrompt(aimStation, held);

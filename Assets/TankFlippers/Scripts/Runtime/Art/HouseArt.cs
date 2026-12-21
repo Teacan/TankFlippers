@@ -18,6 +18,9 @@ namespace TF
         public Color awning = Color.clear;                 // alpha 0 = no striped awnings over the front windows
         public Color door = Mats.Hex("c8503a");
         public bool windowBoxes, chimney, porchLight = true, canopy = true, gutters = true, portico;
+        /// <summary>Draw the door leaf swung open flat against the facade (off where a real, closable door hangs in the
+        /// opening: the heist villa).</summary>
+        public bool doorLeaf = true;
         public int skip;                                   // bitmask of walls without an exterior (shared with another room)
         /// <summary>Bitmask of walls with another part of the house built against them (a back wing): no downspouts,
         /// door steps, porch lights or canopies there, and a gable roof stops at a plain back wall (no eave over the wing).</summary>
@@ -338,8 +341,8 @@ namespace TF
                         {
                             float lw = wd - 0.06f;
                             float lL = a0 - fw - 0.04f - lw, rR = a1 + fw + 0.04f + lw;
-                            bool left = lL > s0 + 0.15f && FreeExcept(holes, ho, lL, a0 - fw - 0.04f);
-                            bool right = !left && rR < s1 - 0.15f && FreeExcept(holes, ho, a1 + fw + 0.04f, rR);
+                            bool left = e.doorLeaf && lL > s0 + 0.15f && FreeExcept(holes, ho, lL, a0 - fw - 0.04f);
+                            bool right = e.doorLeaf && !left && rR < s1 - 0.15f && FreeExcept(holes, ho, a1 + fw + 0.04f, rR);
                             if (left || right)
                             {
                                 float l = left ? a0 - fw - 0.04f - lw : a1 + fw + 0.04f;

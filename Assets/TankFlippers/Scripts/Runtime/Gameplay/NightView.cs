@@ -65,7 +65,103 @@ namespace TF
                 }
                 BuildRanger();
             }
+            else BuildDoors();
             BuildHud();
+        }
+
+        // ================================================================== heist: doors that lock, the doorbell
+        class DoorVis { public HeistDoor d; public Transform[] vis, col; public float[] sign; public float ang, target; public byte shown = 255; }
+        readonly List<DoorVis> doors = new List<DoorVis>();
+
+        void BuildDoors()
+        {
+            var info = w.info;
+            Color32 wood = C("5a3020"), panel = C("6e3c28"), brass = C("e8c050"), dark = C("2a1a12");
+            for (int i = 0; i < info.heistDoors.Count; i++)
+            {
+                var d = info.heistDoors[i];
+                var dv = new DoorVis { d = d };
+                var frame = new GameObject("HeistDoor" + i).transform;
+                frame.SetParent(w.root, false);
+                frame.localPosition = d.pos; frame.localRotation = Quaternion.Euler(0, d.yaw, 0);
+                int leaves = d.width > 1.6f ? 2 : 1;
+                float lw = d.width / leaves - 0.015f, h = d.height - 0.02f;
+                dv.vis = new Transform[leaves]; dv.col = new Transform[leaves]; dv.sign = new float[leaves];
+                for (int k = 0; k < leaves; k++)
+                {
+                    float s = k == 0 ? 1f : -1f; // the leaf runs from its hinge towards +x (left leaf) or -x (right leaf)
+                    var hinge = new Vector3(-s * d.width * 0.5f, 0, 0);
+                    var mb = new MB();
+                    mb.Push(new Vector3(s * lw * 0.5f, 0, 0), Quaternion.identity);
+                    mb.Box(new Vector3(0, h * 0.5f, 0), new Vector3(lw, h, 0.05f), wood);
+                    foreach (var side in new[] { 1f, -1f })
+                    {
+                        // raised panels both sides, a brass knob and a keyhole plate on the side away from the hinge
+                        float py0 = 0.18f, pmid = h * 0.47f, py1 = h - 0.16f;
+                        mb.Box(new Vector3(0, (py0 + pmid) * 0.5f, side * 0.029f), new Vector3(lw - 0.2f, pmid - py0 - 0.06f, 0.012f), panel);
+                        mb.Box(new Vector3(0, (pmid + py1) * 0.5f + 0.03f, side * 0.029f), new Vector3(lw - 0.2f, py1 - pmid - 0.06f, 0.012f), panel);
+                        float kx = s * (lw * 0.5f - 0.09f);
+                        mb.Box(new Vector3(kx, 1.0f, side * 0.032f), new Vector3(0.05f, 0.2f, 0.01f), brass);
+                        mb.Sphere(new Vector3(kx, 1.04f, side * 0.06f), 0.032f, brass, 5, 8);
+                        mb.Box(new Vector3(kx, 0.93f, side * 0.038f), new Vector3(0.012f, 0.03f, 0.004f), dark);
+                    }
+                    mb.Pop();
+                    var vp = new GameObject("Leaf" + k).transform; vp.SetParent(frame, false); vp.localPosition = hinge;
+                    Mats.MakeObj("Mesh", mb.ToMesh("heistdoor"), Mats.Vertex, vp);
+                    var cp = new GameObject("LeafCol" + k).transform; cp.SetParent(frame, false); cp.localPosition = hinge;
+                    var cgo = new GameObject("Col"); cgo.transform.SetParent(cp, false); cgo.layer = Layers.Default;
+                    var bc = cgo.AddComponent<BoxCollider>(); bc.center = new Vector3(s * lw * 0.5f, h * 0.5f, 0); bc.size = new Vector3(lw, h, 0.07f);
+                    var it = cgo.AddComponent<Interact>(); it.kind = IK.HeistDoor; it.id = i;
+                    dv.vis[k] = vp; dv.col[k] = cp; dv.sign[k] = s;
+                }
+                doors.Add(dv);
+            }
+            if (info.heistDoors.Count > 0)
+            {
+                // the doorbell: a brass plate with a glowing button beside the front door
+                var mb = new MB();
+                mb.RoundBox(new Vector3(0, 0, 0.012f), new Vector3(0.085f, 0.13f, 0.024f), 0.01f, brass);
+                mb.Cylinder(new Vector3(0, 0.01f, 0.026f), 0.012f, 0.022f, 0.022f, 12, C("fff0c0"));
+                var bell = Mats.MakeObj("Doorbell", mb.ToMesh("doorbell"), Mats.Vertex, w.root);
+                bell.transform.localPosition = info.doorbell; bell.transform.localRotation = Quaternion.Euler(0, info.doorbellYaw, 0);
+                bell.layer = Layers.Interact;
+                var bc = bell.AddComponent<BoxCollider>(); bc.center = new Vector3(0, 0, 0.05f); bc.size = new Vector3(0.24f, 0.3f, 0.1f);
+                var it = bell.AddComponent<Interact>(); it.kind = IK.Doorbell; it.id = 0;
+                var glow = new MB(); glow.Sphere(new Vector3(0, 0.01f, 0.03f), 0.014f, Mats.Glow(C("ffd870")), 5, 8);
+                var g = Mats.MakeObj("Glow", glow.ToMesh("doorbellglow"), Mats.Vertex, bell.transform);
+                g.transform.localPosition = Vector3.zero;
+            }
+            SyncDoors();
+        }
+
+        /// <summary>The server changed a door: its collider swings at once (so walkers' paths see it), the leaf follows.</summary>
+        public void SyncDoors()
+        {
+            bool changed = false;
+            for (int i = 0; i < doors.Count; i++)
+            {
+                var dv = doors[i];
+                byte st = i < w.night.doors.Count ? w.night.doors[i] : World.DoorLocked;
+                if (st == dv.shown) continue;
+                bool first = dv.shown == 255;
+                dv.shown = st; changed = true;
+                dv.target = st == World.DoorOpen ? 95f : st == World.DoorBroken ? 108f : 0f;
+                if (first) dv.ang = dv.target;
+                for (int k = 0; k < dv.col.Length; k++)
+                    dv.col[k].localRotation = Quaternion.Euler(0, dv.sign[k] * dv.target, st == World.DoorBroken ? dv.sign[k] * 6f : 0);
+            }
+            if (changed) { Physics.SyncTransforms(); NavGrid.Invalidate(); }
+        }
+
+        void UpdateDoors(float dt)
+        {
+            foreach (var dv in doors)
+            {
+                float speed = dv.shown == World.DoorBroken ? 900f : 260f;
+                dv.ang = Mathf.MoveTowards(dv.ang, dv.target, speed * dt);
+                for (int k = 0; k < dv.vis.Length; k++)
+                    dv.vis[k].localRotation = Quaternion.Euler(0, dv.sign[k] * dv.ang, dv.shown == World.DoorBroken ? dv.sign[k] * 6f * Mathf.Clamp01(dv.ang / 100f) : 0);
+            }
         }
 
         static Color32 C(string h) => Mats.Hex(h);
@@ -230,9 +326,13 @@ namespace TF
             else
             {
                 bool up = n.alarm == NightState.Searching;
-                title.text = up ? "SHE'S UP!" : "NOISE";
-                title.color = up ? UIKit.Sun : Color.white;
-                sub.text = up ? "Stay out of her sight: crouch [Ctrl] behind the furniture, keep still" : "Crouch [Ctrl] to sneak · running and throwing things are loud";
+                bool inside = NetPlayer.Local != null && w.info.house.Contains(new Vector2(w.root.InverseTransformPoint(NetPlayer.Local.transform.position).x, w.root.InverseTransformPoint(NetPlayer.Local.transform.position).z));
+                if (n.lure == 2) { title.text = "SOMEONE'S OUTSIDE"; sub.text = "They're on the front path looking round: the front door's open, slip in now (or round the back)"; }
+                else if (n.lure == 1) { title.text = "SOMEONE'S COMING TO THE DOOR"; sub.text = "Hide out of sight of the front door: they'll step outside to look round"; }
+                else if (up) { title.text = "SOMEONE HEARD THAT!"; sub.text = "They're coming to look: crouch [Ctrl] out of sight until they give up"; }
+                else if (inside) { title.text = "NOISE"; sub.text = "Crouch [Ctrl] to sneak · running and throwing things are loud · don't let them see you"; }
+                else { title.text = "THE VILLA"; sub.text = "Ring the bell to lure someone out · [Hold E] pick the garden door's lock · [Hold F] kick a door in (loud!)"; }
+                title.color = up || n.lure > 0 ? UIKit.Sun : Color.white;
                 fill = n.noise / 100f; col = up ? UIKit.Sun : Color.Lerp(UIKit.Lime, UIKit.Coral, fill);
                 flash.color = Color.clear;
             }
@@ -274,6 +374,7 @@ namespace TF
                 UpdateSpots(dt);
                 Sfx.Loop(5, myBoat >= 0, 0.18f + 0.32f * Mathf.Clamp01(Mathf.Abs(spd) / 14f), 0.55f + Mathf.Abs(spd) / 13f);
             }
+            else UpdateDoors(dt);
             UpdateHud();
         }
 

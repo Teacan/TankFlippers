@@ -180,7 +180,7 @@ namespace TF
                 var prize = FishDB.All.FindAll(s => s.water != Water.Salt && s.cat == FishCat.Normal && (int)s.rarity >= 2 && s.rarity != Rarity.Legendary);
                 var p = prize.Count > 0 ? prize[rng.Next(prize.Count)] : FishDB.All[0];
                 j.fish = p.id; // the prize fish species
-                j.blurb = "Lady Goldfinch is asleep upstairs. Her tank holds a " + p.name + " worth $" + p.price + ", and plenty more. Sneak in, net them, then pocket them [F] or drop them in the bucket of water by the van. Crouch [Ctrl] to move quietly, and don't throw things around. If she wakes up, stay out of her sight. If she sees you, she calls the police.";
+                j.blurb = "Lady Goldfinch and her butler Jenkins are still up, pottering round the villa, and every door is locked. Her tank holds a " + p.name + " worth $" + p.price + ", and plenty more. Get in: ring the doorbell [E] to lure one of them out front (the door stays open behind them), pick the garden door's lock [Hold E] (quiet, if nobody is in the kitchen), or kick a door in [Hold F] (the whole house hears it). Net the fish, pocket them [F] or drop them in your bucket of water (one waits at your feet). Crouch [Ctrl] inside. Anyone who sees you in the house calls the police.";
                 j.tasks = (1 << (int)Task.Heist) | (1 << (int)Task.Getaway);
             }
             return j;

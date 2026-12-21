@@ -279,8 +279,9 @@ namespace TF
                 case 13: l.shirt = Mats.Hex("2a3a6a"); l.pants = Mats.Hex("1a2440"); l.hair = Mats.Hex("b8b8c0"); l.hair_ = 4; l.extra = 3; l.height = 0.9f; break; // Mrs. Tanaka
                 case 14: l.shirt = Mats.Hex("8a7a4a"); l.pants = Mats.Hex("4a4a30"); l.hat = 1; l.accent = Mats.Hex("3a6a2a"); l.width = 1.08f; break; // Ranger Rick
                 case 15: l.shirt = Mats.Hex("1a2a5a"); l.pants = Mats.Hex("141a30"); l.hat = 1; l.accent = Mats.Hex("ffd040"); break; // police
+                case 16: l.shirt = Mats.Hex("1a1a22"); l.pants = Mats.Hex("15151c"); l.hair = Mats.Hex("b0b0b8"); l.hair_ = 1; l.accent = Mats.Hex("f4f4f4"); l.hat = 0; l.extra = 0; l.height = 1.04f; l.width = 0.92f; l.skin = skins[0]; break; // Jenkins the butler
             }
-            int[] tops = { -1, 2, 0, 1, 0, 2, 1, 1, 1, 1, 1, 1, 0, 2, 1, 1 };
+            int[] tops = { -1, 2, 0, 1, 0, 2, 1, 1, 1, 1, 1, 1, 0, 2, 1, 1, 1 };
             l.top = look >= 0 && look < tops.Length && tops[look] >= 0 ? tops[look] : rng.Next(3);
             Color[] shoeC = { Mats.Hex("3a3030"), Mats.Hex("5a3a24"), Mats.Hex("f0ece4"), Mats.Hex("2a3040"), Mats.Hex("8a4a2a") };
             l.shoes = shoeC[rng.Next(shoeC.Length)];

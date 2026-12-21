@@ -20,6 +20,10 @@ namespace TF
         public byte alarm;
         /// <summary>Seconds until the police arrive (while Alarm).</summary>
         public float policeT;
+        /// <summary>Heist: the locking doors (World.DoorLocked / DoorOpen / DoorBroken / DoorShut).</summary>
+        public readonly List<byte> doors = new List<byte>();
+        /// <summary>Heist: 0 nobody at the door, 1 someone's coming to answer the bell, 2 they're outside looking round.</summary>
+        public byte lure;
         public int BoatOf(ulong id) { for (int i = 0; i < boatDriver.Length; i++) if (boatDriver[i] == id) return i; return -1; }
     }
 
@@ -33,7 +37,7 @@ namespace TF
             byte k = r.B();
             switch (k)
             {
-                case 0: night.noise = r.B() * (100f / 255f); night.alarm = r.B(); night.policeT = r.F(); break;
+                case 0: night.noise = r.B() * (100f / 255f); night.alarm = r.B(); night.policeT = r.F(); night.lure = r.B(); break;
                 case 1: { int i = r.B(); night.boatDriver[i] = r.U(); night.boatPos[i] = r.V(); night.boatYaw[i] = r.F(); break; }
                 case 2: night.patrolPos = r.V(); night.patrolYaw = r.F(); night.lightYaw = r.F(); night.patrolState = r.B(); night.hasPatrol = true; break;
                 case 3:
@@ -43,29 +47,38 @@ namespace TF
                         night.spots[i] = p; night.spotLeft[i] = left;
                         break;
                     }
+                case 4:
+                    {
+                        int i = r.B(); byte st = r.B();
+                        while (night.doors.Count <= i) night.doors.Add(DoorLocked);
+                        night.doors[i] = st;
+                        if (NightView.I != null) NightView.I.SyncDoors();
+                        break;
+                    }
             }
         }
 
         void WriteNightSnapshot(W w)
         {
             if (!Locations.IsNight(locId)) return;
-            w.B(Op.Night).B(0).B((byte)Mathf.RoundToInt(night.noise * 2.55f)).B(night.alarm).F(night.policeT);
+            w.B(Op.Night).B(0).B((byte)Mathf.RoundToInt(night.noise * 2.55f)).B(night.alarm).F(night.policeT).B(night.lure);
+            for (int i = 0; i < night.doors.Count; i++) w.B(Op.Night).B(4).B((byte)i).B(night.doors[i]);
             for (int i = 0; i < night.boatDriver.Length; i++) w.B(Op.Night).B(1).B((byte)i).U(night.boatDriver[i]).V(night.boatPos[i]).F(night.boatYaw[i]);
             for (int i = 0; i < night.spots.Count; i++) w.B(Op.Night).B(3).B((byte)i).V(night.spots[i]).B((byte)night.spotLeft[i]);
             if (night.hasPatrol) w.B(Op.Night).B(2).V(night.patrolPos).F(night.patrolYaw).F(night.lightYaw).B(night.patrolState);
         }
 
         // ------------------------------------------------------------------ server
-        float nightSendT, patrolSendT, rangerTheta, rangerSpotT, rangerLostT, sweepT, ownerT, ownerSeeT, whackT, ownerChaseT;
+        float nightSendT, patrolSendT, rangerTheta, rangerSpotT, rangerLostT, sweepT;
         ulong chaseId = NoOne;
-        int ownerNpc = -1, ownerWp, wakes;
-        bool ownerLeaving, nightEnding;
+        bool nightEnding;
         float sentNoise = -1, sentPolice = -1; byte sentAlarm = 255;
 
         void ResetNightServer()
         {
-            nightSendT = patrolSendT = rangerSpotT = rangerLostT = sweepT = ownerT = ownerSeeT = whackT = ownerChaseT = 0;
-            chaseId = NoOne; ownerNpc = -1; ownerWp = 0; wakes = 0; ownerLeaving = false; nightEnding = false;
+            nightSendT = patrolSendT = rangerSpotT = rangerLostT = sweepT = 0;
+            chaseId = NoOne; nightEnding = false;
+            ResetHeistServer();
             sentNoise = -1; sentPolice = -1; sentAlarm = 255;
         }
 
@@ -77,7 +90,7 @@ namespace TF
 
         void S_NightState()
         {
-            E(Op.Night).B(0).B((byte)Mathf.RoundToInt(Mathf.Clamp(night.noise, 0, 100) * 2.55f)).B(night.alarm).F(night.policeT);
+            E(Op.Night).B(0).B((byte)Mathf.RoundToInt(Mathf.Clamp(night.noise, 0, 100) * 2.55f)).B(night.alarm).F(night.policeT).B(night.lure);
             Commit();
             sentNoise = night.noise; sentAlarm = night.alarm; sentPolice = night.policeT;
         }
@@ -133,12 +146,8 @@ namespace TF
                     }
                 }
             }
-            if (j.loc == Jobs.HeistLoc)
-            {
-                // a bucket of water by the van: somewhere to keep the loot alive (it rides home in the van)
-                S_SpawnProp(ItemDB.Bucket, BucketSpot(), Quaternion.identity, false, -1, -1, 0, 0, (int)Water.Fresh, 100);
-            }
-            night.noise = 0; night.alarm = NightState.Quiet; night.policeT = 0;
+            night.noise = 0; night.alarm = NightState.Quiet; night.policeT = 0; night.lure = 0;
+            if (j.loc == Jobs.HeistLoc) PopulateHeist(rng); // locked doors, the residents, a bucket of water each
             S_NightState();
             Music.Play(6);
         }
@@ -148,7 +157,7 @@ namespace TF
         {
             var j = Meta.I.job;
             if (nightEnding || j == null || !j.Night || !Locations.IsNight(locId)) return;
-            if (locId == Jobs.LakeLoc) RangerTick(dt); else OwnerTick(dt);
+            if (locId == Jobs.LakeLoc) RangerTick(dt); else HeistTick(dt);
             if (nightEnding) return;
             if (night.alarm == NightState.Alarm)
             {
@@ -168,9 +177,11 @@ namespace TF
         }
 
         /// <summary>A sound the owner might hear (heist only): thrown things, splashes, shoves.</summary>
-        public void NightNoise(float amount)
+        public void NightNoise(float amount, ulong who = NoOne)
         {
             if (locId != Jobs.HeistLoc || night.alarm == NightState.Alarm) return;
+            var np = who != NoOne ? NetPlayer.Get(who) : null;
+            if (np != null) { HeistNoise(amount, np.transform.position); return; }
             night.noise = Mathf.Min(100f, night.noise + amount);
         }
 
@@ -272,7 +283,7 @@ namespace TF
             }
         }
 
-        // ---------------------------------------------------------------- the heist: noise and the owner
+        // ---------------------------------------------------------------- the heist: what a resident sees (WorldHeist.cs)
         bool OwnerSees(Npc n, NetPlayer p, out float dist)
         {
             var eye = n.transform.position + Vector3.up * 1.6f;
@@ -283,104 +294,6 @@ namespace TF
             var f = n.transform.forward; f.y = 0; var tf = to; tf.y = 0;
             if (dist > 1.4f && Vector3.Angle(f, tf) > 62f) return false;
             return !Physics.Raycast(eye, to / dist, dist - 0.35f, Layers.Solid, QueryTriggerInteraction.Ignore);
-        }
-
-        void OwnerTick(float dt)
-        {
-            var h = info.house;
-            // footsteps: running is loud, walking nearly silent, crouching silent
-            if (night.alarm != NightState.Alarm)
-            {
-                foreach (var p in NetPlayer.All)
-                {
-                    var lp = root.InverseTransformPoint(p.transform.position);
-                    if (!h.Contains(new Vector2(lp.x, lp.z))) continue;
-                    if (p.speed > 4.3f) night.noise += 26f * dt;          // running: she's up in ~4 s
-                    else if (p.speed > 1.0f && !p.crouch) night.noise += 7.5f * dt; // walking: creaky floorboards, slowly
-                }
-                foreach (var f in fish.Values) if (f.c == FC.Floor && f.a.state != FishState.Dead) night.noise += 6f * dt; // flopping fish
-                night.noise = Mathf.Clamp(night.noise - (night.alarm == NightState.Quiet ? 3.5f : 2f) * dt, 0, 100);
-            }
-            if (night.alarm == NightState.Quiet && night.noise >= 99.5f) Wake();
-            if (ownerNpc < 0 || !npcs.TryGetValue(ownerNpc, out var n) || n == null) return;
-            var flat = n.transform.position; flat.y = 0;
-            if (night.alarm == NightState.Searching)
-            {
-                ownerT += dt;
-                NetPlayer seen = null; float sd = 99;
-                foreach (var p in NetPlayer.All) if (OwnerSees(n, p, out float d) && d < sd) { seen = p; sd = d; }
-                if (seen != null) ownerSeeT += dt * (sd < 3f ? 4f : 1.6f); else ownerSeeT = Mathf.Max(0, ownerSeeT - dt);
-                if (seen != null && ownerSeeT > 0.4f)
-                {
-                    E(Op.NpcSay).I(ownerNpc).Str(Pick("THIEF!!! POLICE! POLICE!", "BURGLARS! In MY house?! I'm calling the police!", "Not my precious fish!! HELP! POLICE!"));
-                    E(Op.NpcGoal).I(ownerNpc).V(seen.transform.position).B(3); Commit();
-                    Alarm("She saw you! The police are on their way: grab what you can and get to the van!", 40f);
-                    return;
-                }
-                // a fresh racket while she's looking: she heads straight for it
-                if (night.noise >= 99f && !ownerLeaving)
-                {
-                    NetPlayer loud = null; foreach (var p in NetPlayer.All) if (p.speed > 4.3f) loud = p;
-                    if (loud != null) { E(Op.NpcGoal).I(ownerNpc).V(loud.transform.position).B(1); E(Op.NpcSay).I(ownerNpc).Str("What was THAT?!"); Commit(); night.noise = 70; }
-                }
-                var g = n.goal; g.y = 0;
-                if ((flat - g).magnitude < 0.5f || ownerT > 14f)
-                {
-                    ownerT = 0;
-                    if (!ownerLeaving)
-                    {
-                        ownerWp++;
-                        if (ownerWp >= info.searchRoute.Count)
-                        {
-                            ownerLeaving = true;
-                            E(Op.NpcSay).I(ownerNpc).Str(wakes == 1 ? Pick("Hmph. Must have been the cat.", "I'm hearing things again...", "Silly old house. Back to bed.") : "I'll get you next time, whoever you are...");
-                            E(Op.NpcGoal).I(ownerNpc).V(root.TransformPoint(info.ownerDoor)).B(1);
-                        }
-                        else E(Op.NpcGoal).I(ownerNpc).V(root.TransformPoint(info.searchRoute[ownerWp])).B(1);
-                        Commit();
-                    }
-                    else
-                    {
-                        // back upstairs: lights off, it goes quiet again (she sleeps lighter now)
-                        E(Op.NpcRemove).I(ownerNpc); ownerNpc = -1;
-                        E(Op.Lights).Bo(true); Commit();
-                        night.alarm = NightState.Quiet; night.noise = Mathf.Min(70f, 25f + wakes * 15f);
-                        S_NightState();
-                        S_Toast("She went back to bed. Phew. (She'll be quicker to wake now.)", ToastKind.Sneaky);
-                    }
-                }
-            }
-            else if (night.alarm == NightState.Alarm)
-            {
-                // she gives chase, handbag swinging
-                ownerChaseT -= dt; whackT -= dt;
-                NetPlayer near = null; float nd = 99;
-                foreach (var p in NetPlayer.All) { float d = Vector3.Distance(p.transform.position, n.transform.position); if (d < nd) { nd = d; near = p; } }
-                if (near != null && ownerChaseT <= 0) { ownerChaseT = 0.5f; E(Op.NpcGoal).I(ownerNpc).V(near.transform.position).B(3); Commit(); }
-                if (near != null && nd < 1.15f && whackT <= 0)
-                {
-                    whackT = 2.2f;
-                    var dir = near.transform.position - n.transform.position; dir.y = 0; dir = dir.sqrMagnitude > 0.001f ? dir.normalized : Vector3.forward;
-                    NetGame.I.Knock(near.OwnerClientId, dir * 3.4f + Vector3.up * 1.4f, Pick("WHACKED with a handbag!", "Handbag to the face!", "BONK! She's stronger than she looks!"));
-                    S_Sound(SfxId.Bonk, near.transform.position + Vector3.up * 1.4f);
-                }
-            }
-        }
-
-        void Wake()
-        {
-            wakes++;
-            night.alarm = NightState.Searching; night.noise = 100; ownerT = 0; ownerSeeT = 0; ownerLeaving = false; ownerWp = 0;
-            E(Op.Lights).Bo(false);
-            ownerNpc = nextNpcId++;
-            var door = root.TransformPoint(info.ownerDoor);
-            E(Op.NpcSpawn).I(ownerNpc).I(2).V(door).F(root.eulerAngles.y).I(6).Str("Lady Goldfinch");
-            E(Op.NpcSay).I(ownerNpc).Str(wakes == 1 ? "Hello? Who's down there?!" : "I KNOW someone's there! Show yourself!");
-            E(Op.NpcGoal).I(ownerNpc).V(root.TransformPoint(info.searchRoute[0])).B(1);
-            Commit();
-            S_NightState();
-            S_Sound(SfxId.Click, door + Vector3.up * 2f);
-            S_Toast("The lights just came on... she's coming down! Hide (crouch behind something)!", ToastKind.Warn);
         }
 
         // ---------------------------------------------------------------- boats and poaching (commands)

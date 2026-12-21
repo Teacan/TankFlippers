@@ -12,7 +12,7 @@ namespace TF
             RenameShop = 27, SellTank = 28, Travel = 29, NetSlap = 30, Abandon = 31, PlaceTank = 32, BuyFish = 33, HighFive = 34, Emote = 35, DirtReq = 36,
             NetCatch = 39, HoseGrab = 40, HoseDrop = 41, NpcGag = 42, Stomp = 43, Perk = 44, Scoop = 45, Pour = 46, Unfold = 47, Fold = 48, TableTurn = 49, Shelve = 50, BayBuy = 51, Night = 52, Unboard = 53, Poach = 54,
             VanSeat = 55, VanLeave = 56, VanPose = 57, VanHonk = 58, StoreBuy = 59, CustomOrder = 60, Bench = 61, Tiny = 62,
-            Bucket = 63, Mop = 64, Chest = 65;
+            Bucket = 63, Mop = 64, Chest = 65, Heist = 66;
     }
 
     public partial class World
@@ -584,7 +584,7 @@ namespace TF
                     {
                         int id = r.I(); var pos = r.V(); var vel = r.V();
                         if (!props.TryGetValue(id, out var p) || p.holder != from) break;
-                        NightNoise(16f);
+                        NightNoise(16f, from);
                         vel = Vector3.ClampMagnitude(vel, 14f);
                         // the throw starts at the hand: if that pokes through a wall, start on this side of it
                         var safe = ChestOf(from, pos);
@@ -677,7 +677,7 @@ namespace TF
                     {
                         int tid = r.I(); float delta = r.F(); byte tb = r.B();
                         bool wash = (tb & 0x80) != 0; var type = (Water)(tb & 0x7f); // bit 7: spray from the pressure washer
-                        NightNoise(3f);
+                        NightNoise(3f, from);
                         if (!tanks.TryGetValue(tid, out var t)) break;
                         delta = Mathf.Clamp(delta, -0.2f, 0.2f);
                         if (delta > 0)
@@ -787,7 +787,7 @@ namespace TF
                 case Cmd.Spray:
                 case Cmd.Shove:
                     {
-                        NightNoise(12f);
+                        NightNoise(12f, from);
                         ulong target = r.U(); float power = Mathf.Clamp(r.F(), 0.2f, 2f);
                         var victim = NetPlayer.Get(target);
                         if (victim == null || np == null || target == from) break;
@@ -908,6 +908,7 @@ namespace TF
                         GoToJob();
                         break;
                     }
+                case Cmd.Heist: HeistCmd(from, r); break;
                 case Cmd.Unboard: { var pos = r.V(); float yaw = r.F(); UnboardBoat(from, pos, yaw); break; }
                 case Cmd.Poach: { int spot = r.I(); Poach(from, spot); break; }
                 case Cmd.VanSeat: { int seat = r.B(); VanBoard(from, seat); break; }
@@ -946,7 +947,7 @@ namespace TF
                     }
                 case Cmd.Stomp:
                     {
-                        NightNoise(8f);
+                        NightNoise(8f, from);
                         // a player standing in a tank put a foot down: a fish near that foot may not make it
                         int tid = r.I(); var foot = r.V();
                         var sp = NetPlayer.Get(from);
@@ -1065,7 +1066,7 @@ namespace TF
                     }
                 case Cmd.DropAll:
                     {
-                        NightNoise(5f);
+                        NightNoise(5f, from);
                         var held = HeldBy(from);
                         if (held != null) { var pos = SafeGround(held.T.position, ChestOf(from, held.T.position)); E(Op.PropPlace).I(held.id).V(pos).Q(Quaternion.Euler(0, held.T.eulerAngles.y, 0)).I(-1).I(-1); Commit(); }
                         break;
@@ -1157,7 +1158,7 @@ namespace TF
         // ------------------------------------------------------------------ net
         void NetSwing(ulong from, Vector3 origin, Vector3 dir, int tankId, Vector3 hit)
         {
-            NightNoise(4f); // splashing about in someone's tank at night
+            NightNoise(4f, from); // splashing about in someone's tank at night
             int cap = NetCapacity();
             if (tankId < 0)
             {

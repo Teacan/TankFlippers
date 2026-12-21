@@ -10,7 +10,9 @@ namespace TF
         static Keyboard K => Keyboard.current;
         static Mouse M => Mouse.current;
         static Gamepad P => Gamepad.current;
-        public static bool Key(Key k) => (K != null && K[k].isPressed) || PadKey(k);
+        /// <summary>Tests: a key held down (UnityEngine.InputSystem.Key.None = nothing).</summary>
+        public static UnityEngine.InputSystem.Key FakeHold = UnityEngine.InputSystem.Key.None;
+        public static bool Key(Key k) => (FakeHold != UnityEngine.InputSystem.Key.None && FakeHold == k) || (K != null && K[k].isPressed) || PadKey(k);
         public static bool Down(Key k) => (K != null && K[k].wasPressedThisFrame) || PadDown(k);
         public static bool Up(Key k) => (K != null && K[k].wasReleasedThisFrame) || PadUp(k);
         public static bool G(Key k) => !Blocked && Key(k);

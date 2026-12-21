@@ -57,8 +57,12 @@ namespace TF
         public Vector3 lakeCenter; public float lakeA, lakeB, lakeY;
         public List<Vector3> boatPos = new List<Vector3>(); public List<float> boatYaw = new List<float>();
         public Bounds dock;
-        /// <summary>Night heist: the house interior (root-local x/z), where the owner comes down, the rooms she checks.</summary>
-        public Rect house; public Vector3 ownerDoor; public List<Vector3> searchRoute = new List<Vector3>();
+        /// <summary>Night heist: the house interior (root-local x/z).</summary>
+        public Rect house;
+        /// <summary>Night heist: the doors that lock (root-local), the doorbell by the front door, where a resident who
+        /// answers the bell stands outside looking round, and the spot just inside the front door.</summary>
+        public readonly List<HeistDoor> heistDoors = new List<HeistDoor>();
+        public Vector3 doorbell, lurePos, frontInside; public float doorbellYaw;
         /// <summary>The water trailer's current yaw (it swings behind the van while driving).</summary>
         public float trailerYaw;
         /// <summary>Where the van may drive (root-local x/z). Empty = a box around where it was parked.</summary>
@@ -90,7 +94,16 @@ namespace TF
         public bool salt => water == Water.Salt;
     }
 
-    public enum IK : byte { Van, SellBin, Bench, Trash, Customer, Computer, Door, SupplyShelf, Bed, Hose, LightSwitch, DecoTable, Shelf, Boat, StoreItem, StoreFish, RepairDesk, TankCounter }
+    public enum IK : byte { Van, SellBin, Bench, Trash, Customer, Computer, Door, SupplyShelf, Bed, Hose, LightSwitch, DecoTable, Shelf, Boat, StoreItem, StoreFish, RepairDesk, TankCounter, HeistDoor, Doorbell }
+
+    /// <summary>A door of the heist villa that locks: the middle of its opening at floor level (in the middle of the wall),
+    /// the yaw its outside faces, its size; wide ones are double doors.</summary>
+    public class HeistDoor
+    {
+        public Vector3 pos; public float yaw, width, height; public bool front;
+        public Vector3 Out => Quaternion.Euler(0, yaw, 0) * Vector3.forward;
+        public Vector3 Outside(float d) => pos + Out * d;
+    }
 
     public class Interact : MonoBehaviour
     {
@@ -143,7 +156,7 @@ namespace TF
             new LocDef { id = 12, name = "The Hendersons' Backyard", blurb = "A garden pond behind a suburban house. Gnomes, a barbecue and a LOT of leaves.", client = "Dave Henderson", level = 2, water = Water.Fresh, look = 12 },
             new LocDef { id = 13, name = "Tanaka Koi Garden", blurb = "A serene koi garden with stone lanterns. The koi are older than you and twice as calm.", client = "Mrs. Tanaka", level = 5, water = Water.Fresh, look = 13 },
             new LocDef { id = 14, name = "Moon Lake Nature Reserve", blurb = "A protected lake. No fishing. Especially not at night.", client = "Ranger Rick", level = 3, water = Water.Fresh, look = 14 },
-            new LocDef { id = 15, name = "Villa Goldfinch (at night)", blurb = "Everyone's asleep. Probably.", client = "Lady Goldfinch", level = 3, water = Water.Fresh, look = 6 },
+            new LocDef { id = 15, name = "Villa Goldfinch (at night)", blurb = "The lights are on, the doors are locked. Somebody's home.", client = "Lady Goldfinch", level = 3, water = Water.Fresh, look = 6 },
         };
 
         public static LocDef Def(int id) => id >= 0 && id < Defs.Count ? Defs[id] : Defs[0];
@@ -152,7 +165,7 @@ namespace TF
         /// <summary>Night-job locations (lake poaching, fish heist).</summary>
         public static bool IsNight(int id) => id == 14 || id == 15;
         /// <summary>The heist house starts with every room light off.</summary>
-        public static bool StartsDark(int id) => id == 15;
+        public static bool StartsDark(int id) => false; // (the heist villa used to be dark: now its residents are up and about)
         /// <summary>Set while building a night variant of a day location (lights become moonlight).</summary>
         static bool nightMode;
 
@@ -1003,11 +1016,22 @@ namespace TF
         /// the rooms she checks when something wakes her.</summary>
         static void HeistExtras(Transform root, LocInfo info)
         {
-            // she sleeps in the master bedroom in the back wing (Villa: z -11.2 .. -6.2, its door at x 2.0)
+            // the whole house: the hall (x -7..7, z -6..6) and the wing behind it (kitchen, master bedroom, bathroom)
             info.house = Rect.MinMaxRect(-7f, -11.4f, 7f, 6f);
-            info.ownerDoor = new Vector3(2.0f, 0, -7.0f);
-            info.searchRoute.AddRange(new[] { new Vector3(2.0f, 0, -4.9f), new Vector3(-4.5f, 0, -4.6f), new Vector3(-4.9f, 0, -8.4f), new Vector3(-4.6f, 0, -3.4f), new Vector3(-2.0f, 0, 0.4f),
-                new Vector3(1.8f, 0, 3.2f), new Vector3(5.0f, 0, 3.0f), new Vector3(5.4f, 0, -1.2f), new Vector3(4.5f, 0, -4.9f), new Vector3(4.4f, 0, -8.6f), new Vector3(2.6f, 0, -3.9f), new Vector3(-0.6f, 0, -3.8f) });
+            // the front door (double, 2.2 m) and the kitchen's garden door lock; everything else is wall or window
+            info.heistDoors.Add(new HeistDoor { pos = new Vector3(0, 0, 6.07f), yaw = 0, width = 2.2f, height = 3.0f, front = true });
+            foreach (var ws in info.wing)
+            {
+                if (!ws.HasOutDoor) continue;
+                var od = ws.outDoor; float yaw;
+                if (od.x <= ws.min.x + 0.01f) { yaw = -90; od.x -= 0.07f; }
+                else if (od.x >= ws.max.x - 0.01f) { yaw = 90; od.x += 0.07f; }
+                else { yaw = 180; od.z -= 0.07f; }
+                info.heistDoors.Add(new HeistDoor { pos = od, yaw = yaw, width = DoorW, height = DoorH });
+            }
+            info.doorbell = new Vector3(1.55f, 1.25f, 6.175f); info.doorbellYaw = 0;
+            info.lurePos = new Vector3(0.6f, 0, 9.4f);
+            info.frontInside = new Vector3(0, 0, 4.9f);
             info.customerPos = new Vector3(0, 0, -90);
             info.music = 6;
         }
@@ -1308,7 +1332,7 @@ namespace TF
             Lights(H("fff4e0"), 1.35f, new Vector3(55, 40, 0), H("c0c0d8"), H("7a6a50"), H("5ab0ff"), H("e8f4ff"), H("b0b8c0"));
             var st = new RoomStyle { wallA = H("f8f0e0"), wallB = H("e8d8b8"), wallPattern = 2, floorA = H("f0ece4"), floorB = H("2a2a2a"), floorType = 4, height = 4.0f, trim = H("d4aa3a") };
             float D = 12;
-            st.ext = new ExtStyle { wall = 2, wallC = H("f4e6cc"), trim = H("fffaf0"), roof = 2, roofTex = 1, roofC = H("c0603a"), shutter = H("3a6a5a"), windowBoxes = true, chimney = true, portico = true, door = H("6a3a2a"), plinth = H("b8ac98"), pitch = 24f, number = "1", plain = 2 };
+            st.ext = new ExtStyle { wall = 2, wallC = H("f4e6cc"), trim = H("fffaf0"), roof = 2, roofTex = 1, roofC = H("c0603a"), shutter = H("3a6a5a"), windowBoxes = true, chimney = true, portico = true, door = H("6a3a2a"), plinth = H("b8ac98"), pitch = 24f, number = "1", plain = 2, doorLeaf = !nightMode };
             // the private rooms behind the hall: a kitchen with a side door, the master bedroom, a marble bathroom
             var wing = new[] { new WingRoom(RoomKind.Kitchen, -6.8f, -3.0f, -4.5f, true), new WingRoom(RoomKind.Bedroom, -2.8f, 2.8f, 2.0f), new WingRoom(RoomKind.Bath, 3.0f, 6.8f, 4.5f) };
             Wing(root, info, -D / 2, 5.0f, 3.0f, st.ext, new WingLook

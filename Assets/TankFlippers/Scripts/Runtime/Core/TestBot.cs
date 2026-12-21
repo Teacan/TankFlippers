@@ -2450,6 +2450,103 @@ namespace TF
             Application.Quit();
         }
 
+        // ================================================================== the heist as a break-in
+        /// <summary>Villa Goldfinch: doors locked, two residents up, a full bucket at the spawn; ring the bell (someone
+        /// comes out, the front door stands open, then they lock up again), pick the garden door ([Hold E] through the
+        /// real prompt), kick the front door in ([Hold F]): the house hears it and finds the door. hz01..hz06.</summary>
+        public static IEnumerator Heist()
+        {
+            Options.Name = "Tester"; Options.Char = 0;
+            Session.Delete(4); Session.Host(4, false);
+            yield return WaitGame();
+            var w = World.I;
+            Meta.I.tutorialDone = true; Meta.I.gifts = 1; Meta.I.xp = Meta.LevelXp[3]; Meta.I.money = 2000;
+            w.S_Meta(); yield return new WaitForSeconds(0.4f);
+            HUD.CloseAllPopups();
+            Cmd(x => x.B(TF.Cmd.Night).B(2)); yield return new WaitForSeconds(3.0f);
+            HUD.CloseAllPopups();
+            var info = w.info; var root = w.root; var n = w.night;
+            Vector3 W(Vector3 l) => root.TransformPoint(l);
+            bool ok = w.locId == Jobs.HeistLoc;
+            int locked = 0; foreach (var d in n.doors) if (d == World.DoorLocked) locked++;
+            int people = 0; foreach (var nn in w.npcs.Values) if (nn != null) people++;
+            var spawn = W(info.spawns[0]);
+            int buckets = 0; foreach (var p in w.props.Values) if (p.def.model == PM.Bucket && p.count >= 50 && (p.T.position - spawn).magnitude < 4f) buckets++;
+            Log("heist at loc " + w.locId + ": doors " + info.heistDoors.Count + " locked " + locked + " residents " + people + " full buckets at the spawn " + buckets + (buckets >= 1 ? "  BUCKETS OK" : "  BUCKETS FAIL"));
+            ok &= info.heistDoors.Count >= 2 && locked == info.heistDoors.Count && people >= 2 && buckets >= 1;
+            var sfwd = root.TransformDirection(Quaternion.Euler(0, info.spawnYaw, 0) * Vector3.forward);
+            yield return LookFrom(spawn - sfwd * 0.6f, spawn + sfwd * 1.4f);
+            yield return Boot.Shot("hz01_spawn_bucket");
+            yield return LookFrom(W(new Vector3(-3.5f, 0, 13f)), W(new Vector3(0, 2.2f, 6f)));
+            yield return Boot.Shot("hz02_front");
+            // the doorbell: someone answers, opens the front door and steps out to look
+            int fd = -1, gd = -1;
+            for (int i = 0; i < info.heistDoors.Count; i++) { if (info.heistDoors[i].front) fd = i; else if (gd < 0) gd = i; }
+            yield return LookFrom(W(new Vector3(1.2f, 0, 7.6f)), W(info.doorbell));
+            bool bellAim = PlayerTools.I.aimStation != null && PlayerTools.I.aimStation.kind == IK.Doorbell;
+            Cmd(x => x.B(TF.Cmd.Heist).B(2));
+            yield return LookFrom(W(new Vector3(-3.4f, 0, 11.8f)), W(new Vector3(0, 1.2f, 7.4f)));
+            float t0 = Time.time;
+            while (n.lure != 2 && Time.time - t0 < 20f) yield return new WaitForSeconds(0.25f);
+            bool frontOpen = fd >= 0 && n.doors[fd] == World.DoorOpen;
+            Log("doorbell (aimed at it: " + bellAim + "): lure " + n.lure + " front door " + (fd >= 0 ? n.doors[fd].ToString() : "-") + " after " + (Time.time - t0).ToString("0.0") + "s" + (n.lure == 2 && frontOpen ? "  LURE OK" : "  LURE FAIL"));
+            ok &= n.lure == 2 && frontOpen;
+            yield return new WaitForSeconds(2.0f);
+            yield return Boot.Shot("hz03_lured");
+            // back in, and the door locked behind them
+            t0 = Time.time;
+            while (n.lure != 0 && Time.time - t0 < 50f) yield return new WaitForSeconds(0.25f);
+            yield return new WaitForSeconds(0.6f);
+            bool relocked = fd >= 0 && n.lure == 0 && n.doors[fd] == World.DoorLocked;
+            Log("back in after " + (Time.time - t0).ToString("0.0") + "s: lure " + n.lure + " front door " + (fd >= 0 ? n.doors[fd].ToString() : "-") + (relocked ? "  RELOCK OK" : "  RELOCK FAIL"));
+            ok &= relocked;
+            // pick the garden door through the real prompt: [Hold E]
+            if (gd >= 0)
+            {
+                var d = info.heistDoors[gd];
+                yield return LookFrom(W(d.Outside(1.25f)), W(d.pos) + Vector3.up * 1.15f);
+                bool doorAim = PlayerTools.I.aimStation != null && PlayerTools.I.aimStation.kind == IK.HeistDoor && PlayerTools.I.aimStation.id == gd;
+                string pr = PlayerTools.I.prompt;
+                In.FakeHold = UnityEngine.InputSystem.Key.E;
+                float pickStart = Time.time, half = -1;
+                while (n.doors[gd] == World.DoorLocked && Time.time - pickStart < World.PickGarden + 3f)
+                {
+                    if (half < 0 && Time.time - pickStart > World.PickGarden * 0.5f) { half = PlayerTools.I.holdProgress; yield return Boot.Shot("hz04_picking"); }
+                    yield return null;
+                }
+                In.FakeHold = UnityEngine.InputSystem.Key.None;
+                bool picked = n.doors[gd] == World.DoorOpen;
+                Log("garden door: aimed " + doorAim + " prompt '" + pr + "' progress at half time " + half.ToString("0.00") + " state " + n.doors[gd] + " after " + (Time.time - pickStart).ToString("0.0") + "s" + (picked ? "  PICK OK" : "  PICK FAIL"));
+                ok &= picked;
+                yield return new WaitForSeconds(0.8f);
+                yield return LookFrom(W(d.Outside(0.35f)), W(d.Outside(-3.5f)) + Vector3.up * 1.2f);
+                yield return Boot.Shot("hz05_garden_door_open");
+                yield return LookFrom(W(d.Outside(3f)), W(d.pos) + Vector3.up * 1.2f);
+            }
+            else { Log("no garden door  PICK FAIL"); ok = false; }
+            // kick the front door in: [Hold F], the whole house hears it
+            if (fd >= 0 && n.doors[fd] != World.DoorLocked) { Cmd(x => x.B(TF.Cmd.Heist).B(4).B((byte)fd)); yield return new WaitForSeconds(0.4f); }
+            var fdoor = info.heistDoors[fd >= 0 ? fd : 0];
+            yield return LookFrom(W(fdoor.Outside(1.3f)), W(fdoor.pos) + Vector3.up * 1.1f);
+            In.FakeHold = UnityEngine.InputSystem.Key.F;
+            t0 = Time.time;
+            while (fd >= 0 && n.doors[fd] != World.DoorBroken && Time.time - t0 < 3f) yield return null;
+            In.FakeHold = UnityEngine.InputSystem.Key.None;
+            yield return new WaitForSeconds(0.5f);
+            bool kicked = fd >= 0 && n.doors[fd] == World.DoorBroken;
+            Log("kick: front door " + (fd >= 0 ? n.doors[fd].ToString() : "-") + " alarm " + n.alarm + " noise " + n.noise.ToString("0") + (kicked && n.alarm != NightState.Quiet ? "  KICK OK" : "  KICK FAIL"));
+            ok &= kicked && n.alarm != NightState.Quiet;
+            yield return LookFrom(W(fdoor.Outside(4.5f)) + root.TransformDirection(Vector3.right) * 1.5f, W(fdoor.Outside(-2f)) + Vector3.up * 1.2f);
+            yield return Boot.Shot("hz06_kicked_in");
+            // they come running and find the broken door: the police
+            t0 = Time.time;
+            while (n.alarm != NightState.Alarm && Time.time - t0 < 15f) yield return new WaitForSeconds(0.25f);
+            Log("broken door found after " + (Time.time - t0).ToString("0.0") + "s: alarm " + n.alarm + (n.alarm == NightState.Alarm ? "  FOUND OK" : "  FOUND FAIL"));
+            ok &= n.alarm == NightState.Alarm;
+            yield return Boot.Shot("hz07_alarm");
+            yield return Finish(ok ? "HEIST OK" : "HEIST FAIL");
+        }
+
         static IEnumerator Finish(string verdict)
         {
             Log(verdict);
@@ -4410,6 +4507,7 @@ namespace TF
             var job = Meta.I.job;
             Log("heist at loc " + w.locId + " tanks " + w.tanks.Count + " fish " + w.fish.Count + " lightsOff " + w.lightsOff + " prize " + (job != null ? FishDB.Get(job.fish).name : "-"));
             var jt = FirstTank();
+            w.heistBlind = true; // the residents roam the house: they'd spot the bot at once (the heist test covers that)
             yield return FaceTank(jt, 2.6f, 0.1f);
             yield return Boot.Shot("q10_villa_dark");
             // walking (not crouched) in the house makes a little noise
@@ -4449,12 +4547,14 @@ namespace TF
             bool inLoot = false; foreach (var f in w.fish.Values) if (f.a.uid == lootUid && f.c == FC.Bucket && f.hot) inLoot = true;
             Log("loot bucket " + (loot != null ? "at " + loot.T.position.ToString("0.0") + " water " + loot.count + "%" : "missing") + ", fish in it " + inLoot + (loot != null && loot.count >= 50 && inLoot ? "  LOOT BUCKET OK" : "  LOOT BUCKET FAIL"));
             PlayerTools.I.SetTool(ToolId.Hands);
-            // too loud: she wakes up
+            // too loud: the residents come to look
+            w.heistBlind = false;
             w.NightNoise(60); w.NightNoise(60);
             yield return new WaitForSeconds(1.5f);
             Log("owner awake: alarm " + n.alarm + " lights off " + w.lightsOff + " npcs " + w.npcs.Count);
-            var ownerDoor = root.TransformPoint(info.ownerDoor);
-            yield return LookFrom(root.TransformPoint(new Vector3(2.5f, 0, 2.5f)), ownerDoor + Vector3.up * 1.2f);
+            Npc looker = null; float lkd = 1e9f;
+            foreach (var nn in w.npcs.Values) if (nn != null && (nn.transform.position - NetPlayer.Local.transform.position).sqrMagnitude < lkd) { looker = nn; lkd = (nn.transform.position - NetPlayer.Local.transform.position).sqrMagnitude; }
+            if (looker != null) yield return LookFrom(looker.transform.position + looker.transform.forward * 3.2f + Vector3.up * 0.2f, looker.transform.position + Vector3.up * 1.3f);
             yield return Boot.Shot("q11_owner_up");
             // stand right in front of her: she sees you and calls the police
             Npc owner = null; foreach (var nn in w.npcs.Values) if (nn != null) owner = nn;
