@@ -26,6 +26,10 @@ namespace TF
 
         static Transform buildRoot;
 
+        /// <summary>Set while an icon is built (Icons.Tool): long handles and trailing hoses are cut short so the
+        /// working end (hoop, blade, mop head, nozzle) fills the little picture.</summary>
+        public static bool IconMode;
+
         /// <summary>First-person hand closed around a handle (view models only): a "Wrist" marker the animated arm
         /// (ArmRig, driven by ViewModel) reaches to. The thumb points along +axis, the forearm leaves along `forearm`.</summary>
         static void Grip(MB mb, bool viewModel, Vector3 at, Vector3 axis, Vector3 forearm, float curl = 0.85f)
@@ -67,8 +71,8 @@ namespace TF
                     }
                 case ToolId.Net:
                     {
-                        mb.Push(new Vector3(0, 0, -0.25f), Quaternion.Euler(90, 0, 0));
-                        mb.Cylinder(Vector3.zero, 1.15f, 0.017f, 0.015f, 8, H("c8904a"));
+                        mb.Push(new Vector3(0, 0, IconMode ? 0.4f : -0.25f), Quaternion.Euler(90, 0, 0));
+                        mb.Cylinder(Vector3.zero, IconMode ? 0.5f : 1.15f, 0.017f, 0.015f, 8, H("c8904a"));
                         mb.Cylinder(new Vector3(0, -0.02f, 0), 0.22f, 0.024f, 0.024f, 8, H("2a2a36"));
                         mb.Pop();
                         mb.Push(new Vector3(0, 0, 1.05f), Quaternion.Euler(0, 0, 0));
@@ -150,8 +154,8 @@ namespace TF
                     }
                 case ToolId.Brush:
                     {
-                        mb.Push(new Vector3(0, 0, -0.15f), Quaternion.Euler(90, 0, 0));
-                        mb.Cylinder(Vector3.zero, 0.78f, 0.016f, 0.016f, 8, H("e8e0d0"));
+                        mb.Push(new Vector3(0, 0, IconMode ? 0.22f : -0.15f), Quaternion.Euler(90, 0, 0));
+                        mb.Cylinder(Vector3.zero, IconMode ? 0.41f : 0.78f, 0.016f, 0.016f, 8, H("e8e0d0"));
                         mb.Cylinder(Vector3.zero, 0.18f, 0.022f, 0.022f, 8, accent);
                         mb.Pop();
                         mb.RoundBox(new Vector3(0, 0.02f, 0.66f), new Vector3(0.05f, 0.04f, 0.14f), 0.015f, H("2a8ae0"), 2);
@@ -163,8 +167,8 @@ namespace TF
                 case ToolId.Mop:
                     {
                         // a mop held low: the long handle reaching forward and down, the string head at its end
-                        mb.Push(new Vector3(0, 0, -0.2f), Quaternion.Euler(90, 0, 0));
-                        mb.Cylinder(Vector3.zero, 1.1f, 0.015f, 0.015f, 8, H("e8c890"));
+                        mb.Push(new Vector3(0, 0, IconMode ? 0.3f : -0.2f), Quaternion.Euler(90, 0, 0));
+                        mb.Cylinder(Vector3.zero, IconMode ? 0.6f : 1.1f, 0.015f, 0.015f, 8, H("e8c890"));
                         mb.Cylinder(Vector3.zero, 0.22f, 0.02f, 0.02f, 8, accent);
                         mb.Pop();
                         mb.Push(new Vector3(0, -0.03f, 0.9f), Quaternion.Euler(-70, 0, 0));
@@ -182,9 +186,11 @@ namespace TF
                         for (int k = -1; k <= 1; k += 2) mb.Cylinder(new Vector3(0, 0, k * 0.065f), 0.0f, 0.02f, 0.02f, 8, rubber);
                         mb.Push(new Vector3(0, 0, 0.06f), Quaternion.Euler(90, 0, 0)); mb.Cylinder(Vector3.zero, 0.04f, 0.018f, 0.016f, 10, rubber); mb.Pop();
                         mb.Push(new Vector3(0, 0, -0.1f), Quaternion.Euler(90, 0, 0)); mb.Cylinder(Vector3.zero, 0.04f, 0.016f, 0.018f, 10, rubber); mb.Pop();
-                        var fwd = new System.Collections.Generic.List<Vector3> { new Vector3(0, 0, 0.09f), new Vector3(0, 0.02f, 0.3f), new Vector3(-0.08f, 0.15f, 0.7f), new Vector3(-0.2f, 0.3f, 1.2f) };
+                        var fwd = IconMode ? new System.Collections.Generic.List<Vector3> { new Vector3(0, 0, 0.09f), new Vector3(0, 0.01f, 0.16f), new Vector3(-0.02f, 0.05f, 0.26f), new Vector3(-0.06f, 0.1f, 0.36f) }
+                            : new System.Collections.Generic.List<Vector3> { new Vector3(0, 0, 0.09f), new Vector3(0, 0.02f, 0.3f), new Vector3(-0.08f, 0.15f, 0.7f), new Vector3(-0.2f, 0.3f, 1.2f) };
                         mb.Tube(fwd, new[] { 0.016f, 0.016f, 0.016f, 0.016f }, 8, hose);
-                        var back = new System.Collections.Generic.List<Vector3> { new Vector3(0, 0, -0.1f), new Vector3(0, -0.05f, -0.2f), new Vector3(0.05f, -0.4f, -0.25f), new Vector3(0.1f, -1.0f, -0.3f) };
+                        var back = IconMode ? new System.Collections.Generic.List<Vector3> { new Vector3(0, 0, -0.1f), new Vector3(0, -0.02f, -0.16f), new Vector3(0.02f, -0.08f, -0.22f), new Vector3(0.04f, -0.16f, -0.26f) }
+                            : new System.Collections.Generic.List<Vector3> { new Vector3(0, 0, -0.1f), new Vector3(0, -0.05f, -0.2f), new Vector3(0.05f, -0.4f, -0.25f), new Vector3(0.1f, -1.0f, -0.3f) };
                         mb.Tube(back, new[] { 0.016f, 0.016f, 0.016f, 0.016f }, 8, hose);
                         Grip(mb, viewModel, Vector3.zero, Vector3.forward, Forearm, 0.72f);
                         Nozzle(root, new Vector3(0, 0, 0.3f));
@@ -286,7 +292,8 @@ namespace TF
                         mb.Cylinder(new Vector3(0, 0.55f, 0), 0.06f, 0.022f, 0.016f, 8, H("ff4a2a"));
                         mb.Pop();
                         mb.Box(new Vector3(0, -0.02f, 0.06f), new Vector3(0.02f, 0.07f, 0.03f), H("2a2a36"));
-                        var path = new System.Collections.Generic.List<Vector3> { new Vector3(0, -0.15f, -0.05f), new Vector3(0, -0.35f, -0.1f), new Vector3(0.05f, -0.7f, -0.2f), new Vector3(0.1f, -1.1f, -0.35f) };
+                        var path = IconMode ? new System.Collections.Generic.List<Vector3> { new Vector3(0, -0.15f, -0.05f), new Vector3(0, -0.2f, -0.08f), new Vector3(0.01f, -0.25f, -0.13f), new Vector3(0.02f, -0.28f, -0.2f) }
+                            : new System.Collections.Generic.List<Vector3> { new Vector3(0, -0.15f, -0.05f), new Vector3(0, -0.35f, -0.1f), new Vector3(0.05f, -0.7f, -0.2f), new Vector3(0.1f, -1.1f, -0.35f) };
                         mb.Tube(path, new[] { 0.016f, 0.016f, 0.016f, 0.016f }, 8, H("2a2a36"));
                         Grip(mb, viewModel, new Vector3(0, -0.08f, -0.04f), new Vector3(0, -1f, 0.15f), new Vector3(0.3f, -0.3f, -0.9f));
                         Nozzle(root, new Vector3(0, 0.03f, 0.73f));

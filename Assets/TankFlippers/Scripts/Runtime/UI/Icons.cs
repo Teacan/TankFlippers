@@ -61,18 +61,63 @@ namespace TF
             string k = "i" + d.id + "_" + w;
             return Get(k, w, h, root =>
             {
-                if (d.cat == ItemCat.Tool)
-                {
-                    var g = ToolArt.Build(d.tool, root, false, Mathf.Max(1, d.tier));
-                    if (g != null) g.transform.localRotation = Quaternion.Euler(0, 90, 0);
-                    return;
-                }
+                if (d.cat == ItemCat.Tool) { BuildTool(root, d.tool, Mathf.Max(1, d.tier)); return; }
                 var mesh = PropArt.Get(d.model);
                 var go = new GameObject("icon");
                 go.transform.SetParent(root, false);
                 go.AddComponent<MeshFilter>().sharedMesh = mesh;
                 go.AddComponent<MeshRenderer>().sharedMaterial = Mats.Vertex;
             }, new Vector3(-0.8f, 0.55f, -1f));
+        }
+
+        /// <summary>A tool as the hotbar shows it: the real model, cut short (ToolArt.IconMode) and posed so its working
+        /// end reads at a glance: long tools lie diagonally (grip bottom-left, head top-right), guns point right.</summary>
+        public static Texture Tool(ToolId t, int tier = 1, int w = 128, int h = 128)
+        {
+            string k = "t" + (int)t + "_" + tier + "_" + w + (t == ToolId.Hands ? "_c" + Options.Char : "");
+            return Get(k, w, h, root => BuildTool(root, t, tier), ToolView);
+        }
+
+        static readonly Vector3 ToolView = new Vector3(0.2f, -0.28f, 1f);
+
+        static void BuildTool(Transform root, ToolId t, int tier)
+        {
+            if (t == ToolId.Hands)
+            {
+                // an open right hand, fingers up, palm to the viewer (the hand you grab things with)
+                var look = CharArt.PlayerLook(NetPlayer.Local != null ? NetPlayer.Local.CharId : Options.Char);
+                Color32 skin = look.robot ? Mats.C32("8a98a8") : (Color32)look.skin;
+                var mb = new MB();
+                BodyArt.Hand(mb, Vector3.zero, Quaternion.Euler(0, 180, -12) * Quaternion.Euler(-90, 0, 0), 1f, 0.08f, skin);
+                // a cuff so the wrist doesn't end in a cut
+                mb.Push(new Vector3(0, -0.02f, 0), Quaternion.identity);
+                mb.Cylinder(new Vector3(0, -0.06f, 0), 0.06f, 0.042f, 0.04f, 14, (Color32)look.shirt);
+                mb.Pop();
+                Mats.MakeObj("hand", mb.ToMesh("icon_hand"), Mats.Vertex, root, false);
+                return;
+            }
+            GameObject g;
+            ToolArt.IconMode = true;
+            try { g = ToolArt.Build(t, root, false, tier); }
+            finally { ToolArt.IconMode = false; }
+            if (g != null) g.transform.localRotation = ToolPose(t, tier);
+        }
+
+        /// <summary>Tool models point +z (grip at the origin). Yaw 90 turns +z to screen right, the roll then lifts it.</summary>
+        static Quaternion ToolPose(ToolId t, int tier)
+        {
+            var side = Quaternion.Euler(0, 90, 0);
+            switch (t)
+            {
+                case ToolId.Net: return Quaternion.Euler(0, 0, 45) * side * Quaternion.Euler(0, 0, 70); // hoop turned to the viewer
+                case ToolId.Sponge: return Quaternion.Euler(0, 0, 20) * side * Quaternion.Euler(-25, 0, 0);
+                case ToolId.Scraper: return Quaternion.Euler(0, 0, 40) * side * Quaternion.Euler(0, 0, 90);
+                case ToolId.Shrink:
+                case ToolId.Washer: return Quaternion.Euler(0, 0, 12) * side;
+                case ToolId.Pickaxe: return tier >= 2 ? Quaternion.Euler(0, 0, 10) * side : Quaternion.Euler(0, 0, -28) * side;
+                case ToolId.Hose: return Quaternion.Euler(0, 0, 35) * side;
+                default: return Quaternion.Euler(0, 0, 45) * side;
+            }
         }
 
         static Texture Get(string key, int w, int h, System.Action<Transform> build, Vector3 view)
@@ -130,7 +175,20 @@ namespace TF
                 cam.orthographicSize = Mathf.Max(maxProj, maxProjX / aspect) * 1.12f + 0.001f;
                 cam.aspect = aspect;
                 cam.targetTexture = rt;
+                // studio light: the same bright key and ambient whatever the time of day (an icon first drawn at a night
+                // job stayed dark for the rest of the session)
+                var aSky = Shader.GetGlobalVector("_TF_AmbientSky"); var aGround = Shader.GetGlobalVector("_TF_AmbientGround");
+                var sun = Boot.Sun; Quaternion sRot = Quaternion.identity; Color sCol = Color.white; float sInt = 1f; bool sOn = true;
+                if (sun != null)
+                {
+                    sRot = sun.transform.rotation; sCol = sun.color; sInt = sun.intensity; sOn = sun.enabled; sun.enabled = true;
+                    sun.transform.rotation = Quaternion.LookRotation(dir + new Vector3(0.5f, -0.9f, 0.2f), Vector3.up);
+                    sun.color = new Color(1f, 0.97f, 0.92f); sun.intensity = 1.15f;
+                }
+                Mats.SetAmbient(new Color(0.6f, 0.66f, 0.8f), new Color(0.38f, 0.34f, 0.34f));
                 cam.Render();
+                Mats.SetAmbient(aSky, aGround);
+                if (sun != null) { sun.transform.rotation = sRot; sun.color = sCol; sun.intensity = sInt; sun.enabled = sOn; }
                 cam.targetTexture = null;
             }
             root.gameObject.SetActive(false);

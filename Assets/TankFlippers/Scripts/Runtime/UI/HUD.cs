@@ -31,7 +31,7 @@ namespace TF
         // hotbar
         RectTransform hotbar;
         Image grimeFill; TextMeshProUGUI grimeR; RectTransform grimeBadge;
-        readonly List<(ToolId id, Image bg, TextMeshProUGUI txt)> slots = new List<(ToolId, Image, TextMeshProUGUI)>();
+        readonly List<(ToolId id, Image bg, RawImage ic)> slots = new List<(ToolId, Image, RawImage)>();
         string hotbarKey = "";
         TextMeshProUGUI toolName, toolHint; float toolNameT, toolHintT; ToolId lastTool = (ToolId)255; bool hintPad;
         // toasts
@@ -737,8 +737,16 @@ namespace TF
                     var bg = UIKit.Panel(hotbar, new Color(0.08f, 0.1f, 0.2f, 0.85f), 16, "Slot");
                     bg.rectTransform.sizeDelta = new Vector2(84, 84);
                     UIKit.Outline(bg, new Color(0, 0, 0, 0.6f), 3);
-                    var ic = UIKit.Text(bg.transform, ToolGlyph(id), 40, Color.white, UIKit.Bold, TextAlignmentOptions.Center, "Icon");
-                    ic.rectTransform.Fill(0, 10, 0, 0);
+                    // the tool itself, rendered from its model, with a soft drop shadow under it
+                    var tex = Icons.Tool(id, Meta.I.ToolTier(id));
+                    var sh = new GameObject("Shadow", typeof(RectTransform)).AddComponent<RawImage>();
+                    sh.transform.SetParent(bg.transform, false);
+                    sh.texture = tex; sh.color = new Color(0, 0, 0, 0.35f); sh.raycastTarget = false;
+                    sh.rectTransform.Fill(9, 7, 5, 9);
+                    var ic = new GameObject("Icon", typeof(RectTransform)).AddComponent<RawImage>();
+                    ic.transform.SetParent(bg.transform, false);
+                    ic.texture = tex; ic.raycastTarget = false;
+                    ic.rectTransform.Fill(6, 10, 8, 6);
                     var num = UIKit.Text(bg.transform, ((i + 1) % 10).ToString(), 18, new Color(1, 1, 1, 0.7f), UIKit.Title, TextAlignmentOptions.TopLeft, "Num");
                     num.rectTransform.Fill(8, 4, 4, 4);
                     int tier = Meta.I.ToolTier(id);
@@ -769,7 +777,7 @@ namespace TF
                 s.bg.color = sel ? UIKit.Aqua * new Color(1, 1, 1, 0.95f) : new Color(0.08f, 0.1f, 0.2f, 0.85f);
                 var tgt = sel ? new Vector2(96, 96) : new Vector2(80, 80);
                 s.bg.rectTransform.sizeDelta = Vector2.Lerp(s.bg.rectTransform.sizeDelta, tgt, 1 - Mathf.Exp(-16 * dt));
-                s.txt.color = sel ? UIKit.Ink : Color.white;
+                s.ic.color = sel ? Color.white : new Color(0.82f, 0.85f, 0.92f, 0.92f);
             }
             if (grimeFill != null)
             {

@@ -1269,10 +1269,12 @@ namespace TF
                     break;
             }
             // sticky contact: while LMB keeps a contact tool on a surface, sweeping past its edge (or across a fish or a
-            // plant in the way) keeps the tool on that surface, sliding along the edge, instead of dropping the stroke
+            // plant in the way) keeps the tool on that surface, sliding along the edge, instead of dropping the stroke.
+            // A stroke never hops onto another surface either (from the front pane onto a side pane, the gravel, a rock):
+            // you let go of LMB to move on.
             if (ContactTool(tool) && In.LMB)
             {
-                if (surf == null && stickSurf != null && stickSurf.isActiveAndEnabled && Time.time - stickAt < 0.75f)
+                if ((surf == null || (stickSurf != null && surf != stickSurf)) && stickSurf != null && stickSurf.isActiveAndEnabled && Time.time - stickAt < 0.75f)
                 {
                     var ray = new Ray(origin, dir);
                     Vector3 p;
