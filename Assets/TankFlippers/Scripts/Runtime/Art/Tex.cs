@@ -345,48 +345,96 @@ namespace TF
             return Mathf.Lerp(Mathf.Lerp(a, b, u), Mathf.Lerp(c, d, u), v);
         }
 
+        static float[] grain256;
+        /// <summary>A tiling 256 x 256 paper / plaster grain (0..1), worked out once and shared by every wall finish.</summary>
+        static float[] Grain256
+        {
+            get
+            {
+                if (grain256 != null) return grain256;
+                const int S = 256;
+                grain256 = new float[S * S];
+                for (int y = 0; y < S; y++)
+                    for (int x = 0; x < S; x++)
+                        grain256[y * S + x] = TileFbm((float)x / S, (float)y / S, 16, 5) * 0.6f + TileFbm((float)x / S, (float)y / S, 48, 9) * 0.4f;
+                return grain256;
+            }
+        }
+
+        /// <summary>Wall finish, 256 px per tile with anti-aliased edges: 0 stripes with a pin line, 1 staggered dots,
+        /// 2 a diamond trellis with buds, 3 waves, 4 bricks (each its own shade, bevelled, recessed mortar), 5 plaster,
+        /// 6 a fine grid. A faint paper / plaster grain sits under every pattern.</summary>
         public static Texture2D Wallpaper(Color bg, Color fg, int pattern, int seed = 0)
         {
-            string key = "wall" + ColorUtility.ToHtmlStringRGB(bg) + ColorUtility.ToHtmlStringRGB(fg) + pattern;
+            string key = "wall2" + ColorUtility.ToHtmlStringRGB(bg) + ColorUtility.ToHtmlStringRGB(fg) + pattern;
             if (cache.TryGetValue(key, out var t)) return t;
-            int S = 128;
+            const int S = 256;
             t = New(S, S, key);
+            var px = new Color[S * S];
+            float Cov(float d) => Mathf.Clamp01(0.5f - d); // signed distance in pixels -> coverage
             for (int y = 0; y < S; y++)
                 for (int x = 0; x < S; x++)
                 {
-                    float f = 0;
+                    float f = 0, shade = 1f;
                     switch (pattern)
                     {
-                        case 0: f = (x % 32) < 12 ? 1 : 0; break; // stripes
-                        case 1: // polka dots
+                        case 0: // wide stripe + a thin pin line between
                             {
-                                float cx = (x % 32) - 16, cy = (y % 32) - 16;
-                                float ox = ((x + 16) % 32) - 16, oy = ((y + 16) % 32) - 16;
-                                f = (cx * cx + cy * cy < 25 || (ox * ox + oy * oy < 9 && false)) ? 1 : 0;
+                                float u = x % 64 + 0.5f;
+                                f = Cov(Mathf.Abs(u - 16f) - 12f);
+                                f = Mathf.Max(f, 0.55f * Cov(Mathf.Abs(u - 44f) - 1.2f));
                                 break;
                             }
-                        case 2: // diamonds
+                        case 1: // staggered dots
                             {
-                                float dx = Mathf.Abs((x % 32) - 16), dy = Mathf.Abs((y % 32) - 16);
-                                f = Mathf.Abs(dx + dy - 12) < 2 ? 1 : 0; break;
+                                int row = y / 64; float ox = row % 2 == 0 ? 0 : 32;
+                                float cx = ((x + ox) % 64) - 32 + 0.5f, cy = (y % 64) - 32 + 0.5f;
+                                f = Cov(Mathf.Sqrt(cx * cx + cy * cy) - 9f);
+                                break;
+                            }
+                        case 2: // diamond trellis with a little bud in each diamond
+                            {
+                                float dx = Mathf.Abs((x % 64) - 32 + 0.5f), dy = Mathf.Abs((y % 64) - 32 + 0.5f);
+                                float line = Mathf.Abs(dx + dy - 32f) * 0.7071f - 1.4f;
+                                float bud = Mathf.Sqrt(dx * dx + dy * dy) - 4.5f;
+                                f = Mathf.Max(Cov(line), 0.8f * Cov(bud));
+                                break;
                             }
                         case 3: // waves
-                            f = Mathf.Abs(Mathf.Sin((x / (float)S) * Mathf.PI * 8 + (y / (float)S) * 0) * 6 - ((y % 21) - 10)) < 1.6f ? 1 : 0; break;
-                        case 4: // bricks
                             {
-                                int row = y / 16; int off = row % 2 == 0 ? 0 : 16;
-                                f = ((y % 16) < 2 || ((x + off) % 32) < 2) ? 1 : 0; break;
+                                float yy = (y % 42) - 21f;
+                                float w = Mathf.Sin(x / (float)S * Mathf.PI * 8f) * 9f;
+                                f = Cov(Mathf.Abs(yy - w) * 0.8f - 2f);
+                                break;
                             }
-                        case 5: // plain with subtle noise
-                            f = TileFbm((float)x / S, (float)y / S, 6, seed) > 0.62f ? 0.4f : 0; break;
-                        case 6: // grid (lab)
-                            f = ((x % 32) < 2 || (y % 32) < 2) ? 1 : 0; break;
+                        case 4: // bricks: own shade per brick, a bevel and recessed mortar
+                            {
+                                int row = y / 32; int off = row % 2 == 0 ? 0 : 32;
+                                int col = (x + off) / 64;
+                                float bx = (x + off) % 64 + 0.5f, by = y % 32 + 0.5f;
+                                float edge = Mathf.Min(Mathf.Min(bx, 64 - bx), Mathf.Min(by, 32 - by));
+                                f = Cov(edge - 2.5f); // mortar
+                                shade = 0.9f + 0.18f * Hash(col, row, 31 + seed);
+                                if (by > 29 && f < 0.5f) shade *= 0.86f;      // shadow under the brick
+                                else if (by < 5 && f < 0.5f) shade *= 1.06f;  // lit top edge
+                                break;
+                            }
+                        case 5: // plaster: soft mottling
+                            f = Mathf.SmoothStep(0, 0.45f, TileFbm((float)x / S, (float)y / S, 5, seed) - 0.42f);
+                            break;
+                        case 6: // fine grid
+                            {
+                                float gx = Mathf.Abs((x % 32) - 0.5f), gy = Mathf.Abs((y % 32) - 0.5f);
+                                f = Cov(Mathf.Min(Mathf.Min(gx, 32 - gx), Mathf.Min(gy, 32 - gy)) - 0.9f);
+                                break;
+                            }
                     }
-                    Color c = Color.Lerp(bg, fg, f);
-                    c *= 0.97f + 0.05f * TileFbm((float)x / S, (float)y / S, 8, 5);
+                    Color c = Color.Lerp(bg, fg, f) * shade;
+                    c *= 0.965f + 0.06f * Grain256[y * S + x];
                     c.a = 1;
-                    t.SetPixel(x, y, c);
+                    px[y * S + x] = c;
                 }
+            t.SetPixels(px);
             t.Apply();
             cache[key] = t;
             return t;

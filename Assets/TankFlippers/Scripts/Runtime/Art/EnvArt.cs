@@ -13,6 +13,9 @@ namespace TF
         public Color trim = Mats.Hex("f4f0ea");
         public float height = 2.8f;
         public bool ceilingOn = true;
+        /// <summary>Lower-wall finish: -1 auto (painted panelling under a chair rail for the homely wallpapers 0-2),
+        /// 0 none, 1 panelling, 2 chair rail only.</summary>
+        public int wainscot = -1;
         public ExtStyle ext;   // null = no exterior (an inner room or a backdrop)
     }
 
@@ -84,19 +87,23 @@ namespace TF
                 var mb = new MB();
                 float cur = 0;
                 const float T = 0.12f;
+                // the walls run up into the ceiling slab: no seam or light gap along the top edge
+                float wallTop = st.ceilingOn ? h + 0.1f : h;
                 Vector3 off = -inward * T * 0.5f;
                 System.Action<float, float, float, float> seg = (s0, s1, y0, y1) =>
                 {
                     if (s1 - s0 < 0.001f || y1 - y0 < 0.001f) return;
+                    // the +z / -z walls run on over the corners so the outside corner is closed too
+                    if (w < 2) { if (s0 <= 0.0001f) s0 = -T; if (s1 >= len - 0.0001f) s1 = len + T; }
                     Vector3 c = a + dir * ((s0 + s1) * 0.5f) + Vector3.up * ((y0 + y1) * 0.5f) + off;
                     Vector3 sz = new Vector3(Mathf.Abs(dir.x) * (s1 - s0) + Mathf.Abs(inward.x) * T, y1 - y0, Mathf.Abs(dir.z) * (s1 - s0) + Mathf.Abs(inward.z) * T);
                     mb.Box(c, sz, new Color32(255, 255, 255, 255));
                 };
                 foreach (var hole in holes)
                 {
-                    seg(cur, hole.x, 0, h);
+                    seg(cur, hole.x, 0, wallTop);
                     seg(hole.x, hole.y, 0, hole.z);          // below (windows)
-                    seg(hole.x, hole.y, hole.w, h);          // above
+                    seg(hole.x, hole.y, hole.w, wallTop);    // above
                     // frame trim around the hole
                     Vector3 hc = a + dir * ((hole.x + hole.y) * 0.5f);
                     Color32 tc = (Color32)st.trim;
@@ -111,22 +118,79 @@ namespace TF
                     }
                     cur = hole.y;
                 }
-                seg(cur, len, 0, h);
+                seg(cur, len, 0, wallTop);
                 var go = Mats.MakeObj("Wall" + w, mb.ToMesh("wall"), wm, root.transform, false);
                 // colliders per wall piece: use a mesh collider (static)
                 var mc = go.AddComponent<MeshCollider>();
                 mc.sharedMesh = go.GetComponent<MeshFilter>().sharedMesh;
-                // baseboard
-                float bcur = 0;
-                foreach (var hole in holes)
+                // ---- trim along the inner face: skirting, chair rail / panelling, crown moulding
+                // a box running [s0,s1] along the wall, y0..y1 high, sticking d out of the wall face
+                void Run(float s0, float s1, float y0, float y1, float d, Color32 col)
                 {
-                    if (hole.z < 0.01f)
+                    if (s1 - s0 < 0.01f) return;
+                    var cc = a + dir * ((s0 + s1) * 0.5f) + Vector3.up * ((y0 + y1) * 0.5f) + inward * (d * 0.5f - 0.004f);
+                    trimMb.Box(cc, new Vector3(Mathf.Abs(dir.x) * (s1 - s0) + Mathf.Abs(inward.x) * (d + 0.008f), y1 - y0, Mathf.Abs(dir.z) * (s1 - s0) + Mathf.Abs(inward.z) * (d + 0.008f)), col);
+                }
+                // the stretches of this wall that no opening cuts between heights y0 and y1
+                List<Vector2> Spans(float y0, float y1)
+                {
+                    var r = new List<Vector2>(); float c0 = 0;
+                    foreach (var ho in holes)
                     {
-                        if (hole.x - bcur > 0.01f) trimMb.Box(a + dir * ((bcur + hole.x) * 0.5f) + Vector3.up * 0.05f + inward * 0.01f, new Vector3(Mathf.Abs(dir.x) * (hole.x - bcur) + Mathf.Abs(inward.x) * 0.03f, 0.1f, Mathf.Abs(dir.z) * (hole.x - bcur) + Mathf.Abs(inward.z) * 0.03f), (Color32)st.trim);
-                        bcur = hole.y;
+                        if (ho.z >= y1 || ho.w <= y0) continue;
+                        float hs = ho.x - 0.1f, he = ho.y + 0.1f; // stop at the casing
+                        if (hs > c0) r.Add(new Vector2(c0, hs));
+                        c0 = Mathf.Max(c0, he);
+                    }
+                    if (len > c0) r.Add(new Vector2(c0, len));
+                    return r;
+                }
+                Color32 trimC = (Color32)st.trim, trimD = Mats.Shade(trimC, 0.86f);
+                // skirting: a tall board with a rounded-over cap and a dark shadow line where it meets the floor
+                foreach (var sp in Spans(0, 0.16f))
+                {
+                    Run(sp.x, sp.y, 0f, 0.14f, 0.022f, trimC);
+                    Run(sp.x, sp.y, 0.14f, 0.165f, 0.03f, Mats.Shade(trimC, 1.06f));
+                    Run(sp.x, sp.y, 0f, 0.012f, 0.026f, trimD);
+                }
+                // lower wall: painted panelling under a chair rail (house rooms), or just the rail
+                int wain = st.wainscot >= 0 ? st.wainscot : (st.wallPattern <= 2 && st.floorType != 2 && h < 3.6f ? 1 : 0);
+                if (wain > 0)
+                {
+                    Color32 paint = (Color32)Color.Lerp(st.wallB, st.trim, 0.35f) , paintD = Mats.Shade(paint, 0.9f);
+                    foreach (var sp in Spans(0.17f, 0.86f))
+                    {
+                        if (wain == 1)
+                        {
+                            Run(sp.x, sp.y, 0.165f, 0.8f, 0.012f, paint);
+                            // raised panels, about 0.7 m wide, evenly spread over the stretch
+                            float L = sp.y - sp.x; int n = Mathf.Max(1, Mathf.RoundToInt(L / 0.75f));
+                            float pw = L / n;
+                            if (pw > 0.3f)
+                                for (int k = 0; k < n; k++)
+                                {
+                                    float p0 = sp.x + k * pw + 0.09f, p1 = sp.x + (k + 1) * pw - 0.09f;
+                                    Run(p0, p1, 0.27f, 0.3f, 0.02f, paintD);   // frame: bottom
+                                    Run(p0, p1, 0.67f, 0.7f, 0.02f, paintD);   // top
+                                    Run(p0, p0 + 0.03f, 0.27f, 0.7f, 0.02f, paintD);
+                                    Run(p1 - 0.03f, p1, 0.27f, 0.7f, 0.02f, paintD);
+                                }
+                        }
+                        Run(sp.x, sp.y, 0.8f, 0.85f, 0.03f, trimC);           // chair rail
+                        Run(sp.x, sp.y, 0.79f, 0.8f, 0.02f, trimD);
                     }
                 }
-                if (len - bcur > 0.01f) trimMb.Box(a + dir * ((bcur + len) * 0.5f) + Vector3.up * 0.05f + inward * 0.01f, new Vector3(Mathf.Abs(dir.x) * (len - bcur) + Mathf.Abs(inward.x) * 0.03f, 0.1f, Mathf.Abs(dir.z) * (len - bcur) + Mathf.Abs(inward.z) * 0.03f), (Color32)st.trim);
+                // crown moulding: a stepped cornice in the ceiling's colour where wall meets ceiling
+                if (st.ceilingOn)
+                {
+                    Color32 crown = Mats.Shade((Color32)st.ceiling, 0.97f), crownD = Mats.Shade((Color32)st.ceiling, 0.88f);
+                    foreach (var sp in Spans(h - 0.16f, h))
+                    {
+                        Run(sp.x - 0.004f, sp.y + 0.004f, h - 0.06f, h, 0.075f, crown);
+                        Run(sp.x, sp.y, h - 0.11f, h - 0.06f, 0.04f, crown);
+                        Run(sp.x, sp.y, h - 0.13f, h - 0.11f, 0.018f, crownD);
+                    }
+                }
             }
             // window glass panes
             if (windows != null)
