@@ -12,7 +12,7 @@ namespace TF
             RenameShop = 27, SellTank = 28, Travel = 29, NetSlap = 30, Abandon = 31, PlaceTank = 32, BuyFish = 33, HighFive = 34, Emote = 35, DirtReq = 36,
             NetCatch = 39, HoseGrab = 40, HoseDrop = 41, NpcGag = 42, Stomp = 43, Perk = 44, Scoop = 45, Pour = 46, Unfold = 47, Fold = 48, TableTurn = 49, Shelve = 50, BayBuy = 51, Night = 52, Unboard = 53, Poach = 54,
             VanSeat = 55, VanLeave = 56, VanPose = 57, VanHonk = 58, StoreBuy = 59, CustomOrder = 60, Bench = 61, Tiny = 62,
-            Bucket = 63, Mop = 64;
+            Bucket = 63, Mop = 64, Chest = 65;
     }
 
     public partial class World
@@ -196,6 +196,7 @@ namespace TF
                     var lp = t.v.WorldToLocal(np.AimPoint);
                     if (t.v.SwimBoundsLocal.Contains(lp)) { threat = lp; break; }
                 }
+                if (!threat.HasValue && rides.Count > 0) threat = VehicleThreat(t); // fish scatter from a tiny diver's car / sub / boat
                 var b = t.v.SwimBoundsLocal;
                 if (t.level < 1f)
                 {
@@ -544,9 +545,11 @@ namespace TF
                         if (p.def.model == PM.CleanTable) break; // fold it up first (hold F)
                         if (BenchLocked(id)) { S_Toast("It's in pieces! Put it back together first.", ToastKind.Info, from); break; }
                         if (TinyOf(from) != null) { S_Toast("You're far too small to lift that!", ToastKind.Info, from); break; }
+                        if (RiderOf(id) != NoOne) { S_Toast("Someone tiny is driving that! Let them park first.", ToastKind.Info, from); break; }
                         if (CarriedBy(from) != NoOne) { S_Toast("Your hands are full of tiny friend. [G] puts them down.", ToastKind.Info, from); break; }
                         if (bench.prop == id) { bench = new BenchState(); SendBench(); }
                         if (p.def.model == PM.Bucket && CountFish(FC.Bucket, p.id) > 0 && false) break;
+                        if (p.count == 1 && Rides.KindOf(p.def.model).mode == RideMode.Float) { E(Op.PropContent).I(p.id).I(p.content).I(0); Commit(); } // lifted out: no longer afloat
                         E(Op.PropHold).I(id).U(from); Commit();
                         S_Sound(SfxId.Pick, p.T.position);
                         break;
@@ -606,6 +609,7 @@ namespace TF
                     }
                 case Cmd.Bucket: BucketCmd(from, r); break;
                 case Cmd.Mop: MopCmd(from, r); break;
+                case Cmd.Chest: ChestCmd(from, r); break;
                 case Cmd.NetRelease:
                     {
                         byte kind = r.B(); int target = r.I(); var at = r.V();

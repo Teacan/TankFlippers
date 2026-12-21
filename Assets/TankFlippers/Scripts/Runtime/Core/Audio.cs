@@ -33,7 +33,7 @@ namespace TF
             ui.playOnAwake = false; ui.spatialBlend = 0;
             clips = new AudioClip[(int)SfxId.Count];
             for (int i = 0; i < clips.Length; i++) clips[i] = Make((SfxId)i);
-            loopClips = new[] { MakeScrub(), MakeHose(), MakeWasher(), MakeVac(), MakeSwish(), MakeEngine(), MakeSiren() };
+            loopClips = new[] { MakeScrub(), MakeHose(), MakeWasher(), MakeVac(), MakeSwish(), MakeEngine(), MakeSiren(), MakeToyMotor() };
             loops = new AudioSource[loopClips.Length];
             for (int i = 0; i < loops.Length; i++)
             {
@@ -76,7 +76,8 @@ namespace TF
             best.Play();
         }
 
-        /// <summary>Continuous sounds (0 scrub, 1 hose, 2 washer, 3 vacuum, 4 net swishing through water, 5 jet boat engine, 6 police siren).</summary>
+        /// <summary>Continuous sounds (0 scrub, 1 hose, 2 washer, 3 vacuum, 4 net swishing through water, 5 jet boat engine, 6 police siren,
+        /// 7 a tiny diver's decor vehicle: a buzzy toy motor).</summary>
         public static void Loop(int idx, bool on, float vol, float pitch)
         {
             if (loops == null) Init();
@@ -428,6 +429,19 @@ namespace TF
                 float n = Rnd(); lp += (n - lp) * 0.08f; lp2 += (lp - lp2) * 0.2f;
                 float w = 2 * Mathf.PI * t;
                 return Saw(w * 60) * 0.22f + Saw(w * 120) * 0.12f + Mathf.Sin(w * 30) * 0.25f + lp2 * 1.6f + Saw(w * 240) * 0.04f;
+            });
+        }
+
+        static AudioClip MakeToyMotor()
+        {
+            float lp = 0, ph = 0;
+            return LoopClip("toymotor", 1f, (t, i) =>
+            {
+                // a little electric motor under water: a buzzy whine with a gurgle on top
+                float n = Rnd(); lp += (n - lp) * 0.05f;
+                ph += 2 * Mathf.PI * 190 / SR;
+                float gurgle = Mathf.Sin(2 * Mathf.PI * (240 + 120 * Mathf.PerlinNoise(t * 8, 3)) * t) * 0.1f * Mathf.PerlinNoise(t * 14, 4);
+                return Saw(ph) * 0.16f + Tri(ph * 2) * 0.1f + Mathf.Sin(ph * 0.5f) * 0.18f + lp * 0.9f + gurgle;
             });
         }
 

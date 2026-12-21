@@ -285,7 +285,35 @@ namespace TF
             int snails = World.I.GrowthCount(tank.id, World.Snail), crust = World.I.GrowthCount(tank.id, World.Crust);
             prompt2 = snails + crust > 0 ? "Left in here: " + (snails > 0 ? snails + " snail" + (snails > 1 ? "s" : "") : "") + (snails > 0 && crust > 0 ? " · " : "") + (crust > 0 ? crust + " crust" : "")
                                          : "No snails or crust left!";
-            if (pc != null && pc.AtSurface)
+            // a vehicle or a treasure chest right in front of you: [E] climbs in / opens it (before climbing out: boats float at the surface)
+            PropRt rideT = null, chestT = null;
+            if (Physics.Raycast(o, d, out var vh, 0.3f, 1 << Layers.Prop, QueryTriggerInteraction.Ignore))
+            {
+                var vp = World.I.PropAt(vh.collider);
+                if (vp != null && vp.tank == tank.id && vp.holder == World.NoOne && vp.slot < 0)
+                {
+                    if (World.IsChest(vp)) chestT = vp;
+                    else if (Rides.KindOf(vp).mode != RideMode.None && World.I.RiderOf(vp.id) == World.NoOne) rideT = vp;
+                }
+            }
+            if (rideT != null && bestG == null)
+            {
+                var rk = Rides.KindOf(rideT);
+                targetName = rideT.def.name;
+                prompt = "[E] " + rk.verb + " the " + rideT.def.name;
+                aimPoint = vh.point;
+                if (In.Down(Key.E)) { int rid = rideT.id; Cmd(w => w.B(TF.Cmd.Tiny).B(9).U(0).I(rid).F(0)); Sfx.Play(SfxId.Pick, 0.3f, 1.8f); }
+                return false;
+            }
+            if (chestT != null && bestG == null)
+            {
+                targetName = chestT.def.name;
+                prompt = World.ChestOpen(chestT) ? "[E] Close the chest" : "[E] Open the chest";
+                aimPoint = vh.point;
+                if (In.Down(Key.E)) { int cid = chestT.id; Cmd(w => w.B(TF.Cmd.Chest).I(cid)); }
+                if (!World.ChestOpen(chestT)) return false; // (open: you can still scrub inside it)
+            }
+            if (pc != null && pc.AtSurface && chestT == null)
             {
                 prompt = "[E] Climb out";
                 if (In.Down(Key.E)) { Cmd(w => w.B(TF.Cmd.Tiny).B(5).U(0).I(0).F(0)); return false; }

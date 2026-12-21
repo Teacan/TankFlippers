@@ -54,6 +54,7 @@ namespace TF
             if (m == PM.Bucket && water == null) water = BucketWater(transform);
             if (m == PM.CleanTable && GetComponent<CleanTableView>() == null) CleanTableView.Attach(this);
             if (m == PM.FishBag) BagView.Attach(this);
+            if (PropArt.HasLid(m)) ChestView.Attach(this, m, brk);
             swayAmp = IsPlant(m) ? 2.5f : 0f;
             sway = Random.value * 10f;
         }

@@ -27,6 +27,7 @@ namespace TF
 
         // replicated state
         public float yaw, pitch, holdYaw, speed;
+        bool rodeLast;
         public int tool;
         public int emote;
         public bool grounded = true, crouch, usingTool, altUse;
@@ -203,18 +204,22 @@ namespace TF
             if (rig != null)
             {
                 int seat = VanSeat;
-                rig.speed = seat >= 0 ? 0f : scale < 0.99f ? speed / Mathf.Lerp(0.22f, 1f, Mathf.InverseLerp(World.TinyScale, 1f, scale)) : speed;
-                rig.grounded = grounded || seat >= 0;
+                // driving a decor vehicle (tiny diver): seated or standing on it, facing the way it goes
+                int rideId = World.I != null ? World.I.RideOf(OwnerClientId) : -1;
+                RideKind rk = rideId >= 0 && World.I.props.TryGetValue(rideId, out var rideP) ? Rides.KindOf(rideP.def.model) : default;
+                bool riding = rk.mode != RideMode.None;
+                rig.speed = seat >= 0 || riding ? 0f : scale < 0.99f ? speed / Mathf.Lerp(0.22f, 1f, Mathf.InverseLerp(World.TinyScale, 1f, scale)) : speed;
+                rig.grounded = grounded || seat >= 0 || riding;
                 rig.scrub = 0;
                 // seated in the van: the driver holds the wheel, passengers sit back
-                int em = seat == 0 ? 9 : seat > 0 ? 5 : emote;
+                int em = seat == 0 ? 9 : seat > 0 ? 5 : riding ? rk.emote : emote;
                 if (rig.emote != em) { rig.emote = em; rig.emoteT = 0; }
                 rig.hasLook = !IsOwner;
                 rig.lookAt = EyePos + Aim * 3f;
                 if (!IsOwner && rig.body) rig.transform.localRotation = Quaternion.identity;
                 bool inTank = World.I != null && World.I.TinyState(OwnerClientId) == World.TinyTank;
-                rig.swim = inTank ? 1f : 0f;
-                if (!IsOwner && inTank)
+                rig.swim = inTank && !riding ? 1f : 0f;
+                if (!IsOwner && inTank && !riding)
                 {
                     // swimming: lie flat when moving, a little kick
                     swimK = Mathf.Lerp(swimK, Mathf.Clamp01(speed / 0.15f), 1 - Mathf.Exp(-5f * dt));
@@ -225,6 +230,8 @@ namespace TF
                     rig.transform.localPosition = pivot - rot * pivot;
                 }
                 else if (swimK > 0) { swimK = 0; rig.transform.localPosition = Vector3.zero; }
+                if (riding) { rig.transform.rotation = Quaternion.Euler(0, Rides.HeadingOf(OwnerClientId, holdYaw), 0); rig.transform.localPosition = Vector3.zero; rodeLast = true; }
+                else if (rodeLast) { rodeLast = false; rig.transform.localRotation = Quaternion.identity; rig.transform.localPosition = Vector3.zero; }
                 // tool in hand (remote only - local has a view model)
                 if (!IsOwner && handToolId != tool && rig.handR != null)
                 {
@@ -233,8 +240,8 @@ namespace TF
                     handTool = ToolArt.BuildHandModel((ToolId)tool, rig.handR);
                     if (handTool) Mats.SetLayerRecursive(handTool, Layers.Player);
                 }
-                bool worldTool = !IsOwner && seat < 0 && UpdateRemoteWorldTool(Time.deltaTime);
-                bool showHand = !worldTool && seat < 0;
+                bool worldTool = !IsOwner && seat < 0 && !riding && UpdateRemoteWorldTool(Time.deltaTime);
+                bool showHand = !worldTool && seat < 0 && !riding;
                 if (handTool && handTool.activeSelf != showHand) handTool.SetActive(showHand);
                 rig.gripping = handTool != null && handTool.activeSelf || worldTool;
                 rig.armOverrideL = false; rig.grippingL = false;

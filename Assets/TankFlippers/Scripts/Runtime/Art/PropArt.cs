@@ -103,13 +103,91 @@ namespace TF
             {
                 var ext = Resources.Load<Mesh>("PackArt/Props/" + m);
                 if (ext == null) ext = Resources.Load<Mesh>("Pandazole/" + m);
-                if (ext != null) { c[m] = ext; return ext; }
+                if (ext != null) { c[m] = ext; external.Add(m); return ext; }
             }
             var mb = new MB();
             Build(mb, m, broken);
             mesh = mb.ToMesh(m.ToString() + (broken ? "_broken" : ""));
             c[m] = mesh;
             return mesh;
+        }
+
+        // ------------------------------------------------------------------ chests: a body + a lid on a hinge
+        static bool skipLid;
+        static readonly HashSet<PM> external = new HashSet<PM>();
+        static readonly Dictionary<int, Mesh> chestParts = new Dictionary<int, Mesh>();
+        public static bool HasLid(PM m) => m == PM.TreasureChest || m == PM.OldChest;
+        /// <summary>Where the lid's hinge sits in the chest's model space.</summary>
+        public static Vector3 ChestHinge(PM m) => m == PM.OldChest ? new Vector3(0, 0.084f, -0.044f) : new Vector3(0, 0.07f, -0.04f);
+
+        /// <summary>The chest without its lid (bounds kept from the whole model: collider + dirt volume unchanged).
+        /// Null when the art comes from an imported pack (that mesh has its lid baked in).</summary>
+        public static Mesh ChestBody(PM m, bool broken)
+        {
+            if (!HasLid(m)) return null;
+            var full = Get(m, broken);
+            if (!broken && external.Contains(m)) return null;
+            int key = (int)m * 4 + (broken ? 1 : 0);
+            if (chestParts.TryGetValue(key, out var mesh)) return mesh;
+            var mb = new MB();
+            skipLid = true;
+            try { Build(mb, m, broken); } finally { skipLid = false; }
+            mesh = mb.ToMesh(m + "_body");
+            mesh.bounds = full.bounds;
+            chestParts[key] = mesh;
+            return mesh;
+        }
+
+        /// <summary>The lid, closed, in hinge space (rotate it about x: negative opens).</summary>
+        public static Mesh ChestLid(PM m, bool broken)
+        {
+            if (!HasLid(m)) return null;
+            int key = (int)m * 4 + 2 + (broken ? 1 : 0);
+            if (chestParts.TryGetValue(key, out var mesh)) return mesh;
+            var mb = new MB();
+            bool old = m == PM.OldChest;
+            if (old) mb.Push(Vector3.zero, Quaternion.identity, new Vector3(1f, 1.2f, 1.1f));
+            Color32 w = C("7a4a24"), gold = C("ffc830"), inner = C("4a2a12");
+            HalfBarrel(mb, 0f, 0.12f, 0.04f, 0.04f, 12, w, inner);
+            HalfBarrel(mb, -0.045f, 0.01f, 0.0415f, 0.04f, 12, gold, gold);
+            HalfBarrel(mb, 0.045f, 0.01f, 0.0415f, 0.04f, 12, gold, gold);
+            mb.Box(new Vector3(0, -0.004f, 0.0815f), new Vector3(0.014f, 0.014f, 0.003f), gold); // the hasp over the lock
+            if (old)
+            {
+                mb.Pop();
+                Hue(mb, 0, 0.08f, 0.72f);
+                var rng = new System.Random(4242);
+                for (int i = 0; i < 3; i++) mb.Sphere(new Vector3(((float)rng.NextDouble() - 0.5f) * 0.1f, 0.03f + (float)rng.NextDouble() * 0.015f, 0.03f + (float)rng.NextDouble() * 0.03f), 0.005f, C("d8d0c0"), 3, 5);
+            }
+            mesh = mb.ToMesh(m + "_lid");
+            chestParts[key] = mesh;
+            return mesh;
+        }
+
+        /// <summary>Half a barrel along x (centre cx, length len): the arc rises from z = zc + r (front, y 0) over to
+        /// z = zc - r (back, the hinge at the origin when zc = r), with end caps and a flat underside.</summary>
+        static void HalfBarrel(MB mb, float cx, float len, float r, float zc, int seg, Color32 c, Color32 under)
+        {
+            float x0 = cx - len * 0.5f, x1 = cx + len * 0.5f;
+            var a = new int[seg + 1]; var b = new int[seg + 1];
+            for (int i = 0; i <= seg; i++)
+            {
+                float t = Mathf.PI * i / seg;
+                var n = new Vector3(0, Mathf.Sin(t), Mathf.Cos(t));
+                a[i] = mb.Vert(new Vector3(x0, r * n.y, zc + r * n.z), n, new Vector2(0, i / (float)seg), c);
+                b[i] = mb.Vert(new Vector3(x1, r * n.y, zc + r * n.z), n, new Vector2(1, i / (float)seg), c);
+            }
+            for (int i = 0; i < seg; i++) mb.Quad(a[i], b[i], b[i + 1], a[i + 1]);
+            for (int sd = -1; sd <= 1; sd += 2)
+            {
+                float x = sd < 0 ? x0 : x1;
+                var n = new Vector3(sd, 0, 0);
+                int ctr = mb.Vert(new Vector3(x, 0, zc), n, new Vector2(0.5f, 0), c);
+                var rim = new int[seg + 1];
+                for (int i = 0; i <= seg; i++) { float t = Mathf.PI * i / seg; rim[i] = mb.Vert(new Vector3(x, r * Mathf.Sin(t), zc + r * Mathf.Cos(t)), n, new Vector2(0.5f + 0.5f * Mathf.Cos(t), Mathf.Sin(t)), c); }
+                for (int i = 0; i < seg; i++) { if (sd > 0) mb.Tri(ctr, rim[i + 1], rim[i]); else mb.Tri(ctr, rim[i], rim[i + 1]); }
+            }
+            mb.QuadFace(new Vector3(x0, 0, zc - r), new Vector3(x1, 0, zc - r), new Vector3(x1, 0, zc + r), new Vector3(x0, 0, zc + r), under);
         }
 
         static void Build(MB mb, PM m, bool broken)
@@ -437,11 +515,15 @@ namespace TF
                     {
                         Color32 w = C("7a4a24"), gold = C("ffc830");
                         mb.Box(new Vector3(0, 0.035f, 0), new Vector3(0.12f, 0.07f, 0.08f), w);
-                        mb.Push(new Vector3(0, 0.07f, -0.04f), Quaternion.Euler(-35, 0, 0));
-                        mb.Push(new Vector3(0, 0, 0.04f), Quaternion.Euler(0, 0, 90), new Vector3(1, 1, 1));
-                        mb.Cylinder(new Vector3(0, -0.06f, 0), 0.12f, 0.04f, 0.04f, 12, w, true, true, 1);
-                        mb.Pop();
-                        mb.Pop();
+                        if (!skipLid) // (in a placed chest the lid is a separate, hinged part: ChestView)
+                        {
+                            mb.Push(new Vector3(0, 0.07f, -0.04f), Quaternion.Euler(-35, 0, 0));
+                            mb.Push(new Vector3(0, 0, 0.04f), Quaternion.Euler(0, 0, 90), new Vector3(1, 1, 1));
+                            mb.Cylinder(new Vector3(0, -0.06f, 0), 0.12f, 0.04f, 0.04f, 12, w, true, true, 1);
+                            mb.Pop();
+                            mb.Pop();
+                        }
+                        else mb.Box(new Vector3(0, 0.0695f, 0), new Vector3(0.116f, 0.001f, 0.076f), C("3a2210")); // the dark inside under the coins
                         mb.Box(new Vector3(-0.045f, 0.035f, 0.041f), new Vector3(0.01f, 0.07f, 0.002f), gold);
                         mb.Box(new Vector3(0.045f, 0.035f, 0.041f), new Vector3(0.01f, 0.07f, 0.002f), gold);
                         mb.Box(new Vector3(0, 0.06f, 0.042f), new Vector3(0.016f, 0.02f, 0.004f), gold);

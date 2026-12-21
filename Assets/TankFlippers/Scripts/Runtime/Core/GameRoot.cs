@@ -92,6 +92,7 @@ namespace TF
                 case "outline": yield return TestBot.OutlineTest(); break;
                 case "bench": yield return TestBot.BenchTest(); break;
                 case "shrink": yield return TestBot.ShrinkTest(); break;
+                case "ride": yield return TestBot.RideTest(); break;
                 case "shrinkhost": yield return TestBot.ShrinkHost(); break;
                 case "shrinkjoin": yield return TestBot.ShrinkJoin(); break;
                 case "mp4host": yield return TestBot.Mp4Host(); break;

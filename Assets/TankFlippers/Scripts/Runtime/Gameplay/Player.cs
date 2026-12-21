@@ -486,7 +486,16 @@ namespace TF
             UpdateTinyScale(ts, dt);
             float S = tinyS;
             if (ts != World.TinyTank) { Swimming = false; StrokeAmt = 0; }
-            if (ts == World.TinyCarried || ts == World.TinyTank)
+            if (InBoat)
+            {
+                // seated in a boat / the van / a tiny diver's decor vehicle: NightView, VanDrive or Rides drives, the view turns with it
+                yaw += BoatTurn; BoatTurn = 0;
+                input = Vector2.zero; sprint = false; grounded = true; crouching = true; wasBoat = true;
+                cc.enabled = false; transform.position = BoatSeat;
+                vel = Vector3.zero; Speed = BoatSpeed;
+                Swimming = false; StrokeAmt = 0; AtSurface = false;
+            }
+            else if (ts == World.TinyCarried || ts == World.TinyTank)
             {
                 cc.enabled = false; crouching = false; wasBoat = false;
                 input = stunT > 0 || Frozen ? Vector2.zero : In.Move; sprint = false; grounded = ts == World.TinyCarried;
@@ -497,14 +506,6 @@ namespace TF
                     vel = Vector3.zero; Speed = 0; input = Vector2.zero;
                 }
                 else Swim(input, dt);
-            }
-            else if (InBoat)
-            {
-                // seated in a boat: NightView drives, the view turns with the boat
-                yaw += BoatTurn; BoatTurn = 0;
-                input = Vector2.zero; sprint = false; grounded = true; crouching = true; wasBoat = true;
-                cc.enabled = false; transform.position = BoatSeat;
-                vel = Vector3.zero; Speed = BoatSpeed;
             }
             else
             {

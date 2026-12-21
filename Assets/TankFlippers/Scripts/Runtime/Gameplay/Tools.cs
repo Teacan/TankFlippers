@@ -196,7 +196,7 @@ namespace TF
             if (Inspecting && (held == null || held.id != inspectId || carry >= 0 || In.Blocked)) StopInspect();
 
             // ---------------- tool selection (locked while carrying a trailer hose or with the net in the water)
-            bool seated = NightView.Driving || VanDrive.Seated;
+            bool seated = NightView.Driving || VanDrive.Seated || Rides.Driving;
             if (seated && tool != ToolId.Hands) SetTool(ToolId.Hands);
             bool tinyLock = (LocalTiny && world.TinyState(NetBoot.LocalId) != World.TinyTank) || world.CarriedBy(NetBoot.LocalId) != World.NoOne;
             if (!In.Blocked && carry < 0 && !netIn && !Inspecting && !AtTable && !AtBench && !seated && !tinyLock)
@@ -303,6 +303,7 @@ namespace TF
             else if (AtBench) using_ = BenchUpdate(dt);
             else if (NightView.Driving) { if (!In.Blocked) NightView.I.DriveInput(dt, out prompt, out prompt2); targetName = ""; aimTank = null; aimProp = null; aimStation = null; }
             else if (VanDrive.Seated) { if (!In.Blocked) VanDrive.I.DriveInput(dt, out prompt, out prompt2); targetName = ""; aimTank = null; aimProp = null; aimStation = null; }
+            else if (Rides.Driving) { if (!In.Blocked) Rides.I.DriveInput(dt, out prompt, out prompt2); targetName = ""; aimTank = null; aimProp = null; aimStation = null; }
             else if (!In.Blocked)
             {
                 ulong carriedTiny = world.CarriedBy(NetBoot.LocalId);
@@ -341,7 +342,7 @@ namespace TF
             if (vm != null)
             {
                 vm.using_ = using_; vm.alt = alt; vm.hit = hitAny; vm.hitPoint = aimPoint;
-                vm.hideModel = engaged || netIn || AtTable || AtBench || NightView.Driving || VanDrive.Seated;
+                vm.hideModel = engaged || netIn || AtTable || AtBench || NightView.Driving || VanDrive.Seated || Rides.Driving;
             }
             if (tool == ToolId.Sponge && Mathf.Abs(SpongeGrime - grimeShown) >= 0.2f && vm != null) { grimeShown = SpongeGrime; vm.Rebuild(); }
             // stroke batches + water deltas to the server
@@ -457,6 +458,13 @@ namespace TF
                         if (aimProp.def.id == ItemDB.CustomTank) prompt2 = "Contains: " + ItemDB.CustomName(aimProp.content);
                         else if (aimProp.def.model == PM.Package || aimProp.def.model == PM.TankBox) { var c = ItemDB.Get(aimProp.content); if (c != null) prompt2 = "Contains: " + c.name; }
                         if (aimProp.def.model == PM.FishBag) prompt2 = Mathf.Max(1, aimProp.count) + "x " + FishDB.Get(aimProp.content).name;
+                        if (World.IsChest(aimProp))
+                        {
+                            prompt2 = World.ChestOpen(aimProp) ? "[F] Close the lid" : "[F] Open the lid";
+                            if (In.Down(Key.F)) { int cid = aimProp.id; Cmd(w => w.B(TF.Cmd.Chest).I(cid)); if (vm) vm.Kick(0.3f); }
+                        }
+                        else if (aimProp.tank >= 0 && Rides.KindOf(aimProp).mode != RideMode.None && (world.RiderOf(aimProp.id) != World.NoOne || Available().Contains(ToolId.Shrink)))
+                            prompt2 = world.RiderOf(aimProp.id) != World.NoOne ? "Someone tiny is driving it!" : "Shrink down and swim in: tiny divers can drive this!";
                         if (In.Down(Key.E)) { int id = aimProp.id; Cmd(w => w.B(TF.Cmd.Hold).I(id)); Sfx.Play(SfxId.Pick, 0.5f); if (vm) vm.Grab(); }
                     }
                     return false;

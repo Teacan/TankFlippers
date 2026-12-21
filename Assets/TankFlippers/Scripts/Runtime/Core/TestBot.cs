@@ -2956,6 +2956,139 @@ namespace TF
             yield return Finish(ok ? "SHRINK OK" : "SHRINK FAIL");
         }
 
+        // ================================================================== tiny divers drive decor; chests open
+        /// <summary>Solo: shrink into the biggest shop tank, drive the Sunken Car across the gravel (rd01..rd03), row the
+        /// Sunken Rowboat up to the surface and park it there (rd04..rd05), open and shut the Treasure Chest (rd06..rd07).
+        /// Prints RIDE / AFLOAT / CHEST OK or FAIL, then RIDES OK / FAIL.</summary>
+        public static IEnumerator RideTest()
+        {
+            Options.Name = "Tester"; Options.Char = 2;
+            Session.Delete(3);
+            Session.Host(3, false);
+            yield return WaitGame();
+            var w = World.I;
+            HUD.CloseAllPopups();
+            var t = WetTank();
+            if (t == null) { yield return Finish("RIDES FAIL (no tank)"); yield break; }
+            var tv = t.v; var tt = tv.transform;
+            var sz = tv.spec.size;
+            Log("tank " + t.id + " size " + sz + " water top " + tv.WaterTopLocal.ToString("0.000") + " base " + tv.baseY.ToString("0.000"));
+            // in: shrunk on the floor, then dropped in from above (you fall in and swim)
+            w.TestTinyFloor(NetBoot.LocalId);
+            yield return new WaitForSeconds(0.8f);
+            PlayerController.I.Teleport(tt.TransformPoint(new Vector3(0, tv.glassBottom + sz.y + 0.12f, 0)), tt.eulerAngles.y, 30f);
+            float ft = 0; while (ft < 3f && w.TinyState(NetBoot.LocalId) != World.TinyTank) { ft += Time.deltaTime; yield return null; }
+            yield return new WaitForSeconds(0.4f);
+            if (w.TinyState(NetBoot.LocalId) != World.TinyTank) { yield return Finish("RIDES FAIL (not in the tank)"); yield break; }
+
+            ItemDef DefOf(PM m) => ItemDB.All.Find(d => d.model == m);
+            // a vehicle on the gravel at tank-local (x, z), its nose along heading h (relative to the tank)
+            PropRt Put(PM m, float x, float z, float h)
+            {
+                var k = Rides.KindOf(m);
+                var rot = Quaternion.Euler(0, tt.eulerAngles.y + h + k.yawOff, 0) * (k.mode == RideMode.None ? Quaternion.identity : k.fix);
+                return w.S_SpawnProp(DefOf(m).id, tt.TransformPoint(new Vector3(x, tv.baseY, z)), rot, false, t.id, -1);
+            }
+            IEnumerator Board(PropRt p)
+            {
+                PlayerController.I.Teleport(p.T.position + Vector3.up * 0.1f, tt.eulerAngles.y, 20f);
+                yield return new WaitForSeconds(0.3f);
+                int pid = p.id;
+                Cmd(x => x.B(TF.Cmd.Tiny).B(9).U(0).I(pid).F(0));
+                float bt = 0; while (bt < 1.5f && !Rides.Driving) { bt += Time.deltaTime; yield return null; }
+            }
+
+            // ---- the car: drive it across the tank
+            float x0 = -sz.x * 0.3f;
+            var car = Put(PM.SunkenCar, x0, sz.z * 0.05f, 90f);
+            yield return new WaitForSeconds(0.4f);
+            Log("car radius " + Rides.Radius(car).ToString("0.000") + " kind " + Rides.KindOf(car).mode);
+            yield return Board(car);
+            bool boarded = Rides.Driving && w.RiderOf(car.id) == NetBoot.LocalId && w.RideOf(NetBoot.LocalId) == car.id;
+            Log("car boarded " + boarded);
+            yield return new WaitForSeconds(0.5f);
+            yield return Boot.Shot("rd01_car_in");
+            var c0 = car.T.position;
+            In.FakeMove = new Vector2(0, 1f);
+            yield return new WaitForSeconds(0.9f);
+            yield return Boot.Shot("rd02_drive");
+            In.FakeMove = new Vector2(0.6f, 1f); // a bend
+            yield return new WaitForSeconds(0.7f);
+            In.FakeMove = Vector2.zero;
+            yield return new WaitForSeconds(0.6f);
+            float moved = Vector3.Distance(c0, car.T.position);
+            int cid = car.id;
+            Cmd(x => x.B(TF.Cmd.Tiny).B(11).U(0).I(0).F(0));
+            yield return new WaitForSeconds(0.08f);
+            yield return Boot.Shot("rd03_honk");
+            var parked = car.T.position;
+            Rides.I.GetOut();
+            yield return new WaitForSeconds(0.6f);
+            bool out1 = !Rides.Driving && w.RiderOf(cid) == World.NoOne && w.RideOf(NetBoot.LocalId) < 0 && car.holder == World.NoOne && car.tank == t.id;
+            float drift = Vector3.Distance(parked, car.T.position);
+            bool rideOk = boarded && moved > 0.04f && out1 && drift < 0.03f && w.TinyState(NetBoot.LocalId) == World.TinyTank;
+            Log("car moved " + moved.ToString("0.000") + " m, out " + out1 + ", parked drift " + drift.ToString("0.000") + (rideOk ? "  RIDE OK" : "  RIDE FAIL"));
+
+            // ---- the rowboat: climb in, it rises to the surface; get out, it stays afloat
+            var boat = Put(PM.Rowboat, x0, -sz.z * 0.05f, 0f);
+            yield return new WaitForSeconds(0.4f);
+            Log("boat radius " + Rides.Radius(boat).ToString("0.000") + " kind " + Rides.KindOf(boat).mode);
+            yield return Board(boat);
+            bool boatIn = Rides.Driving && w.RiderOf(boat.id) == NetBoot.LocalId;
+            yield return new WaitForSeconds(2.4f);
+            float topL = tv.WaterTopLocal;
+            float by = tt.InverseTransformPoint(boat.T.position).y;
+            bool rose = by > tv.baseY + 0.05f && Mathf.Abs(by - topL) < 0.06f;
+            Log("boat in " + boatIn + " y " + by.ToString("0.000") + " water top " + topL.ToString("0.000") + " rose " + rose);
+            yield return Boot.Shot("rd04_boat");
+            In.FakeMove = new Vector2(0.4f, 1f);
+            yield return new WaitForSeconds(1f);
+            In.FakeMove = Vector2.zero;
+            int bid = boat.id;
+            Rides.I.GetOut();
+            yield return new WaitForSeconds(1.5f);
+            float by2 = tt.InverseTransformPoint(boat.T.position).y;
+            bool afloatOk = boatIn && rose && boat.count == 1 && w.RiderOf(bid) == World.NoOne && Mathf.Abs(by2 - tv.WaterTopLocal) < 0.06f;
+            Log("parked boat count " + boat.count + " y " + by2.ToString("0.000") + (afloatOk ? "  AFLOAT OK" : "  AFLOAT FAIL"));
+            yield return TinyLook(tt.TransformPoint(tt.InverseTransformPoint(boat.T.position) + new Vector3(0.12f, -0.06f, 0.1f)), boat.T.position);
+            yield return Boot.Shot("rd05_parked");
+
+            // ---- the treasure chest: the diver opens it and shuts it
+            // on the free spot farthest from the parked car and boat
+            Vector2 best = Vector2.zero; float bestD = -1;
+            foreach (var cand in new[] { new Vector2(0.3f, 0.25f), new Vector2(0.3f, -0.25f), new Vector2(-0.3f, 0.25f), new Vector2(-0.3f, -0.25f), new Vector2(0, 0.25f), new Vector2(0, -0.25f) })
+            {
+                var cl = new Vector3(cand.x * sz.x, tv.baseY, cand.y * sz.z);
+                var carL = tt.InverseTransformPoint(car.T.position); var boatL = tt.InverseTransformPoint(boat.T.position);
+                float d = Mathf.Min(new Vector2(cl.x - carL.x, cl.z - carL.z).magnitude, new Vector2(cl.x - boatL.x, cl.z - boatL.z).magnitude);
+                if (d > bestD) { bestD = d; best = cand; }
+            }
+            var chest = Put(PM.TreasureChest, best.x * sz.x, best.y * sz.z, 0f);
+            yield return new WaitForSeconds(0.5f);
+            bool lid = chest.v != null && chest.v.GetComponent<ChestView>() != null;
+            var cp = chest.T.position;
+            var toMid = tt.TransformPoint(new Vector3(0, tv.baseY, 0)) - cp; toMid.y = 0;
+            yield return TinyLook(cp + toMid.normalized * 0.13f + Vector3.up * 0.07f, cp + Vector3.up * 0.03f);
+            yield return Boot.Shot("rd06_chest_ajar");
+            int chid = chest.id;
+            int s0 = chest.count;
+            Cmd(x => x.B(TF.Cmd.Chest).I(chid));
+            yield return new WaitForSeconds(0.9f);
+            int s1 = chest.count;
+            yield return Boot.Shot("rd07_chest_open");
+            Cmd(x => x.B(TF.Cmd.Chest).I(chid));
+            yield return new WaitForSeconds(0.9f);
+            int s2 = chest.count;
+            yield return Boot.Shot("rd08_chest_shut");
+            bool chestOk = lid && s0 == 0 && s1 == 1 && s2 == 2;
+            Log("chest lid " + lid + " states " + s0 + " -> " + s1 + " -> " + s2 + (chestOk ? "  CHEST OK" : "  CHEST FAIL"));
+
+            // climb out: a ride can't survive leaving the tank
+            Cmd(x => x.B(TF.Cmd.Tiny).B(5).U(0).I(0).F(0));
+            yield return new WaitForSeconds(1.2f);
+            yield return Finish(rideOk && afloatOk && chestOk ? "RIDES OK" : "RIDES FAIL");
+        }
+
         /// <summary>The crystal / mineral / shell / coral / rock decor: every new model in the biggest shop tank, seen
         /// from outside and by a tiny diver (de01..de06), and listed in the shop.</summary>
         /// <summary>Gallery of the art baked from Asset Store packs (cars, trees, plants, ship decor): rows with name

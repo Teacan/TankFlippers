@@ -87,6 +87,7 @@ namespace TF
         {
             foreach (var kv in tiny) w.B(Op.Tiny).U(kv.Key).B(kv.Value.state).U(kv.Value.holder).I(kv.Value.tank);
             foreach (var g in growths.Values) w.B(Op.Growth).B(0).I(g.id).I(g.tank).B(g.kind).V(g.pos).V(g.nrm).F(g.size);
+            WriteRideSnapshot(w);
         }
 
         void ClearTiny()
@@ -98,7 +99,11 @@ namespace TF
             foreach (var id in ids) OnTiny?.Invoke(id, TinyTank, 0);
         }
 
-        void S_Tiny(ulong id, byte st, ulong holder = NoOne, int tank = -1) { E(Op.Tiny).U(id).B(st).U(holder).I(tank); Commit(); }
+        void S_Tiny(ulong id, byte st, ulong holder = NoOne, int tank = -1)
+        {
+            if (st != TinyTank && RideOf(id) >= 0) EndRide(id); // out of the water: out of the car
+            E(Op.Tiny).U(id).B(st).U(holder).I(tank); Commit();
+        }
 
         // ------------------------------------------------------------------ server: commands
         void TinyCmd(ulong from, R r)
@@ -177,6 +182,9 @@ namespace TF
                         if (c != NoOne) S_Tiny(c, TinyFloor);
                         return;
                     }
+                case 9: TinyBoard(from, np, me, a); return;
+                case 10: TinyUnboard(from, r); return;
+                case 11: TinyHonk(from, np); return;
                 case 5: // climb out of the tank, grow back
                     {
                         if (me == null || me.state != TinyTank) return;

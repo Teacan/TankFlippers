@@ -12,7 +12,7 @@ namespace TF
             PropSpawn = 7, PropPlace = 8, PropHold = 9, PropRemove = 10, PropBroken = 11, PropThrow = 12,
             FishSpawn = 13, FishMove = 14, FishRemove = 15, Strokes = 16, DirtSnap = 17, Fx = 18, Toast = 19,
             Chat = 20, Meta = 21, NpcSpawn = 22, NpcGoal = 23, NpcRemove = 24, NpcSay = 25, PropContent = 26,
-            Sound = 27, Popup = 28, DirtClear = 29, Caught = 30, Hose = 31, NpcReact = 32, Air = 33, Lights = 34, Gravel = 35, PropParts = 36, Night = 37, Van = 38, Bench = 39, Tiny = 40, Growth = 41, TankMove = 42, Puddle = 43;
+            Sound = 27, Popup = 28, DirtClear = 29, Caught = 30, Hose = 31, NpcReact = 32, Air = 33, Lights = 34, Gravel = 35, PropParts = 36, Night = 37, Van = 38, Bench = 39, Tiny = 40, Growth = 41, TankMove = 42, Puddle = 43, Ride = 44;
     }
 
     public class TankRt
@@ -123,7 +123,7 @@ namespace TF
 
         bool IsServer => NetBoot.IsServer;
 
-        void Awake() { I = this; }
+        void Awake() { I = this; gameObject.AddComponent<Rides>(); }
 
         // ------------------------------------------------------------------ emitting (server)
         public W E(byte op) { outBatch.B(op); return outBatch; }
@@ -219,6 +219,7 @@ namespace TF
                 case Op.Growth: ApplyGrowth(r); break;
                 case Op.TankMove: ApplyTankMove(r); break;
                 case Op.Puddle: ApplyPuddle(r); break;
+                case Op.Ride: ApplyRide(r); break;
                 case Op.Lights:
                     {
                         lightsOff = r.Bo();
@@ -452,6 +453,7 @@ namespace TF
         public void ClearWorld()
         {
             ResetBench();
+            ClearRides();
             ClearTiny();
             ClearPuddles();
             foreach (var t in tanks.Values) if (t.v) Destroy(t.v.gameObject);
@@ -643,6 +645,7 @@ namespace TF
                 case 7: Fx.Stars(p, 18); Fx.Sparkle(p, 12); Sfx.At(SfxId.HighFive, p); break;
                 case 8: Fx.Splash(p, d, 6); Sfx.At(SfxId.Slap, p); break;
                 case 9: ShrinkBeam.Play(p, d); break;
+                case 10: Rides.HonkFx(p, (PM)Mathf.RoundToInt(d.x)); break;
             }
         }
 
