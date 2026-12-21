@@ -245,6 +245,26 @@ namespace TF
             if (changed) { Recount(true); texDirty = true; }
         }
 
+        /// <summary>No dirt where hidden(cell centre in this surface's local space) says nobody can see or reach it (pond
+        /// walls behind the rock steps). Deterministic, so every peer agrees; call it before Generate.</summary>
+        public void MaskOut(Func<Vector3, bool> hidden)
+        {
+            if (data == null) return;
+            if (mask == null) { mask = new byte[data.Length]; for (int i = 0; i < mask.Length; i++) mask[i] = 1; }
+            int cells = 0;
+            for (int z = 0; z < nz; z++)
+                for (int y = 0; y < ny; y++)
+                    for (int x = 0; x < nx; x++)
+                    {
+                        int idx = Idx(x, y, z);
+                        if (mask[idx] != 0 && hidden(min + Vector3.Scale(size, new Vector3((x + 0.5f) / nx, (y + 0.5f) / ny, (z + 0.5f) / nz)))) { mask[idx] = 0; data[idx] = 0; }
+                        if (!layered || z == 0) cells += mask[idx];
+                    }
+            maskCells = cells;
+            Recount(true);
+            texDirty = true;
+        }
+
         public void Recount(bool asInitial)
         {
             sum = 0; layerSum[0] = layerSum[1] = 0;

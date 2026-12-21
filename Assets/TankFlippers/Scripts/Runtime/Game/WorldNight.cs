@@ -133,6 +133,11 @@ namespace TF
                     }
                 }
             }
+            if (j.loc == Jobs.HeistLoc)
+            {
+                // a bucket of water by the van: somewhere to keep the loot alive (it rides home in the van)
+                S_SpawnProp(ItemDB.Bucket, BucketSpot(), Quaternion.identity, false, -1, -1, 0, 0, (int)Water.Fresh, 100);
+            }
             night.noise = 0; night.alarm = NightState.Quiet; night.policeT = 0;
             S_NightState();
             Music.Play(6);
@@ -425,11 +430,14 @@ namespace TF
             S_Toast("Hauled in: " + string.Join(", ", names) + (night.spotLeft[spot] > 0 ? "" : " (spot fished out)"), ToastKind.Sneaky, from);
         }
 
+        /// <summary>Stolen tonight and still alive: in a pocket, the net or the loot bucket.</summary>
+        public static bool IsLoot(FishRt f) => f.hot && (f.c == FC.Pocket || f.c == FC.Net || f.c == FC.Bucket) && f.a.state != FishState.Dead;
+
         void NightProgress(JobOffer j)
         {
             int n = 0, value = 0; bool prize = false;
             foreach (var f in fish.Values)
-                if (f.hot && (f.c == FC.Pocket || f.c == FC.Net) && f.a.state != FishState.Dead) { n++; value += f.a.sp.price; if (f.a.sp.id == j.fish) prize = true; }
+                if (IsLoot(f)) { n++; value += f.a.sp.price; if (f.a.sp.id == j.fish) prize = true; }
             var pr = Meta.I.prog;
             if (j.Has(Task.Poach)) pr[(int)Task.Poach] = Mathf.Clamp01(n / (float)Mathf.Max(1, j.fish));
             if (j.Has(Task.Heist)) { var ps = FishDB.Get(j.fish); pr[(int)Task.Heist] = prize ? 1f : Mathf.Clamp01(value / (float)Mathf.Max(1, ps != null ? ps.price * 2 : 200)) * 0.9f; }
@@ -444,7 +452,7 @@ namespace TF
             if (j == null || nightEnding) return;
             nightEnding = true;
             int n = 0, value = 0; var hot = new List<FishRt>();
-            foreach (var f in fish.Values) if (f.hot && (f.c == FC.Pocket || f.c == FC.Net) && f.a.state != FishState.Dead) { n++; value += f.a.sp.price; hot.Add(f); }
+            foreach (var f in fish.Values) if (IsLoot(f)) { n++; value += f.a.sp.price; hot.Add(f); }
             var sb = new StringBuilder(); string title; float heatAdd;
             if (busted)
             {
@@ -462,8 +470,19 @@ namespace TF
                 title = n > 0 ? "CLEAN GETAWAY" : "HOME EMPTY-HANDED";
                 heatAdd = night.alarm == NightState.Alarm ? 15f : 4f;
                 if (j.loc == Jobs.LakeLoc) Meta.I.fishStolen += n; // (heist fish were counted when pocketed)
+                // the loot bucket rides home in the van: its fish end up in the pockets of whoever carried it last
+                // (or the host's), ready to be netted out at the shop
+                int fromBucket = 0;
+                foreach (var f in hot)
+                {
+                    if (f.c != FC.Bucket) continue;
+                    ulong keeper = props.TryGetValue(f.cid, out var lb) && lb.holder != NoOne && NetPlayer.Get(lb.holder) != null ? lb.holder : NetBoot.LocalId;
+                    if (f.a.owned && !f.stolen) { f.stolen = true; Meta.I.fishStolen++; } // (pocketed fish were counted already)
+                    S_MoveFish(f, FC.Pocket, (int)keeper, Vector3.zero);
+                    fromBucket++;
+                }
                 if (n > 0) S_Stat(Stat.Getaways);
-                sb.Append(n > 0 ? "You got away with <b>" + n + " fish</b> worth about <b>$" + value + "</b>. They're in your pockets.\n\n" : "Nothing in your pockets... but at least nobody caught you.\n\n");
+                sb.Append(n > 0 ? "You got away with <b>" + n + " fish</b> worth about <b>$" + value + "</b>. They're in your pockets" + (fromBucket > 0 ? " (" + fromBucket + " rode home in the loot bucket)" : "") + ".\n\n" : "Nothing in your pockets... but at least nobody caught you.\n\n");
                 if (n > 0) sb.Append("Take them out with the net ([RMB]) and release them into a display tank to sell. <b>Sell them slowly</b>: if lots of stolen fish turn up in your shop at once, the police will start asking questions.");
                 if (night.alarm == NightState.Alarm) sb.Append("\n\n<color=#ffb040>Somebody saw you tonight. Police interest +15.</color>");
             }

@@ -523,6 +523,18 @@ namespace TF
             var tv = pond.v; var s = tv.spec.size;
             yield return FaceTank(pond, 0.75f, -0.2f);
             yield return Boot.Shot("q01_pond");
+            // outdoor gear only, and no dirt where the rock steps hide the wall / bottom
+            int gear = 0, tankGear = 0;
+            foreach (var p in World.I.props.Values) if (p.tank == pond.id && p.def.cat == ItemCat.Equipment) { if (p.def.pond) gear++; else tankGear++; }
+            Log("pond gear " + gear + " aquarium gear " + tankGear + (gear >= 2 && tankGear == 0 ? "  POND GEAR OK" : "  POND GEAR FAIL"));
+            int hiddenCells = 0, hiddenDirty = 0;
+            foreach (var ds in new[] { tv.panes[0], tv.panes[1], tv.panes[2], tv.panes[3], tv.gravel })
+                if (ds != null && ds.mask != null) for (int i = 0; i < ds.mask.Length; i++) if (ds.mask[i] == 0) { hiddenCells++; if (ds.data[i] > 0) hiddenDirty++; }
+            Log("cells hidden by the steps / rim " + hiddenCells + ", dirty " + hiddenDirty + (hiddenCells > 0 && hiddenDirty == 0 ? "  POND STEPS CLEAN OK" : "  POND STEPS CLEAN FAIL"));
+            yield return LookFrom(tv.transform.TransformPoint(new Vector3(-s.x * 0.5f + 1.1f, tv.glassBottom + s.y + 1.3f, s.z * 0.5f + 1.0f)), tv.transform.TransformPoint(new Vector3(-s.x * 0.5f + 0.25f, tv.glassBottom + s.y * 0.4f, s.z * 0.5f - 0.3f)));
+            yield return Boot.Shot("q01b_steps");
+            yield return LookFrom(tv.transform.TransformPoint(new Vector3(0, tv.glassBottom + s.y + 1.5f, s.z * 0.5f + 1.6f)), tv.transform.TransformPoint(new Vector3(0, tv.glassBottom + s.y, -s.z * 0.5f)));
+            yield return Boot.Shot("q01c_gear");
 
             // ---- 1. walking into the pond is blocked
             PlayerTools.I.SetTool(ToolId.Hands);
@@ -4229,6 +4241,22 @@ namespace TF
             Cmd(x => x.B(TF.Cmd.NetPocket)); yield return new WaitForSeconds(0.4f);
             bool gotPrize = false; foreach (var f in w.fish.Values) if (f.c == FC.Pocket && f.a.sp.id == job.fish && f.hot) gotPrize = true;
             Log("prize in pocket: " + gotPrize + " heist progress " + Meta.I.prog[(int)Task.Heist].ToString("0.00"));
+            // a second fish goes into the loot bucket by the van: it has to come home too
+            PropRt loot = null; foreach (var p in w.props.Values) if (p.def.model == PM.Bucket && p.holder == World.NoOne) loot = p;
+            int lootUid = -1;
+            if (loot != null)
+            {
+                foreach (var f in w.fish.Values) if (f.c == FC.Tank && f.cid == jt.id && f.a.sp.id != job.fish && f.a.state != FishState.Dead) { lootUid = f.a.uid; break; }
+                if (lootUid >= 0)
+                {
+                    FishRt lf = null; foreach (var f in w.fish.Values) if (f.a.uid == lootUid) lf = f;
+                    var lhp = lf.v.transform.position; int ltid = jt.id, luid = lootUid, lbid = loot.id;
+                    Cmd(x => x.B(TF.Cmd.NetCatch).I(luid).I(ltid).V(lhp)); yield return new WaitForSeconds(0.3f);
+                    Cmd(x => x.B(TF.Cmd.NetRelease).B(0).I(lbid).V(loot.T.position)); yield return new WaitForSeconds(0.3f);
+                }
+            }
+            bool inLoot = false; foreach (var f in w.fish.Values) if (f.a.uid == lootUid && f.c == FC.Bucket && f.hot) inLoot = true;
+            Log("loot bucket " + (loot != null ? "at " + loot.T.position.ToString("0.0") + " water " + loot.count + "%" : "missing") + ", fish in it " + inLoot + (loot != null && loot.count >= 50 && inLoot ? "  LOOT BUCKET OK" : "  LOOT BUCKET FAIL"));
             PlayerTools.I.SetTool(ToolId.Hands);
             // too loud: she wakes up
             w.NightNoise(60); w.NightNoise(60);
@@ -4254,6 +4282,8 @@ namespace TF
             gotPrize = false; foreach (var f in w.fish.Values) if (f.c == FC.Pocket && f.a.sp.id == job.fish && f.hot) gotPrize = true;
             Log("heist getaway: popup '" + HUD.PopupLog + "' loc " + w.locId + " prize at home " + gotPrize + " heat " + heatB.ToString("0") + "->" + Meta.I.heat.ToString("0") +
                 (w.locId == 0 && gotPrize && HUD.PopupLog.Contains("|CLEAN GETAWAY") ? "  HEIST OK" : "  HEIST FAIL"));
+            bool lootHome = false; foreach (var f in w.fish.Values) if (f.a.uid == lootUid && f.c == FC.Pocket && f.hot) lootHome = true;
+            Log("loot bucket fish at home in a pocket: " + lootHome + (lootUid >= 0 && lootHome ? "  LOOT HOME OK" : "  LOOT HOME FAIL"));
             HUD.CloseAllPopups();
 
             // 5) heat: dump the hot fish at the sell bin all at once and the police raid the shop

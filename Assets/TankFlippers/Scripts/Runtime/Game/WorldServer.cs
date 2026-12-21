@@ -107,7 +107,7 @@ namespace TF
         public void S_MoveFish(FishRt f, FC c, int cid, Vector3 pos)
         {
             if (c != FC.Tank && jobFish.Contains(f.a.uid)) jobFishCaught.Add(f.a.uid); // counted even if it's put straight back
-            if (Locations.IsNight(locId) && (c == FC.Net || c == FC.Pocket)) f.hot = true; // anything netted on a night job is stolen goods
+            if (Locations.IsNight(locId) && (c == FC.Net || c == FC.Pocket || c == FC.Bucket)) f.hot = true; // anything netted on a night job is stolen goods
             E(Op.FishMove).I(f.a.uid).B((byte)c).I(cid).V(pos).F(f.a.sick).Bo(f.a.state == FishState.Dead).Bo(f.stolen).Bo(f.hot);
             Commit();
             DexIfShop(f.a.sp.id, c, cid);
@@ -749,6 +749,8 @@ namespace TF
                         if (!props.TryGetValue(id, out var p) || p.holder != from || p.def.cat != ItemCat.Equipment) break;
                         if (!tanks.TryGetValue(tid, out var t)) break;
                         int slot = (int)p.def.equip;
+                        if (p.def.pond && !t.v.spec.Pond) { S_Toast(p.def.name + " is outdoor gear for garden ponds: it doesn't fit a tank.", ToastKind.Warn, from); break; }
+                        if (!p.def.pond && t.v.spec.Pond) { S_Toast("That's aquarium gear: a pond needs weatherproof pond gear (Pond Box Filter, Pond Aerator).", ToastKind.Warn, from); break; }
                         if (EquipIn(t, p.def.equip) != null) { S_Toast("There is already a " + p.def.equip + " installed. Hold E on it to remove it.", ToastKind.Warn, from); break; }
                         if (p.def.water != Water.None && p.def.water != t.type && t.level > 0.1f) { S_Toast(p.def.name + " only works in " + p.def.water + "water.", ToastKind.Warn, from); break; }
                         E(Op.PropPlace).I(id).V(Vector3.zero).Q(Quaternion.identity).I(tid).I(slot); Commit();
@@ -1229,7 +1231,7 @@ namespace TF
             {
                 if (!props.TryGetValue(target, out var b) || b.def.model != PM.Bucket) return;
                 if (BucketPct(b) < BucketLow) { S_Toast("The bucket is empty! Fill it with water first: hold it at a tank and press [E], or spray it with a trailer hose.", ToastKind.Warn, from); return; }
-                foreach (var f in net) { f.a.dryTime = 0; S_MoveFish(f, FC.Bucket, b.id, Vector3.zero); if (f.a.owned) Meta.I.fishSaved++; }
+                foreach (var f in net) { f.a.dryTime = 0; S_MoveFish(f, FC.Bucket, b.id, Vector3.zero); if (f.a.owned && !f.hot) Meta.I.fishSaved++; } // loot isn't "saved"
                 S_Fx(0, b.T.position + Vector3.up * 0.3f, Vector3.up);
                 S_Meta();
             }
@@ -1581,7 +1583,8 @@ namespace TF
                                  : new List<EquipType> { EquipType.Filter, EquipType.Heater, EquipType.Light, j.water == Water.Salt ? EquipType.Skimmer : EquipType.AirPump };
                 foreach (var et in types)
                 {
-                    var ed = ItemDB.Equip(et, Mathf.Clamp(1 + def.level / 4, 1, 3));
+                    int tier = Mathf.Clamp(1 + def.level / 4, 1, 3);
+                    var ed = pond ? ItemDB.PondEquip(et, tier) : ItemDB.Equip(et, tier);
                     if (ed == null) continue;
                     bool broken = brokenLeft > 0 && (rng.NextDouble() < 0.5 || ti == info.tankSlots.Count - 1 && et == types[types.Count - 1] || brokenLeft >= types.Count);
                     if (broken) brokenLeft--;
@@ -1591,7 +1594,7 @@ namespace TF
                     {
                         jobSlotsNeeded[t.id * 8 + (int)et] = 1;
                         // replacement in a package next to the van
-                        var rep = ItemDB.Equip(et, ed.tier);
+                        var rep = pond ? ItemDB.PondEquip(et, ed.tier) : ItemDB.Equip(et, ed.tier);
                         S_SpawnProp(ItemDB.Package, LoadSpot(loadNext++), LoadRot, false, -1, -1, 0, 0, rep.id, 1);
                     }
                 }

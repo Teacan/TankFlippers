@@ -578,7 +578,9 @@ namespace TF
             }
             else if (aimTank != null && held.def.cat == ItemCat.Equipment)
             {
-                prompt = "[E] Install " + held.def.name + " in tank";
+                bool pondT = aimTank.v.spec.Pond;
+                prompt = held.def.pond != pondT ? (pondT ? "Ponds need pond gear (Pond Box Filter, Pond Aerator)" : held.def.name + " is for garden ponds")
+                    : "[E] Install " + held.def.name + (pondT ? " at the pond" : " in tank");
                 if (In.Down(Key.E)) { int id = held.id, tid = aimTank.id; Cmd(w => w.B(TF.Cmd.Install).I(id).I(tid)); }
             }
             else if (aimTank != null && held.def.substrate >= 0 && !aimTank.v.spec.Pond)
@@ -679,7 +681,7 @@ namespace TF
                         : world.vanCargoCount > 0 ? "Unload the van (" + world.vanCargoCount + ")" : "Van (accept a job on your phone first)";
                     if (Meta.I.job != null && Meta.I.job.Night)
                     {
-                        int loot = 0; foreach (var f in world.fish.Values) if (f.hot && (f.c == FC.Pocket || f.c == FC.Net)) loot++;
+                        int loot = 0; foreach (var f in world.fish.Values) if (World.IsLoot(f)) loot++;
                         return loot > 0 ? "Drive off into the night with the loot (" + loot + " fish)" : "Drive off (empty-handed)";
                     }
                     if (held != null && held.def.model == PM.CleanTable) return "Fold the table up first (hold [F])";

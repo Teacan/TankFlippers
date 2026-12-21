@@ -30,7 +30,9 @@ namespace TF
         // more of the same families (Pandazole models where the pack is imported, recoloured procedural ones otherwise)
         PlateCoral, FingerCoral, GemNode, CrystalShard, CopperNode, Sandstone, BeastSkull,
         // ocean decor (the "Ocean Assets - Starter Pack" models where it is imported, procedural ones otherwise)
-        PirateShip, Submarine, SeaMine, SeaBase, OldChest, Rowboat, Buoy, ReefCoral, CoralSprig, SeaGrass
+        PirateShip, Submarine, SeaMine, SeaBase, OldChest, Rowboat, Buoy, ReefCoral, CoralSprig, SeaGrass,
+        // outdoor pond gear (sits on the coping of a garden pond)
+        PondFilter, PondFilterUV, PondAirPump, PondAirPumpPro
     }
 
     public class ItemDef
@@ -51,11 +53,13 @@ namespace TF
         public string icon = "◆";
         public bool hidden;     // not in shop
         public int substrate = -1; // gravel bag: which substrate it pours (TankSpec.substrate)
+        public bool pond;       // outdoor pond gear: fits garden ponds only (and ponds take nothing else)
 
         public ItemDef W(Water w) { water = w; return this; }
         public ItemDef Th(string t) { theme = t; return this; }
         public ItemDef Sc(float s) { scale = s; return this; }
         public ItemDef Hide() { hidden = true; return this; }
+        public ItemDef Pd() { pond = true; return this; }
     }
 
     public static class ItemDB
@@ -239,6 +243,11 @@ namespace TF
             Tl("Mini Drill", ToolId.Pickaxe, 2, 260, 2, "For tiny divers: a pocket drill that grinds lime crust away three times faster than the pickaxe.");
             // late sponge upgrade: two magnetic pads, one on each side of the pane
             Tl("Magnet Sponge", ToolId.Sponge, 3, 780, 6, "Two pads held together by a magnet through the glass: every stroke cleans the outside and the inside at once.");
+            // outdoor pond gear: weatherproof, big, and far too ugly for a living room
+            Eq("Pond Box Filter", EquipType.Filter, 1, PM.PondFilter, 150, 1, "A green box full of sponges that sits on the edge of a garden pond and pours clean water back in. Ponds only.").Pd();
+            Eq("UV Pond Filter", EquipType.Filter, 2, PM.PondFilterUV, 420, 3, "Pond filter with a UV clarifier that zaps green water clear. Ponds only.").Pd();
+            Eq("Pond Aerator", EquipType.AirPump, 1, PM.PondAirPump, 80, 1, "Weatherproof air pump with two air stones on long lines. Ponds only.").Pd();
+            Eq("Koi Air Station", EquipType.AirPump, 2, PM.PondAirPumpPro, 240, 3, "Four air stones, a rain hood and a hum you can feel in your teeth. Koi love it. Ponds only.").Pd();
             SaltMix = ByModel(PM.SaltBag).id; SpareParts = ByModel(PM.NewPart).id;
         }
 
@@ -340,9 +349,22 @@ namespace TF
 
         public static ItemDef Equip(EquipType t, int tier)
         {
-            foreach (var d in All) if (d.cat == ItemCat.Equipment && d.equip == t && d.tier == tier) return d;
-            foreach (var d in All) if (d.cat == ItemCat.Equipment && d.equip == t) return d;
+            foreach (var d in All) if (d.cat == ItemCat.Equipment && d.equip == t && d.tier == tier && !d.pond) return d;
+            foreach (var d in All) if (d.cat == ItemCat.Equipment && d.equip == t && !d.pond) return d;
             return null;
+        }
+
+        /// <summary>Outdoor gear for a garden pond: the best pond model up to that tier (ponds only take Filter / AirPump).</summary>
+        public static ItemDef PondEquip(EquipType t, int tier)
+        {
+            ItemDef best = null; int bs = int.MinValue;
+            foreach (var d in All)
+            {
+                if (d.cat != ItemCat.Equipment || d.equip != t || !d.pond) continue;
+                int sc = d.tier <= tier ? d.tier : -d.tier; // the highest tier that fits, else the lowest one there is
+                if (sc > bs) { bs = sc; best = d; }
+            }
+            return best;
         }
 
         public static readonly string[] ToolNames = { "Hands", "Fish Net", "Magnet Scraper", "Sponge", "Gravel Vac", "Algae Brush", "Siphon Hose", "Pressure Washer", "Shrink Ray", "Tiny Pickaxe", "Mop" };
