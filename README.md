@@ -6,7 +6,7 @@ the redesign/renovation loop of a house-flipping game, applied to fish tanks.
 You inherit **Barnaby's Bubbles**, a run-down aquarium shop, plus a **$25,000 debt** to the shark-like
 mega-corporation **AquaCorp**. Drive your van to clients (a grandma's flat, a dorm room, a dentist, a sushi
 bar, a mad scientist's lab, a fish farm, a city aquarium, a haunted lighthouse, and finally a theme
-park's mega tank). Save the fish, drain and scrub the tank, fix or replace broken equipment, redecorate,
+park's mega tank; later a marble manor, a zoo's rainforest house and Sea Life Bay with a 14 m ocean tank). Save the fish, drain and scrub the tank, fix or replace broken equipment, redecorate,
 refill with the *right* water, and put the fish back. Earn money and XP, unlock tools, grow your own
 shop, and fill the **Fishdex** with 97 species, from guppies to a car-sized Leviathan Guppy and a
 fish made of pure void.
@@ -39,7 +39,8 @@ Up to **4 players** over LAN or direct IP (Netcode for GameObjects).
 | **Shop** | Your own aquarium store: display tanks that sell fish while you're away, a repair bench, a sell bin, a trash can, a delivery area and a shop PC. Buy new tanks of different sizes and stock them. |
 | **Repair** | Broken filters, heaters and pumps can be fixed at the repair bench (timing minigame plus a Spare Parts Kit), then installed or sold. |
 | **Stealing** | Pocket a client's fish (F with the net). If the customer is watching you get fined on the spot; otherwise they might notice at payout. |
-| **Night jobs** | From level 3 the ☾ Night app offers jobs after dark. Poach fish from a nature-reserve lake in a jet boat while a ranger sweeps the water with a searchlight, or sneak into Villa Goldfinch to steal a prize fish without waking the owner. If you're spotted, the police are coming: make it back to the van. Sell stolen fish slowly, or the police raid your shop. |
+| **Town and land** | The town sits in a valley ringed by hills and snow-capped mountains. North of the town the Wildwood Trail climbs a forest hill to the Harbour View lookout over the rooftops. |
+| **Night jobs** | From level 3 the ☾ Night app offers jobs after dark. Poach fish from a nature-reserve lake in a jet boat while a ranger sweeps the water with a searchlight, or break into Villa Goldfinch while Lady Goldfinch and her butler roam the house: pick or kick in a door, or ring the bell to lure one of them outside, then scoop the prize fish into your bucket. If you're spotted, the police are coming: make it back to the van. Sell stolen fish slowly, or the police raid your shop. |
 | **Phone (TAB)** | Jobs board, AquaMart (equipment, decor, plants, supplies, tanks, tool unlocks), fish market, Fishdex, messages (story), bank (pay off the debt), shop management and crew. |
 | **Progression** | XP levels 1 to 11 unlock locations, gear and tools. 12 locations from easy freshwater flats to saltwater mega tanks. Story told through phone messages: pay off the $25,000 AquaCorp debt, then beat the Splashtopia finale (level 9, 3+ stars) to win the shop for good. |
 | **Menus** | Title, save slots (3), character select, LAN browser, options (video / audio / controls; 1080p default, 1440p and 4K presets, UI scale), how to play, pause, credits. UI fits any aspect ratio. |
@@ -64,6 +65,7 @@ in code at runtime**. The repo contains almost no binary assets.
 | R | Sponge: wring it out |
 | E at the trailer reel / G | Grab the FRESH (green) or SALT (blue) hose / hang it back up |
 | Q / R (holding an item) | Rotate the held item. V (shop): floor grid on / off |
+| Holding decor or a plant at a tank | Decorate view: the camera zooms in, the glass fades and the piece stands on the gravel. Q / R or the mouse wheel turn it in 15° steps, LMB sets it down |
 | Hold F at a display tank (shop) | Move it: the ghost snaps to the 25 cm grid, Q / R turn it, LMB sets it down with everything inside |
 | E / F with the fish bucket | E at a tank: scoop water in (it starts empty). F: pour it into the tank or tip it out |
 | Mop (appears when water is on the floor) | Hold LMB and wipe the puddle up |
@@ -73,6 +75,7 @@ in code at runtime**. The repo contains almost no binary assets.
 | E in the town stores | Buy what you look at (fish go into a bag you carry). Glass Act counter: design a custom tank. Sparky's parts counter: buy a Spare Parts Kit |
 | E at the repair bench (shop) | Put equipment on the bench. Hold LMB: unscrew the pieces, hold LMB + rub: scrub one, RMB: scrap it, LMB on the "+" pad: fit a new part (Spare Parts Kit), LMB on a clean piece: put it back. E / Esc: step away |
 | Jet boat (night lake job) | W/S throttle, A/D steer, Shift boost, hold E at bubbling spots to haul in the net |
+| Villa heist (night job) | Hold E at a locked door: pick the lock (the garden door is quicker). Hold F: kick it in (loud: the house comes running). E: open / shut / unlock from inside. E at the doorbell: lure someone out to the front path. Each player starts with a full bucket for the fish |
 | G | Drop what you hold / drop the net's fish / put a tiny friend down |
 | Shrink Ray: LMB / RMB | Zap a player to pocket size (again: back to normal). Solo: RMB at a tank shrinks you and dives in |
 | E at a tiny player / E at a tank | Pick them up (they ride on your palm) / drop them into the tank |

@@ -42,7 +42,12 @@ Tools/run.sh -tf_test workshop         # gift, cleaning table unfold/clamp/scrub
 Tools/run.sh -tf_test fishbay          # FishBay app: buy every listing, check conditions / scams / deliveries (b01..b04)
 Tools/run.sh -tf_test setup            # setup job: bare tank → gravel, gear, decor, water, fish, payout (n01..n06; -tf_loc N)
 Tools/run.sh -tf_test night            # night jobs: lock, lake poach + getaway, busted, heist + owner, raid, cool-off (q00..q14); LOOT BUCKET + LOOT HOME
-Tools/run.sh -tf_test tour             # visit every job location (-tf_from 1 -tf_to 13), 2 shots each; -tf_ext 1 = street/corner/across/van shots
+Tools/run.sh -tf_test tour             # visit every day job + venue (-tf_from 1 -tf_to 18, night worlds skipped), 2 shots each; -tf_ext 1 = street/corner/across/van shots
+Tools/run.sh -tf_test houses           # back wings (kitchen, bathroom, bedroom) of Edna, Dorm, Pembertons, Villa; residents roam, never in furniture (hs..): HOUSES OK / FAIL
+Tools/run.sh -tf_test heist            # villa break-in: locked doors, doorbell lure, pick the garden door, kick the front door (hz01..): HEIST OK / FAIL
+Tools/run.sh -tf_test decorate         # pebble bed (front, top, sand swap), decorate view: zoom, panes fade, turn, place (dc01..dc07): DECORATE OK / FAIL
+Tools/run.sh -tf_test venues           # Castellane Manor, Wildwood Zoo, Sea Life Bay: tanks, catwalk, gallery, visitors (ve01..): VENUES OK / FAIL
+Tools/run.sh -tf_test terrain          # hills + mountains from the air, land collider = mesh, walk up the trail, lookout deck, hill limit (tr01..tr09): TERRAIN OK / FAIL
 TF_W=2560 TF_H=1440 Tools/run.sh -tf_test ui -tf_shotname r1440   # every menu + phone app
 python Tools/sheet.py Tools/out/sheet.png "Tools/out/shots/t*.png"  # contact sheet to review many shots at once
 Tools/run.sh -tf_test tools            # level-gated tool purchase: refused, bought, usable (u01..u03): TOOLS OK / FAIL
@@ -133,7 +138,25 @@ Tools/run.sh -tf_test netui            # host addresses (pause, Crew app) + join
   (`WorldTown.Arrive`, server) runs `GoToJob`; driving into the shop's driveway at a job runs `FinishJob`. The phone /
   van [E] still quick-travel. `TownView.Beacon` marks where to drive. `World.AtShop` (= in town at loc 0) guards cargo,
   stores, the parts counter and custom orders; `InTown` alone only means the van drives. `-tf_townjobs 0` = old worlds.
-  Night jobs (14, 15) stay separate worlds.
+  Night jobs (14, 15) stay separate worlds. The **big venues** (16 Castellane Manor, 17 Wildwood Zoo, 18 Sea Life Bay;
+  `Locations.IsVenue`, built in `Game/Venues.cs`) are day jobs on wide lots on Coast Road (`SiteHW` = the lot's half width).
+  `Venues.cs` helpers: `Slab` (a raised floor), `Catwalk` (grating on **PlayerBlock**: players stand on it, aim rays, props
+  and fish pass through), `Stairs` (steps + a smooth player ramp), `Rail`. `Locations.Massive(18)` jobs never drain. Venue
+  visitors (`WorldNet`, NPC kind 1) wander between tanks. Big tanks: `TankView.DistTo` (distance to the glass, used by the
+  net), `DeepReach` (extra brush / vac reach in tall tanks), `PlayerTools.VolMul` (hoses and siphons move litres).
+* **Terrain** (`Game/Terrain.cs`, part of `Locations`): a 5 m height lattice round the town (`LandH` = the analytic height,
+  `LandMeshH` = the rendered triangle height, `LandY` = where to stand things: **always place on `LandY`**, never `LandH`).
+  The flat valley is x −153…223 (and z ≥ −96 without town jobs); the walkable forest hill is x `HillX0`…`HillX1`, z 100…`HillZ1`
+  (175) with a `LandCollider`; the town walls round it are 120 m tall. `TrailCtl` / `TrailDist` = the Wildwood Trail,
+  `InView` = the open meadow below the `Lookout` deck, `HillWood` places the hill's trees, rocks and logs from its own seed.
+  Far mountains, rock, snow and haze are vertex colours (no fog). The camera's far clip is 1100 m.
+* **Heists** (`Game/WorldHeist.cs` server, `Gameplay/ToolsHeist.cs` client): `info.heistDoors` with states DoorLocked / Open
+  / Broken / Shut (`Op.Night` sub 4), residents (Lady Goldfinch, Jenkins) as roaming NPCs that lock doors, answer the
+  doorbell and call the police when they see a player inside (or outside with their fish) or a broken door. `Cmd.Heist` (66).
+  Tests set `World.heistBlind` to sneak past.
+* **Decorate view** (`Gameplay/ToolsDecorate.cs`): a held decoration aimed into a tank zooms the camera, fades the panes and
+  stands the piece on the gravel; [Q/R] / [Scroll] turn it, [LMB] places. The gravel is a pebble mesh (`TankView.Pebble`).
+  `In.FakeHold` (a `Key`) holds a key in tests.
 * **Locations** (`Game/Locations.cs`): `Defs` (16 `LocDef`s: 0 the shop, 1–13 day jobs, 14–15 night jobs) plus a builder per location (`Shop`, `Edna`, `Dorm`, …)
   that builds rooms deterministically from a seed on every peer and fills a `LocInfo` (spawns, van, tank
   slots, stations, delivery / sell / bench positions). Use the `Room(...)` wrapper (records footprints so outdoor
@@ -229,6 +252,12 @@ Tools/run.sh -tf_test netui            # host addresses (pause, Crew app) + join
 * **New phone app:** extend `Phone.App` and add a page builder plus a home icon.
 
 ## Pitfalls already hit (don't repeat)
+* A renderer's materials array must not be longer than the mesh's submesh count (the extra material redraws the last
+  submesh). Build the array from `mesh.subMeshCount`.
+* Venue catwalks and stair ramps are on PlayerBlock: only players collide with them. Aim rays, thrown props and fish pass
+  through, so don't rely on them to hold props.
+* Put things on the terrain with `Locations.LandY` (the mesh's own triangle height); `LandH` differs between lattice points
+  and things float or sink. The hill is walled by 120 m PlayerBlock walls: keep the walkable slope under ~30°.
 * Filling a tank needs the trailer hose: tests must `GrabHose(idx)` (TestBot) before `Cmd.Water` with a positive delta.
 * Carrying a trailer hose locks tool switching and blocks `Hold`; drop it (`Cmd.HoseDrop`) before picking things up.
 * TMP in this version: use `textWrappingMode = TextWrappingModes.NoWrap/Normal` (`enableWordWrapping` is gone).
