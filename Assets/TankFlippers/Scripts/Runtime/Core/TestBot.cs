@@ -2697,6 +2697,25 @@ namespace TF
             yield return new WaitForSeconds(0.8f);
             bool carried = w.TinyState(fid) == World.TinyCarried && w.CarriedBy(NetBoot.LocalId) == fid;
             yield return Boot.Shot("mp03_carry");
+            // [RMB] throws them: they sail off and land on the floor, then get picked up again
+            yield return new WaitForSeconds(0.8f);
+            var held0 = friend.transform.position;
+            Cmd(x => x.B(TF.Cmd.Tiny).B(8).U(fid).I(-1).F(0));
+            yield return new WaitForSeconds(1.8f);
+            var landed = friend.transform.position;
+            float flew = new Vector2(landed.x - held0.x, landed.z - held0.z).magnitude;
+            bool thrown = w.TinyState(fid) != World.TinyCarried && w.CarriedBy(NetBoot.LocalId) == World.NoOne && flew > 0.5f;
+            Log("thrown: state " + w.TinyState(fid) + " flew " + flew.ToString("0.00") + " m");
+            yield return Boot.Shot("mp03b_thrown");
+            if (w.TinyState(fid) == World.TinyFloor)
+            {
+                var fp3 = friend.transform.position;
+                var me3 = fp3 + (NetPlayer.Local.transform.position - fp3).normalized * 1.0f; me3.y = fp3.y;
+                yield return LookFrom(me3, fp3 + Vector3.up * 0.05f);
+                Cmd(x => x.B(TF.Cmd.Tiny).B(2).U(fid).I(0).F(0));
+                yield return new WaitForSeconds(0.8f);
+            }
+            carried = carried && thrown && w.TinyState(fid) == World.TinyCarried;
             // to the tank and in
             yield return FaceTank(t, 0.9f, 0.1f);
             yield return new WaitForSeconds(0.4f);
@@ -2897,6 +2916,17 @@ namespace TF
             bool outOk = w.TinyState(NetBoot.LocalId) == 0 && PlayerController.I.TinyS > 0.99f && !tv.InsideTank(pos + Vector3.up * 0.3f, 0f);
             Log("surface " + surf + " out " + outOk + " pos " + pos + " tank " + tv.transform.position + " camfwd " + PlayerController.Cam.transform.forward + " campos " + PlayerController.Cam.transform.position);
             yield return Boot.Shot("sh08_out");
+            // shrunk on top of the tank: you fall in and swim (you used to walk along the bottom)
+            w.TestTinyFloor(NetBoot.LocalId);
+            yield return new WaitForSeconds(0.8f);
+            PlayerController.I.Teleport(tv.transform.TransformPoint(new Vector3(0.05f, tv.glassBottom + tv.spec.size.y + 0.12f, 0.02f)), tv.transform.eulerAngles.y, 30f);
+            float ft = 0; while (ft < 3f && w.TinyState(NetBoot.LocalId) != World.TinyTank) { ft += Time.deltaTime; yield return null; }
+            yield return new WaitForSeconds(0.4f);
+            bool fellSwim = w.TinyState(NetBoot.LocalId) == World.TinyTank && PlayerController.I.Swimming;
+            Log("fell in from the top: state " + w.TinyState(NetBoot.LocalId) + " swimming " + PlayerController.I.Swimming + " after " + ft.ToString("0.0") + " s");
+            yield return Boot.Shot("sh09_fell_in");
+            Cmd(x => x.B(TF.Cmd.Tiny).B(5).U(0).I(0).F(0));
+            yield return new WaitForSeconds(1.2f);
             // growth over time + the save keeps it
             w.S_GrowNow(t, 3);
             int grown = w.GrowthCount(t.id);
@@ -2910,7 +2940,7 @@ namespace TF
             Log("after reload " + loaded);
             bool uwOff = !Underwater.PassActive;
             Log("tools ok " + toolsOk + " underwater on " + uwOk + " off after " + uwOff);
-            bool ok = dove && toolsOk && uwOk && uwOff && removed == g0 && after < before * 0.995f && surf && outOk && grown > 0 && loaded == grown; // the tiny sponge cleans a sponge-sized patch
+            bool ok = dove && toolsOk && uwOk && uwOff && removed == g0 && after < before * 0.995f && surf && outOk && fellSwim && grown > 0 && loaded == grown; // the tiny sponge cleans a sponge-sized patch
             yield return Finish(ok ? "SHRINK OK" : "SHRINK FAIL");
         }
 

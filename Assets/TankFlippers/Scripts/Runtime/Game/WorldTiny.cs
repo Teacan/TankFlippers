@@ -156,6 +156,21 @@ namespace TF
                         if (cp != null) S_Toast(np.PlayerName + " dropped " + cp.PlayerName + " into the tank. Scrub away, tiny!", ToastKind.Info);
                         return;
                     }
+                case 8: // throw the tiny player you carry (RMB): they sail off and land on their feet, or in a tank
+                    {
+                        ulong c = CarriedBy(from);
+                        if (c == NoOne) return;
+                        var cp = NetPlayer.Get(c);
+                        S_Tiny(c, TinyFloor);
+                        var aim = np.Aim; var flat = new Vector3(aim.x, 0, aim.z);
+                        flat = flat.sqrMagnitude > 0.01f ? flat.normalized : np.transform.forward;
+                        var imp = flat * 5.2f + Vector3.up * (2.4f + Mathf.Clamp01(aim.y) * 3f);
+                        NetGame.I.Knock(c, imp, "WHEEE! " + np.PlayerName + " threw you!");
+                        S_Sound(SfxId.Whoosh, np.transform.position + Vector3.up * 1.2f);
+                        if (cp != null) S_Toast(np.PlayerName + " threw " + cp.PlayerName + "!", ToastKind.Info);
+                        S_Stat(Stat.Shoves);
+                        return;
+                    }
                 case 4: // put them down on the floor
                     {
                         ulong c = CarriedBy(from);
@@ -226,6 +241,20 @@ namespace TF
                     var t = tiny[id];
                     if (NetPlayer.Get(id) == null) { S_Tiny(id, 0); continue; }
                     if (t.state == TinyCarried && NetPlayer.Get(t.holder) == null) { S_Tiny(id, TinyFloor); continue; }
+                    // a tiny player who ends up in the water (shrunk on top of a tank, thrown in, walked into a pond)
+                    // swims instead of walking along the bottom
+                    if (t.state == TinyFloor)
+                    {
+                        var feet = NetPlayer.Get(id).transform.position + Vector3.up * 0.02f;
+                        foreach (var tk2 in tanks.Values)
+                        {
+                            if (tk2.v == null || tk2.level < 0.15f || !tk2.v.InsideWater(feet, 0.005f)) continue;
+                            S_Tiny(id, TinyTank, NoOne, tk2.id);
+                            S_Fx(8, feet, Vector3.up);
+                            S_Sound(SfxId.Splash, feet);
+                            break;
+                        }
+                    }
                     if (t.state == TinyTank && (!tanks.TryGetValue(t.tank, out var tk) || tk.level < 0.1f))
                     {
                         S_Tiny(id, 0);
@@ -243,6 +272,9 @@ namespace TF
                 GrowSome(t, 1);
             }
         }
+
+        /// <summary>Tests: shrink someone where they stand (as a friend's zap does).</summary>
+        public void TestTinyFloor(ulong id) { DropAllOf(id); S_Tiny(id, TinyFloor); }
 
         /// <summary>Tests: grow `n` things in a tank right now.</summary>
         public void S_GrowNow(TankRt t, int n) => GrowSome(t, n);

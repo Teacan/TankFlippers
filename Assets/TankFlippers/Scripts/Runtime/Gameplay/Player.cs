@@ -274,9 +274,12 @@ namespace TF
 
         public void Knock(Vector3 impulse)
         {
+            // thrown while still carried here (the knock can arrive before the state change): fly once let go
+            if (lastTs == World.TinyCarried) { throwVel = impulse; throwAt = Time.time; return; }
             vel += impulse;
             stunT = 0.45f;
         }
+        Vector3 throwVel; float throwAt = -10f;
 
         // hose leash: the player can't walk further than `leashLen` from `leashAt` (set every frame while held)
         Vector3 leashAt; float leashLen; int leashFrame = -10;
@@ -340,9 +343,17 @@ namespace TF
                 var tv = t.v;
                 var lp = new Vector3(0, tv.WaterTopLocal - 0.16f, 0);
                 lp.y = Mathf.Max(lp.y, tv.SwimBoundsLocal.min.y + 0.02f);
+                bool fellIn = from == World.TinyFloor && tv.InsideTank(transform.position, 0f);
+                if (fellIn)
+                {
+                    // fell in (shrunk on top of the tank, thrown in): swim from where you are
+                    var sb = tv.SwimBoundsLocal;
+                    var cur = tv.transform.InverseTransformPoint(transform.position + Vector3.up * 0.01f);
+                    lp = new Vector3(Mathf.Clamp(cur.x, sb.min.x, sb.max.x), Mathf.Clamp(cur.y, sb.min.y + 0.01f, sb.max.y), Mathf.Clamp(cur.z, sb.min.z, sb.max.z));
+                }
                 cc.enabled = false;
                 transform.position = tv.transform.TransformPoint(lp);
-                yaw = tv.transform.eulerAngles.y; pitch = 10f;
+                if (!fellIn) { yaw = tv.transform.eulerAngles.y; pitch = 10f; }
                 swimVel = Vector3.down * 0.25f; vel = Vector3.zero;
                 Sfx.Play(SfxId.Splash, 0.7f, 1.6f);
                 tinyS = World.TinyScale; eye = 1.62f * tinyS;
@@ -362,7 +373,12 @@ namespace TF
                 }
                 Sfx.Play(SfxId.Pop, 0.8f, 0.9f);
             }
-            else if (from == World.TinyCarried && to == World.TinyFloor) { cc.enabled = true; vel = Vector3.zero; }
+            else if (from == World.TinyCarried && to == World.TinyFloor)
+            {
+                cc.enabled = true; vel = Vector3.zero;
+                if (Time.time - throwAt < 1.5f) { vel = throwVel; stunT = 0.6f; Sfx.Play(SfxId.Whoosh, 0.5f, 1.8f); }
+                throwAt = -10f;
+            }
             if (to == 0) { Sfx.Play(SfxId.Pop, 0.6f, 0.7f); if (HUD.I != null) HUD.I.Flash(new Color(1f, 0.55f, 0.9f, 0.9f)); }
             else if (from == 0) { Sfx.Play(SfxId.Pop, 0.7f, 2.2f); Sfx.Play(SfxId.Sparkle, 0.6f, 1.6f); CamShake.Add(0.2f); if (HUD.I != null) HUD.I.Flash(new Color(0.4f, 1f, 1f, 0.95f)); }
         }

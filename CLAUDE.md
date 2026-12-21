@@ -58,11 +58,11 @@ Tools/run.sh -tf_test carry          # carrying: box / tank box two-handed, buck
 Tools/run.sh -tf_test windows        # every window pane sits on a wall of its own room (wn00..wn03): WINDOWS OK / FAIL
 Tools/run.sh -tf_test shapes           # custom tank shapes: spec io, all 8 shapes in the shop, bent-glass dirt + sponge, designer (z01..z06, zs0..zs7): SHAPES OK / FAIL
 Tools/run.sh -tf_test pad              # virtual gamepad: walk, look, RB tool, pad prompts, View phone, stick cursor, A click, scroll, B, Menu (pd01..pd03): PAD OK / FAIL
-Tools/run.sh -tf_test shrink           # shrink ray solo: dive in, pull snails, chip crust, scrub inside glass, climb out, growth + save (sh00..sh08): SHRINK OK / FAIL
+Tools/run.sh -tf_test shrink           # shrink ray solo: dive in, pull snails, chip crust, scrub inside glass, climb out, shrunk on top of the tank = swim, growth + save (sh00..sh09): SHRINK OK / FAIL
 Tools/run.sh -tf_test packs            # gallery of the art baked from Asset Store packs (cars, trees, plants, ship decor): gp01..gp09, PACKS OK
 Tools/build.sh TF.TFPackArt.Import     # bake the locally imported packs into Resources/PackArt (+ Pandazole decor); git-ignored
 Tools/run.sh -tf_test decor            # the 13 crystal / mineral / shell / coral / rock models in a tank, outside + tiny shots (de01..de06): DECOR OK / FAIL
-Tools/shrinklan.sh                     # host zaps the client, carries them to a tank, drops them in; client clears it and climbs out: SHRINKLAN OK + SHRINKJOIN OK
+Tools/shrinklan.sh                     # host zaps the client, carries them, throws them ([RMB]), picks them up, drops them in a tank; client clears it and climbs out: SHRINKLAN OK + SHRINKJOIN OK
 Tools/run.sh -tf_test bench            # repair bench: unscrew, hand scrub, BZZZT with a bad part in, scrap, kit, rebuild; 4 devices + a service (rb01..rb07, rh01..rh07): BENCH OK / FAIL
 Tools/run.sh -tf_test outline          # 4 views x 6 shots, camera nudged 4 mm per shot; python Tools/flicker.py prints the % of pixels flipping
 Tools/run.sh -tf_test title            # title screen screenshot

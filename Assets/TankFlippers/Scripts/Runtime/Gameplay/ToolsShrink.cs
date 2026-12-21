@@ -131,7 +131,8 @@ namespace TF
             if (tool != ToolId.Hands) SetTool(ToolId.Hands);
             var cp = NetPlayer.Get(carried);
             string nm = cp != null ? cp.PlayerName : "your friend";
-            prompt2 = "[G] Put " + nm + " down";
+            prompt2 = "[G] Put " + nm + " down   [RMB] Throw " + nm;
+            if (In.RMBDown) { Cmd(w => w.B(TF.Cmd.Tiny).B(8).U(carried).I(-1).F(0)); if (vm != null) vm.Grab(); return false; }
             if (aimTank != null && aimTank.v != null)
             {
                 targetName = "Tank";
