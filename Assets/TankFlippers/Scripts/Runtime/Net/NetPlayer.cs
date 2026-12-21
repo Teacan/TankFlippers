@@ -463,6 +463,7 @@ namespace TF
         public (Vector3 pos, Quaternion rot) HoldPoint(PropRt p)
         {
             if (IsOwner && PlayerTools.I != null && PlayerTools.I.InspectPose(p, out var ip, out var ir)) return (ip, ir);
+            if (IsOwner && PlayerTools.I != null && PlayerTools.I.PlacePose(p, out var pp, out var pr)) return (pp, pr);
             if (IsOwner && !Carry.ShowSelf && PlayerController.Cam != null) return Carry.FirstPerson(PlayerController.Cam.transform, holdYaw, p);
             if (Carry.ThirdPerson(this, p, out var cr)) return (cr.pos, cr.rot);
             var b = p.v.mf != null && p.v.mf.sharedMesh != null ? p.v.mf.sharedMesh.bounds : new Bounds(Vector3.zero, Vector3.one * 0.3f);

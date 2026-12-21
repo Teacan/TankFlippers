@@ -14,6 +14,7 @@ Shader "TF/Glass"
         _NoiseScale ("Noise Scale", Float) = 7
         _Highlight ("Highlight", Float) = 0
         _DirtReveal ("Dirt Reveal (x inner, y outer)", Vector) = (0,0,0,0)
+        _Fade ("Fade (decorate view)", Range(0,1)) = 0
     }
 
     SubShader
@@ -48,6 +49,7 @@ Shader "TF/Glass"
                 half _NoiseScale;
                 half _Highlight;
                 half4 _DirtReveal;
+                half _Fade;
             CBUFFER_END
 
             float3 _TF_AmbientSky;
@@ -171,7 +173,9 @@ Shader "TF/Glass"
                     col += _Highlight * half3(1.0, 0.85, 0.35) * (0.1 + 0.1 * pulse);
                     alpha = max(alpha, _Highlight * 0.15);
                 }
-                return half4(col, saturate(alpha));
+                // the decorate view fades the panes (and their dirt) away; a faint edge stays so the tank keeps its shape
+                half keep = 1.0 - _Fade;
+                return half4(col, saturate(alpha) * keep + edge * _EdgeColor.a * 0.25 * _Fade);
             }
             ENDHLSL
         }

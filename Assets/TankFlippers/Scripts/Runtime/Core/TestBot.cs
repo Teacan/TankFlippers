@@ -2547,6 +2547,80 @@ namespace TF
             yield return Finish(ok ? "HEIST OK" : "HEIST FAIL");
         }
 
+        // ================================================================== real gravel + the decorate view
+        /// <summary>The pebble bed (front, top, a sand swap), then a decoration held at a shop tank: the view zooms, the
+        /// glass fades, the decoration floats on the gravel, [Hold R] turns it, [LMB] sets it down exactly there; the
+        /// view and the glass come back. dc01..dc07: DECORATE OK / FAIL.</summary>
+        public static IEnumerator Decorate()
+        {
+            Options.Name = "Tester"; Options.Char = 0;
+            Session.Delete(3); Session.Host(3, false);
+            yield return WaitGame();
+            var w = World.I;
+            Meta.I.tutorialDone = true; Meta.I.xp = 20000; w.S_Meta();
+            yield return new WaitForSeconds(0.5f);
+            HUD.CloseAllPopups();
+            bool ok = true;
+            var t = FirstTank();
+            var tv = t.v;
+            int sub0 = tv.spec.substrate, sub = sub0 & 63;
+            int verts = tv.SubstrateVerts;
+            // the bed: through the front glass and from above
+            yield return FaceTank(t, 0.55f, -tv.spec.size.y * 0.5f + 0.03f);
+            yield return Boot.Shot("dc01_gravel_front");
+            var top = tv.transform.TransformPoint(new Vector3(0, tv.glassBottom + tv.spec.size.y + 0.35f, tv.spec.size.z * 0.5f + 0.35f));
+            yield return LookFrom(top - Vector3.up * 1.62f, tv.transform.TransformPoint(new Vector3(0, tv.baseY, -tv.spec.size.z * 0.1f)));
+            yield return Boot.Shot("dc02_gravel_top");
+            // a swap to sand rebuilds the bed (a few grains instead of a pebble bed), and back
+            tv.SetGravel(1, 0); yield return new WaitForSeconds(0.3f);
+            int sandVerts = tv.SubstrateVerts;
+            yield return Boot.Shot("dc03_sand");
+            tv.SetGravel(0, 0); yield return new WaitForSeconds(0.2f);
+            int mixVerts = tv.SubstrateVerts;
+            tv.SetGravel(sub0, t.gravelOut);
+            Log("gravel bed: substrate " + sub + " verts " + verts + ", sand " + sandVerts + ", mix " + mixVerts + (mixVerts > 4000 && sandVerts < mixVerts ? "  PEBBLES OK" : "  PEBBLES FAIL"));
+            ok &= mixVerts > 4000 && sandVerts < mixVerts;
+            // hold a decoration and aim into the tank
+            var def = ItemDB.All.Find(d => d.cat == ItemCat.Decor && d.model == PM.Castle) ?? ItemDB.All.Find(d => d.cat == ItemCat.Decor);
+            var deco = w.S_SpawnProp(def.id, NetPlayer.Local.transform.position + Vector3.up, Quaternion.identity, false, -1, -1, 0, 0, -1, 0, NetBoot.LocalId);
+            yield return new WaitForSeconds(0.3f);
+            yield return LookFrom(tv.transform.TransformPoint(new Vector3(0.12f, 0, tv.spec.size.z * 0.5f + 0.9f)),
+                tv.transform.TransformPoint(new Vector3(0.08f, tv.baseY, -0.02f)));
+            yield return new WaitForSeconds(0.8f);
+            var pt = PlayerTools.I;
+            bool placing = pt.Placing;
+            float fade = tv.GlassFade, fov = PlayerController.FovMul;
+            var ghost = deco.T.position;
+            var lg = tv.WorldToLocal(ghost);
+            bool inTank = Mathf.Abs(lg.x) < tv.spec.size.x * 0.5f && Mathf.Abs(lg.z) < tv.spec.size.z * 0.5f && lg.y > tv.glassBottom - 0.01f && lg.y < tv.baseY + tv.spec.size.y * 0.2f;
+            yield return Boot.Shot("dc04_decorate_view");
+            Log("decorate view: placing " + placing + " glass fade " + fade.ToString("0.00") + " fov x" + fov.ToString("0.00") + " ghost local " + lg.ToString("0.000") + " prompt '" + pt.prompt + "'" +
+                (placing && fade > 0.6f && fov < 0.9f && inTank ? "  VIEW OK" : "  VIEW FAIL"));
+            ok &= placing && fade > 0.6f && fov < 0.9f && inTank;
+            // turn it: [Hold R]
+            float yaw0 = deco.T.eulerAngles.y;
+            In.FakeHold = UnityEngine.InputSystem.Key.R; yield return new WaitForSeconds(0.6f); In.FakeHold = UnityEngine.InputSystem.Key.None;
+            yield return new WaitForSeconds(0.4f);
+            float turned = Mathf.Abs(Mathf.DeltaAngle(yaw0, deco.T.eulerAngles.y));
+            yield return Boot.Shot("dc05_turned");
+            Log("turned the decoration by " + turned.ToString("0") + " deg" + (turned > 20f ? "  TURN OK" : "  TURN FAIL"));
+            ok &= turned > 20f;
+            // [LMB] sets it down where the ghost stood
+            var want = deco.T.position; var wantRot = deco.T.rotation;
+            In.FakeLMBFrame = Time.frameCount + 1;
+            yield return new WaitForSeconds(0.6f);
+            float off = Vector3.Distance(deco.T.position, want), dr = Quaternion.Angle(deco.T.rotation, wantRot);
+            Log("set down: in tank " + deco.tank + " (tank " + t.id + ") holder " + deco.holder + " moved " + (off * 100).ToString("0.0") + " cm, turned " + dr.ToString("0") + " deg" +
+                (deco.tank == t.id && deco.holder == World.NoOne && off < 0.03f && dr < 3f ? "  PLACE OK" : "  PLACE FAIL"));
+            ok &= deco.tank == t.id && deco.holder == World.NoOne && off < 0.03f && dr < 3f;
+            yield return new WaitForSeconds(0.6f);
+            Log("after: glass fade " + tv.GlassFade.ToString("0.00") + " fov x" + PlayerController.FovMul.ToString("0.00") + (tv.GlassFade < 0.01f && PlayerController.FovMul > 0.99f ? "  RESTORE OK" : "  RESTORE FAIL"));
+            ok &= tv.GlassFade < 0.01f && PlayerController.FovMul > 0.99f;
+            yield return FaceTank(t, 0.9f, -0.1f);
+            yield return Boot.Shot("dc06_placed");
+            yield return Finish(ok ? "DECORATE OK" : "DECORATE FAIL");
+        }
+
         static IEnumerator Finish(string verdict)
         {
             Log(verdict);

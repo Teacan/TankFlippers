@@ -79,6 +79,7 @@ namespace TF
                 case "tour": yield return TestBot.Tour(); break;
                 case "houses": yield return TestBot.Houses(); break;
                 case "heist": yield return TestBot.Heist(); break;
+                case "decorate": yield return TestBot.Decorate(); break;
                 case "ui": yield return TestBot.Ui(); break;
                 case "netui": yield return TestBot.NetUi(); break;
                 case "progression": yield return TestBot.Progression(); break;

@@ -92,6 +92,7 @@ namespace TF
         {
             DirtSurface.OnSurfaceCleaned -= OnCleaned;
             if (marker) Destroy(marker.gameObject);
+            EndDecorate();
             if (vm) Destroy(vm.gameObject);
             if (wt) Destroy(wt.gameObject);
             if (leftArm) Destroy(leftArm.gameObject);
@@ -190,6 +191,7 @@ namespace TF
             prompt = ""; prompt2 = ""; targetName = ""; targetClean = -1; cardTank = null;
             aimTank = null; aimProp = null; aimStation = null; aimPlayer = null; aimNpc = null; aimValid = false;
             if (world == null || cam == null || world.root == null) { Busy = false; handMode = false; return; }
+            DecorateTick(dt);
             netCd -= dt; gagCd -= dt; cleanedFlash -= dt; grimeWarnCd -= dt;
             var held = Held;
             int carry = Carrying;
@@ -199,7 +201,7 @@ namespace TF
             bool seated = NightView.Driving || VanDrive.Seated || Rides.Driving;
             if (seated && tool != ToolId.Hands) SetTool(ToolId.Hands);
             bool tinyLock = (LocalTiny && world.TinyState(NetBoot.LocalId) != World.TinyTank) || world.CarriedBy(NetBoot.LocalId) != World.NoOne;
-            if (!In.Blocked && carry < 0 && !netIn && !Inspecting && !AtTable && !AtBench && !seated && !tinyLock)
+            if (!In.Blocked && carry < 0 && held == null && !netIn && !Inspecting && !AtTable && !AtBench && !seated && !tinyLock)
             {
                 var avail = Available();
                 int cur = avail.IndexOf(tool);
@@ -641,18 +643,30 @@ namespace TF
                 if (ptank < 0 && t != null && col != t.v.substrateCol) canPlace = false; // no placing on tank frames
             }
             var prot = Quaternion.Euler(0, np.yaw + np.holdYaw, 0);
+            // the decorate view: a decoration aimed into a tank floats there, the glass fades, the view zooms in
+            TankRt dtank = null;
+            bool deco = canPlace && ptank >= 0 && Decorates(held) && aimStation == null && world.tanks.TryGetValue(ptank, out dtank);
+            DecorateAim(deco, dtank, deco && hitN && hn.collider == dtank.v.substrateCol, held, ref pp, ref prot);
             if (world.locId == 0 && In.Down(Key.V)) { GridOn = !GridOn; HUD.Toast(GridOn ? "Floor grid on [V]" : "Floor grid off [V]", ToastKind.Info); }
             bool snapped = canPlace && ptank < 0 && GridSnap(ref pp, ref prot, hn);
-            marker.gameObject.SetActive(canPlace);
+            marker.gameObject.SetActive(canPlace && !deco);
             if (canPlace) { marker.position = pp + Vector3.up * 0.01f; marker.rotation = snapped ? prot : Quaternion.identity; }
-            if (string.IsNullOrEmpty(prompt)) prompt = canPlace ? (ptank >= 0 ? "[LMB] Place in tank" : snapped ? "[LMB] Place (on the grid)" : "[LMB] Place") : "";
-            prompt2 = extra + "[RMB] Throw   [Q/R] Rotate   [G] Drop" + (world.locId == 0 ? (GridOn ? "   [V] Grid off" : "   [V] Grid on") : "");
+            if (deco)
+            {
+                prompt = "[LMB] Set it down here";
+                prompt2 = extra + "[Q/R] or [Scroll] Turn it   [G] Drop";
+            }
+            else
+            {
+                if (string.IsNullOrEmpty(prompt)) prompt = canPlace ? (ptank >= 0 ? "[LMB] Place in tank" : snapped ? "[LMB] Place (on the grid)" : "[LMB] Place") : "";
+                prompt2 = extra + "[RMB] Throw   [Q/R] Rotate   [G] Drop" + (world.locId == 0 ? (GridOn ? "   [V] Grid off" : "   [V] Grid on") : "");
+            }
             if (In.LMBDown && canPlace)
             {
                 int id = held.id;
                 Cmd(w => w.B(TF.Cmd.Place).I(id).V(pp).Q(prot).I(ptank));
             }
-            else if (In.RMBDown)
+            else if (In.RMBDown && !deco)
             {
                 int id = held.id; var cam = PlayerController.Cam.transform;
                 var v = cam.forward * 8.5f + Vector3.up * 1.5f;
@@ -1937,7 +1951,7 @@ namespace TF
         {
             var held = cur == ToolId.Hands && World.I != null ? World.I.HeldBy(NetBoot.LocalId) : null;
             var cam = transform.parent;
-            bool on = !hide && held != null && held.v != null && cam != null && PlayerTools.I != null && !PlayerTools.I.Inspecting && !Carry.ShowSelf;
+            bool on = !hide && held != null && held.v != null && cam != null && PlayerTools.I != null && !PlayerTools.I.Inspecting && !PlayerTools.I.Placing && !Carry.ShowSelf;
             if (!on)
             {
                 if (carryR != null) carryR.Show(false);

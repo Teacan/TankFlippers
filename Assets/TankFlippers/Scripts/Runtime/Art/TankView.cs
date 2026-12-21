@@ -166,38 +166,16 @@ namespace TF
 
             // ------------------------------------------------ substrate
             {
-                var mb = new MB();
                 float baseH = Mathf.Clamp(s.y * 0.12f, 0.035f, 0.12f);
-                int nx = Mathf.Clamp(Mathf.RoundToInt(s.x / 0.03f), 12, 80), nz = Mathf.Clamp(Mathf.RoundToInt(s.z / 0.03f), 8, 60);
                 int seed = spec.seed;
-                System.Func<float, float, float> hf = (x, z) =>
+                subHf = (x, z) =>
                 {
                     float back = Mathf.InverseLerp(s.z * 0.5f, -s.z * 0.5f, z); // slope up toward the back
                     float n = Tex.Fbm(x * 4f + 3, z * 4f, seed, 3);
                     return baseH * (0.75f + back * 0.6f) + (n - 0.5f) * baseH * 0.35f;
                 };
-                mb.Grid(new Vector3(0, glassBottom, 0), new Vector2(s.x - 0.004f, s.z - 0.004f), nx, nz, new Color32(255, 255, 255, 255), hf);
-                // front skirt so the gravel layer is visible through the front glass
-                Color32 dark = new Color32(200, 200, 200, 255);
-                for (int side = 0; side < 4; side++)
-                {
-                    int n = side < 2 ? nx : nz;
-                    var top = new List<Vector3>(); var bot = new List<Vector3>(); var c0 = new List<Color32>(); var c1 = new List<Color32>();
-                    for (int i = 0; i <= n; i++)
-                    {
-                        float f = (float)i / n;
-                        float x, z;
-                        if (side == 0) { x = (f - 0.5f) * (s.x - 0.004f); z = (s.z - 0.004f) * 0.5f; }
-                        else if (side == 1) { x = (0.5f - f) * (s.x - 0.004f); z = -(s.z - 0.004f) * 0.5f; }
-                        else if (side == 2) { x = -(s.x - 0.004f) * 0.5f; z = (f - 0.5f) * (s.z - 0.004f); }
-                        else { x = (s.x - 0.004f) * 0.5f; z = (0.5f - f) * (s.z - 0.004f); }
-                        top.Add(new Vector3(x, glassBottom + hf(x, z), z)); bot.Add(new Vector3(x, glassBottom, z));
-                        c0.Add(dark); c1.Add(dark);
-                    }
-                    mb.Strip(bot, top, c0, c1);
-                }
                 substrateType = spec.substrate & 63; substrateH = baseH;
-                var g = Mats.MakeObj("Substrate", mb.ToMesh("substrate"), GravelMat(substrateType), transform, false);
+                var g = Mats.MakeObj("Substrate", SubstrateMesh(substrateType), GravelMat(substrateType), transform, false);
                 substrateObj = g;
                 g.GetComponent<MeshRenderer>().receiveShadows = true;
                 baseY = glassBottom + baseH * 0.9f;
@@ -318,6 +296,7 @@ namespace TF
                 float t = 0.012f;
                 var glassMat = Mats.Glass();
                 glassMat.renderQueue = 3000;
+                if (!pond) glassFadeMat = glassMat;
                 if (pond)
                 {
                     // opaque pond liner: dark, a little mottled; the quad sits on the inner face (dirt layer 0 = algae)
@@ -865,6 +844,167 @@ namespace TF
             }
         }
 
+        // ------------------------------------------------------------------ decorate view
+        Material glassFadeMat; float glassFade;
+        public float GlassFade => glassFade;
+        /// <summary>Vertices in the gravel bed's mesh (tests: the pebbles are there).</summary>
+        public int SubstrateVerts { get { var mf = substrateObj != null ? substrateObj.GetComponent<MeshFilter>() : null; return mf != null && mf.sharedMesh != null ? mf.sharedMesh.vertexCount : 0; } }
+        static readonly int _Fade = Shader.PropertyToID("_Fade");
+        /// <summary>Fade the panes (and their dirt) away while someone here decorates the tank: 0 = normal glass.</summary>
+        public void SetGlassFade(float f)
+        {
+            f = Mathf.Clamp01(f);
+            if (glassFadeMat == null || Mathf.Abs(f - glassFade) < 0.002f) return;
+            glassFade = f; glassFadeMat.SetFloat(_Fade, f);
+        }
+
+        // ------------------------------------------------------------------ the gravel bed: real pebbles
+        System.Func<float, float, float> subHf; // bed height above the glass bottom at local (x, z)
+
+        /// <summary>Coarse substrates (the mix, black, neon) are a bed of pebbles; sand and soil a few grains on top.</summary>
+        static bool CoarseSub(int type) => type == 0 || type == 2 || type == 3;
+
+        /// <summary>Height of the gravel's visible surface (local y) at a local point, squashed as it's scooped out.</summary>
+        public float BedY(float x, float z)
+        {
+            if (subHf == null) return baseY;
+            var s = spec.size;
+            float k = Mathf.Max(0.012f, 1f - GravelOut);
+            return glassBottom + subHf(Mathf.Clamp(x, -s.x * 0.5f, s.x * 0.5f), Mathf.Clamp(z, -s.z * 0.5f, s.z * 0.5f)) * k;
+        }
+
+        /// <summary>The substrate mesh: the textured bed (heights from subHf), its skirt behind the glass and, on top and
+        /// pressed against the panes, real low-poly pebbles in the substrate's colours (one mesh, so the gravel dirt and
+        /// the vacuum act on the pebbles too). Deterministic from the seed; visual only (the collider stays a box).</summary>
+        Mesh SubstrateMesh(int type)
+        {
+            var s = spec.size; var hf = subHf;
+            bool coarse = CoarseSub(type), pond = spec.Pond;
+            bool sides = coarse && !shaped && !pond;
+            var rng = new System.Random(spec.seed * 31 + 7 + type);
+            float area = s.x * s.z;
+            float pr = coarse ? 0.0075f : 0.0045f, density = coarse ? 1f : type == 5 ? 0.16f : 0.1f;
+            int maxN = coarse ? 1700 : 480;
+            float cell = 1.8f * pr;
+            float cnt = area / (cell * cell) * density;
+            if (cnt > maxN) pr *= Mathf.Sqrt(cnt / maxN);
+            cell = 1.8f * pr;
+            float inset = sides ? pr * 0.6f : 0.002f;
+            var mb = new MB();
+            Color32 white = new Color32(255, 255, 255, 255);
+            float bw = s.x - inset * 2f, bd = s.z - inset * 2f;
+            int nx = Mathf.Clamp(Mathf.RoundToInt(s.x / 0.03f), 12, 80), nz = Mathf.Clamp(Mathf.RoundToInt(s.z / 0.03f), 8, 60);
+            mb.Grid(new Vector3(0, glassBottom, 0), new Vector2(bw, bd), nx, nz, white, hf);
+            // the skirt: the side of the bed seen through the glass (set back a little behind the pebbles pressed on it)
+            Color32 dark = new Color32(200, 200, 200, 255);
+            for (int side = 0; side < 4; side++)
+            {
+                int n = side < 2 ? nx : nz;
+                var top = new List<Vector3>(); var bot = new List<Vector3>(); var c0 = new List<Color32>(); var c1 = new List<Color32>();
+                for (int i = 0; i <= n; i++)
+                {
+                    float f = (float)i / n;
+                    float x, z;
+                    if (side == 0) { x = (f - 0.5f) * bw; z = bd * 0.5f; }
+                    else if (side == 1) { x = (0.5f - f) * bw; z = -bd * 0.5f; }
+                    else if (side == 2) { x = -bw * 0.5f; z = (f - 0.5f) * bd; }
+                    else { x = bw * 0.5f; z = (0.5f - f) * bd; }
+                    top.Add(new Vector3(x, glassBottom + hf(x, z), z)); bot.Add(new Vector3(x, glassBottom, z));
+                    c0.Add(dark); c1.Add(dark);
+                }
+                mb.Strip(bot, top, c0, c1);
+            }
+            // pebbles on the surface: a jittered grid, each a squashed, lumpy little stone
+            int gx = Mathf.Max(1, Mathf.FloorToInt(bw / cell)), gz = Mathf.Max(1, Mathf.FloorToInt(bd / cell));
+            for (int j = 0; j < gz; j++)
+                for (int i = 0; i < gx; i++)
+                {
+                    if (density < 1f && rng.NextDouble() > density) continue;
+                    float r = pr * (0.7f + (float)rng.NextDouble() * 0.5f);
+                    float el = coarse ? 1f + (float)rng.NextDouble() * 0.45f : 1f + (float)rng.NextDouble() * 0.8f;
+                    var rad = new Vector3(r * el, r * (coarse ? 0.5f + (float)rng.NextDouble() * 0.25f : 0.45f), r);
+                    float x = (-bw * 0.5f) + (i + 0.5f + ((float)rng.NextDouble() - 0.5f) * 0.8f) * cell;
+                    float z = (-bd * 0.5f) + (j + 0.5f + ((float)rng.NextDouble() - 0.5f) * 0.8f) * cell;
+                    float lim = rad.x + 0.002f;
+                    x = Mathf.Clamp(x, -s.x * 0.5f + lim, s.x * 0.5f - lim); z = Mathf.Clamp(z, -s.z * 0.5f + lim, s.z * 0.5f - lim);
+                    float y = glassBottom + hf(Mathf.Clamp(x, -bw * 0.5f, bw * 0.5f), Mathf.Clamp(z, -bd * 0.5f, bd * 0.5f)) - rad.y * (0.05f + (float)rng.NextDouble() * 0.3f);
+                    Pebble(mb, new Vector3(x, y, z), rad, (float)rng.NextDouble() * 360f, rng, bw, bd, Vector3.up);
+                }
+            // and the ones pressed against the glass, so the bed looks like gravel all the way down from the front
+            if (sides)
+                for (int side = 0; side < 4; side++)
+                {
+                    float len = side < 2 ? bw : bd;
+                    int cols = Mathf.Max(1, Mathf.FloorToInt(len / (pr * 1.85f)));
+                    for (int i = 0; i < cols; i++)
+                    {
+                        float f = (i + 0.5f + ((float)rng.NextDouble() - 0.5f) * 0.5f) / cols;
+                        float along = (f - 0.5f) * (len - pr * 2f);
+                        float ex, ez;
+                        if (side == 0) { ex = along; ez = bd * 0.5f; } else if (side == 1) { ex = along; ez = -bd * 0.5f; }
+                        else if (side == 2) { ex = -bw * 0.5f; ez = along; } else { ex = bw * 0.5f; ez = along; }
+                        float colTop = hf(ex, ez);
+                        float yy = pr * (0.6f + (float)rng.NextDouble() * 0.4f) + (i % 2) * pr * 0.8f;
+                        while (yy < colTop - pr * 0.45f)
+                        {
+                            float r = pr * (0.75f + (float)rng.NextDouble() * 0.4f);
+                            var rad = new Vector3(r * (1f + (float)rng.NextDouble() * 0.35f), r * (0.6f + (float)rng.NextDouble() * 0.3f), r);
+                            // the axis towards the glass keeps radius r: centre r behind the inner face of the pane
+                            Vector3 c, outD; float yaw;
+                            if (side == 0) { c = new Vector3(ex, glassBottom + yy, s.z * 0.5f - r - 0.0015f); yaw = 0; outD = Vector3.forward; }
+                            else if (side == 1) { c = new Vector3(ex, glassBottom + yy, -s.z * 0.5f + r + 0.0015f); yaw = 0; outD = Vector3.back; }
+                            else if (side == 2) { c = new Vector3(-s.x * 0.5f + r + 0.0015f, glassBottom + yy, ez); yaw = 90; outD = Vector3.left; }
+                            else { c = new Vector3(s.x * 0.5f - r - 0.0015f, glassBottom + yy, ez); yaw = 90; outD = Vector3.right; }
+                            Pebble(mb, c, rad, yaw + ((float)rng.NextDouble() - 0.5f) * 20f, rng, bw, bd, outD, 0.9f);
+                            yy += rad.y * 2f * (0.85f + (float)rng.NextDouble() * 0.2f);
+                        }
+                    }
+                }
+            return mb.ToMesh("substrate");
+        }
+
+        /// <summary>One pebble: top, three lumpy rings of six and a bottom (20 verts). Its UVs sample a small patch of the
+        /// gravel texture around its spot, so it takes on one of the substrate's colours, and its vertex colour shades it.</summary>
+        static void Pebble(MB mb, Vector3 c, Vector3 rad, float yaw, System.Random rng, float bw, float bd, Vector3 bias, float jitterMax = 1f)
+        {
+            var q = Quaternion.Euler(0, yaw, 0);
+            byte sh = (byte)(198 + rng.Next(58));
+            var col = new Color32(sh, sh, sh, 255);
+            var uv0 = new Vector2(c.x / bw + 0.5f, c.z / bd + 0.5f);
+            float uvk = 0.3f / Mathf.Max(0.05f, Mathf.Max(bw, bd));
+            int start = mb.VertCount;
+            System.Action<float, float, float> V = (lat, lon, j) =>
+            {
+                float cl = Mathf.Cos(lat), sl = Mathf.Sin(lat), co = Mathf.Cos(lon), so = Mathf.Sin(lon);
+                var lp = new Vector3(rad.x * cl * co, rad.y * sl, rad.z * cl * so) * j;
+                var n = new Vector3(cl * co / rad.x, sl / rad.y, cl * so / rad.z).normalized;
+                var wp = q * lp;
+                // normals bent towards the bed's own (up, or out through the glass): a pebble keeps its soft shading but
+                // never turns far enough from its neighbours for the screen-space outline to draw a ring round every stone
+                mb.Vert(c + wp, Vector3.Lerp(q * n, bias, 0.6f).normalized, uv0 + new Vector2(wp.x, wp.z) * uvk, col);
+            };
+            float ph = (float)rng.NextDouble() * Mathf.PI;
+            float jit = 0.16f * jitterMax;
+            V(Mathf.PI * 0.5f, 0, 1f);
+            float[] lats = { 0.95f, 0.12f, -0.75f };
+            for (int ri = 0; ri < 3; ri++)
+                for (int k = 0; k < 6; k++)
+                    V(lats[ri], ph + k * Mathf.PI / 3f + ri * 0.4f, 1f - jit * 0.5f + (float)rng.NextDouble() * jit);
+            V(-Mathf.PI * 0.5f, 0, 1f);
+            int top = start, bottom = start + 19;
+            for (int k = 0; k < 6; k++)
+            {
+                int k1 = (k + 1) % 6;
+                mb.Tri(top, start + 1 + k1, start + 1 + k);
+                for (int ri = 0; ri < 2; ri++)
+                {
+                    int a = start + 1 + ri * 6 + k, b = start + 1 + ri * 6 + k1, a2 = start + 1 + (ri + 1) * 6 + k, b2 = start + 1 + (ri + 1) * 6 + k1;
+                    mb.Tri(a, b, b2); mb.Tri(a, b2, a2);
+                }
+                mb.Tri(bottom, start + 13 + k, start + 13 + k1);
+            }
+        }
+
         // ------------------------------------------------------------------ gravel swap
         GameObject substrateObj; int substrateType; float substrateH;
         /// <summary>0 = full gravel bed, 1 = scooped out down to the bare glass.</summary>
@@ -901,7 +1041,12 @@ namespace TF
             int type = sub & 63;
             spec.substrate = sub;
             if (substrateObj == null) return;
-            if (type != substrateType) { substrateType = type; substrateObj.GetComponent<MeshRenderer>().sharedMaterial = GravelMat(type); }
+            if (type != substrateType)
+            {
+                substrateType = type; substrateObj.GetComponent<MeshRenderer>().sharedMaterial = GravelMat(type);
+                var mf = substrateObj.GetComponent<MeshFilter>();
+                if (mf != null) { var old = mf.sharedMesh; mf.sharedMesh = SubstrateMesh(type); if (old != null) Destroy(old); }
+            }
             ApplyGravelOut(out01);
         }
 
