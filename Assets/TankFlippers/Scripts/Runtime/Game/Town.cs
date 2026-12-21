@@ -100,6 +100,7 @@ namespace TF
             info.town = true;
             townChunks = new Dictionary<int, MB>();
             taken = new List<Rect>(); keepFree = new List<Rect>();
+            LandPrep();
             townSolids = new GameObject("TownSolids").transform;
             townSolids.SetParent(root, false);
             Color grassA = H("6fc05a"), grassB = H("58a848");
@@ -108,12 +109,13 @@ namespace TF
             float seaZ = TownJobs ? CoastZ - RoadNet.Clear - 1f : -300f;
             GroundAround(root, Rect.MinMaxRect(-430, seaZ, 430, 330), lots, grassA, grassB);
             info.driveArea = Rect.MinMaxRect(-124f, TownJobs ? CoastZ - 4.5f : -65f, 194f, 99f);
-            // invisible town limits (behind the tree line; the sea wall closes the south)
-            float zs = TownJobs ? CoastZ - 8f : -68f, zm = (zs + 102f) * 0.5f, zl = 102f - zs;
-            Wall(root, new Vector3(-127, 3, zm), new Vector3(1, 6, zl));
-            Wall(root, new Vector3(197, 3, zm), new Vector3(1, 6, zl));
-            if (!TownJobs) Wall(root, new Vector3(35, 3, -68), new Vector3(326, 6, 1));
-            Wall(root, new Vector3(35, 3, 102), new Vector3(326, 6, 1));
+            // invisible town limits (behind the tree line, across the forest hill in the north; the sea wall closes the
+            // south). Tall, so they hold on the hill too.
+            float zs = TownJobs ? CoastZ - 8f : -68f, zm = (zs + HillZ1) * 0.5f, zl = HillZ1 - zs;
+            Wall(root, new Vector3(HillX0, 60, zm), new Vector3(1, 120, zl));
+            Wall(root, new Vector3(HillX1, 60, zm), new Vector3(1, 120, zl));
+            if (!TownJobs) Wall(root, new Vector3(35, 60, -68), new Vector3(326, 120, 1));
+            Wall(root, new Vector3(35, 60, HillZ1), new Vector3(326, 120, 1));
             // lots that are spoken for: our shop, the three stores, the park, Mega Mart, the gas station, the roundabout
             taken.AddRange(new[] { MM(-16, -13.5f, 16, 12.6f), MM(31, -15, 61, 12.6f), MM(97, -19, 133, 12.6f), MM(-71, 20, -41, 46),
                 MM(-19, 19, 19, 50), MM(28, 23, 66, 62), MM(101, 21, 129, 47), MM(64, 0, 96, 33) });
@@ -121,6 +123,9 @@ namespace TF
             keepFree.AddRange(new[] { MM(-14, 10, 11, 14), MM(35, 10, 57, 14), MM(101, 10, 129, 14), MM(-68, 19, -44, 23),
                 MM(30, 19, 64, 23), MM(102, 19, 128, 23), MM(-21, 19, 21, 23), MM(-24, 9.6f, -15, 11.6f) });
 
+            // the Wildwood Trail leaves the north ring road between two houses (no lot, tree, lamp or bin there)
+            taken.Add(MM(47f, NorthZ + RoadNet.Half, 60f, 104f));
+            keepFree.Add(MM(46f, NorthZ, 61f, NorthZ + RoadNet.Clear + 2.5f));
             // the job lots are spoken for, and the pavement in front of their driveways stays clear
             foreach (var l in lots) { taken.Add(Rect.MinMaxRect(l.xMin - 0.5f, l.yMin - 0.5f, l.xMax + 0.5f, l.yMax + 0.5f)); }
             if (TownJobs)
@@ -1247,8 +1252,9 @@ namespace TF
                 else if (band == 1) { x = -150f + Rf() * 370f; z = 104f + Rf() * 20f; }
                 else if (band == 2) { x = -129f - Rf() * 20f; z = BeltLo + Rf() * (128f - BeltLo); }
                 else { x = 199f + Rf() * 20f; z = BeltLo + Rf() * (128f - BeltLo); }
-                var p = V(x, z);
+                var p = new Vector3(x, BeltY(x, z), z);
                 double k = r.NextDouble();
+                if (TrailDist(x, z) < 1.6f) continue;
                 if (k < 0.3) NatureArt.Bush(Chunk(p), r, p, 1.25f);
                 else if (k < 0.36) NatureArt.Log(Chunk(p), r, p);
                 else if (k < 0.5) NatureArt.Mushroom(Chunk(p), r, p);
@@ -1284,20 +1290,18 @@ namespace TF
                 else if (band == 1) { x = -150f + (float)rng.NextDouble() * 370f; z = 104f + (float)rng.NextDouble() * 24f; }
                 else if (band == 2) { x = -129f - (float)rng.NextDouble() * 24f; z = BeltLo + (float)rng.NextDouble() * (128f - BeltLo); }
                 else { x = 199f + (float)rng.NextDouble() * 24f; z = BeltLo + (float)rng.NextDouble() * (128f - BeltLo); }
-                Put(BeltTree(rng), new Vector3(x, 0, z), (float)rng.NextDouble() * 360f);
+                var tree = BeltTree(rng); float yaw = (float)rng.NextDouble() * 360f;
+                // the meadow below the lookout and the trail stay open; on the hill the trees stand on the slope and
+                // (inside the town limits) have trunks you bump into
+                if (InView(x, z) || TrailDist(x, z) < 3f) continue;
+                var p = new Vector3(x, BeltY(x, z), z);
+                Put(tree, p, yaw);
+                if (z > HillZ0) beltSpots.Add(new Vector2(x, z));
+                if (z > HillZ0 && x > HillX0 + 0.5f && x < HillX1 - 0.5f) Solid(p + Vector3.up * 1.1f, new Vector3(0.4f, 2.2f, 0.4f));
             }
             Undergrowth(new System.Random(rng.Next()));
-            // hills on the horizon hide the edge of the world
-            var hills = new MB();
-            for (int i = 0; i < 26; i++)
-            {
-                float a = i / 26f * Mathf.PI * 2f, d = 300f + (float)rng.NextDouble() * 40f;
-                var p = new Vector3(35f + Mathf.Cos(a) * d * 1.05f, -4f, 17f + Mathf.Sin(a) * d * 0.75f);
-                if (TownJobs && p.z < -120f) continue; // the sea is that way
-                Color32 c = Mats.Shade(C("6aa860"), 0.8f + (float)rng.NextDouble() * 0.25f);
-                TownArt.Hill(hills, p, 70f + (float)rng.NextDouble() * 50f, 22f + (float)rng.NextDouble() * 26f, c);
-            }
-            Mats.MakeObj("Hills", hills.ToMesh("hills"), Mats.Vertex, root, false);
+            // the land beyond: the forest hill, foothills and mountains (they replaced the old horizon hills)
+            Land(root);
         }
     }
 }

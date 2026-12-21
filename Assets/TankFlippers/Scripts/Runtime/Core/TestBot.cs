@@ -2430,6 +2430,84 @@ namespace TF
             yield return Finish(ok ? "VENUES OK" : "VENUES FAIL");
         }
 
+        /// <summary>The land round the town (-tf_test terrain): hills and mountains from the air, the trailhead, the
+        /// collider under the hill matching the mesh, a walk up the meadow (the slope holds you and you climb), the lookout
+        /// deck and its view, and the town limit on the hill (tr01..tr09): TERRAIN OK / FAIL.</summary>
+        public static IEnumerator Terrain()
+        {
+            Options.Name = "Tester"; Options.Char = 1;
+            Session.Delete(5);
+            Session.Host(5, false);
+            yield return WaitGame();
+            HUD.CloseAllPopups();
+            var rt = World.I.root;
+            Vector3 W(float x, float y, float z) => rt.TransformPoint(new Vector3(x, y, z));
+            Vector3 G(float x, float z) => W(x, Locations.LandY(x, z), z);
+            var pc = PlayerController.I;
+            bool ok = true;
+            int chunks = 0; foreach (Transform c in rt) if (c.name.StartsWith("Land")) chunks++;
+            Log("land objects " + chunks);
+            if (chunks < 20) ok = false;
+            // from the air: the town in its valley, the forest hill and the mountains round it
+            yield return Aerial(W(35f, 60f, -110f), W(45f, 18f, 150f), "tr01_north");
+            yield return Aerial(W(53f, 45f, 175f), W(40f, 0f, 20f), "tr02_from_hill");
+            yield return Aerial(W(-90f, 40f, 40f), W(-330f, 40f, 80f), "tr03_west");
+            yield return Aerial(W(160f, 40f, 40f), W(420f, 40f, 80f), "tr04_east");
+            // the collider under the hill is where the mesh is
+            float worst = 0f; int miss = 0;
+            foreach (var (x, z) in new[] { (53f, 118f), (0f, 140f), (-100f, 150f), (150f, 160f), (64f, 133f), (120f, 112f), (-40f, 168f), (190f, 130f) })
+            {
+                bool hit = false;
+                foreach (var h in Physics.RaycastAll(W(x, 90f, z), Vector3.down, 140f, Layers.Solid, QueryTriggerInteraction.Ignore))
+                    if (h.collider.gameObject.name == "LandCollider") { hit = true; worst = Mathf.Max(worst, Mathf.Abs(h.point.y - G(x, z).y)); }
+                if (!hit) miss++;
+            }
+            Log("land collider: " + miss + " misses, worst height error " + worst.ToString("0.000") + " m");
+            if (miss > 0 || worst > 0.05f) ok = false;
+            // the trailhead from the street
+            yield return LookFrom(W(53f, 0, 66.5f), W(53f, 2.5f, 92f)); yield return new WaitForSeconds(0.5f);
+            yield return Boot.Shot("tr05_trailhead");
+            // walk up the meadow: the slope holds you and you climb
+            var start = G(53f, 128f);
+            yield return LookFrom(start + Vector3.up * 0.05f, start + new Vector3(0, 1.62f, 10f));
+            yield return new WaitForSeconds(0.3f);
+            float y0 = pc.transform.position.y;
+            In.FakeMove = new Vector2(0, 1);
+            yield return new WaitForSeconds(2.5f);
+            In.FakeMove = Vector2.zero;
+            yield return new WaitForSeconds(0.3f);
+            var p1 = rt.InverseTransformPoint(pc.transform.position);
+            float climbed = pc.transform.position.y - y0, onGround = p1.y - Locations.LandY(p1.x, p1.z);
+            Log("walked up the hill: " + (p1.z - 128f).ToString("0.0") + " m north, climbed " + climbed.ToString("0.00") + " m, feet " + onGround.ToString("0.00") + " m above the land");
+            if (p1.z - 128f < 4f || climbed < 1.2f || Mathf.Abs(onGround) > 0.35f) ok = false;
+            yield return Boot.Shot("tr06_trail");
+            // the lookout deck holds you, and the view over the town
+            bool deck = Physics.Raycast(W(52f, 70f, 159.6f), Vector3.down, out var dh, 100f, Layers.Solid, QueryTriggerInteraction.Ignore) && dh.point.y - rt.position.y > 8f;
+            if (deck)
+            {
+                yield return LookFrom(dh.point + Vector3.up * 0.05f, W(40f, 0f, 30f));
+                yield return new WaitForSeconds(1.0f);
+                float drop = dh.point.y - pc.transform.position.y;
+                Log("lookout deck at " + (dh.point.y - rt.position.y).ToString("0.0") + " m, player " + (drop < 0.25f ? "stands on it" : "fell " + drop.ToString("0.00") + " m"));
+                if (drop > 0.25f) ok = false;
+                yield return Boot.Shot("tr07_view");
+                yield return LookFrom(G(62f, 141f), dh.point + Vector3.up * 1.2f); yield return new WaitForSeconds(0.4f);
+                yield return Boot.Shot("tr08_lookout");
+            }
+            else { Log("FAIL: no lookout deck"); ok = false; }
+            // the town limit on the hill holds you; past it the mountains
+            var lim = G(40f, 171f);
+            yield return LookFrom(lim + Vector3.up * 0.05f, lim + new Vector3(0, 1.62f, 10f));
+            In.FakeMove = new Vector2(0, 1);
+            yield return new WaitForSeconds(2.0f);
+            In.FakeMove = Vector2.zero;
+            float zEnd = rt.InverseTransformPoint(pc.transform.position).z;
+            Log("town limit: stopped at z " + zEnd.ToString("0.0") + " (limit " + Locations.HillZ1 + ")");
+            if (zEnd > Locations.HillZ1 + 0.2f) ok = false;
+            yield return Boot.Shot("tr09_limit");
+            yield return Finish(ok ? "TERRAIN OK" : "TERRAIN FAIL");
+        }
+
         /// <summary>Hosting and joining help: the host's addresses (pause menu, Crew app), then a join to an address
         /// nobody answers at (-tf_deadip, default 10.255.255.1) must end in the readable "Couldn't reach" screen.</summary>
         public static IEnumerator NetUi()

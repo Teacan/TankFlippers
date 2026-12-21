@@ -47,7 +47,7 @@ namespace TF
                 cg.tag = "MainCamera";
                 Cam = cg.AddComponent<Camera>();
                 Cam.nearClipPlane = 0.03f;
-                Cam.farClipPlane = 400f;
+                Cam.farClipPlane = 1100f; // the mountains round the town
                 Cam.fieldOfView = 72f;
                 Cam.allowMSAA = true;
                 Cam.allowHDR = true;

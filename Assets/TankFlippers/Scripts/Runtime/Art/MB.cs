@@ -490,6 +490,17 @@ namespace TF
             Pop();
         }
 
+        /// <summary>Copies another builder's geometry at a position, yaw and uniform scale, its colours blended toward
+        /// <paramref name="fade"/> by <paramref name="t"/> (distance haze).</summary>
+        public void Add(MB o, Vector3 pos, float yaw, float scale, Color32 fade, float t)
+        {
+            Push(pos, Quaternion.Euler(0, yaw, 0), Vector3.one * scale);
+            int b = V.Count;
+            for (int i = 0; i < o.V.Count; i++) Vert(o.V[i], o.N[i], o.UV[i], t > 0f ? Color32.Lerp(o.C[i], fade, t) : o.C[i]);
+            foreach (var s in o.subs) for (int i = 0; i + 2 < s.Count; i += 3) Tri(b + s[i], b + s[i + 1], b + s[i + 2]);
+            Pop();
+        }
+
         public static Color32 Mul(Color32 a, Color32 b) => new Color32((byte)(a.r * b.r / 255), (byte)(a.g * b.g / 255), (byte)(a.b * b.b / 255), (byte)(a.a * b.a / 255));
 
         /// <summary>Empties the builder so it can be reused (e.g. for a mesh rebuilt every frame).</summary>
