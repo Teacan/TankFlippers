@@ -297,7 +297,7 @@ namespace TF
         // ------------------------------------------------------------------ 17: Wildwood Zoo, the rainforest house
         static void ZooHouse(Transform root, LocInfo info, System.Random rng)
         {
-            Lights(H("fff4dc"), 1.2f, new Vector3(52, 60, 0), H("b8c8b0"), H("5a5a40"), H("68b0f0"), H("e8f4f0"), H("a0a890"));
+            Lights(H("fff0d6"), 0.96f, new Vector3(47, 207, 0), H("7098bc"), H("50604c"), H("3a8ae0"), H("cdeeff"), H("5a6e7c"));
             var r = new System.Random(rng.Next());
             const float D = 20, W = 14, Hh = 6f;
             var st = new RoomStyle { wallA = H("2f4c36"), wallB = H("28422e"), wallPattern = 0, floorA = H("8a826e"), floorB = H("6e6856"), floorType = 1, height = Hh, trim = H("6a5a3a"), wainscot = 1 };
@@ -306,9 +306,8 @@ namespace TF
             var win = new List<Vector4> { new Vector4(0, -6f, 2.4f, 2.6f), new Vector4(0, 6f, 2.4f, 2.6f), new Vector4(0, -11f, 2.0f, 2.6f), new Vector4(0, 11f, 2.0f, 2.6f),
                 new Vector4(2, -5f, 2.4f, 2.6f), new Vector4(2, 7.5f, 2.0f, 2.6f), new Vector4(3, 4.5f, 2.4f, 2.6f), new Vector4(3, -6.5f, 2.0f, 2.6f) };
             Room(root, new Vector3(-W, 0, -D / 2), new Vector3(W, 0, D / 2), st, open, win);
-            HouseFront(root, info, rng, D, H("6ac458"), H("54ac48"), false, 0, 1);
-            FacadeSign(root, "WILDWOOD ZOO", new Vector3(0, 4.3f, D / 2 + 0.22f), new Vector2(9.0f, 1.1f), C("2e5a34"), C("c8a050"), H("f8f0d0"), 0.85f);
-            Label(root, "RAINFOREST HOUSE", new Vector3(0, 3.55f, D / 2 + 0.3f), 0, 0.42f, H("e8dcb0"));
+            FacadeSign(root, "RAINFOREST HOUSE", new Vector3(0, 4.35f, D / 2 + 0.22f), new Vector2(8.6f, 1.0f), C("2e5a34"), C("c8a050"), H("f8f0d0"), 0.72f);
+            ZooGrounds(root, info, rng);
             // ---- inside: the flooded forest tank fills the back wall, a Lake Malawi wall tank, a hex pillar, an Amazon tank
             info.tankSlots.Add(new TankSlot { spec = new TankSpec { size = new Vector3(8.0f, 2.4f, 2.2f), frame = 0, stand = 4, standHeight = 0.35f, substrate = 1, background = 4, seed = rng.Next() }, pos = new Vector3(0, 0, -8.5f), yaw = 0 });
             info.tankSlots.Add(new TankSlot { spec = new TankSpec { size = new Vector3(3.6f, 1.6f, 1.2f), frame = 6, stand = 2, standHeight = 0.7f, substrate = 4, background = 2, seed = rng.Next() }, pos = new Vector3(-13.15f, 0, 2.5f), yaw = 90 });
@@ -351,7 +350,7 @@ namespace TF
             info.customerPos = new Vector3(9.0f, 0, 7.9f); info.customerYaw = 180; info.customerLook = 18;
             info.visitSpots.AddRange(new[] { new Vector3(-3.0f, 0, -5.6f), new Vector3(2.6f, 0, -5.8f), new Vector3(0, 0, -4.6f), new Vector3(-10.4f, 0, 2.6f), new Vector3(-10.6f, 0, 0.6f),
                 new Vector3(2.8f, 0, 3.6f), new Vector3(-2.6f, 0, 0.0f), new Vector3(10.6f, 0, -2.0f), new Vector3(0, 0, 7.0f), new Vector3(-6.0f, 0, 4.2f), new Vector3(6.0f, 0, -1.0f) });
-            info.visitors = 6;
+            info.visitors = 16;
             info.music = 2;
         }
     }

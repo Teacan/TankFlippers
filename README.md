@@ -6,7 +6,7 @@ the redesign/renovation loop of a house-flipping game, applied to fish tanks.
 You inherit **Barnaby's Bubbles**, a run-down aquarium shop, plus a **$25,000 debt** to the shark-like
 mega-corporation **AquaCorp**. Drive your van to clients (a grandma's flat, a dorm room, a dentist, a sushi
 bar, a mad scientist's lab, a fish farm, a city aquarium, a haunted lighthouse, and finally a theme
-park's mega tank; later a marble manor, a zoo's rainforest house and the Sea Life Bay ocean park with its 36 m indoor sea). Save the fish, drain and scrub the tank, fix or replace broken equipment, redecorate,
+park's mega tank; later a marble manor, the rainforest house in the middle of Wildwood Zoo (elephants, giraffes, lions, penguins, pandas and more) and the Sea Life Bay ocean park with its 36 m indoor sea). Save the fish, drain and scrub the tank, fix or replace broken equipment, redecorate,
 refill with the *right* water, and put the fish back. Earn money and XP, unlock tools, grow your own
 shop, and fill the **Fishdex** with 97 species, from guppies to a car-sized Leviathan Guppy and a
 fish made of pure void.

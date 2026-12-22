@@ -42,9 +42,37 @@ namespace TF
             P(Shift(GlassLot, GlassOff), HEast); P(Shift(GasLot, GasOff), HEast); // Glass Act, the gas station
             if (TownJobs)
                 foreach (var s in SiteTable) P(SiteLotTown(s.loc), RoadH(s.x, s.road));
+            bigPads = pads.Count;
             BuildBase();
+            PlanLots(plan);   // every house on a level terrace of its own (Lots.cs) ...
+            PadBuckets();
+            BuildBase();      // ... which the slope then follows
             return plan;
         }
+        // the terraces near a point (16 m cells, each listing those within reach)
+        const float PadCell = 16f;
+        static int[,][] padNear;
+        static readonly int[] noPads = new int[0];
+        static void PadBuckets()
+        {
+            int nx = Mathf.CeilToInt((BaseX1 - BaseX0) / PadCell), nz = Mathf.CeilToInt((BaseZ1 - BaseZ0) / PadCell);
+            var l = new List<int>[nx, nz];
+            for (int i = 0; i < pads.Count; i++)
+            {
+                var r = pads[i].r;
+                int x0 = Mathf.Max(0, Mathf.FloorToInt((r.xMin - PadReach - BaseX0) / PadCell)), x1 = Mathf.Min(nx - 1, Mathf.FloorToInt((r.xMax + PadReach - BaseX0) / PadCell));
+                int z0 = Mathf.Max(0, Mathf.FloorToInt((r.yMin - PadReach - BaseZ0) / PadCell)), z1 = Mathf.Min(nz - 1, Mathf.FloorToInt((r.yMax + PadReach - BaseZ0) / PadCell));
+                for (int x = x0; x <= x1; x++) for (int z = z0; z <= z1; z++) (l[x, z] ??= new List<int>()).Add(i);
+            }
+            padNear = new int[nx, nz][];
+            for (int x = 0; x < nx; x++) for (int z = 0; z < nz; z++) padNear[x, z] = l[x, z] != null ? l[x, z].ToArray() : noPads;
+        }
+        static int[] PadsNear(float x, float z)
+        {
+            int i = Mathf.FloorToInt((x - BaseX0) / PadCell), j = Mathf.FloorToInt((z - BaseZ0) / PadCell);
+            return i < 0 || j < 0 || i >= padNear.GetLength(0) || j >= padNear.GetLength(1) ? noPads : padNear[i, j];
+        }
+
         static Rect Shift(Rect r, Vector3 o) => new Rect(r.x + o.x, r.y + o.z, r.width, r.height);
 
         /// <summary>Height of the road nearest to a point.</summary>
@@ -130,7 +158,7 @@ namespace TF
             return ((1f - 3f * t + 3f * t2 - t3) * a + (4f - 6f * t2 + 3f * t3) * b + (1f + 3f * t + 3f * t2 - 3f * t3) * c + t3 * d) / 6f;
         }
 
-        const float RoadFlat = RoadNet.Clear + 0.3f, RoadReach = 8f, PadReach = 9f;
+        const float RoadFlat = RoadNet.Clear + 0.3f, RoadReach = 9f, PadReach = 11f;
 
         /// <summary>The height of the ground (metres above the shop's floor) at a town-space point: exact on the roads and
         /// terraces, smooth in between, with the hills and mountains outside the town.</summary>
@@ -139,12 +167,12 @@ namespace TF
             Plan();
             // how strongly the nearest roads and terraces hold the ground
             float sw = 0, sh = 0, near = 99f;
-            for (int i = 0; i < pads.Count; i++)
+            foreach (int i in PadsNear(x, z))
             {
                 float d = RectDist(pads[i].r, x, z);
                 if (d <= 0f) return pads[i].h;
                 if (d >= PadReach) continue;
-                float w = (1f - S01(d, 0f, PadReach)) / (d * d + 1e-4f);
+                float w = (1f - S01(d, 0f, PadReach)) / (d * Mathf.Sqrt(d) + 1e-3f); // (between two terraces: an even bank)
                 sw += w; sh += w * pads[i].h; near = Mathf.Min(near, d);
             }
             var es = plan.edges;
@@ -155,14 +183,14 @@ namespace TF
                 d = Mathf.Max(0f, d - RoadFlat);
                 near = Mathf.Min(near, d);
                 if (d >= RoadReach) continue;
-                float w = (1f - S01(d, 0f, RoadReach)) / (d * d + 1e-4f);
+                float w = (1f - S01(d, 0f, RoadReach)) / (d * Mathf.Sqrt(d) + 1e-3f);
                 sw += w; sh += w * y;
             }
             float h = BaseAt(x, z);
             // the ground between the lots is never perfectly smooth
             if (near > 2f) h += (Pn(x, z, 0.045f, 3.7f) - 0.5f) * 1.6f * S01(near, 2f, 14f);
             h = Wild(x, z, h);
-            const float W0 = 0.09f; // the free slope's own weight: equal to a road or terrace about 3 m away
+            const float W0 = 0.16f; // the free slope's own weight: equal to a road or terrace about 3 m away
             return (sh + h * W0) / (sw + W0);
         }
 
@@ -203,11 +231,19 @@ namespace TF
         /// <summary>The town's ground: a grid whose lines follow the kerbs and the terraces' edges, with holes where the job
         /// sites bring their own lawns, coloured by slope, a few centimetres lower under the streets (they have their own
         /// surface). The same mesh is the collider.</summary>
+        const float GroundCell = 1.5f;
         static void TownGround(Transform root, List<Rect> holes)
         {
             var xs = new List<float>(); var zs = new List<float>();
             void Lines(List<float> l, float a, float b, params float[] off) { foreach (var o in off) { l.Add(a - o); l.Add(b + o); } }
-            foreach (var p in pads) { Lines(xs, p.r.xMin, p.r.xMax, 0f, 1.2f, 3f, 5.5f); Lines(zs, p.r.yMin, p.r.yMax, 0f, 1.2f, 3f, 5.5f); }
+            // (the house terraces aren't on lines of their own: the grid is fine enough for the level strip round each house)
+            for (int pi = 0; pi < bigPads; pi++) { var p = pads[pi]; Lines(xs, p.r.xMin, p.r.xMax, 0f, 1.2f, 3f, 5.5f); Lines(zs, p.r.yMin, p.r.yMax, 0f, 1.2f, 3f, 5.5f); }
+            foreach (var sw in stepWalls)
+            {
+                // both sides of the gap between two gardens
+                Vector3 a = sw.at + Quaternion.Euler(0, sw.yaw, 0) * new Vector3(sw.x0, 0, 0), b = sw.at + Quaternion.Euler(0, sw.yaw, 0) * new Vector3(sw.x1, 0, 0);
+                if (Mathf.Abs(a.x - b.x) > Mathf.Abs(a.z - b.z)) { xs.Add(a.x); xs.Add(b.x); } else { zs.Add(a.z); zs.Add(b.z); }
+            }
             foreach (var e in plan.edges)
                 for (int i = 0; i + 1 < e.flat.Length; i++)
                 {
@@ -231,7 +267,7 @@ namespace TF
                     }
                     if (r.Count > 0)
                     {
-                        float gap = l[i] - r[r.Count - 1]; int n = Mathf.CeilToInt(gap / 3f); float from = r[r.Count - 1];
+                        float gap = l[i] - r[r.Count - 1]; int n = Mathf.CeilToInt(gap / GroundCell); float from = r[r.Count - 1];
                         for (int k = 1; k < n; k++) r.Add(from + gap * k / n);
                     }
                     r.Add(l[i]);

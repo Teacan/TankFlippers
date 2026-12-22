@@ -8,7 +8,7 @@ namespace TF
     {
         Click, Hover, Bonk, Bubble, Coin, Ding, Equip, HighFive, Jump, Pick, Place, Pocket, Pop, Sad, Screw, Unscrew,
         Whoosh, Splash, Sparkle, Slap, Thud, Step, Talk, Error, LevelUp, Notify, Open, Close, Catch, Cash,
-        Squish, Clack, Tug, Reel, Gravel, Pump, Horn, Door, Count
+        Squish, Clack, Tug, Reel, Gravel, Pump, Horn, Door, Trumpet, Roar, Chatter, Count
     }
 
     /// <summary>All sound effects are synthesized at startup (no audio assets needed).</summary>
@@ -319,6 +319,27 @@ namespace TF
                         ph += 2 * Mathf.PI * (110 - t * 120) / SR;
                         float latch = Mathf.Sin(2 * Mathf.PI * 2400 * t) * Env(t, 0.001f, 0.006f) * 0.3f;
                         return lp * Env(t, 0.002f, 0.05f) * 1.4f + Mathf.Sin(ph) * Env(t, 0.003f, 0.07f) * 0.7f + latch;
+                    }));
+                case SfxId.Trumpet: // an elephant
+                    return Clip("trumpet", Render(1.1f, (t, i) =>
+                    {
+                        float f = 330f + 260f * Mathf.Clamp01(t * 5f) - 170f * Mathf.Clamp01((t - 0.55f) * 2f) + 16f * Mathf.Sin(t * 58f); ph += 2 * Mathf.PI * f / SR;
+                        float v = Saw(ph) * 0.42f + Saw(ph * 1.5f) * 0.16f + Rnd() * 0.12f; lp += (v - lp) * 0.3f;
+                        return lp * Mathf.Clamp01(t * 14f) * Mathf.Clamp01((1.1f - t) * 3.5f) * 0.85f;
+                    }));
+                case SfxId.Roar: // a lion
+                    return Clip("roar", Render(1.7f, (t, i) =>
+                    {
+                        float f = 118f - 44f * Mathf.Clamp01(t * 0.8f) + 8f * Mathf.Sin(t * 31f); ph += 2 * Mathf.PI * f / SR;
+                        float v = Saw(ph) * 0.5f * (0.7f + 0.3f * Mathf.Sin(t * 170f)) + Rnd() * 0.5f; lp += (v - lp) * 0.11f; lp2 += (lp - lp2) * 0.5f;
+                        return lp2 * Mathf.Clamp01(t * 6f) * Mathf.Clamp01((1.7f - t) * 1.6f) * 1.9f;
+                    }));
+                case SfxId.Chatter: // monkeys: "ooh ooh aah aah"
+                    return Clip("chatter", Render(0.95f, (t, i) =>
+                    {
+                        float k = Mathf.Repeat(t, 0.19f) / 0.19f; int n = (int)(t / 0.19f); float f = (n < 2 ? 420f : 640f) + (n < 2 ? 160f : 300f) * Mathf.Sin(k * Mathf.PI); ph += 2 * Mathf.PI * f / SR;
+                        float v = Mathf.Sin(ph) * 0.5f + Mathf.Sin(ph * 2f) * 0.2f + Rnd() * 0.05f;
+                        return v * Mathf.Pow(Mathf.Sin(k * Mathf.PI), 1.4f) * 0.7f * Mathf.Clamp01((0.95f - t) * 12f);
                     }));
                 case SfxId.Pump: // squeezing a rubber priming bulb
                     return Clip("pump", Render(0.25f, (t, i) =>

@@ -18,8 +18,8 @@ namespace TF
         public Color awning = Color.clear;                 // alpha 0 = no striped awnings over the front windows
         public Color door = Mats.Hex("c8503a");
         public bool windowBoxes, chimney, porchLight = true, canopy = true, gutters = true, portico;
-        /// <summary>Draw the door leaf swung open flat against the facade (off where a real, closable door hangs in the
-        /// opening: the heist villa).</summary>
+        /// <summary>Hang a door in every doorway (off where another one hangs there, the heist villa's lockable ones, and
+        /// for entrances that are just open).</summary>
         public bool doorLeaf = true;
         public int skip;                                   // bitmask of walls without an exterior (shared with another room)
         /// <summary>Bitmask of walls with another part of the house built against them (a back wing): no downspouts,
@@ -339,20 +339,8 @@ namespace TF
                         WBox(trim, W, a0 - 0.3f, a1 + 0.3f, -0.04f, 0.05f, D1, D1 + 0.6f, stepC);
                         if (wd < 2.4f)
                         {
-                            float lw = wd - 0.06f;
-                            float lL = a0 - fw - 0.04f - lw, rR = a1 + fw + 0.04f + lw;
-                            bool left = e.doorLeaf && lL > s0 + 0.15f && FreeExcept(holes, ho, lL, a0 - fw - 0.04f);
-                            bool right = e.doorLeaf && !left && rR < s1 - 0.15f && FreeExcept(holes, ho, a1 + fw + 0.04f, rR);
-                            if (left || right)
-                            {
-                                float l = left ? a0 - fw - 0.04f - lw : a1 + fw + 0.04f;
-                                Color32 dc = (Color32)e.door, dh = Mats.Shade(dc, 1.1f);
-                                WBox(trim, W, l, l + lw, 0.03f, y1 - 0.03f, D1 + 0.045f, D1 + 0.09f, dc);
-                                WBox(trim, W, l + 0.09f, l + lw - 0.09f, 0.16f, y1 * 0.46f, D1 + 0.09f, D1 + 0.102f, dh);
-                                WBox(trim, W, l + 0.09f, l + lw - 0.09f, y1 * 0.52f, y1 - 0.14f, D1 + 0.09f, D1 + 0.102f, dh);
-                                trim.Sphere(P(W, left ? l + 0.08f : l + lw - 0.08f, 1.0f, D1 + 0.12f), 0.035f, C("e8c050"), 4, 6);
-                            }
-                            float ls = left ? a1 + fw + 0.3f : a0 - fw - 0.3f;
+                            float ls = a0 - fw - 0.3f;
+                            if (ls < s0 + 0.2f || !FreeExcept(holes, ho, ls - 0.12f, ls + 0.12f)) ls = a1 + fw + 0.3f;
                             if (e.porchLight && ls > s0 + 0.2f && ls < s1 - 0.2f && FreeExcept(holes, ho, ls - 0.12f, ls + 0.12f))
                             {
                                 PorchLight(trim, W, ls, Mathf.Min(1.95f, y1 - 0.05f), dark);
@@ -365,25 +353,18 @@ namespace TF
                             if (e.portico) Canopy(trim, W, (a0 + a1) * 0.5f, wd + 2 * fw + 1.4f, y1 + fw + 0.25f, 1.9f, (Color32)e.roofC, trimC, true);
                             else if (e.canopy) Canopy(trim, W, (a0 + a1) * 0.5f, wd + 2 * fw + 0.5f, y1 + fw + 0.14f, 0.95f, (Color32)e.roofC, trimC, false);
                         }
-                        else if (e.wall == 3)
+                        else if (e.wall == 3 && e.doorLeaf)
                         {
-                            // barn: two sliding doors parked either side on a track
+                            // the track the barn doors run on
                             float pw = wd * 0.5f + 0.06f;
-                            Color32 dc = (Color32)e.door;
                             WBox(trim, W, a0 - fw - pw, a1 + fw + pw, y1 + 0.12f, y1 + 0.22f, D1, D1 + 0.12f, dark);
-                            for (int k = 0; k < 2; k++)
-                            {
-                                float l = k == 0 ? a0 - fw - pw : a1 + fw, r = l + pw;
-                                if (l < s0 + 0.1f || r > s1 - 0.1f) continue;
-                                WBox(trim, W, l, r, 0.04f, y1 + 0.1f, D1 + 0.06f, D1 + 0.12f, dc);
-                                Color32 bc = trimC;
-                                WBox(trim, W, l, r, 0.04f, 0.2f, D1 + 0.12f, D1 + 0.14f, bc);
-                                WBox(trim, W, l, r, y1 - 0.06f, y1 + 0.1f, D1 + 0.12f, D1 + 0.14f, bc);
-                                WBox(trim, W, l, l + 0.16f, 0.04f, y1 + 0.1f, D1 + 0.12f, D1 + 0.14f, bc);
-                                WBox(trim, W, r - 0.16f, r, 0.04f, y1 + 0.1f, D1 + 0.12f, D1 + 0.14f, bc);
-                                Beam(trim, P(W, l + 0.12f, 0.16f, D1 + 0.13f), P(W, r - 0.12f, y1 - 0.02f, D1 + 0.13f), 0.13f, 0.02f, bc);
-                                Beam(trim, P(W, r - 0.12f, 0.16f, D1 + 0.13f), P(W, l + 0.12f, y1 - 0.02f, D1 + 0.13f), 0.13f, 0.02f, bc);
-                            }
+                        }
+                        if (e.doorLeaf && wd < 5f)
+                        {
+                            bool big = wd >= 2.4f, shopDoor = e.awning.a > 0.01f && e.wall != 3 || e.roof == 1 && wd >= 1.5f;
+                            var kind = big ? (e.wall == 3 ? AutoDoor.Kind.SlideBarn : AutoDoor.Kind.SlideGlass) : shopDoor ? AutoDoor.Kind.Glass : AutoDoor.Kind.Panel;
+                            // hinged doors hang inside the opening, sliding ones run along the facade
+                            AutoDoor.Hang(root, P(W, (a0 + a1) * 0.5f, 0.02f, kind == AutoDoor.Kind.SlideBarn ? D1 + 0.1f : kind == AutoDoor.Kind.SlideGlass ? D1 + 0.075f : 0.07f), Quaternion.LookRotation(W.n), wd - (big ? 0f : 0.03f), y1 - 0.02f, kind, (Color32)e.door, trimC);
                         }
                     }
                 }

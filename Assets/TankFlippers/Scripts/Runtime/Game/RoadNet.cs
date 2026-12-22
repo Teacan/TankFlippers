@@ -188,7 +188,7 @@ namespace TF
         public float DrawClear(int node)
         {
             var n = nodes[node];
-            return n.round > 0 ? n.round - 0.6f : n.edges.Count >= 3 ? Clear : 0f;
+            return n.round > 0 ? n.round + 3.5f : n.edges.Count >= 3 ? Clear : 0f;
         }
 
         /// <summary>Where a lane stops at a node (stop line / the roundabout's give-way line).</summary>

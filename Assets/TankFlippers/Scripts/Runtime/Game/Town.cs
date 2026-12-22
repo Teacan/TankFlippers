@@ -143,33 +143,8 @@ namespace TF
             Wall(root, new Vector3(HillX1, 40, zm), new Vector3(1, 200, zl));
             if (!TownJobs) Wall(root, new Vector3(xm, 40, -78), new Vector3(xl, 200, 1));
             Wall(root, new Vector3(xm, 40, HillZ1), new Vector3(xl, 200, 1));
-            // lots that are spoken for: our shop, the three stores, the park, Mega Mart, the gas station, the roundabout
-            taken.AddRange(new[] { MM(-16, -13.5f, 16, 12.6f), MM(31, -15, 61, 12.6f), Shift(GlassLot, GlassOff), Shift(SparkyLot, SparkyOff),
-                MM(-19, 19, 19, 50), MM(28, 23, 66, 62), Shift(GasLot, GasOff), MM(64, 0, 96, 33) });
-            // the sidewalk in front of driveways, car parks and store doors stays clear
-            keepFree.AddRange(new[] { MM(-14, 10, 11, 14), MM(35, 10, 57, 14), Shift(MM(101, 10, 129, 14), GlassOff), Shift(MM(-68, 19, -44, 23), SparkyOff),
-                MM(30, 19, 64, 23), Shift(MM(102, 19, 128, 23), GasOff), MM(-21, 19, 21, 23), MM(-24, 9.6f, -15, 11.6f) });
-
-            // the Wildwood Trail leaves Hillcrest between two houses (no lot, tree, lamp or bin there)
-            taken.Add(MM(-1f, UpZ + RoadNet.Half, 12f, HillZ0 + 4f));
-            keepFree.Add(MM(-2f, UpZ, 13f, UpZ + RoadNet.Clear + 2.5f));
-            // so do the public stairways
-            foreach (var st in StairTab)
-            {
-                if (!TownJobs && st.y < SouthZ - 20f) continue;
-                taken.Add(MM(st.x - 2f, st.y - 0.5f, st.x + 2f, st.z + 0.5f));
-                foreach (var ez in new[] { st.y, st.z }) keepFree.Add(MM(st.x - 1.8f, ez - 2.5f, st.x + 1.8f, ez + 2.5f));
-            }
-            // the job lots are spoken for, and the pavement in front of their driveways stays clear
-            foreach (var l in lots) { taken.Add(Rect.MinMaxRect(l.xMin - 0.5f, l.yMin - 0.5f, l.xMax + 0.5f, l.yMax + 0.5f)); }
-            if (TownJobs)
-                foreach (int sl in SiteLocs())
-                {
-                    var lr = SiteLotLocal(sl);
-                    keepFree.Add(XformRect(Rect.MinMaxRect(lr.xMin + 2f, lr.yMax - 0.5f, lr.xMax - 2f, lr.yMax + RoadNet.Walk + 0.4f), v => SiteToTown(sl, v)));
-                }
-
-            lotRects.Clear(); lotRects.AddRange(taken);
+            int nl = SpokenFor(Plan(), taken, keepFree);
+            lotRects.Clear(); lotRects.AddRange(taken.GetRange(0, nl)); // (the lots, not the roads)
             var net = info.roads = Plan();
             Streets(root, info, net, rng);
             StreetCollider(root, net);
@@ -186,7 +161,7 @@ namespace TF
             info.glassPreview += GlassOff; info.tankCounter += GlassOff; info.buildBay += GlassOff; info.glassBay += GlassOff;
             MegaMart(root, rng);
             OnTerrace(root, info, GasOff, t => GasStation(t, rng));
-            Buildings(root, info, net, rng);
+            Buildings(root, new System.Random(rng.Next()));
             StreetFurniture(root, info, net, rng);
             foreach (var st in StairTab) if (TownJobs || st.y > SouthZ - 20f) Stairway(st.x, st.y, st.z);
             StreetEdges(net);
@@ -369,56 +344,9 @@ namespace TF
             // junctions
             for (int ni = 0; ni < net.nodes.Count; ni++)
             {
-                var n = net.nodes[ni];
-                if (n.round > 0) { Roundabout(mb, net, ni, rng); continue; }
-                if (n.edges.Count < 3) continue;
-                var c = n.p;
-                mb.Box(c + new Vector3(0, -0.006f, 0), new Vector3(Hf * 2f, 0.012f, Hf * 2f), asphalt);
-                var dirs = new[] { Vector3.forward, Vector3.right, Vector3.back, Vector3.left };
-                foreach (var u in dirs)
-                {
-                    int arm = -1;
-                    foreach (var ei in n.edges) if (Vector3.Dot(net.ArmDir(ni, ei), u) > 0.9f) arm = ei;
-                    var r = new Vector3(u.z, 0, -u.x);
-                    var rot = Quaternion.LookRotation(u);
-                    if (arm >= 0)
-                    {
-                        mb.Push(c, rot);
-                        mb.Box(new Vector3(0, -0.006f, (Hf + RoadNet.Clear) * 0.5f), new Vector3(Hf * 2f, 0.012f, Wk), asphalt);
-                        // zebra crossing
-                        for (float x = -Hf + 0.5f; x < Hf - 0.3f; x += 0.9f) mb.Box(new Vector3(x, 0.004f, 7.0f), new Vector3(0.5f, 0.008f, 2.8f), line);
-                        // stop line (lights) or a dashed give-way line (side road of a T)
-                        if (n.lights) mb.Box(new Vector3(-Hf * 0.5f, 0.004f, 8.85f), new Vector3(Hf - 0.2f, 0.008f, 0.3f), line);
-                        else if (net.IsStem(ni, arm)) for (float x = -Hf + 0.3f; x < -0.2f; x += 0.7f) mb.Box(new Vector3(x + 0.2f, 0.004f, 8.85f), new Vector3(0.4f, 0.008f, 0.3f), line);
-                        mb.Pop();
-                    }
-                    else
-                    {
-                        // no road this way: the sidewalk runs straight across
-                        mb.Push(c, rot);
-                        mb.Box(new Vector3(0, 0.035f, Hf + 0.07f), new Vector3(Hf * 2f, 0.07f, 0.14f), curb);
-                        mb.Box(new Vector3(0, 0.0175f, Hf + 0.14f + (Wk - 0.14f) * 0.5f), new Vector3(Hf * 2f, 0.035f, Wk - 0.14f), conc);
-                        mb.Pop();
-                    }
-                    // the corner between this arm and the next (clockwise)
-                    var corner = c + (u + r) * (Hf + Wk * 0.5f);
-                    mb.Box(corner + new Vector3(0, 0.0175f, 0), new Vector3(Wk, 0.035f, Wk), conc);
-                }
-                // kerbs round the corners where a road meets them
-                foreach (var u in dirs)
-                {
-                    bool has = false;
-                    foreach (var ei in n.edges) if (Vector3.Dot(net.ArmDir(ni, ei), u) > 0.9f) has = true;
-                    if (!has) continue;
-                    var r = new Vector3(u.z, 0, -u.x);
-                    foreach (var sg in new[] { 1f, -1f })
-                    {
-                        var p = c + u * (Hf + Wk * 0.5f) + r * sg * (Hf + 0.07f);
-                        mb.Push(p + Vector3.up * 0.035f, Quaternion.LookRotation(u));
-                        mb.Box(Vector3.zero, new Vector3(0.14f, 0.07f, Wk), curb);
-                        mb.Pop();
-                    }
-                }
+                if (net.nodes[ni].edges.Count < 3) continue;
+                Junction(mb, net, ni);
+                if (net.nodes[ni].round > 0) Roundabout(mb, net, ni, rng);
             }
             // car parks: fish store front, Mega Mart, Glass Act yard, Sparky's
             mb.Box(new Vector3(46f, 0.004f, 7.9f), new Vector3(19f, 0.02f, 6.4f), C("6a6a72"));
@@ -437,13 +365,6 @@ namespace TF
             for (float x = vx - 7.3f; x < vx + 2.6f; x += 2.0f) mb.Box(new Vector3(x, 0.02f, vz), new Vector3(0.025f, 0.004f, 3.0f), joint);
             EnvArt.Obj("Streets", mb, root, Vector3.zero, 0, false);
 
-            // nothing gets built on the roads
-            foreach (var e in net.edges)
-                for (int i = 0; i < e.flat.Length - 1; i++)
-                {
-                    var a = e.flat[i]; var b = e.flat[i + 1]; float m = RoadNet.Clear + 0.1f;
-                    taken.Add(MM(Mathf.Min(a.x, b.x) - m, Mathf.Min(a.z, b.z) - m, Mathf.Max(a.x, b.x) + m, Mathf.Max(a.z, b.z) + m));
-                }
             // walkers stroll the inner half of every straight stretch of sidewalk, and through the park
             foreach (var e in net.edges)
             {
@@ -470,34 +391,15 @@ namespace TF
         static void Roundabout(MB mb, RoadNet net, int ni, System.Random rng)
         {
             var n = net.nodes[ni]; var c = n.p; float R = n.round;
-            Color32 asphalt = C("5a5a64"), line = C("f0f0e0"), conc = C("c9c5bd"), curb = C("dedad2");
-            mb.Cylinder(c + new Vector3(0, -0.004f, 0), 0.01f, R, R, 56, asphalt);
-            mb.Torus(c + new Vector3(0, 0.008f, 0), R - 0.3f, 0.06f, 56, 3, line);
+            Color32 line = C("f0f0e0"), curb = C("dedad2");
+            mb.Torus(c + new Vector3(0, 0.002f, 0), 5.35f, 0.05f, 56, 3, line);
             mb.Cylinder(c, 0.14f, 4.9f, 4.9f, 40, curb);
             mb.Cylinder(c + new Vector3(0, 0.14f, 0), 0.06f, 4.75f, 4.75f, 40, C("5fb84a"));
             TownArt.FishStatue(mb, c + new Vector3(0, 0.2f, 0), 1.6f, C("ff8a3a"));
             TownArt.Flowers(mb, c + new Vector3(0, 0.1f, 3.2f), new Vector2(3.2f, 0.9f), rng);
             TownArt.Flowers(mb, c + new Vector3(0, 0.1f, -3.2f), new Vector2(3.2f, 0.9f), rng);
             Solid(c + new Vector3(0, 1.5f, 0), new Vector3(6.6f, 3f, 6.6f));
-            // sidewalk arcs between the arms
-            var angs = new List<float>();
-            foreach (var ei in n.edges) { var d = net.ArmDir(ni, ei); angs.Add(Mathf.Atan2(d.z, d.x)); }
-            angs.Sort();
-            float gap = Mathf.Asin(Mathf.Clamp01(RoadNet.Clear / (R + 0.9f)));
-            for (int i = 0; i < angs.Count; i++)
-            {
-                float a0 = angs[i] + gap, a1 = (i + 1 < angs.Count ? angs[i + 1] : angs[0] + Mathf.PI * 2f) - gap;
-                if (a1 <= a0) continue;
-                var arc = new List<Vector3>();
-                int k = Mathf.CeilToInt((a1 - a0) / 0.08f);
-                for (int j = 0; j <= k; j++) { float a = Mathf.Lerp(a0, a1, (float)j / k); arc.Add(c + new Vector3(Mathf.Cos(a), 0, Mathf.Sin(a)) * R); }
-                // the arc runs anticlockwise: its right side is the outside
-                Ribbon(mb, arc, 0f, 0.14f, 0.07f, curb, 0.075f);
-                Ribbon(mb, arc, 0.14f, RoadNet.Walk, 0.035f, conc);
-            }
         }
-
-
 
         // ------------------------------------------------------------------ our own lot
         static void ShopLot(Transform root, LocInfo info, System.Random rng)
@@ -994,129 +896,6 @@ namespace TF
                     ax = Mathf.Min(ax, p.x); az = Mathf.Min(az, p.z); bx = Mathf.Max(bx, p.x); bz = Mathf.Max(bz, p.z);
                 }
             return Rect.MinMaxRect(ax, az, bx, bz);
-        }
-
-        /// <summary>How many lots the last town build filled: shops, flats, houses (tests and tuning).</summary>
-        public static int LotShops, LotFlats, LotHouses;
-
-        static void Buildings(Transform root, LocInfo info, RoadNet net, System.Random rng)
-        {
-            LotShops = LotFlats = LotHouses = 0;
-            var town = MM(HillX0 + 2f, TownJobs ? CoastZ + 6f : -76f, HillX1 - 2f, HillZ0 - 1f);
-            // a house on a slope: its floor at the level of its door, a stone foundation down to the lowest ground around it
-            bool Ground(Vector3 at, Quaternion q, float x0, float x1, float z0, float z1, out float depth)
-            {
-                float lo = float.MaxValue, hi = float.MinValue;
-                for (int i = 0; i <= 3; i++)
-                    for (int k = 0; k <= 3; k++)
-                    {
-                        var p = at + q * new Vector3(Mathf.Lerp(x0, x1, i / 3f), 0, Mathf.Lerp(z0, z1, k / 3f));
-                        float h = LandH(p.x, p.z); lo = Mathf.Min(lo, h); hi = Mathf.Max(hi, h);
-                    }
-                depth = at.y - lo + 0.3f;
-                return depth < 7f && hi - at.y < 3.4f;
-            }
-            Color32 found = C("9a9184"), foundCap = C("b8ae9e");
-            void Foundation(MB mb, float x0, float x1, float z0, float z1, float depth)
-            {
-                if (depth < 0.42f) return;
-                mb.Box(new Vector3((x0 + x1) * 0.5f, -depth * 0.5f, (z0 + z1) * 0.5f), new Vector3(x1 - x0 + 0.12f, depth, z1 - z0 + 0.12f), found);
-                mb.Box(new Vector3((x0 + x1) * 0.5f, -0.06f, (z0 + z1) * 0.5f), new Vector3(x1 - x0 + 0.26f, 0.12f, z1 - z0 + 0.26f), foundCap);
-                // courses of stone on the tall ones
-                for (float y = -0.55f; y > -depth + 0.3f; y -= 0.5f) mb.Box(new Vector3((x0 + x1) * 0.5f, y, (z0 + z1) * 0.5f), new Vector3(x1 - x0 + 0.15f, 0.03f, z1 - z0 + 0.15f), Mats.Shade(found, 0.82f));
-            }
-            int nameAt = rng.Next(ShopNames.Length), named = 0;
-            // Main Street first (the busiest), then the avenues, then the ring road
-            var order = new List<int>();
-            for (int i = 0; i < net.edges.Count; i++) order.Add(i);
-            foreach (var ei in order)
-            {
-                var e = net.edges[ei];
-                for (int si = 0; si < e.flat.Length - 1; si++)
-                {
-                    var a = e.flat[si]; var b = e.flat[si + 1]; a.y = b.y = 0;
-                    float len = (b - a).magnitude;
-                    if (len < 14f) continue;
-                    var dir = (b - a) / len; var right = new Vector3(dir.z, 0, -dir.x);
-                    foreach (var sg in new[] { 1f, -1f })
-                    {
-                        var outN = right * sg;
-                        float yaw = YawOf(-outN);
-                        float s = 1f + (float)rng.NextDouble() * 3f;
-                        while (s < len - 6f)
-                        {
-                            double roll = rng.NextDouble();
-                            int kind = roll < 0.5 ? 0 : roll < 0.65 ? 1 : 2; // 0 shop, 1 flats, 2 house
-                            if (kind == 2)
-                            {
-                                var house = HouseArt.NeighborHouse(rng, false, out float ndx);
-                                var hb = house.ToMesh("nh").bounds;
-                                float w = hb.size.x;
-                                if (s + w > len - 2f) break;
-                                float f = RoadNet.Clear + 5.5f;
-                                var at = a + dir * (s + w * 0.5f) + outN * f;
-                                var foot = RectOf(at, yaw, hb.min.x, hb.max.x, hb.min.z, f - RoadNet.Clear - 0.3f);
-                                if (!Free(foot) || !town.Contains(foot.min) || !town.Contains(foot.max)) { s += 3f; continue; }
-                                var q = Quaternion.Euler(0, yaw, 0);
-                                at.y = G3(at + q * new Vector3(ndx, 0, 0.8f)).y;
-                                float zb = Mathf.Min(0f, hb.max.z - 1.2f);
-                                if (!Ground(at, q, hb.min.x, hb.max.x, hb.min.z, zb, out float depth)) { s += 3f; continue; }
-                                taken.Add(foot); lotRects.Add(foot); LotHouses++;
-                                Foundation(house, hb.min.x + 0.35f, hb.max.x - 0.35f, hb.min.z + 0.35f, zb, depth);
-                                Put(house, at, yaw);
-                                Solid(at + q * hb.center + Vector3.down * depth * 0.5f, hb.size + Vector3.up * depth, yaw);
-                                // path to the sidewalk, a mailbox, hedges, often a car in the drive
-                                var door = at + q * new Vector3(ndx, 0, 0);
-                                for (float z = 0.9f; z < f - RoadNet.Clear - 0.2f; z += 0.62f)
-                                {
-                                    var pp = G3(door + q * new Vector3(0, 0, z), 0.01f); var pm = Chunk(pp);
-                                    pm.Push(pp, Lay(pp.x, pp.z, yaw, 0.3f, 0.5f)); pm.Box(Vector3.zero, new Vector3(1.0f, 0.05f, 0.5f), Mats.Shade(C("d2cab8"), 0.92f + (float)rng.NextDouble() * 0.1f)); pm.Pop();
-                                }
-                                var edge = door + q * new Vector3(0, 0, f - RoadNet.Clear - 0.4f);
-                                Put(HouseArt.Mailbox(TownArt.CarColors[rng.Next(TownArt.CarColors.Length)]), G3(edge + q * new Vector3(1.0f, 0, 0), -0.03f), yaw);
-                                foreach (var k in new[] { -1f, 1f })
-                                {
-                                    var hp = G3(edge + q * new Vector3(k * 2.2f, 0, -0.2f), -0.04f);
-                                    EnvArt.Obj("Hedge", HouseArt.Hedge(2.2f, 0.55f, 0.5f, rng, C("4a8a3a")), root, hp, yaw, false, HouseArt.HedgeMat).transform.localRotation = Lay(hp.x, hp.z, yaw, 0.3f, 1f);
-                                }
-                                if (rng.NextDouble() < 0.6 && Mathf.Abs(ndx) + 4.2f < w * 0.5f + 1f)
-                                    ParkedCar(G3(door + q * new Vector3(ndx > 0 ? -4.2f : 4.2f, 0, 2.9f)), yaw + (rng.NextDouble() < 0.5 ? 0 : 180), rng);
-                                s += w + 1.5f + (float)rng.NextDouble() * 3f;
-                            }
-                            else
-                            {
-                                float w = kind == 0 ? 10f + rng.Next(5) : 13f + rng.Next(4);
-                                float d = kind == 0 ? 9f + rng.Next(3) : 10f + rng.Next(3);
-                                int fl = kind == 0 ? 1 + rng.Next(3) : 3 + rng.Next(2);
-                                if (s + w > len - 2f) break;
-                                float f = RoadNet.Clear + (kind == 0 ? 0.7f : 1.6f);
-                                var at = a + dir * (s + w * 0.5f) + outN * f;
-                                var foot = RectOf(at, yaw, -w * 0.5f, w * 0.5f, -d, f - RoadNet.Clear - 0.3f);
-                                if (!Free(foot) || !town.Contains(foot.min) || !town.Contains(foot.max)) { s += 3f; continue; }
-                                var q = Quaternion.Euler(0, yaw, 0);
-                                at.y = G3(at + q * new Vector3(0, 0, 0.5f)).y;
-                                if (!Ground(at, q, -w * 0.5f, w * 0.5f, -d, 0.2f, out float depth)) { s += 3f; continue; }
-                                taken.Add(foot); lotRects.Add(foot); if (kind == 0) LotShops++; else LotFlats++;
-                                string name = null; string wall = FlatWalls[rng.Next(FlatWalls.Length)], awn = "3a8ae0";
-                                if (kind == 0 && named < ShopNames.Length) { var sn = ShopNames[(nameAt + named++) % ShopNames.Length]; name = sn.name; wall = sn.wall; awn = sn.awn; }
-                                var mb = new MB();
-                                float signY = TownArt.Storefront(mb, rng, w, d, fl, C(wall), C("fbf8f2"), kind == 0 ? C(awn) : new Color32(0, 0, 0, 0), kind == 0, rng.NextDouble() < 0.4);
-                                Foundation(mb, -w * 0.5f, w * 0.5f, -d, 0.02f, depth);
-                                Put(mb, at, yaw);
-                                Solid(at + q * new Vector3(0, 2.5f - depth * 0.5f, -d * 0.5f), new Vector3(w, 5f + depth, d), yaw);
-                                if (name != null)
-                                    SignBoard(root, name, at + q * new Vector3(0, signY + 0.3f, 0.32f), yaw, new Vector2(Mathf.Min(w - 1.2f, name.Length * 0.34f + 1.0f), 0.75f), C("2a2c34"), C(awn), H("fff4dc"), 0.34f);
-                                if (kind == 0)
-                                {
-                                    Put(HouseArt.Planter(rng, C("5a6a78")), G3(at + q * new Vector3(-w * 0.28f, 0, 1.0f)));
-                                    if (rng.NextDouble() < 0.5) { var bp = G3(at + q * new Vector3(w * 0.22f, 0, 1.25f)); Put(HouseArt.Bench(C("b08050")), bp, yaw); Solid(bp + Vector3.up * 0.4f, new Vector3(1.7f, 0.8f, 0.6f), yaw); }
-                                }
-                                s += w + 0.4f + (float)rng.NextDouble() * 2.5f;
-                            }
-                        }
-                    }
-                }
-            }
         }
 
         // ------------------------------------------------------------------ Mega Mart (across Main Street from Reef & Ripple)

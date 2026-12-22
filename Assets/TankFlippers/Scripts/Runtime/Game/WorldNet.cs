@@ -220,7 +220,7 @@ namespace TF
         static readonly string[] VisitorNames = { "Tourist", "School Kid", "Fish Fan", "Grandpa", "Photographer", "Teacher", "Toddler", "Student", "Day Tripper", "Grandma", "Couple", "Biology Nerd" };
         static readonly string[] VisitorLines = { "Mum, look! That one's huge!", "Is that Nemo?", "Don't tap the glass, Kevin.", "They clean it by hand?!", "That fish is staring at me.",
             "Can I swim in there?", "I want one for my room.", "Do fish sleep?", "Ooh, shiny.", "Take a picture of me with the fish!", "Excuse me, where's the toilet?", "Is the cleaner part of the show?" };
-        static readonly string[] ZooLines = { "Where are the monkeys?", "It's so humid in here.", "Is that a piranha?!", "That log just moved.", "The frogs are in the next house, love." };
+        static readonly string[] ZooLines = { "Where are the monkeys?", "It's so humid in the fish house.", "Is that a piranha?!", "That log just moved.", "Mum, the elephant sneezed on me!", "The lion is asleep. Again.", "Which end of the panda is that?", "I want to be a flamingo when I grow up.", "That monkey has my sandwich.", "Don't feed Grandpa to the hippos." };
         static readonly string[] SeaLines = { "Daddy, a SHARK!", "Look at the jellyfish!", "How deep is it?", "Is the whale real?", "Can we touch the starfish?", "Do the sharks eat the cleaners?", "There's a person in the tank!", "The octopus on the roof winked at me.", "I dropped my ice cream in the ray pool.", "How do they get the shark to the vet?", "One more ride on the seahorses!" };
 
         void SpawnVisitors()

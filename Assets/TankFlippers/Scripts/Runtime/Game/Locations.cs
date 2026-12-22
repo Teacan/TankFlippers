@@ -172,7 +172,7 @@ namespace TF
             new LocDef { id = 15, name = "Villa Goldfinch (at night)", blurb = "The lights are on, the doors are locked. Somebody's home.", client = "Lady Goldfinch", level = 3, water = Water.Fresh, look = 6 },
             // the big clients (Coast Road): a manor with a grand hall, the zoo's aquarium house, the Sea Life centre
             new LocDef { id = 16, name = "Castellane Manor", blurb = "A manor on the coast. A marble hall, a library gallery and a tank the length of a bus.", client = "Baroness Castellane", level = 7, water = Water.Fresh, look = 17 },
-            new LocDef { id = 17, name = "Wildwood Zoo Aquarium House", blurb = "The zoo's rainforest house: a flooded forest tank, a Lake Malawi wall and a lot of school trips.", client = "Keeper Moss", level = 9, water = Water.Fresh, look = 18 },
+            new LocDef { id = 17, name = "Wildwood Zoo", blurb = "Past the elephants, left at the penguins: the Rainforest House, with a flooded forest tank, a Lake Malawi wall and a lot of school trips.", client = "Keeper Moss", level = 9, water = Water.Fresh, look = 18 },
             new LocDef { id = 18, name = "Sea Life Bay", blurb = "The ocean park on the bay: an indoor sea as long as three buses, a shark tunnel, a kelp tower and a dolphin arena. You clean these tanks from the inside.", client = "Director Marlow", level = 11, water = Water.Salt, look = 19 },
         };
 
@@ -298,6 +298,7 @@ namespace TF
 
         static Material GrassMat(Color grassA, Color grassB)
         {
+            if (lotClip.HasValue) { grassA = H("6fc05a"); grassB = H("58a848"); } // on a town lot: the same lawn as all round it
             var tex = Tex.Noisy(grassA, grassB, 6f, 11, "grass" + ColorUtility.ToHtmlStringRGB(grassA));
             var m = Mats.Toon(Color.white, tex, false, 0.1f, 0.02f, "grass" + ColorUtility.ToHtmlStringRGB(grassA));
             m.SetTextureScale(Mats._BaseMap, new Vector2(0.5f, 0.5f));
@@ -1796,7 +1797,7 @@ namespace TF
             Lights(H("fff0d8"), 1.3f, new Vector3(55, 50, 0), H("c0d0f0"), H("7a6a60"), H("40a8ff"), H("ffe8f8"), H("a0b0c0"), 0.7f);
             var st = new RoomStyle { wallA = H("ffd8f0"), wallB = H("ffb8e0"), wallPattern = 3, floorA = H("40c8e0"), floorB = H("ffd040"), floorType = 4, height = 8.0f, trim = H("ff60a0") };
             float D = 20;
-            st.ext = new ExtStyle { wall = 2, wallC = H("ffd0e8"), trim = H("ff60a0"), roof = 1, door = H("40c8e0"), plinth = H("40c8e0"), canopy = false, parapet = 0.9f };
+            st.ext = new ExtStyle { doorLeaf = false, wall = 2, wallC = H("ffd0e8"), trim = H("ff60a0"), roof = 1, door = H("40c8e0"), plinth = H("40c8e0"), canopy = false, parapet = 0.9f };
             Room(root, new Vector3(-12, 0, -D / 2), new Vector3(12, 0, D / 2), st, new List<Vector4> { new Vector4(0, 0, 4f, 4f) }, null);
             HouseFront(root, info, rng, D, H("80e070"), H("68c858"), false, 0, 1);
             FacadeSign(root, "SPLASHTOPIA", new Vector3(0, 5.9f, D / 2 + 0.22f), new Vector2(12.5f, 2.0f), C("ff60a0"), C("ffd040"), H("fff8c0"), 1.5f);

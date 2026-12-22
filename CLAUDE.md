@@ -47,6 +47,8 @@ Tools/run.sh -tf_test houses           # back wings (kitchen, bathroom, bedroom)
 Tools/run.sh -tf_test heist            # villa break-in: locked doors, doorbell lure, pick the garden door, kick the front door (hz01..): HEIST OK / FAIL
 Tools/run.sh -tf_test decorate         # pebble bed (front, top, sand swap), decorate view: zoom, panes fade, turn, place (dc01..dc07): DECORATE OK / FAIL
 Tools/run.sh -tf_test venues           # Castellane Manor, Wildwood Zoo: tanks, gallery, visitors (ve01..): VENUES OK / FAIL
+Tools/run.sh -tf_test zoo              # Wildwood Zoo: portraits, every pen, animals stay in, players stay out, free paths (animals_N, pens_N, zo01..): ZOO OK / FAIL
+Tools/run.sh -tf_test look             # town check-up: every plot from front and side, road joints, crossings, doors (-tf_what lots,sides,roads,nodes,doors); prints "lots N, doubtful N" and DOORS OK / FAIL
 Tools/run.sh -tf_test park             # Sea Life Bay Ocean Park: 5 giant tanks, decks, stairs, ramp, lift, dive in / scrub / climb out, pole tools, visitors (pk01..; -tf_shots 1 = pictures only): PARK OK / FAIL
 TF_MODE=park Tools/lan.sh              # the park with two players: lift, dive, pole scraper; PARK HOST OK, PARK CLIENT OK, identical "sums"
 Tools/run.sh -tf_test terrain          # hills + terraced town from the air, land collider = mesh, walk up the trail, lookout deck, hill limit (tr01..tr09): TERRAIN OK / FAIL
@@ -126,8 +128,10 @@ Tools/run.sh -tf_test netui            # host addresses (pause, Crew app) + join
   Van seat 0 = driver; the driver streams `Cmd.VanPose`, peers read `World.vanPos/vanYaw` (`Op.Van`).
   * **Road network** (`Game/RoadNet.cs`, `LocInfo.roads`): nodes (crossings with `lights`, roundabouts with `round` radius)
     and edges (polylines). `Lane(edge, fwd)` = the right-hand lane, `Turn(node, …)` = the path through a junction,
-    `LightState(node, ns, t)` = the shared light cycle. `Town.Streets` draws asphalt, kerbs and junctions from it;
-    `Buildings` fills lots along it (rects in `taken` must stay free; `keepFree` for bus stops / store fronts);
+    `LightState(node, ns, t)` = the shared light cycle. `Town.Streets` draws asphalt and kerbs from it,
+    `Game/Junctions.cs` the crossings and the roundabout from the real road ends. `Game/Lots.cs`: `PlanLots` picks the plots
+    BEFORE the relief is final (every plot becomes a level pad), `Buildings` builds on them, `BuildStepWall` closes height
+    steps (rects in `taken` must stay free; `keepFree` for bus stops / store fronts). Check changes with `-tf_test look`;
     `Locations.LightHeads` places the light poles (art in Town, lit lenses in `TownView`).
   * **Tank shapes** (`Art/TankShape.cs`, `TankSpec.shape`): outlines grow outward from the inner box `spec.size`, so
     fish, gravel, decor and pane ids are unchanged; only meshes follow the outline. Bent panes set
@@ -143,11 +147,17 @@ Tools/run.sh -tf_test netui            # host addresses (pause, Crew app) + join
   van [E] still quick-travel. `TownView.Beacon` marks where to drive. `World.AtShop` (= in town at loc 0) guards cargo,
   stores, the parts counter and custom orders; `InTown` alone only means the van drives. `-tf_townjobs 0` = old worlds.
   Night jobs (14, 15) stay separate worlds. The **big venues** (16 Castellane Manor, 17 Wildwood Zoo, 18 Sea Life Bay;
-  `Locations.IsVenue`, 16 and 17 built in `Game/Venues.cs`, 18 in `Game/Park.cs`) are day jobs on wide lots on Coast Road (`SiteHW` = the lot's half width).
+  `Locations.IsVenue`, 16 and the zoo's Rainforest House built in `Game/Venues.cs`, the zoo grounds in `Game/Zoo.cs`, 18 in `Game/Park.cs`) are day jobs on wide lots on Coast Road (`SiteHW` = the lot's half width).
   `Venues.cs` helpers: `Slab` (a raised floor), `Catwalk` (grating on **PlayerBlock**: players stand on it, aim rays, props
   and fish pass through), `Stairs` (steps + a smooth player ramp), `Rail`. `Locations.Massive(18)` jobs never drain. Venue
   visitors (`WorldNet`, NPC kind 1) wander between tanks. Big tanks: `TankView.DistTo` (distance to the glass, used by the
   net), `DeepReach` (extra brush / vac reach in tall tanks), `PlayerTools.VolMul` (hoses and siphons move litres).
+* **Zoo** (loc 17): `Game/Zoo.cs` builds gate, paths and pens (fence helpers `LogFence` / `GlassFence` / `RockWall` carry
+  colliders up to 5 m), `Art/ZooArt.cs` makes the animals (`Build(kind)` = a rig with moving parts, `Statue` = baked into a
+  mesh; coats are small painted textures), `Gameplay/ZooView.cs` moves them on every peer for itself (`Add(kind, mode,
+  area, …)`; not networked, nothing in the game may depend on where an animal is).
+* **Doors** (`Gameplay/AutoDoor.cs`): `AutoDoor.Hang(...)` in a doorway; `HouseArt.Exterior` does it for every building
+  (`ExtStyle.doorLeaf = false` for an open arch). They open for players and NPCs near by, have no collider and are local.
 * **Ocean park** (loc 18; `Game/Park.cs` builds it, `Gameplay/ParkView.cs` animates it on every peer: big swimmers, rides,
   lift cabins, hall lighting). A **giant tank** is an ordinary tank with `TankSpec.big` = K: the `TankView` is built at normal
   size and scaled by K, so all tank-local code (dirt, fish, decor, growths) is unchanged. Use `spec.WorldSize`, `v.RimWorld`,

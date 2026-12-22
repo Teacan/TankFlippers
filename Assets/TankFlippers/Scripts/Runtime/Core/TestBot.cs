@@ -2318,7 +2318,7 @@ namespace TF
                 bool stuck = cust == null || NavGrid.Stuck(cust.transform.position);
                 if (stuck && cust != null) Log("  stuck at the start: " + rt.InverseTransformPoint(cust.transform.position).ToString("0.00"));
                 var p0 = cust != null ? cust.transform.position : Vector3.zero; float moved = 0; var last = p0;
-                for (int k = 0; k < 40 && cust != null; k++)
+                for (int k = 0; k < (moved < 1f ? 110 : 40) && cust != null; k++) // (they may stop and watch for a while before they set off)
                 {
                     yield return new WaitForSeconds(0.5f);
                     moved = Mathf.Max(moved, Vector3.Distance(cust.transform.position, p0));
@@ -2402,6 +2402,77 @@ namespace TF
                 HUD.CloseAllPopups();
             }
             yield return Finish(ok ? "VENUES OK" : "VENUES FAIL");
+        }
+
+        /// <summary>Wildwood Zoo (17): a portrait of every animal and a look into every pen (sheets animals_N, pens_N, and zo.. shots),
+        /// animals stay in their pens and off the rocks, no way in for players, the paths lead everywhere. ZOO OK / FAIL.</summary>
+        public static IEnumerator Zoo()
+        {
+            Options.Name = "Tester"; Options.Char = 1;
+            Session.Delete(5);
+            Session.Host(5, false);
+            yield return WaitGame();
+            Meta.I.tutorialDone = true; Meta.I.xp = 30000;
+            bool ok = true; void Check(string what, bool good) { Log((good ? "ok    " : "FAIL  ") + what); if (!good) ok = false; }
+            Meta.I.board.Insert(0, Jobs.Make(17, new System.Random(5), Meta.I.Level));
+            Cmd(w => w.B(TF.Cmd.AcceptJob).I(0)); yield return new WaitForSeconds(0.3f);
+            Cmd(w => w.B(TF.Cmd.Travel).I(1)); yield return new WaitForSeconds(3.0f);
+            HUD.CloseAllPopups();
+            var rt = World.I.root; var info = World.I.info; var zv = ZooView.I; Vector3 W(float x, float y, float z) => rt.TransformPoint(new Vector3(x, y, z));
+            Check("zoo is alive: " + (zv != null ? zv.beasts.Count : 0) + " animals", zv != null && zv.beasts.Count > 50);
+            if (zv == null) { yield return Finish("ZOO FAIL"); yield break; }
+            yield return Boot.Shot("zo01_arrival");
+            PlayerController.ViewOn = true;
+            // ---- portraits: each kind from the front quarter and from the side
+            var an = new Sheet("animals", 4, 4, 640, 480); var seen = new HashSet<ZooArt.Kind>();
+            foreach (var b in zv.beasts)
+            {
+                if (b.mode == ZooView.Mode.Swim || !seen.Add(b.g.kind)) continue;
+                float h = b.g.height * b.g.tf.localScale.y, d = Mathf.Max(h, b.g.length * b.g.tf.localScale.y) * 1.5f + 0.3f; var c = b.g.tf.position + Vector3.up * h * 0.5f;
+                an.Add(c + b.g.tf.rotation * new Vector3(0.7f, 0.25f, 1f).normalized * d, c, 48f); an.Add(c + b.g.tf.rotation * new Vector3(1f, 0.12f, 0.05f).normalized * d, c, 48f);
+            }
+            an.Flush();
+            // ---- pens from where the visitors stand
+            var pens = new Sheet("pens", 4, 5, 720, 450);
+            foreach (var (px, pz, tx, ty, tz) in new[] { (0f, 48f, 0f, 3.2f, 30f), (0f, 34.6f, 0f, 1.8f, 12f), (-6.3f, 24f, -18f, 1.4f, 25f), (-18f, 15f, -18f, 1.4f, 26f), (6.3f, 27f, 18f, 2f, 25f), (18f, 14f, 18f, 2.2f, 26f), (-18.6f, 5f, -25f, 0.8f, 5f), (-18.4f, -5.5f, -26f, 0.9f, -6f), (-19.2f, -12.4f, -25f, 0.9f, -6f), (18.4f, 5f, 25f, 2.0f, 5f),
+                (18.6f, -5f, 25f, 0.4f, -6f), (24f, -12.4f, 24.4f, 0.4f, -7f), (-20f, -15.6f, -20f, 1.3f, -27f), (-14f, -15.8f, -22f, 1.2f, -26f), (0f, -15.6f, 0f, 1.2f, -26f), (4f, -15.8f, -2f, 0.8f, -21f), (20f, -15.4f, 20f, 1.0f, -24f), (14f, -15.6f, 22f, 1.1f, -21f), (-24f, 14f, 10f, 1.4f, 12f), (0f, 22f, 0f, 2.6f, 8f) })
+                pens.Add(W(px, 1.65f, pz), W(tx, ty, tz), 68f);
+            pens.Flush();
+            PlayerController.ViewOn = false;
+            yield return Aerial(W(0f, 34f, 66f), W(0f, 0f, 6f), "zo02_from_street"); yield return Aerial(W(34f, 30f, -44f), W(0f, 0f, -4f), "zo03_from_back"); yield return Aerial(W(-1f, 7f, 47f), W(0f, 2.4f, 20f), "zo04_gate");
+            // ---- 20 seconds of zoo life: everybody stays in, nobody walks through rocks, and they do move
+            var from = new List<Vector3>(); foreach (var b in zv.beasts) from.Add(b.pos); int outs = 0, inRock = 0; string who = "";
+            for (int k = 0; k < 40; k++)
+            {
+                yield return new WaitForSeconds(0.5f);
+                foreach (var b in zv.beasts)
+                {
+                    if (b.mode == ZooView.Mode.Climb || b.mode == ZooView.Mode.Perch || b.mode == ZooView.Mode.Sit) continue;
+                    if (b.pos.x < b.area.xMin - 0.1f || b.pos.x > b.area.xMax + 0.1f || b.pos.z < b.area.yMin - 0.1f || b.pos.z > b.area.yMax + 0.1f) { outs++; who += " " + b.g.kind + "(out)"; }
+                    if (b.mode != ZooView.Mode.Peek) foreach (var n in b.no) if (new Vector2(b.pos.x - n.x, b.pos.z - n.y).magnitude < n.z * 0.8f) { inRock++; if (who.Length < 200) who += " " + b.g.kind + "(in " + n + ")"; }
+                }
+            }
+            int moved = 0, walkers = 0; for (int i = 0; i < from.Count; i++) if (zv.beasts[i].speed > 0.2f && zv.beasts[i].mode != ZooView.Mode.Peek && zv.beasts[i].mode != ZooView.Mode.Sit && zv.beasts[i].mode != ZooView.Mode.Perch) { walkers++; if ((zv.beasts[i].pos - from[i]).magnitude > 0.5f) moved++; }
+            Check("animals out of their pens " + outs + ", inside rocks " + inRock + who, outs == 0 && inRock == 0); Check("moved about: " + moved + " of " + walkers, moved > walkers * 0.6f);
+            // ---- no way in for a player, at walking and at jumping height
+            int leaks = 0; foreach (var p in info.visitSpots)
+            {
+                if (Mathf.Abs(p.x) < 14.5f && Mathf.Abs(p.z) < 10.2f) continue;
+                foreach (var b in zv.beasts)
+                {
+                    if (b.mode == ZooView.Mode.Perch) continue; var c = new Vector3(b.area.center.x, 0, b.area.center.y); if ((c - p).magnitude > 26f) continue;
+                    foreach (var y in new[] { 0.9f, 2.6f }) if (!Physics.Linecast(rt.TransformPoint(p + Vector3.up * y), rt.TransformPoint(c + Vector3.up * y), Layers.Solid | (1 << Layers.PlayerBlock), QueryTriggerInteraction.Ignore)) { leaks++; if (leaks < 5) Log("  open: " + p + " to " + b.g.kind); }
+                }
+            }
+            Check("ways into a pen: " + leaks, leaks == 0);
+            // ---- the paths lead from the gate to every spot
+            int lost = 0; var way = new List<Vector3>(); foreach (var p in info.visitSpots) { var a = NavGrid.FreeSpot(W(0, 0, 31f)); var q = NavGrid.FreeSpot(rt.TransformPoint(p)); if (NavGrid.Stuck(q)) { lost++; Log("  no room at " + p); continue; } yield return null; }
+            Check("visit spots without room: " + lost, lost == 0);
+            yield return LookFrom(W(-19.2f, 0, -4f), W(-24f, 0.8f, -6f)); yield return new WaitForSeconds(0.5f); yield return Boot.Shot("zo05_penguins");
+            yield return LookFrom(W(-14f, 0, 15.6f), W(-17f, 1.6f, 24f)); yield return new WaitForSeconds(14f); yield return Boot.Shot("zo06_elephants_come");
+            yield return LookFrom(W(20f, 0, -16.1f), W(20f, 1f, -22f)); yield return new WaitForSeconds(4f); yield return Boot.Shot("zo07_hippos");
+            Log("fps " + (1f / Mathf.Max(0.0001f, Time.smoothDeltaTime)).ToString("0"));
+            yield return Finish(ok ? "ZOO OK" : "ZOO FAIL");
         }
 
         /// <summary>Sea Life Bay Ocean Park (18): nine tanks, five of them giants, only today's dirty; every gallery holds a player
@@ -2644,6 +2715,135 @@ namespace TF
         /// <summary>The land round the town (-tf_test terrain): hills and mountains from the air, the trailhead, the
         /// collider under the hill matching the mesh, a walk up the meadow (the slope holds you and you climb), the lookout
         /// deck and its view, and the town limit on the hill (tr01..tr09): TERRAIN OK / FAIL.</summary>
+        /// <summary>A picture of many views: each one rendered small with the game camera and pasted into a grid.</summary>
+        class Sheet
+        {
+            readonly int cols, rows, tw, th; readonly string name; Texture2D tex; int n, page; readonly RenderTexture rt;
+            public Sheet(string name, int cols = 6, int rows = 6, int tw = 480, int th = 300)
+            {
+                this.name = name; this.cols = cols; this.rows = rows; this.tw = tw; this.th = th;
+                rt = new RenderTexture(tw, th, 24, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB) { antiAliasing = 4 };
+            }
+            public void Add(Vector3 pos, Vector3 target, float fov = 60f)
+            {
+                if (tex == null) { tex = new Texture2D(cols * tw, rows * th, TextureFormat.RGB24, false); tex.SetPixels32(new Color32[cols * tw * rows * th]); }
+                var cam = PlayerController.Cam; var t = cam.transform;
+                Vector3 p0 = t.position; var q0 = t.rotation; float f0 = cam.fieldOfView;
+                t.SetPositionAndRotation(pos, Quaternion.LookRotation(target - pos)); cam.fieldOfView = fov; cam.targetTexture = rt;
+                cam.Render();
+                cam.targetTexture = null; cam.ResetAspect(); t.SetPositionAndRotation(p0, q0); cam.fieldOfView = f0;
+                var a = RenderTexture.active; RenderTexture.active = rt;
+                tex.ReadPixels(new Rect(0, 0, tw, th), n % cols * tw, (rows - 1 - n / cols) * th, false);
+                RenderTexture.active = a;
+                if (++n == cols * rows) Flush();
+            }
+            public void Flush()
+            {
+                if (n == 0) return;
+                tex.Apply();
+                System.IO.File.WriteAllBytes(System.IO.Path.Combine(Boot.ShotDir, name + "_" + page++ + ".jpg"), tex.EncodeToJPG(88));
+                Object.Destroy(tex); tex = null; n = 0;
+            }
+        }
+
+        /// <summary>-tf_test look: every building of the town from the street and from its side, and every stretch of road, as
+        /// contact sheets (lots_N, sides_N, roads_N, nodes_N), with the numbers that say whether a house fits its ground.</summary>
+        public static IEnumerator LookTown()
+        {
+            Options.Name = "Tester"; Options.Char = 1;
+            Session.Delete(5);
+            Session.Host(5, false);
+            yield return WaitGame();
+            HUD.CloseAllPopups();
+            var rt = World.I.root; string what = Boot.Arg("what", "lots,sides,roads,nodes,doors");
+            Vector3 W(Vector3 v) => rt.TransformPoint(v);
+            Vector3 G(float x, float z, float up) => W(new Vector3(x, Locations.LandY(x, z) + up, z));
+            PlayerController.ViewOn = true; PlayerController.ViewPos = W(new Vector3(0, 40, 0)); PlayerController.ViewRot = Quaternion.identity;
+            yield return new WaitForSeconds(1f);
+            var front = new Sheet("lots"); var side = new Sheet("sides");
+            int i = 0, bad = 0;
+            foreach (var l in Locations.Lots)
+            {
+                var q = Quaternion.Euler(0, l.yaw, 0);
+                // the ground right round its walls against its floor, and in front of the door
+                float lo = 9f, hi = -9f;
+                for (int k = 0; k < 40; k++)
+                {
+                    float u = k % 10 / 9f; int sd = k / 10; const float m = 0.4f;
+                    var p = l.at + q * (sd == 0 ? new Vector3((u - 0.5f) * (l.w + 2 * m), 0, m) : sd == 1 ? new Vector3((u - 0.5f) * (l.w + 2 * m), 0, -l.d - m) : new Vector3((sd == 2 ? -1 : 1) * (l.w * 0.5f + m), 0, -u * l.d));
+                    float g = Locations.LandY(p.x, p.z) - l.at.y; lo = Mathf.Min(lo, g); hi = Mathf.Max(hi, g);
+                }
+                var fd = l.at + q * new Vector3(l.doorX, 0, 1.2f); float step = l.at.y - Locations.LandY(fd.x, fd.z);
+                if (lo < -0.1f || hi > 0.1f || Mathf.Abs(step) > 0.1f) bad++;
+                Log("lot " + (i / 36) + ":" + (i % 36 / 6) + "," + (i % 6) + " kind " + l.kind + " at (" + l.at.x.ToString("0") + "," + l.at.y.ToString("0.0") + "," + l.at.z.ToString("0") + ") yaw " + l.yaw.ToString("0") + " ground " + lo.ToString("0.00") + ".." + hi.ToString("0.00") + " step " + step.ToString("0.00"));
+                i++;
+                if (what.Contains("lots")) { var e = l.at + q * new Vector3(-3f, 0, 11.5f); front.Add(G(e.x, e.z, 1.9f), W(l.at + q * new Vector3(0, l.h * 0.35f, -l.d * 0.3f)), 72f); }
+                if (what.Contains("sides")) { var e = l.at + q * new Vector3(l.w * 0.5f + 13f, 0, 7f); side.Add(W(new Vector3(e.x, l.at.y + 7f, e.z)), W(l.at + q * new Vector3(0, 1f, -l.d * 0.5f)), 60f); }
+                if (i % 12 == 0) yield return null;
+            }
+            front.Flush(); side.Flush();
+            Log("lots " + i + ", doubtful " + bad);
+            var net = World.I.info.roads;
+            if (what.Contains("roads"))
+            {
+                var roads = new Sheet("roads");
+                foreach (var e in net.edges)
+                {
+                    for (float s = 6f; s < e.len - 4f; s += 16f)
+                    {
+                        var p = RoadNet.At(e.pts, e.cum, s, out var d); d.y = 0;
+                        roads.Add(W(p - d.normalized * 11f + new Vector3(0, 8.5f, 0)), W(p + d.normalized * 3f), 65f);
+                    }
+                    yield return null;
+                }
+                roads.Flush();
+            }
+            if (what.Contains("nodes"))
+            {
+                var nodes = new Sheet("nodes");
+                foreach (var n in net.nodes)
+                    for (int k = 0; k < 4; k++)
+                    {
+                        var d = Quaternion.Euler(0, 45f + k * 90f, 0) * Vector3.forward;
+                        nodes.Add(W(n.p + d * (n.round + 13f) + new Vector3(0, 8f, 0)), W(n.p), 62f);
+                    }
+                nodes.Flush();
+            }
+            if (what.Contains("doors"))
+            {
+                // every door shut, then with somebody walking up from outside and standing in it
+                var doors = new Sheet("doors"); int stuck = 0, all = 0; var lastPos = Vector3.one * 999f;
+                float NpcAt(Vector3 p) { float m = 999f; foreach (var n in World.I.npcs) if (n.Value != null) m = Mathf.Min(m, Vector3.Distance(n.Value.transform.position, p)); return m; }
+                foreach (var d in Object.FindObjectsByType<AutoDoor>(FindObjectsSortMode.None))
+                {
+                    var o = d.transform; all++;
+                    Vector3 eye = d.Center + o.forward * 3.6f + o.right * 1.2f + Vector3.up * 0.3f;
+                    if (d.Open01 > 0.02f && all > 1)
+                    {
+                        // fine while a customer stands in it, or right after the tester was at a door next to it
+                        float npc = NpcAt(o.position), me = Vector3.Distance(lastPos, o.position); bool held = npc < 5f || me < 5f; if (!held) stuck++;
+                        Log("door already open: " + o.parent.parent.name + " " + o.position + ", next customer " + npc.ToString("0.0") + " m, last tested door " + me.ToString("0.0") + " m" + (held ? " (fine)" : ""));
+                    }
+                    lastPos = o.position;
+                    doors.Add(eye, d.Center, 62f);
+                    PlayerController.I.Teleport(o.position + o.forward * 1.0f + Vector3.up * 0.1f, 0, 0);
+                    for (float t = 0; t < 1.5f && d.Open01 < 0.9f; t += Time.deltaTime) yield return null;
+                    if (d.Open01 < 0.9f) { stuck++; Log("door doesn't open: " + o.parent.parent.name + " " + o.position); }
+                    doors.Add(eye, d.Center, 62f);
+                }
+                doors.Flush();
+                PlayerController.I.Teleport(W(new Vector3(0, 0.2f, 8f)), 0, 0);
+                yield return new WaitForSeconds(2.5f);
+                foreach (var d in Object.FindObjectsByType<AutoDoor>(FindObjectsSortMode.None)) 
+                {
+                    if (d.Open01 > 0.02f && NpcAt(d.transform.position) >= 5f) { stuck++; Log("door left open: " + d.transform.position); }
+                }
+                Log(all + " doors, " + stuck + " stuck: " + (all > 15 && stuck == 0 ? "DOORS OK" : "DOORS FAIL"));
+            }
+            PlayerController.ViewOn = false;
+            yield return Finish("LOOK DONE");
+        }
+
         public static IEnumerator Terrain()
         {
             Options.Name = "Tester"; Options.Char = 1;
@@ -4080,7 +4280,7 @@ namespace TF
             Meta.I.tutorialDone = true; Meta.I.xp = Meta.LevelXp[4]; Meta.I.money = 50000; w.S_Meta(); w.Flush();
             yield return new WaitForSeconds(0.4f);
             bool ok = info.town && VanDrive.I != null && TownView.I != null;
-            Log("town built: " + info.town + " slots " + info.storeSlots.Count + " keepers " + info.keepers.Count + " roads " + (info.roads != null ? info.roads.edges.Count : 0) + " lots " + Locations.LotShops + "/" + Locations.LotFlats + "/" + Locations.LotHouses + " level " + Meta.I.Level);
+            Log("town built: " + info.town + " slots " + info.storeSlots.Count + " keepers " + info.keepers.Count + " roads " + (info.roads != null ? info.roads.edges.Count : 0) + " lots " + Locations.Lots.Count + " level " + Meta.I.Level);
             // ---- overview shots
             yield return Aerial(root.TransformPoint(new Vector3(-14f, 16f, 40f)), root.TransformPoint(new Vector3(8f, 0, 8f)), "t01_town_over_shop");
             yield return Aerial(root.TransformPoint(new Vector3(30f, 9f, 26f)), root.TransformPoint(new Vector3(70f, 0, 6f)), "t02_street_east");

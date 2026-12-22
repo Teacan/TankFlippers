@@ -216,7 +216,7 @@ namespace TF
             }
             if (topper == 0) TownArt.FishStatue(mb, new Vector3(0, Hh + 0.35f, -0.3f), 0.8f, C("ff8a3a"));
             else if (topper == 1) { mb.Cone(new Vector3(0, Hh + 0.3f, -0.2f) + Vector3.up * 0.9f, -0.95f, 0.36f, 14, C("e0a860")); mb.Sphere(new Vector3(0, Hh + 1.35f, -0.2f), 0.44f, C("ffb8d0"), 8, 12); mb.Sphere(new Vector3(0, Hh + 1.85f, -0.2f), 0.34f, C("bff0e0"), 8, 12); mb.Sphere(new Vector3(0.05f, Hh + 2.24f, -0.2f), 0.09f, C("e02a3a"), 6, 8); }
-            else { mb.Sphere(new Vector3(0, Hh + 1.05f, -0.3f), new Vector3(0.8f, 0.55f, 0.5f), C("5a8ac0"), 8, 12); mb.Sphere(new Vector3(0.95f, Hh + 1.25f, -0.3f), new Vector3(0.16f, 0.42f, 0.1f), C("5a8ac0"), 6, 8); foreach (var ez in new[] { 0.12f, -0.72f }) mb.Sphere(new Vector3(-0.5f, Hh + 1.2f, ez), 0.07f, C("1a1a22"), 6, 8); }
+            else if (topper == 2) { mb.Sphere(new Vector3(0, Hh + 1.05f, -0.3f), new Vector3(0.8f, 0.55f, 0.5f), C("5a8ac0"), 8, 12); mb.Sphere(new Vector3(0.95f, Hh + 1.25f, -0.3f), new Vector3(0.16f, 0.42f, 0.1f), C("5a8ac0"), 6, 8); foreach (var ez in new[] { 0.12f, -0.72f }) mb.Sphere(new Vector3(-0.5f, Hh + 1.2f, ez), 0.07f, C("1a1a22"), 6, 8); }
             var go = EnvArt.Obj("Kiosk", mb, root, pos, yaw, false);
             void Col(Vector3 c, Vector3 s) { var bc = go.AddComponent<BoxCollider>(); bc.center = c; bc.size = s; }
             Col(new Vector3(0, Hh * 0.5f, -D * 0.5f), new Vector3(W, Hh, 0.2f)); Col(new Vector3(0, 0.55f, D * 0.42f), new Vector3(W, 1.1f, 0.6f));
@@ -227,7 +227,12 @@ namespace TF
         /// <summary>A palm (the pack's, or a drawn one).</summary>
         static void PalmTree(Transform root, Vector3 pos, System.Random r, float size = 1.15f)
         {
-            var mb = NatureArt.Tree(NatureArt.Kind.Palm, r, false, size);
+            MB mb = null;
+            for (int i = 0; i < 6; i++) // (the pack also has a stumpy pineapple of a palm: not here)
+            {
+                mb = NatureArt.Tree(NatureArt.Kind.Palm, r, false, size); if (mb == null) break;
+                float top = 0; foreach (var v in mb.V) top = Mathf.Max(top, v.y); if (top > 3.6f * size) break;
+            }
             if (mb == null)
             {
                 mb = new MB(); float h = 5.2f + (float)r.NextDouble() * 1.6f, lean = 0.5f;
