@@ -221,7 +221,7 @@ namespace TF
         static readonly string[] VisitorLines = { "Mum, look! That one's huge!", "Is that Nemo?", "Don't tap the glass, Kevin.", "They clean it by hand?!", "That fish is staring at me.",
             "Can I swim in there?", "I want one for my room.", "Do fish sleep?", "Ooh, shiny.", "Take a picture of me with the fish!", "Excuse me, where's the toilet?", "Is the cleaner part of the show?" };
         static readonly string[] ZooLines = { "Where are the monkeys?", "It's so humid in here.", "Is that a piranha?!", "That log just moved.", "The frogs are in the next house, love." };
-        static readonly string[] SeaLines = { "Daddy, a SHARK!", "Look at the jellyfish!", "How deep is it?", "Is the whale real?", "Can we touch the starfish?", "Do the sharks eat the cleaners?" };
+        static readonly string[] SeaLines = { "Daddy, a SHARK!", "Look at the jellyfish!", "How deep is it?", "Is the whale real?", "Can we touch the starfish?", "Do the sharks eat the cleaners?", "There's a person in the tank!", "The octopus on the roof winked at me.", "I dropped my ice cream in the ray pool.", "How do they get the shark to the vet?", "One more ride on the seahorses!" };
 
         void SpawnVisitors()
         {
@@ -247,7 +247,10 @@ namespace TF
             visitorT = 1.5f + (float)srng.NextDouble() * 1.8f;
             int id = visitors[srng.Next(visitors.Count)];
             if (!npcs.ContainsKey(id)) { visitors.Remove(id); return; }
-            var spot = info.visitSpots[srng.Next(info.visitSpots.Count)] + new Vector3((float)srng.NextDouble() - 0.5f, 0, (float)srng.NextDouble() - 0.5f) * 1.4f;
+            var spot = info.visitSpots[srng.Next(info.visitSpots.Count)];
+            // (the park is big: people wander to something nearby)
+            for (int k = 0; k < 8 && (root.TransformPoint(spot) - npcs[id].transform.position).sqrMagnitude > 24f * 24f; k++) spot = info.visitSpots[srng.Next(info.visitSpots.Count)];
+            spot += new Vector3((float)srng.NextDouble() - 0.5f, 0, (float)srng.NextDouble() - 0.5f) * 1.4f;
             E(Op.NpcGoal).I(id).V(CustomerSpot(spot)).B(2);
             if (srng.NextDouble() < 0.22)
             {

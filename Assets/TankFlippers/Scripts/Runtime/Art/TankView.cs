@@ -19,6 +19,14 @@ namespace TF
         public int shape;
         /// <summary>frame 7 = a sunken garden pond: stone edge instead of glass, opaque liner walls, no stand.</summary>
         public bool Pond => frame == 7;
+        /// <summary>Theme-park tanks: the whole tank (glass, frame, gravel, rocks, decor, fish, water) is a normal one scaled up by
+        /// this factor (2..15, 0 = normal size). `size` and everything else in tank space stays in the usual aquarium
+        /// measures, so dirt, fish and job logic work unchanged; a full-size person is to it what a tiny diver is to a
+        /// living-room tank. Saved in the stand byte's high bits.</summary>
+        public int big;
+        public float K => big > 1 ? big : 1f;
+        /// <summary>The inner glass box in real metres.</summary>
+        public Vector3 WorldSize => size * K;
     }
 
     /// <summary>Visual + physical representation of an aquarium. Built locally and identically on every peer.</summary>
@@ -46,6 +54,13 @@ namespace TF
         float shownLevel = -1;
 
         public Vector3 Inner => spec.size;
+        /// <summary>A theme-park tank (TankSpec.big): metres per tank unit.</summary>
+        public float K => spec.K;
+        public bool Giant => spec.big > 1;
+        /// <summary>World height of the top edge of the glass.</summary>
+        public float RimWorld => transform.TransformPoint(new Vector3(0, glassBottom + spec.size.y, 0)).y;
+        /// <summary>A name on the sign ("The Big Blue"), empty for ordinary tanks.</summary>
+        public string title = "";
         /// <summary>Distance from a world point to the glass box (0 inside it). Reach checks use this instead of the distance
         /// to the tank's centre, which is 7 m away at the end of the 14 m Sea Life tank.</summary>
         public float DistTo(Vector3 world)
@@ -54,10 +69,10 @@ namespace TF
             float dx = Mathf.Max(0, Mathf.Abs(p.x) - spec.size.x * 0.5f), dz = Mathf.Max(0, Mathf.Abs(p.z) - spec.size.z * 0.5f);
             float y0 = glassBottom, y1 = glassBottom + spec.size.y;
             float dy = p.y < y0 ? y0 - p.y : p.y > y1 ? p.y - y1 : 0;
-            return Mathf.Sqrt(dx * dx + dy * dy + dz * dz);
+            return Mathf.Sqrt(dx * dx + dy * dy + dz * dz) * spec.K;
         }
         /// <summary>Extra reach for the long-handled brush and the gravel vac in deep tanks (venues): 0 up to 1.2 m deep.</summary>
-        public float DeepReach => spec.Pond ? 0f : Mathf.Clamp((spec.size.z - 1.2f) * 0.8f, 0f, 2.4f);
+        public float DeepReach => spec.Pond || Giant ? 0f : Mathf.Clamp((spec.size.z - 1.2f) * 0.8f, 0f, 2.4f);
         /// <summary>How far the rock wall (backdrop 2) reaches into the inner box from the back; fish keep clear of it.</summary>
         public float backInset;
         /// <summary>The 3D rock wall of a "Rock Wall" backdrop (null otherwise). It hides the back glass from the inside.</summary>
@@ -86,6 +101,7 @@ namespace TF
             go.transform.SetParent(parent, false);
             go.transform.localPosition = pos;
             go.transform.localRotation = Quaternion.Euler(0, yaw, 0);
+            if (spec.big > 1) go.transform.localScale = Vector3.one * spec.K;
             var tv = go.AddComponent<TankView>();
             tv.spec = spec; tv.index = index; tv.waterType = spec.water;
             tv.BuildAll();
@@ -403,6 +419,7 @@ namespace TF
             var bubbleAt = pond ? new Vector3(slots[(int)EquipType.AirPump].localPosition.x, baseY + 0.02f, -s.z * 0.5f + 0.2f) // under the aerator's air lines
                                 : new Vector3(s.x * 0.5f - 0.1f, baseY + 0.02f, -s.z * 0.5f + 0.06f);
             bubbles = Fx.MakeBubbles(transform, bubbleAt, s.y * 0.9f);
+            if (Giant) { var bm = bubbles.main; bm.scalingMode = ParticleSystemScalingMode.Hierarchy; }
             if (pond) BuildLilies(s, rng);
 
             SetWater(level, murk, waterType);
@@ -593,7 +610,7 @@ namespace TF
                 if (dir.sqrMagnitude > 1e-6f)
                 {
                     dir.Normalize();
-                    if (c.Raycast(new Ray(world + dir * 0.6f, -dir), out var h, 1.2f)) return Vector3.Dot(h.normal, dir) > 0 ? h.normal : -h.normal;
+                    if (c.Raycast(new Ray(world + dir * 0.6f * tv.K, -dir), out var h, 1.2f * tv.K)) return Vector3.Dot(h.normal, dir) > 0 ? h.normal : -h.normal;
                     return dir;
                 }
             }
@@ -826,13 +843,14 @@ namespace TF
             {
                 var go = new GameObject("LedLight");
                 go.transform.SetParent(transform, false);
-                go.transform.localPosition = new Vector3(0, glassBottom + depth, 0);
+                float up = Giant ? depth * 0.5f : 0f; // (a floodlight high above a giant tank)
+                go.transform.localPosition = new Vector3(0, glassBottom + depth + up, 0);
                 go.transform.localRotation = Quaternion.Euler(90, 0, 0);
                 led = go.AddComponent<Light>();
                 led.type = LightType.Spot; led.shadows = LightShadows.None; led.renderMode = LightRenderMode.ForcePixel;
-                led.spotAngle = TankLight.SpotAngle(spec.size, depth);
+                led.spotAngle = TankLight.SpotAngle(spec.size, depth + up);
                 led.innerSpotAngle = led.spotAngle * 0.8f;
-                led.range = depth + 0.35f;
+                led.range = (depth + up + 0.35f) * K;
                 ledCookies = TankLight.Cookies(spec.size);
             }
             if (led != null)
@@ -842,7 +860,7 @@ namespace TF
                 // inverse-square falloff: scale with depth so a deep tank's gravel gets as much light as a nano's
                 // the toon shader caps distance falloff at 1 and side faces get a third: in a dark room the LED has
                 // to carry the whole tank
-                led.intensity = shown * ledK * Mathf.Lerp(3.6f, 1.4f, Boot.RoomLight) * LedBoost;
+                led.intensity = shown * ledK * Mathf.Lerp(3.6f, 1.4f, Boot.RoomLight) * LedBoost * (Giant ? depth * 0.5f * K * depth * 0.5f * K : 1f); // (falloff doesn't scale with the tank)
                 led.color = ledCol;
                 led.cookie = NoCookie ? null : ledCookies[(int)(Time.time * 9f + index * 3) % TankLight.Frames];
             }
@@ -1043,8 +1061,9 @@ namespace TF
             var tex = Tex.Gravel(ga, gb, gc, sub * 7 + 1);
             var s = spec.size;
             // one material per substrate and tank footprint (the texture tiles with the floor size)
-            var mat = Mats.Toon(Color.white, tex, true, 0.15f, 0.04f, "gravel" + sub + "_" + Mathf.RoundToInt(s.x * 100) + "x" + Mathf.RoundToInt(s.z * 100));
-            mat.SetTextureScale(Mats._BaseMap, new Vector2(s.x * 3f, s.z * 3f));
+            var mat = Mats.Toon(Color.white, tex, true, 0.15f, 0.04f, "gravel" + sub + "_" + Mathf.RoundToInt(s.x * 100) + "x" + Mathf.RoundToInt(s.z * 100) + "k" + Mathf.RoundToInt(K));
+            float tile = 3f * Mathf.Max(1f, K * 0.45f); // (a giant's bed is coarse, but not made of boulders)
+            mat.SetTextureScale(Mats._BaseMap, new Vector2(s.x * tile, s.z * tile));
             return mat;
         }
 
@@ -1109,7 +1128,9 @@ namespace TF
                 waterMat.SetColor(Mats._ShallowColor, new Color(0.5f, 0.9f, 0.86f, 0.12f));
                 waterMat.SetColor(Mats._DeepColor, new Color(0.06f, 0.44f, 0.5f, 0.42f));
             }
-            waterMat.SetFloat("_Density", spec.Pond ? 1.6f : 1.25f);
+            // (a theme-park tank is a scaled-up one: the same look through many more metres of water, long slow waves)
+            waterMat.SetFloat("_Density", (spec.Pond ? 1.6f : 1.25f) / K);
+            if (Giant && !waveSet) { waveSet = true; waterMat.SetFloat("_WaveAmp", 0.008f * K * 0.8f); waterMat.SetFloat("_WaveFreq", 9f / (K * 0.7f)); waterMat.SetFloat("_Unit", K); }
             UpdateBubbles();
             UpdateLed();
             UpdatePondBlocker();
@@ -1128,6 +1149,7 @@ namespace TF
             }
         }
 
+        bool waveSet;
         Transform[] lilies; float[] lilyYaw;
 
         /// <summary>Stone edge of a sunken pond: outer walls (mostly below the lawn), a ring of irregular natural flagstones
@@ -1366,7 +1388,7 @@ namespace TF
         void UpdateLocalInTank()
         {
             var pc = PlayerController.I;
-            if (pc == null || spec.Pond || pc.TinyS < 0.99f) { LocalInTank = false; return; }
+            if (pc == null || spec.Pond || Giant || pc.TinyS < 0.99f) { LocalInTank = false; return; } // (in a giant tank you swim: World.TinyTank)
             var lp = transform.InverseTransformPoint(pc.transform.position);
             var s = spec.size;
             LocalInTank = Mathf.Abs(lp.x) < s.x * 0.5f && Mathf.Abs(lp.z) < s.z * 0.5f && lp.y > glassBottom - 0.15f && lp.y < glassBottom + s.y * 0.85f;
@@ -1445,6 +1467,9 @@ namespace TF
                 if (bubbleBuf[i].position.y > topW && bubbleBuf[i].remainingLifetime > 0) { bubbleBuf[i].remainingLifetime = 0; changed = true; }
             if (changed) bubbles.SetParticles(bubbleBuf, n);
         }
+
+        /// <summary>A spot in front of the front glass, `dist` real metres away from it (side -0.5..0.5 along the pane), at floor level.</summary>
+        public Vector3 FrontPoint(float side, float dist) => transform.TransformPoint(new Vector3(side * spec.size.x, 0, spec.size.z * 0.5f + dist / K));
 
         public Vector3 LocalToWorld(Vector3 p) => transform.TransformPoint(p);
         public Vector3 WorldToLocal(Vector3 p) => transform.InverseTransformPoint(p);

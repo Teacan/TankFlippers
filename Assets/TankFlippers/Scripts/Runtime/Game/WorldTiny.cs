@@ -22,13 +22,22 @@ namespace TF
         public readonly Dictionary<ulong, TinyRt> tiny = new Dictionary<ulong, TinyRt>();
         public readonly Dictionary<int, GrowthRt> growths = new Dictionary<int, GrowthRt>();
         int nextGrowthId = 1;
+        /// <summary>There are giant tanks here (Sea Life Bay).</summary>
+        public bool HasGiants => locId == 18;
         float growthT = 30f;
         /// <summary>(player, old state, new state) on every peer.</summary>
         public static event System.Action<ulong, byte, byte> OnTiny;
 
         public TinyRt TinyOf(ulong id) => tiny.TryGetValue(id, out var t) ? t : null;
         public byte TinyState(ulong id) => tiny.TryGetValue(id, out var t) ? t.state : (byte)0;
-        public float ScaleOf(ulong id) => tiny.ContainsKey(id) ? TinyScale : 1f;
+        public float ScaleOf(ulong id) => tiny.TryGetValue(id, out var t) && !InGiant(t) ? TinyScale : 1f;
+        bool InGiant(TinyRt t) => t.state == TinyTank && tanks.TryGetValue(t.tank, out var k) && k.v != null && k.v.Giant;
+        /// <summary>Diving at full size in one of Sea Life Bay's giant tanks (same state as a tiny diver in an ordinary tank).</summary>
+        public bool BigDiver(ulong id) => tiny.TryGetValue(id, out var t) && InGiant(t);
+        /// <summary>How many times bigger than a shrunk diver a full-size one is: every measure of the tiny diver's world
+        /// (speed, reach, glass margins) grows by this in a giant tank.</summary>
+        public const float FullU = 1f / TinyScale;
+        readonly Dictionary<ulong, float> diveCool = new Dictionary<ulong, float>();
         public ulong CarriedBy(ulong holder)
         {
             foreach (var kv in tiny) if (kv.Value.state == TinyCarried && kv.Value.holder == holder) return kv.Key;
@@ -88,12 +97,22 @@ namespace TF
             foreach (var kv in tiny) w.B(Op.Tiny).U(kv.Key).B(kv.Value.state).U(kv.Value.holder).I(kv.Value.tank);
             foreach (var g in growths.Values) w.B(Op.Growth).B(0).I(g.id).I(g.tank).B(g.kind).V(g.pos).V(g.nrm).F(g.size);
             WriteRideSnapshot(w);
+            for (int i = 0; i < 8; i++) if ((liftMask & (1 << i)) != 0) w.B(Op.Lift).B((byte)i).B(1);
+        }
+        /// <summary>The park's glass lifts: bit i set = lift i is up (or on its way there).</summary>
+        public byte liftMask;
+        void ApplyLift(R r) { int i = r.B(); bool up = r.B() != 0; if (up) liftMask |= (byte)(1 << i); else liftMask &= (byte)~(1 << i); }
+        void LiftCmd(R r)
+        {
+            int i = r.B(); byte up = r.B();
+            if (info == null || i >= info.lifts.Count || i >= 8) return;
+            E(Op.Lift).B((byte)i).B((byte)(up != 0 ? 1 : 0)); Commit();
         }
 
         void ClearTiny()
         {
             foreach (var g in growths.Values) if (g.v != null) Destroy(g.v.gameObject);
-            growths.Clear();
+            growths.Clear(); liftMask = 0;
             var ids = new List<ulong>(tiny.Keys);
             tiny.Clear();
             foreach (var id in ids) OnTiny?.Invoke(id, TinyTank, 0);
@@ -135,7 +154,9 @@ namespace TF
                     {
                         if (me != null || np.tool != (int)ToolId.Shrink) return;
                         if (NetPlayer.All.Count > 1) { S_Toast("In multiplayer a friend has to shrink you and carry you to the tank!", ToastKind.Info, from); return; }
-                        if (!tanks.TryGetValue(a, out var t) || !DiveOk(t, np.transform.position, from)) return;
+                        if (!tanks.TryGetValue(a, out var t)) return;
+                        if (t.v != null && t.v.Giant) { S_Toast("No shrinking needed: that tank is big enough for all of you! Go up to the gallery and jump in.", ToastKind.Info, from); return; }
+                        if (!DiveOk(t, np.transform.position, from)) return;
                         DropAllOf(from);
                         S_Tiny(from, TinyTank, NoOne, t.id);
                         S_Fx(0, t.v.transform.TransformPoint(new Vector3(0, t.v.WaterTopLocal, 0)), Vector3.up);
@@ -176,6 +197,15 @@ namespace TF
                         S_Stat(Stat.Shoves);
                         return;
                     }
+                case 12: // full size: dive into a giant tank from its gallery
+                    {
+                        if (me != null || !tanks.TryGetValue(a, out var t) || t.v == null || !t.v.Giant || t.level < 0.15f) return;
+                        var fp = np.transform.position;
+                        if (fp.y < t.v.RimWorld - 1.6f || t.v.DistTo(fp) > 4f) { S_Toast("You can only get in from the gallery at the top.", ToastKind.Info, from); return; }
+                        DropAllOf(from);
+                        S_Tiny(from, TinyTank, NoOne, t.id);
+                        return;
+                    }
                 case 4: // put them down on the floor
                     {
                         ulong c = CarriedBy(from);
@@ -188,8 +218,10 @@ namespace TF
                 case 5: // climb out of the tank, grow back
                     {
                         if (me == null || me.state != TinyTank) return;
+                        bool big = InGiant(me);
+                        diveCool[from] = Time.time + 1.2f; // (their body is still in the water until they've moved: don't pull them back in)
                         S_Tiny(from, 0);
-                        S_Fx(4, np.transform.position + Vector3.up * 0.5f, Vector3.up);
+                        if (!big) S_Fx(4, np.transform.position + Vector3.up * 0.5f, Vector3.up);
                         return;
                     }
                 case 6: // on the floor: wear off
@@ -204,7 +236,7 @@ namespace TF
                         if (me == null || me.state != TinyTank || !growths.TryGetValue(a, out var g) || g.tank != me.tank) return;
                         if (!tanks.TryGetValue(g.tank, out var t) || t.v == null) return;
                         var gp = t.v.transform.TransformPoint(g.pos);
-                        if (Vector3.Distance(gp, np.transform.position) > 0.35f) return;
+                        if (Vector3.Distance(gp, np.transform.position) > 0.35f * (t.v.Giant ? FullU : 1f)) return;
                         g.hp -= Mathf.Clamp(f, 0, 0.5f);
                         if (g.hp > 0) return;
                         E(Op.Growth).B(2).I(g.id).B(1); Commit();
@@ -221,11 +253,31 @@ namespace TF
         bool DiveOk(TankRt t, Vector3 from, ulong who)
         {
             if (t.v == null) return false;
-            var c = t.v.transform.TransformPoint(new Vector3(0, t.v.glassBottom, 0));
-            var d = from - c; d.y = 0;
-            if (d.magnitude > Mathf.Max(t.v.spec.size.x, t.v.spec.size.z) * 0.5f + 2.6f) { S_Toast("Get closer to the tank.", ToastKind.Info, who); return false; }
+            if (t.v.Giant ? from.y < t.v.RimWorld - 1.6f || t.v.DistTo(from) > 4f : FlatDist(t.v, from) > Mathf.Max(t.v.spec.size.x, t.v.spec.size.z) * 0.5f + 2.6f) { S_Toast("Get closer to the tank.", ToastKind.Info, who); return false; }
             if (t.level < 0.15f) { S_Toast("There's no water in that tank to swim in!", ToastKind.Warn, who); return false; }
             return true;
+        }
+
+        static float FlatDist(TankView tv, Vector3 from) { var d = from - tv.transform.position; d.y = 0; return d.magnitude; }
+
+        /// <summary>Someone at full size who jumps (or falls) into a giant tank swims from then on.</summary>
+        void GiantTick()
+        {
+            foreach (var t in tanks.Values)
+            {
+                if (t.v == null || !t.v.Giant || t.level < 0.15f) continue;
+                foreach (var p in NetPlayer.All)
+                {
+                    if (p == null || tiny.ContainsKey(p.OwnerClientId)) continue;
+                    if (diveCool.TryGetValue(p.OwnerClientId, out var c) && Time.time < c) continue;
+                    var feet = p.transform.position + Vector3.up * 0.3f;
+                    if (!t.v.InsideWater(feet, 0f)) continue;
+                    DropAllOf(p.OwnerClientId);
+                    S_Tiny(p.OwnerClientId, TinyTank, NoOne, t.id);
+                    S_Fx(8, feet, Vector3.up);
+                    return; // (the dictionary changed)
+                }
+            }
         }
 
         void DropAllOf(ulong id)
@@ -241,6 +293,7 @@ namespace TF
         // ------------------------------------------------------------------ server: tick, growth
         void TinyTick(float dt)
         {
+            GiantTick();
             if (tiny.Count > 0)
             {
                 var ids = new List<ulong>(tiny.Keys);
@@ -343,7 +396,7 @@ namespace TF
                     if (kind == Crust && pick < 0.75) start.y = Mathf.Max(sb.min.y, tv.WaterTopLocal - 0.04f - (float)srng.NextDouble() * 0.05f); // the lime line under the surface
                 }
                 var o = tr.TransformPoint(start); var d = tr.TransformDirection(dir);
-                int n = Physics.RaycastNonAlloc(o, d, growHits, 3f, mask, QueryTriggerInteraction.Ignore);
+                int n = Physics.RaycastNonAlloc(o, d, growHits, 3f * tv.K, mask, QueryTriggerInteraction.Ignore);
                 RaycastHit best = default; float bd = 99f;
                 for (int i = 0; i < n; i++)
                 {

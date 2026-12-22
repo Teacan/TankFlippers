@@ -230,6 +230,11 @@ namespace TF
             lastTs = World.I.TinyState(np.OwnerClientId);
         }
 
+        /// <summary>Moved along by something you stand on (a lift cabin).</summary>
+        public void Carry(Vector3 d) { if (!cc.enabled) return; cc.enabled = false; transform.position += d; cc.enabled = true; }
+
+        /// <summary>Tests: look this way.</summary>
+        public void SetLook(float y, float p) { yaw = y; pitch = p; }
         public void Teleport(Vector3 pos, float yaw_, float pitch_)
         {
             cc.enabled = false;
@@ -323,7 +328,7 @@ namespace TF
 
         void UpdateTinyScale(byte ts, float dt)
         {
-            float want = ts != 0 ? World.TinyScale : 1f;
+            float want = ts != 0 ? World.I.ScaleOf(np.OwnerClientId) : 1f;
             if (Mathf.Abs(tinyS - want) > 1e-4f)
             {
                 tinyS = Mathf.Exp(Mathf.MoveTowards(Mathf.Log(tinyS), Mathf.Log(want), dt * 6f));
@@ -332,12 +337,20 @@ namespace TF
             if (PlayerTools.I != null && ViewModel.I != null) ViewModel.I.transform.localScale = Vector3.one * tinyS;
             Underwater = false;
             if (ts == World.TinyTank && Cam != null && World.I.tanks.TryGetValue(World.I.TinyOf(np.OwnerClientId).tank, out var t) && t.v != null)
-                Underwater = Cam.transform.position.y < t.v.WaterTopWorld - 0.002f;
+                Underwater = Cam.transform.position.y < t.v.WaterTopWorld - 0.002f * SwimU;
         }
+
+        /// <summary>How much bigger than a shrunk diver the local body is (1 tiny, 14.3 at full size in a giant tank).</summary>
+        float SwimU => tinyS / World.TinyScale;
+        bool wasBig;
+        /// <summary>Diving at full size (a giant tank).</summary>
+        public bool BigDive => lastTs == World.TinyTank && wasBig;
 
         void TinyChanged(byte from, byte to)
         {
             lastTs = to;
+            bool big = World.I.BigDiver(np.OwnerClientId), leftBig = wasBig && from == World.TinyTank;
+            wasBig = big;
             var tr = World.I.TinyOf(np.OwnerClientId);
             if (to == World.TinyTank && tr != null && World.I.tanks.TryGetValue(tr.tank, out var t) && t.v != null)
             {
@@ -345,7 +358,15 @@ namespace TF
                 var tv = t.v;
                 var lp = new Vector3(0, tv.WaterTopLocal - 0.16f, 0);
                 lp.y = Mathf.Max(lp.y, tv.SwimBoundsLocal.min.y + 0.02f);
-                bool fellIn = from == World.TinyFloor && tv.InsideTank(transform.position, 0f);
+                if (big)
+                {
+                    // from the gallery: in at the nearest spot inside the glass, still looking where you looked
+                    var at = tv.transform.InverseTransformPoint(transform.position);
+                    float mg = 0.9f / tv.K;
+                    var hs = tv.spec.size * 0.5f;
+                    lp = new Vector3(Mathf.Clamp(at.x, -hs.x + mg, hs.x - mg), tv.WaterTopLocal - 2.0f / tv.K, Mathf.Clamp(at.z, -hs.z + mg + tv.backInset, hs.z - mg));
+                }
+                bool fellIn = (from == World.TinyFloor || from == 0 && big) && tv.InsideTank(transform.position, 0f);
                 if (fellIn)
                 {
                     // fell in (shrunk on top of the tank, thrown in): swim from where you are
@@ -355,11 +376,13 @@ namespace TF
                 }
                 cc.enabled = false;
                 transform.position = tv.transform.TransformPoint(lp);
-                if (!fellIn) { yaw = tv.transform.eulerAngles.y; pitch = 10f; }
-                swimVel = Vector3.down * 0.25f; vel = Vector3.zero;
-                Sfx.Play(SfxId.Splash, 0.7f, 1.6f);
-                tinyS = World.TinyScale; eye = 1.62f * tinyS;
-                HUD.Toast("Tiny diver! Swim with [W/S] [A/D] and the mouse, [Space] up, [Ctrl] down. [Hold LMB] scrubs, pulls snails, chips crust.", ToastKind.Good);
+                if (!fellIn && !big) { yaw = tv.transform.eulerAngles.y; pitch = 10f; }
+                swimVel = big ? Vector3.down * 2.2f : Vector3.down * 0.25f; vel = Vector3.zero;
+                Sfx.Play(SfxId.Splash, big ? 1f : 0.7f, big ? 0.8f : 1.6f);
+                tinyS = big ? 1f : World.TinyScale; eye = 1.62f * tinyS;
+                if (big) { Fx.Scale = 1.6f; Fx.Bubbles(transform.position + Vector3.up, 26); Fx.Scale = 1f; CamShake.Add(0.25f); }
+                if (big) HUD.Toast("You're in! [Hold LMB] scrubs. To get out, swim up to the rim and press [E].", ToastKind.Good);
+                else HUD.Toast("Tiny diver! Swim with [W/S] [A/D] and the mouse, [Space] up, [Ctrl] down. [Hold LMB] scrubs, pulls snails, chips crust.", ToastKind.Good);
             }
             else if (from == World.TinyTank && to == 0)
             {
@@ -373,7 +396,7 @@ namespace TF
                     var d = lastTank.v.transform.TransformPoint(new Vector3(0, lastTank.v.WaterTopLocal - 0.15f, 0)) - (best + Vector3.up * 1.62f);
                     yaw = Mathf.Atan2(d.x, d.z) * Mathf.Rad2Deg; pitch = -Mathf.Atan2(d.y, new Vector2(d.x, d.z).magnitude) * Mathf.Rad2Deg;
                 }
-                Sfx.Play(SfxId.Pop, 0.8f, 0.9f);
+                Sfx.Play(leftBig ? SfxId.Splash : SfxId.Pop, 0.8f, 0.9f);
             }
             else if (from == World.TinyCarried && to == World.TinyFloor)
             {
@@ -381,7 +404,8 @@ namespace TF
                 if (Time.time - throwAt < 1.5f) { vel = throwVel; stunT = 0.6f; Sfx.Play(SfxId.Whoosh, 0.5f, 1.8f); }
                 throwAt = -10f;
             }
-            if (to == 0) { Sfx.Play(SfxId.Pop, 0.6f, 0.7f); if (HUD.I != null) HUD.I.Flash(new Color(1f, 0.55f, 0.9f, 0.9f)); }
+            if (leftBig || big) { } // (nobody changed size)
+            else if (to == 0) { Sfx.Play(SfxId.Pop, 0.6f, 0.7f); if (HUD.I != null) HUD.I.Flash(new Color(1f, 0.55f, 0.9f, 0.9f)); }
             else if (from == 0) { Sfx.Play(SfxId.Pop, 0.7f, 2.2f); Sfx.Play(SfxId.Sparkle, 0.6f, 1.6f); CamShake.Add(0.2f); if (HUD.I != null) HUD.I.Flash(new Color(0.4f, 1f, 1f, 0.95f)); }
         }
 
@@ -389,6 +413,7 @@ namespace TF
         /// <summary>A free spot on the floor beside the tank, on the side nearest to the player.</summary>
         Vector3 OutsideOf(TankView tv)
         {
+            if (tv.Giant) return GalleryOf(tv);
             var lp = tv.transform.InverseTransformPoint(transform.position);
             var half = tv.spec.size * 0.5f;
             var sides = new System.Collections.Generic.List<Vector3>
@@ -407,6 +432,37 @@ namespace TF
             return tv.transform.TransformPoint(new Vector3(0, 0, half.z + 0.65f));
         }
 
+        /// <summary>Climbing out of a giant tank: the nearest spot on the gallery round its rim (whatever solid floor lies
+        /// at about rim height just outside the glass), else the floor in front.</summary>
+        Vector3 GalleryOf(TankView tv)
+        {
+            var lp = tv.transform.InverseTransformPoint(transform.position);
+            float K = tv.K, best = float.MaxValue; var at = Vector3.zero; bool ok = false;
+            var line = TankShape.Outline(tv.spec.shape, tv.spec.size);
+            int mask = Layers.World | (1 << Layers.PlayerBlock);
+            for (int i = 0; i < line.Count; i++)
+            {
+                var a = line[i]; var b = line[(i + 1) % line.Count];
+                int n = Mathf.Clamp(Mathf.CeilToInt((b - a).magnitude * K / 1.2f), 1, 40);
+                var d = (b - a).normalized; var outw = new Vector2(-d.y, d.x);
+                for (int k = 0; k < n; k++)
+                {
+                    var c = Vector2.Lerp(a, b, (k + 0.5f) / n) + outw * (1.0f / K);
+                    float q = (new Vector2(lp.x, lp.z) - c).sqrMagnitude;
+                    if (q >= best) continue;
+                    var w = tv.transform.TransformPoint(new Vector3(c.x, 0, c.y)); w.y = tv.RimWorld + 1.4f;
+                    if (!Physics.Raycast(w, Vector3.down, out var h, 2.6f, mask, QueryTriggerInteraction.Ignore) || h.normal.y < 0.7f) continue;
+                    var foot = h.point + Vector3.up * 0.03f;
+                    if (Physics.CheckCapsule(foot + Vector3.up * 0.4f, foot + Vector3.up * 1.4f, 0.28f, mask, QueryTriggerInteraction.Ignore)) continue;
+                    best = q; at = foot; ok = true;
+                }
+            }
+            if (ok) return at;
+            var fw = tv.FrontPoint(0, 1.2f);
+            if (Physics.Raycast(fw + Vector3.up * 2.2f, Vector3.down, out var fh, 6f, Layers.World, QueryTriggerInteraction.Ignore)) fw.y = fh.point.y + 0.02f;
+            return fw;
+        }
+
         void Swim(Vector2 input, float dt)
         {
             var tr = World.I.TinyOf(np.OwnerClientId);
@@ -414,23 +470,25 @@ namespace TF
             lastTank = t;
             var tv = t.v;
             bool fast = In.G(Key.LeftShift);
-            float sp = fast ? 0.42f : 0.26f;
+            float U = SwimU, L = U / tv.K, slow = U > 2f ? 0.75f : 1f; // U: metres, L: tank units (both 1 for a tiny diver)
+            float cruise = 0.26f * U * slow;
+            float sp = fast ? cruise * 1.6f : cruise;
             var look = Quaternion.Euler(pitch, yaw, 0);
             var wish = look * new Vector3(input.x, 0, input.y) * sp;
             if (In.G(Key.Space)) wish.y += sp * 0.8f;
             if (In.G(Key.LeftCtrl) || In.G(Key.C)) wish.y -= sp * 0.8f;
             if (Frozen) wish = Vector3.zero;
             float k = 1 - Mathf.Exp(-(wish.sqrMagnitude > 0.0001f ? 3.5f : 1.6f) * dt);
-            swimVel = Vector3.Lerp(swimVel, wish + (wish.sqrMagnitude < 0.0001f ? Vector3.down * 0.012f : Vector3.zero), k);
+            swimVel = Vector3.Lerp(swimVel, wish + (wish.sqrMagnitude < 0.0001f ? Vector3.down * 0.012f * U : Vector3.zero), k);
             var p = transform.position + swimVel * dt;
             // stay inside the water: clear of the glass, above the gravel, the eye no higher than the surface
             var lp = tv.transform.InverseTransformPoint(p);
             var half = tv.spec.size * 0.5f;
-            const float m = 0.03f;
-            float eyeL = 1.62f * tinyS;
+            float m = 0.03f * L;
+            float eyeW = 1.62f * tinyS, eyeL = eyeW / tv.K;
             var sb = tv.SwimBoundsLocal;
-            float top = tv.WaterTopLocal - eyeL + 0.004f;
-            float bottom = Mathf.Min(sb.min.y - 0.01f, top);
+            float top = tv.WaterTopLocal - eyeL + 0.004f * L;
+            float bottom = Mathf.Min(sb.min.y - 0.01f * L, top);
             var before = lp;
             lp.x = Mathf.Clamp(lp.x, -half.x + m, half.x - m);
             lp.z = Mathf.Clamp(lp.z, -half.z + m + tv.backInset, half.z - m); // the rock wall stands at the back (-z)
@@ -438,18 +496,18 @@ namespace TF
             if (Mathf.Abs(before.x - lp.x) > 1e-5f) swimVel -= tv.transform.right * Vector3.Dot(swimVel, tv.transform.right);
             if (Mathf.Abs(before.z - lp.z) > 1e-5f) swimVel -= tv.transform.forward * Vector3.Dot(swimVel, tv.transform.forward);
             if (Mathf.Abs(before.y - lp.y) > 1e-5f) swimVel.y = 0;
-            AtSurface = lp.y >= top - 0.01f;
+            AtSurface = lp.y >= top - 0.01f * L;
             transform.position = tv.transform.TransformPoint(lp);
             Speed = swimVel.magnitude;
             Swimming = true;
-            StrokeAmt = Mathf.Lerp(StrokeAmt, Mathf.Clamp01(wish.magnitude / 0.26f), 1 - Mathf.Exp(-4f * dt));
+            StrokeAmt = Mathf.Lerp(StrokeAmt, Mathf.Clamp01(wish.magnitude / cruise), 1 - Mathf.Exp(-4f * dt));
             float phBefore = StrokePhase;
-            StrokePhase += dt * Mathf.Lerp(0.35f, fast ? 1.35f : 0.95f, StrokeAmt);
+            StrokePhase += dt * Mathf.Lerp(0.35f, fast ? 1.35f : 0.95f, StrokeAmt) * slow;
             // the push of each stroke: a little surge forward and a puff of bubbles from the hands
             if (Mathf.Repeat(phBefore, 1f) < 0.45f && Mathf.Repeat(StrokePhase, 1f) >= 0.45f && StrokeAmt > 0.4f)
             {
-                swimVel += look * Vector3.forward * 0.05f * StrokeAmt;
-                Fx.Scale = 0.25f; Fx.Bubbles(transform.position + Vector3.up * eyeL * 0.85f + look * Vector3.forward * 0.03f, 3); Fx.Scale = 1f;
+                swimVel += look * Vector3.forward * 0.05f * U * slow * StrokeAmt;
+                Fx.Scale = U > 2f ? 1f : 0.25f; Fx.Bubbles(transform.position + Vector3.up * eyeW * 0.85f + look * Vector3.forward * 0.03f * U, 3); Fx.Scale = 1f;
             }
             vel = Vector3.zero;
             // bubbles from the mouth, little strokes
@@ -457,10 +515,11 @@ namespace TF
             if (bubbleT <= 0 && !AtSurface)
             {
                 bubbleT = Random.Range(1.2f, 2.6f);
-                Fx.Scale = 0.3f; Fx.Bubbles(transform.position + Vector3.up * eyeL + look * Vector3.forward * 0.02f, Random.Range(2, 5)); Fx.Scale = 1f;
+                Fx.Scale = U > 2f ? 1.1f : 0.3f; Fx.Bubbles(transform.position + Vector3.up * eyeW + look * Vector3.forward * 0.02f * U, Random.Range(2, 5)); Fx.Scale = 1f;
+                if (U > 2f) Sfx.Play(SfxId.Bubble, 0.2f, Random.Range(0.6f, 0.8f));
             }
-            strokeT -= dt * Speed * 6f;
-            if (strokeT <= 0 && wish.sqrMagnitude > 0.0001f) { strokeT = 1f; Sfx.Play(SfxId.Bubble, 0.12f, Random.Range(1.4f, 1.8f)); }
+            strokeT -= dt * Speed * 6f / U;
+            if (strokeT <= 0 && wish.sqrMagnitude > 0.0001f) { strokeT = 1f; Sfx.Play(SfxId.Bubble, 0.12f, U > 2f ? Random.Range(0.8f, 1f) : Random.Range(1.4f, 1.8f)); }
         }
 
         public void LookAtPoint(Vector3 p)
@@ -518,7 +577,7 @@ namespace TF
             sprint = In.G(Key.LeftShift) && input.y > 0.1f && !crouching;
             float maxSpd = (crouching ? 1.8f : sprint ? 5.8f : 3.5f) * Meta.I.SpeedMul * Mathf.Lerp(0.22f, 1f, Mathf.InverseLerp(World.TinyScale, 1f, S));
             if (PlayerTools.I != null && PlayerTools.I.Busy) maxSpd *= 0.75f;
-            if (PlayerTools.I != null && PlayerTools.I.engaged) maxSpd *= 0.45f; // scrubbing: shuffle along the glass
+            if (PlayerTools.I != null && PlayerTools.I.engaged) maxSpd *= PlayerTools.I.giantWork ? 0.8f : 0.45f; // scrubbing: shuffle along the glass
             wadeIn = S < 0.99f || ts != 0 ? null : WadingIn();
             if (wadeIn != null) maxSpd *= 0.55f; // knee-deep in a tank
             var fwd = Quaternion.Euler(0, yaw, 0);
@@ -562,7 +621,7 @@ namespace TF
             if ((flags & CollisionFlags.Above) != 0 && vel.y > 0) vel.y = 0;
             Speed = new Vector3(cc.velocity.x, 0, cc.velocity.z).magnitude;
             UpdateWading(wadeIn, dt);
-            if (transform.position.y < -25f) Respawn();
+            if (transform.position.y < -75f) Respawn(); // (the coast lies far below the shop)
             }
             // camera
             eye = Mathf.Lerp(eye, (crouching ? 1.1f : 1.62f) * S, 1 - Mathf.Exp(-(S < 0.999f ? 30f : 10f) * dt));

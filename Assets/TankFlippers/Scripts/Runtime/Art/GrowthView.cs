@@ -39,8 +39,8 @@ namespace TF
         }
 
         /// <summary>Centre for aiming (world).</summary>
-        public Vector3 Centre => body != null ? body.position + transform.up * (g.kind == World.Snail ? 0.012f : 0.01f * shownSize) : transform.position;
-        public float Radius => g.kind == World.Snail ? 0.026f : 0.018f + 0.03f * shownSize;
+        public Vector3 Centre => body != null ? body.position + transform.up * (g.kind == World.Snail ? 0.012f : 0.01f * shownSize) * Mathf.Max(1f, transform.lossyScale.x) : transform.position;
+        public float Radius => (g.kind == World.Snail ? 0.026f : 0.018f + 0.03f * shownSize) * Mathf.Max(1f, transform.lossyScale.x);
 
         public void SetSize(float s) { size = s; }
 

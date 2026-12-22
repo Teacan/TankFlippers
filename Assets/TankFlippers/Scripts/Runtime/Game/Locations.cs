@@ -4,7 +4,15 @@ using UnityEngine;
 
 namespace TF
 {
-    public class TankSlot { public TankSpec spec; public Vector3 pos; public float yaw; }
+    public class TankSlot
+    {
+        public TankSpec spec; public Vector3 pos; public float yaw;
+        /// <summary>Ocean park: the tank's name, who lives in it (species names, cycled) and how much decor it gets.</summary>
+        public string title = ""; public string[] fish; public int fishN, decor;
+    }
+    /// <summary>A glass lift up to a giant tank's gallery: root-local cabin floor centre at the bottom, the height it climbs, the yaw
+    /// its bottom door faces (the top door is on the opposite side).</summary>
+    public class LiftSpot { public Vector3 pos; public float rise, yaw; public Transform car; public Collider gateDown, gateUp; }
 
     public class LocInfo
     {
@@ -28,6 +36,7 @@ namespace TF
         /// way. <see cref="visitors"/> = how many come.</summary>
         public readonly List<Vector3> visitSpots = new List<Vector3>();
         public int visitors;
+        public readonly List<LiftSpot> lifts = new List<LiftSpot>();
         /// <summary>The rooms of the house's back wing (Houses.cs).</summary>
         public readonly List<WingSpace> wing = new List<WingSpace>();
         /// <summary>Moves a tank footprint (root-local centre, half width) sideways out of any keep-clear zone.</summary>
@@ -82,7 +91,7 @@ namespace TF
         public Vector3 repairDesk, tankCounter, glassBay, glassPreview, buildBay;
         /// <summary>The town's street network (traffic lanes, junctions, lights).</summary>
         public RoadNet roads;
-        public readonly List<Vector4> walkLanes = new List<Vector4>();   // x0, z0, x1, z1 (root-local sidewalk segments)
+        public readonly List<Vector4> walkLanes = new List<Vector4>();   // x0, z0, x1, z1 (root-local sidewalk segments; the walkers find the ground themselves)
         public readonly List<Keeper> keepers = new List<Keeper>();
         public readonly List<Transform> storeTanks = new List<Transform>();
     }
@@ -98,7 +107,7 @@ namespace TF
         public bool salt => water == Water.Salt;
     }
 
-    public enum IK : byte { Van, SellBin, Bench, Trash, Customer, Computer, Door, SupplyShelf, Bed, Hose, LightSwitch, DecoTable, Shelf, Boat, StoreItem, StoreFish, RepairDesk, TankCounter, HeistDoor, Doorbell }
+    public enum IK : byte { Van, SellBin, Bench, Trash, Customer, Computer, Door, SupplyShelf, Bed, Hose, LightSwitch, DecoTable, Shelf, Boat, StoreItem, StoreFish, RepairDesk, TankCounter, HeistDoor, Doorbell, Lift }
 
     /// <summary>A door of the heist villa that locks: the middle of its opening at floor level (in the middle of the wall),
     /// the yaw its outside faces, its size; wide ones are double doors.</summary>
@@ -164,7 +173,7 @@ namespace TF
             // the big clients (Coast Road): a manor with a grand hall, the zoo's aquarium house, the Sea Life centre
             new LocDef { id = 16, name = "Castellane Manor", blurb = "A manor on the coast. A marble hall, a library gallery and a tank the length of a bus.", client = "Baroness Castellane", level = 7, water = Water.Fresh, look = 17 },
             new LocDef { id = 17, name = "Wildwood Zoo Aquarium House", blurb = "The zoo's rainforest house: a flooded forest tank, a Lake Malawi wall and a lot of school trips.", client = "Keeper Moss", level = 9, water = Water.Fresh, look = 18 },
-            new LocDef { id = 18, name = "Sea Life Bay", blurb = "The ocean centre on the bay. Its main tank holds 300,000 litres and a gallery runs round the top.", client = "Director Marlow", level = 11, water = Water.Salt, look = 19 },
+            new LocDef { id = 18, name = "Sea Life Bay", blurb = "The ocean park on the bay: an indoor sea as long as three buses, a shark tunnel, a kelp tower and a dolphin arena. You clean these tanks from the inside.", client = "Director Marlow", level = 11, water = Water.Salt, look = 19 },
         };
 
         public static LocDef Def(int id) => id >= 0 && id < Defs.Count ? Defs[id] : Defs[0];
@@ -192,7 +201,7 @@ namespace TF
             var rng = new System.Random(seed * 31 + loc);
             roomRects.Clear(); roomLights.Clear(); roomLamps.Clear();
             var info = new LocInfo { name = Def(loc).name };
-            scenery = 0; lotClip = null; activeSite = 0; treeKeepOut.Clear();
+            scenery = 0; lotClip = null; activeSite = 0; treeKeepOut.Clear(); lotOff = Vector3.zero;
             var sw = System.Diagnostics.Stopwatch.StartNew();
             switch (loc)
             {
@@ -231,7 +240,7 @@ namespace TF
         static GameObject Room(Transform root, Vector3 min, Vector3 max, RoomStyle st, List<Vector4> openings = null, List<Vector4> windows = null)
         {
             lastMin = min; lastMax = max;
-            roomRects.Add(Rect.MinMaxRect(min.x - 1.6f, min.z - 1.6f, max.x + 1.6f, max.z + 1.6f));
+            roomRects.Add(Rect.MinMaxRect(min.x + lotOff.x - 1.6f, min.z + lotOff.z - 1.6f, max.x + lotOff.x + 1.6f, max.z + lotOff.z + 1.6f));
             return EnvArt.Room(root, min, max, st, openings, windows);
         }
 

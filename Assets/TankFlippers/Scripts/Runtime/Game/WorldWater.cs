@@ -25,7 +25,7 @@ namespace TF
         const int MaxPuddles = 24;
 
         public static float PuddleRadius(float l) => Mathf.Clamp(0.16f + Mathf.Sqrt(Mathf.Max(0f, l)) * 0.24f, 0.16f, 1.9f);
-        public static float TankLitres(TankRt t) { var s = t.v.spec.size; return Mathf.Max(1f, s.x * s.y * 0.92f * s.z * 1000f); }
+        public static float TankLitres(TankRt t) { var s = t.v.spec.size; float k = t.v.K; return Mathf.Max(1f, s.x * s.y * 0.92f * s.z * k * k * k * 1000f); }
         public float WetLitres() { float l = 0; foreach (var p in puddles.Values) l += p.litres; return l; }
         public static int BucketPct(PropRt b) => Mathf.Clamp(b.count, 0, 100);
         public static Water BucketType(PropRt b) => b.content <= 0 || b.content > (int)Water.Brackish ? Water.Fresh : (Water)b.content;

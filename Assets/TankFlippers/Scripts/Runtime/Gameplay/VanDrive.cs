@@ -5,8 +5,9 @@ namespace TF
 {
     /// <summary>The shop van in town: anyone can drive it (seat 0) or ride along (seats 1-3), with the water trailer in tow.
     /// The driver simulates it locally (an arcade bicycle model with box-cast collisions) and streams the pose; everybody
-    /// else places it from the driver's player, like the jet boats on the lake. Runs before PlayerController so the seat
-    /// and the chase camera use this frame's pose.</summary>
+    /// else places it from the driver's player, like the jet boats on the lake. Van and trailer stand on the town's hillside
+    /// (<see cref="Locations.GroundY"/>): every peer works out their height and tilt from the plan position. Runs before
+    /// PlayerController so the seat and the chase camera use this frame's pose.</summary>
     [DefaultExecutionOrder(-20)]
     public class VanDrive : MonoBehaviour
     {
@@ -37,7 +38,10 @@ namespace TF
 
         public float Speed => mySeat == 0 ? spd : visSpd;
         /// <summary>Where a seat is right now on this screen (feet), body lean included.</summary>
-        public Vector3 SeatWorld(int seat) => visPos + Quaternion.Euler(0, visYaw, tilt) * Seats[Mathf.Clamp(seat, 0, Seats.Length - 1)];
+        public Vector3 SeatWorld(int seat) => visPos + visRot * Quaternion.Euler(0, 0, tilt) * Seats[Mathf.Clamp(seat, 0, Seats.Length - 1)];
+        Quaternion visRot = Quaternion.identity;
+        /// <summary>The van's tilt on the slope: degrees nose-up (tests).</summary>
+        public float Pitch => -Mathf.DeltaAngle(0, visRot.eulerAngles.x);
         float bornT;
         public Vector3 Pos => visPos;
         public float Yaw => visYaw;
@@ -52,6 +56,7 @@ namespace TF
                 var rb = t.gameObject.AddComponent<Rigidbody>(); rb.isKinematic = true; rb.useGravity = false; // moving colliders
             }
             visPos = pos = w.vanPos; visYaw = yaw = lastVisYaw = chaseYaw = w.vanYaw; visTYaw = w.vanTrailerYaw;
+            visRot = Stand(ref visPos, visYaw, out _); pos = visPos;
             visAxle = axle = AxleOf(visPos, visYaw, visTYaw);
             proxyVan = MakeProxy("VanProxy", VanHalf); proxyTrailer = MakeProxy("TrailerProxy", TrailerHalf);
             I = this;
@@ -68,6 +73,35 @@ namespace TF
 
         static Vector3 Hitch(Vector3 p, float y) => p + Quaternion.Euler(0, y, 0) * new Vector3(0, 0, HitchZ);
         static Vector3 AxleOf(Vector3 p, float y, float ty) => Hitch(p, y) + Quaternion.Euler(0, ty, 0) * new Vector3(0, 0, -TrailerLen);
+
+        // ------------------------------------------------------------------ on the slope
+        float Gy(Vector3 p) => Locations.GroundY(w.info, w.root, p);
+        const float WheelF = 1.65f, WheelB = -1.5f, Track = 0.85f, MaxSlope = 0.4f;
+
+        /// <summary>The van standing on the ground at a plan position: its height, its tilt (from the ground under its four
+        /// wheels) and how steep that is.</summary>
+        Quaternion Stand(ref Vector3 p, float y, out float steep)
+        {
+            var q = Quaternion.Euler(0, y, 0); Vector3 f = q * Vector3.forward, r = q * Vector3.right;
+            float fl = Gy(p + f * WheelF - r * Track), fr = Gy(p + f * WheelF + r * Track), bl = Gy(p + f * WheelB - r * Track), br = Gy(p + f * WheelB + r * Track);
+            float hf = (fl + fr) * 0.5f, hb = (bl + br) * 0.5f;
+            p.y = Mathf.Lerp(hb, hf, -WheelB / (WheelF - WheelB));
+            var df = f * (WheelF - WheelB) + Vector3.up * (hf - hb);
+            var dr = r * (2f * Track) + Vector3.up * (fr + br - fl - bl) * 0.5f;
+            steep = Mathf.Max(Mathf.Abs(hf - hb) / (WheelF - WheelB), Mathf.Abs(dr.y) / (2f * Track));
+            return Quaternion.LookRotation(df, Vector3.Cross(df, dr));
+        }
+
+        /// <summary>The trailer on the slope: from its axle up (or down) to the hitch.</summary>
+        void StandTrailer(Vector3 p, Quaternion vr, float ty, out Vector3 tp, out Quaternion tr)
+        {
+            var h = p + vr * new Vector3(0, 0, HitchZ);
+            var q = Quaternion.Euler(0, ty, 0); Vector3 ax = h - q * Vector3.forward * TrailerLen, r = q * Vector3.right * Track;
+            float l = Gy(ax - r), rt = Gy(ax + r); ax.y = (l + rt) * 0.5f;
+            var df = h - ax; var dr = 2f * r + Vector3.up * (rt - l);
+            tr = Quaternion.LookRotation(df, Vector3.Cross(df, dr));
+            tp = h - tr * new Vector3(0, 0, HitchZ);
+        }
 
         /// <summary>The trailer is pulled by its hitch: its axle trails behind on a rope, never jack-knifing past 75°.</summary>
         static float Trail(Vector3 p, float y, ref Vector3 ax)
@@ -150,10 +184,13 @@ namespace TF
             // stay in town
             var l = w.root.InverseTransformPoint(np); var a = w.info.driveArea;
             bool edge = l.x < a.xMin || l.x > a.xMax || l.z < a.yMin || l.z > a.yMax;
-            l.x = Mathf.Clamp(l.x, a.xMin, a.xMax); l.z = Mathf.Clamp(l.z, a.yMin, a.yMax); l.y = 0;
+            l.x = Mathf.Clamp(l.x, a.xMin, a.xMax); l.z = Mathf.Clamp(l.z, a.yMin, a.yMax);
             np = w.root.TransformPoint(l);
+            Stand(ref np, ny, out float steep); Stand(ref pos, yaw, out float steepNow);
             if (edge) spd *= 0.5f;
-            if (Blocked(np, ny))
+            // a bank too steep to climb (or to drive off) stops the van like a wall; it can always back away from one
+            bool bank = steep > MaxSlope && steep > steepNow + 0.002f;
+            if (bank || Blocked(np, ny))
             {
                 if (Mathf.Abs(spd) > 2.5f && crashCd <= 0)
                 {
@@ -165,9 +202,9 @@ namespace TF
                     Fx.Dust(van.TransformPoint(new Vector3(0, 0.8f, spd > 0 ? 2.6f : -2.4f)), Vector3.up, new Color(0.8f, 0.78f, 0.72f), 6);
                 }
                 var nx = new Vector3(np.x, pos.y, pos.z); var nz = new Vector3(pos.x, pos.y, np.z);
-                if (!Blocked(nx, ny)) { pos = nx; yaw = ny; spd *= 0.7f; }
-                else if (!Blocked(nz, ny)) { pos = nz; yaw = ny; spd *= 0.7f; }
-                else if (!Blocked(pos, ny)) { yaw = ny; spd *= -0.2f; }
+                if (!Steeper(nx, ny, steepNow) && !Blocked(nx, ny)) { pos = nx; yaw = ny; spd *= 0.7f; }
+                else if (!Steeper(nz, ny, steepNow) && !Blocked(nz, ny)) { pos = nz; yaw = ny; spd *= 0.7f; }
+                else if (!Steeper(pos, ny, steepNow) && !Blocked(pos, ny)) { yaw = ny; spd *= -0.2f; }
                 else spd *= -0.25f;
             }
             else { pos = np; yaw = ny; }
@@ -182,13 +219,14 @@ namespace TF
             }
         }
 
+        bool Steeper(Vector3 p, float y, float now) { Stand(ref p, y, out float s); return s > MaxSlope && s > now + 0.002f; }
+
         /// <summary>Van and trailer boxes for a van pose (the trailer swings behind on its hitch).</summary>
         void Boxes(Vector3 p, float y, Vector3 ax, out Vector3 vc, out Quaternion vr, out Vector3 tc, out Quaternion tr)
         {
-            vr = Quaternion.Euler(0, y, 0); vc = p + vr * VanCenter;
+            vr = Stand(ref p, y, out _); vc = p + vr * VanCenter;
             float ty = Trail(p, y, ref ax);
-            tr = Quaternion.Euler(0, ty, 0);
-            var tp = Hitch(p, y) - tr * new Vector3(0, 0, HitchZ);
+            StandTrailer(p, vr, ty, out var tp, out tr);
             tc = tp + tr * TrailerCenter;
         }
 
@@ -208,7 +246,7 @@ namespace TF
             for (int i = 0; i < n; i++)
             {
                 var h = hits[i];
-                if (Own(h.transform)) continue;
+                if (Own(h.transform) || h.TryGetComponent<GroundMark>(out _)) continue;
                 float now = Pen(proxy, c, r, h);
                 if (now < 0.002f) continue;                       // only touching
                 if (now <= Pen(proxy, oc, or, h) + 0.003f) continue; // already inside it and not getting deeper: let it go
@@ -246,11 +284,15 @@ namespace TF
         {
             ulong d = w.vanSeat[0];
             NetPlayer dp = d != World.NoOne && mySeat != 0 ? NetPlayer.Get(d) : null;
+            if (dp != null && dp.NetPos == Vector3.zero) dp = null; // (nothing heard from the driver yet)
             if (mySeat == 0) { visPos = pos; visYaw = yaw; visSpd = spd; visSteer = steer; visAxle = axle; }
             else if (dp != null)
             {
                 float y = dp.holdYaw;
-                var target = dp.transform.position - Quaternion.Euler(0, y, 0) * Seats[0]; target.y = w.root.position.y;
+                // (the driver sits on the van's tilted floor: work back from the seat to the van's origin)
+                var target = dp.NetPos - Quaternion.Euler(0, y, 0) * Seats[0];
+                target = dp.NetPos - Stand(ref target, y, out _) * Seats[0];
+                Stand(ref target, y, out _);
                 if ((target - visPos).sqrMagnitude > 400f) { visPos = target; visYaw = y; visAxle = AxleOf(target, y, y); }
                 var old = visPos;
                 visPos = Vector3.Lerp(visPos, target, 1 - Mathf.Exp(-14 * dt));
@@ -269,6 +311,7 @@ namespace TF
                 visSpd = Mathf.MoveTowards(visSpd, 0, 12f * dt);
             }
             visTYaw = Trail(visPos, visYaw, ref visAxle);
+            visRot = Stand(ref visPos, visYaw, out _);
             // body lean: into the corner, nose up when accelerating
             float yawRate = Mathf.DeltaAngle(lastVisYaw, visYaw) / dt;
             tilt = Mathf.Lerp(tilt, Mathf.Clamp(-yawRate * Mathf.Abs(visSpd) * 0.0035f, -3.5f, 3.5f), 1 - Mathf.Exp(-6 * dt));
@@ -278,13 +321,13 @@ namespace TF
 
         void Apply()
         {
-            van.SetPositionAndRotation(visPos, Quaternion.Euler(0, visYaw, tilt));
+            van.SetPositionAndRotation(visPos, visRot * Quaternion.Euler(0, 0, tilt));
             for (int i = 0; i < 4; i++)
                 if (wheels[i] != null) wheels[i].localRotation = Quaternion.Euler(wheelSpin, i < 2 ? visSteer : 0f, 0);
             if (trailer != null)
             {
-                var trot = Quaternion.Euler(0, visTYaw, 0);
-                trailer.SetPositionAndRotation(Hitch(visPos, visYaw) - trot * new Vector3(0, 0, HitchZ), trot);
+                StandTrailer(visPos, visRot, visTYaw, out var tpos, out var trot);
+                trailer.SetPositionAndRotation(tpos, trot);
                 if (w.info.hoseReels != null)
                     for (int i = 0; i < w.info.hoseReels.Length; i++) w.info.hoseReels[i] = w.root.InverseTransformPoint(trailer.TransformPoint(GearArt.ReelOut(i)));
                 w.info.trailerYaw = visTYaw - w.root.eulerAngles.y;
@@ -295,8 +338,7 @@ namespace TF
         // ------------------------------------------------------------------ in a seat: body + chase camera
         void SitAndCamera(float dt)
         {
-            var rot = Quaternion.Euler(0, visYaw, 0);
-            PlayerController.BoatSeat = visPos + rot * Seats[mySeat];
+            PlayerController.BoatSeat = visPos + visRot * Seats[mySeat];
             PlayerController.BoatTurn += Mathf.DeltaAngle(seatYaw, visYaw); seatYaw = visYaw;
             PlayerController.BoatSpeed = Mathf.Abs(visSpd);
             // mouse orbits the camera; it swings back behind the van once you drive on
@@ -306,7 +348,9 @@ namespace TF
             camRecenter -= dt;
             if (camRecenter <= 0 && Mathf.Abs(visSpd) > 1.5f) { camYaw = Mathf.LerpAngle(camYaw, 0, 1 - Mathf.Exp(-2.2f * dt)); camPitch = Mathf.Lerp(camPitch, 14f, 1 - Mathf.Exp(-1.5f * dt)); }
             chaseYaw = Mathf.LerpAngle(chaseYaw, visYaw, 1 - Mathf.Exp(-5f * dt));
-            var crot = Quaternion.Euler(camPitch, chaseYaw + camYaw, 0);
+            // looking along the slope the van is on (half of it, eased)
+            pitchK = Mathf.Lerp(pitchK, -Pitch * 0.55f * Mathf.Cos(camYaw * Mathf.Deg2Rad), 1 - Mathf.Exp(-3f * dt));
+            var crot = Quaternion.Euler(camPitch + pitchK, chaseYaw + camYaw, 0);
             var focus = visPos + Vector3.up * 1.7f;
             float want = 8f + Mathf.Clamp01(Mathf.Abs(visSpd) / MaxFwd) * 1.8f;
             var dir = crot * Vector3.back;
@@ -316,7 +360,7 @@ namespace TF
             allowed = Mathf.Max(allowed, 1.5f);
             camDist = allowed < camDist ? allowed : Mathf.Lerp(camDist, allowed, 1 - Mathf.Exp(-3f * dt));
             var cpos = focus + dir * camDist;
-            cpos.y = Mathf.Max(cpos.y, w.root.position.y + 0.4f);
+            cpos.y = Mathf.Max(cpos.y, Gy(cpos) + 0.4f);
             PlayerController.CamOverride = true;
             PlayerController.CamPos = cpos;
             PlayerController.CamRot = Quaternion.LookRotation(focus + Vector3.up * 0.4f - cpos);
@@ -350,7 +394,8 @@ namespace TF
                                 new Vector3(0, 0, 3.6f), new Vector3(sx * 1.9f, 0, 2.4f), new Vector3(0, 0, -8.6f) };
             foreach (var t in tries)
             {
-                var p = visPos + rot * t;
+                // (the ground beside the van may lie higher or lower than the van's own)
+                var p = visPos + rot * t; p.y = Gy(p);
                 if (Physics.CheckCapsule(p + Vector3.up * 0.45f, p + Vector3.up * 1.5f, 0.32f, Layers.World, QueryTriggerInteraction.Ignore)) continue;
                 if (!Physics.Raycast(p + Vector3.up * 0.5f, Vector3.down, out var g, 1.5f, Layers.World, QueryTriggerInteraction.Ignore)) continue;
                 return g.point + Vector3.up * 0.05f;
@@ -428,7 +473,7 @@ namespace TF
         }
 
         // ------------------------------------------------------------------ test hooks
-        public void TestPlace(Vector3 p, float y) { pos = visPos = p; yaw = visYaw = lastVisYaw = y; axle = visAxle = AxleOf(p, y, y); spd = 0; }
+        public void TestPlace(Vector3 p, float y) { visRot = Stand(ref p, y, out _); pos = visPos = p; yaw = visYaw = lastVisYaw = y; axle = visAxle = AxleOf(p, y, y); spd = 0; }
         public float TestSpeed => spd;
         public void TestHopOut() => HopOut();
     }

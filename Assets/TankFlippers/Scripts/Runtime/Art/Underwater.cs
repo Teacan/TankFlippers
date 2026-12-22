@@ -101,10 +101,12 @@ namespace TF
             UpdateMotes(tv, dt);
             if (!on || mat == null) return;
 
-            var half = tv.spec.size * 0.5f;
-            Shader.SetGlobalMatrix(idW2L, tv.transform.worldToLocalMatrix);
-            Shader.SetGlobalVector(idMin, new Vector4(-half.x, tv.glassBottom, -half.z + tv.backInset, 0));
-            Shader.SetGlobalVector(idMax, new Vector4(half.x, tv.WaterTopLocal, half.z, 0));
+            // the shader works in metres: a giant tank's frame without its scale, the water box and the patterns scaled up instead
+            float K = tv.K;
+            var half = tv.spec.size * 0.5f * K;
+            Shader.SetGlobalMatrix(idW2L, K > 1f ? Matrix4x4.TRS(tv.transform.position, tv.transform.rotation, Vector3.one).inverse : tv.transform.worldToLocalMatrix);
+            Shader.SetGlobalVector(idMin, new Vector4(-half.x, tv.glassBottom * K, -half.z + tv.backInset * K, 0));
+            Shader.SetGlobalVector(idMax, new Vector4(half.x, tv.WaterTopLocal * K, half.z, 0));
             var wm = tv.waterMat;
             Color deep = new Color(0.05f, 0.36f, 0.45f), shallow = new Color(0.4f, 0.82f, 0.85f), murkC = new Color(0.3f, 0.46f, 0.3f), led = Color.white;
             float murk = 0f, ledOn = 1f;
@@ -122,8 +124,8 @@ namespace TF
             Shader.SetGlobalVector(idDeep, deep);
             Shader.SetGlobalVector(idShallow, shallow);
             Shader.SetGlobalVector(idLed, new Vector4(led.r, led.g, led.b, lit));
-            Shader.SetGlobalVector(idParams, new Vector4(murk, 1f, 0.9f, 1.7f));
-            mat.SetFloat(idDensity, 1.35f);
+            Shader.SetGlobalVector(idParams, new Vector4(murk, K, 0.9f, K > 1f ? 1.3f : 1.7f));
+            mat.SetFloat(idDensity, K > 1f ? 0.85f : 1.35f); // (per metre of a normal tank: the shader divides it by the pattern scale)
         }
 
         void UpdateMotes(TankView tv, float dt)
@@ -155,6 +157,13 @@ namespace TF
                 r.sharedMaterial = Mats.Particle(Tex.SoftCircle, false);
                 r.shadowCastingMode = ShadowCastingMode.Off; r.receiveShadows = false;
                 r.minParticleSize = 0f;
+            }
+            float ms = tv != null && tv.Giant ? World.FullU * 0.75f : 1f; // a full-size diver: bigger specks over a bigger space
+            if (tv != null && Mathf.Abs(motes.transform.localScale.x - ms) > 0.01f)
+            {
+                motes.Clear();
+                motes.transform.localScale = Vector3.one * ms;
+                var mm = motes.main; mm.scalingMode = ParticleSystemScalingMode.Hierarchy;
             }
             bool want = tv != null && blend > 0.5f;
             if (want && !motes.isPlaying) motes.Play();

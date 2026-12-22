@@ -26,6 +26,15 @@ namespace TF
         // job
         RectTransform jobPanel;
         TextMeshProUGUI jobTitle, jobTime;
+        string fitFor, fitText;
+        /// <summary>A job title on one line beside the clock: long ones get smaller instead of running into it.</summary>
+        string FitTitle(string t)
+        {
+            if (t == fitFor) return fitText;
+            float w = jobTitle.GetPreferredValues(t, 4000f, 4000f).x;
+            fitFor = t;
+            return fitText = w <= 338f ? t : "<size=" + Mathf.Max(18, Mathf.FloorToInt(28f * 338f / w)) + ">" + t + "</size>";
+        }
         readonly List<(Task t, TextMeshProUGUI label, Image fill, Image check)> taskRows = new List<(Task, TextMeshProUGUI, Image, Image)>();
         int jobKey = -999;
         // hotbar
@@ -228,6 +237,7 @@ namespace TF
             cardBand.rectTransform.pivot = new Vector2(0.5f, 1); cardBand.rectTransform.offsetMin = new Vector2(0, -44); cardBand.rectTransform.offsetMax = Vector2.zero;
             cardTitle = UIKit.Text(cardBand.transform, "", 24, UIKit.Ink, UIKit.Title, TextAlignmentOptions.Left, "Title");
             cardTitle.rectTransform.Fill(18, 0, 150, 2);
+            cardTitle.enableAutoSizing = true; cardTitle.fontSizeMax = 24; cardTitle.fontSizeMin = 15;
             cardSize = UIKit.Text(cardBand.transform, "", 18, new Color(0.04f, 0.06f, 0.12f, 0.75f), UIKit.Bold, TextAlignmentOptions.Right, "Size");
             cardSize.rectTransform.Fill(0, 0, 16, 2);
             cardTitle.textWrappingMode = TextWrappingModes.NoWrap; cardSize.textWrappingMode = TextWrappingModes.NoWrap;
@@ -271,12 +281,13 @@ namespace TF
             if (cardShown == null || cardIn <= 0) return;
             var tk = cardShown; var v = tk.v; bool pond = v.spec.Pond;
             // header: kind, colour by water, volume
-            cardTitle.text = tk.shop ? "Display tank" : pond ? "Pond" : "Tank";
+            cardTitle.text = v.title.Length > 0 ? v.title : tk.shop ? "Display tank" : pond ? "Pond" : "Tank";
             Color wc = tk.type == Water.Salt ? UIKit.Sky : tk.type == Water.Brackish ? Mats.Hex("c0a060") : UIKit.Aqua;
             cardBand.color = Color.Lerp(cardBand.color, wc, 1 - Mathf.Exp(-10 * dt));
-            var sz = v.spec.size; int litres = Mathf.RoundToInt(sz.x * sz.y * sz.z * 1000f / 10f) * 10;
+            var sz = v.spec.size; int litres = Mathf.RoundToInt(sz.x * sz.y * sz.z * v.K * v.K * v.K * 1000f / 10f) * 10;
             string wt = tk.type == Water.Salt ? "Salt" : tk.type == Water.Brackish ? "Brackish" : "Fresh";
-            cardSize.text = wt + " · " + (litres >= 1000 ? (litres / 1000f).ToString("0.#") + " m³" : litres + " L");
+            cardTitle.rectTransform.offsetMax = new Vector2(v.title.Length > 0 ? -98 : -150, cardTitle.rectTransform.offsetMax.y);
+            cardSize.text = (v.title.Length > 0 ? "" : wt + " · ") + (litres >= 1000 ? (litres >= 100000 ? (litres / 1000).ToString("N0") : (litres / 1000f).ToString("0.#")) + " m³" : litres + " L");
             // rows: water, glass / walls, gravel / bottom
             SetRow(0, "Water", tk.level, wc, tk.level < 0.02f ? "empty" : Mathf.RoundToInt(tk.level * 100) + "%");
             float glass = pond ? v.AvgGlassAbsClean(0) : (v.AvgGlassAbsClean(0) + v.AvgGlassAbsClean(1)) * 0.5f;
@@ -288,9 +299,9 @@ namespace TF
             // air: only while a pump is unplugged (or the air is still coming back)
             bool air = tk.airOut || tk.oxygen < 0.995f;
             if (cardRows[3].row.gameObject.activeSelf != air) cardRows[3].row.gameObject.SetActive(air);
-            string plants = Plants.Summary(Plants.In(World.I, tk.id));
+            string plants = v.title.Length > 0 ? "" : Plants.Summary(Plants.In(World.I, tk.id)); // (the ocean park's plants are scenery)
             int sn = World.I.GrowthCount(tk.id, World.Snail), cr = World.I.GrowthCount(tk.id, World.Crust);
-            string grow = sn + cr > 0 ? "<color=#ffb060>" + (sn > 0 ? sn + " snail" + (sn > 1 ? "s" : "") : "") + (sn > 0 && cr > 0 ? " · " : "") + (cr > 0 ? cr + " crust" : "") + "</color> <color=#ffffffa0>inside (shrink ray!)</color>" : "";
+            string grow = sn + cr > 0 ? "<color=#ffb060>" + (sn > 0 ? sn + " snail" + (sn > 1 ? "s" : "") : "") + (sn > 0 && cr > 0 ? " · " : "") + (cr > 0 ? cr + " crust" : "") + "</color> <color=#ffffffa0>inside (" + (v.Giant ? "dive in!" : "shrink ray!") + ")</color>" : "";
             string pl = (plants.Length > 0 ? "<color=#8cff5a>✿</color> " + plants : "") + (plants.Length > 0 && grow.Length > 0 ? "\n" : "") + grow;
             if (cardPlants.text != pl) cardPlants.text = pl;
             int plLines = (plants.Length > 0 ? 1 : 0) + (grow.Length > 0 ? 1 : 0);
@@ -636,7 +647,7 @@ namespace TF
                 taskRows.Clear();
                 if (atJob)
                 {
-                    jobTitle.text = j.title + "\n<size=20><color=#9fe8ff>" + j.client + " · " + (j.water == Water.Salt ? "Saltwater" : "Freshwater") + "</color></size>";
+                    jobTitle.text = FitTitle(j.title) + "\n<size=20><color=#9fe8ff>" + j.client + " · " + (j.water == Water.Salt ? "Saltwater" : "Freshwater") + "</color></size>";
                     float yy = -96;
                     foreach (int t in Jobs.Order(j))
                     {

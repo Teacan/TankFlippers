@@ -3,7 +3,8 @@ using UnityEngine;
 
 namespace TF
 {
-    /// <summary>The town's street network (root-local, y = 0): junction nodes and the roads between them as polylines.
+    /// <summary>The town's street network (root-local; every road climbs and falls with the land, junctions are level):
+    /// junction nodes and the roads between them as polylines.
     /// Built deterministically by <see cref="Locations"/>; the town art draws asphalt, kerbs and markings from it and
     /// <see cref="TownView"/> drives the traffic on its lanes (right-hand traffic): lane → turn through a junction → lane.</summary>
     public class RoadNet
@@ -21,9 +22,11 @@ namespace TF
         public class Edge
         {
             public int a, b;
-            public Vector3[] pts;
+            public Vector3[] pts;        // the centre line with its heights
+            public Vector3[] flat;       // the corner points as laid out (what lines the street follows the long straights)
             public float[] cum;
             public float len, speed = 9f;
+            public Vector2 min, max;     // plan bounds
         }
 
         /// <summary>A drivable piece: a lane along a road or a turn through a junction.</summary>
@@ -52,7 +55,6 @@ namespace TF
             return nodes.Count - 1;
         }
 
-        /// <summary>A road from node a to node b through the given points (the node centres are added at both ends).</summary>
         /// <summary>The same network moved by f (the town round a job site sits in its own frame).</summary>
         public RoadNet Transformed(System.Func<Vector3, Vector3> f)
         {
@@ -62,20 +64,76 @@ namespace TF
             {
                 var mid = new List<Vector3>();
                 for (int i = 1; i < e.pts.Length - 1; i++) mid.Add(f(e.pts[i]));
-                n.AddEdge(e.a, e.b, mid, e.speed);
+                var ne = n.edges[n.AddEdge(e.a, e.b, mid, e.speed)];
+                ne.flat = new Vector3[e.flat.Length];
+                for (int i = 0; i < e.flat.Length; i++) ne.flat[i] = f(e.flat[i]);
             }
             return n;
         }
 
+        // ------------------------------------------------------------------ heights
+        const float Round = 4f; // half the length of the curve into and out of a slope
+        /// <summary>How far from a junction its road is level (crossings, stop lines and light poles stand there).</summary>
+        public float Level(int node) { var n = nodes[node]; return n.round > 0 ? n.round + 3.5f : n.edges.Count >= 3 ? 10f : 0f; }
+
+        /// <summary>Gives a road its height profile: level at its junctions, straight grades between the keys (pairs of
+        /// plan distance from node a and height; a negative distance counts back from node b), eased in and out.
+        /// The centre line is cut finer where it isn't level.</summary>
+        public void Grade(int edge, params float[] keys)
+        {
+            var e = edges[edge]; var f = e.flat;
+            float ha = nodes[e.a].p.y, hb = nodes[e.b].p.y;
+            var cum = new float[f.Length];
+            for (int i = 1; i < f.Length; i++) cum[i] = cum[i - 1] + Vector2.Distance(new Vector2(f[i].x, f[i].z), new Vector2(f[i - 1].x, f[i - 1].z));
+            float len = cum[f.Length - 1];
+            var k = new List<Vector2> { new Vector2(Level(e.a) + Round, ha) };
+            for (int i = 0; i + 1 < keys.Length; i += 2) k.Add(new Vector2(keys[i] < 0 ? len + keys[i] : keys[i], keys[i + 1]));
+            k.Add(new Vector2(len - Level(e.b) - Round, hb));
+            k.Sort((p, q) => p.x.CompareTo(q.x));
+            float Lin(float s)
+            {
+                if (s <= k[0].x) return k[0].y;
+                for (int i = 0; i + 1 < k.Count; i++) if (s <= k[i + 1].x) return Mathf.Lerp(k[i].y, k[i + 1].y, (s - k[i].x) / Mathf.Max(0.01f, k[i + 1].x - k[i].x));
+                return k[k.Count - 1].y;
+            }
+            float H(float s) { float t = 0; for (int i = -4; i <= 4; i++) t += Lin(s + i * Round / 4f) * (i == -4 || i == 4 ? 0.5f : 1f); return t / 8f; }
+            var l = new List<Vector3>();
+            for (int i = 0; i + 1 < f.Length; i++)
+            {
+                l.Add(new Vector3(f[i].x, H(cum[i]), f[i].z));
+                float seg = cum[i + 1] - cum[i]; int n = Mathf.CeilToInt(seg / 2f);
+                for (int j = 1; j < n; j++)
+                {
+                    float s = cum[i] + seg * j / n;
+                    if (Mathf.Abs(H(s - 2.2f) - H(s)) < 1e-4f && Mathf.Abs(H(s + 2.2f) - H(s)) < 1e-4f) continue; // level here
+                    var p = Vector3.Lerp(f[i], f[i + 1], (float)j / n); p.y = H(s); l.Add(p);
+                }
+            }
+            l.Add(new Vector3(f[f.Length - 1].x, hb, f[f.Length - 1].z));
+            l[0] = new Vector3(l[0].x, ha, l[0].z);
+            e.pts = l.ToArray(); Measure(e);
+        }
+
+        static void Measure(Edge e)
+        {
+            e.cum = new float[e.pts.Length];
+            e.min = e.max = new Vector2(e.pts[0].x, e.pts[0].z);
+            for (int i = 0; i < e.pts.Length; i++)
+            {
+                if (i > 0) e.cum[i] = e.cum[i - 1] + Vector3.Distance(e.pts[i - 1], e.pts[i]);
+                var q = new Vector2(e.pts[i].x, e.pts[i].z); e.min = Vector2.Min(e.min, q); e.max = Vector2.Max(e.max, q);
+            }
+            e.len = e.cum[e.pts.Length - 1];
+        }
+
+        /// <summary>A road from node a to node b through the given points (the node centres are added at both ends).</summary>
         public int AddEdge(int a, int b, IList<Vector3> mid = null, float speed = 9f)
         {
             var l = new List<Vector3> { nodes[a].p };
             if (mid != null) foreach (var m in mid) if ((m - l[l.Count - 1]).sqrMagnitude > 0.01f) l.Add(m);
             if ((nodes[b].p - l[l.Count - 1]).sqrMagnitude > 0.01f) l.Add(nodes[b].p);
-            var e = new Edge { a = a, b = b, pts = l.ToArray(), speed = speed };
-            e.cum = new float[e.pts.Length];
-            for (int i = 1; i < e.pts.Length; i++) e.cum[i] = e.cum[i - 1] + Vector3.Distance(e.pts[i - 1], e.pts[i]);
-            e.len = e.cum[e.pts.Length - 1];
+            var e = new Edge { a = a, b = b, pts = l.ToArray(), flat = l.ToArray(), speed = speed };
+            Measure(e);
             edges.Add(e);
             nodes[a].edges.Add(edges.Count - 1); nodes[b].edges.Add(edges.Count - 1);
             return edges.Count - 1;
@@ -205,6 +263,7 @@ namespace TF
                 }
             }
             l.Add(t);
+            for (int i = 1; i < l.Count - 1; i++) l[i] = new Vector3(l[i].x, Mathf.Lerp(s.y, t.y, i / (l.Count - 1f)), l[i].z);
             p = new Path(l);
             turns[key] = p;
             return p;

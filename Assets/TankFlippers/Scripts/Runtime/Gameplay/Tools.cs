@@ -254,6 +254,8 @@ namespace TF
                 }
             }
             else aimPoint = origin + dir * reach;
+            // Sea Life Bay's giant tanks are none of the ordinary tools' business (GiantUpdate has its own reach and rules)
+            if (aimTank != null && aimTank.v != null && aimTank.v.Giant) { aimTank = null; if (aimProp != null && aimProp.tank >= 0) aimProp = null; if (main.collider != null && world.TankOf(main.collider) != null) hitG = hitN = false; }
             np.AimPoint = aimPoint;
             // the brush and the vac reach further into a deep tank (next frame's ray; the glass is always hit first)
             deepReach = (tool == ToolId.Brush || tool == ToolId.GravelVac) && aimTank != null && aimTank.v != null ? aimTank.v.DeepReach : 0f;
@@ -314,6 +316,7 @@ namespace TF
                 ulong carriedTiny = world.CarriedBy(NetBoot.LocalId);
                 if (LocalTiny) using_ = TinyUpdate(cam.transform, dt);
                 else if (carriedTiny != World.NoOne) using_ = TinyCarryUpdate(carriedTiny, dt);
+                else if (!reelHandled && GiantUpdate(origin, dir, dt, held, carry, out bool gUse)) using_ = gUse;
                 else if (carry >= 0) using_ = CarryUpdate(carry, dt, out alt);
                 else if (TinyPickUpdate(held, carry, origin, dir)) using_ = false;
                 else switch (tool)
@@ -723,6 +726,7 @@ namespace TF
                     if (world.bench.prop >= 0 && world.props.TryGetValue(world.bench.prop, out var onb)) return held != null ? "The bench is busy (" + onb.def.name + ")" : "Work on the " + onb.def.name;
                     if (held != null && held.def.cat == ItemCat.Equipment) return (held.broken ? "Take the " + held.def.name + " apart and fix it" : "Service the " + held.def.name + " (take it apart, clean it)") + " (Spare Parts Kits: " + Meta.I.supplies[1] + ")";
                     return "Repair bench: bring broken equipment and take it apart here";
+                case IK.Lift: return ParkView.LiftPrompt(st.id);
                 case IK.Computer: return "Use shop PC";
                 case IK.StoreItem:
                 case IK.StoreFish: return TownView.BuyPrompt(st.kind, st.id, held);
@@ -785,6 +789,7 @@ namespace TF
         {
             switch (st.kind)
             {
+                case IK.Lift: { byte li = (byte)(st.id >> 2), lu = ParkView.LiftWant(st.id); Cmd(w => w.B(TF.Cmd.Lift).B(li).B(lu)); Sfx.Play(SfxId.Click, 0.6f); return; }
                 case IK.Computer: Phone.Open(); return;
                 case IK.StoreItem:
                 case IK.StoreFish: { int sid = st.id; Cmd(w => w.B(TF.Cmd.StoreBuy).I(sid)); if (vm) vm.Grab(); return; }

@@ -141,6 +141,72 @@ namespace TF
             p = sP; n = sN; rock = sRock;
         }
 
+        // ---- giant tanks: a big head on a telescopic pole
+        Transform pole; bool giantPose; Vector3 gripHome, poleAxis;
+
+        void EndGiant()
+        {
+            if (!giantPose) return;
+            giantPose = false; grip.localPosition = gripHome;
+            if (pole != null) pole.gameObject.SetActive(false);
+            if (inner != null) inner.localScale = Vector3.one;
+            if (arm != null) { if (tool == ToolId.Sponge) arm.SetHand(0.34f, 0.3f); else arm.SetHand(0.4f, 0.35f); }
+        }
+
+        /// <summary>The sponge / magnet head (scaled by G) on a giant pane at p, on a pole down to the user's hands at `hand`.
+        /// n = the glass' outward normal, K = the tank's scale (glass thickness), inside = the inner pad is on the far side.</summary>
+        public void PoseGiant(Vector3 p, Vector3 n, float G, float press, Vector3 hand, float K, bool inside)
+        {
+            Smooth(ref p, ref n, tool == ToolId.Sponge, out float rock);
+            if (!giantPose)
+            {
+                giantPose = true; gripHome = grip.localPosition;
+                if (arm != null) arm.SetHand(0.86f, 0.72f);
+                if (pole == null)
+                {
+                    // three telescopic sections, thick at the hands, thin at the head (unit length along +y, hands at 0)
+                    var mb = new MB();
+                    Color32 a = accent, s = Mats.C32("c8d0d8"), d = Mats.C32("2a3038");
+                    mb.Cylinder(Vector3.zero, 0.36f, 0.03f, 0.03f, 10, a);
+                    mb.Cylinder(new Vector3(0, 0.34f, 0), 0.03f, 0.042f, 0.042f, 10, d);
+                    mb.Cylinder(new Vector3(0, 0.36f, 0), 0.33f, 0.025f, 0.025f, 10, s);
+                    mb.Cylinder(new Vector3(0, 0.67f, 0), 0.03f, 0.036f, 0.036f, 10, d);
+                    mb.Cylinder(new Vector3(0, 0.69f, 0), 0.31f, 0.02f, 0.02f, 10, a);
+                    pole = Mats.MakeObj("GiantPole", mb.ToMesh("giant_pole"), Mats.Vertex, transform, true).transform;
+                }
+            }
+            if (!pole.gameObject.activeSelf) pole.gameObject.SetActive(true);
+            model.SetPositionAndRotation(p + n * 0.01f, Quaternion.LookRotation(-n, UpOn(n)) * Quaternion.Euler(0, 0, rock));
+            press = Mathf.Clamp01(press);
+            model.localScale = tool == ToolId.Sponge ? new Vector3(1f + press * 0.1f, 1f + press * 0.1f, 1f - press * 0.32f) * G : Vector3.one * G;
+            if (inner != null)
+            {
+                if (inner.gameObject.activeSelf != inside) inner.gameObject.SetActive(inside);
+                inner.SetPositionAndRotation(p - n * 0.014f * K, Quaternion.LookRotation(n, UpOn(n)));
+                inner.localScale = Vector3.one * G;
+            }
+            var head = model.TransformPoint(new Vector3(0, 0, tool == ToolId.Sponge ? -0.105f : -0.055f));
+            poleAxis = (head - hand).normalized;
+            var butt = hand - poleAxis * 0.55f;
+            pole.SetPositionAndRotation(butt, Quaternion.FromToRotation(Vector3.up, poleAxis));
+            pole.localScale = new Vector3(1f, Vector3.Distance(butt, head), 1f);
+            grip.position = hand;
+        }
+
+        /// <summary>The local arm holding the pole.</summary>
+        public void PoseGiantArm(Vector3 shoulder)
+        {
+            if (arm == null) return;
+            ShowArm(true);
+            var hand = grip.position;
+            var fwd = hand - shoulder; if (fwd.sqrMagnitude < 1e-4f) fwd = Vector3.forward; fwd.Normalize();
+            var up = Vector3.Cross(fwd, -Vector3.ProjectOnPlane(poleAxis, fwd).normalized);
+            if (up.sqrMagnitude < 1e-4f) up = Vector3.up;
+            var rot = Quaternion.LookRotation(fwd, up.normalized);
+            var cam = PlayerController.Cam != null ? PlayerController.Cam.transform : null;
+            arm.Pose(shoulder, hand - rot * ArmRig.FistCentre, rot, ArmRig.ElbowHint(cam, true));
+        }
+
         public void ShowArm(bool on) { if (arm != null) arm.Show(on); }
 
         /// <summary>Finger pose of the local arm (0 open … 1 fist), eased.</summary>
@@ -189,6 +255,7 @@ namespace TF
         /// <summary>Sponge / outer magnet pressed onto a surface. n points out of the surface (towards the user).</summary>
         public void PoseSurface(Vector3 p, Vector3 n, float press)
         {
+            EndGiant();
             Smooth(ref p, ref n, tool == ToolId.Sponge, out float rock);
             model.SetPositionAndRotation(p + n * 0.003f * S, Quaternion.LookRotation(-n, UpOn(n)) * Quaternion.Euler(0, 0, rock));
             if (tool == ToolId.Sponge) model.localScale = new Vector3(1f + press * 0.1f, 1f + press * 0.1f, 1f - press * 0.32f);

@@ -10,6 +10,7 @@ Shader "TF/Water"
         _FoamColor ("Foam", Color) = (0.92,1,1,0.9)
         _WaveAmp ("Wave Amp", Float) = 0.008
         _WaveFreq ("Wave Freq", Float) = 9
+        _Unit ("World metres per tank unit", Float) = 1
         _Highlight ("Highlight", Float) = 0
         _Lit ("LED on", Range(0,1)) = 1
         _LedColor ("LED colour", Color) = (0,0,0,0)
@@ -43,6 +44,7 @@ Shader "TF/Water"
                 half4 _FoamColor;
                 half _WaveAmp;
                 half _WaveFreq;
+                float _Unit;
                 half _Highlight;
                 half _Lit;
                 half4 _LedColor;
@@ -111,7 +113,7 @@ Shader "TF/Water"
                     // a floor, not a lid: from standing height you look down through the surface into the tank
                     alpha = max(alpha, 0.2 + band * 0.12);
                     float2 e = min(i.uv, 1.0 - i.uv);
-                    half rimFoam = 1.0 - smoothstep(0.0, 0.035, min(e.x, e.y));
+                    half rimFoam = 1.0 - smoothstep(0.0, _Unit > 1.5 ? 0.012 : 0.035, min(e.x, e.y));
                     col = lerp(col, _FoamColor.rgb, rimFoam * _FoamColor.a);
                     alpha = max(alpha, rimFoam * 0.8);
                 }
@@ -123,7 +125,7 @@ Shader "TF/Water"
                     alpha = max(alpha, men * 0.8);
                 }
                 // contact foam with objects
-                half contact = 1.0 - smoothstep(0.0, 0.03, thick);
+                half contact = 1.0 - smoothstep(0.0, 0.03 * max(1.0, _Unit * 0.5), thick);
                 col = lerp(col, _FoamColor.rgb, contact * 0.5 * up);
 
                 half fres = pow(1.0 - saturate(dot(N, V)), 3.0);
@@ -139,6 +141,25 @@ Shader "TF/Water"
                 col = lerp(col, col * half3(0.78, 0.88, 1.08), 1.0 - _Lit);
                 alpha = saturate(alpha * lerp(1.0, 0.6, _Lit * (1.0 - room)) + (1.0 - _Lit) * 0.07);
                 col += _LedColor.rgb * (0.02 + 0.08 * vert * vert) * (0.6 + 0.6 * (1.0 - room));
+                if (_Unit > 1.5)
+                {
+                    // a house-sized tank glows like the open sea: what's further away sinks into blue (lighter towards the
+                    // surface), and shafts of light lean through it
+                    half far = 1.0 - exp(-thick / _Unit * 1.35);
+                    half h = up > 0.5 ? 1.0 : saturate(i.uv.y);
+                    half3 sea = lerp(half3(0.012, 0.085, 0.24), half3(0.05, 0.40, 0.68), h * h);
+                    float across = dot(i.positionWS.xz, normalize(float2(-N.z, N.x) + 1e-4)) + i.positionWS.y * 0.45;
+                    half shaft = saturate(sin(across * 0.62 + _Time.y * 0.12) * 0.6 + sin(across * 1.37 - _Time.y * 0.17) * 0.4 - 0.15);
+                    sea += half3(0.10, 0.26, 0.30) * shaft * h * (up > 0.5 ? 0.0 : 1.0);
+                    sea = lerp(sea, _MurkColor.rgb * (0.35 + 0.5 * h), _Murk * 0.75) * (0.85 + 0.45 * room);
+                    if (up > 0.5) { col = lerp(col, sea, 0.55 * far); alpha = max(alpha, far * 0.6); }
+                    else
+                    {
+                        half rim = smoothstep(0.985, 0.995, i.uv.y);
+                        col = lerp(sea, _FoamColor.rgb, rim * 0.7);
+                        alpha = max(0.10 + 0.80 * far, rim * 0.8);
+                    }
+                }
                 col += _Highlight * half3(0.2, 0.18, 0.05);
                 return half4(col, saturate(alpha));
             }

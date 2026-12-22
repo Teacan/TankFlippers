@@ -52,6 +52,9 @@ namespace TF
         float sendT;
         ParticleSystem sprayFx;
 
+        /// <summary>Where this remote player's own machine says they are (before the seat or a carrier's hand moves them).</summary>
+        public Vector3 NetPos { get; private set; }
+        bool netPosSet;
         struct Snap { public float t; public Vector3 pos; public float yaw, pitch; }
         readonly List<Snap> buf = new List<Snap>();
 
@@ -178,7 +181,8 @@ namespace TF
                     if (h != null) transform.position = HoldPoint(h);
                 }
                 // riding in the van: sit in the seat of the van as this screen places it (the streamed position lags
-                // behind a moving van, so a passenger used to stand somewhere in the cab or poke out of the bonnet)
+                // behind a moving van, so a passenger used to stand somewhere in the cab or poke out of the bonnet).
+                // The van itself follows the driver's NetPos, never this transform: the two would hold each other in place
                 int vs = VanSeat;
                 if (vs >= 0) transform.SetPositionAndRotation(VanDrive.I.SeatWorld(vs), Quaternion.Euler(0, VanDrive.I.Yaw, 0));
                 if (tag)
@@ -222,7 +226,7 @@ namespace TF
                 if (!IsOwner && inTank && !riding)
                 {
                     // swimming: lie flat when moving, a little kick
-                    swimK = Mathf.Lerp(swimK, Mathf.Clamp01(speed / 0.15f), 1 - Mathf.Exp(-5f * dt));
+                    swimK = Mathf.Lerp(swimK, Mathf.Clamp01(speed / (0.15f * scale / World.TinyScale)), 1 - Mathf.Exp(-5f * dt));
                     // lie forward around the hips (the rig rolls and kicks by itself: CharRig.swim)
                     var rot = Quaternion.Euler(75f * swimK, 0, 0);
                     var pivot = Vector3.up * 0.95f * scale; // the rig is scaled, its local position is not: a full-size pivot threw the tiny swimmer up into the air
@@ -291,7 +295,7 @@ namespace TF
                 worldNetBag = null;
                 return false;
             }
-            bool tiny = scale < 0.5f;
+            bool tiny = World.I.TinyState(OwnerClientId) == World.TinyTank; // (a diver: shrunk, or at full size in a giant tank)
             var want = tiny && (ToolId)tool == ToolId.Brush ? WorldTool.HandBrushId : (ToolId)tool; // a tiny diver scrubs with a hand brush
             if (remoteWt == null || remoteWt.tool != want)
             {
@@ -331,6 +335,17 @@ namespace TF
                 worldNetBag = null;
                 return true;
             }
+            // on a giant tank's glass: the pole tool
+            if (World.I.HasGiants && ((ToolId)tool == ToolId.Sponge || (ToolId)tool == ToolId.Scraper))
+                foreach (var t in World.I.tanks.Values)
+                    if (t.v != null && t.v.Giant && t.v.DistTo(p) < 0.35f * t.v.K && Vector3.Distance(eye, p) > 1.2f)
+                    {
+                        if (Physics.Raycast(eye, (p - eye).normalized, out var gh, Vector3.Distance(eye, p) + 1f, 1 << Layers.Glass, QueryTriggerInteraction.Ignore)) n = gh.normal;
+                        var hands = transform.position + transform.rotation * new Vector3(0.22f, 1.2f, 0.45f);
+                        remoteWt.PoseGiant(p, n, PlayerTools.GiantHead(t.v), 0.5f, hands, t.v.K, (ToolId)tool == ToolId.Scraper || remoteWt.magnet);
+                        worldNetBag = null;
+                        return true;
+                    }
             switch ((ToolId)tool)
             {
                 case ToolId.Sponge:
@@ -405,8 +420,9 @@ namespace TF
             float k = b.t > a.t ? Mathf.Clamp01((rt - a.t) / (b.t - a.t)) : 1f;
             if (rt > buf[buf.Count - 1].t) { a = b = buf[buf.Count - 1]; k = 1; }
             var pos = Vector3.Lerp(a.pos, b.pos, k);
-            if ((transform.position - pos).sqrMagnitude > 25f) transform.position = pos;
-            else transform.position = Vector3.Lerp(transform.position, pos, 1 - Mathf.Exp(-30 * Time.deltaTime));
+            // smoothed from its own last value, not from the transform: a seat or a carrier's hand may have moved that
+            NetPos = !netPosSet || (NetPos - pos).sqrMagnitude > 25f ? pos : Vector3.Lerp(NetPos, pos, 1 - Mathf.Exp(-30 * Time.deltaTime));
+            netPosSet = true; transform.position = NetPos;
             yaw = Mathf.LerpAngle(a.yaw, b.yaw, k); pitch = Mathf.LerpAngle(a.pitch, b.pitch, k);
             transform.rotation = Quaternion.Euler(0, yaw, 0);
             while (buf.Count > 2 && buf[1].t < rt - 0.5f) buf.RemoveAt(0);

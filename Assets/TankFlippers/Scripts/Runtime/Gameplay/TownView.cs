@@ -316,6 +316,7 @@ namespace TF
                 }
                 p.hop = Mathf.Max(0, p.hop - dt);
                 p.pos = a + ab * p.s + side * p.lat;
+                p.pos.y = Locations.GroundY(info, root, p.pos) + 0.03f;
                 p.rig.transform.parent.position = p.pos + Vector3.up * (Mathf.Sin(Mathf.Clamp01(p.hop / 0.35f) * Mathf.PI) * 0.3f);
                 var face = fwd * p.dir;
                 p.rig.transform.parent.rotation = Quaternion.Slerp(p.rig.transform.parent.rotation, Quaternion.LookRotation(face), 1 - Mathf.Exp(-8 * dt));
@@ -499,7 +500,7 @@ namespace TF
         {
             var a = c.path.At(c.s, out var d);
             var b = c.path.At(c.s + 2.2f, out _);
-            var look = b - a; look.y = 0;
+            var look = b - a; // (along the slope)
             if (look.sqrMagnitude < 0.3f) look = d;
             c.tf.position = root.TransformPoint(a);
             c.tf.rotation = Quaternion.Slerp(c.tf.rotation, root.rotation * Quaternion.LookRotation(look), k);
@@ -570,7 +571,7 @@ namespace TF
                 {
                     var d = o - p; d.y = 0;
                     float fd = Vector3.Dot(d, f), sd = Mathf.Abs(Vector3.Dot(d, side));
-                    if (fd > 0 && fd < look && sd < 1.6f) { gap = Mathf.Min(gap, fd - c.len * 0.5f); byPlayer = true; }
+                    if (fd > 0 && fd < look && sd < 1.6f && Mathf.Abs(o.y - p.y) < 6f) { gap = Mathf.Min(gap, fd - c.len * 0.5f); byPlayer = true; }
                 }
                 foreach (var o in cars)
                 {

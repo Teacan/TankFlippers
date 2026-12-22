@@ -80,6 +80,9 @@ namespace TF
                 case "houses": yield return TestBot.Houses(); break;
                 case "venues": yield return TestBot.Venues(); break;
                 case "terrain": yield return TestBot.Terrain(); break;
+                case "park": yield return TestBot.Park(); break;
+                case "parkhost": yield return TestBot.ParkHost(); break;
+                case "parkjoin": yield return TestBot.ParkJoin(); break;
                 case "heist": yield return TestBot.Heist(); break;
                 case "decorate": yield return TestBot.Decorate(); break;
                 case "ui": yield return TestBot.Ui(); break;

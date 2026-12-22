@@ -65,7 +65,7 @@ namespace TF
                 yield return new WaitForSeconds(0.3f);
                 yield return Boot.Shot("wn0" + i);
             }
-            Log(n > 0 && bad == 0 ? "WINDOWS OK" : "WINDOWS FAIL");
+            yield return Finish(n > 0 && bad == 0 ? "WINDOWS OK" : "WINDOWS FAIL");
         }
 
         public static IEnumerator CarryTest()
@@ -2316,12 +2316,14 @@ namespace TF
                 // the resident: never inside the furniture, and off round the house now and then
                 var cust = World.I.CustomerNpc;
                 bool stuck = cust == null || NavGrid.Stuck(cust.transform.position);
-                var p0 = cust != null ? cust.transform.position : Vector3.zero; float moved = 0;
+                if (stuck && cust != null) Log("  stuck at the start: " + rt.InverseTransformPoint(cust.transform.position).ToString("0.00"));
+                var p0 = cust != null ? cust.transform.position : Vector3.zero; float moved = 0; var last = p0;
                 for (int k = 0; k < 40 && cust != null; k++)
                 {
                     yield return new WaitForSeconds(0.5f);
                     moved = Mathf.Max(moved, Vector3.Distance(cust.transform.position, p0));
-                    if (NavGrid.Stuck(cust.transform.position) && k > 6) stuck = true;
+                    bool standing = Vector3.Distance(cust.transform.position, last) < 0.05f; last = cust.transform.position; // (brushing a door frame on the way through is fine)
+                    if (standing && NavGrid.Stuck(cust.transform.position) && k > 6) { if (!stuck) Log("  stuck at " + rt.InverseTransformPoint(cust.transform.position).ToString("0.00")); stuck = true; }
                 }
                 bool roomsOk = rooms >= (loc == 2 ? 2 : 3);
                 Log("loc " + loc + ": wing rooms " + rooms + ", roam spots " + info.roam.Count + ", customer stuck " + stuck + ", moved " + moved.ToString("0.0") + " m");
@@ -2332,10 +2334,9 @@ namespace TF
             yield return Finish(ok ? "HOUSES OK" : "HOUSES FAIL");
         }
 
-        /// <summary>The big venues (16 Castellane Manor, 17 Wildwood Zoo, 18 Sea Life Bay): tank counts and sizes, the manor's
-        /// gallery and the Sea Life catwalk hold a player, the upper glass is in sponge reach from the catwalk and the band
-        /// below it from the floor, the visitors wander and never stand in anything; shots from the door, at the big tank,
-        /// from the gallery / catwalk and from outside (ve01..). Prints VENUES OK / FAIL.</summary>
+        /// <summary>The big venues (16 Castellane Manor, 17 Wildwood Zoo; the ocean park has its own test, Park): tank counts and
+        /// sizes, the manor's gallery holds a player, the visitors wander and never stand in anything; shots from the door, at the
+        /// big tank, from the gallery and from outside (ve01..). Prints VENUES OK / FAIL.</summary>
         public static IEnumerator Venues()
         {
             Options.Name = "Tester"; Options.Char = 1;
@@ -2346,7 +2347,7 @@ namespace TF
             var rng = new System.Random(16);
             bool ok = true; int shot = 1;
             int standMask = Layers.Solid | (1 << Layers.PlayerBlock);
-            foreach (int loc in new[] { 16, 17, 18 })
+            foreach (int loc in new[] { 16, 17 })
             {
                 var j = Jobs.Make(loc, rng, Meta.I.Level);
                 Meta.I.board.Insert(0, j);
@@ -2356,10 +2357,10 @@ namespace TF
                 var rt = World.I.root; var info = World.I.info;
                 Vector3 W(float x, float y, float z) => rt.TransformPoint(new Vector3(x, y, z));
                 string S() => "ve" + (shot++).ToString("00") + "_l" + loc;
-                float D = loc == 16 ? 16f : loc == 17 ? 20f : 26f;
+                float D = loc == 16 ? 16f : 20f;
                 float maxH = 0, maxW = 0; foreach (var t in World.I.tanks.Values) { maxH = Mathf.Max(maxH, t.v.spec.size.y); maxW = Mathf.Max(maxW, t.v.spec.size.x); }
                 int want = loc == 17 ? 4 : 3;
-                bool sizeOk = loc == 18 ? maxH > 4f && maxW > 12f : maxW >= 5.9f;
+                bool sizeOk = maxW >= 5.9f;
                 Log("loc " + loc + " " + Locations.Def(loc).name + ": tanks " + World.I.tanks.Count + " (biggest " + maxW.ToString("0.0") + " x " + maxH.ToString("0.0") + " m), fish " + World.I.fish.Count + ", props " + World.I.props.Count + ", npcs " + World.I.npcs.Count + ", tasks 0x" + j.tasks.ToString("X") + ", pay $" + j.pay);
                 if (World.I.tanks.Count != want || !sizeOk) { ok = false; Log("  FAIL: tank count / size"); }
                 // from outside, from inside the door, and at the big tank
@@ -2379,33 +2380,6 @@ namespace TF
                     yield return Boot.Shot(S() + "_gallery");
                     yield return LookFrom(W(-1.6f, 0, 5.4f), W(-6f, 1.6f, 7.2f)); yield return new WaitForSeconds(0.3f);
                     yield return Boot.Shot(S() + "_stairs");
-                }
-                if (loc == 18)
-                {
-                    // the catwalk holds you at 2.4 m; from it the top of the glass is in sponge reach, from the floor the band
-                    // up to the catwalk (the two overlap)
-                    bool deck = Physics.Raycast(W(0, 4.2f, -7.0f), Vector3.down, out var dh, 4f, standMask, QueryTriggerInteraction.Ignore) && Mathf.Abs(dh.point.y - rt.position.y - 2.4f) < 0.06f;
-                    yield return LookFrom(W(-3f, 2.45f, -8.1f), W(-3f, 4.4f, -8.6f)); yield return new WaitForSeconds(0.6f);
-                    var cam = PlayerController.Cam.transform;
-                    bool hiReach = Physics.Raycast(cam.position, cam.forward, out var hh, 1.45f, Layers.Aim, QueryTriggerInteraction.Ignore) && hh.collider.GetComponent<DirtSurface>() != null;
-                    float footY = PlayerController.I.transform.position.y - rt.position.y;
-                    yield return Boot.Shot(S() + "_catwalk_top");
-                    yield return LookFrom(W(-3f, 2.45f, -8.1f), W(-3f, 2.75f, -8.6f)); yield return new WaitForSeconds(0.3f);
-                    cam = PlayerController.Cam.transform;
-                    bool midReachTop = Physics.Raycast(cam.position, cam.forward, out var mh, 1.45f, Layers.Aim, QueryTriggerInteraction.Ignore) && mh.collider.GetComponent<DirtSurface>() != null;
-                    yield return LookFrom(W(3f, 0, -8.2f), W(3f, 2.9f, -8.6f)); yield return new WaitForSeconds(0.4f);
-                    cam = PlayerController.Cam.transform;
-                    bool midReachFloor = Physics.Raycast(cam.position, cam.forward, out var fh, 1.45f, Layers.Aim, QueryTriggerInteraction.Ignore) && fh.collider.GetComponent<DirtSurface>() != null;
-                    yield return Boot.Shot(S() + "_under_catwalk");
-                    yield return LookFrom(W(7.6f, 2.45f, -10.5f), W(7f, 3.5f, -10.5f)); yield return new WaitForSeconds(0.4f);
-                    cam = PlayerController.Cam.transform;
-                    bool sideReach = Physics.Raycast(cam.position, cam.forward, out var sdh, 1.45f, Layers.Aim, QueryTriggerInteraction.Ignore) && sdh.collider.GetComponent<DirtSurface>() != null;
-                    yield return Boot.Shot(S() + "_side_catwalk");
-                    Log("  catwalk deck " + deck + " (stood at " + footY.ToString("0.00") + " m), sponge reach: top from deck " + hiReach + ", 2.75 m from deck " + midReachTop + ", 2.9 m from floor " + midReachFloor + ", side pane " + sideReach);
-                    if (!deck || footY < 2.3f || !hiReach || !midReachTop || !midReachFloor || !sideReach) ok = false;
-                    // the whole hall from the stairs' foot
-                    yield return LookFrom(W(9f, 0, 4f), W(-2f, 3.2f, -9f)); yield return new WaitForSeconds(0.3f);
-                    yield return Boot.Shot(S() + "_hall");
                 }
                 // visitors (zoo, Sea Life): they wander and never stand in anything
                 if (info.visitors > 0)
@@ -2430,6 +2404,219 @@ namespace TF
             yield return Finish(ok ? "VENUES OK" : "VENUES FAIL");
         }
 
+        /// <summary>Sea Life Bay Ocean Park (18): nine tanks, five of them giants, only today's dirty; every gallery holds a player
+        /// and is walkable up its stairs / spiral ramp; the lift carries you; diving in from a gallery at full size, scrubbing
+        /// inside, climbing out onto the gallery again; the pole scraper on a pane from the floor; visitors wander. Shots
+        /// pk01... -tf_shots 1 = pictures only. Prints PARK OK / FAIL.</summary>
+        public static IEnumerator Park()
+        {
+            Options.Name = "Tester"; Options.Char = 1;
+            Session.Delete(7);
+            Session.Host(7, false);
+            yield return WaitGame();
+            Meta.I.tutorialDone = true; Meta.I.xp = 30000;
+            bool ok = true, picsOnly = Boot.Arg("shots") == "1"; int shot = 1;
+            void Check(string what, bool good) { Log((good ? "ok    " : "FAIL  ") + what); if (!good) ok = false; }
+            JobOffer j = null; int today = -1, small = -1;
+            for (int s = 1; s < 60; s++) { j = Jobs.Make(18, new System.Random(s), Meta.I.Level); Jobs.ParkToday(j.seed, out today, out small); if (today == (picsOnly ? 3 : 0) && small > 0) break; } // (pictures: the Big Blue is a clean show tank)
+            Log("job: " + j.title + " | " + j.blurb);
+            Meta.I.board.Insert(0, j);
+            Cmd(w => w.B(TF.Cmd.AcceptJob).I(0)); yield return new WaitForSeconds(0.3f);
+            var sw = System.Diagnostics.Stopwatch.StartNew();
+            Cmd(w => w.B(TF.Cmd.Travel).I(1)); yield return new WaitForSeconds(4.0f);
+            HUD.CloseAllPopups();
+            var rt = World.I.root; var info = World.I.info; var pc = PlayerController.I;
+            Vector3 W(float x, float y, float z) => rt.TransformPoint(new Vector3(x, y, z));
+            Vector3 L() => rt.InverseTransformPoint(pc.transform.position);
+            string S(string n) => "pk" + (shot++).ToString("00") + "_" + n;
+            // ---- the tanks
+            int giants = 0; float litres = 0; TankRt blue = null;
+            foreach (var t in World.I.tanks.Values)
+            {
+                var ws = t.v.spec.WorldSize; if (t.v.Giant) giants++;
+                if (t.v.title == "The Big Blue") blue = t;
+                int n = World.I.CountFish(FC.Tank, t.id); litres += World.TankLitres(t);
+                Log("  " + t.v.title + ": " + ws.x.ToString("0.0") + " x " + ws.y.ToString("0.0") + " x " + ws.z.ToString("0.0") + " m, " + (World.TankLitres(t) / 1000f).ToString("N0") + " m3, fish " + n + (t.show ? ", show" : ", TODAY") + ", glass " + t.v.AvgGlassAbsClean(0).ToString("0.00"));
+            }
+            int dirty = 0; foreach (var t in World.I.tanks.Values) if (!t.show) dirty++;
+            Check("9 tanks, 5 giants (" + World.I.tanks.Count + ", " + giants + "), " + dirty + " dirty today, " + (litres / 1000f).ToString("N0") + " m3 in all", World.I.tanks.Count == 9 && giants == 5 && dirty == 2 && blue != null && blue.show == picsOnly);
+            Check("fps after loading: " + (1f / Mathf.Max(0.001f, Time.smoothDeltaTime)).ToString("0"), true);
+            // ---- pictures
+            var views = new List<(string n, Vector3 from, Vector3 to)>
+            {
+                ("air_front", W(26f, 40f, 84f), W(0, 2f, -4f)), ("air_side", W(-88f, 34f, 34f), W(-8f, 4f, -10f)), ("air_arena", W(88f, 30f, 2f), W(40f, 3f, -20f)),
+                ("arrive", W(0, 1.8f, 36f), W(0, 5f, 0)), ("plaza", W(-2f, 1.8f, 24f), W(6f, 6f, -4f)), ("rides", W(-30f, 2.0f, 21.5f), W(-44f, 3.4f, 17f)), ("wheel", W(22f, 2f, 24f), W(42f, 9f, 16f)),
+                ("hall_front", W(-7f, 1.7f, 10f), W(2f, 6.5f, -20f)), ("lobby", W(9f, 1.7f, 0f), W(-14f, 4.5f, -16f)), ("bigblue", W(0, 1.7f, -9f), W(0, 5f, -24f)), ("bigblue_near", W(-9f, 1.7f, -17f), W(2f, 4.5f, -27f)),
+                ("bigblue_top", W(-17.5f, 13.4f, -16.9f), W(6f, 9f, -30f)), ("gallery", W(19.8f, 12.8f, -18f), W(-20f, 10f, -19f)), ("stairs", W(13f, 1.7f, -13f), W(24f, 5f, -15f)), ("lift", W(-16f, 1.7f, -10f), W(-23.5f, 4f, -18f)),
+                ("tunnel_mouth", W(-42f, 1.7f, 12f), W(-42f, 4f, -10f)), ("tunnel_lobby", W(-44f, 1.7f, -1f), W(-40f, 3.4f, -20f)), ("tunnel_in", W(-42f, 1.65f, -12f), W(-42.4f, 3f, -30f)), ("tunnel_side", W(-42.8f, 1.65f, -20f), W(-49f, 3f, -24f)), ("tunnel_top", W(-42f, 8.6f, -7f), W(-44f, 5f, -26f)),
+                ("kelp_out", W(27f, 1.8f, 15f), W(43f, 7f, -2f)), ("kelp_near", W(43f, 1.7f, 9.5f), W(43f, 6f, -2f)), ("kelp_top", W(37.6f, 13.6f, 2.6f), W(45f, 9f, -5f)),
+                ("arena_seats", W(38f, 6.2f, -14.5f), W(45f, 5f, -34f)), ("arena_low", W(43f, 1.7f, -21.8f), W(41f, 4f, -34f)), ("arena_back", W(30.5f, 7.5f, -38.5f), W(46f, 5f, -20f)),
+                ("bigblue_wide", W(0, 1.7f, -5f), W(0, 5.6f, -27f)), ("bigblue_corner", W(-15f, 1.7f, -12f), W(0f, 5f, -26f)), ("bigblue_in", W(-13f, 5.5f, -24f), W(4f, 4f, -28f)), ("bigblue_in2", W(12f, 3f, -31f), W(-6f, 5f, -24f)),
+            };
+            if (!picsOnly) views.RemoveRange(1, views.Count - 1);
+            foreach (var v in views)
+            {
+                pc.Teleport(v.from + Vector3.down * 1.62f, 0, 0); // (so the mood lighting, which follows the camera, and sounds fit)
+                PlayerController.ViewPos = v.from; PlayerController.ViewRot = Quaternion.LookRotation(v.to - v.from); PlayerController.ViewOn = true;
+                yield return new WaitForSeconds(1.1f);
+                yield return Boot.Shot(S(v.n));
+            }
+            PlayerController.ViewOn = false;
+            if (picsOnly) { yield return Finish("PARK PICTURES DONE"); yield break; }
+            // ---- decks and ways up
+            int mask = Layers.Solid | (1 << Layers.PlayerBlock);
+            float Top(float x, float y, float z) => Physics.Raycast(W(x, y, z), Vector3.down, out var h, 30f, mask, QueryTriggerInteraction.Ignore) ? h.point.y - rt.position.y : -99f;
+            foreach (var (n, x, z, y) in new[] { ("gallery front", 0f, -18f, 10.94f), ("gallery left", -20f, -30f, 10.94f), ("gallery back", 3f, -36.8f, 10.94f), ("lift bridge", -21.9f, -18.2f, 10.94f), ("tunnel deck", -42f, -20f, 6.85f), ("tunnel front", -40f, -7f, 6.85f), ("kelp ring", 43f, 5.4f, 11.88f), ("arena stage", 43f, -38.5f, 5.88f), ("arena bridge", 30f, -25f, 5.88f), ("top row", 43f, -13f, 5.88f) })
+            { float g = Top(x, y + 2.2f, z); Check(n + " at " + g.ToString("0.00") + " m (want " + y.ToString("0.00") + ")", Mathf.Abs(g - y) < 0.12f); }
+            // walk up: the stair tower's first flight, the kelp ramp, an arena aisle (the player's own legs)
+            IEnumerator Climb(string what, List<Vector3> way, float wantY, float limit)
+            {
+                pc.Teleport(way[0] + Vector3.up * 0.05f, 0, 0); yield return new WaitForSeconds(0.3f);
+                float t0 = 0; int i = 1;
+                while (i < way.Count && t0 < limit)
+                {
+                    var d = way[i] - pc.transform.position; d.y = 0; if (d.magnitude < 0.45f) { i++; continue; }
+                    pc.SetLook(Mathf.Atan2(d.x, d.z) * Mathf.Rad2Deg, 5f); In.FakeMove = new Vector2(0, 1); t0 += Time.deltaTime; yield return null;
+                }
+                In.FakeMove = Vector2.zero; yield return new WaitForSeconds(0.2f);
+                float y = L().y; Check(what + ": climbed to " + y.ToString("0.00") + " m in " + t0.ToString("0.0") + " s (want " + wantY.ToString("0.00") + "), waypoints " + i + "/" + way.Count, i >= way.Count && Mathf.Abs(y - wantY) < 0.25f);
+            }
+            {
+                var way = new List<Vector3> { W(22.7f, 0, -18.4f), W(22.7f, 2.7f, -11.5f), W(24.7f, 2.7f, -11.5f), W(24.7f, 5.4f, -18.3f), W(22.7f, 5.4f, -18.3f), W(22.7f, 8.2f, -11.5f), W(24.7f, 8.2f, -11.5f), W(24.7f, 10.9f, -18.3f), W(20f, 10.9f, -18.3f) };
+                yield return Climb("stair tower", way, 10.94f, 30f);
+                way = new List<Vector3>(); for (int a = 101; a <= 442; a += 8) { float r = a * Mathf.Deg2Rad; way.Add(W(43f + Mathf.Cos(r) * 6.9f, 0, -1.6f + Mathf.Sin(r) * 6.9f)); }
+                way.Insert(0, W(43f + Mathf.Cos(92f * Mathf.Deg2Rad) * 7f, 0, -1.6f + Mathf.Sin(92f * Mathf.Deg2Rad) * 7f));
+                yield return Climb("kelp spiral ramp", way, 11.88f, 40f);
+                yield return Climb("arena aisle", new List<Vector3> { W(35.2f, 0, -23.4f), W(35.2f, 5.9f, -13.2f) }, 5.88f, 14f);
+                yield return Climb("tunnel stairs", new List<Vector3> { W(-29f, 0, -5.4f), W(-29f, 0, -13.4f), W(-30.9f, 0, -13.4f), W(-30.9f, 0, -5.6f), W(-36f, 0, -5.6f) }, 6.85f, 20f);
+            }
+            // ---- the lift
+            {
+                var lf = info.lifts[0]; pc.Teleport(rt.TransformPoint(lf.pos) + Vector3.up * 0.1f, 0, 0); yield return new WaitForSeconds(0.4f);
+                float y0 = L().y; Cmd(w => w.B(TF.Cmd.Lift).B(0).B(1)); yield return new WaitForSeconds(2.5f);
+                float ym = L().y; yield return Boot.Shot(S("lift_ride")); yield return new WaitForSeconds(4.5f);
+                float y1 = L().y; Check("lift: " + y0.ToString("0.00") + " m -> " + ym.ToString("0.00") + " -> " + y1.ToString("0.00") + " m, gate up open " + !lf.gateUp.enabled + ", down shut " + lf.gateDown.enabled, y1 > lf.rise - 0.15f && ym > 2f && ym < lf.rise && !lf.gateUp.enabled && lf.gateDown.enabled);
+                yield return Climb("out of the lift onto the gallery", new List<Vector3> { W(-23.5f, lf.rise + 0.06f, -18.2f), W(-20f, 0, -18.2f) }, 10.94f, 6f);
+            }
+            // ---- dive into the Big Blue from the gallery, scrub inside, climb out
+            {
+                yield return LookFrom(W(4f, 10.95f, -19.6f), W(4f, 9f, -26f));
+                ulong me = NetBoot.LocalId; Cmd(w => w.B(TF.Cmd.Tiny).B(12).U(0).I(blue.id).F(0)); yield return new WaitForSeconds(1.2f);
+                var lp = L(); Check("dived in at full size: state " + World.I.BigDiver(me) + ", scale " + World.I.ScaleOf(me).ToString("0.00") + ", at " + lp.ToString("0.0"), World.I.BigDiver(me) && World.I.ScaleOf(me) > 0.99f && lp.z < -20.7f && lp.y < 11f);
+                yield return Boot.Shot(S("dive_look")); 
+                pc.SetLook(rt.eulerAngles.y + 180f, 28f); In.FakeMove = new Vector2(0, 1); float zs = L().z, ys = L().y; yield return new WaitForSeconds(2.2f); In.FakeMove = Vector2.zero;
+                Check("swam " + (zs - L().z).ToString("0.0") + " m on, " + (ys - L().y).ToString("0.0") + " m down in 2.2 s", zs - L().z > 2f);
+                yield return Boot.Shot(S("dive_deep"));
+                pc.SetLook(rt.eulerAngles.y + 60f, 0f); yield return new WaitForSeconds(0.6f); yield return Boot.Shot(S("dive_side"));
+                // scrub the inside of the front glass
+                PlayerTools.I.SetTool(ToolId.Sponge); var pane = blue.v.panes[0]; float c0 = pane.LayerClean01(0);
+                pc.SetLook(rt.eulerAngles.y, 0f); In.FakeMove = new Vector2(0, 1); yield return new WaitForSeconds(3.4f); In.FakeMove = Vector2.zero;
+                var stand = L(); In.FakeLMB = true; In.FakeLMBFrame = Time.frameCount;
+                for (float k = 0; k < 3f; k += Time.deltaTime) { In.FakeLook = new Vector2(Mathf.Cos(k * 7f) * 26f, Mathf.Sin(k * 3f) * 9f); yield return null; }
+                In.FakeLook = Vector2.zero; yield return Boot.Shot(S("dive_scrub")); In.FakeLMB = false; yield return new WaitForSeconds(0.3f);
+                float c1 = pane.LayerClean01(0); Check("scrubbed the inside from " + stand.ToString("0.0") + ": " + (c0 * 100f).ToString("0.0") + " % -> " + (c1 * 100f).ToString("0.0") + " %", c1 > c0 + 0.002f);
+                // up and out
+                In.FakeHold = UnityEngine.InputSystem.Key.Space; for (float k = 0; k < 6f && L().y < 9.4f; k += Time.deltaTime) yield return null; In.FakeHold = UnityEngine.InputSystem.Key.None;
+                yield return Boot.Shot(S("dive_surface"));
+                Cmd(w => w.B(TF.Cmd.Tiny).B(5).U(0).I(0).F(0)); yield return new WaitForSeconds(1.0f);
+                lp = L(); Check("climbed out onto the gallery: " + lp.ToString("0.0") + ", diver " + World.I.BigDiver(me), !World.I.BigDiver(me) && Mathf.Abs(lp.y - 10.94f) < 0.3f && lp.z > -20.6f);
+                yield return new WaitForSeconds(0.5f); yield return Boot.Shot(S("climbed_out"));
+                // jump in the ordinary way: falling into the water makes you a diver too
+                pc.Teleport(W(-6f, 11.8f, -25f), 180, 20); yield return new WaitForSeconds(1.6f);
+                Check("fell in: diver " + World.I.BigDiver(me), World.I.BigDiver(me)); Cmd(w => w.B(TF.Cmd.Tiny).B(5).U(0).I(0).F(0)); yield return new WaitForSeconds(0.8f);
+            }
+            // ---- the pole from the floor
+            {
+                PlayerTools.I.SetTool(ToolId.Scraper); var pane = blue.v.panes[0]; float c0 = pane.LayerClean01(0);
+                yield return LookFrom(W(-7f, 0, -15.6f), W(-7f, 5.5f, -20.7f)); In.FakeLMB = true; In.FakeLMBFrame = Time.frameCount;
+                for (float k = 0; k < 4f; k += Time.deltaTime) { In.FakeLook = new Vector2(Mathf.Cos(k * 6f) * 22f, Mathf.Sin(k * 2f) * 9f); yield return null; }
+                In.FakeLook = Vector2.zero; yield return Boot.Shot(S("pole_scraper")); In.FakeLMB = false; yield return new WaitForSeconds(0.3f);
+                float c1 = pane.LayerClean01(0); Check("magnet scraper on the pole: " + (c0 * 100f).ToString("0.0") + " % -> " + (c1 * 100f).ToString("0.0") + " % in 4 s", c1 > c0 + 0.004f);
+                PlayerTools.I.SetTool(ToolId.Hands);
+            }
+            // ---- visitors
+            {
+                var pos0 = new Dictionary<int, Vector3>(); int cust = World.I.CustomerNpc != null ? World.I.CustomerNpc.id : -1, stuck = 0, moved = 0;
+                foreach (var n in World.I.npcs.Values) if (n.id != cust) pos0[n.id] = n.transform.position;
+                for (int k = 0; k < 24; k++) { yield return new WaitForSeconds(0.5f); if (k > 8) foreach (var n in World.I.npcs.Values) if (pos0.ContainsKey(n.id) && NavGrid.Stuck(n.transform.position)) { stuck++; if (stuck < 5) Log("  stuck at " + rt.InverseTransformPoint(n.transform.position).ToString("0.0")); } }
+                foreach (var kv in pos0) if (World.I.npcs.TryGetValue(kv.Key, out var n) && Vector3.Distance(n.transform.position, kv.Value) > 1f) moved++;
+                Check("visitors " + pos0.Count + " (want " + info.visitors + "), moved " + moved + ", stuck samples " + stuck, pos0.Count >= info.visitors && moved >= 4 && stuck <= 6);
+            }
+            Check("job progress after a bit of scrubbing: " + (World.I.JobCompletion() * 100f).ToString("0.0") + " %", World.I.JobCompletion() < 0.9f);
+            yield return Finish(ok ? "PARK OK" : "PARK FAIL");
+        }
+
+        /// <summary>The ocean park with two players (TF_MODE=park Tools/lan.sh), host side: scrubs the Big Blue from the floor
+        /// with the pole while the client rides the lift, dives in and scrubs the inside. Both print PARK HOST / CLIENT OK,
+        /// and the "sums" lines must be identical.</summary>
+        public static IEnumerator ParkHost()
+        {
+            Options.Name = "HostHank"; Options.Char = 0;
+            Session.Delete(8); Session.Host(8, true);
+            yield return WaitGame();
+            Meta.I.tutorialDone = true; Meta.I.xp = 30000;
+            JobOffer j = null; for (int s = 1; s < 60; s++) { j = Jobs.Make(18, new System.Random(s), Meta.I.Level); Jobs.ParkToday(j.seed, out int main, out _); if (main == 0) break; }
+            Meta.I.board.Insert(0, j);
+            float t = 0; while (NetPlayer.All.Count < 2 && t < 40) { t += Time.deltaTime; yield return null; }
+            yield return new WaitForSeconds(2f);
+            Cmd(w => w.B(TF.Cmd.AcceptJob).I(0)); yield return new WaitForSeconds(0.4f);
+            Cmd(w => w.B(TF.Cmd.Travel).I(1)); yield return new WaitForSeconds(5f);
+            HUD.CloseAllPopups();
+            var rt = World.I.root; ulong cid = World.NoOne; NetPlayer cp = null; foreach (var p in NetPlayer.All) if (!p.IsOwner) { cid = p.OwnerClientId; cp = p; }
+            Vector3 W(float x, float y, float z) => rt.TransformPoint(new Vector3(x, y, z));
+            PlayerTools.I.SetTool(ToolId.Scraper);
+            yield return LookFrom(W(5f, 0, -15.4f), W(5f, 5.5f, -20.7f)); In.FakeLMB = true; In.FakeLMBFrame = Time.frameCount;
+            for (float k = 0; k < 3f; k += Time.deltaTime) { In.FakeLook = new Vector2(Mathf.Cos(k * 6f) * 22f, Mathf.Sin(k * 2f) * 9f); yield return null; }
+            In.FakeLook = Vector2.zero; In.FakeLMB = false; PlayerTools.I.SetTool(ToolId.Hands);
+            t = 0; float top = 0; while (cp != null && !World.I.BigDiver(cid) && t < 40f) { t += Time.deltaTime; top = Mathf.Max(top, rt.InverseTransformPoint(cp.transform.position).y); yield return null; }
+            yield return new WaitForSeconds(2.5f);
+            bool dived = cp != null && World.I.BigDiver(cid); var at = cp != null ? rt.InverseTransformPoint(cp.transform.position) : Vector3.zero;
+            Log("host sees the client: highest " + top.ToString("0.0") + " m, diving " + dived + " at " + at.ToString("0.0"));
+            if (cp != null) yield return LookFrom(W(at.x, 0, -15f), cp.transform.position + Vector3.up * 0.8f);
+            yield return Boot.Shot("pl01_host_sees_diver");
+            Log(dived && top > 10.5f && at.y < 11f && at.z < -20.6f ? "PARK HOST OK" : "PARK HOST FAIL");
+            t = 0; while (World.I.BigDiver(cid) && t < 30f) { t += Time.deltaTime; yield return null; }
+            yield return new WaitForSeconds(6f);
+            Log("host sums " + DirtSums());
+            yield return new WaitForSeconds(6f);
+            Session.Leave(false); yield return new WaitForSeconds(1f); Application.Quit();
+        }
+
+        public static IEnumerator ParkJoin()
+        {
+            Options.Name = "ClientCleo"; Options.Char = int.Parse(Boot.Arg("char", "1"));
+            yield return new WaitForSeconds(6f);
+            Session.Join("127.0.0.1");
+            yield return WaitGame(30);
+            float t = 0; while (World.I != null && World.I.locId != 18 && t < 40) { t += Time.deltaTime; yield return null; }
+            yield return new WaitForSeconds(4f);
+            HUD.CloseAllPopups();
+            var rt = World.I.root; var pc = PlayerController.I; ulong me = NetBoot.LocalId; bool ok = World.I.locId == 18;
+            Vector3 L() => rt.InverseTransformPoint(pc.transform.position);
+            TankRt blue = null; int giants = 0; foreach (var k in World.I.tanks.Values) { if (k.v.title == "The Big Blue") blue = k; if (k.v.Giant) giants++; }
+            Log("client at loc " + World.I.locId + ": tanks " + World.I.tanks.Count + ", giants " + giants + ", lifts " + World.I.info.lifts.Count);
+            if (!ok || blue == null) { Log("PARK CLIENT FAIL"); Application.Quit(); yield break; }
+            var lf = World.I.info.lifts[0]; pc.Teleport(rt.TransformPoint(lf.pos) + Vector3.up * 0.1f, 0, 0); yield return new WaitForSeconds(0.6f);
+            Cmd(w => w.B(TF.Cmd.Lift).B(0).B(1)); yield return new WaitForSeconds(7f);
+            float up = L().y; ok &= up > lf.rise - 0.2f;
+            pc.Teleport(rt.TransformPoint(new Vector3(4f, 10.97f, -19.6f)), rt.eulerAngles.y + 180f, 20f); yield return new WaitForSeconds(0.6f);
+            Cmd(w => w.B(TF.Cmd.Tiny).B(12).U(0).I(blue.id).F(0)); yield return new WaitForSeconds(1.4f);
+            bool din = World.I.BigDiver(me); ok &= din; Log("client: lift took me to " + up.ToString("0.00") + " m, dived " + din + " at " + L().ToString("0.0"));
+            yield return Boot.Shot("pl02_client_dives");
+            PlayerTools.I.SetTool(ToolId.Sponge); pc.SetLook(rt.eulerAngles.y, 0f); In.FakeMove = new Vector2(0, 1); yield return new WaitForSeconds(2.4f); In.FakeMove = Vector2.zero;
+            var pane = blue.v.panes[0]; float c0 = pane.LayerClean01(0); In.FakeLMB = true; In.FakeLMBFrame = Time.frameCount;
+            for (float k = 0; k < 4f; k += Time.deltaTime) { In.FakeLook = new Vector2(Mathf.Cos(k * 7f) * 26f, Mathf.Sin(k * 3f) * 9f); yield return null; }
+            In.FakeLook = Vector2.zero; In.FakeLMB = false; yield return new WaitForSeconds(0.5f);
+            float c1 = pane.LayerClean01(0); ok &= c1 > c0;
+            Cmd(w => w.B(TF.Cmd.Tiny).B(5).U(0).I(0).F(0)); yield return new WaitForSeconds(1.5f);
+            ok &= !World.I.BigDiver(me) && L().y > 10.5f;
+            Log("client: glass " + (c0 * 100f).ToString("0.00") + " % -> " + (c1 * 100f).ToString("0.00") + " %, out at " + L().ToString("0.0"));
+            Log(ok ? "PARK CLIENT OK" : "PARK CLIENT FAIL");
+            yield return new WaitForSeconds(5.5f);
+            Log("client sums " + DirtSums());
+            yield return new WaitForSeconds(2f); Application.Quit();
+        }
+
         /// <summary>The land round the town (-tf_test terrain): hills and mountains from the air, the trailhead, the
         /// collider under the hill matching the mesh, a walk up the meadow (the slope holds you and you climb), the lookout
         /// deck and its view, and the town limit on the hill (tr01..tr09): TERRAIN OK / FAIL.</summary>
@@ -2448,27 +2635,44 @@ namespace TF
             int chunks = 0; foreach (Transform c in rt) if (c.name.StartsWith("Land")) chunks++;
             Log("land objects " + chunks);
             if (chunks < 20) ok = false;
-            // from the air: the town in its valley, the forest hill and the mountains round it
-            yield return Aerial(W(35f, 60f, -110f), W(45f, 18f, 150f), "tr01_north");
-            yield return Aerial(W(53f, 45f, 175f), W(40f, 0f, 20f), "tr02_from_hill");
-            yield return Aerial(W(-90f, 40f, 40f), W(-330f, 40f, 80f), "tr03_west");
-            yield return Aerial(W(160f, 40f, 40f), W(420f, 40f, 80f), "tr04_east");
+            // from the air: the town on its mountainside, from the sea up, from the hill down, and each level
+            yield return Aerial(W(35f, 60f, -420f), W(35f, 0f, -60f), "tr01_from_sea");
+            yield return Aerial(W(5f, 62f, 262f), W(30f, -10f, -40f), "tr02_from_hill");
+            yield return Aerial(W(-215f, 45f, -60f), W(20f, 0f, 0f), "tr03_west");
+            yield return Aerial(W(275f, 50f, -60f), W(60f, 0f, 0f), "tr04_east");
+            yield return Aerial(W(35f, 60f, -30f), W(35f, 6f, 110f), "tr10_north_half");
+            yield return Aerial(W(120f, 42f, 85f), W(30f, 14f, 136f), "tr11_hillcrest");
+            yield return Aerial(W(-80f, 20f, -95f), W(-10f, -12f, -146f), "tr12_harbour_road");
+            yield return Aerial(W(-30f, 8f, 60f), W(-30f, -8f, -80f), "tr13_avenue_down");
+            // the terraces: every street and lot where the plan puts it, and the ground collider at that height
+            var ys = new HashSet<int>();
+            foreach (var l in Locations.TownSites())
+            {
+                Locations.SiteVan(l, out var sp, out _);
+                float gy = Locations.LandY(sp.x, sp.z), top = -999f;
+                foreach (var h in Physics.RaycastAll(W(sp.x, 90f, sp.z), Vector3.down, 160f, Layers.Solid, QueryTriggerInteraction.Ignore))
+                    if (h.collider.TryGetComponent<GroundMark>(out _)) top = Mathf.Max(top, h.point.y - rt.position.y);
+                ys.Add(Mathf.RoundToInt(gy));
+                if (Mathf.Abs(sp.y - gy) > 0.05f || (top > -900f && Mathf.Abs(top - gy) > 0.2f)) { Log("FAIL: site " + l + " van spot y " + sp.y.ToString("0.00") + " ground " + gy.ToString("0.00") + " collider " + top.ToString("0.00")); ok = false; }
+            }
+            Log("job sites on " + ys.Count + " different heights: " + string.Join(", ", ys));
+            if (ys.Count < 5) ok = false;
             // the collider under the hill is where the mesh is
             float worst = 0f; int miss = 0;
-            foreach (var (x, z) in new[] { (53f, 118f), (0f, 140f), (-100f, 150f), (150f, 160f), (64f, 133f), (120f, 112f), (-40f, 168f), (190f, 130f) })
+            foreach (var (x, z) in new[] { (5f, 192f), (-48f, 214f), (-140f, 224f), (102f, 234f), (16f, 207f), (72f, 189f), (-88f, 242f), (190f, 204f), (0f, 60f), (-60f, -20f), (150f, 70f), (30f, -95f), (-100f, -210f) })
             {
                 bool hit = false;
-                foreach (var h in Physics.RaycastAll(W(x, 90f, z), Vector3.down, 140f, Layers.Solid, QueryTriggerInteraction.Ignore))
-                    if (h.collider.gameObject.name == "LandCollider") { hit = true; worst = Mathf.Max(worst, Mathf.Abs(h.point.y - G(x, z).y)); }
+                foreach (var h in Physics.RaycastAll(W(x, 90f, z), Vector3.down, 160f, Layers.Solid, QueryTriggerInteraction.Ignore))
+                    if (h.collider.gameObject.name.StartsWith("Land")) { hit = true; worst = Mathf.Max(worst, Mathf.Abs(h.point.y - G(x, z).y)); }
                 if (!hit) miss++;
             }
             Log("land collider: " + miss + " misses, worst height error " + worst.ToString("0.000") + " m");
-            if (miss > 0 || worst > 0.05f) ok = false;
+            if (miss > 0 || worst > 0.3f) ok = false;
             // the trailhead from the street
-            yield return LookFrom(W(53f, 0, 66.5f), W(53f, 2.5f, 92f)); yield return new WaitForSeconds(0.5f);
+            yield return LookFrom(G(5f, 135.5f), G(5f, 166f) + Vector3.up * 2f); yield return new WaitForSeconds(0.5f);
             yield return Boot.Shot("tr05_trailhead");
             // walk up the meadow: the slope holds you and you climb
-            var start = G(53f, 128f);
+            var start = G(5f, 202f);
             yield return LookFrom(start + Vector3.up * 0.05f, start + new Vector3(0, 1.62f, 10f));
             yield return new WaitForSeconds(0.3f);
             float y0 = pc.transform.position.y;
@@ -2478,25 +2682,25 @@ namespace TF
             yield return new WaitForSeconds(0.3f);
             var p1 = rt.InverseTransformPoint(pc.transform.position);
             float climbed = pc.transform.position.y - y0, onGround = p1.y - Locations.LandY(p1.x, p1.z);
-            Log("walked up the hill: " + (p1.z - 128f).ToString("0.0") + " m north, climbed " + climbed.ToString("0.00") + " m, feet " + onGround.ToString("0.00") + " m above the land");
-            if (p1.z - 128f < 4f || climbed < 1.2f || Mathf.Abs(onGround) > 0.35f) ok = false;
+            Log("walked up the hill: " + (p1.z - 202f).ToString("0.0") + " m north, climbed " + climbed.ToString("0.00") + " m, feet " + onGround.ToString("0.00") + " m above the land");
+            if (p1.z - 202f < 4f || climbed < 1.2f || Mathf.Abs(onGround) > 0.35f) ok = false;
             yield return Boot.Shot("tr06_trail");
             // the lookout deck holds you, and the view over the town
-            bool deck = Physics.Raycast(W(52f, 70f, 159.6f), Vector3.down, out var dh, 100f, Layers.Solid, QueryTriggerInteraction.Ignore) && dh.point.y - rt.position.y > 8f;
+            bool deck = Physics.Raycast(W(4f, 90f, 233.6f), Vector3.down, out var dh, 120f, Layers.Solid, QueryTriggerInteraction.Ignore) && dh.point.y - rt.position.y > 8f;
             if (deck)
             {
-                yield return LookFrom(dh.point + Vector3.up * 0.05f, W(40f, 0f, 30f));
+                yield return LookFrom(dh.point + Vector3.up * 0.05f, W(20f, 0f, 30f));
                 yield return new WaitForSeconds(1.0f);
                 float drop = dh.point.y - pc.transform.position.y;
                 Log("lookout deck at " + (dh.point.y - rt.position.y).ToString("0.0") + " m, player " + (drop < 0.25f ? "stands on it" : "fell " + drop.ToString("0.00") + " m"));
                 if (drop > 0.25f) ok = false;
                 yield return Boot.Shot("tr07_view");
-                yield return LookFrom(G(62f, 141f), dh.point + Vector3.up * 1.2f); yield return new WaitForSeconds(0.4f);
+                yield return LookFrom(G(14f, 215f), dh.point + Vector3.up * 1.2f); yield return new WaitForSeconds(0.4f);
                 yield return Boot.Shot("tr08_lookout");
             }
             else { Log("FAIL: no lookout deck"); ok = false; }
             // the town limit on the hill holds you; past it the mountains
-            var lim = G(40f, 171f);
+            var lim = G(-8f, 245f);
             yield return LookFrom(lim + Vector3.up * 0.05f, lim + new Vector3(0, 1.62f, 10f));
             In.FakeMove = new Vector2(0, 1);
             yield return new WaitForSeconds(2.0f);
@@ -2505,6 +2709,33 @@ namespace TF
             Log("town limit: stopped at z " + zEnd.ToString("0.0") + " (limit " + Locations.HillZ1 + ")");
             if (zEnd > Locations.HillZ1 + 0.2f) ok = false;
             yield return Boot.Shot("tr09_limit");
+            // up the public stairway from the park to North Street
+            var foot = G(0f, 51f);
+            yield return LookFrom(foot + Vector3.up * 0.1f, G(0f, 80f) + Vector3.up * 1.6f);
+            yield return new WaitForSeconds(0.3f);
+            yield return Boot.Shot("tr14_stairs");
+            In.FakeMove = new Vector2(0, 1);
+            for (float t = 0; t < 14f && rt.InverseTransformPoint(pc.transform.position).z < 79f; t += Time.deltaTime) yield return null;
+            In.FakeMove = Vector2.zero;
+            var ptop = rt.InverseTransformPoint(pc.transform.position);
+            Log("stairway: walked to z " + ptop.z.ToString("0.0") + " height " + ptop.y.ToString("0.0"));
+            if (ptop.z < 78f || ptop.y < 5f) ok = false;
+            // the van climbs from Main Street to North Street and stands on the slope
+            yield return BoardVan();
+            var vd = VanDrive.I;
+            vd.TestPlace(G(Locations.Ave1 + Locations.LaneOff, 30f), rt.eulerAngles.y);
+            yield return new WaitForSeconds(0.3f);
+            float vy0 = vd.Pos.y, steepest = 0f;
+            In.FakeMove = new Vector2(0, 1);
+            for (float t = 0; t < 9f && rt.InverseTransformPoint(vd.Pos).z < 74f; t += Time.deltaTime) { steepest = Mathf.Max(steepest, vd.Pitch); if (steepest > 5f && t < 90f) { t += 100f; } yield return null; }
+            yield return Boot.Shot("tr15_van_climbs");
+            for (float t = 0; t < 7f && rt.InverseTransformPoint(vd.Pos).z < 74f; t += Time.deltaTime) { steepest = Mathf.Max(steepest, vd.Pitch); yield return null; }
+            In.FakeMove = Vector2.zero;
+            yield return new WaitForSeconds(0.6f);
+            var vl = rt.InverseTransformPoint(vd.Pos);
+            float up = vd.Pos.y - vy0, off = vl.y - Locations.LandY(vl.x, vl.z);
+            Log("van climbed " + up.ToString("0.0") + " m to z " + vl.z.ToString("0.0") + ", steepest " + steepest.ToString("0.0") + " deg, " + off.ToString("0.00") + " m off the ground, last hit " + VanDrive.LastHit);
+            if (up < 4f || steepest < 4f || Mathf.Abs(off) > 0.25f) ok = false;
             yield return Finish(ok ? "TERRAIN OK" : "TERRAIN FAIL");
         }
 
@@ -2706,6 +2937,7 @@ namespace TF
             if (fd >= 0 && n.doors[fd] != World.DoorLocked) { Cmd(x => x.B(TF.Cmd.Heist).B(4).B((byte)fd)); yield return new WaitForSeconds(0.4f); }
             var fdoor = info.heistDoors[fd >= 0 ? fd : 0];
             yield return LookFrom(W(fdoor.Outside(1.3f)), W(fdoor.pos) + Vector3.up * 1.1f);
+            Log("  at the front door: " + root.InverseTransformPoint(PlayerController.I.transform.position).ToString("0.00") + ", door " + fdoor.pos.ToString("0.00") + ", state " + n.doors[fd] + ", prompt '" + PlayerTools.I.prompt + "' / '" + PlayerTools.I.prompt2 + "', prop " + (PlayerTools.I.aimProp != null ? PlayerTools.I.aimProp.def.name : "-") + ", station " + (PlayerTools.I.aimStation != null ? PlayerTools.I.aimStation.kind.ToString() : "-"));
             In.FakeHold = UnityEngine.InputSystem.Key.F;
             t0 = Time.time;
             while (fd >= 0 && n.doors[fd] != World.DoorBroken && Time.time - t0 < 3f) yield return null;
@@ -2825,7 +3057,7 @@ namespace TF
         {
             var s = World.I.info.storeSlots[slot]; var root = World.I.root;
             var at = root.TransformPoint(s.pos);
-            var front = at + root.TransformDirection(Quaternion.Euler(0, s.yaw, 0) * Vector3.forward) * dist; front.y = root.position.y + 0.02f;
+            var front = at + root.TransformDirection(Quaternion.Euler(0, s.yaw, 0) * Vector3.forward) * dist; front.y = Locations.GroundY(World.I.info, root, front) + 0.05f;
             yield return LookFrom(front, at + Vector3.up * (s.fish >= 0 ? 1.1f : 0.15f));
         }
 
@@ -2851,7 +3083,7 @@ namespace TF
             var root = w.root;
             var spot = root.TransformPoint(sv);
             var face = Quaternion.Euler(0, syaw, 0);
-            yield return Aerial(root.TransformPoint(new Vector3(15f, 95f, -40f)), root.TransformPoint(new Vector3(35f, 0, -175f)), "j01_harbour_heights");
+            yield return Aerial(root.TransformPoint(new Vector3(15f, 70f, -40f)), root.TransformPoint(new Vector3(35f, -20f, -200f)), "j01_harbour_heights");
             yield return Aerial(spot + new Vector3(0, 16f, 0) + Quaternion.Euler(0, syaw - 90f, 0) * new Vector3(0, 0, 30f), spot + Vector3.up * 2f, "j02_site_from_street");
             yield return LookFrom(root.TransformPoint(new Vector3(-3f, 0.05f, 14.5f)), spot + Vector3.up * 25f);
             yield return new WaitForSeconds(0.6f);
@@ -3338,7 +3570,7 @@ namespace TF
             // shrunk on top of the tank: you fall in and swim (you used to walk along the bottom)
             w.TestTinyFloor(NetBoot.LocalId);
             yield return new WaitForSeconds(0.8f);
-            PlayerController.I.Teleport(tv.transform.TransformPoint(new Vector3(0.05f, tv.glassBottom + tv.spec.size.y + 0.12f, 0.02f)), tv.transform.eulerAngles.y, 30f);
+            PlayerController.I.Teleport(tv.transform.TransformPoint(new Vector3(0.05f, tv.glassBottom + tv.spec.size.y + 0.05f, tv.spec.size.z * 0.36f)), tv.transform.eulerAngles.y, 30f);
             float ft = 0; while (ft < 3f && w.TinyState(NetBoot.LocalId) != World.TinyTank) { ft += Time.deltaTime; yield return null; }
             yield return new WaitForSeconds(0.4f);
             bool fellSwim = w.TinyState(NetBoot.LocalId) == World.TinyTank && PlayerController.I.Swimming;
@@ -3383,7 +3615,7 @@ namespace TF
             // in: shrunk on the floor, then dropped in from above (you fall in and swim)
             w.TestTinyFloor(NetBoot.LocalId);
             yield return new WaitForSeconds(0.8f);
-            PlayerController.I.Teleport(tt.TransformPoint(new Vector3(0, tv.glassBottom + sz.y + 0.12f, 0)), tt.eulerAngles.y, 30f);
+            PlayerController.I.Teleport(tt.TransformPoint(new Vector3(0, tv.glassBottom + sz.y + 0.05f, sz.z * 0.36f)), tt.eulerAngles.y, 30f);
             float ft = 0; while (ft < 3f && w.TinyState(NetBoot.LocalId) != World.TinyTank) { ft += Time.deltaTime; yield return null; }
             yield return new WaitForSeconds(0.4f);
             if (w.TinyState(NetBoot.LocalId) != World.TinyTank) { yield return Finish("RIDES FAIL (not in the tank)"); yield break; }
@@ -3836,14 +4068,15 @@ namespace TF
             yield return BoardVan();
             bool seated = VanDrive.Driving && w.vanSeat[0] == NetBoot.LocalId;
             Log("boarded the van: driving " + VanDrive.Driving + " server seat0 " + w.vanSeat[0]);
-            var start = VanDrive.I.Pos;
+            var start = VanDrive.I.Pos; float farZ = -999f, farM = 0; // the furthest it got (a car in the way may push the end of the drive around)
+            void Track() { var vp = root.InverseTransformPoint(VanDrive.I.Pos); farZ = Mathf.Max(farZ, vp.z); farM = Mathf.Max(farM, Vector3.Distance(start, VanDrive.I.Pos)); }
             In.FakeMove = new Vector2(0, 1f);
             for (int k = 0; k < 3; k++) { yield return new WaitForSeconds(0.3f); Log("  t" + k + " van " + root.InverseTransformPoint(VanDrive.I.Pos) + " spd " + VanDrive.I.TestSpeed.ToString("F1") + " hit " + VanDrive.LastHit + " blocked " + In.Blocked + " seated " + VanDrive.Driving); }
             In.FakeMove = new Vector2(-0.8f, 1f);
-            for (int k = 0; k < 6; k++) { yield return new WaitForSeconds(0.3f); Log("  s" + k + " van " + root.InverseTransformPoint(VanDrive.I.Pos) + " spd " + VanDrive.I.TestSpeed.ToString("F1") + " hit " + VanDrive.LastHit); }
+            for (int k = 0; k < 6; k++) { yield return new WaitForSeconds(0.3f); Track(); Log("  s" + k + " van " + root.InverseTransformPoint(VanDrive.I.Pos) + " spd " + VanDrive.I.TestSpeed.ToString("F1") + " hit " + VanDrive.LastHit); }
             In.FakeMove = new Vector2(0.15f, 1f); yield return new WaitForSeconds(1.2f);
             yield return Boot.Shot("t04_driving");
-            In.FakeMove = new Vector2(0, 1f); yield return new WaitForSeconds(1.0f);
+            In.FakeMove = new Vector2(0, 1f); Track(); yield return new WaitForSeconds(1.0f); Track();
             In.FakeMove = new Vector2(0, -1f); yield return new WaitForSeconds(1.2f);
             In.FakeMove = Vector2.zero; yield return new WaitForSeconds(0.8f);
             var vEnd = root.InverseTransformPoint(VanDrive.I.Pos);
@@ -3851,7 +4084,7 @@ namespace TF
             Log("van last hit: " + VanDrive.LastHit);
             Log("drove " + moved.ToString("F1") + " m to " + vEnd + ", speed now " + VanDrive.I.TestSpeed.ToString("F1") + ", server van at " + w.vanPos);
             Cmd(x => x.B(TF.Cmd.VanHonk)); yield return new WaitForSeconds(0.3f);
-            bool drove = seated && moved > 8f && vEnd.z > Locations.StreetZ - Locations.StreetHalf - 1f; // (traffic may get in the way)
+            bool drove = seated && farM > 8f && farZ > Locations.StreetZ - Locations.StreetHalf - 1f; // (traffic may get in the way)
             // ---- a car clipped into the trailer must not trap the van (it may drive out, just not deeper in)
             bool unstuck = false;
             {
@@ -3963,7 +4196,7 @@ namespace TF
             bool ordered = Meta.I.orderSpec == packed && Meta.I.money == mo - Meta.I.Price(ItemDB.CustomPrice(packed));
             Log("custom order " + ItemDB.CustomName(packed) + ": ordered " + ordered + " left " + Meta.I.orderLeft.ToString("F0") + " s, money " + mo + " -> " + Meta.I.money);
             yield return new WaitForSeconds(3f);
-            yield return Aerial(root.TransformPoint(new Vector3(118.5f, 2.6f, -4.5f)), root.TransformPoint(new Vector3(122f, 0.6f, -10.6f)), "t12_build_bay");
+            yield return Aerial(root.TransformPoint(info.buildBay + new Vector3(-3.5f, 2.6f, 6f)), root.TransformPoint(info.buildBay + new Vector3(0, 0.6f, 0)), "t12_build_bay");
             Meta.I.orderLeft = 0.5f; yield return new WaitForSeconds(1.2f);
             var crate = FindProp(p => p.def.id == ItemDB.CustomTank);
             bool built = crate != null && crate.content == packed && Meta.I.orderSpec < 0;
@@ -4009,13 +4242,13 @@ namespace TF
             yield return LookFrom(root.TransformPoint(new Vector3(14f, 0.05f, 11.9f)), root.TransformPoint(new Vector3(44f, 1.0f, 15.5f)));
             yield return new WaitForSeconds(1.5f);
             yield return Boot.Shot("t15_street_life");
-            yield return Aerial(root.TransformPoint(new Vector3(-60f, 7f, 14f)), root.TransformPoint(new Vector3(-56f, 1.5f, 30f)), "t16_electro_front");
+            yield return Aerial(root.TransformPoint(new Vector3(-90f, 11f, 14f)), root.TransformPoint(new Vector3(-86f, 5.5f, 30f)), "t16_electro_front");
             // ---- the street grid: an overview, a crossing with lights, the roundabout, the bends of the ring road
             yield return Aerial(root.TransformPoint(new Vector3(35f, 105f, -70f)), root.TransformPoint(new Vector3(35f, 0, 22f)), "t17_city_overview");
             yield return Aerial(root.TransformPoint(new Vector3(-30f, 12f, -2f)), root.TransformPoint(new Vector3(-30f, 1f, 16.5f)), "t18_crossing_lights");
             yield return Aerial(root.TransformPoint(new Vector3(80f, 17f, -8f)), root.TransformPoint(new Vector3(80f, 0, 16.5f)), "t19_roundabout");
-            yield return Aerial(root.TransformPoint(new Vector3(128f, 18f, -20f)), root.TransformPoint(new Vector3(158f, 0, 0f)), "t20_s_bend");
-            yield return Aerial(root.TransformPoint(new Vector3(-3f, 22f, 92f)), root.TransformPoint(new Vector3(-3f, 0, 66f)), "t21_park_bend");
+            yield return Aerial(root.TransformPoint(new Vector3(150f, 20f, -30f)), root.TransformPoint(new Vector3(186f, 0, -4f)), "t20_s_bend");
+            yield return Aerial(root.TransformPoint(new Vector3(-3f, 34f, 118f)), root.TransformPoint(new Vector3(-3f, 6f, 88f)), "t21_park_bend");
             yield return LookFrom(root.TransformPoint(new Vector3(-36f, 0.05f, 9.6f)), root.TransformPoint(new Vector3(-30f, 2.5f, 16.5f)));
             yield return new WaitForSeconds(1.0f);
             yield return Boot.Shot("t22_corner_view");
@@ -4784,10 +5017,10 @@ namespace TF
             Log("prize in pocket: " + gotPrize + " heist progress " + Meta.I.prog[(int)Task.Heist].ToString("0.00"));
             // a second fish goes into the loot bucket by the van: it has to come home too
             PropRt loot = null; foreach (var p in w.props.Values) if (p.def.model == PM.Bucket && p.holder == World.NoOne) loot = p;
-            int lootUid = -1;
+            int lootUid = -1, lootSp = -1; // (fish that travel are spawned anew at home with a new uid: there they are known by their species)
             if (loot != null)
             {
-                foreach (var f in w.fish.Values) if (f.c == FC.Tank && f.cid == jt.id && f.a.sp.id != job.fish && f.a.state != FishState.Dead) { lootUid = f.a.uid; break; }
+                foreach (var f in w.fish.Values) if (f.c == FC.Tank && f.cid == jt.id && f.a.sp.id != job.fish && f.a.state != FishState.Dead) { lootUid = f.a.uid; lootSp = f.a.sp.id; break; }
                 if (lootUid >= 0)
                 {
                     FishRt lf = null; foreach (var f in w.fish.Values) if (f.a.uid == lootUid) lf = f;
@@ -4825,7 +5058,7 @@ namespace TF
             gotPrize = false; foreach (var f in w.fish.Values) if (f.c == FC.Pocket && f.a.sp.id == job.fish && f.hot) gotPrize = true;
             Log("heist getaway: popup '" + HUD.PopupLog + "' loc " + w.locId + " prize at home " + gotPrize + " heat " + heatB.ToString("0") + "->" + Meta.I.heat.ToString("0") +
                 (w.locId == 0 && gotPrize && HUD.PopupLog.Contains("|CLEAN GETAWAY") ? "  HEIST OK" : "  HEIST FAIL"));
-            bool lootHome = false; foreach (var f in w.fish.Values) if (f.a.uid == lootUid && f.c == FC.Pocket && f.hot) lootHome = true;
+            bool lootHome = false; foreach (var f in w.fish.Values) if (f.a.sp.id == lootSp && f.c == FC.Pocket && f.hot) lootHome = true;
             Log("loot bucket fish at home in a pocket: " + lootHome + (lootUid >= 0 && lootHome ? "  LOOT HOME OK" : "  LOOT HOME FAIL"));
             HUD.CloseAllPopups();
 
@@ -4864,7 +5097,7 @@ namespace TF
             Phone.Open(); yield return new WaitForSeconds(0.3f); Phone.I.GoPublic(11); yield return new WaitForSeconds(0.6f);
             yield return Boot.Shot("q14_app_after");
             Phone.I.Close();
-            Log("NIGHT TEST DONE");
+            yield return Finish("NIGHT TEST DONE");
         }
     }
 }

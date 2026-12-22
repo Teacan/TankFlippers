@@ -19,6 +19,8 @@ namespace TF
         FishArt.FishVisual vis;
         float phase, flopT, curSpeed;
         public Transform model;
+        /// <summary>Slower tail beats for the big ones (giant tanks).</summary>
+        public float rate = 1f;
 
         public static FishView Create(FishSpecies s, Transform parent, float sizeMul = 1f)
         {
@@ -57,7 +59,7 @@ namespace TF
             float dt = Time.deltaTime;
             curSpeed = Mathf.Lerp(curSpeed, swimSpeed01, dt * 4f);
             float amp = vis.swimAmp * (dead ? 0f : flopping ? 2.2f : Mathf.Lerp(0.6f, 1.5f, curSpeed));
-            float spd = flopping ? 22f : Mathf.Lerp(5f, 16f, curSpeed);
+            float spd = flopping ? 22f : Mathf.Lerp(5f, 16f, curSpeed) * rate;
             phase += dt * (flopping ? 1 : 0);
             rend.GetPropertyBlock(mpb);
             mpb.SetFloat(Mats._SwimAmp, amp);

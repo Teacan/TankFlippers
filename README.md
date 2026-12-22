@@ -6,7 +6,7 @@ the redesign/renovation loop of a house-flipping game, applied to fish tanks.
 You inherit **Barnaby's Bubbles**, a run-down aquarium shop, plus a **$25,000 debt** to the shark-like
 mega-corporation **AquaCorp**. Drive your van to clients (a grandma's flat, a dorm room, a dentist, a sushi
 bar, a mad scientist's lab, a fish farm, a city aquarium, a haunted lighthouse, and finally a theme
-park's mega tank; later a marble manor, a zoo's rainforest house and Sea Life Bay with a 14 m ocean tank). Save the fish, drain and scrub the tank, fix or replace broken equipment, redecorate,
+park's mega tank; later a marble manor, a zoo's rainforest house and the Sea Life Bay ocean park with its 36 m indoor sea). Save the fish, drain and scrub the tank, fix or replace broken equipment, redecorate,
 refill with the *right* water, and put the fish back. Earn money and XP, unlock tools, grow your own
 shop, and fill the **Fishdex** with 97 species, from guppies to a car-sized Leviathan Guppy and a
 fish made of pure void.
@@ -39,7 +39,8 @@ Up to **4 players** over LAN or direct IP (Netcode for GameObjects).
 | **Shop** | Your own aquarium store: display tanks that sell fish while you're away, a repair bench, a sell bin, a trash can, a delivery area and a shop PC. Buy new tanks of different sizes and stock them. |
 | **Repair** | Broken filters, heaters and pumps can be fixed at the repair bench (timing minigame plus a Spare Parts Kit), then installed or sold. |
 | **Stealing** | Pocket a client's fish (F with the net). If the customer is watching you get fined on the spot; otherwise they might notice at payout. |
-| **Town and land** | The town sits in a valley ringed by hills and snow-capped mountains. North of the town the Wildwood Trail climbs a forest hill to the Harbour View lookout over the rooftops. |
+| **Town and land** | The town climbs a mountainside in terraces: the harbour and Coast Road by the sea, Main Street in the middle, the Hillcrest plateaus 64 m above the beach, snow-capped mountains all round. North of the town the Wildwood Trail climbs a forest hill to the Harbour View lookout over the rooftops. |
+| **Ocean park** | Sea Life Bay (level 11): five tanks the size of houses. A 36 × 11 × 14 m indoor sea with a whale shark, a shark tunnel, a 12 m kelp tower with a spiral ramp and a dolphin arena with a grandstand. Clean them from the floor with pole tools, then take the lift to the gallery, dive in at full size and scrub from the inside. |
 | **Night jobs** | From level 3 the ☾ Night app offers jobs after dark. Poach fish from a nature-reserve lake in a jet boat while a ranger sweeps the water with a searchlight, or break into Villa Goldfinch while Lady Goldfinch and her butler roam the house: pick or kick in a door, or ring the bell to lure one of them outside, then scoop the prize fish into your bucket. If you're spotted, the police are coming: make it back to the van. Sell stolen fish slowly, or the police raid your shop. |
 | **Phone (TAB)** | Jobs board, AquaMart (equipment, decor, plants, supplies, tanks, tool unlocks), fish market, Fishdex, messages (story), bank (pay off the debt), shop management and crew. |
 | **Progression** | XP levels 1 to 11 unlock locations, gear and tools. 12 locations from easy freshwater flats to saltwater mega tanks. Story told through phone messages: pay off the $25,000 AquaCorp debt, then beat the Splashtopia finale (level 9, 3+ stars) to win the shop for good. |
@@ -72,6 +73,8 @@ in code at runtime**. The repo contains almost no binary assets.
 | E (tap / hold) | Interact: release fish from the net into bucket/tank, place items, use stations, open packages, install equipment. Hold E on installed equipment to remove it |
 | F | Net: pocket the fish (steal 🤫). At a treasure chest: open / close the lid. In a jet boat: hop out at the dock |
 | F at the van (town) | Get in (driver first, up to 3 passengers). Driving: W/S drive / reverse, A/D steer, Shift boost, Space handbrake, LMB honk, mouse look around, F get out. E on the van while holding something: stash it |
+| E at a giant tank's rim (Sea Life Bay) | Dive in; at the surface: climb back out. Under water: W/A/S/D + mouse, Space up, Ctrl down, Shift fast, hold LMB to scrub |
+| E at the park's glass lift | Call it / ride it to the gallery |
 | E in the town stores | Buy what you look at (fish go into a bag you carry). Glass Act counter: design a custom tank. Sparky's parts counter: buy a Spare Parts Kit |
 | E at the repair bench (shop) | Put equipment on the bench. Hold LMB: unscrew the pieces, hold LMB + rub: scrub one, RMB: scrap it, LMB on the "+" pad: fit a new part (Spare Parts Kit), LMB on a clean piece: put it back. E / Esc: step away |
 | Jet boat (night lake job) | W/S throttle, A/D steer, Shift boost, hold E at bubbling spots to haul in the net |

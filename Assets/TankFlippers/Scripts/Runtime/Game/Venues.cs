@@ -3,11 +3,11 @@ using UnityEngine;
 
 namespace TF
 {
-    // ====================================================================== the big venues (16 manor, 17 zoo, 18 Sea Life)
+    // ====================================================================== the big venues (16 manor, 17 zoo; 18 is in Park.cs)
     // The late game: bigger buildings with bigger tanks. Castellane Manor has a marble hall with a six-metre tank and a
     // library gallery up a staircase; the Wildwood Zoo's rainforest house has a garage-sized flooded forest tank and
-    // school trips wandering about; Sea Life Bay's main tank is 14 m long and 4.6 m tall, cleaned from the floor and from a
-    // steel catwalk that runs round its top half. Visitors (LocInfo.visitSpots) potter between the tanks.
+    // school trips wandering about. Visitors (LocInfo.visitSpots) potter between the tanks. The slabs, stairs and railings
+    // here also build the ocean park.
     public static partial class Locations
     {
         // ------------------------------------------------------------------ galleries, stairs and railings
@@ -353,148 +353,6 @@ namespace TF
                 new Vector3(2.8f, 0, 3.6f), new Vector3(-2.6f, 0, 0.0f), new Vector3(10.6f, 0, -2.0f), new Vector3(0, 0, 7.0f), new Vector3(-6.0f, 0, 4.2f), new Vector3(6.0f, 0, -1.0f) });
             info.visitors = 6;
             info.music = 2;
-        }
-
-        // ------------------------------------------------------------------ 18: Sea Life Bay
-        static void SeaLife(Transform root, LocInfo info, System.Random rng)
-        {
-            Lights(H("d8ecff"), 0.9f, new Vector3(45, 30, 0), H("6080b0"), H("203048"), H("3a80d0"), H("bce4ff"), H("405060"));
-            var r = new System.Random(rng.Next());
-            const float D = 26, W = 16, Hh = 8.5f, Top = 2.4f;
-            var st = new RoomStyle { wallA = H("123048"), wallB = H("0e283e"), wallPattern = 0, floorA = H("1e2e3e"), floorB = H("16242f"), floorType = 1, height = Hh, trim = H("40c8e0"), wainscot = 0 };
-            st.ext = new ExtStyle { wall = 2, wallC = H("eef4f6"), trim = H("2a8ab0"), roof = 1, parapet = 1.0f, door = H("1a6a9a"), plinth = H("7a8a94"), canopy = false, number = "47" };
-            var open = new List<Vector4> { new Vector4(0, 0, 4.0f, 3.6f) };
-            var win = new List<Vector4> { new Vector4(0, -10f, 3.0f, 2.6f), new Vector4(0, 10f, 3.0f, 2.6f), new Vector4(0, -5.4f, 2.0f, 2.6f), new Vector4(0, 5.4f, 2.0f, 2.6f) };
-            Room(root, new Vector3(-W, 0, -D / 2), new Vector3(W, 0, D / 2), st, open, win);
-            HouseFront(root, info, rng, D, H("72c464"), H("5cac54"), false, 0, 1);
-            FacadeSign(root, "SEA LIFE BAY", new Vector3(0, 6.2f, D / 2 + 0.22f), new Vector2(12.0f, 1.8f), C("1a6a9a"), C("40c8e0"), Color.white, 1.35f);
-            {
-                // a wave mural along the base of the facade
-                var wv = new MB();
-                for (int i = 0; i < 64; i++)
-                {
-                    float x = -W - 0.2f + i * 0.51f;
-                    if (Mathf.Abs(x) < 2.3f) continue; // the door
-                    wv.Sphere(new Vector3(x, 0.95f + Mathf.Sin(i * 0.9f) * 0.12f, D / 2 + 0.16f), new Vector3(0.32f, 0.3f, 0.02f), i % 2 == 0 ? C("2a8ab0") : C("40c8e0"), 5, 8);
-                }
-                EnvArt.Obj("Waves", wv, root, Vector3.zero, 0, false);
-            }
-            // ---- the main tank: 14 x 4.6 x 4 m of ocean behind one front pane, a rock wall at the back
-            const float tz = -10.6f, tw = 14f, td = 4f;
-            float front = tz + td * 0.5f, side = tw * 0.5f;
-            info.tankSlots.Add(new TankSlot { spec = new TankSpec { size = new Vector3(tw, 4.6f, td), frame = 0, stand = 4, standHeight = 0.4f, substrate = 4, background = 2, water = Water.Salt, seed = rng.Next() }, pos = new Vector3(0, 0, tz), yaw = 0 });
-            info.tankSlots.Add(new TankSlot { spec = new TankSpec { size = new Vector3(1.2f, 2.0f, 1.2f), frame = 5, stand = 4, standHeight = 0.4f, substrate = 3, background = 0, shape = 2, water = Water.Salt, seed = rng.Next() }, pos = new Vector3(12.9f, 0, 5.8f), yaw = 0 });
-            info.tankSlots.Add(new TankSlot { spec = new TankSpec { size = new Vector3(2.6f, 0.45f, 1.3f), frame = 4, stand = 2, standHeight = 0.55f, substrate = 1, background = 0, water = Water.Salt, seed = rng.Next() }, pos = new Vector3(-13.1f, 0, 5.8f), yaw = 90 });
-            Label(root, "THE BIG BLUE", new Vector3(0, 6.3f, -D / 2 + 0.08f), 0, 0.7f, H("bcecff"), true);
-            Label(root, "JELLIES", new Vector3(W - 0.08f, 3.1f, 5.8f), -90, 0.3f, H("ffb8f0"), true);
-            Label(root, "TOUCH POOL", new Vector3(-W + 0.08f, 2.2f, 5.8f), 90, 0.32f, H("bcecff"));
-            // ---- the catwalk round the top half of the glass: in front, down both sides, stairs up at both ends
-            Color32 steel = C("5a6470"), bar = C("7a8490"), chrome = C("c8d0d8"), stone = C("8a96a0");
-            float gap = 0.15f, fz0 = front + gap, fz1 = front + 3.0f, sx0 = side + gap, sx1 = side + 3.3f, back = -D / 2 + 0.05f;
-            Catwalk(root, "CatwalkFront", Rect.MinMaxRect(-sx1, fz0, sx1, fz1), Top, steel, bar, 1);
-            Catwalk(root, "CatwalkL", Rect.MinMaxRect(-sx1, back, -sx0, fz0), Top, steel, bar, 3);
-            Catwalk(root, "CatwalkR", Rect.MinMaxRect(sx0, back, sx1, fz0), Top, steel, bar, 2);
-            float stairX = sx1 + 0.2f + 0.85f, stairFoot = fz1 + 5.2f;
-            float run = 0;
-            foreach (var sg in new[] { -1f, 1f })
-            {
-                run = Stairs(root, sg < 0 ? "StairsL" : "StairsR", new Vector3(sg * stairX, 0, stairFoot), 180, 1.7f, Top, 0.4f, C("6a7480"), C("2a3644"));
-                float sTop = stairFoot - run;
-                float lx0 = sg < 0 ? -(stairX + 0.95f) : sx1, lx1 = sg < 0 ? -sx1 : stairX + 0.95f;
-                Catwalk(root, sg < 0 ? "LandingL" : "LandingR", Rect.MinMaxRect(lx0, fz0, lx1, Mathf.Max(fz1, sTop)), Top, steel, bar);
-                float outer = sg * (stairX + 0.95f);
-                Rail(root, new Vector3(sg * sx1, Top, fz0), new Vector3(outer, Top, fz0), true, chrome);              // landing front
-                Rail(root, new Vector3(outer, Top, fz0), new Vector3(outer, Top, Mathf.Max(fz1, sTop)), true, chrome); // landing side
-                Rail(root, new Vector3(sg * sx1, Top, back + 0.05f), new Vector3(sg * sx1, Top, fz0), true, chrome);  // side section outer edge
-                foreach (var ex in new[] { stairX - 0.85f, stairX + 0.85f })                                         // both sides of the flight
-                    Rail(root, new Vector3(sg * ex, 0, stairFoot), new Vector3(sg * ex, Top, sTop), false, chrome);
-            }
-            Rail(root, new Vector3(-sx1, Top, fz1), new Vector3(sx1, Top, fz1), true, chrome); // the front section's back edge
-            // pillars under the catwalk (Default: people walk round them)
-            var pil = new MB();
-            foreach (var px in new[] { -sx1 + 0.15f, -5f, 0f, 5f, sx1 - 0.15f }) pil.Cylinder(new Vector3(px, 0, fz1 - 0.15f), Top - 0.2f, 0.09f, 0.09f, 10, steel);
-            foreach (var sg in new[] { -1f, 1f }) foreach (var pz in new[] { back + 0.25f, (back + fz0) * 0.5f }) pil.Cylinder(new Vector3(sg * (sx1 - 0.15f), 0, pz), Top - 0.2f, 0.09f, 0.09f, 10, steel);
-            var pgo = EnvArt.Obj("CatwalkPillars", pil, root, Vector3.zero, 0, false);
-            foreach (var px in new[] { -sx1 + 0.15f, -5f, 0f, 5f, sx1 - 0.15f }) { var bc = pgo.AddComponent<BoxCollider>(); bc.center = new Vector3(px, Top * 0.5f, fz1 - 0.15f); bc.size = new Vector3(0.22f, Top, 0.22f); }
-            foreach (var sg in new[] { -1f, 1f }) foreach (var pz in new[] { back + 0.25f, (back + fz0) * 0.5f }) { var bc = pgo.AddComponent<BoxCollider>(); bc.center = new Vector3(sg * (sx1 - 0.15f), Top * 0.5f, pz); bc.size = new Vector3(0.22f, Top, 0.22f); }
-            foreach (var sg in new[] { -1f, 1f })
-            {
-                var gan = new MB();
-                foreach (var ex in new[] { -0.9f, 0.9f }) gan.Cylinder(new Vector3(ex, 0, 0), 3.0f, 0.045f, 0.045f, 8, steel);
-                gan.Box(new Vector3(0, 2.72f, 0), new Vector3(1.9f, 0.38f, 0.04f), C("ffd23f"));
-                gan.Box(new Vector3(0, 2.72f, 0.025f), new Vector3(1.8f, 0.3f, 0.01f), C("1e2630"));
-                EnvArt.Obj("StaffSign", gan, root, new Vector3(sg * stairX, 0, stairFoot + 0.25f), 0, false);
-                Label(root, "STAFF: GLASS CLEANING", new Vector3(sg * stairX, 2.72f, stairFoot + 0.285f), 0, 0.17f, H("ffd23f"));
-            }
-            // ---- the whale hanging from the ceiling
-            {
-                var wh = new MB();
-                Color32 skin = C("4a6a8a"), belly = C("c8d4dc");
-                wh.Push(new Vector3(-1.0f, 6.5f, 3.2f), Quaternion.Euler(0, 105, -4));
-                wh.Sphere(Vector3.zero, new Vector3(1.5f, 1.25f, 4.2f), skin, 12, 18);
-                wh.Sphere(new Vector3(0, -0.35f, 0.6f), new Vector3(1.3f, 0.95f, 3.4f), belly, 10, 16);
-                wh.Sphere(new Vector3(0, 0.1f, -4.0f), new Vector3(0.72f, 0.6f, 1.9f), skin, 8, 12);
-                foreach (var sg in new[] { -1f, 1f })
-                {
-                    wh.Push(new Vector3(sg * 0.85f, 0.15f, -5.85f), Quaternion.Euler(0, sg * 20f, 0));
-                    wh.Sphere(Vector3.zero, new Vector3(1.0f, 0.08f, 0.5f), skin, 6, 10);
-                    wh.Pop();
-                    wh.Push(new Vector3(sg * 1.3f, -0.55f, 1.4f), Quaternion.Euler(0, sg * -25f, sg * -30f));
-                    wh.Sphere(new Vector3(sg * 0.9f, 0, 0), new Vector3(1.2f, 0.07f, 0.4f), skin, 6, 10);
-                    wh.Pop();
-                    wh.Sphere(new Vector3(sg * 1.06f, 0.08f, 2.85f), 0.12f, C("1a1a22"), 6, 8);
-                    wh.Cylinder(new Vector3(0, 0.9f, sg * 2.2f), 2.0f, 0.012f, 0.012f, 4, C("2a2a30"));
-                }
-                for (int k = -3; k <= 3; k++) wh.Box(new Vector3(k * 0.16f, -1.2f, 2.0f), new Vector3(0.04f, 0.05f, 2.0f), C("e8eef2"));
-                wh.Pop();
-                EnvArt.Obj("Whale", wh, root, Vector3.zero, 0, false);
-            }
-            // ---- benches facing the glass, the ticket desk, plush whales for sale, blue light
-            foreach (var bx in new[] { -4.2f, 4.2f }) EnvArt.Obj("Bench", HouseArt.Bench(C("3a4a5a")), root, new Vector3(bx, 0, fz1 + 3.0f), 180);
-            EnvArt.Obj("Bench3", HouseArt.Bench(C("3a4a5a")), root, new Vector3(0, 0, fz1 + 4.6f), 180);
-            EnvArt.Obj("TicketDesk", EnvArt.Counter(3.2f, C("1a6a9a"), C("e8eef2")), root, new Vector3(9.4f, 0, 10.6f), 180);
-            Label(root, "TICKETS", new Vector3(9.4f, 2.4f, 11.2f), 180, 0.4f, H("bcecff"), true);
-            {
-                var plush = new MB();
-                for (int k = 0; k < 9; k++)
-                {
-                    var p = new Vector3(-1.1f + (k % 3) * 1.1f, 0.175f + (k / 3) * 0.653f, 0.05f);
-                    Color32 pc = k % 3 == 0 ? C("5a8ac0") : k % 3 == 1 ? C("f08aa0") : C("f0c040");
-                    plush.Sphere(p, new Vector3(0.2f, 0.14f, 0.13f), pc, 6, 8); plush.Sphere(p + new Vector3(0.2f, 0.04f, 0), new Vector3(0.05f, 0.1f, 0.03f), pc, 4, 6);
-                }
-                plush.Add(EnvArt.Shelf(new Vector3(3.4f, 2.0f, 0.4f), C("e8eef2"), 3, r, false), Vector3.zero, 0);
-                EnvArt.Obj("GiftShelf", plush, root, new Vector3(-W + 0.22f, 0, 10.4f), 90);
-            }
-            {
-                // floor lights along the path to the big blue
-                var fl = new MB();
-                for (int k = 0; k < 12; k++) foreach (var sg in new[] { -1f, 1f }) fl.Cylinder(new Vector3(sg * 1.6f, 0, D / 2 - 1.5f - k * 1.0f), 0.02f, 0.06f, 0.06f, 8, G("60d8ff"));
-                EnvArt.Obj("FloorLights", fl, root, Vector3.zero, 0, false);
-            }
-            {
-                // a whale tail breaking the lawn out front
-                var tail = new MB();
-                tail.Cylinder(Vector3.zero, 0.35f, 1.1f, 1.2f, 18, stone);
-                tail.Cylinder(new Vector3(0, 0.35f, 0), 1.5f, 0.3f, 0.16f, 12, C("3a5a7a"));
-                foreach (var sg in new[] { -1f, 1f })
-                {
-                    tail.Push(new Vector3(0, 1.85f, 0), Quaternion.Euler(0, 0, sg * -28f));
-                    tail.Sphere(new Vector3(sg * 0.72f, 0, 0), new Vector3(0.82f, 0.26f, 0.07f), C("3a5a7a"), 6, 10);
-                    tail.Pop();
-                }
-                EnvArt.Obj("WhaleTail", tail, root, new Vector3(9.5f, 0, D / 2 + 4.2f), 15);
-            }
-            PointLight(root, new Vector3(0, 4.5f, front + 2.5f), H("60c0ff"), 20, 1.3f);
-            PointLight(root, new Vector3(0, 7.0f, 4.0f), H("d8ecff"), 20, 1.0f);
-            PointLight(root, new Vector3(12.0f, 3.0f, 5.8f), H("ff9ae8"), 8, 0.9f);
-            PointLight(root, new Vector3(-12.0f, 3.0f, 5.8f), H("60d8ff"), 8, 0.7f);
-            PointLight(root, new Vector3(0, 3.6f, front + 0.9f), H("a0e0ff"), 9, 0.6f);
-            info.customerPos = new Vector3(9.4f, 0, 11.5f); info.customerYaw = 180; info.customerLook = 19;
-            info.visitSpots.AddRange(new[] { new Vector3(-5f, 0, fz1 + 1.2f), new Vector3(0, 0, fz1 + 1.4f), new Vector3(5f, 0, fz1 + 1.0f), new Vector3(-2.5f, 0, fz1 + 4.5f), new Vector3(2.5f, 0, fz1 + 5.5f),
-                new Vector3(11.0f, 0, 4.6f), new Vector3(-11.2f, 0, 4.4f), new Vector3(0, 0, 8.0f), new Vector3(-7f, 0, 6f), new Vector3(6f, 0, 3f),
-                new Vector3(-3f, 0, front + 0.75f), new Vector3(4f, 0, front + 0.75f) });
-            info.visitors = 8;
-            info.music = 4;
         }
     }
 }

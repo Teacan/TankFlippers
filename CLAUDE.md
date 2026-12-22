@@ -46,8 +46,10 @@ Tools/run.sh -tf_test tour             # visit every day job + venue (-tf_from 1
 Tools/run.sh -tf_test houses           # back wings (kitchen, bathroom, bedroom) of Edna, Dorm, Pembertons, Villa; residents roam, never in furniture (hs..): HOUSES OK / FAIL
 Tools/run.sh -tf_test heist            # villa break-in: locked doors, doorbell lure, pick the garden door, kick the front door (hz01..): HEIST OK / FAIL
 Tools/run.sh -tf_test decorate         # pebble bed (front, top, sand swap), decorate view: zoom, panes fade, turn, place (dc01..dc07): DECORATE OK / FAIL
-Tools/run.sh -tf_test venues           # Castellane Manor, Wildwood Zoo, Sea Life Bay: tanks, catwalk, gallery, visitors (ve01..): VENUES OK / FAIL
-Tools/run.sh -tf_test terrain          # hills + mountains from the air, land collider = mesh, walk up the trail, lookout deck, hill limit (tr01..tr09): TERRAIN OK / FAIL
+Tools/run.sh -tf_test venues           # Castellane Manor, Wildwood Zoo: tanks, gallery, visitors (ve01..): VENUES OK / FAIL
+Tools/run.sh -tf_test park             # Sea Life Bay Ocean Park: 5 giant tanks, decks, stairs, ramp, lift, dive in / scrub / climb out, pole tools, visitors (pk01..; -tf_shots 1 = pictures only): PARK OK / FAIL
+TF_MODE=park Tools/lan.sh              # the park with two players: lift, dive, pole scraper; PARK HOST OK, PARK CLIENT OK, identical "sums"
+Tools/run.sh -tf_test terrain          # hills + terraced town from the air, land collider = mesh, walk up the trail, lookout deck, hill limit (tr01..tr09): TERRAIN OK / FAIL
 TF_W=2560 TF_H=1440 Tools/run.sh -tf_test ui -tf_shotname r1440   # every menu + phone app
 python Tools/sheet.py Tools/out/sheet.png "Tools/out/shots/t*.png"  # contact sheet to review many shots at once
 Tools/run.sh -tf_test tools            # level-gated tool purchase: refused, bought, usable (u01..u03): TOOLS OK / FAIL
@@ -139,14 +141,24 @@ Tools/run.sh -tf_test netui            # host addresses (pause, Crew app) + join
   van [E] still quick-travel. `TownView.Beacon` marks where to drive. `World.AtShop` (= in town at loc 0) guards cargo,
   stores, the parts counter and custom orders; `InTown` alone only means the van drives. `-tf_townjobs 0` = old worlds.
   Night jobs (14, 15) stay separate worlds. The **big venues** (16 Castellane Manor, 17 Wildwood Zoo, 18 Sea Life Bay;
-  `Locations.IsVenue`, built in `Game/Venues.cs`) are day jobs on wide lots on Coast Road (`SiteHW` = the lot's half width).
+  `Locations.IsVenue`, 16 and 17 built in `Game/Venues.cs`, 18 in `Game/Park.cs`) are day jobs on wide lots on Coast Road (`SiteHW` = the lot's half width).
   `Venues.cs` helpers: `Slab` (a raised floor), `Catwalk` (grating on **PlayerBlock**: players stand on it, aim rays, props
   and fish pass through), `Stairs` (steps + a smooth player ramp), `Rail`. `Locations.Massive(18)` jobs never drain. Venue
   visitors (`WorldNet`, NPC kind 1) wander between tanks. Big tanks: `TankView.DistTo` (distance to the glass, used by the
   net), `DeepReach` (extra brush / vac reach in tall tanks), `PlayerTools.VolMul` (hoses and siphons move litres).
+* **Ocean park** (loc 18; `Game/Park.cs` builds it, `Gameplay/ParkView.cs` animates it on every peer: big swimmers, rides,
+  lift cabins, hall lighting). A **giant tank** is an ordinary tank with `TankSpec.big` = K: the `TankView` is built at normal
+  size and scaled by K, so all tank-local code (dirt, fish, decor, growths) is unchanged. Use `spec.WorldSize`, `v.RimWorld`,
+  `v.FrontPoint`, `World.TankLitres`; anything measured in metres next to a giant has to be divided by `v.K`. `TankSlot.title /
+  fish / fishN / decor` set it up, `TankRt.show` = clean show tank (not part of the job), `Jobs.ParkToday(seed)` = today's
+  tank. Outside work: `Gameplay/ToolsGiant.cs` (pole tools, [E] dive in). Inside: the shrink diver's code at full size
+  (`World.BigDiver`, `Cmd.Tiny` sub 12 in, sub 5 out). Lifts: `LocInfo.lifts`, `Cmd.Lift` (67), `Op.Lift` (45).
+* **Relief** (`Game/Relief.cs`, part of `Locations`): the town is NOT flat. `LandH` / `LandY` give the ground height, road
+  edges carry `RoadNet.Grade` profiles, level lots are `Pad`s (stores, park, job lots via `SiteLotTown`), terrace heights are
+  the `H…` constants. Never assume y = 0 in town space: use `Locations.GroundY(info, root, p)` for walkers, cargo and props.
 * **Terrain** (`Game/Terrain.cs`, part of `Locations`): a 5 m height lattice round the town (`LandH` = the analytic height,
   `LandMeshH` = the rendered triangle height, `LandY` = where to stand things: **always place on `LandY`**, never `LandH`).
-  The flat valley is x −153…223 (and z ≥ −96 without town jobs); the walkable forest hill is x `HillX0`…`HillX1`, z 100…`HillZ1`
+  The town area (terraces, see Relief) is x −153…223; the walkable forest hill is x `HillX0`…`HillX1`, z 100…`HillZ1`
   (175) with a `LandCollider`; the town walls round it are 120 m tall. `TrailCtl` / `TrailDist` = the Wildwood Trail,
   `InView` = the open meadow below the `Lookout` deck, `HillWood` places the hill's trees, rocks and logs from its own seed.
   Far mountains, rock, snow and haze are vertex colours (no fog). The camera's far clip is 1100 m.
@@ -277,6 +289,8 @@ Tools/run.sh -tf_test netui            # host addresses (pause, Crew app) + join
   progress). `LayerAbsClean01` / `TankView.AvgGlassAbsClean` are **absolute** (display, shop sales, saves).
 * Shop save format is versioned (`ShopFormat` in `WorldServer`; first int negative = version). Bump it and
   keep reading old versions when you change `SaveShop`/`LoadShop`.
+* A remote player's `transform` may be moved by a van seat or a carrier's hand. Anything that should follow where they really
+  are (the van follows its driver) reads `NetPlayer.NetPos`, or the two hold each other in place (`Tools/lan.sh`: VAN SYNC).
 * Town colliders: the van's box test hits everything on Default / Glass / Interact / PlayerBlock. Keep the driveway in
   front of the shop (x −14…8, z 8…13) free of solids, or the van can't swing out (a sign and a lamp there blocked it).
 * Custom tank specs (`ItemDB.PackSpec`) use bit 30 as the v2 flag: index arrays with an unsigned modulo

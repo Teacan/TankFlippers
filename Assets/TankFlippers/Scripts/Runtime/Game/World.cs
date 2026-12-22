@@ -12,7 +12,7 @@ namespace TF
             PropSpawn = 7, PropPlace = 8, PropHold = 9, PropRemove = 10, PropBroken = 11, PropThrow = 12,
             FishSpawn = 13, FishMove = 14, FishRemove = 15, Strokes = 16, DirtSnap = 17, Fx = 18, Toast = 19,
             Chat = 20, Meta = 21, NpcSpawn = 22, NpcGoal = 23, NpcRemove = 24, NpcSay = 25, PropContent = 26,
-            Sound = 27, Popup = 28, DirtClear = 29, Caught = 30, Hose = 31, NpcReact = 32, Air = 33, Lights = 34, Gravel = 35, PropParts = 36, Night = 37, Van = 38, Bench = 39, Tiny = 40, Growth = 41, TankMove = 42, Puddle = 43, Ride = 44;
+            Sound = 27, Popup = 28, DirtClear = 29, Caught = 30, Hose = 31, NpcReact = 32, Air = 33, Lights = 34, Gravel = 35, PropParts = 36, Night = 37, Van = 38, Bench = 39, Tiny = 40, Growth = 41, TankMove = 42, Puddle = 43, Ride = 44, Lift = 45;
     }
 
     public class TankRt
@@ -23,6 +23,8 @@ namespace TF
         public Water type;
         public float sentLevel = -1, sentMurk = -1;
         public bool shop; // belongs to player's shop (persisted)
+        /// <summary>Server: one of the park's clean show tanks, not part of today's job.</summary>
+        public bool show;
         public int dirtSeed; public byte dirtAmt;
         public float wrongWaterTime;
         /// <summary>Air left in the water (1 = fine). Drains while <see cref="airOut"/> (its working air pump was
@@ -220,6 +222,7 @@ namespace TF
                 case Op.TankMove: ApplyTankMove(r); break;
                 case Op.Puddle: ApplyPuddle(r); break;
                 case Op.Ride: ApplyRide(r); break;
+                case Op.Lift: ApplyLift(r); break;
                 case Op.Lights:
                     {
                         lightsOff = r.Bo();
@@ -422,12 +425,12 @@ namespace TF
         // ------------------------------------------------------------------ spec io
         public static void WriteSpec(W w, TankSpec s)
         {
-            w.V(s.size).B((byte)((s.frame & 15) | (s.shape & 15) << 4)).B((byte)s.stand).F(s.standHeight).B((byte)s.water).B((byte)s.substrate).B((byte)s.background).I(s.seed).Bo(s.glassBottomVisible);
+            w.V(s.size).B((byte)((s.frame & 15) | (s.shape & 15) << 4)).B((byte)((s.stand & 15) | (s.big & 15) << 4)).F(s.standHeight).B((byte)s.water).B((byte)s.substrate).B((byte)s.background).I(s.seed).Bo(s.glassBottomVisible);
         }
         public static TankSpec ReadSpec(R r)
         {
-            var size = r.V(); int fb = r.B();
-            return new TankSpec { size = size, frame = fb & 15, shape = fb >> 4, stand = r.B(), standHeight = r.F(), water = (Water)r.B(), substrate = r.B(), background = r.B(), seed = r.I(), glassBottomVisible = r.Bo() };
+            var size = r.V(); int fb = r.B(), sb = r.B();
+            return new TankSpec { size = size, frame = fb & 15, shape = fb >> 4, stand = sb & 15, big = sb >> 4, standHeight = r.F(), water = (Water)r.B(), substrate = r.B(), background = r.B(), seed = r.I(), glassBottomVisible = r.Bo() };
         }
 
         // ------------------------------------------------------------------ location
@@ -476,6 +479,7 @@ namespace TF
             var tv = TankView.Build(root, spec, pos, yaw, id);
             var t = new TankRt { id = id, v = tv, level = lvl, murk = murk, type = type, targetLevel = lvl, shop = shop, dirtSeed = ds, dirtAmt = da, gravelOut = (spec.substrate & 64) != 0 ? 1f : 0f };
             tv.level = lvl; tv.murk = murk; tv.waterType = type;
+            if (info != null) foreach (var sl in info.tankSlots) if (sl.title.Length > 0 && (sl.pos - pos).sqrMagnitude < 0.01f) tv.title = sl.title;
             tv.SetWater(lvl, murk, type);
             float amt = da / 255f;
             for (int i = 0; i < 4; i++)
@@ -596,6 +600,10 @@ namespace TF
             if (uid >= nextFishId) nextFishId = uid + 1;
         }
 
+        /// <summary>In a giant tank a fish is as long as it is in the sea, not as long as the scaled-up aquarium would make it:
+        /// how many times its aquarium length (small reef fish 2.6x, sharks and rays 6x).</summary>
+        public static float GiantFish(FishSpecies s) => Mathf.Lerp(2.6f, 6f, Mathf.InverseLerp(0.22f, 0.45f, s.length));
+
         void DoMoveFish(FishRt f, FC c, int cid, Vector3 pos, float sick, bool dead, bool stolen, bool hot)
         {
             f.c = c; f.cid = cid; f.a.sick = sick; f.stolen = stolen; f.hot = hot;
@@ -603,8 +611,12 @@ namespace TF
             f.a.pos = pos; f.netPos = pos; f.hasNet = false;
             f.a.dryTime = 0;
             Transform parent = root;
-            if (c == FC.Tank && tanks.TryGetValue(cid, out var t)) parent = t.v.fishRoot;
+            TankRt t0 = null;
+            if (c == FC.Tank && tanks.TryGetValue(cid, out t0)) parent = t0.v.fishRoot;
             f.v.transform.SetParent(parent, false);
+            bool inGiant = c == FC.Tank && t0 != null && t0.v != null && t0.v.Giant;
+            f.v.rate = inGiant ? 1.4f / Mathf.Sqrt(t0.v.K) : 1f;
+            f.v.transform.localScale = Vector3.one * (inGiant ? GiantFish(f.a.sp) / t0.v.K : 1f);
             f.v.transform.localPosition = pos;
             f.v.dead = dead;
             f.v.pale = sick;
@@ -680,6 +692,7 @@ namespace TF
                 if (t.v == null) continue;
                 var d = ledTmp.TryGetValue(t.id, out var ld) ? ld : null;
                 if (d != null) { var (c, k) = TankLight.Look(d.model); t.v.SetLed(true, c, k); }
+                else if (t.v.Giant) { t.v.SetLed(true, new Color(0.8f, 0.92f, 1f), 1.5f); t.v.airRate = 34f; } // the park's own floodlights and air curtain
                 else t.v.SetLed(false, Color.white, 1f);
                 t.v.plantGlow = Plants.In(this, t.id)[(int)PlantFx.Glow] > 0;
             }

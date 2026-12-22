@@ -204,14 +204,14 @@ namespace TF
         }
 
         /// <summary>The tiny cleaning tool on the surface it works (like outside), with the diver's own arm reaching to it.</summary>
-        void PoseTinyTool(Vector3 p, Vector3 n, Transform cam)
+        void PoseTinyTool(Vector3 p, Vector3 n, Transform cam, float U)
         {
             float S = PlayerController.I != null ? PlayerController.I.TinyS : World.TinyScale;
             var want = tool == ToolId.Brush ? WorldTool.HandBrushId : tool;
             EnsureWorldTool(want, S);
             wt.Show(true);
             float a = Time.time * 14f;
-            var wob = (cam.right * Mathf.Cos(a) + cam.up * Mathf.Sin(a)) * 0.0035f;
+            var wob = (cam.right * Mathf.Cos(a) + cam.up * Mathf.Sin(a)) * 0.0035f * U;
             var axis = Vector3.up;
             switch (tool)
             {
@@ -270,7 +270,9 @@ namespace TF
             cardTank = tank;
             var pc = PlayerController.I;
             var o = cam.position; var d = cam.forward;
-            const float reach = 0.16f;
+            bool big = tank.v.Giant; // full size in a giant tank: everything a tiny diver does, times U
+            float U = big ? World.FullU : 1f, reach = 0.16f * U, fxS = big ? 5f : 1f;
+            if (big) { ts.rad *= U / tank.v.K * (ts.gravel ? 3.4f : 2.6f); ts.str *= 1.4f; } // (a bed as big as a tennis court: the vac pulls in more)
             // a snail or crust in front of you?
             GrowthRt bestG = null; float bestT = reach;
             foreach (var g in World.I.growths.Values)
@@ -287,7 +289,8 @@ namespace TF
                                          : "No snails or crust left!";
             // a vehicle or a treasure chest right in front of you: [E] climbs in / opens it (before climbing out: boats float at the surface)
             PropRt rideT = null, chestT = null;
-            if (Physics.Raycast(o, d, out var vh, 0.3f, 1 << Layers.Prop, QueryTriggerInteraction.Ignore))
+            RaycastHit vh = default;
+            if (!big && Physics.Raycast(o, d, out vh, 0.3f, 1 << Layers.Prop, QueryTriggerInteraction.Ignore))
             {
                 var vp = World.I.PropAt(vh.collider);
                 if (vp != null && vp.tank == tank.id && vp.holder == World.NoOne && vp.slot < 0)
@@ -315,7 +318,7 @@ namespace TF
             }
             if (pc != null && pc.AtSurface && chestT == null)
             {
-                prompt = "[E] Climb out";
+                prompt = big ? "[E] Climb out onto the gallery" : "[E] Climb out";
                 if (In.Down(Key.E)) { Cmd(w => w.B(TF.Cmd.Tiny).B(5).U(0).I(0).F(0)); return false; }
             }
             bool pick = tool == ToolId.Pickaxe, drill = pick && Meta.I.ToolTier(ToolId.Pickaxe) >= 2;
@@ -360,7 +363,7 @@ namespace TF
             }
             // the glass (inside), decor and gravel: scrub with your whole body
             // the scrubbing tools reach about an arm's length (they sit on the surface, the arm stretches to them)
-            if (!Physics.Raycast(o, d, out var hit, reach * 0.7f, Layers.M(Layers.Glass, Layers.Prop, Layers.Default), QueryTriggerInteraction.Ignore)) { if (prompt.Length == 0) prompt = "Swim: [W/S] [A/D] + mouse, [Space] up, [Ctrl] down"; return false; }
+            if (!Physics.Raycast(o, d, out var hit, reach * 0.7f, Layers.M(Layers.Glass, Layers.Prop, Layers.Default), QueryTriggerInteraction.Ignore)) { if (prompt.Length == 0) prompt = big ? "Swim: [W/S] [A/D] + mouse, [Space] up, [Ctrl] down, [Shift] fast" : "Swim: [W/S] [A/D] + mouse, [Space] up, [Ctrl] down"; return false; }
             DirtSurface ds = null; int layer = -1; bool ok = false;
             var pr = World.I.PropAt(hit.collider);
             if (hit.collider.gameObject.layer == Layers.Glass) { ds = hit.collider.GetComponent<DirtSurface>(); layer = ds != null && ds.layered ? 0 : -1; targetName = "Glass (inside)"; ok = ts.glass; }
@@ -374,7 +377,7 @@ namespace TF
             if (prompt.Length == 0) prompt = "[Hold LMB] " + ts.verb;
             if (!In.LMB) { tinyStampT = 0; return false; }
             TinyScrubbing = true;
-            if (tool != ToolId.Hands) PoseTinyTool(hit.point, hit.normal, cam);
+            if (tool != ToolId.Hands) PoseTinyTool(hit.point, hit.normal, cam, U);
             tinyStampT += dt;
             int removed = 0;
             while (tinyStampT >= 1f / 30f)
@@ -382,15 +385,15 @@ namespace TF
                 tinyStampT -= 1f / 30f;
                 // the whole tiny body rubs: a wobbly circle around the aim point
                 float a = Time.time * 14f;
-                var wob = ds.ToLocal(hit.point + (cam.right * Mathf.Cos(a) + cam.up * Mathf.Sin(a)) * 0.0035f);
+                var wob = ds.ToLocal(hit.point + (cam.right * Mathf.Cos(a) + cam.up * Mathf.Sin(a)) * 0.0035f * U);
                 removed += Stamp(ds, wob, ts.rad, Mathf.RoundToInt(ts.str * Meta.I.CleanMul * TierMul(tool)), layer);
             }
             if (removed > 0)
             {
                 scrubIntensity = Mathf.Clamp01(scrubIntensity + removed / 600f);
-                if (Random.value < 0.3f) { Fx.Scale = 0.3f; Fx.Dust(hit.point + hit.normal * 0.004f, hit.normal, new Color(0.32f, 0.5f, 0.22f), 2); Fx.Scale = 1f; }
+                if (Random.value < 0.3f) { Fx.Scale = 0.3f * fxS; Fx.Dust(hit.point + hit.normal * 0.004f * U, hit.normal, new Color(0.32f, 0.5f, 0.22f), 2); Fx.Scale = 1f; }
             }
-            else if (dirt < 4 && Random.value < 0.05f) { Fx.Scale = 0.25f; Fx.Sparkle(hit.point + hit.normal * 0.004f, 2); Fx.Scale = 1f; }
+            else if (dirt < 4 && Random.value < 0.05f) { Fx.Scale = 0.25f * fxS; Fx.Sparkle(hit.point + hit.normal * 0.004f * U, 2); Fx.Scale = 1f; }
             return true;
         }
     }

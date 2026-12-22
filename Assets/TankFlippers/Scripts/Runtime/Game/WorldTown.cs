@@ -131,8 +131,8 @@ namespace TF
             if (np != null) { var d = np.transform.position - pos; d.y = 0; if (d.magnitude > 10f) return; } // clients may lie: the van is where its driver sits
             var l = root.InverseTransformPoint(pos);
             var a = info.driveArea;
-            l.x = Mathf.Clamp(l.x, a.xMin, a.xMax); l.z = Mathf.Clamp(l.z, a.yMin, a.yMax); l.y = 0;
-            var p = root.TransformPoint(l); float y = Mathf.Repeat(yaw, 360f), ty = Mathf.Repeat(tyaw, 360f);
+            l.x = Mathf.Clamp(l.x, a.xMin, a.xMax); l.z = Mathf.Clamp(l.z, a.yMin, a.yMax);
+            var p = root.TransformPoint(l); p.y = Locations.GroundY(info, root, p); float y = Mathf.Repeat(yaw, 360f), ty = Mathf.Repeat(tyaw, 360f);
             // everyone learns where the van is (the driver streams this at 4 Hz), so it stays put when the driver gets out
             E(Op.Van).B(1).V(p).F(y).F(ty); Commit();
             if (AtShop && !vanAway) { var h = p - VanHome; h.y = 0; if (h.magnitude > 20f) vanAway = true; }

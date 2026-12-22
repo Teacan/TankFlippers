@@ -118,15 +118,61 @@ namespace TF
         static readonly Dictionary<int, Mesh> chestParts = new Dictionary<int, Mesh>();
         public static bool HasLid(PM m) => m == PM.TreasureChest || m == PM.OldChest;
         /// <summary>Where the lid's hinge sits in the chest's model space.</summary>
-        public static Vector3 ChestHinge(PM m) => m == PM.OldChest ? new Vector3(0, 0.084f, -0.044f) : new Vector3(0, 0.07f, -0.04f);
+        public static Vector3 ChestHinge(PM m) => packHinge.TryGetValue(m, out var ph) ? ph : m == PM.OldChest ? new Vector3(0, 0.084f, -0.044f) : new Vector3(0, 0.07f, -0.04f);
+
+        static readonly Dictionary<PM, Vector3> packHinge = new Dictionary<PM, Vector3>();
+
+        /// <summary>A chest from an imported pack is one mesh, but its lid is a part of its own (no shared vertices): take the
+        /// connected piece that reaches the top as the lid, everything else stays the body. False if it can't be told apart.</summary>
+        static bool SplitPackChest(PM m, Mesh full)
+        {
+            int kb = (int)m * 4;
+            if (chestParts.ContainsKey(kb)) return packHinge.ContainsKey(m);
+            if (!full.isReadable) return false;
+            var vs = full.vertices; var ns = full.normals; var cs = full.colors32; var ts = full.triangles;
+            if (vs.Length == 0 || ns.Length != vs.Length || cs.Length != vs.Length) return false;
+            var idOf = new Dictionary<Vector3Int, int>(); var par = new List<int>(); var key = new int[vs.Length];
+            int Find(int x) { while (par[x] != x) { par[x] = par[par[x]]; x = par[x]; } return x; }
+            for (int i = 0; i < vs.Length; i++)
+            {
+                var q = Vector3Int.RoundToInt(vs[i] * 10000f);
+                if (!idOf.TryGetValue(q, out key[i])) { key[i] = par.Count; idOf[q] = key[i]; par.Add(key[i]); }
+            }
+            for (int t = 0; t < ts.Length; t += 3) { int a = Find(key[ts[t]]); par[Find(key[ts[t + 1]])] = a; par[Find(key[ts[t + 2]])] = a; }
+            var b = full.bounds; int top = -1; float ty = float.MinValue;
+            for (int i = 0; i < vs.Length; i++) if (vs[i].y > ty) { ty = vs[i].y; top = Find(key[i]); }
+            float lidLow = float.MaxValue, lidBack = float.MaxValue, bodyTop = float.MinValue; bool rest = false;
+            for (int i = 0; i < vs.Length; i++)
+            {
+                if (Find(key[i]) == top) { lidLow = Mathf.Min(lidLow, vs[i].y); lidBack = Mathf.Min(lidBack, vs[i].z); }
+                else { rest = true; if (vs[i].z > b.center.z) bodyTop = Mathf.Max(bodyTop, vs[i].y); }
+            }
+            if (!rest || lidLow < b.min.y + b.size.y * 0.2f) return false;
+            var hinge = new Vector3(0, Mathf.Clamp(bodyTop, lidLow, b.max.y), lidBack);
+            Mesh Part(bool lid)
+            {
+                var pv = new List<Vector3>(); var pn = new List<Vector3>(); var pc = new List<Color32>(); var pt = new List<int>();
+                for (int t = 0; t < ts.Length; t += 3)
+                {
+                    if ((Find(key[ts[t]]) == top) != lid) continue;
+                    for (int k = 0; k < 3; k++) { int i = ts[t + k]; pt.Add(pv.Count); pv.Add(lid ? vs[i] - hinge : vs[i]); pn.Add(ns[i]); pc.Add(cs[i]); }
+                }
+                var me = new Mesh { name = m + (lid ? "_packlid" : "_packbody") };
+                me.SetVertices(pv); me.SetNormals(pn); me.SetColors(pc); me.SetTriangles(pt, 0); me.RecalculateBounds();
+                return me;
+            }
+            var body = Part(false); body.bounds = b;
+            chestParts[kb] = body; chestParts[kb + 2] = Part(true); packHinge[m] = hinge;
+            return true;
+        }
 
         /// <summary>The chest without its lid (bounds kept from the whole model: collider + dirt volume unchanged).
-        /// Null when the art comes from an imported pack (that mesh has its lid baked in).</summary>
+        /// Null when the art comes from an imported pack and its lid can't be separated.</summary>
         public static Mesh ChestBody(PM m, bool broken)
         {
             if (!HasLid(m)) return null;
             var full = Get(m, broken);
-            if (!broken && external.Contains(m)) return null;
+            if (!broken && external.Contains(m)) return SplitPackChest(m, full) ? chestParts[(int)m * 4] : null;
             int key = (int)m * 4 + (broken ? 1 : 0);
             if (chestParts.TryGetValue(key, out var mesh)) return mesh;
             var mb = new MB();

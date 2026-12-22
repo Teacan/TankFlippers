@@ -12,7 +12,7 @@ namespace TF
             RenameShop = 27, SellTank = 28, Travel = 29, NetSlap = 30, Abandon = 31, PlaceTank = 32, BuyFish = 33, HighFive = 34, Emote = 35, DirtReq = 36,
             NetCatch = 39, HoseGrab = 40, HoseDrop = 41, NpcGag = 42, Stomp = 43, Perk = 44, Scoop = 45, Pour = 46, Unfold = 47, Fold = 48, TableTurn = 49, Shelve = 50, BayBuy = 51, Night = 52, Unboard = 53, Poach = 54,
             VanSeat = 55, VanLeave = 56, VanPose = 57, VanHonk = 58, StoreBuy = 59, CustomOrder = 60, Bench = 61, Tiny = 62,
-            Bucket = 63, Mop = 64, Chest = 65, Heist = 66;
+            Bucket = 63, Mop = 64, Chest = 65, Heist = 66, Lift = 67;
     }
 
     public partial class World
@@ -207,7 +207,7 @@ namespace TF
                 if (t.oxygen < 0.4f && t.level > 0.1f)
                     foreach (var a in list)
                         if (a.state == FishState.Swim && a.target.y < b.max.y - 0.04f) { a.target = new Vector3(a.target.x, b.max.y - 0.01f, a.target.z); a.retarget = Mathf.Max(a.retarget, 1.5f); }
-                FishSim.Step(list, b, dt, threat, shallow, rng);
+                FishSim.Step(list, b, t.v.Giant ? dt * 1.25f / Mathf.Sqrt(t.v.K) : dt, threat, shallow, rng); // (the giants cruise)
                 int strandedN = 0;
                 foreach (var a in list)
                 {
@@ -540,6 +540,7 @@ namespace TF
                         int id = r.I();
                         if (!props.TryGetValue(id, out var p) || p.holder != NoOne) break;
                         if (HeldBy(from) != null) break;
+                        if (p.tank >= 0 && tanks.TryGetValue(p.tank, out var gt0) && gt0.v != null && gt0.v.Giant) { S_Toast("That's bigger than your van. It stays where it is.", ToastKind.Info, from); break; }
                         if (HoseOf(from) >= 0) { S_Toast("Your hands are full of hose. [G] puts it back.", ToastKind.Info, from); break; }
                         if (p.def.cat == ItemCat.Equipment && p.slot >= 0) break; // must unmount first
                         if (p.def.model == PM.CleanTable) break; // fold it up first (hold F)
@@ -766,6 +767,7 @@ namespace TF
                     }
                 case Cmd.Bench: BenchCmd(from, r); break;
                 case Cmd.Tiny: TinyCmd(from, r); break;
+                case Cmd.Lift: LiftCmd(r); break;
                 case Cmd.Interact:
                     {
                         byte kind = r.B(); int id = r.I();
@@ -1576,16 +1578,23 @@ namespace TF
             string[] pondDecor = { "River Stones", "Slate Stack", "Lava Rock", "Driftwood", "Moss Ball", "Vallisneria", "Java Fern", "Anubias", "Garden Gnome", "Stone Head" };
             foreach (var d in ItemDB.All) if ((d.cat == ItemCat.Decor || d.cat == ItemCat.Plant) && (d.water == Water.None || d.water == j.water) && !d.hidden && (!pond || System.Array.IndexOf(pondDecor, d.name) >= 0)) decorPool.Add(d);
             if (decorPool.Count == 0) foreach (var d in ItemDB.All) if (d.cat == ItemCat.Decor && !d.hidden) decorPool.Add(d);
+            // the ocean park: only today's tanks are dirty, the others are clean show tanks (stocked, but not part of the job)
+            bool park = Locations.Massive(j.loc); int todayA = -1, todayB = -1;
+            if (park) { Jobs.ParkToday(j.seed, out todayA, out todayB); decorPool.RemoveAll(d => System.Array.IndexOf(ParkDecorNo, d.name) >= 0); }
             for (int ti = 0; ti < info.tankSlots.Count; ti++)
             {
                 var slot = info.tankSlots[ti];
                 var spec = slot.spec;
                 spec.water = j.water;
-                float murk = j.dirt / 255f * 0.65f;
-                var t = S_SpawnTank(spec, slot.pos, slot.yaw, 1f, murk, j.water, rng.Next(1, 99999), (byte)j.dirt, false);
+                bool show = park && ti != todayA && ti != todayB;
+                int dirt = show ? 0 : j.dirt;
+                float murk = dirt / 255f * 0.65f;
+                var t = S_SpawnTank(spec, slot.pos, slot.yaw, 1f, murk, j.water, rng.Next(1, 99999), (byte)dirt, false);
+                t.show = show;
                 // equipment
                 var types = pond ? new List<EquipType> { EquipType.Filter, EquipType.AirPump }
                                  : new List<EquipType> { EquipType.Filter, EquipType.Heater, EquipType.Light, j.water == Water.Salt ? EquipType.Skimmer : EquipType.AirPump };
+                if (park) types.Clear(); // (the park has its own machine rooms)
                 foreach (var et in types)
                 {
                     int tier = Mathf.Clamp(1 + def.level / 4, 1, 3);
@@ -1605,12 +1614,13 @@ namespace TF
                 }
                 // decor
                 int nDecor = pond ? 3 + rng.Next(0, 3) : Mathf.Min(24, Mathf.RoundToInt(spec.size.x * 4 + rng.Next(0, 3))); // a 14 m tank had 56
+                if (park) nDecor = slot.decor;
                 for (int k = 0; k < nDecor; k++)
                 {
                     var d = decorPool[rng.Next(decorPool.Count)];
                     var lp = new Vector3(((float)rng.NextDouble() - 0.5f) * spec.size.x * 0.85f, 0, ((float)rng.NextDouble() - 0.5f) * spec.size.z * 0.7f - spec.size.z * 0.05f);
                     lp.y = t.v.baseY - 0.01f;
-                    var dp = S_SpawnProp(d.id, t.v.LocalToWorld(lp), t.v.transform.rotation * Quaternion.Euler(0, (float)rng.NextDouble() * 360, 0), false, t.id, -1, rng.Next(), (byte)Mathf.Clamp(j.dirt + 30, 0, 255));
+                    var dp = S_SpawnProp(d.id, t.v.LocalToWorld(lp), t.v.transform.rotation * Quaternion.Euler(0, (float)rng.NextDouble() * 360, 0), false, t.id, -1, rng.Next(), (byte)(show ? 0 : Mathf.Clamp(j.dirt + 30, 0, 255)));
                     jobDecorOrig[dp.id] = d.id;
                 }
                 // junk
@@ -1624,14 +1634,16 @@ namespace TF
                 }
                 // fish
                 int nFish = ti == info.tankSlots.Count - 1 ? fishLeft : Mathf.Min(fishLeft, Mathf.CeilToInt(j.fish * spec.size.x / TotalWidth()));
+                if (park) nFish = slot.fishN;
                 fishLeft -= nFish;
                 for (int k = 0; k < nFish; k++)
                 {
                     FishSpecies sp;
-                    if (j.loc == 11 && k == 0) sp = FishDB.ByName("Leviathan Guppy") ?? FishDB.Roll(rng, j.water, 4, true, true);
+                    if (park) sp = FishDB.ByName(slot.fish[k % slot.fish.Length]) ?? FishDB.Roll(rng, j.water, 1, false, false);
+                    else if (j.loc == 11 && k == 0) sp = FishDB.ByName("Leviathan Guppy") ?? FishDB.Roll(rng, j.water, 4, true, true);
                     else if (pond) sp = FishDB.RollPond(rng, maxR, j.loc == 13, false);
                     else sp = FishDB.Roll(rng, j.water, maxR, j.loc == 7 || j.loc == 10, weird);
-                    if (spec.size.x < 0.8f && sp.length > 0.25f) sp = FishDB.Roll(rng, j.water, 1, false, false);
+                    if (!park && spec.size.x < 0.8f && sp.length > 0.25f) sp = FishDB.Roll(rng, j.water, 1, false, false);
                     var f = S_SpawnFish(sp.id, FC.Tank, t.id, FishSim.RandomIn(t.v.SwimBoundsLocal, rng), 0, false, true);
                     jobFish.Add(f.a.uid);
                 }
@@ -1669,12 +1681,15 @@ namespace TF
             SpawnVisitors();
             // the neglected tanks have snails and lime crust inside: a job for a shrunk diver (paid per critter)
             foreach (var t in new List<TankRt>(tanks.Values))
-                if (!t.shop && t.level > 0.3f && !t.v.spec.Pond)
+                if (!t.shop && !t.show && t.level > 0.3f && !t.v.spec.Pond)
                 {
-                    int n = Mathf.Clamp(j.dirt / 70 + rng.Next(0, 3), 1, 6);
+                    int n = Mathf.Clamp(j.dirt / 70 + rng.Next(0, 3), 1, 6) + (t.v.Giant && t.v.RimWorld > root.position.y + 5f ? 3 : 0);
                     for (int k = 0; k < n; k++) S_SpawnGrowth(t, rng.NextDouble() < 0.45 ? Snail : Crust, 0.4f + (float)rng.NextDouble() * 0.6f);
                 }
         }
+
+        /// <summary>Things that look silly as big as a house.</summary>
+        static readonly string[] ParkDecorNo = { "Moss Ball", "Garden Gnome" };
 
         float TotalWidth() { float w = 0; foreach (var s in info.tankSlots) w += s.spec.size.x; return Mathf.Max(0.1f, w); }
 
@@ -1744,7 +1759,7 @@ namespace TF
             var j = Meta.I.job;
             if (j == null || locId == 0 || locId != j.loc) return;
             var pr = Meta.I.prog;
-            float Avg(Func<TankRt, float> f) { float s = 0; int n = 0; foreach (var t in tanks.Values) { s += f(t); n++; } return n == 0 ? 1 : s / n; }
+            float Avg(Func<TankRt, float> f) { float s = 0; int n = 0; foreach (var t in tanks.Values) { if (t.show) continue; s += f(t); n++; } return n == 0 ? 1 : s / n; }
             // per tank: drained once, then refilled with the right water (tanks can be done one after the other)
             foreach (var t in tanks.Values)
             {

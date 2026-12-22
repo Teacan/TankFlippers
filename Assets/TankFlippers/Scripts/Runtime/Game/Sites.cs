@@ -8,15 +8,16 @@ namespace TF
     public class Scenery : MonoBehaviour { }
 
     // ====================================================================== job sites in the town
-    // The day jobs (locations 1-13, and the big venues 16-18) stand on their own lots in Harbour Heights, the district south of the town:
-    // Harbour Road with houses on both sides and Coast Road along the sea. Only one location is "live" at a time:
+    // The day jobs (locations 1-13, and the big venues 16-18) stand on their own level lots all over the town's hillside: the
+    // villas on Hillcrest above the town, small homes on South Street, bigger ones on Harbour Road, the attractions on
+    // Coast Road by the sea. Only one location is "live" at a time:
     //  * at the shop (loc 0) the town is built round the shop and every job site stands on its lot as scenery;
     //  * at a job the job's own builder runs at the origin as always, and the whole town (shop, stores, the other
     //    sites) is built round it in a frame that puts the job's lot at the origin. Drive the van into a site's
     //    driveway (or the shop's) and the world swaps to that location; the phone / van [E] still quick-travels.
     public static partial class Locations
     {
-        public const float HarbourZ = -125f, CoastZ = -235f, DistW = -120f, DistE = 190f, SiteHalfW = 19f;
+        public const float HarbourZ = -148f, CoastZ = -292f, DistW = -134f, DistE = 200f, SiteHalfW = 19f;
         /// <summary>Set false (-tf_townjobs 0) to build the jobs as the old stand-alone worlds.</summary>
         public static bool TownJobs = true;
 
@@ -28,11 +29,14 @@ namespace TF
         // yaw 180: the house is north of the road (its front faces -z); yaw 0: south of it, facing +z
         static readonly SiteDef[] SiteTable =
         {
-            new SiteDef(1, -71f, HarbourZ, 180), new SiteDef(2, 4f, HarbourZ, 180), new SiteDef(3, 46f, HarbourZ, 180), new SiteDef(4, 110f, HarbourZ, 180), new SiteDef(5, 149f, HarbourZ, 180),
-            new SiteDef(12, -71f, HarbourZ, 0), new SiteDef(6, 4f, HarbourZ, 0), new SiteDef(7, 46f, HarbourZ, 0), new SiteDef(13, 110f, HarbourZ, 0), new SiteDef(9, 149f, HarbourZ, 0),
-            new SiteDef(8, -71f, CoastZ, 180), new SiteDef(10, 4f, CoastZ, 180), new SiteDef(11, 110f, CoastZ, 180),
-            // the big venues fill the gaps along the bay: wider lots for wider buildings
-            new SiteDef(16, -33.5f, CoastZ, 180, 17.5f), new SiteDef(18, 57f, CoastZ, 180, 32f), new SiteDef(17, 149f, CoastZ, 180, 19f),
+            // South Street, one terrace below Main Street
+            new SiteDef(1, -60f, SouthZ, 0), new SiteDef(2, 1f, SouthZ, 0), new SiteDef(3, 46f, SouthZ, 0), new SiteDef(4, 110f, SouthZ, 0),
+            // Hillcrest, the plateaus above the town
+            new SiteDef(7, -80f, UpZ, 180), new SiteDef(13, -38f, UpZ, 180), new SiteDef(6, 50f, UpZ, 180), new SiteDef(16, 98f, UpZ, 180, 17.5f),
+            // Harbour Road, halfway down to the sea
+            new SiteDef(8, -70f, HarbourZ, 180), new SiteDef(12, 1f, HarbourZ, 180), new SiteDef(9, 46f, HarbourZ, 180), new SiteDef(5, 115f, HarbourZ, 180),
+            // Coast Road by the sea: the lighthouse, the water park, the Sea Life park on its huge lot, the zoo
+            new SiteDef(10, -92f, CoastZ, 180), new SiteDef(11, -48f, CoastZ, 180), new SiteDef(18, 62f, CoastZ, 180, 58f), new SiteDef(17, 148f, CoastZ, 180, 19f),
         };
 
         public static bool InTownSite(int loc) => TownJobs && IsDayJob(loc);
@@ -57,11 +61,11 @@ namespace TF
         }
         static bool IsYardJob(int loc) => loc == 12 || loc == 13;
         /// <summary>Site-local z of the centre of the street in front of the job.</summary>
-        static float SiteRoadZ(int loc) => IsYardJob(loc) ? 14f : SiteD(loc) + 12f;
+        static float SiteRoadZ(int loc) => IsYardJob(loc) ? 14f : loc == 18 ? 50f : SiteD(loc) + 12f; // (the ocean park is deep)
         /// <summary>The job's lot (site-local x/z): from behind the house to the sidewalk.</summary>
         public static Rect SiteLotLocal(int loc)
         {
-            float back = IsYardJob(loc) ? -11f : -SiteD(loc) * 0.5f - 10f;
+            float back = IsYardJob(loc) ? -11f : loc == 18 ? -40f : -SiteD(loc) * 0.5f - 10f;
             float hw = SiteHW(loc);
             return Rect.MinMaxRect(-hw, back, hw, SiteRoadZ(loc) - RoadNet.Clear);
         }
@@ -70,7 +74,8 @@ namespace TF
         {
             Site(loc, out var d);
             yaw = d.yaw; float rz = SiteRoadZ(loc);
-            pos = new Vector3(d.x, 0, d.yaw == 0 ? d.road - rz : d.road + rz);
+            Plan();
+            pos = new Vector3(d.x, RoadH(d.x, d.road), d.yaw == 0 ? d.road - rz : d.road + rz);
         }
         static Vector3 SiteToTown(int loc, Vector3 local) { SiteFrame(loc, out var p, out var y); return p + Quaternion.Euler(0, y, 0) * local; }
         static Rect XformRect(Rect r, System.Func<Vector3, Vector3> f)
@@ -80,14 +85,22 @@ namespace TF
                 { var p = f(new Vector3(x, 0, z)); ax = Mathf.Min(ax, p.x); az = Mathf.Min(az, p.z); bx = Mathf.Max(bx, p.x); bz = Mathf.Max(bz, p.z); }
             return Rect.MinMaxRect(ax, az, bx, bz);
         }
-        public static Rect SiteLotTown(int loc) => XformRect(SiteLotLocal(loc), v => SiteToTown(loc, v));
+        /// <summary>Every location with a job site in town (tests).</summary>
+        public static List<int> TownSites() { var l = new List<int>(); foreach (var s in SiteTable) l.Add(s.loc); return l; }
+
+        /// <summary>The lot in town coordinates (from the plan alone: the relief is built from these).</summary>
+        public static Rect SiteLotTown(int loc)
+        {
+            Site(loc, out var d); float rz = SiteRoadZ(loc); var q = Quaternion.Euler(0, d.yaw, 0); var p = new Vector3(d.x, 0, d.yaw == 0 ? d.road - rz : d.road + rz);
+            return XformRect(SiteLotLocal(loc), v => p + q * v);
+        }
 
         /// <summary>A street address for the phone and the HUD.</summary>
         public static string Address(int loc)
         {
             if (!InTownSite(loc) || !Site(loc, out var d)) return "out of town";
-            int n = Mathf.RoundToInt((d.x + 130f) / 8f) * 2 + (d.yaw == 180 ? 1 : 2);
-            return n + (d.road == CoastZ ? " Coast Road" : " Harbour Road");
+            int n = Mathf.RoundToInt((d.x + 150f) / 8f) * 2 + (d.yaw == 180 ? 1 : 2);
+            return n + (d.road == CoastZ ? " Coast Road" : d.road == UpZ ? " Hillcrest" : d.road == SouthZ ? " South Street" : " Harbour Road");
         }
 
         /// <summary>Each site's van spot in town coordinates (filled while the town builds its scenery).</summary>
@@ -215,45 +228,6 @@ namespace TF
         }
 
         // ------------------------------------------------------------------ town pieces for the district
-        /// <summary>One big lawn with holes cut for the job lots (their own lawns fill them), UVs in world metres.</summary>
-        static void GroundAround(Transform root, Rect big, List<Rect> holes, Color grassA, Color grassB)
-        {
-            var xs = new List<float> { big.xMin, big.xMax }; var zs = new List<float> { big.yMin, big.yMax };
-            foreach (var h in holes) { xs.Add(Mathf.Clamp(h.xMin, big.xMin, big.xMax)); xs.Add(Mathf.Clamp(h.xMax, big.xMin, big.xMax)); zs.Add(Mathf.Clamp(h.yMin, big.yMin, big.yMax)); zs.Add(Mathf.Clamp(h.yMax, big.yMin, big.yMax)); }
-            xs.Sort(); zs.Sort();
-            var verts = new List<Vector3>(); var uvs = new List<Vector2>(); var tris = new List<int>(); var norms = new List<Vector3>(); var cols = new List<Color32>();
-            var boxes = new List<Rect>();
-            for (int j = 0; j < zs.Count - 1; j++)
-            {
-                float z0 = zs[j], z1 = zs[j + 1];
-                if (z1 - z0 < 0.001f) continue;
-                float run0 = float.NaN;
-                for (int i = 0; i < xs.Count - 1; i++)
-                {
-                    float x0 = xs[i], x1 = xs[i + 1];
-                    if (x1 - x0 < 0.001f) continue;
-                    var c = new Vector2((x0 + x1) * 0.5f, (z0 + z1) * 0.5f);
-                    bool hole = false; foreach (var h in holes) if (h.Contains(c)) { hole = true; break; }
-                    if (!hole && float.IsNaN(run0)) run0 = x0;
-                    if (hole && !float.IsNaN(run0)) { boxes.Add(Rect.MinMaxRect(run0, z0, x0, z1)); run0 = float.NaN; }
-                }
-                if (!float.IsNaN(run0)) boxes.Add(Rect.MinMaxRect(run0, z0, xs[xs.Count - 1], z1));
-            }
-            foreach (var b in boxes)
-            {
-                int v = verts.Count;
-                verts.Add(new Vector3(b.xMin, -0.01f, b.yMin)); verts.Add(new Vector3(b.xMin, -0.01f, b.yMax)); verts.Add(new Vector3(b.xMax, -0.01f, b.yMax)); verts.Add(new Vector3(b.xMax, -0.01f, b.yMin));
-                uvs.Add(new Vector2(b.xMin, b.yMin)); uvs.Add(new Vector2(b.xMin, b.yMax)); uvs.Add(new Vector2(b.xMax, b.yMax)); uvs.Add(new Vector2(b.xMax, b.yMin));
-                for (int k = 0; k < 4; k++) { norms.Add(Vector3.up); cols.Add(new Color32(255, 255, 255, 255)); }
-                tris.AddRange(new[] { v, v + 1, v + 2, v, v + 2, v + 3 });
-            }
-            var mesh = new Mesh { name = "townground", indexFormat = UnityEngine.Rendering.IndexFormat.UInt32 };
-            mesh.SetVertices(verts); mesh.SetUVs(0, uvs); mesh.SetNormals(norms); mesh.SetColors(cols); mesh.SetTriangles(tris, 0);
-            mesh.RecalculateBounds();
-            var g = Mats.MakeObj("GroundX", mesh, GrassMat(grassA, grassB), root);
-            foreach (var b in boxes) { var bc = g.AddComponent<BoxCollider>(); bc.center = new Vector3(b.center.x, -0.06f, b.center.y); bc.size = new Vector3(b.width, 0.1f, b.height); }
-        }
-
         /// <summary>The seafront south of Coast Road: sand, rocks, a promenade rail and the open sea.</summary>
         static void Coast(Transform root, System.Random rng)
         {

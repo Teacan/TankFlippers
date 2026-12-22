@@ -110,7 +110,7 @@ namespace TF
                     Mats.MakeObj("Mesh", mb.ToMesh("heistdoor"), Mats.Vertex, vp);
                     var cp = new GameObject("LeafCol" + k).transform; cp.SetParent(frame, false); cp.localPosition = hinge;
                     var cgo = new GameObject("Col"); cgo.transform.SetParent(cp, false); cgo.layer = Layers.Default;
-                    var bc = cgo.AddComponent<BoxCollider>(); bc.center = new Vector3(s * lw * 0.5f, h * 0.5f, 0); bc.size = new Vector3(lw, h, 0.07f);
+                    var bc = cgo.AddComponent<BoxCollider>(); float cw = d.width / leaves; bc.center = new Vector3(s * cw * 0.5f, h * 0.5f, 0); bc.size = new Vector3(cw, h, 0.07f); // (no gap between two leaves: aiming at the middle of a double door found nothing)
                     var it = cgo.AddComponent<Interact>(); it.kind = IK.HeistDoor; it.id = i;
                     dv.vis[k] = vp; dv.col[k] = cp; dv.sign[k] = s;
                 }

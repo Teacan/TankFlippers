@@ -119,7 +119,7 @@ namespace TF
         Vector3 Floor(Vector3 p)
         {
             if (Physics.Raycast(p + Vector3.up * 0.5f, Vector3.down, out var h, 3f, Mask, QueryTriggerInteraction.Ignore)) return h.point + Vector3.up * 0.03f;
-            return new Vector3(p.x, root.position.y + 0.03f, p.z);
+            return new Vector3(p.x, Locations.GroundY(info, root, p) + 0.03f, p.z);
         }
 
         static bool Clear(Vector3 a, Vector3 b)

@@ -86,11 +86,35 @@ namespace TF
             new[] { "The Goldfinch Job" },
             new[] { "The Baroness Entertains", "A Tank the Length of a Bus", "Marble, Gold and Algae" },
             new[] { "Flooded Forest Spring Clean", "School Trip Season", "The Keeper's Big Day" },
-            new[] { "300,000 Litres of Trouble", "The Big Blue", "Gallery Day at Sea Life Bay" },
+            new[] { "The Big Blue" }, // (named after the day's tanks: ParkTitle)
         };
 
         /// <summary>Rough tank area by location (sets fish count and pay). 16-18 are the big venues.</summary>
-        static readonly float[] AreaBy = { 0, 0.9f, 0.6f, 1.6f, 1.9f, 2.0f, 3.2f, 2.6f, 6.6f, 6.4f, 1.4f, 9f, 1.5f, 2.6f, 0, 0, 12f, 16f, 30f };
+        static readonly float[] AreaBy = { 0, 0.9f, 0.6f, 1.6f, 1.9f, 2.0f, 3.2f, 2.6f, 6.6f, 6.4f, 1.4f, 9f, 1.5f, 2.6f, 0, 0, 12f, 16f, 38f };
+
+        // ------------------------------------------------------------------ Sea Life Bay: today's tanks
+        /// <summary>The park's tanks in slot order (Locations.SeaLife): 0-4 the giants, then the small ones.</summary>
+        public static readonly string[] ParkTanks = { "The Big Blue", "Shark Tunnel West", "Shark Tunnel East", "Kelp Cathedral", "Splash Arena", "Seahorse Nursery", "Clownfish Corner", "Eel Grotto", "Touch Pool" };
+        static readonly string[][] ParkTitles =
+        {
+            new[] { "5 Million Litres of Trouble", "Dive into the Big Blue", "The Window Cleaner of the Seas" },
+            new[] { "Scrubbing with Sharks", "Don't Bleed in the Tunnel" },
+            new[] { "Shark Week, Every Week", "The Tunnel's Other Half" },
+            new[] { "Twelve Metres of Kelp", "The Kelp Cathedral" },
+            new[] { "Showtime at the Splash Arena", "The Splash Zone" },
+        };
+        /// <summary>Which of the park's tanks a job is about: always one giant, more often than not a small one too.</summary>
+        public static void ParkToday(int seed, out int main, out int extra)
+        {
+            var r = new System.Random(seed * 7 + 18);
+            main = r.Next(5); extra = r.NextDouble() < 0.65 ? 5 + r.Next(4) : -1;
+        }
+        static void ParkText(JobOffer j)
+        {
+            ParkToday(j.seed, out int a, out int b);
+            var tt = ParkTitles[a]; j.title = tt[(j.seed / 7) % tt.Length];
+            j.blurb = "Today's tank: " + ParkTanks[a] + (b >= 0 ? ", plus the " + ParkTanks[b] : "") + ". Pole tools reach the outside from the floor; for the inside, go up to the gallery and jump in. " + j.blurb;
+        }
 
         public static JobOffer Make(int loc, System.Random rng, int level, bool tutorial = false)
         {
@@ -111,7 +135,7 @@ namespace TF
                 j.tasks = t;
                 return j;
             }
-            bool massive = Locations.Massive(loc); // a 300,000 litre tank is never drained for a cleaning
+            bool massive = Locations.Massive(loc); // a tank the size of a house is never drained for a cleaning
             bool deep = loc == 11 || !massive && rng.NextDouble() < 0.6;
             if (deep) { Add(Task.Catch); Add(Task.Drain); Add(Task.Refill); Add(Task.Return); }
             if (j.dirt > 100 || rng.NextDouble() < 0.5) Add(Task.Gravel);
@@ -138,6 +162,7 @@ namespace TF
             j.stars = Mathf.Clamp(def.level / 2 + 1, 1, 5);
             if (loc == 11) { j.pay = 6000; j.stars = 5; j.story = true; j.title = "THE LEVIATHAN TANK"; }
             j.blurb = Blurb(loc, rng) + (j.Has(Task.GravelSwap) ? " They want new gravel: the bag is in the van." : "") + (j.broken > 0 ? " Something in there is broken, too." : "") + (j.junk > 0 ? " There is... stuff in the tank." : "") + (j.decorWanted > 0 ? " They ordered new decorations - they're in the van." : "");
+            if (massive) ParkText(j);
             return j;
         }
 
@@ -219,7 +244,7 @@ namespace TF
                 new[] { "" },
                 new[] { "Baroness Castellane holds a ball on Saturday. The six-metre tank in the marble hall must shine like the chandeliers. Do not touch the library.", "The Baroness's grand tank has a bus-length front pane and a round column tank in the hall. The butler has polished everything else twice." },
                 new[] { "The zoo's Flooded Forest tank is the size of a garage. School trips start at nine: the visitors will be watching.", "Keeper Moss wants every tank in the rainforest house spotless before the zoo's open day. Mind the kids." },
-                new[] { "Sea Life Bay's main tank holds 300,000 litres. Scrub the front glass from the floor and from the gallery up top, and vacuum a bed the size of a living room. Visitors all day.", "The director wants the giant ocean tank and the jellyfish column crystal clear for the TV crew. Use the gallery for the high glass." },
+                new[] { "Five tanks the size of houses, thousands of visitors, one cleaning crew: you. Pole tools from the floor, a dive for the rest.", "The TV crew comes at noon and the director wants to see clear through to the other side. Mind the whale shark, it has right of way." },
             };
             var arr = b[Mathf.Clamp(loc, 0, b.Length - 1)];
             return arr[rng.Next(arr.Length)];
@@ -292,7 +317,7 @@ namespace TF
             if (m.Level >= 7 && (m.story & 8) == 0) { m.story |= 8; m.AddMsg("AquaCorp (Gillbert Sharkowitz)", "So, the little shop is doing well. Pay off the debt and I'll give you a shot at MY tank at Splashtopia. Nobody has ever cleaned it. Nobody has ever come BACK."); }
             if (m.Level >= Locations.Def(16).level && (m.story & 32) == 0) { m.story |= 32; m.AddMsg("Baroness Castellane", "Darling, Lady Goldfinch simply raves about you. I have a tank in the marble hall that is longer than a bus. Come and make it sparkle before my ball. The job is on your board."); }
             if (m.Level >= Locations.Def(17).level && (m.story & 64) == 0) { m.story |= 64; m.AddMsg("Keeper Moss (Wildwood Zoo)", "Hi! The zoo's rainforest house has a flooded forest tank the size of a garage, and our cleaner ran off with a capybara. You come recommended. Interested?"); }
-            if (m.Level >= Locations.Def(18).level && (m.story & 128) == 0) { m.story |= 128; m.AddMsg("Director Marlow (Sea Life Bay)", "We run the biggest tank on the coast: 300,000 litres, a gallery round the top and a lot of visitors. We only hire the best. I hear that's you."); }
+            if (m.Level >= Locations.Def(18).level && (m.story & 128) == 0) { m.story |= 128; m.AddMsg("Director Marlow (Sea Life Bay)", "We run the biggest aquarium on the coast: five tanks you could park a ferry in. One of them holds 5.4 million litres. My divers clean them from the inside. I hear you don't mind getting wet."); }
             if (j.loc == 11 && stars < 3)
             {
                 m.AddMsg("AquaCorp (Gillbert Sharkowitz)", "HA! You call THAT clean? The Leviathan Guppy can't even see its own reflection. The deal stands until my tank SPARKLES. The job is back on your board.");
