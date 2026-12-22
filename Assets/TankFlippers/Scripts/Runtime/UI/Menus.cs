@@ -112,13 +112,18 @@ namespace TF
             backdrop = null; backTank = null; chars.Clear();
         }
 
-        // the crew on the title screen: the tall ones behind, the short ones in front (index = character)
+        // the crew lines up like a class photo (index = character): the tall ones behind, the short ones before them, and
+        // three sit on the floor in front
         static readonly Vector3[] CrewSpot =
         {
-            new Vector3(-2.02f, 0, -2.3f), new Vector3(-1.52f, 0, -1.62f), new Vector3(0.33f, 0, -1.6f), new Vector3(1.32f, 0, -1.76f),
-            new Vector3(-0.72f, 0, -1.5f), new Vector3(-1.06f, 0, -2.4f), new Vector3(1.06f, 0, -2.42f), new Vector3(-0.02f, 0, -2.42f),
+            new Vector3(-1.42f, 0, -2.4f), new Vector3(-0.57f, 0, -1.15f), new Vector3(-0.18f, 0, -1.8f), new Vector3(-2.24f, 0, -2.3f),
+            new Vector3(-1.69f, 0, -1.72f), new Vector3(-0.56f, 0, -2.4f), new Vector3(0.45f, 0, -2.42f), new Vector3(-0.95f, 0, -1.8f),
+            new Vector3(0.15f, 0, -1.15f), new Vector3(-1.18f, 0, -1.15f), new Vector3(0.75f, 0, -1.75f), new Vector3(1.59f, 0, -2.4f),
         };
+        static readonly int[] Seated = { 8, 1, 9 }, Standing = { 11, 10, 6, 2, 5, 7, 0, 4, 3 };
         static readonly Vector3 Stage = new Vector3(-0.55f, 0, -0.62f);
+        // on the character screen the three on the floor make room for the chosen one
+        static Vector3 Spot(int i, bool pick) => !pick ? CrewSpot[i] : i == 8 ? new Vector3(0.3f, 0, -1.1f) : i == 1 ? new Vector3(-1.42f, 0, -1.0f) : i == 9 ? new Vector3(-2.1f, 0, -1.05f) : CrewSpot[i];
         static float CrewYaw(Vector3 p) => -8f - p.x * 7f;
         int stagedChar = -1; float stageT;
 
@@ -132,18 +137,20 @@ namespace TF
             {
                 if (chars[i] == null) continue;
                 var t = chars[i].transform.parent; bool on = pick && i == sel;
-                var to = (on ? Stage : CrewSpot[i]) - t.localPosition; to.y = 0;
-                float dist = to.magnitude, v = on ? 2.3f : 1.7f, yaw = on ? 14f : CrewYaw(CrewSpot[i]);
+                var home = Spot(i, pick); var to = (on ? Stage : home) - t.localPosition; to.y = 0;
+                float dist = to.magnitude, v = on ? 2.3f : 1.7f, yaw = on ? 14f : CrewYaw(home);
                 bool walk = dist > 0.02f;
                 if (walk) { t.localPosition += to * Mathf.Min(1f, v * dt / dist); yaw = Mathf.Atan2(to.x, to.z) * Mathf.Rad2Deg; }
+                bool sit = !on && !walk && Array.IndexOf(Seated, i) >= 0; // (the pose is made for a chair: lower it to the floor)
+                var lp = t.localPosition; lp.y = Mathf.MoveTowards(lp.y, sit ? -0.17f : 0f, dt * 1.2f); t.localPosition = lp;
                 chars[i].speed = walk ? v : 0f;
                 t.localRotation = Quaternion.Slerp(t.localRotation, Quaternion.Euler(0, yaw, 0), 1 - Mathf.Exp(-9f * dt));
-                int em = 0;
+                int em = sit ? 5 : 0;
                 if (on && !walk) { stageT = Mathf.Max(0, stageT) + dt; float u = Mathf.Repeat(stageT, 9f); em = u < 1.7f ? 1 : u > 5f && u < 7.4f ? 2 : 0; }
-                else if (!pick && !walk)
+                else if (!pick && !walk && !sit)
                 {
-                    // title: someone in the line always has a moment
-                    float u = Mathf.Repeat(camT + 2f, 4.5f); int who = (int)((camT + 2f) / 4.5f) * 5 % chars.Count;
+                    // title: someone standing always has a moment
+                    float u = Mathf.Repeat(camT + 2f, 4.5f); int who = Standing[(int)((camT + 2f) / 4.5f) * 5 % Standing.Length];
                     if (i == who && u > 1.6f && u < 4f) em = (who & 1) == 0 ? 2 : 1;
                 }
                 if (chars[i].emote != em) { chars[i].emote = em; chars[i].emoteT = 0; }
@@ -164,10 +171,10 @@ namespace TF
             else
             {
                 // the menu sits on the left, so frame the crew + tank in the right half
-                float a = Mathf.Sin(camT * 0.08f) * 0.18f;
+                float a = Mathf.Sin(camT * 0.08f) * 0.1f;
                 var center = new Vector3(-0.9f, 1.0f, -2.6f);
-                pos = center + new Vector3(Mathf.Sin(a) * 4.3f, 0.5f + Mathf.Sin(camT * 0.13f) * 0.06f, Mathf.Cos(a) * 4.3f);
-                look = center + new Vector3(1.55f + Mathf.Sin(camT * 0.1f) * 0.08f, -0.05f, 0);
+                pos = center + new Vector3(Mathf.Sin(a) * 4.5f, 0.62f + Mathf.Sin(camT * 0.13f) * 0.06f, Mathf.Cos(a) * 4.5f);
+                look = center + new Vector3(1.52f + Mathf.Sin(camT * 0.1f) * 0.06f, -0.07f, 0);
             }
             MoveCrew(dt);
             var t = Boot.Cam.transform;
@@ -338,47 +345,52 @@ namespace TF
         void BuildChars()
         {
             var left = UIKit.Panel(panel, new Color(0.06f, 0.08f, 0.18f, 0.88f), 30, "Left");
-            left.rectTransform.At(0, 0.5f, new Vector2(60, 0), new Vector2(640, 900)); left.rectTransform.pivot = new Vector2(0, 0.5f);
+            left.rectTransform.At(0, 0.5f, new Vector2(60, 0), new Vector2(640, 980)); left.rectTransform.pivot = new Vector2(0, 0.5f);
             UIKit.Outline(left, UIKit.Ink, 6);
+            {
+                // a big UI scale or an ultra-wide screen leaves less than 1080 units of height: shrink the panel to fit
+                float ui = Mathf.Clamp(Options.UiScale, 0.7f, 1.4f), sc = Mathf.Sqrt(Screen.width * ui / 1920f * (Screen.height * ui / 1080f));
+                left.rectTransform.localScale = Vector3.one * Mathf.Min(1f, Screen.height / Mathf.Max(0.01f, sc) / 1030f);
+            }
             var h = UIKit.Heading(left.transform, "WHO ARE YOU?", 56, UIKit.Sun, TextAlignmentOptions.Center);
-            h.rectTransform.At(0.5f, 1, new Vector2(0, -24), new Vector2(600, 70)); h.rectTransform.pivot = new Vector2(0.5f, 1);
+            h.rectTransform.At(0.5f, 1, new Vector2(0, -18), new Vector2(600, 70)); h.rectTransform.pivot = new Vector2(0.5f, 1);
             // the whole crew as portraits, four a row; the chosen one is described below
             Options.Char = CharArt.Clamp(Options.Char);
-            const float TW = 139f, TH = 172f, Gap = 10f;
+            const float TW = 139f, TH = 151f, Gap = 10f;
             for (int i = 0; i < CharArt.PlayerCount; i++)
             {
                 int c = i;
                 bool sel = Options.Char == i;
                 Color col = CharArt.PlayerColors[i];
                 var b = UIKit.Panel(left.transform, sel ? col : Color.Lerp(col, UIKit.Navy3, 0.62f), 20, "Char");
-                b.rectTransform.At(0, 1, new Vector2(27 + (i % 4) * (TW + Gap), -104 - (i / 4) * (TH + Gap)), new Vector2(TW, TH));
+                b.rectTransform.At(0, 1, new Vector2(27 + (i % 4) * (TW + Gap), -94 - (i / 4) * (TH + Gap)), new Vector2(TW, TH));
                 UIKit.Outline(b, sel ? Color.white : new Color(0, 0, 0, 0.45f), sel ? 6 : 3);
                 var btn = b.gameObject.AddComponent<Button>(); btn.onClick.AddListener(() => PickChar(c));
                 b.gameObject.AddComponent<UIHover>();
                 var ri = UIKit.Node(b.transform, "Portrait").gameObject.AddComponent<RawImage>(); ri.raycastTarget = false; ri.texture = Icons.Char(i);
-                ri.rectTransform.At(0.5f, 1, new Vector2(0, -4), new Vector2(TW - 6, TW - 6)); ri.rectTransform.pivot = new Vector2(0.5f, 1);
+                ri.rectTransform.At(0.5f, 1, new Vector2(0, -4), new Vector2(TH - 30, TH - 30)); ri.rectTransform.pivot = new Vector2(0.5f, 1);
                 var n = UIKit.Text(b.transform, FirstName(i), 22, sel ? UIKit.Ink : Color.white, UIKit.Title, TextAlignmentOptions.Center, "N");
-                n.rectTransform.At(0.5f, 0, new Vector2(0, 5), new Vector2(TW - 8, 30)); n.rectTransform.pivot = new Vector2(0.5f, 0);
+                n.rectTransform.At(0.5f, 0, new Vector2(0, 1), new Vector2(TW - 8, 27)); n.rectTransform.pivot = new Vector2(0.5f, 0);
             }
             {
                 int ch = Options.Char;
                 var card = UIKit.Panel(left.transform, CharArt.PlayerColors[ch], 20, "About");
-                card.rectTransform.At(0.5f, 1, new Vector2(0, -476), new Vector2(586, 152)); card.rectTransform.pivot = new Vector2(0.5f, 1);
+                card.rectTransform.At(0.5f, 1, new Vector2(0, -582), new Vector2(586, 142)); card.rectTransform.pivot = new Vector2(0.5f, 1);
                 UIKit.Outline(card, UIKit.Ink, 4);
                 var n = UIKit.Text(card.transform, CharArt.PlayerNames[ch], 38, UIKit.Ink, UIKit.Title, TextAlignmentOptions.TopLeft, "N");
-                n.rectTransform.At(0, 1, new Vector2(24, -14), new Vector2(540, 50));
+                n.rectTransform.At(0, 1, new Vector2(24, -10), new Vector2(540, 50));
                 var d = UIKit.Text(card.transform, CharArt.PlayerBlurbs[ch], 22, UIKit.Ink, UIKit.Body, TextAlignmentOptions.TopLeft, "D");
-                d.rectTransform.At(0, 1, new Vector2(24, -66), new Vector2(540, 76));
+                d.rectTransform.At(0, 1, new Vector2(24, -60), new Vector2(540, 76));
             }
             var nl = UIKit.Text(left.transform, "YOUR NAME", 22, UIKit.Aqua, UIKit.Title, TextAlignmentOptions.Left, "NameL");
-            nl.rectTransform.At(0, 0, new Vector2(30, 200), new Vector2(400, 30));
+            nl.rectTransform.At(0, 0, new Vector2(30, 190), new Vector2(400, 30));
             nameField = UIKit.Input(left.transform, "Type a name...", 30, 16);
-            ((RectTransform)nameField.transform).At(0, 0, new Vector2(30, 136), new Vector2(580, 60));
+            ((RectTransform)nameField.transform).At(0, 0, new Vector2(30, 124), new Vector2(580, 60));
             if (string.IsNullOrEmpty(Options.Name)) Options.Name = FirstName(Options.Char);
             nameField.text = Options.Name;
             nameField.onValueChanged.AddListener(v => Options.Name = v);
             var back = UIKit.Button(left.transform, "‹ BACK", () => Show(joinMode ? Screen_.Title : Screen_.Slots), UIKit.Navy3, Color.white, 26);
-            ((RectTransform)back.transform).At(0, 0, new Vector2(30, 30), new Vector2(170, 70));
+            ((RectTransform)back.transform).At(0, 0, new Vector2(30, 28), new Vector2(170, 70));
             var go = UIKit.Button(left.transform, joinMode ? "FIND GAMES ▶" : "LET'S GO! ▶", () =>
             {
                 Options.Name = NetBoot.Sanitize(nameField.text);
@@ -386,7 +398,7 @@ namespace TF
                 if (joinMode) Show(Screen_.Join);
                 else { Show(Screen_.None); Session.Host(pendingSlot, lanMode); }
             }, UIKit.Coral, Color.white, 34);
-            ((RectTransform)go.transform).At(1, 0, new Vector2(-30, 30), new Vector2(360, 70)); ((RectTransform)go.transform).pivot = new Vector2(1, 0);
+            ((RectTransform)go.transform).At(1, 0, new Vector2(-30, 28), new Vector2(360, 70)); ((RectTransform)go.transform).pivot = new Vector2(1, 0);
         }
 
         // ================================================================== join

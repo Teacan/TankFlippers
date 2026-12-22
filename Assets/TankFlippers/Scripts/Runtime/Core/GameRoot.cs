@@ -141,21 +141,22 @@ namespace TF
             Boot.SetLighting(new Color(1f, 0.96f, 0.9f), 1.25f, new Vector3(40, 160, 0), new Color(0.62f, 0.68f, 0.8f), new Color(0.4f, 0.38f, 0.34f));
             var floor = GameObject.CreatePrimitive(PrimitiveType.Plane); floor.transform.SetParent(world, false); floor.transform.localScale = new Vector3(6, 1, 3);
             floor.GetComponent<MeshRenderer>().sharedMaterial = Mats.Toon(Mats.Hex("d8d0c4"));
-            int only = int.Parse(Boot.Arg("only", "-1")), N = CharArt.PlayerCount;
+            int only = int.Parse(Boot.Arg("only", "-1")), from = int.Parse(Boot.Arg("from", "0")), N = Mathf.Min(CharArt.PlayerCount, int.Parse(Boot.Arg("to", "99")) + 1) - from;
+            float wide = Mathf.Max(6.4f, N * 1.08f); // distance that fits the whole line-up
             var rigs = new System.Collections.Generic.List<CharRig>();
             var sw = System.Diagnostics.Stopwatch.StartNew();
             for (int i = 0; i < N; i++)
             {
                 var holder = new GameObject("H" + i).transform; holder.SetParent(world, false);
                 holder.localPosition = new Vector3((i - (N - 1) * 0.5f) * 1.15f, 0, 0);
-                rigs.Add(CharArt.Build(holder, CharArt.PlayerLook(i), 0));
+                rigs.Add(CharArt.Build(holder, CharArt.PlayerLook(from + i), 0));
             }
             int verts = 0; foreach (var mf in world.GetComponentsInChildren<MeshFilter>(true)) if (mf.sharedMesh != null) verts += mf.sharedMesh.vertexCount;
             Debug.Log("[TFTest] heroes built in " + sw.ElapsedMilliseconds + " ms, " + verts / N + " verts each");
             void Turn(float yaw) { foreach (var r in rigs) r.transform.parent.localRotation = Quaternion.Euler(0, yaw, 0); }
             var cam = Boot.Cam.transform; Boot.Cam.fieldOfView = 34;
             void View(Vector3 at, float dist, float yaw, float pitch) { cam.rotation = Quaternion.Euler(pitch, yaw, 0); cam.position = at - cam.forward * dist; }
-            Turn(180); View(new Vector3(0, 0.86f, 0), 8.6f, 0, 5); yield return new WaitForSeconds(0.8f); yield return Boot.Shot("hr_front");
+            Turn(180); View(new Vector3(0, 0.86f, 0), wide, 0, 5); yield return new WaitForSeconds(0.8f); yield return Boot.Shot("hr_front");
             if (only < 0)
             {
                 Turn(0); yield return new WaitForSeconds(0.8f); yield return Boot.Shot("hr_back");
@@ -165,9 +166,9 @@ namespace TF
             Turn(180 - 24);
             for (int i = 0; i < N; i++)
             {
-                if (only >= 0 && i != only) continue;
-                var p = rigs[i].transform.parent.position; View(p + Vector3.up * rigs[i].height * 0.5f, 3.25f, 0, 6); yield return new WaitForSeconds(0.35f); yield return Boot.Shot("hr_p" + i);
-                View(p + Vector3.up * (rigs[i].head.position.y + 0.2f), 1.5f, 0, 4); yield return new WaitForSeconds(0.2f); yield return Boot.Shot("hr_q" + i);
+                if (only >= 0 && from + i != only) continue;
+                var p = rigs[i].transform.parent.position; View(p + Vector3.up * rigs[i].height * 0.5f, 3.25f, 0, 6); yield return new WaitForSeconds(0.35f); yield return Boot.Shot("hr_p" + (from + i));
+                View(p + Vector3.up * (rigs[i].head.position.y + 0.2f), 1.5f, 0, 4); yield return new WaitForSeconds(0.2f); yield return Boot.Shot("hr_q" + (from + i));
             }
             Turn(180);
             if (only < 0)
@@ -177,10 +178,10 @@ namespace TF
                 for (int e = 0; e < BodyArt.ExprCount; e++)
                 {
                     foreach (var r in rigs) { r.expr = e; r.reactAge = 1.6f; }
-                    for (int half = 0; half < 2; half++) { View(new Vector3(half == 0 ? -2.3f : 2.3f, 1.12f, 0), 4.6f, 0, 2); yield return new WaitForSeconds(0.3f); yield return Boot.Shot("hr_e" + e + (half == 0 ? "a" : "b")); }
+                    for (int k = 0; k * 4 < N; k++) { View(new Vector3((k * 4 + 1.5f - (N - 1) * 0.5f) * 1.15f, 1.12f, 0), 4.6f, 0, 2); yield return new WaitForSeconds(0.3f); yield return Boot.Shot("hr_e" + e + (char)('a' + k)); } // four at a time
                 }
                 foreach (var r in rigs) { r.react = -1; r.expr = 0; }
-                View(new Vector3(0, 0.86f, 0), 8.6f, 0, 5);
+                View(new Vector3(0, 0.86f, 0), wide, 0, 5);
                 Turn(130); foreach (var r in rigs) r.speed = 3f; yield return new WaitForSeconds(1.1f); yield return Boot.Shot("hr_walk1"); yield return new WaitForSeconds(0.17f); yield return Boot.Shot("hr_walk2");
                 foreach (var r in rigs) r.speed = 0; Turn(140);
                 foreach (var r in rigs) r.emote = 5; yield return new WaitForSeconds(0.8f); yield return Boot.Shot("hr_sit");
@@ -193,7 +194,7 @@ namespace TF
             Application.Quit();
         }
 
-        /// <summary>-tf_test chars: the eight player characters and every NPC look in a row (front, three-quarter and
+        /// <summary>-tf_test chars: the player characters and every NPC look in rows (front, three-quarter and
         /// close-up shots), to review body art.</summary>
         IEnumerator RunCharGallery()
         {
@@ -201,6 +202,7 @@ namespace TF
             Boot.SetLighting(new Color(1f, 0.96f, 0.9f), 1.25f, new Vector3(40, 160, 0), new Color(0.62f, 0.68f, 0.8f), new Color(0.4f, 0.38f, 0.34f));
             var floor = GameObject.CreatePrimitive(PrimitiveType.Plane); floor.transform.SetParent(world, false); floor.transform.localScale = new Vector3(6, 1, 3);
             floor.GetComponent<MeshRenderer>().sharedMaterial = Mats.Toon(Mats.Hex("d8d0c4"));
+            const float RowGap = 2.6f;
             var looks = new System.Collections.Generic.List<CharLook>();
             for (int i = 0; i < CharArt.PlayerCount; i++) looks.Add(CharArt.PlayerLook(i));
             for (int i = 1; i <= 15; i++) looks.Add(CharArt.NpcLook(i, 7));
@@ -209,25 +211,28 @@ namespace TF
             for (int i = 0; i < looks.Count; i++)
             {
                 var holder = new GameObject("C" + i).transform; holder.SetParent(world, false);
-                holder.localPosition = new Vector3((i % 8 - 3.5f) * 0.95f, 0, (i / 8) * 1.6f);
+                int pl = CharArt.PlayerCount, row = i < pl ? i / 6 : 2 + (i - pl) / 8, col = i < pl ? i % 6 : (i - pl) % 8; float half = i < pl ? 2.5f : 3.5f;
+                holder.localPosition = new Vector3((col - half) * (i < pl ? 1.25f : 0.95f), 0, row * RowGap);
                 holder.localRotation = Quaternion.Euler(0, 180, 0);
                 rigs.Add(CharArt.Build(holder, looks[i], 0));
             }
             Boot.Cam.fieldOfView = 40;
-            for (int row = 0; row < 4; row++)
+            for (int row = 0; row < 5; row++)
             {
-                float z = row * 1.6f;
+                float z = row * RowGap;
+                foreach (var r in rigs) r.transform.parent.gameObject.SetActive(r.transform.parent.localPosition.z > z - 0.1f); // nobody in the way
                 Boot.Cam.transform.position = new Vector3(0, 1.1f, z - 5.6f);
                 Boot.Cam.transform.rotation = Quaternion.Euler(4, 0, 0);
                 yield return new WaitForSeconds(0.6f);
                 yield return Boot.Shot("ch" + row + "_front");
             }
+            foreach (var r in rigs) r.transform.parent.gameObject.SetActive(true);
             // three-quarter view of the players, then a close-up of the first two (body detail)
             Boot.Cam.transform.position = new Vector3(-0.2f, 1.25f, -2.6f);
             Boot.Cam.transform.rotation = Quaternion.Euler(8, 32, 0);
             yield return new WaitForSeconds(0.3f);
             yield return Boot.Shot("ch3_threequarter");
-            Boot.Cam.transform.position = new Vector3(-2.85f, 1.0f, -1.5f);
+            Boot.Cam.transform.position = new Vector3(-2.5f, 1.0f, -1.5f);
             Boot.Cam.transform.rotation = Quaternion.Euler(4, 0, 0);
             yield return new WaitForSeconds(0.3f);
             yield return Boot.Shot("ch4_close");

@@ -4,7 +4,7 @@ using UnityEngine;
 
 namespace TF
 {
-    /// <summary>Toolkit for the playable characters (the eight of them are in Heroes.cs): big-headed cartoon people made of
+    /// <summary>Toolkit for the playable characters (they are in Heroes.cs and HeroesStreet.cs): big-headed cartoon people made of
     /// chunky, soft shapes that stay clean under the ink outline, with springy bits (<see cref="CharJiggle"/>) and
     /// living eyes (<see cref="HeroFace"/>). They use the same <see cref="CharRig"/> as the NPCs.</summary>
     public static partial class HeroArt
@@ -336,10 +336,11 @@ namespace TF
             public Color32 skin, brow, lip, iris = new Color32(60, 40, 30, 255), lid;
             public float ex = 0.07f, ey = 0.2f, rx = 0.055f, ry = 0.062f, rz = 0.042f, sink = 0.35f, yaw, roll;
             public float lidL = -40f, lidR = -40f, rollL, rollR, crossL, crossR, irisA = 36f, pupilA = 22f, slit = 1f;
-            public float my = 0.07f, mw = 0.055f; public int mouth;   // 0 smile, 1 big grin, 2 smirk, 3 wide, 4 pursed, 5 hidden (moustache), 6 nervous
+            public float my = 0.07f, mw = 0.055f; public int mouth;   // 0 smile, 1 big grin, 2 smirk, 3 wide, 4 pursed, 5 hidden (moustache), 6 nervous, 7 flat with a fang
             public float browR = 0.013f, browGap = 0.02f, browIn, browOut; public bool lashes; public Color32 lash = new Color32(38, 26, 34, 255);
             public Func<float, float, float> F, Fm; // the face, and the surface the mouth sits on
             public float eyeL = 1f, eyeR = 1f;        // size of each eye
+            public Action<MB, int> own;               // a beak or a jaw instead of a drawn mouth, built per expression
         }
 
         /// <summary>A cap of the unit ball around +z.</summary>
@@ -428,7 +429,8 @@ namespace TF
                 }
                 mb.Tube(rp, rr, 7, f.lip, false);
             }
-            switch (expr)
+            if (f.own != null) f.own(mb, expr);
+            else switch (expr)
             {
                 case BodyArt.ExprShocked:
                     Mouth(x => my + 0.005f + w * 0.62f * Mathf.Sqrt(Mathf.Max(0, 1 - x * x)), x => my - 0.012f - w * 0.62f * Mathf.Sqrt(Mathf.Max(0, 1 - x * x)), w * 0.55f, 0, 0, 0, true);
@@ -476,6 +478,10 @@ namespace TF
                         Line(M, u => { float x = u * 2 - 1; return new Vector2(x * w, my - 0.002f - x * x * 0.011f); }, 8, 0.0035f, 0.0045f, Sh(f.lip, 0.45f), 0.0125f);
                         break;
                     case 5: break;
+                    case 7: // bored, with one tooth out
+                        Line(M, u => { float x = u * 2 - 1; return new Vector2(x * w, my + x * 0.004f - Mathf.Max(0, Mathf.Abs(x) - 0.6f) * 0.012f); }, 12, 0.0048f, 0.0072f, line);
+                        mb.Push(V(w * 0.48f, my + 0.001f, M(w * 0.48f, my) + 0.003f), E(188, 0, 0)); mb.Cone(Vector3.zero, 0.024f, 0.0095f, 9, teeth); mb.Pop();
+                        break;
                     case 6: // "I am fine": clenched teeth with braces
                         Mouth(x => my + 0.017f + x * x * 0.004f + Mathf.Sin(x * 7f) * 0.002f, x => my - 0.015f + x * x * 0.012f + Mathf.Sin(x * 6f) * 0.002f, w, 0, 0.018f, 0.018f, false);
                         Line(M, u => new Vector2((u * 2 - 1) * w * 0.92f, my + 0.002f), 8, 0.0014f, 0.0016f, Sh(teeth, 0.5f), 0.0055f);
@@ -687,7 +693,11 @@ namespace TF
                 case 4: Axel(c); break;
                 case 5: Kevin(c); break;
                 case 6: Major(c); break;
-                default: Olga(c); break;
+                case 7: Olga(c); break;
+                case 8: Spike(c); break;
+                case 9: Dusa(c); break;
+                case 10: Duke(c); break;
+                default: Lou(c); break;
             }
             Mesh(c, "Torso", c.torso, c.body);
             Mesh(c, "HeadMesh", c.skull, c.head);

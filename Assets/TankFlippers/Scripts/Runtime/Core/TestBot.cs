@@ -4984,7 +4984,10 @@ namespace TF
             var home = PlayerController.I.transform.position;
             PlayerController.I.Teleport(home + Vector3.back * 2.6f, 0, 0);
             yield return new WaitForSeconds(2.5f);
+            // a client that is still building the town waits far below it
+            for (t = 0; t < 20 && NetPlayer.All.Exists(q => Mathf.Abs(q.transform.position.y - home.y) > 0.3f); t += Time.deltaTime) yield return null;
             LookAtCrew(); yield return new WaitForSeconds(0.6f);
+            foreach (var q in NetPlayer.All) Log("crew " + q.PlayerName + " feet at y " + q.transform.position.y.ToString("0.00") + " emote " + q.emote);
             yield return Boot.Shot("m01_shop_crew");
             PlayerController.I.Teleport(home, 180, 0);
             yield return new WaitForSeconds(0.3f);
@@ -5035,7 +5038,7 @@ namespace TF
         public static IEnumerator Mp4Client()
         {
             string role = Boot.Arg("role", "a");
-            Options.Name = role == "a" ? "Cleo" : role == "b" ? "Bob" : "Lateo"; Options.Char = role == "a" ? 4 : role == "b" ? 6 : 7;
+            Options.Name = role == "a" ? "Cleo" : role == "b" ? "Bob" : "Lateo"; Options.Char = role == "a" ? 8 : role == "b" ? 11 : 9;
             yield return new WaitForSeconds(role == "a" ? 6f : role == "b" ? 7.5f : 36f);
             Session.Join("127.0.0.1");
             yield return WaitGame(30);

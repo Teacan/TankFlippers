@@ -209,7 +209,8 @@ namespace TF
                 lL = Vector3.Lerp(lL, new Vector3(kick, 0, -4f - (1 - mk) * 10f), swimBlend);
                 lR = Vector3.Lerp(lR, new Vector3(-kick, 0, 4f + (1 - mk) * 10f), swimBlend);
                 bodyY = Mathf.Lerp(bodyY, 0, swimBlend);
-                bodyRoll += Mathf.Sin(swimPhase * Mathf.PI * 2f) * 16f * mk * swimBlend;
+                float roll = Mathf.Sin(swimPhase * Mathf.PI * 2f) * 16f * mk * swimBlend; bodyRoll += roll;
+                bodyOff.x += Mathf.Sin(roll * Mathf.Deg2Rad) * hip; // roll about the hips, or the legs come out through the side of a coat
                 headAdd = Quaternion.Euler(-35f * mk * swimBlend, 0, 0); // look ahead, not at the floor
             }
             bool reacting = react >= 0;
@@ -274,8 +275,9 @@ namespace TF
     {
         static Color32 C(Color c) => (Color32)c;
 
-        public const int PlayerCount = 8;
-        public static readonly string[] PlayerNames = { "Finn Waddle", "Coral Reyes", "Gus \"Barnacle\" Bob", "B.L.U.B.", "Axel Lotl", "Kevin the Shark", "Major Bubbles", "Olga Eightarms" };
+        public const int PlayerCount = 12;
+        public static readonly string[] PlayerNames = { "Finn Waddle", "Coral Reyes", "Gus \"Barnacle\" Bob", "B.L.U.B.", "Axel Lotl", "Kevin the Shark", "Major Bubbles", "Olga Eightarms",
+            "Spike Urchin", "Dusa Drift", "Duke Quackers", "Lou Lantern" };
         public static readonly string[] PlayerBlurbs =
         {
             "Surfer dude. Has never been on time. Has never been stressed.",
@@ -286,13 +288,18 @@ namespace TF
             "100% real shark. Please ignore the zipper.",
             "Used to be a tank ornament. Climbed out in 1987. Still has the price tag.",
             "Eight arms, zero patience. Do NOT walk on her wet floor.",
+            "Street urchin. Literally. Free hugs, at your own risk.",
+            "Jellyfish. No bones, no brain, no stress.",
+            "Rubber duck from the rough side of the tub. Squeaks when nervous.",
+            "Deep-sea detective. Brings his own lamp. His partner is in the pocket.",
         };
-        public static readonly Color[] PlayerColors = { Mats.Hex("ff8a2a"), Mats.Hex("ff4fa0"), Mats.Hex("ffd040"), Mats.Hex("40d0ff"), Mats.Hex("b48cff"), Mats.Hex("5c8dff"), Mats.Hex("48d890"), Mats.Hex("ff6450") };
+        public static readonly Color[] PlayerColors = { Mats.Hex("ff8a2a"), Mats.Hex("ff4fa0"), Mats.Hex("ffd040"), Mats.Hex("40d0ff"), Mats.Hex("b48cff"), Mats.Hex("5c8dff"), Mats.Hex("48d890"), Mats.Hex("ff6450"),
+            Mats.Hex("b8e23c"), Mats.Hex("6af0dc"), Mats.Hex("ff5a4c"), Mats.Hex("d8a860") };
 
         /// <summary>A character id that is safe to index with (they come over the network and from saved options).</summary>
         public static int Clamp(int ch) => Mathf.Clamp(ch, 0, PlayerCount - 1);
 
-        /// <summary>The playable characters: colours here, bodies in Heroes.cs (HeroArt).</summary>
+        /// <summary>The playable characters: colours here, bodies in Heroes.cs / HeroesStreet.cs (HeroArt).</summary>
         public static CharLook PlayerLook(int i)
         {
             CharLook l;
@@ -305,7 +312,11 @@ namespace TF
                 case 4: l = new CharLook { skin = Mats.Hex("ffc6d2"), shirt = Mats.Hex("9c7cec"), pants = Mats.Hex("3ecbb4"), hair = Mats.Hex("ee4a80"), accent = Mats.Hex("b48cff"), shoes = Mats.Hex("ffc6d2"), eye = Mats.Hex("5a2a5a"), top = 2 }; break;
                 case 5: l = new CharLook { skin = Mats.Hex("ffd9c2"), shirt = Mats.Hex("5f88c4"), pants = Mats.Hex("5f88c4"), hair = Mats.Hex("8a5030"), accent = Mats.Hex("5c8dff"), shoes = Mats.Hex("f04848"), fore = Mats.Hex("5f88c4"), eye = Mats.Hex("6a8a3a"), top = 3 }; break;
                 case 6: l = new CharLook { skin = Mats.Hex("f0b090"), shirt = Mats.Hex("8cb453"), pants = Mats.Hex("8cb453"), hair = Mats.Hex("e8803a"), accent = Mats.Hex("e0aa44"), shoes = Mats.Hex("6a707e"), hand = Mats.Hex("a0623c"), fore = Mats.Hex("8cb453"), eye = Mats.Hex("4a90c0"), top = 3 }; break;
-                default: l = new CharLook { skin = Mats.Hex("ea6c56"), shirt = Mats.Hex("2fa49c"), pants = Mats.Hex("2fa49c"), hair = Mats.Hex("7c52d4"), accent = Mats.Hex("ff6450"), shoes = Mats.Hex("ff9ac0"), hand = Mats.Hex("ffd93c"), eye = Mats.Hex("f0b030"), top = 0 }; break;
+                case 7: l = new CharLook { skin = Mats.Hex("ea6c56"), shirt = Mats.Hex("2fa49c"), pants = Mats.Hex("2fa49c"), hair = Mats.Hex("7c52d4"), accent = Mats.Hex("ff6450"), shoes = Mats.Hex("ff9ac0"), hand = Mats.Hex("ffd93c"), eye = Mats.Hex("f0b030"), top = 0 }; break;
+                case 8: l = new CharLook { skin = Mats.Hex("cfb0f2"), shirt = Mats.Hex("bfe23a"), pants = Mats.Hex("4a4270"), hair = Mats.Hex("4c2f86"), accent = Mats.Hex("b8e23c"), shoes = Mats.Hex("f8f4ea"), hand = Mats.Hex("a883e0"), fore = Mats.Hex("f8f4ea"), eye = Mats.Hex("f0a828"), top = 0 }; break;
+                case 9: l = new CharLook { skin = Mats.Hex("ffdbe4"), shirt = Mats.Hex("5a5ce0"), pants = Mats.Hex("f0dfb8"), hair = Mats.Hex("62dcd8"), accent = Mats.Hex("ff7ab8"), shoes = Mats.Hex("ff7ab8"), fore = Mats.Hex("5a5ce0"), eye = Mats.Hex("2ab0a8"), top = 2 }; break;
+                case 10: l = new CharLook { skin = Mats.Hex("ffd42e"), shirt = Mats.Hex("d8302c"), pants = Mats.Hex("d8302c"), hair = Mats.Hex("fdfeff"), accent = Mats.Hex("ff4668"), shoes = Mats.Hex("ff8a24"), fore = Mats.Hex("d8302c"), eye = Mats.Hex("6a4020"), top = 2 }; break;
+                default: l = new CharLook { skin = Mats.Hex("4f9c98"), shirt = Mats.Hex("d8ac68"), pants = Mats.Hex("4c4a60"), hair = Mats.Hex("6e4c3c"), accent = Mats.Hex("d8a860"), shoes = Mats.Hex("7a5240"), fore = Mats.Hex("d8ac68"), eye = Mats.Hex("f0d038"), top = 1 }; break;
             }
             l.hero = Clamp(i);
             return l;
@@ -474,6 +485,21 @@ namespace TF
                     for (int i = 0; i <= seg; i++)
                         mb.Vert(P[j + k, i] + Nn[j + k, i] * inf, Nn[j + k, i], new Vector2((float)i / seg, j + k), bandC[j]);
                 for (int i = 0; i < seg; i++) mb.Quad(st + i, st + seg + 1 + i, st + seg + 2 + i, st + i + 1);
+            }
+            // a ledge wherever a pushed-out band ends, or one looks into the gap behind it
+            for (int j = 0; inflate != null && j < n; j++)
+            {
+                float below = j > 0 ? inflate[j - 1] : 0f, above = j < n - 1 ? inflate[j] : 0f;
+                if (Mathf.Abs(below - above) < 1e-4f) continue;
+                bool up = below > above; var c = up ? bandC[j - 1] : bandC[j]; var ln = up ? Vector3.up : Vector3.down;
+                int st = mb.V.Count;
+                for (int k = 0; k < 2; k++)
+                    for (int i = 0; i <= seg; i++) mb.Vert(P[j, i] + Nn[j, i] * (k == 0 ? Mathf.Min(below, above) : Mathf.Max(below, above)), ln, new Vector2((float)i / seg, j), c);
+                for (int i = 0; i < seg; i++)
+                {
+                    int a = st + i, b = a + seg + 1;
+                    if (up) mb.Quad(a, a + 1, b + 1, b); else mb.Quad(a, b, b + 1, a + 1);
+                }
             }
             if (capBottom)
             {

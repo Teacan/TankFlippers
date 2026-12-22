@@ -78,8 +78,8 @@ Tools/run.sh -tf_test outline          # 4 views x 6 shots, camera nudged 4 mm p
 Tools/run.sh -tf_test title            # title screen screenshot
 Tools/run.sh -tf_test showcase|fish    # tank showcase / fish gallery (-tf_page N)
 Tools/run.sh -tf_test chars            # every player and NPC look: front, side, three-quarter, close-up, walking (ch0..ch6)
-Tools/run.sh -tf_test heroes           # the 8 playable characters: line-ups, portraits, 6 expressions, walk, sit, wave, dance, tool, swim (hr_*); -tf_only N = one character
-Tools/run.sh -tf_test pick             # character select, each character picked once (pick0..pick7)
+Tools/run.sh -tf_test heroes           # the 12 playable characters: line-ups, portraits, 6 expressions, walk, sit, wave, dance, tool, swim (hr_*); -tf_from 8 / -tf_to 11 = a range, -tf_only N = one
+Tools/run.sh -tf_test pick             # character select, each character picked once (pick0..pick11)
 Tools/lan.sh                           # host + client on one PC: van ride (VAN SYNC OK), then a job; "sums" lines must be identical
 Tools/run.sh -tf_test netui            # host addresses (pause, Crew app) + join to a dead IP: readable error, NETUI OK
 ```
@@ -92,7 +92,7 @@ Tools/run.sh -tf_test netui            # host addresses (pause, Crew app) + join
 * **Batch mode fails if the Unity editor has the project open.** Close it, or test inside the editor.
 * Always **look at the screenshots** (Read the PNGs) after visual changes. Bugs hide there.
 * `build.sh` prints `error CS…` lines; `run.sh` prints `[TFTest]` log lines, exceptions and errors.
-* Launch args (`Boot.Arg`): `-tf_test <mode>`, `-tf_shotdir <dir>`, `-tf_shotname`, `-tf_char <0-7>` (works in every test),
+* Launch args (`Boot.Arg`): `-tf_test <mode>`, `-tf_shotdir <dir>`, `-tf_shotname`, `-tf_char <0-11>` (works in every test),
   `-tf_joindelay <s>`, `-tf_page <n>`, `-tf_dirty <0-1>`. Explicit `-screen-width` skips saved display options.
 * Add new automated checks to `Scripts/Runtime/Core/TestBot.cs` and a `case` in `GameRoot.Start`.
   Helpers: `WaitGame`, `LookFrom`, `FaceTank`, `FirstTank`, `FindProp`, `Cmd(w => …)`, `Boot.Shot(name)`,
@@ -257,11 +257,12 @@ Tools/run.sh -tf_test netui            # host addresses (pause, Crew app) + join
     `Cmd.NetCatch` (39) per fish and the server validates distance to the hoop.
 * **Art:** `MB` mesh builder (transform stack, primitives, rounded boxes), `Mats` (material cache, `Toon`,
   `Vertex`), `Tex` (procedural textures), `FishArt`, `PropArt`, `EnvArt`, `HouseArt` (building exteriors from an `ExtStyle`, yard props, neighbour houses, hedges), `VanArt` (the shop van),
-  `CharArt` (NPCs, `CharRig` animation, names / colours of the 8 players; lofted torso, clothing by `CharLook.top`),
-  `HeroArt` / `Heroes` / `HeroRig` (the 8 player characters: `CharLook.hero` 0-7 picks a builder in `Heroes.cs`; `HeroArt` has the
+  `CharArt` (NPCs, `CharRig` animation, names / colours of the 12 players; lofted torso, clothing by `CharLook.top`),
+  `HeroArt` / `Heroes` / `HeroesStreet` / `HeroRig` (the 12 player characters: `CharLook.hero` picks a builder, 0-7 in `Heroes.cs`, 8-11 in `HeroesStreet.cs`; `HeroArt` has the
   kit: `Body` lofts with colour `Band`s, `Soft`, `Curve`, `Decal`, `Skull`, `Eyes`, `Faces`; `HeroRig` has spring bones, the
   living face, bubbles and the bowl pilot). A new character = a builder, a row in `CharArt` (name, blurb, colour, look), `PlayerCount`,
-  and a `CrewSpot` in `Menus`,
+  a `case` in `HeroArt.Build`, and a `CrewSpot` in `Menus` (the title is a crew photo: `Seated` sit in front, only `Standing` ones wave).
+  A beak or a jaw is `Face.own` (built per expression),
   `BodyArt` (`CharLook`, heads with jaw / nose / irises, hair, beards, five-finger `Hand` and `GripHand` around
   a pole), `ToolArt` (viewmodels), `GearArt` (world tools, water trailer, nozzles), `TankView`, `Fx` (particles).
   `MB.Clear()` + `MB.Fill(mesh)` rebuild a mesh in place (the hose tube is rebuilt every frame).
