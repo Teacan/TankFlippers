@@ -622,7 +622,7 @@ the new `-tf_test shapes` (SHAPES OK, z01..z06 + zs0..zs7) and the regression ru
 * Tests: new `-tf_test carry` (9 items, first person + outside view, contact gaps < 3 cm, bucket swing): CARRY OK;
   `shop`, `workshop`, `play`, `Tools/lan.sh` OK.
 
-### Owner round 9 (2026-12-22, on the test branch `claude/fervent-ritchie-z94dq5`, not on `main` yet: "the town should spread over the terrain, on hilly ground or raised flat areas", "Sea Life should be a big adventure park with several really gigantic tanks, not just one big tank")
+### Owner round 9 (2026-12-22, built on `claude/fervent-ritchie-z94dq5`, on `main` since the same day: "the town should spread over the terrain, on hilly ground or raised flat areas", "Sea Life should be a big adventure park with several really gigantic tanks, not just one big tank")
 * ✅ **The town stands on a mountainside** (`Game/Relief.cs`). Main Street with the shop is a middle terrace at height 0; the
   avenues climb to West / East Street (+5 m), North Street (+10…14 m) and **Hillcrest**, a row of plateaus at +23 and +28 m
   under the forest hill, and drop to South Street (−8 m), Harbour Heights (−21 m) and Coast Road by the sea (−36 m): 64 m
@@ -650,7 +650,7 @@ the new `-tf_test shapes` (SHAPES OK, z01..z06 + zs0..zs7) and the regression ru
 * Needs a human at the controls: how long a giant tank takes to clean, how steep streets feel in the van, the lift in co-op.
 
 ### Owner round 8 (2026-12-21: "the world feels flat: heights, terrain, a forest", "progression from small tanks to sea life, zoos, mansions with massive tanks", "real gravel, and decorating with a zoom, fading glass, place and rotate on the gravel", "walls don't reach up and need a polished look", "the sponge must not slide off the front pane", "heists as a break-in: residents roam, break in or lure them out, a bucket", "houses with bedroom, living room, kitchen, bathroom; people stuck in objects", "icons that look like the tools"; cloud session: compile-checked against API stubs, NOT yet run in Unity)
-All eight points are built and pushed on `claude/fervent-ritchie-z94dq5` (commits f6e4435 … f3d4a9f). 🟡 everywhere until the
+All eight points are built and on `main` since 2026-12-22 (commits f6e4435 … f3d4a9f). 🟡 everywhere until the
 tests below have run in Unity.
 * 🟡 **Terrain** (`Game/Terrain.cs`): the town sits in a valley. Foothills rise behind the forest belt into mountains with
   rock on steep faces, snow on the peaks and far forests that fade into a blue haze (camera far clip 1100 m). North of the
@@ -691,7 +691,7 @@ tests below have run in Unity.
   notice), the decorate zoom, how the pebbles look up close and at 4K.
 
 ### Owner playtest round 7 (2026-12-21, 29 points; cloud session: compile-checked against API stubs, NOT yet run in Unity)
-All 29 points are built and pushed on `claude/fervent-ritchie-z94dq5`. 🟡 everywhere until the tests below have run in Unity.
+All 29 points are built and on `main` since 2026-12-22. 🟡 everywhere until the tests below have run in Unity.
 * 🟡 **Van:** a passenger no longer clips through the driver: remote players sit on their seat of the local van (no
   lag), with driver and passenger poses and no tool in hand. Driving into a job's or the shop's driveway fades to
   "Driving to …" and keeps the crew in their seats (it froze and threw you out of the van).
