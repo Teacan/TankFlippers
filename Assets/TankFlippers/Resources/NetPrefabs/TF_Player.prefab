@@ -45,7 +45,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: d5a57f767e5e46a458fc5d3c628d0cbb, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Unity.Netcode.Runtime::Unity.Netcode.NetworkObject
-  GlobalObjectIdHash: 0
+  GlobalObjectIdHash: 197418452
   InScenePlacedSourceGlobalObjectIdHash: 0
   m_InScenePlacedDisabledByDefault: 0
   DeferredDespawnTick: 0
@@ -83,6 +83,9 @@ MonoBehaviour:
   crouch: 0
   usingTool: 0
   altUse: 0
+  toolEngaged: 0
   AimPoint: {x: 0, y: 0, z: 0}
+  worldNetBag: {fileID: 0}
   eyeHeight: 1.62
+  scale: 1
   rig: {fileID: 0}

@@ -292,6 +292,8 @@ Tools/run.sh -tf_test netui            # host addresses (pause, Crew app) + join
 * Never create Unity objects (`MaterialPropertyBlock`, `Material`, `Mesh`, `Texture2D`, …) in a MonoBehaviour's field
   initializer: the editor throws and leaves the rest of the fields null, a built game doesn't. The `Tools/run.sh` tests only
   run the built game, so press Play in the editor (or in a second clone) after touching fields of `World` and friends.
+* The net prefabs need their `GlobalObjectIdHash` in the file (0 = nobody spawns, but only in an editor started with a warm
+  Library): `NetPrefabs.EnsureHashes` writes it. Test editor changes with **two editor starts**, not just one.
 * Play must reload the scripts (`TFPlayModeReload` in `TFSetup.cs`): the static caches don't survive a second Play.
 * A renderer's materials array must not be longer than the mesh's submesh count (the extra material redraws the last
   submesh). Build the array from `mesh.subMeshCount`.

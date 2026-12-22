@@ -33,16 +33,41 @@ namespace TF
             }
             AssetDatabase.SaveAssets();
             AssetDatabase.Refresh();
-            // log hashes
+            EnsureHashes();
+        }
+
+        /// <summary>
+        /// Netcode tells prefabs apart by GlobalObjectIdHash. It works the hash out in OnValidate and only marks the prefab dirty,
+        /// so the files kept a 0. An editor started with a warm Library loads that 0 and nobody spawns ("Play Solo" does nothing).
+        /// This writes the real hash (the same formula, so builds and the editor agree) into the files.
+        /// </summary>
+        public static void EnsureHashes()
+        {
+            var noType = Type.GetType("Unity.Netcode.NetworkObject, Unity.Netcode.Runtime");
+            if (noType == null || EditorApplication.isPlayingOrWillChangePlaymode) return;
+            const System.Reflection.BindingFlags any = System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Public;
+            var field = noType.GetField("GlobalObjectIdHash", any); var validate = noType.GetMethod("OnValidate", any);
+            if (field == null || validate == null) { Debug.LogWarning("[TFSetup] Netcode changed: check the prefab hashes by hand"); return; }
             foreach (var tn in Types)
             {
                 string path = Dir + "/TF_" + tn.Substring(6) + ".prefab";
                 var p = AssetDatabase.LoadAssetAtPath<GameObject>(path);
                 if (p == null) continue;
                 var no = p.GetComponent(noType);
-                var f = noType.GetField("GlobalObjectIdHash", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Public);
-                Debug.Log("[TFSetup] " + path + " hash=" + (f != null ? f.GetValue(no) : "?"));
+                validate.Invoke(no, null);
+                uint hash = (uint)field.GetValue(no);
+                if (hash == 0) { Debug.LogError("[TFSetup] " + path + " has no network hash: players can't spawn"); continue; }
+                if (File.ReadAllText(path).Contains("  GlobalObjectIdHash: " + hash)) continue;
+                EditorUtility.SetDirty(no);
+                AssetDatabase.SaveAssetIfDirty(p);
+                Debug.Log("[TFSetup] " + path + " hash=" + hash + " saved");
             }
         }
+    }
+
+    [InitializeOnLoad]
+    static class TFNetPrefabCheck
+    {
+        static TFNetPrefabCheck() { EditorApplication.delayCall += NetPrefabs.EnsureHashes; }
     }
 }

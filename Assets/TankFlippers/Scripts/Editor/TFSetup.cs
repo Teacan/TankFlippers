@@ -250,6 +250,7 @@ namespace TF
         [MenuItem("Tank Flippers/Build Windows")]
         public static void BuildWindows()
         {
+            NetPrefabs.EnsureHashes();
             EnsureFonts();
             string outDir = Environment.GetEnvironmentVariable("TF_BUILD_DIR");
             if (string.IsNullOrEmpty(outDir)) outDir = Path.GetFullPath("Build");

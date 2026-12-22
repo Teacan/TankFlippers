@@ -639,6 +639,12 @@ the new `-tf_test shapes` (SHAPES OK, z01..z06 + zs0..zs7) and the regression ru
 * Checked with the new four: `heroes`, `pick` (also 3440×1440), `title` (also 3840×1440), `chars`, `play`, `carry`, `arms`, `faces`, `shrink`,
   `ride`, `ui` (1440p), `lan.sh`, `lan4.sh` and Play in the editor (twice in a row).
 
+### Nobody spawned after an editor restart (found 2026-12-23 while testing the street crew)
+* ✅ The two network prefabs were stored with the network hash 0. Right after a script change the editor works the hash out by itself, but
+  an editor started without changes loaded the 0: Play Solo gave a shop without a player. The hashes are now in the
+  files, and `NetPrefabs.EnsureHashes` checks them on every editor start and build.
+* Checked: two editor starts in a row, two Plays each. Without the fix the second start fails, with it all pass. `lan.sh` OK.
+
 ### Eight heroes (owner request 2026-12-22: "rework the models so they fit the game better, keep the chars goofy, and make 4 more so there is more choice with 4 players")
 * ✅ The four old players are rebuilt from scratch in a chunky cartoon style of their own (`Art/HeroArt.cs` = the kit,
   `Art/Heroes.cs` = one builder per character, `Art/HeroRig.cs` = moving parts). The names, order and ideas are the old ones:
