@@ -2429,7 +2429,7 @@ namespace TF
             Cmd(w => w.B(TF.Cmd.Travel).I(1)); yield return new WaitForSeconds(3f);
             HUD.CloseAllPopups();
             Log("visit: loc " + World.I.locId + " (" + j.title + ")  VISIT " + (World.I.locId == loc ? "OK" : "FAIL"));
-            if (Boot.HasArg("shotdir")) Boot.Shot("visit" + loc);
+            if (Boot.HasArg("shotdir")) yield return Boot.Shot("visit" + loc);
         }
 
         public static IEnumerator Park()
