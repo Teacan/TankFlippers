@@ -11,7 +11,7 @@ namespace TF
         Camera cam;
         Light key;
         readonly Dictionary<string, RenderTexture> cache = new Dictionary<string, RenderTexture>();
-        readonly Queue<(string key, RenderTexture rt, System.Action<Transform> build, Vector3 view)> queue = new Queue<(string, RenderTexture, System.Action<Transform>, Vector3)>();
+        readonly Queue<(string key, RenderTexture rt, System.Action<Transform> build, Vector3 view, string focus)> queue = new Queue<(string, RenderTexture, System.Action<Transform>, Vector3, string)>();
         static readonly Vector3 Stage = new Vector3(0, -800, 0);
 
         static Icons Inst
@@ -86,9 +86,9 @@ namespace TF
             {
                 // an open right hand, fingers up, palm to the viewer (the hand you grab things with)
                 var look = CharArt.PlayerLook(NetPlayer.Local != null ? NetPlayer.Local.CharId : Options.Char);
-                Color32 skin = look.robot ? Mats.C32("8a98a8") : (Color32)look.skin;
+                Color32 skin = look.HandC;
                 var mb = new MB();
-                BodyArt.Hand(mb, Vector3.zero, Quaternion.Euler(0, 180, -12) * Quaternion.Euler(-90, 0, 0), 1f, 0.08f, skin);
+                HeroArt.Hand(mb, Vector3.zero, Quaternion.Euler(0, 180, -12) * Quaternion.Euler(-90, 0, 0), 1f, 0.08f, skin, true, 0.05f);
                 // a cuff so the wrist doesn't end in a cut
                 mb.Push(new Vector3(0, -0.02f, 0), Quaternion.identity);
                 mb.Cylinder(new Vector3(0, -0.06f, 0), 0.06f, 0.042f, 0.04f, 14, (Color32)look.shirt);
@@ -120,14 +120,21 @@ namespace TF
             }
         }
 
-        static Texture Get(string key, int w, int h, System.Action<Transform> build, Vector3 view)
+        /// <summary>A head-and-shoulders portrait of a playable character.</summary>
+        public static Texture Char(int i, int w = 256, int h = 256)
+        {
+            i = CharArt.Clamp(i);
+            return Get("char" + i + "_" + w + "x" + h, w, h, root => CharArt.Build(root, CharArt.PlayerLook(i), Layer), new Vector3(0.36f, -0.1f, -1f), "HeadMesh");
+        }
+
+        static Texture Get(string key, int w, int h, System.Action<Transform> build, Vector3 view, string focus = null)
         {
             var I = Inst;
             if (I.cache.TryGetValue(key, out var rt) && rt != null && rt.IsCreated()) return rt;
             rt = new RenderTexture(w, h, 16, RenderTextureFormat.ARGB32) { antiAliasing = 4, name = key };
             rt.Create();
             I.cache[key] = rt;
-            I.queue.Enqueue((key, rt, build, view));
+            I.queue.Enqueue((key, rt, build, view, focus));
             return rt;
         }
 
@@ -137,12 +144,12 @@ namespace TF
             while (queue.Count > 0 && n < 6)
             {
                 var q = queue.Dequeue();
-                Render(q.rt, q.build, q.view);
+                Render(q.rt, q.build, q.view, q.focus);
                 n++;
             }
         }
 
-        void Render(RenderTexture rt, System.Action<Transform> build, Vector3 view)
+        void Render(RenderTexture rt, System.Action<Transform> build, Vector3 view, string focus)
         {
             var root = new GameObject("IconStage").transform;
             root.position = Stage;
@@ -153,7 +160,13 @@ namespace TF
             {
                 r.gameObject.layer = Layer;
                 r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+                if (focus != null && r.name != focus) continue; // frame this part only, the rest may run out of the picture
                 if (!any) { b = r.bounds; any = true; } else b.Encapsulate(r.bounds);
+            }
+            if (any && focus != null)
+            {
+                float s = Mathf.Max(b.extents.x, b.extents.y) * 0.98f; // a square round the head, with a bit of collar
+                b = new Bounds(b.center + Vector3.down * s * 0.2f, new Vector3(s * 1.5f, s * 2.1f, s * 1.5f));
             }
             foreach (var c in root.GetComponentsInChildren<Collider>()) c.enabled = false;
             if (any)
@@ -183,9 +196,10 @@ namespace TF
                 {
                     sRot = sun.transform.rotation; sCol = sun.color; sInt = sun.intensity; sOn = sun.enabled; sun.enabled = true;
                     sun.transform.rotation = Quaternion.LookRotation(dir + new Vector3(0.5f, -0.9f, 0.2f), Vector3.up);
-                    sun.color = new Color(1f, 0.97f, 0.92f); sun.intensity = 1.15f;
+                    sun.color = new Color(1f, 0.97f, 0.92f); sun.intensity = focus != null ? 0.86f : 1.15f; // skin and white hats burn out in the full key light
                 }
-                Mats.SetAmbient(new Color(0.6f, 0.66f, 0.8f), new Color(0.38f, 0.34f, 0.34f));
+                float amb = focus != null ? 0.78f : 1f;
+                Mats.SetAmbient(new Color(0.6f, 0.66f, 0.8f) * amb, new Color(0.38f, 0.34f, 0.34f) * amb);
                 cam.Render();
                 Mats.SetAmbient(aSky, aGround);
                 if (sun != null) { sun.transform.rotation = sRot; sun.color = sCol; sun.intensity = sInt; sun.enabled = sOn; }

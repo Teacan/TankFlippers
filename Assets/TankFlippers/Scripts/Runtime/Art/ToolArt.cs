@@ -20,7 +20,7 @@ namespace TF
         static void LocalColors(out Color32 skin, out Color32 sleeve)
         {
             var l = CharArt.PlayerLook(NetPlayer.Local != null ? NetPlayer.Local.CharId : Options.Char);
-            skin = l.robot ? H("8a98a8") : (Color32)l.skin;
+            skin = l.HandC;
             sleeve = (Color32)l.shirt;
         }
 

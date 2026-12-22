@@ -385,7 +385,7 @@ namespace TF
         public static void Chat(string who, string txt, int ch)
         {
             if (I == null) return;
-            var col = UIKit.Hex(CharArt.PlayerColors[Mathf.Clamp(ch, 0, 3)]);
+            var col = UIKit.Hex(CharArt.PlayerColors[CharArt.Clamp(ch)]);
             I.AddChat("<color=#" + col + "><b>" + who + ":</b></color> " + txt);
             Sfx.Play(SfxId.Notify, 0.25f, 1.3f);
         }

@@ -55,6 +55,16 @@ namespace TF
             return V.Count - 1;
         }
 
+        /// <summary>Triangle indices so far in the current sub-mesh; with <see cref="FlipFrom"/> for mirrored parts.</summary>
+        public int TriCount => subs[sub].Count;
+        /// <summary>Turns round every triangle added since <paramref name="start"/>: a part built under a mirroring Push
+        /// (a left hand) comes out inside out otherwise, and only its far side is drawn.</summary>
+        public void FlipFrom(int start)
+        {
+            var t = subs[sub];
+            for (int i = start; i + 2 < t.Count; i += 3) { int k = t[i + 1]; t[i + 1] = t[i + 2]; t[i + 2] = k; }
+        }
+
         public void Tri(int a, int b, int c)
         {
             var t = subs[sub];

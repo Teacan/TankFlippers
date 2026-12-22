@@ -30,10 +30,26 @@ namespace TF
         public int react = -1;
         public float reactAge;
         public Vector3 reactFrom = Vector3.forward;
+        // build and gait of the playable characters (the defaults are the townsfolk's)
+        public float hip = 0.72f;      // height of the hip joints (sitting lowers them onto the seat)
+        public float armOut = 6f;      // degrees the arms hang away from the body
+        public float kick = 1f;        // swimming: how far the legs kick (less under a long coat or skirt)
+        public float armUp;            // degrees raised arms stay clear of a big head
+        public float waddle, lean;     // side-to-side roll while walking, resting lean (degrees)
+        public float cadence = 1f;     // short legs step faster
+        public float footLift;         // knees up: walking in flippers
+        public float bounce;           // squash and stretch (0 = stiff)
+        public bool hero;              // a playable character (HeroArt)
+        public HeroFace face;          // cartoon eyes (pupils, lids) of the playable characters
+        float squash, squashV; bool wasGrounded = true; float legY; Vector3 legL0, legR0;
         float phase, blinkT = 2f, breathPhase = -1f, swimPhase, swimBlend;
         Quaternion headBase;
 
-        void Start() { if (head) headBase = head.localRotation; }
+        void Start()
+        {
+            if (head) headBase = head.localRotation;
+            if (legL) legL0 = legL.localPosition; if (legR) legR0 = legR.localPosition;
+        }
 
         /// <summary>Body language for being hit by a crew member (kinds = NpcHit: 0 bonk, 1 spray, 2 wash, 3 shove,
         /// 4 fish slap). Arm angles: x negative raises the arm forward/up; z swings it in across the body (left arm +z,
@@ -120,11 +136,24 @@ namespace TF
             }
         }
 
+        /// <summary>Squash and stretch: a spring kicked by landing, jumping off, stopping and every step.</summary>
+        void Squash(float dt)
+        {
+            if (grounded != wasGrounded) { squashV += grounded ? -2.6f : 1.7f; wasGrounded = grounded; }
+            if (react >= 0 && reactAge < 0.05f) squashV += 0.9f;
+            float want = grounded ? Mathf.Abs(Mathf.Cos(phase)) * 0.03f * Mathf.Clamp01(speed / 2.5f) : 0.04f;
+            if (emote == 2) want += Mathf.Sin(emoteT * 18f) * 0.045f;
+            float h = Mathf.Min(dt, 0.033f);
+            squashV += ((want - squash) * 260f - squashV * 13f) * h; squash = Mathf.Clamp(squash + squashV * h, -0.14f, 0.14f);
+            float k = squash * bounce * 0.6f; k = Mathf.Clamp(k, -0.16f, 0.16f);
+            body.localScale = new Vector3(1f - k * 0.5f, 1f + k, 1f - k * 0.5f);
+        }
+
         void LateUpdate()
         {
             float dt = Time.deltaTime;
             float sp = Mathf.Clamp(speed, 0, 7);
-            phase += dt * (3.0f + sp * 1.7f) * (sp > 0.15f ? 1 : 0);
+            phase += dt * (3.0f + sp * 1.7f) * cadence * (sp > 0.15f ? 1 : 0);
             float swing = Mathf.Clamp01(sp / 3.5f) * 38f;
             float s = Mathf.Sin(phase);
             float bob = Mathf.Abs(Mathf.Cos(phase)) * Mathf.Clamp01(sp / 3f) * 0.05f;
@@ -133,22 +162,24 @@ namespace TF
             // arms hang a little away from the hips and breathe; a slight bend forward reads as relaxed
             if (breathPhase < 0) breathPhase = Random.value * 10f;
             float breathe = Mathf.Sin(Time.time * 1.7f + breathPhase);
-            Vector3 aL = new Vector3(s * swing - 4f, 0, -6f - breathe * 1.2f), aR = new Vector3(-s * swing - 4f, 0, 6f + breathe * 1.2f);
+            Vector3 aL = new Vector3(s * swing - 4f, 0, -armOut - breathe * 1.2f), aR = new Vector3(-s * swing - 4f, 0, armOut + breathe * 1.2f);
             Vector3 lL = new Vector3(-s * swing, 0, 0), lR = new Vector3(s * swing, 0, 0);
-            float bodyTilt = 0, bodyYaw = 0, bodyY = bob + breathe * 0.004f;
+            float walk = grounded ? Mathf.Clamp01(sp / 1.5f) : 0f;
+            if (footLift > 0) { float up = 26f * footLift * walk; lL.x -= Mathf.Max(0, Mathf.Cos(phase)) * up; lR.x -= Mathf.Max(0, -Mathf.Cos(phase)) * up; }
+            float bodyTilt = lean * (1f - 0.5f * walk), bodyYaw = 0, bodyY = bob + breathe * 0.004f, sit = 0f;
             switch (emote)
             {
-                case 1: aR = new Vector3(-160, 0, Mathf.Sin(emoteT * 12) * 25); break;
+                case 1: aR = new Vector3(-160, 0, armUp + Mathf.Sin(emoteT * 12) * 25); break;
                 case 2:
-                    aL = new Vector3(-120 + Mathf.Sin(emoteT * 9) * 50, 0, -30); aR = new Vector3(-120 - Mathf.Sin(emoteT * 9) * 50, 0, 30);
+                    aL = new Vector3(-120 + Mathf.Sin(emoteT * 9) * 50, 0, -30 - armUp * 0.6f); aR = new Vector3(-120 - Mathf.Sin(emoteT * 9) * 50, 0, 30 + armUp * 0.6f);
                     bodyYaw = Mathf.Sin(emoteT * 4.5f) * 25; bodyY = Mathf.Abs(Mathf.Sin(emoteT * 9)) * 0.12f; lL = new Vector3(Mathf.Sin(emoteT * 9) * 20, 0, 0); lR = -lL;
                     break;
                 case 3: aR = new Vector3(-170, 0, 0); break;
-                case 5: lL = lR = new Vector3(-90, 0, 0); bodyY = -0.45f; aL = aR = new Vector3(-40, 0, 0); break;
+                case 5: lL = new Vector3(-90, 0, -7); lR = new Vector3(-90, 0, 7); sit = 1f; bodyTilt = 0; aL = aR = new Vector3(-40, 0, 0); break;
                 case 9: // behind the wheel: seated, both hands forward on the steering wheel, a little sway
                     {
                         float sw = Mathf.Sin(emoteT * 1.3f) * 6f;
-                        lL = lR = new Vector3(-88, 0, 0); bodyY = -0.45f;
+                        lL = new Vector3(-88, 0, -7); lR = new Vector3(-88, 0, 7); sit = 1f; bodyTilt = 0;
                         aL = new Vector3(-68 + sw, 0, -14); aR = new Vector3(-68 - sw, 0, 14);
                         break;
                     }
@@ -156,7 +187,10 @@ namespace TF
                 case 7: aR = new Vector3(-90, 0, 0); break;
                 case 8: bodyTilt = Mathf.Sin(emoteT * 20) * 8; aL = new Vector3(-30, 0, -60); aR = new Vector3(-30, 0, 60); break;
             }
-            float bodyRoll = 0; Vector3 bodyOff = Vector3.zero; Quaternion headAdd = Quaternion.identity;
+            // sitting: hips and legs come down together until the seat is 27 cm above the feet's origin
+            if (sit > 0) bodyY = 0.27f - hip;
+            float bodyRoll = Mathf.Sin(phase) * waddle * walk; if (waddle > 0 && walk > 0) bodyYaw += Mathf.Cos(phase) * waddle * 0.6f * walk;
+            Vector3 bodyOff = Vector3.zero; Quaternion headAdd = Quaternion.identity;
             swimBlend = Mathf.MoveTowards(swimBlend, swim, dt * 3f);
             if (swimBlend > 0.01f)
             {
@@ -171,7 +205,7 @@ namespace TF
                 var tR = new Vector3(-35f + Mathf.Sin(tt + 1.5f) * 20f, 0, 58f - Mathf.Cos(tt + 1.5f) * 16f);
                 aL = Vector3.Lerp(aL, Vector3.Lerp(tL, cL, mk), swimBlend);
                 aR = Vector3.Lerp(aR, Vector3.Lerp(tR, cR, mk), swimBlend);
-                float kick = Mathf.Sin(swimPhase * Mathf.PI * 2f * 2.5f) * Mathf.Lerp(16f, 26f, mk);
+                float kick = Mathf.Sin(swimPhase * Mathf.PI * 2f * 2.5f) * Mathf.Lerp(16f, 26f, mk) * this.kick;
                 lL = Vector3.Lerp(lL, new Vector3(kick, 0, -4f - (1 - mk) * 10f), swimBlend);
                 lR = Vector3.Lerp(lR, new Vector3(-kick, 0, 4f + (1 - mk) * 10f), swimBlend);
                 bodyY = Mathf.Lerp(bodyY, 0, swimBlend);
@@ -190,6 +224,10 @@ namespace TF
                 body.localPosition = Vector3.Lerp(body.localPosition, new Vector3(bodyOff.x, bodyY, bodyOff.z), 1 - Mathf.Exp(-(reacting ? 18 : 12) * dt));
                 body.localRotation = Quaternion.Slerp(body.localRotation, Quaternion.Euler(bodyTilt + Mathf.Clamp(sp, 0, 6) * 1.5f, bodyYaw, bodyRoll), 1 - Mathf.Exp(-(reacting ? 18 : 10) * dt));
             }
+            legY = Mathf.Lerp(legY, sit > 0 ? 0.27f - hip : 0f, 1 - Mathf.Exp(-12f * dt));
+            if (legL && (legY < -0.001f || legL.localPosition != legL0)) { var dy = new Vector3(0, legY < -0.001f ? legY : 0f, 0); legL.localPosition = legL0 + dy; if (legR) legR.localPosition = legR0 + dy; }
+            if (bounce > 0 && body) Squash(dt);
+            Vector2 eyeLook = Vector2.zero;
             if (head)
             {
                 Quaternion target = headBase;
@@ -201,12 +239,16 @@ namespace TF
                         var q = Quaternion.LookRotation(dir);
                         var e = q.eulerAngles; float yaw = Mathf.DeltaAngle(0, e.y), pitch = Mathf.DeltaAngle(0, e.x);
                         target = Quaternion.Euler(Mathf.Clamp(pitch, -40, 40), Mathf.Clamp(yaw, -75, 75), 0);
+                        // the eyes get there before the head does
+                        var now = head.localRotation.eulerAngles; eyeLook = new Vector2(yaw - Mathf.DeltaAngle(0, now.y), pitch - Mathf.DeltaAngle(0, now.x));
                     }
                 }
                 head.localRotation = Quaternion.Slerp(head.localRotation, target * headAdd, 1 - Mathf.Exp(-(reacting ? 20 : 8) * dt));
             }
             if (gripR && gripR.activeSelf != gripping) { gripR.SetActive(gripping); if (openR) openR.SetActive(!gripping); }
             if (gripL && gripL.activeSelf != grippingL) { gripL.SetActive(grippingL); if (openL) openL.SetActive(!grippingL); }
+            // the players' own moods: laughing when they wave or dance, seeing stars when stunned
+            if (hero && react < 0) expr = emote == 1 || emote == 2 || emote == 3 ? BodyArt.ExprLaugh : emote == 8 ? BodyArt.ExprDizzy : BodyArt.ExprNeutral;
             if (faces != null && expr != exprShown && expr >= 0 && expr < faces.Length)
             {
                 if (faces[exprShown] != null) faces[exprShown].SetActive(false);
@@ -214,7 +256,8 @@ namespace TF
                 exprShown = expr;
                 if (eyes) eyes.gameObject.SetActive(!BodyArt.ExprHidesEyes(expr));
             }
-            if (eyes)
+            if (face) face.Tick(dt, exprShown, hasLook, eyeLook);
+            else if (eyes)
             {
                 blinkT -= dt;
                 float sy = 1;
@@ -231,25 +274,41 @@ namespace TF
     {
         static Color32 C(Color c) => (Color32)c;
 
-        public static readonly string[] PlayerNames = { "Finn Waddle", "Coral Reyes", "Gus \"Barnacle\" Bob", "B.L.U.B." };
+        public const int PlayerCount = 8;
+        public static readonly string[] PlayerNames = { "Finn Waddle", "Coral Reyes", "Gus \"Barnacle\" Bob", "B.L.U.B.", "Axel Lotl", "Kevin the Shark", "Major Bubbles", "Olga Eightarms" };
         public static readonly string[] PlayerBlurbs =
         {
             "Surfer dude. Has never been on time. Has never been stressed.",
             "Punk diver. Talks to fish. Fish talk back (allegedly).",
             "Old sea dog. Has a story for every barnacle.",
             "Bio-Logical Underwater Butler. The fish is the pilot.",
+            "Axolotl on a gap year. Loses things. Mostly arms. They grow back.",
+            "100% real shark. Please ignore the zipper.",
+            "Used to be a tank ornament. Climbed out in 1987. Still has the price tag.",
+            "Eight arms, zero patience. Do NOT walk on her wet floor.",
         };
-        public static readonly Color[] PlayerColors = { Mats.Hex("ff8a2a"), Mats.Hex("ff4fa0"), Mats.Hex("ffd040"), Mats.Hex("40d0ff") };
+        public static readonly Color[] PlayerColors = { Mats.Hex("ff8a2a"), Mats.Hex("ff4fa0"), Mats.Hex("ffd040"), Mats.Hex("40d0ff"), Mats.Hex("b48cff"), Mats.Hex("5c8dff"), Mats.Hex("48d890"), Mats.Hex("ff6450") };
 
+        /// <summary>A character id that is safe to index with (they come over the network and from saved options).</summary>
+        public static int Clamp(int ch) => Mathf.Clamp(ch, 0, PlayerCount - 1);
+
+        /// <summary>The playable characters: colours here, bodies in Heroes.cs (HeroArt).</summary>
         public static CharLook PlayerLook(int i)
         {
+            CharLook l;
             switch (i)
             {
-                case 0: return new CharLook { skin = Mats.Hex("e8b088"), shirt = Mats.Hex("28b8c8"), pants = Mats.Hex("f0d8a0"), hair = Mats.Hex("f0c860"), hair_ = 2, hat = 1, accent = Mats.Hex("ff8a2a"), shoes = Mats.Hex("40a0ff"), height = 1.02f, eye = Mats.Hex("3a7ad8"), jaw = 0.95f, top = 0 };
-                case 1: return new CharLook { skin = Mats.Hex("c8906a"), shirt = Mats.Hex("2a2a36"), pants = Mats.Hex("2a2a36"), hair = Mats.Hex("ff4fa0"), hair_ = 3, extra = 2, accent = Mats.Hex("20e0c0"), shoes = Mats.Hex("20e0c0"), height = 0.97f, width = 0.92f, eye = Mats.Hex("5a3418"), jaw = 0.9f, nose = 0.9f, top = 3 };
-                case 2: return new CharLook { skin = Mats.Hex("f0c0a0"), shirt = Mats.Hex("ffd040"), pants = Mats.Hex("2a3a5a"), hair = Mats.Hex("f4f4f4"), hair_ = 0, hat = 2, extra = 1, accent = Mats.Hex("2a3a5a"), shoes = Mats.Hex("3a2a20"), height = 0.95f, width = 1.12f, belly = 0.6f, eye = Mats.Hex("4a80c0"), jaw = 1.12f, nose = 1.18f, top = 1 };
-                default: return new CharLook { skin = Mats.Hex("b8c4d0"), shirt = Mats.Hex("d8e0e8"), pants = Mats.Hex("8a98a8"), hair = Mats.Hex("40d0ff"), hair_ = 0, hat = 5, accent = Mats.Hex("40d0ff"), shoes = Mats.Hex("5a6878"), robot = true, height = 1.0f };
+                case 0: l = new CharLook { skin = Mats.Hex("eba878"), shirt = Mats.Hex("25b8c8"), pants = Mats.Hex("f5e2b4"), hair = Mats.Hex("f7cf5e"), accent = Mats.Hex("ff8a2a"), shoes = Mats.Hex("8a5a34"), eye = Mats.Hex("3f93e8"), top = 0 }; break;
+                case 1: l = new CharLook { skin = Mats.Hex("cd9066"), shirt = Mats.Hex("34344e"), pants = Mats.Hex("34344e"), hair = Mats.Hex("ff4fa0"), accent = Mats.Hex("22dcc0"), shoes = Mats.Hex("22dcc0"), eye = Mats.Hex("38b070"), top = 3 }; break;
+                case 2: l = new CharLook { skin = Mats.Hex("f3b896"), shirt = Mats.Hex("ffcb38"), pants = Mats.Hex("2c3c62"), hair = Mats.Hex("fbf8f2"), accent = Mats.Hex("2c3c62"), shoes = Mats.Hex("d9553a"), eye = Mats.Hex("4a86d0"), top = 1 }; break;
+                case 3: l = new CharLook { skin = Mats.Hex("b8c4d0"), shirt = Mats.Hex("e2eaf0"), pants = Mats.Hex("5b6b80"), hair = Mats.Hex("40d0ff"), accent = Mats.Hex("3cccff"), shoes = Mats.Hex("e2eaf0"), hand = Mats.Hex("9fb0c0"), fore = Mats.Hex("6b7b90"), robot = true }; break;
+                case 4: l = new CharLook { skin = Mats.Hex("ffc6d2"), shirt = Mats.Hex("9c7cec"), pants = Mats.Hex("3ecbb4"), hair = Mats.Hex("ee4a80"), accent = Mats.Hex("b48cff"), shoes = Mats.Hex("ffc6d2"), eye = Mats.Hex("5a2a5a"), top = 2 }; break;
+                case 5: l = new CharLook { skin = Mats.Hex("ffd9c2"), shirt = Mats.Hex("5f88c4"), pants = Mats.Hex("5f88c4"), hair = Mats.Hex("8a5030"), accent = Mats.Hex("5c8dff"), shoes = Mats.Hex("f04848"), fore = Mats.Hex("5f88c4"), eye = Mats.Hex("6a8a3a"), top = 3 }; break;
+                case 6: l = new CharLook { skin = Mats.Hex("f0b090"), shirt = Mats.Hex("8cb453"), pants = Mats.Hex("8cb453"), hair = Mats.Hex("e8803a"), accent = Mats.Hex("e0aa44"), shoes = Mats.Hex("6a707e"), hand = Mats.Hex("a0623c"), fore = Mats.Hex("8cb453"), eye = Mats.Hex("4a90c0"), top = 3 }; break;
+                default: l = new CharLook { skin = Mats.Hex("ea6c56"), shirt = Mats.Hex("2fa49c"), pants = Mats.Hex("2fa49c"), hair = Mats.Hex("7c52d4"), accent = Mats.Hex("ff6450"), shoes = Mats.Hex("ff9ac0"), hand = Mats.Hex("ffd93c"), eye = Mats.Hex("f0b030"), top = 0 }; break;
             }
+            l.hero = Clamp(i);
+            return l;
         }
 
         public static CharLook NpcLook(int look, int seed)
@@ -293,6 +352,7 @@ namespace TF
 
         public static CharRig Build(Transform parent, CharLook l, int layer)
         {
+            if (l.hero >= 0) return HeroArt.Build(parent, l, layer);
             var root = new GameObject("Char");
             root.transform.SetParent(parent, false);
             var rig = root.AddComponent<CharRig>();
@@ -377,12 +437,12 @@ namespace TF
         }
 
         // ---------------------------------------------------------------- body
-        struct Ring { public float y, hw, dF, dB, ex; public Ring(float y, float hw, float dF, float dB, float ex = 2.5f) { this.y = y; this.hw = hw; this.dF = dF; this.dB = dB; this.ex = ex; } }
+        internal struct Ring { public float y, hw, dF, dB, ex; public Ring(float y, float hw, float dF, float dB, float ex = 2.5f) { this.y = y; this.hw = hw; this.dF = dF; this.dB = dB; this.ex = ex; } }
 
         /// <summary>A smooth body section lofted through superellipse rings (rounded-square cross sections with separate
         /// front and back depth). Each band between two rings gets its own colour and can be pushed out (belt, coat), and
         /// normals come from the whole grid so colour seams don't show as shading seams.</summary>
-        static void Loft(MB mb, Ring[] r, Color32[] bandC, float[] inflate, int seg = 22, bool capBottom = false)
+        internal static void Loft(MB mb, Ring[] r, Color32[] bandC, float[] inflate, int seg = 22, bool capBottom = false)
         {
             int n = r.Length;
             var P = new Vector3[n, seg + 1];

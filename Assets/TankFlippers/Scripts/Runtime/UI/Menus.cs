@@ -93,12 +93,12 @@ namespace TF
             }
             catch (Exception e) { Debug.LogWarning("[TF] backdrop failed: " + e.Message); }
             chars.Clear();
-            for (int i = 0; i < 4; i++)
+            for (int i = 0; i < CharArt.PlayerCount; i++)
             {
                 var g = new GameObject("Char" + i);
                 g.transform.SetParent(backdrop, false);
-                g.transform.localPosition = new Vector3(-1.75f + i * 0.92f, 0, -2.05f + Mathf.Abs(i - 1.5f) * 0.22f);
-                g.transform.localRotation = Quaternion.Euler(0, 4 - i * 9, 0);
+                g.transform.localPosition = CrewSpot[i];
+                g.transform.localRotation = Quaternion.Euler(0, CrewYaw(CrewSpot[i]), 0);
                 var rig = CharArt.Build(g.transform, CharArt.PlayerLook(i), Layers.Default);
                 chars.Add(rig);
             }
@@ -112,17 +112,54 @@ namespace TF
             backdrop = null; backTank = null; chars.Clear();
         }
 
+        // the crew on the title screen: the tall ones behind, the short ones in front (index = character)
+        static readonly Vector3[] CrewSpot =
+        {
+            new Vector3(-2.02f, 0, -2.3f), new Vector3(-1.52f, 0, -1.62f), new Vector3(0.33f, 0, -1.6f), new Vector3(1.32f, 0, -1.76f),
+            new Vector3(-0.72f, 0, -1.5f), new Vector3(-1.06f, 0, -2.4f), new Vector3(1.06f, 0, -2.42f), new Vector3(-0.02f, 0, -2.42f),
+        };
+        static readonly Vector3 Stage = new Vector3(-0.55f, 0, -0.62f);
+        static float CrewYaw(Vector3 p) => -8f - p.x * 7f;
+        int stagedChar = -1; float stageT;
+
+        /// <summary>On the character screen the chosen one waddles to the front, waves, and shows a dance now and then;
+        /// everybody else stands (or walks back) in line.</summary>
+        void MoveCrew(float dt)
+        {
+            bool pick = cur == Screen_.Chars; int sel = CharArt.Clamp(Options.Char);
+            if (!pick) stagedChar = -1; else if (stagedChar != sel) { stagedChar = sel; stageT = -1f; }
+            for (int i = 0; i < chars.Count; i++)
+            {
+                if (chars[i] == null) continue;
+                var t = chars[i].transform.parent; bool on = pick && i == sel;
+                var to = (on ? Stage : CrewSpot[i]) - t.localPosition; to.y = 0;
+                float dist = to.magnitude, v = on ? 2.3f : 1.7f, yaw = on ? 14f : CrewYaw(CrewSpot[i]);
+                bool walk = dist > 0.02f;
+                if (walk) { t.localPosition += to * Mathf.Min(1f, v * dt / dist); yaw = Mathf.Atan2(to.x, to.z) * Mathf.Rad2Deg; }
+                chars[i].speed = walk ? v : 0f;
+                t.localRotation = Quaternion.Slerp(t.localRotation, Quaternion.Euler(0, yaw, 0), 1 - Mathf.Exp(-9f * dt));
+                int em = 0;
+                if (on && !walk) { stageT = Mathf.Max(0, stageT) + dt; float u = Mathf.Repeat(stageT, 9f); em = u < 1.7f ? 1 : u > 5f && u < 7.4f ? 2 : 0; }
+                else if (!pick && !walk)
+                {
+                    // title: someone in the line always has a moment
+                    float u = Mathf.Repeat(camT + 2f, 4.5f); int who = (int)((camT + 2f) / 4.5f) * 5 % chars.Count;
+                    if (i == who && u > 1.6f && u < 4f) em = (who & 1) == 0 ? 2 : 1;
+                }
+                if (chars[i].emote != em) { chars[i].emote = em; chars[i].emoteT = 0; }
+            }
+        }
+
         void UpdateBackdropCam(float dt)
         {
             if (backdrop == null || Boot.Cam == null) return;
             camT += dt;
             Vector3 pos, look;
-            if (cur == Screen_.Chars && chars.Count == 4)
+            if (cur == Screen_.Chars && chars.Count == CharArt.PlayerCount)
             {
-                var c = chars[Mathf.Clamp(Options.Char, 0, 3)].transform.parent;
-                pos = c.position + c.rotation * new Vector3(0.55f, 1.45f, 1.9f);
-                look = c.position + Vector3.up * 1.05f + c.rotation * new Vector3(0.55f, 0, 0);
-                for (int i = 0; i < chars.Count; i++) { chars[i].emote = i == Options.Char ? 1 : 0; }
+                // the chosen one walks up to the camera; the panel covers the left third
+                pos = Stage + new Vector3(0.62f, 1.22f, 2.7f);
+                look = Stage + new Vector3(0.62f, 0.82f, 0);
             }
             else
             {
@@ -131,8 +168,8 @@ namespace TF
                 var center = new Vector3(-0.9f, 1.0f, -2.6f);
                 pos = center + new Vector3(Mathf.Sin(a) * 4.3f, 0.5f + Mathf.Sin(camT * 0.13f) * 0.06f, Mathf.Cos(a) * 4.3f);
                 look = center + new Vector3(1.55f + Mathf.Sin(camT * 0.1f) * 0.08f, -0.05f, 0);
-                for (int i = 0; i < chars.Count; i++) chars[i].emote = (i == 2 && Mathf.Repeat(camT, 12) < 3) ? 2 : 0;
             }
+            MoveCrew(dt);
             var t = Boot.Cam.transform;
             float k = 1 - Mathf.Exp(-3f * dt);
             t.position = Vector3.Lerp(t.position, pos, camT < 0.1f ? 1 : k);
@@ -289,6 +326,15 @@ namespace TF
         }
 
         // ================================================================== characters
+        static string FirstName(int ch) => CharArt.PlayerNames[ch].Split(' ')[0];
+
+        void PickChar(int c)
+        {
+            // a name nobody typed goes along with the character
+            for (int i = 0; i < CharArt.PlayerCount; i++) if (Options.Name == FirstName(i)) { Options.Name = FirstName(c); break; }
+            Options.Char = c; Sfx.Play(SfxId.Pick, 0.6f); Show(Screen_.Chars);
+        }
+
         void BuildChars()
         {
             var left = UIKit.Panel(panel, new Color(0.06f, 0.08f, 0.18f, 0.88f), 30, "Left");
@@ -296,28 +342,39 @@ namespace TF
             UIKit.Outline(left, UIKit.Ink, 6);
             var h = UIKit.Heading(left.transform, "WHO ARE YOU?", 56, UIKit.Sun, TextAlignmentOptions.Center);
             h.rectTransform.At(0.5f, 1, new Vector2(0, -24), new Vector2(600, 70)); h.rectTransform.pivot = new Vector2(0.5f, 1);
-            for (int i = 0; i < 4; i++)
+            // the whole crew as portraits, four a row; the chosen one is described below
+            Options.Char = CharArt.Clamp(Options.Char);
+            const float TW = 139f, TH = 172f, Gap = 10f;
+            for (int i = 0; i < CharArt.PlayerCount; i++)
             {
                 int c = i;
                 bool sel = Options.Char == i;
-                var b = UIKit.Panel(left.transform, sel ? (Color)CharArt.PlayerColors[i] : new Color(1, 1, 1, 0.08f), 20, "Char");
-                b.rectTransform.At(0.5f, 1, new Vector2(0, -112 - i * 128), new Vector2(580, 116)); b.rectTransform.pivot = new Vector2(0.5f, 1);
-                UIKit.Outline(b, sel ? Color.white : new Color(0, 0, 0, 0.4f), sel ? 5 : 3);
-                var btn = b.gameObject.AddComponent<Button>(); btn.onClick.AddListener(() => { Options.Char = c; Sfx.Play(SfxId.Pick, 0.6f); Show(Screen_.Chars); });
+                Color col = CharArt.PlayerColors[i];
+                var b = UIKit.Panel(left.transform, sel ? col : Color.Lerp(col, UIKit.Navy3, 0.62f), 20, "Char");
+                b.rectTransform.At(0, 1, new Vector2(27 + (i % 4) * (TW + Gap), -104 - (i / 4) * (TH + Gap)), new Vector2(TW, TH));
+                UIKit.Outline(b, sel ? Color.white : new Color(0, 0, 0, 0.45f), sel ? 6 : 3);
+                var btn = b.gameObject.AddComponent<Button>(); btn.onClick.AddListener(() => PickChar(c));
                 b.gameObject.AddComponent<UIHover>();
-                var dot = UIKit.Panel(b.transform, CharArt.PlayerColors[i], 30, "Dot");
-                dot.rectTransform.At(0, 0.5f, new Vector2(18, 0), new Vector2(60, 60)); dot.rectTransform.pivot = new Vector2(0, 0.5f);
-                UIKit.Outline(dot, UIKit.Ink, 3);
-                var n = UIKit.Text(b.transform, CharArt.PlayerNames[i], 32, sel ? UIKit.Ink : Color.white, UIKit.Title, TextAlignmentOptions.TopLeft, "N");
-                n.rectTransform.At(0, 1, new Vector2(96, -10), new Vector2(470, 44));
-                var d = UIKit.Text(b.transform, CharArt.PlayerBlurbs[i], 18, sel ? UIKit.Ink : new Color(1, 1, 1, 0.75f), UIKit.Body, TextAlignmentOptions.TopLeft, "D");
-                d.rectTransform.At(0, 1, new Vector2(96, -54), new Vector2(470, 56));
+                var ri = UIKit.Node(b.transform, "Portrait").gameObject.AddComponent<RawImage>(); ri.raycastTarget = false; ri.texture = Icons.Char(i);
+                ri.rectTransform.At(0.5f, 1, new Vector2(0, -4), new Vector2(TW - 6, TW - 6)); ri.rectTransform.pivot = new Vector2(0.5f, 1);
+                var n = UIKit.Text(b.transform, FirstName(i), 22, sel ? UIKit.Ink : Color.white, UIKit.Title, TextAlignmentOptions.Center, "N");
+                n.rectTransform.At(0.5f, 0, new Vector2(0, 5), new Vector2(TW - 8, 30)); n.rectTransform.pivot = new Vector2(0.5f, 0);
+            }
+            {
+                int ch = Options.Char;
+                var card = UIKit.Panel(left.transform, CharArt.PlayerColors[ch], 20, "About");
+                card.rectTransform.At(0.5f, 1, new Vector2(0, -476), new Vector2(586, 152)); card.rectTransform.pivot = new Vector2(0.5f, 1);
+                UIKit.Outline(card, UIKit.Ink, 4);
+                var n = UIKit.Text(card.transform, CharArt.PlayerNames[ch], 38, UIKit.Ink, UIKit.Title, TextAlignmentOptions.TopLeft, "N");
+                n.rectTransform.At(0, 1, new Vector2(24, -14), new Vector2(540, 50));
+                var d = UIKit.Text(card.transform, CharArt.PlayerBlurbs[ch], 22, UIKit.Ink, UIKit.Body, TextAlignmentOptions.TopLeft, "D");
+                d.rectTransform.At(0, 1, new Vector2(24, -66), new Vector2(540, 76));
             }
             var nl = UIKit.Text(left.transform, "YOUR NAME", 22, UIKit.Aqua, UIKit.Title, TextAlignmentOptions.Left, "NameL");
             nl.rectTransform.At(0, 0, new Vector2(30, 200), new Vector2(400, 30));
             nameField = UIKit.Input(left.transform, "Type a name...", 30, 16);
             ((RectTransform)nameField.transform).At(0, 0, new Vector2(30, 136), new Vector2(580, 60));
-            if (string.IsNullOrEmpty(Options.Name)) Options.Name = CharArt.PlayerNames[Options.Char].Split(' ')[0].Replace("\"", "");
+            if (string.IsNullOrEmpty(Options.Name)) Options.Name = FirstName(Options.Char);
             nameField.text = Options.Name;
             nameField.onValueChanged.AddListener(v => Options.Name = v);
             var back = UIKit.Button(left.transform, "‹ BACK", () => Show(joinMode ? Screen_.Title : Screen_.Slots), UIKit.Navy3, Color.white, 26);

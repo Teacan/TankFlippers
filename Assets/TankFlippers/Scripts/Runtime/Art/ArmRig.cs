@@ -19,7 +19,7 @@ namespace TF
         public bool right = true;
         Transform upper, fore, elbow, hand;
         MeshFilter handMf;
-        Color32 skin, shirt;
+        Color32 skin, shirt; bool hero;
         float curl = 0.3f, thumb = 0.3f, tCurl = 0.3f, tThumb = 0.3f;
         int builtKey = -1;
         static readonly Dictionary<string, Mesh> cache = new Dictionary<string, Mesh>();
@@ -33,13 +33,14 @@ namespace TF
             var r = go.AddComponent<ArmRig>();
             r.right = right;
             r.shirt = (Color32)look.shirt;
-            r.skin = look.robot ? Mats.C32("8a98a8") : (Color32)look.skin;
+            r.skin = look.HandC; r.hero = look.hero >= 0;
+            var foreC = look.ForeC;
             // sleeves with a little shape: upper arm full at the shoulder, a fold above the elbow; the forearm
             // sleeve bunches up below the elbow and narrows towards the cuff
             r.upper = Tube("Upper", go.transform, r.shirt, mat,
                 new[] { 0f, 0.2f, 0.55f, 0.82f, 0.9f, 1f }, new[] { 0.05f, 0.052f, 0.048f, 0.045f, 0.047f, 0.044f }, new[] { 1f, 1f, 0.97f, 0.9f, 1f, 0.95f });
             // sleeves rolled up: a bare forearm, full below the elbow, slim at the wrist
-            r.fore = Tube("Fore", go.transform, r.skin, mat,
+            r.fore = Tube("Fore", go.transform, foreC, mat,
                 new[] { 0f, 0.12f, 0.3f, 0.62f, 0.88f, 1f }, new[] { 0.036f, 0.04f, 0.039f, 0.032f, 0.027f, 0.026f }, new[] { 0.93f, 1f, 1f, 0.98f, 0.96f, 0.95f });
             // elbow + the rolled-up cuff, aligned with the forearm every frame
             var eb = new MB();
@@ -81,11 +82,12 @@ namespace TF
             int key = qc * 16 + qt;
             if (!force && key == builtKey) return;
             builtKey = key;
-            string ck = (right ? "R" : "L") + skin.r + "." + skin.g + "." + skin.b + "|" + shirt.r + "." + shirt.g + "." + shirt.b + "|" + key;
+            string ck = (hero ? "H" : "") + (right ? "R" : "L") + skin.r + "." + skin.g + "." + skin.b + "|" + shirt.r + "." + shirt.g + "." + shirt.b + "|" + key;
             if (!cache.TryGetValue(ck, out var mesh) || mesh == null)
             {
                 var mb = new MB();
-                BodyArt.Hand(mb, Vector3.zero, Quaternion.identity, HandScale, qc / 20f, skin, right, null, qt / 10f);
+                if (hero) HeroArt.Hand(mb, Vector3.zero, Quaternion.identity, HandScale, qc / 20f, skin, right, qt / 10f);
+                else BodyArt.Hand(mb, Vector3.zero, Quaternion.identity, HandScale, qc / 20f, skin, right, null, qt / 10f);
                 mesh = mb.ToMesh("hand_" + ck);
                 cache[ck] = mesh;
             }

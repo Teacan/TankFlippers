@@ -117,7 +117,7 @@ namespace TF
                 }
                 tag.transform.localPosition = new Vector3(0, rig.height + 0.4f, 0);
                 tag.text = PlayerName;
-                tag.color = CharArt.PlayerColors[Mathf.Clamp(CharId, 0, 3)];
+                tag.color = CharArt.PlayerColors[CharArt.Clamp(CharId)];
             }
             handToolId = -1;
         }
@@ -229,7 +229,7 @@ namespace TF
                     swimK = Mathf.Lerp(swimK, Mathf.Clamp01(speed / (0.15f * scale / World.TinyScale)), 1 - Mathf.Exp(-5f * dt));
                     // lie forward around the hips (the rig rolls and kicks by itself: CharRig.swim)
                     var rot = Quaternion.Euler(75f * swimK, 0, 0);
-                    var pivot = Vector3.up * 0.95f * scale; // the rig is scaled, its local position is not: a full-size pivot threw the tiny swimmer up into the air
+                    var pivot = Vector3.up * (rig.height * 0.54f) * scale; // the rig is scaled, its local position is not: a full-size pivot threw the tiny swimmer up into the air
                     rig.transform.localRotation = rot;
                     rig.transform.localPosition = pivot - rot * pivot;
                 }

@@ -36,7 +36,7 @@ namespace TF
             Outline = PlayerPrefs.GetInt("outline", 1);
             Name = PlayerPrefs.GetString("name", "");
             LastIp = PlayerPrefs.GetString("ip", "127.0.0.1");
-            Char = PlayerPrefs.GetInt("char", 0);
+            Char = CharArt.Clamp(PlayerPrefs.GetInt("char", 0));
             if (Res < 0)
             {
                 // first start: 1920x1080 (owner's default); 2K and 4K are one click away in Options

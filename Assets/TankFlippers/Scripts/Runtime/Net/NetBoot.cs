@@ -12,7 +12,7 @@ namespace TF
     /// <summary>Creates and drives the NetworkManager. Solo play is a host bound to localhost.</summary>
     public static class NetBoot
     {
-        public const string Version = "TF-1.0.3";
+        public const string Version = "TF-1.0.4";
         public const ushort DefaultPort = 47770;
         public const int DiscoveryPort = 47777;
         /// <summary>The game port: <c>-tf_port N</c> moves test instances off the default so they can run next to a game
@@ -100,7 +100,7 @@ namespace TF
             if (NM.ConnectedClientsIds.Count >= MaxPlayers) { resp.Approved = false; resp.Reason = "Crew is full (4/4)."; return; }
             if (NetGame.I != null && NetGame.I.BlockJoins) { resp.Approved = false; resp.Reason = "Host is in a cutscene, try again."; return; }
             name = Sanitize(name);
-            Pending[req.ClientNetworkId] = (name, Mathf.Clamp(ch, 0, 3));
+            Pending[req.ClientNetworkId] = (name, CharArt.Clamp(ch));
             resp.Approved = true;
             resp.CreatePlayerObject = true;
             resp.Position = new Vector3(0, -50, 0);

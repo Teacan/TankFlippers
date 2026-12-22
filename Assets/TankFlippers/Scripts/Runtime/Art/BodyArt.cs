@@ -16,6 +16,10 @@ namespace TF
         public bool robot;
         public int top = -1;        // clothing: -1 auto, 0 t-shirt (short sleeves), 1 button shirt, 2 sweater, 3 wetsuit (zip)
         public string name;
+        public int hero = -1;       // playable character (HeroArt), -1 = everybody else
+        public Color? hand, fore;   // glove / hand colour and first-person forearm, when they aren't bare skin
+        public Color32 HandC => (Color32)(hand ?? (robot ? Mats.Hex("8a98a8") : skin));
+        public Color32 ForeC => (Color32)(fore ?? (robot ? Mats.Hex("8a98a8") : skin));
     }
 
     /// <summary>Character heads and hands: sculpted from deformed spheres so they read as human faces
@@ -495,6 +499,7 @@ namespace TF
         public static void Hand(MB mb, Vector3 at, Quaternion rot, float scale, float curl, Color32 skin, bool right = true, Color32? nails = null, float thumbCurl = -1f)
         {
             float sx = right ? 1f : -1f;
+            int tri0 = mb.TriCount;
             mb.Push(at, rot, new Vector3(scale * sx, scale, scale));
             Color32 knuckle = Mats.Shade(skin, 0.95f);
             // wrist + palm (slightly wedge shaped, thicker at the heel)
@@ -542,6 +547,7 @@ namespace TF
             mb.Sphere(t1, 0.0125f, knuckle, 4, 6);
             mb.Sphere(t2, 0.0112f, skin, 4, 6);
             mb.Pop();
+            if (!right) mb.FlipFrom(tri0);
         }
 
         /// <summary>Hand-local centre of a closed fist (where a handle passes through), at scale 1.</summary>

@@ -79,7 +79,7 @@ namespace TF
 
             frame = UIKit.Node(root, "Phone");
             frame.At(0.5f, 0.5f, new Vector2(0, 0), new Vector2(600, 1010)); frame.pivot = new Vector2(0.5f, 0.5f);
-            Color accent = CharArt.PlayerColors[Mathf.Clamp(Options.Char, 0, 3)];
+            Color accent = CharArt.PlayerColors[CharArt.Clamp(Options.Char)];
             // soft shadow, side buttons, then the case (accent rim, dark bezel, a thin highlight)
             var shadow = UIKit.Node(frame, "Shadow"); shadow.Fill(-34, -58, -14, -22);
             var shi = shadow.gameObject.AddComponent<Image>(); shi.sprite = IconPainter.SoftRect(70, 40); shi.type = Image.Type.Sliced; shi.color = new Color(0, 0, 0.05f, 0.55f); shi.raycastTarget = false;
@@ -968,10 +968,12 @@ namespace TF
             var list = List();
             foreach (var p in NetPlayer.All)
             {
-                int ch = p.CharId;
+                int ch = CharArt.Clamp(p.CharId);
                 var card = Card(list, CharArt.PlayerColors[ch], 110);
-                T(card.transform, p.PlayerName + (p.IsOwner ? "  (you)" : ""), 28, UIKit.Ink, 20, 14, 480, 40, UIKit.Title);
-                T(card.transform, CharArt.PlayerNames[ch] + " · " + CharArt.PlayerBlurbs[ch], 17, UIKit.Ink, 20, 54, 490, 50);
+                var ri = UIKit.Node(card.transform, "Portrait").gameObject.AddComponent<RawImage>(); ri.raycastTarget = false; ri.texture = Icons.Char(ch);
+                ri.rectTransform.At(0, 0.5f, new Vector2(8, 0), new Vector2(100, 100)); ri.rectTransform.pivot = new Vector2(0, 0.5f);
+                T(card.transform, p.PlayerName + (p.IsOwner ? "  (you)" : ""), 28, UIKit.Ink, 118, 12, 390, 40, UIKit.Title);
+                T(card.transform, CharArt.PlayerNames[ch] + " · " + CharArt.PlayerBlurbs[ch], 17, UIKit.Ink, 118, 50, 392, 54);
             }
             var info = Card(list, new Color(0, 0, 0, 0.3f), 230);
             string t = NetBoot.IsSolo ? "You are playing <b>solo</b>. To play with friends, choose <b>Host LAN game</b> from the title screen. Your progress carries over."
