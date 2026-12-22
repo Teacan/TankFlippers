@@ -664,13 +664,14 @@ namespace TF
         // ------------------------------------------------------------------ per frame
         float airT;
         readonly Dictionary<int, ItemDef> ledTmp = new Dictionary<int, ItemDef>();
-        readonly MaterialPropertyBlock glowMpb = new MaterialPropertyBlock();
+        MaterialPropertyBlock glowMpb; // made on first use: Unity objects can't be created in a MonoBehaviour's field initializer (the editor throws)
         static readonly int _GlowStrength = Shader.PropertyToID("_GlowStrength");
         /// <summary>The room lights were switched off with a light switch (resets on every location load).</summary>
         public bool lightsOff;
         /// <summary>Bubble rate per tank from its installed, working air gear (every peer derives it itself).</summary>
         void UpdateAir()
         {
+            if (glowMpb == null) glowMpb = new MaterialPropertyBlock();
             foreach (var t in tanks.Values) if (t.v != null) { t.v.airRate = 3f; ledTmp[t.id] = null; }
             foreach (var p in props.Values)
             {

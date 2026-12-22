@@ -273,4 +273,16 @@ namespace TF
     {
         static TFFontBootstrap() { EditorApplication.delayCall += TFSetup.EnsureFonts; }
     }
+
+    /// <summary>The game keeps caches (materials, textures, meshes) and events in statics. Unity's default of entering Play
+    /// without a domain reload hands the second Play dead objects from the first one, and the world never loads.</summary>
+    [InitializeOnLoad]
+    static class TFPlayModeReload
+    {
+        static TFPlayModeReload()
+        {
+            if (EditorSettings.enterPlayModeOptionsEnabled && EditorSettings.enterPlayModeOptions != EnterPlayModeOptions.None)
+                EditorSettings.enterPlayModeOptions = EnterPlayModeOptions.None;
+        }
+    }
 }

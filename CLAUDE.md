@@ -276,6 +276,10 @@ Tools/run.sh -tf_test netui            # host addresses (pause, Crew app) + join
 * **New phone app:** extend `Phone.App` and add a page builder plus a home icon.
 
 ## Pitfalls already hit (don't repeat)
+* Never create Unity objects (`MaterialPropertyBlock`, `Material`, `Mesh`, `Texture2D`, …) in a MonoBehaviour's field
+  initializer: the editor throws and leaves the rest of the fields null, a built game doesn't. The `Tools/run.sh` tests only
+  run the built game, so press Play in the editor (or in a second clone) after touching fields of `World` and friends.
+* Play must reload the scripts (`TFPlayModeReload` in `TFSetup.cs`): the static caches don't survive a second Play.
 * A renderer's materials array must not be longer than the mesh's submesh count (the extra material redraws the last
   submesh). Build the array from `mesh.subMeshCount`.
 * Venue catwalks and stair ramps are on PlayerBlock: only players collide with them. Aim rays, thrown props and fish pass
