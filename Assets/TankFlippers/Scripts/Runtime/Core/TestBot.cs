@@ -2408,6 +2408,30 @@ namespace TF
         /// and is walkable up its stairs / spiral ramp; the lift carries you; diving in from a gallery at full size, scrubbing
         /// inside, climbing out onto the gallery again; the pole scraper on a pane from the floor; visitors wander. Shots
         /// pk01... -tf_shots 1 = pictures only. Prints PARK OK / FAIL.</summary>
+        /// <summary>-tf_visit N (not a test: nothing drives the player and the game stays open): straight to a job location with a
+        /// fresh level 13 game in hidden slot 7, to look at a place without playing up to its level first.</summary>
+        public static IEnumerator Visit(int loc)
+        {
+            Session.Delete(7);
+            Session.Host(7, false);
+            yield return WaitGame();
+            Meta.I.tutorialDone = true; Meta.I.xp = 30000;
+            JobOffer j = null;
+            for (int s = 1; s < 60; s++)
+            {
+                j = Jobs.Make(loc, new System.Random(s), Meta.I.Level);
+                if (loc != 18) break;
+                Jobs.ParkToday(j.seed, out int today, out _);
+                if (today == 0) break; // (the Big Blue)
+            }
+            Meta.I.board.Insert(0, j);
+            Cmd(w => w.B(TF.Cmd.AcceptJob).I(0)); yield return new WaitForSeconds(0.3f);
+            Cmd(w => w.B(TF.Cmd.Travel).I(1)); yield return new WaitForSeconds(3f);
+            HUD.CloseAllPopups();
+            Log("visit: loc " + World.I.locId + " (" + j.title + ")  VISIT " + (World.I.locId == loc ? "OK" : "FAIL"));
+            if (Boot.HasArg("shotdir")) Boot.Shot("visit" + loc);
+        }
+
         public static IEnumerator Park()
         {
             Options.Name = "Tester"; Options.Char = 1;

@@ -42,6 +42,7 @@ namespace TF
         IEnumerator Start()
         {
             string test = Boot.Arg("test");
+            if (test == null && int.TryParse(Boot.Arg("visit", ""), out int visit) && visit > 0) { yield return TestBot.Visit(visit); yield break; }
             switch (test)
             {
                 case "showcase": yield return RunShowcase(true); break;

@@ -82,6 +82,8 @@ Tools/run.sh -tf_test netui            # host addresses (pause, Crew app) + join
 * `TF_BUILD_DIR=<dir>` builds / runs a separate copy (e.g. `Build/Test`). Tests use game port **47790** by default
   (`TF_PORT` changes it). Never run them on 47770 while the owner's game is open: test clients joined the owner's
   running game once (since fixed: solo games now refuse joins).
+* `TankFlippers.exe -tf_visit <loc>` (no test, the game stays open and playable): a fresh level 13 game in hidden slot 7, straight
+  at that job location. For looking at a place without playing up to its level (18 = the ocean park).
 * Output goes to `Tools/out/` (git-ignored): `build.log`, `run.log`, `host.log`, `join.log`, `shots/*.png`.
 * **Batch mode fails if the Unity editor has the project open.** Close it, or test inside the editor.
 * Always **look at the screenshots** (Read the PNGs) after visual changes. Bugs hide there.
