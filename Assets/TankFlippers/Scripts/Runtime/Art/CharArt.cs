@@ -159,6 +159,7 @@ namespace TF
             float bob = Mathf.Abs(Mathf.Cos(phase)) * Mathf.Clamp01(sp / 3f) * 0.05f;
             if (!grounded) { swing = 0; s = 0; }
             emoteT += dt;
+            if (emote == 2 && Radio.Dance(out float hops)) emoteT = hops * Mathf.PI / 9f; // (land on the beat, everybody at once)
             // arms hang a little away from the hips and breathe; a slight bend forward reads as relaxed
             if (breathPhase < 0) breathPhase = Random.value * 10f;
             float breathe = Mathf.Sin(Time.time * 1.7f + breathPhase);

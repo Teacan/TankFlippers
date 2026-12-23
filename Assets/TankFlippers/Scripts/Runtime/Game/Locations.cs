@@ -109,7 +109,7 @@ namespace TF
         public bool salt => water == Water.Salt;
     }
 
-    public enum IK : byte { Van, SellBin, Bench, Trash, Customer, Computer, Door, SupplyShelf, Bed, Hose, LightSwitch, DecoTable, Shelf, Boat, StoreItem, StoreFish, RepairDesk, TankCounter, HeistDoor, Doorbell, Lift }
+    public enum IK : byte { Van, SellBin, Bench, Trash, Customer, Computer, Door, SupplyShelf, Bed, Hose, LightSwitch, DecoTable, Shelf, Boat, StoreItem, StoreFish, RepairDesk, TankCounter, HeistDoor, Doorbell, Lift, Radio }
 
     /// <summary>A door of the heist villa that locks: the middle of its opening at floor level (in the middle of the wall),
     /// the yaw its outside faces, its size; wide ones are double doors.</summary>
@@ -138,6 +138,7 @@ namespace TF
                     case IK.SupplyShelf: return "Supply shelf";
                     case IK.Bed: return "Sleep until tomorrow";
                     case IK.LightSwitch: return "Light switch";
+                    case IK.Radio: return "Radio";
                     case IK.DecoTable: return "Decor Studio";
                     case IK.Shelf: return "Shelf";
                     case IK.Boat: return "Jet boat";
@@ -1094,6 +1095,8 @@ namespace TF
             reg.RoundBox(new Vector3(0, 0.12f, 0), new Vector3(0.45f, 0.24f, 0.35f), 0.03f, C("3a3a44"));
             reg.Box(new Vector3(0, 0.3f, -0.05f), new Vector3(0.36f, 0.18f, 0.02f), G("40e0a0"));
             EnvArt.Obj("Register", reg, root, new Vector3(4.6f, 0.95f, 2.4f), -90);
+            Station(root, IK.Radio, RadioProp.Case(), new Vector3(4.62f, 0.95f, 3.55f), -78);
+            RadioProp.Attach(root.GetChild(root.childCount - 1).gameObject);
             // computer for ordering
             Station(root, IK.Computer, EnvArt.Desk(C("8a6a4a"), true), new Vector3(5.6f, 0, -3.6f), -90, "SHOP PC", H("40e0ff"));
             // decor

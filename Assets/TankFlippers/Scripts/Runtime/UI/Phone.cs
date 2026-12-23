@@ -9,14 +9,14 @@ using UnityEngine.UI;
 namespace TF
 {
     /// <summary>The in-game smartphone: jobs, shopping, fish market, Fishdex, messages, bank, shop and crew.</summary>
-    public class Phone : MonoBehaviour
+    public partial class Phone : MonoBehaviour
     {
         public static Phone I;
         Canvas canvas;
         RectTransform frame, screen, page, dim;
         TextMeshProUGUI clock, header;
         Image headerBar;
-        enum App { Home, Jobs, AquaMart, FishMart, Dex, Messages, Bank, Shop, Crew, Perks, FishBay, Night, Trophies }
+        enum App { Home, Jobs, AquaMart, FishMart, Dex, Messages, Bank, Shop, Crew, Perks, FishBay, Night, Trophies, Radio }
         App app = App.Home;
         string pageKey = "";
         float open01;
@@ -33,6 +33,7 @@ namespace TF
             (App.Dex, "Fishdex", "dex", "8a4aff"), (App.Messages, "Messages", "msg", "3cc85a"), (App.Bank, "Bank", "bank", "f2b81f"),
             (App.Shop, "My Shop", "shop", "ff4fa0"), (App.Crew, "Crew", "crew", "22b8e8"), (App.Perks, "Perks", "perks", "ff9a1a"),
             (App.FishBay, "FishBay", "bay", "ff5a7a"), (App.Night, "Night", "night", "5a3ad8"), (App.Trophies, "Trophies", "trophy", "d9493f"),
+            (App.Radio, "Radio", "radio", "c23ae0"), // (on the home screen as a widget, not an icon)
         };
         static Color AppColor(App a) { foreach (var x in Apps) if (x.app == a) return Mats.Hex(x.col); return Mats.Hex("2c3870"); }
         static string AppGlyph(App a) { foreach (var x in Apps) if (x.app == a) return x.glyph; return "dot"; }
@@ -234,6 +235,7 @@ namespace TF
         public void GoPublic(int a) => Go((App)a);
         /// <summary>For tests: the open app ("Home", "Trophies", …).</summary>
         public string AppName => app.ToString();
+        public void ScrollTo(float top01) { if (scroll != null) { Canvas.ForceUpdateCanvases(); scroll.verticalNormalizedPosition = top01; } }
         public void TrophyTab(int t) { trophyTab = t; Go(App.Trophies); }
 
         void Go(App a)
@@ -248,7 +250,7 @@ namespace TF
             var m = Meta.I; var w = World.I;
             switch (a)
             {
-                case App.Home: return m.Unread + "|" + (m.job != null) + "|" + m.money + "|" + TimeText() + "|" + m.board.Count + "|" + m.Level + "|" + m.PerkPoints;
+                case App.Home: return m.Unread + "|" + (m.job != null) + "|" + m.money + "|" + TimeText() + "|" + m.board.Count + "|" + m.Level + "|" + m.PerkPoints + "|" + RadioKey();
                 case App.Jobs: return m.board.Count + "|" + m.active + "|" + (m.job != null ? m.job.seed : 0) + "|" + m.Level + "|" + (w != null ? w.locId : -1) + "|" + m.day;
                 case App.AquaMart: return m.money / 1 + "|" + m.Level + "|" + m.upgrades.Count + "|" + martCat + "|" + string.Join(",", m.supplies) + "|" + lookPart + string.Join(",", m.look) + "|" + string.Join(",", m.lookOwned);
                 case App.FishMart: return m.money + "|" + m.Level + "|" + fishFilter + "|" + m.DexCount(1);
@@ -260,6 +262,7 @@ namespace TF
                 case App.Perks: return m.Level + "|" + string.Join(",", m.perks);
                 case App.FishBay: return m.day + "|" + m.bayDay + "|" + m.bayBought + "|" + m.money;
                 case App.Trophies: return trophyTab + "|" + Trophies.Earned(m) + "|" + string.Join(",", m.stats) + "|" + m.jobsDone + "|" + m.fishSaved + "|" + m.fishSold + "|" + m.fishDied + "|" + m.day + "|" + m.debt + "|" + m.xp;
+                case App.Radio: return RadioKey() + "|" + NetPlayer.All.Count;
                 case App.Night: return m.day + "|" + Mathf.RoundToInt(m.heat) + "|" + m.hotSold + "|" + m.Level + "|" + (m.job != null) + "|" + (w != null ? w.locId : -1);
             }
             return "";
@@ -293,6 +296,7 @@ namespace TF
                 case App.FishBay: header.text = "FISHBAY"; BuildBay(); break;
                 case App.Night: header.text = "NIGHT JOBS"; BuildNight(); break;
                 case App.Trophies: header.text = "TROPHIES"; BuildTrophies(); break;
+                case App.Radio: header.text = "RADIO"; BuildRadio(); break;
             }
             if (scroll != null && keepScroll) { Canvas.ForceUpdateCanvases(); scroll.verticalNormalizedPosition = sp; }
         }
@@ -339,6 +343,7 @@ namespace TF
             gl.cellSize = new Vector2(124, 136); gl.spacing = new Vector2(10, 8); gl.childAlignment = TextAnchor.UpperCenter; gl.constraint = GridLayoutGroup.Constraint.FixedColumnCount; gl.constraintCount = 4;
             foreach (var a in Apps)
             {
+                if (a.app == App.Radio) continue;
                 var cell = UIKit.Node(grid, a.label);
                 var sh = UIKit.Node(cell, "Shadow").gameObject.AddComponent<Image>();
                 sh.sprite = IconPainter.SoftRect(26, 14); sh.type = Image.Type.Sliced; sh.color = new Color(0.05f, 0, 0.2f, 0.4f); sh.raycastTarget = false;
@@ -366,6 +371,7 @@ namespace TF
                     var bt = UIKit.Text(bd.transform, badge.ToString(), 20, Color.white, UIKit.Title, TextAlignmentOptions.Center, "N"); bt.rectTransform.Fill();
                 }
             }
+            BuildRadioWidget();
             var hint = UIKit.Text(page, "[TAB] close · [ESC] back", 17, new Color(1, 1, 1, 0.6f), UIKit.Body, TextAlignmentOptions.Center, "Hint");
             hint.rectTransform.At(0.5f, 0, new Vector2(0, -10), new Vector2(500, 30)); hint.rectTransform.pivot = new Vector2(0.5f, 0);
         }

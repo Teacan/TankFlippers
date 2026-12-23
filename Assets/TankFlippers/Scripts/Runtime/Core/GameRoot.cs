@@ -55,6 +55,9 @@ namespace TF
                 case "chars": yield return RunCharGallery(); break;
                     case "heroes": yield return RunHeroGallery(); break;
                 case "title": yield return TestBot.Title(); break;
+                case "radio": yield return TestBot.RadioTest(); break;
+                case "radiohost": yield return TestBot.RadioLan(true); break;
+                case "radiojoin": yield return TestBot.RadioLan(false); break;
                 case "pick": yield return TestBot.Pick(); break;
                 case "play": yield return TestBot.Play(); break;
                 case "inspect": yield return TestBot.Inspect(); break;

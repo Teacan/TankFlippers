@@ -12,7 +12,7 @@ namespace TF
             RenameShop = 27, SellTank = 28, Travel = 29, NetSlap = 30, Abandon = 31, PlaceTank = 32, BuyFish = 33, HighFive = 34, Emote = 35, DirtReq = 36,
             NetCatch = 39, HoseGrab = 40, HoseDrop = 41, NpcGag = 42, Stomp = 43, Perk = 44, Scoop = 45, Pour = 46, Unfold = 47, Fold = 48, TableTurn = 49, Shelve = 50, BayBuy = 51, Night = 52, Unboard = 53, Poach = 54,
             VanSeat = 55, VanLeave = 56, VanPose = 57, VanHonk = 58, StoreBuy = 59, CustomOrder = 60, Bench = 61, Tiny = 62,
-            Bucket = 63, Mop = 64, Chest = 65, Heist = 66, Lift = 67, SetShelf = 68, PackShelf = 69, CareUse = 70, Look = 71, Backdrop = 72;
+            Bucket = 63, Mop = 64, Chest = 65, Heist = 66, Lift = 67, SetShelf = 68, PackShelf = 69, CareUse = 70, Look = 71, Backdrop = 72, Radio = 90;
     }
 
     public partial class World
@@ -46,6 +46,8 @@ namespace TF
 
         // ------------------------------------------------------------------ server helpers
         public void S_Toast(string text, ToastKind k = ToastKind.Info, ulong to = NoOne) { E(Op.Toast).Str(text).I((int)k).U(to); }
+        /// <summary>The host's radio changed its tune (<see cref="TF.Radio"/>): everybody hears it.</summary>
+        public void S_Radio(Cue c) { c.Write(E(Op.Radio)); Commit(); }
         public void S_Popup(string title, string body, ulong to = NoOne) { E(Op.Popup).Str(title).Str(body).U(to); }
         /// <summary>Food in the water: everyone hurries over and weaves through the flakes, first at the surface, then deeper
         /// as they sink.</summary>
@@ -576,6 +578,7 @@ namespace TF
             }
             WriteNightSnapshot(w);
             WriteTownSnapshot(w);
+            if (TF.Radio.HasSong) { var c = TF.Radio.Now; c.pos = TF.Radio.Pos; c.by = NoOne; c.Write(w.B(Op.Radio)); TF.Radio.Tell(); }
             if (bench.prop >= 0) WriteBench(w.B(Op.Bench));
             WriteTinySnapshot(w);
             WritePuddleSnapshot(w);
@@ -985,6 +988,7 @@ namespace TF
                 case Cmd.VanLeave: { var pos = r.V(); float yaw = r.F(), tyaw = r.F(); VanLeave(from, pos, yaw, tyaw); break; }
                 case Cmd.VanPose: { var pos = r.V(); float yaw = r.F(), tyaw = r.F(); VanPose(from, pos, yaw, tyaw); break; }
                 case Cmd.VanHonk: VanHonk(from); break;
+                case Cmd.Radio: { byte what = r.B(), arg = r.B(); TF.Radio.Get().Command(from, what, arg); break; }
                 case Cmd.StoreBuy: { int slot = r.I(); StoreBuy(from, slot); break; }
                 case Cmd.CustomOrder: { int spec = r.I(); CustomOrder(from, spec); break; }
                 case Cmd.BayBuy:

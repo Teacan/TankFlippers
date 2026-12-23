@@ -6,7 +6,7 @@ namespace TF
 {
     /// <summary>Vector-style UI art rasterised from signed distance functions: app glyphs, squircle icon
     /// backgrounds, soft shadows and wallpaper waves. Everything is cached.</summary>
-    public static class IconPainter
+    public static partial class IconPainter
     {
         static readonly Dictionary<string, Sprite> cache = new Dictionary<string, Sprite>();
 
@@ -187,6 +187,23 @@ namespace TF
                         float star = Poly(p, StarPts(V(0.5f, 0.6f), 0.1f, 0.45f));
                         return Sub(Mathf.Min(Mathf.Min(cup, handles), Mathf.Min(stem, stand)), star);
                     });
+                case "radio": // a boombox: handle, two speakers, a tape slot
+                    return Make("g_radio", p =>
+                    {
+                        float box = Box(p, V(0.5f, 0.4f), V(0.4f, 0.24f), 0.07f);
+                        float handle = Mathf.Max(Ring(Box(p, V(0.5f, 0.66f), V(0.27f, 0.15f), 0.08f), 0.03f), 0.62f - p.y);
+                        float cut = Mathf.Min(Ring(Circle(p, V(0.29f, 0.37f), 0.13f), 0.022f), Ring(Circle(p, V(0.71f, 0.37f), 0.13f), 0.022f));
+                        cut = Mathf.Min(cut, Box(p, V(0.5f, 0.55f), V(0.13f, 0.035f), 0.02f));
+                        cut = Mathf.Min(cut, Mathf.Min(Circle(p, V(0.29f, 0.37f), 0.045f), Circle(p, V(0.71f, 0.37f), 0.045f)));
+                        return Mathf.Min(Sub(box, cut), handle);
+                    });
+                case "note": // two notes under one beam
+                    return Make("g_note", p => Mathf.Min(Mathf.Min(Oval(p, V(0.29f, 0.24f), 0.13f, 0.095f), Oval(p, V(0.69f, 0.32f), 0.13f, 0.095f)),
+                        Mathf.Min(Mathf.Min(Seg(p, V(0.39f, 0.26f), V(0.39f, 0.74f), 0.028f), Seg(p, V(0.79f, 0.34f), V(0.79f, 0.82f), 0.028f)), Poly(p, new[] { V(0.362f, 0.6f), V(0.818f, 0.68f), V(0.818f, 0.86f), V(0.362f, 0.78f) }))));
+                case "play": return Make("g_play", p => Poly(p, new[] { V(0.3f, 0.8f), V(0.3f, 0.2f), V(0.8f, 0.5f) }) - 0.04f);
+                case "pause": return Make("g_pause", p => Mathf.Min(Box(p, V(0.33f, 0.5f), V(0.1f, 0.3f), 0.04f), Box(p, V(0.67f, 0.5f), V(0.1f, 0.3f), 0.04f)));
+                case "next": return Make("g_next", p => Mathf.Min(Mathf.Min(Poly(p, new[] { V(0.14f, 0.76f), V(0.14f, 0.24f), V(0.46f, 0.5f) }), Poly(p, new[] { V(0.46f, 0.76f), V(0.46f, 0.24f), V(0.78f, 0.5f) })) - 0.03f, Box(p, V(0.85f, 0.5f), V(0.035f, 0.29f), 0.03f)));
+                case "prev": return Make("g_prev", p => { p.x = 1 - p.x; return Mathf.Min(Mathf.Min(Poly(p, new[] { V(0.14f, 0.76f), V(0.14f, 0.24f), V(0.46f, 0.5f) }), Poly(p, new[] { V(0.46f, 0.76f), V(0.46f, 0.24f), V(0.78f, 0.5f) })) - 0.03f, Box(p, V(0.85f, 0.5f), V(0.035f, 0.29f), 0.03f)); });
                 case "back":
                     return Make("g_back", p => Mathf.Min(Seg(p, V(0.58f, 0.78f), V(0.32f, 0.5f), 0.07f), Seg(p, V(0.32f, 0.5f), V(0.58f, 0.22f), 0.07f)));
             }

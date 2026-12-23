@@ -39,6 +39,7 @@ Up to **4 players** over LAN or direct IP (Netcode for GameObjects).
 | **Shop** | Your own aquarium store: display tanks that sell fish while you're away, a repair bench, a sell bin, a trash can, a delivery area and a shop PC. Buy new tanks of different sizes and stock them. |
 | **Shelves and fish care** | Buy flat-packed shelves (one is shaped like a fish), put them up anywhere on the shop floor and stock them with fish food, water conditioner, vitamins and more. Customers pick pieces off them, and you can use every article on your own tanks. |
 | **Interior** | 20 wallpapers and 19 floors, from bubbles and grumpy puffers to a koi pond and a floor of doubloons, with a set of their own for the back room and workshop. |
+| **Backdrops and floors** | 24 tank backdrops (slate, basalt, canyon, lava vents, roots, a flooded forest, bamboo, moss, plants, a real waterfall, falling sand, coral reef, kelp, temple, shipwreck, ice and posters) and 24 tank floors (sands, cobbles, moss, grass, clover, seagrass, leaf litter, shells, marbles, tiles, zen sand, pirate gold …), all modelled after real aquariums ([docs/BACKDROPS.md](docs/BACKDROPS.md)). Buy them on the phone or in the fish store, put them up yourself, scrub the algae off the rocks. |
 | **Repair** | Broken filters, heaters and pumps can be fixed at the repair bench (timing minigame plus a Spare Parts Kit), then installed or sold. |
 | **Stealing** | Pocket a client's fish (F with the net). If the customer is watching you get fined on the spot; otherwise they might notice at payout. |
 | **Town and land** | The town climbs a mountainside in terraces: the harbour and Coast Road by the sea, Main Street in the middle, the Hillcrest plateaus 64 m above the beach, snow-capped mountains all round. North of the town the Wildwood Trail climbs a forest hill to the Harbour View lookout over the rooftops. |
@@ -48,10 +49,11 @@ Up to **4 players** over LAN or direct IP (Netcode for GameObjects).
 | **Progression** | XP levels 1 to 13 unlock locations, gear and tools. 18 job locations from easy freshwater flats to saltwater mega tanks. Story told through phone messages: pay off the $25,000 AquaCorp debt, then beat the Splashtopia finale (level 9, 3+ stars) to win the shop for good. |
 | **Menus** | Title, save slots (3), character select, LAN browser, options (video / audio / controls; 1080p default, 1440p and 4K presets, UI scale), how to play, pause, credits. UI fits any aspect ratio. |
 | **Multiplayer** | Host/join over LAN (auto-discovery) or IP. Event-sourced world replication with late-join snapshots, client-predicted cleaning with periodic checksum repair. 12 goofy characters to choose from (a surfer, a punk diver, a sea dog, a fish-piloted butler robot, an axolotl, a "shark", a runaway tank ornament, an octopus cleaning lady, a street urchin, a jellyfish, a rubber duck in a tracksuit and a deep-sea detective). Fish slaps, hose fights, shoving, emotes, high fives, chat. Tested with 4 players including late join and leave/rejoin mid-job. |
-| **Presentation** | Modern cartoony, artsy look: custom toon/glass/water shaders, a screen-space outline, synthesized audio (no audio files), a title screen with a live 3D aquarium, and full options (resolution 1080p / 1440p / 4K, display mode, quality, FOV, sensitivity, UI scale, volumes). |
+| **Radio** | Flipper FM 98.7: ten original songs made in FL Studio (funk, lo-fi, bossa nova, surf rock, disco, sneaky jazz, polka, waltz, dub reggae, synthwave) in a shuffled rotation with jingles and DJ Clam's announcements. Four stations, a Radio app on the phone, a boombox on the shop counter that pumps to the beat, sneaky songs on night jobs and a chase song when the police are coming. The whole crew hears the same song at the same moment, and dancing hops on the beat. |
+| **Presentation** | Modern cartoony, artsy look: custom toon/glass/water shaders, a screen-space outline, synthesized sound effects, a title screen with a live 3D aquarium, and full options (resolution 1080p / 1440p / 4K, display mode, quality, FOV, sensitivity, UI scale, volumes). |
 
-Everything visual (meshes, textures, fish, characters, props, UI icons) and every sound is **generated
-in code at runtime**. The repo contains almost no binary assets.
+Everything visual (meshes, textures, fish, characters, props, UI icons) and every sound effect is **generated
+in code at runtime**. The only big binary assets are the ten songs in `Resources/Music` (their FL Studio projects are in `Tools/music`).
 
 ---
 
@@ -69,6 +71,7 @@ in code at runtime**. The repo contains almost no binary assets.
 | E at a tank with fish (empty hands) | Feed them: shake the food tin over the water |
 | E at the trailer reel / G | Grab the FRESH (green) or SALT (blue) hose / hang it back up |
 | Q / R (holding an item) | Rotate the held item. V (shop): floor grid on / off |
+| Holding a backdrop at a tank: E | Put it up. The old one comes back into your hands |
 | Holding decor or a plant at a tank | Decorate view: the camera zooms in, the glass fades and the piece stands on the gravel. Q / R or the mouse wheel turn it in 15° steps, LMB sets it down |
 | Hold F at a display tank (shop) | Move it: the ghost snaps to the 25 cm grid, Q / R turn it, LMB sets it down with everything inside |
 | E / F with the fish bucket | E at a tank: scoop water in (it starts empty). F: pour it into the tank or tip it out |
@@ -91,6 +94,7 @@ in code at runtime**. The repo contains almost no binary assets.
 | TAB | Phone (apps include Trophies: 21 crew trophies with bronze / silver / gold tiers, and career stats) |
 | T | Chat |
 | Z / X / H | Wave / dance / high five (with a nearby player) |
+| N / M | Radio: next song / on and off (just for you). Stations, songs and volume: Radio app on the phone. E at the boombox on the shop counter: next song |
 | ESC | Pause menu / close windows |
 
 **Gamepad** (Xbox names; any pad the Input System knows works): left stick move, right stick look, RT = LMB, LT = RMB,
@@ -130,10 +134,11 @@ Assets/
   TankFlippers/
     Resources/Shaders/              TF_Toon, TF_Glass, TF_Water, TF_Outline, TF_Particle, TF_Sky
     Resources/Fonts/                Changa One (+ local Segoe copies, git-ignored)
+    Resources/Music/                the radio's songs and jingles (made in FL Studio, see Tools/music)
     Resources/NetPrefabs/           TF_Game, TF_Player (created by TFSetup)
     Scripts/Editor/                 TFSetup (setup + build), NetPrefabs
     Scripts/Runtime/
-      Core/       GameRoot, Boot, Session, Options, Audio, Layers, Showcase, TestBot
+      Core/       GameRoot, Boot, Session, Options, Audio, Radio (+RadioDB), Layers, Showcase, TestBot
       Net/        NetBoot (transport, LAN discovery), NetGame, NetPlayer, Wire
       Game/       World (+Server, +Net), Meta, Jobs (+Story), Locations
       Gameplay/   Player, Tools, WorldTool, Hoses, DirtSurface, FishSim, FishView, PropView, Npc
@@ -141,6 +146,7 @@ Assets/
       Art/        MB (mesh builder), Mats, Tex, FishArt, PropArt, EnvArt, CharArt, BodyArt, ToolArt, GearArt, TankView, Fx
       UI/         UIKit, HUD, Phone, Menus, Icons
 Tools/            build.sh, run.sh, lan.sh (automated build and screenshot tests, Git Bash)
+Tools/music/      FL Studio projects and scores of the radio's songs, make.py renders them into the game
 CLAUDE.md         working guide for AI agents / contributors
 GAMESTATE.md      feature status, roadmap, known issues
 ```
