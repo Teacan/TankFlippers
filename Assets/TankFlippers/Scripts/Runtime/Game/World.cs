@@ -573,6 +573,7 @@ namespace TF
             }
             if (holder != NoOne) { p.holder = holder; pv.transform.SetParent(root, false); pv.transform.position = pos; SetPropColliders(p, false); }
             else DoPlace(p, pos, rot, tank, slot);
+            if (da > 0 && holder == NoOne && tank >= 0 && slot < 0 && PropArt.IsNatural(def.model) && tanks.TryGetValue(tank, out var st) && !st.shop) Scapes.Reachable(p, st.v);
             if (id >= nextPropId) nextPropId = id + 1;
             if (def.cat == ItemCat.Care) ShowTray(p);
             else if (Shelves.IsShelf(def.model)) { NavGrid.Invalidate(); Physics.SyncTransforms(); } // shoppers walk round it
@@ -590,12 +591,17 @@ namespace TF
             if (slot >= 0) { p.T.localPosition = Vector3.zero; p.T.localRotation = Quaternion.identity; }
             else { p.T.position = pos; p.T.rotation = rot; }
             p.T.localScale = Vector3.one * p.def.scale;
+            if (PropArt.IsNatural(p.def.model))
+            {
+                TankRt wt = null; if (tank >= 0) tanks.TryGetValue(tank, out wt); p.v.rend.sharedMaterial = wt != null && !wt.Land ? NatArt.Mat : NatArt.Still; // (only water moves the leaves)
+                DirtSurface.Glass(p.v, wt != null && PropArt.Get(p.def.model).bounds.max.y * p.def.scale < wt.v.spec.size.y ? wt.v : null);
+            }
             SetPropColliders(p, true);
         }
 
         void SetPropColliders(PropRt p, bool on)
         {
-            if (p.v.col) p.v.col.enabled = on;
+            if (p.v) { p.v.SetCol(on); if (!on && PropArt.IsNatural(p.def.model)) DirtSurface.Glass(p.v, null); } // (out of its tank: the leaves are whole again)
         }
 
         public PropRt PropAt(Collider c)

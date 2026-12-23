@@ -367,7 +367,7 @@ namespace TF
                     else if (tanks.TryGetValue(s.tank, out var t))
                     {
                         float clean = (t.v.AvgGlassAbsClean(0) + t.v.AvgGlassAbsClean(1)) * 0.5f;
-                        int beauty = 0; foreach (var p in props.Values) if (p.tank == t.id && (p.def.cat == ItemCat.Decor || p.def.cat == ItemCat.Plant)) beauty += Workshop.Beauty(p);
+                        int beauty = 0; foreach (var p in props.Values) if (p.tank == t.id && (p.def.cat == ItemCat.Decor || p.def.cat == ItemCat.Plant)) beauty += Workshop.Beauty(p); beauty += ScapeBeauty(t);
                         float chance = Mathf.Clamp(0.2f + clean * 0.45f + beauty * 0.012f - t.murk * 0.3f, 0.08f, 0.9f);
                         var list = FishIn(FC.Tank, t.id);
                         list.RemoveAll(f => f.a.state == FishState.Dead);

@@ -513,7 +513,7 @@ namespace TF
                 b = mesh.bounds;
             }
             float s = Mathf.Min(1.6f, room.x / Mathf.Max(0.01f, b.size.x), room.y / Mathf.Max(0.01f, b.size.y), room.z / Mathf.Max(0.01f, b.size.z));
-            var vis = Mats.MakeObj("Vis", mesh, PropView.IsPlant(d.model) ? Mats.VertexCullOff : Mats.Vertex, go.transform);
+            var vis = Mats.MakeObj("Vis", mesh, PropArt.Mat(d.model, true), go.transform);
             vis.layer = Layers.Interact;
             vis.transform.localScale = Vector3.one * s;
             vis.transform.localPosition = new Vector3(-b.center.x * s, -b.min.y * s + 0.005f, -b.center.z * s);
@@ -529,19 +529,20 @@ namespace TF
         }
 
         /// <summary>A display tank with live fish of one species (local visuals) you can buy from (IK.StoreFish).</summary>
-        static void FishTank(Transform root, LocInfo info, FishSpecies sp, TankSpec spec, Vector3 pos, float yaw, int count, bool feature = false, Biome biome = Biome.Desert, int props = 0)
+        static void FishTank(Transform root, LocInfo info, FishSpecies sp, TankSpec spec, Vector3 pos, float yaw, int count, bool feature = false, Biome biome = Biome.Desert, int props = 0, ScapeDef scape = null)
         {
+            if (scape != null) spec = scape.Spec(spec);
             int idx = info.storeSlots.Count;
             var slot = new StoreSlot { store = sp.critter != null ? StoreScales : StoreFish, fish = sp.id, pos = pos, yaw = yaw };
             info.storeSlots.Add(slot);
             var tv = TankView.Build(root, spec, pos, yaw, 600 + info.storeTanks.Count);
             info.storeTanks.Add(tv.transform);
-            if (sp.critter != null) TerraDisplay(tv, biome, new System.Random(spec.seed), sp, count, props);
+            if (sp.critter != null) TerraDisplay(tv, biome, new System.Random(spec.seed), sp, count, props, scape);
             else
             {
                 tv.SetWater(0.95f, 0f, spec.water);
                 var lt = tv.gameObject.AddComponent<LocalTank>();
-                lt.tank = tv;
+                lt.tank = tv; if (scape != null) { lt.AddScape(scape); if (!scape.open) lt.AddGear(EquipType.Light, PM.LightBar); tv.SetLed(true, Color.white, 1f); }
                 lt.AddFish(sp, count);
             }
             var it = tv.gameObject.AddComponent<Interact>(); it.kind = IK.StoreFish; it.id = idx;
@@ -601,7 +602,7 @@ namespace TF
                 // every display tank shows off another floor and backdrop you can buy here
                 int[] fs = { FloorArt.Moss, FloorArt.Cobbles, FloorArt.Litter, FloorArt.Black, FloorArt.Grass, FloorArt.Slate }, bs = { BackArt.Roots, BackArt.Slate, BackArt.Branches, BackArt.Midnight, BackArt.Bamboo, BackArt.Plants };
                 r.Next(6); var spec = Spec(new Vector3(1.2f, 0.55f, 0.45f), i % 2 == 0 ? 0 : 6, 2, 0.8f, fs[i % 6], bs[i % 6], Water.Fresh, r);
-                FishTank(root, info, fresh[i], spec, new Vector3(38.6f + i * 3.0f, 0, Z0 + 0.62f), 0, 4 + r.Next(4)); yield return null;
+                FishTank(root, info, fresh[i], spec, new Vector3(38.6f + i * 3.0f, 0, Z0 + 0.62f), 0, 4 + r.Next(4), scape: i == 1 ? Scapes.All[1] : i == 4 ? Scapes.All[2] : null); yield return null; // (two of them are finished aquascapes)
             }
             Label(root, "FRESHWATER", new Vector3(CX, 2.75f, Z0 + 0.12f), 0, 0.36f, H("1a6a7a"));
             // saltwater wall on the right, under a blue light
@@ -627,22 +628,23 @@ namespace TF
             }
             LoadProf.Mark("salt+rare"); yield return null;
             var items = new List<int>();
-            foreach (var d in ItemDB.All) if (!d.hidden && !d.land && d.cat == ItemCat.Plant) items.Add(d.id);
-            foreach (var d in ItemDB.All) if (!d.hidden && !d.land && d.cat == ItemCat.Decor) items.Add(d.id);
+            foreach (var d in ItemDB.All) if (!d.hidden && !d.land && d.cat == ItemCat.Plant && !PropArt.IsNatural(d.model)) items.Add(d.id);
+            foreach (var d in ItemDB.All) if (!d.hidden && !d.land && d.cat == ItemCat.Decor && !PropArt.IsNatural(d.model)) items.Add(d.id);
+            var scapes = new List<int>(); foreach (var d in ItemDB.All) if (!d.hidden && !d.land && PropArt.IsNatural(d.model)) scapes.Add(d.id);
             var beds = new List<int>(); foreach (var d in ItemDB.All) if (!d.hidden && !d.land && d.substrate >= 0) beds.Add(d.id);
             beds.Add(ItemDB.SaltMix);
             var food = ItemDB.All.Find(d => d.cat == ItemCat.Supply && d.model == PM.None);
             if (food != null) beds.Add(food.id);
             int next = 0;
             const float GW = 6f, GH = 1.5f, GD = 0.9f; const int GL = 3;
-            foreach (var gz in new[] { -5.2f, -2.4f, 0.4f })
+            foreach (var gz in new[] { -5.2f, -2.4f, 0.4f, -1.4f })
             {
-                // the back one holds everything for the bottom of a tank, the other two plants and decor
-                bool floors = gz < -4f; int PerRow = floors ? 5 : 7; var stock = floors ? beds : items; if (floors || gz < 0) next = 0;
+                // the back one holds everything for the bottom of a tank, the next two plants and decor, the one on the right the pieces of the aquascapes
+                bool floors = gz < -4f, nat = gz == -1.4f; var stock = floors ? beds : nat ? scapes : items; int PerRow = floors ? 5 : nat ? Mathf.Max(7, (stock.Count + 5) / 6) : 7; if (floors || nat || gz == -2.4f) next = 0;
                 var g = new MB();
                 TownArt.StoreShelf(g, GW, GH, GD, GL, C("1a8a9a"), C("f4f0e4"), false);
                 g.Box(new Vector3(0, GH * 0.5f, 0), new Vector3(GW - 0.1f, GH - 0.1f, 0.04f), C("cfe8ec"));
-                var gc = new Vector3(43.0f, 0, gz);
+                var gc = new Vector3(nat ? 50.6f : 43.0f, 0, gz); if (nat) { SignBoard(root, "AQUASCAPING", gc + new Vector3(0, GH + 0.34f, 0), 0, new Vector2(2.6f, 0.42f), C("2a5a3a"), C("f4f0e4"), H("f4f0e4"), 0.3f); SignBoard(root, "AQUASCAPING", gc + new Vector3(0, GH + 0.34f, -0.02f), 180, new Vector2(2.6f, 0.42f), C("2a5a3a"), C("f4f0e4"), H("f4f0e4"), 0.3f); }
                 EnvArt.Obj("Gondola", g, root, gc, 0, false);
                 Solid(gc + new Vector3(0, GH * 0.5f, 0), new Vector3(GW, GH, GD));
                 foreach (var face in new[] { 1f, -1f })
@@ -651,7 +653,7 @@ namespace TF
                         {
                             float x = gc.x + (k - (PerRow - 1) * 0.5f) * (GW - 0.3f) / PerRow;
                             var p = new Vector3(x, TownArt.ShelfY(GH, GL, lv), gc.z + face * GD * 0.25f);
-                            ShopItem(root, info, StoreFish, stock[next++], p, face > 0 ? 0 : 180, new Vector3(floors ? 0.9f : 0.74f, (GH - 0.2f) / GL - 0.1f, GD * 0.42f), GD * 0.25f + 0.014f); yield return null;
+                            ShopItem(root, info, StoreFish, stock[next++], p, face > 0 ? 0 : 180, new Vector3(floors ? 0.9f : nat ? (GW - 0.4f) / PerRow : 0.74f, (GH - 0.2f) / GL - 0.1f, GD * 0.42f), GD * 0.25f + 0.014f); yield return null;
                         }
             }
             // the backdrop gallery on the left wall: a framed sample of every one, on three ledges
@@ -662,9 +664,10 @@ namespace TF
                 EnvArt.Obj("BackdropWall", led, root, new Vector3(X0 + 0.02f, 0, GZ), 0, false);
                 Solid(new Vector3(X0 + 0.14f, 1.2f, GZ), new Vector3(0.26f, 2.4f, GLen));
                 var backs = new List<ItemDef>(); foreach (var d in ItemDB.All) if (d.backdrop > 0 && !d.land) backs.Add(d);
+                int per = Mathf.Max(8, (backs.Count + 2) / 3);
                 for (int i = 0; i < backs.Count; i++)
                 {
-                    ShopItem(root, info, StoreFish, backs[i].id, new Vector3(X0 + 0.15f, 0.44f + (2 - i / 8) * 0.7f, GZ + (3.5f - i % 8) * 0.92f), 90, new Vector3(0.72f, 0.5f, 0.17f), 0.106f); yield return null;
+                    ShopItem(root, info, StoreFish, backs[i].id, new Vector3(X0 + 0.15f, 0.44f + (2 - i / per) * 0.7f, GZ + ((per - 1) * 0.5f - i % per) * 7.36f / per), 90, new Vector3(5.76f / per, 0.5f, 0.17f), 0.137f); yield return null;
                 }
                 Label(root, "BACKDROPS", new Vector3(X0 + 0.12f, 2.72f, GZ), 90, 0.34f, H("1a6a7a"));
                 StoreLamp(root, new Vector3(X0 + 1.7f, 2.7f, GZ), H("fff0d8"), 6f, 0.9f);

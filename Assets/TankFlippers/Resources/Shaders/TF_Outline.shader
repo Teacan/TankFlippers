@@ -75,6 +75,9 @@ Shader "TF/Outline"
                 float2 uv = input.texcoord;
                 half4 col = SAMPLE_TEXTURE2D_X(_BlitTexture, sampler_LinearClamp, uv);
                 if (_TF_OutlineOff > 0.5) return col;
+                // (TF_Natural writes 1 into the normals' alpha: stones, wood and leaves that look real get no ink)
+                float plain = 1.0 - SAMPLE_TEXTURE2D_X(_CameraNormalsTexture, sampler_PointClamp, uv).a;
+                if (plain < 0.01) return col;
 
                 float2 px = _ScreenSize.zw * max(1.0, floor(_OutlineThickness * max(_TF_OutlineScale, 0.5)));
                 [unroll] for (int y = -3; y <= 3; y++)
@@ -88,7 +91,7 @@ Shader "TF/Outline"
                 float ink = Edge(0, 0) * 4.0 + (Edge(1, 0) + Edge(-1, 0) + Edge(0, 1) + Edge(0, -1)) * 2.0 + Edge(1, 1) + Edge(-1, 1) + Edge(1, -1) + Edge(-1, -1);
                 float edge = saturate((ink / 16.0 - 0.14) * 1.75);
                 half3 lineCol = col.rgb * _OutlineColor.rgb;
-                col.rgb = lerp(col.rgb, lineCol, edge * _OutlineColor.a);
+                col.rgb = lerp(col.rgb, lineCol, edge * _OutlineColor.a * plain);
                 return col;
             }
             ENDHLSL

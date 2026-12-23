@@ -15,6 +15,8 @@ Up to **4 players** over LAN or direct IP (Netcode for GameObjects).
 
 ![Title screen](docs/img/title.jpg)
 
+![Sixteen aquascapes](docs/img/aquascapes.jpg)
+
 | | |
 |---|---|
 | ![Shop](docs/img/p03_shop_wide.jpg) | ![Town](docs/img/town.jpg) |
@@ -42,6 +44,7 @@ Up to **4 players** over LAN or direct IP (Netcode for GameObjects).
 | **Shelves and fish care** | Buy flat-packed shelves (one is shaped like a fish), put them up anywhere on the shop floor and stock them with fish food, water conditioner, vitamins and more. Customers pick pieces off them, and you can use every article on your own tanks. |
 | **Interior** | 20 wallpapers and 19 floors, from bubbles and grumpy puffers to a koi pond and a floor of doubloons, with a set of their own for the back room and workshop. |
 | **Backdrops and floors** | 24 tank backdrops (slate, basalt, canyon, lava vents, roots, a flooded forest, bamboo, moss, plants, a real waterfall, falling sand, coral reef, kelp, temple, shipwreck, ice and posters) and 24 tank floors (sands, cobbles, moss, grass, clover, seagrass, leaf litter, shells, marbles, tiles, zen sand, pirate gold …), all modelled after real aquariums ([docs/BACKDROPS.md](docs/BACKDROPS.md)). Buy them on the phone or in the fish store, put them up yourself, scrub the algae off the rocks. |
+| **Aquascapes** | 75 lifelike stones, roots, mosses and plants that fit together into 16 finished pictures, from a zen garden and a stone wave to floating islands and a moss canyon. Use them on their own, or hold a piece next to its neighbour and it snaps into place; some clients own a finished one that needs cleaning |
 | **Terrariums** | Glass boxes without water: leopard geckos, bearded dragons, chameleons, pythons, tortoises, dart frogs, tarantulas and more. Keep them warm (heat lamps), damp (spray bottle, rain systems), fed (crickets, worms, salad, nectar) and clean (droppings, shed skins). 36 plants and decorations, 13 walls, 10 floors, a store of their own (Scales & Tails) and jobs at clients who keep them. |
 | **Repair** | Broken filters, heaters and pumps can be fixed at the repair bench (timing minigame plus a Spare Parts Kit), then installed or sold. |
 | **Stealing** | Pocket a client's fish (F with the net). If the customer is watching you get fined on the spot; otherwise they might notice at payout. |
@@ -56,8 +59,8 @@ Up to **4 players** over LAN or direct IP (Netcode for GameObjects).
 | **Presentation** | Modern cartoony, artsy look: custom toon/glass/water shaders, a screen-space outline, synthesized sound effects, a title screen with a live 3D aquarium, and full options (resolution 1080p / 1440p / 4K, display mode, quality, FOV, sensitivity, UI scale, volumes). |
 
 Nearly everything visual (meshes, textures, fish, characters, props, UI icons) and every sound effect is **generated
-in code at runtime**. The exceptions: the ten songs in `Resources/Music` (their FL Studio projects are in `Tools/music`) and the terrarium animals, plants and decor,
-modelled in Blender (`Resources/Terra`, sources in `Tools/blender`).
+in code at runtime**. The exceptions: the ten songs in `Resources/Music` (their FL Studio projects are in `Tools/music`) and the terrarium animals, plants, decor and all aquascapes,
+modelled in Blender (`Resources/Terra` and `Resources/Scape`, sources in `Tools/blender`).
 
 ---
 

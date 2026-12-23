@@ -70,7 +70,7 @@ namespace TF
             Row(panel, "Frame", ItemDB.FrameNames, frame, i => frame = i);
             Row(panel, "Stand", ItemDB.StandNames, stand, i => stand = i);
             // (only what your level can buy)
-            var backs = new System.Collections.Generic.List<int>(); for (int i = 0; i < BackArt.Count; i++) if (BackArt.Get(i).level <= Meta.I.Level && (i == 0 || i >= BackArt.Land == land)) backs.Add(i);
+            var backs = new System.Collections.Generic.List<int>(); for (int i = 0; i <= BackArt.SavannaPic; i++) if (BackArt.Get(i).level <= Meta.I.Level && (i == 0 || i >= BackArt.Land == land)) backs.Add(i);
             if (!backs.Contains(bg) && !land) bg = 1; if (!backs.Contains(landBg)) landBg = backs.Count > 1 && land ? backs[1] : BackArt.Cork;
             Row(panel, land ? "Back wall" : "Backdrop", backs.ConvertAll(i => BackArt.Get(i).name).ToArray(), backs.IndexOf(land ? landBg : bg), i => { if (land) landBg = backs[i]; else bg = backs[i]; });
 

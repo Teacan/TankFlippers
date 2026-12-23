@@ -55,7 +55,18 @@ namespace TF
         // their floors (FloorArt 24..33), walls (BackArt 25..34) and posters (35..37), same order as there
         TFCoco, TFDesert, TFSphagnum, TFForest, TFCork, TFMud, TFBeech, TFCarpet, TFPaper, TFLeca,
         TWCork, TWTreeFern, TWBurrow, TWLedges, TWFig, TWJungle, TWCoco, TWLost, TWTermite, TWPueblo, TPDesert, TPRainforest, TPSavanna,
-        TCritterMix
+        TCritterMix,
+        // aquascapes (docs/AQUASCAPES.md): models from Blender with real textures, the enum's name in Resources/Scape
+        S_ZenStones, S_ZenUpright, S_ZenBranch, S_ZenStump, S_MossIsland, S_ArchLeft, S_ArchRight, S_ArchBridge, S_BonsaiL, S_BonsaiS,
+        S_WaveCrest, S_WaveCurl, S_WaveFan, S_WaveBase, S_WaveCrestMoss, S_WaveCurlMoss, S_WaveFanMoss, S_WaveBaseMoss, S_CliffTall, S_CliffTwin,
+        S_MossSlab, S_CornerRoot, S_Boulders, S_Stones, S_JungleRoot, S_PotShelf, S_MarshTangle, S_RootKnot, S_LeafBush, S_HillR,
+        S_HillL, S_IsleL, S_IsleM, S_IsleS, S_SkyBonsai, S_SlateWallL, S_SlateWallR, S_SlateBridge, S_SlatePool, S_RootTrunk,
+        S_RootWall, S_CorkShelves, S_CorkCliff, S_CorkRocks, S_PaleRoot, S_MossBranch, S_MossBow, S_FernBank, S_Stream, S_MossPanel,
+        S_JavaFern, S_Bolbitis, S_Anubias, S_Buce, S_Vallis, S_Hygro, S_Lily, S_Feather, S_Rotala, S_Grass,
+        S_GrassBush, S_Carpet, S_Frogbit, S_MRiccardia, S_MJava, S_MPellia, S_MSpiky, S_MWeeping, S_MRiccia, S_MFlame,
+        S_MFissidens, S_MChristmas, S_MStar, S_MPeacock, S_MMiniChristmas,
+        // their floors (FloorArt 34..38) and backdrops (BackArt 38..40)
+        FAquaSand, FGardenSand, FAquaSoil, FBrook, FBlackEarth, WLightScreen, WTealFilm, WBlackFilm
     }
 
     /// <summary>What a piece from a care tray does when you use it on a tank of your own.</summary>
@@ -331,7 +342,18 @@ namespace TF
                 g.backdrop = i; backItem[i] = g.id;
             }
             SaltMix = ByModel(PM.SaltBag).id; SpareParts = ByModel(PM.NewPart).id;
-            Terra();
+            Terra(); Scapes();
+        }
+
+        /// <summary>The aquascapes: their pieces, floors and backdrops (docs/AQUASCAPES.md).</summary>
+        static void Scapes()
+        {
+            foreach (var r in ScapeItems.All)
+            {
+                var d = Add(r.name, r.plant ? ItemCat.Plant : ItemCat.Decor, r.m, r.price, r.level, r.beauty, r.desc).Th(r.theme); if (r.land) d.W(Water.Land).Ld(); else if (r.plant) d.W(r.water);
+            }
+            for (int i = FloorArt.AquaSand; i <= FloorArt.BlackEarth; i++) { var fd = FloorArt.Get(i); var g = Add(fd.name, ItemCat.Tank, (PM)((int)PM.FAquaSand + i - FloorArt.AquaSand), fd.price, fd.level, 0, fd.desc); if (FloorArt.IsLand(i)) g.Ld(); g.substrate = i; floorItem[i] = g.id; }
+            for (int i = BackArt.LightScreen; i <= BackArt.BlackFilm; i++) { var bd = BackArt.Get(i); var g = Add(bd.name, ItemCat.Tank, (PM)((int)PM.WLightScreen + i - BackArt.LightScreen), bd.price, bd.level, 0, bd.desc); if (BackArt.IsLand(i)) g.Ld(); g.backdrop = i; backItem[i] = g.id; }
         }
 
         /// <summary>Everything for terrariums (docs/TERRARIUMS.md). New things go to the end of this list: it is the end of the catalogue.</summary>
@@ -405,8 +427,8 @@ namespace TF
             TankRain = Add("Rainforest Tower", ItemCat.Tank, PM.TankBox, 460, 3, 0, "Taller than wide, because tree frogs think in floors.").Ld().id;
             TankPalace = Add("Vivarium Palace", ItemCat.Tank, PM.TankBox, 1400, 6, 0, "Almost two metres of jungle behind glass. Neighbours will talk.").Ld().id;
             // ---------------- floors, walls and posters (FloorArt / BackArt)
-            for (int i = FloorArt.Land; i < FloorArt.Count; i++) { var fd = FloorArt.Get(i); var g = Add(fd.name, ItemCat.Tank, (PM)((int)PM.TFCoco + i - FloorArt.Land), fd.price, fd.level, 0, fd.desc).Ld(); g.substrate = i; floorItem[i] = g.id; }
-            for (int i = BackArt.Land; i < BackArt.Count; i++) { var bd = BackArt.Get(i); var g = Add(bd.name, ItemCat.Tank, (PM)((int)PM.TWCork + i - BackArt.Land), bd.price, bd.level, 0, bd.desc).Ld(); g.backdrop = i; backItem[i] = g.id; }
+            for (int i = FloorArt.Land; i <= FloorArt.Leca; i++) { var fd = FloorArt.Get(i); var g = Add(fd.name, ItemCat.Tank, (PM)((int)PM.TFCoco + i - FloorArt.Land), fd.price, fd.level, 0, fd.desc).Ld(); g.substrate = i; floorItem[i] = g.id; }
+            for (int i = BackArt.Land; i <= BackArt.SavannaPic; i++) { var bd = BackArt.Get(i); var g = Add(bd.name, ItemCat.Tank, (PM)((int)PM.TWCork + i - BackArt.Land), bd.price, bd.level, 0, bd.desc).Ld(); g.backdrop = i; backItem[i] = g.id; }
             CritterMix = Add("Critter Mix", ItemCat.Supply, PM.TCritterMix, 18, 0, 0, "Crickets, worms, greens and cookies: one shake and everybody finds something. For terrariums. Do not store next to the biscuits.").Ld().id;
         }
         /// <summary>Which counter of Meta.supplies a supply fills: salt, parts, fish food, critter food.</summary>
@@ -443,13 +465,13 @@ namespace TF
             if (land)
             {
                 uint S2(float v, uint n) => (uint)Mathf.Clamp(Mathf.RoundToInt((v - LandMin) / LandStep), 0, (int)n - 1);
-                uint v4 = bg < BackArt.Land ? 0u : (uint)Mathf.Clamp(bg - BackArt.Land + 1, 0, (int)LandB - 1);
+                uint v4 = bg < BackArt.Land || bg > BackArt.SavannaPic ? 0u : (uint)Mathf.Clamp(bg - BackArt.Land + 1, 0, (int)LandB - 1);
                 v4 = v4 * PackShapes + (uint)Mathf.Clamp(shape, 0, TankShape.Count - 1); v4 = v4 * PackS + (uint)Mathf.Clamp(stand, 0, 4); v4 = v4 * PackF + (uint)Mathf.Clamp(frame, 0, 6);
                 v4 = v4 * LandD + S2(d, LandD); v4 = v4 * LandH + S2(h, LandH); v4 = v4 * LandW + S2(w, LandW);
                 return (int)(v4 | 1u << 29);
             }
             uint St(float v, float min, uint n) => (uint)Mathf.Clamp(Mathf.RoundToInt((v - min) / CustomStep), 0, (int)n - 1);
-            uint v3 = (uint)Mathf.Clamp(bg, 0, (int)PackB - 1);
+            uint v3 = bg >= (int)PackB ? 0u : (uint)Mathf.Max(bg, 0); // (the films and screens come as panels only)
             v3 = v3 * PackShapes + (uint)Mathf.Clamp(shape, 0, TankShape.Count - 1);
             v3 = v3 * PackS + (uint)Mathf.Clamp(stand, 0, 4);
             v3 = v3 * PackF + (uint)Mathf.Clamp(frame, 0, 6);

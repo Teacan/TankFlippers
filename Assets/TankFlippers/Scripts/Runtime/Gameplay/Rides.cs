@@ -64,6 +64,9 @@ namespace TF
             return default;
         }
 
+        /// <summary>Stays on the surface when it is let go there: boats, the duck, the tub, and frogbit.</summary>
+        public static bool Floats(PM m) => m == PM.S_Frogbit || KindOf(m).mode == RideMode.Float;
+
         /// <summary>The ride of a placed decor prop: only the right models, and only if it's the right size for a tiny diver
         /// (9 to 50 cm across).</summary>
         public static RideKind KindOf(PropRt p)
@@ -479,7 +482,7 @@ namespace TF
                 scanT = 0.5f;
                 afloat.Clear();
                 foreach (var p in w.props.Values)
-                    if (p.count == 1 && p.holder == World.NoOne && p.tank >= 0 && p.slot < 0 && KindOf(p.def.model).mode == RideMode.Float) afloat.Add(p.id);
+                    if (p.count == 1 && p.holder == World.NoOne && p.tank >= 0 && p.slot < 0 && Floats(p.def.model)) afloat.Add(p.id);
             }
             foreach (var id in afloat)
             {
@@ -488,6 +491,11 @@ namespace TF
                 var k = KindOf(p.def.model);
                 var tv = t.v; var tt = tv.transform;
                 var lp = tt.InverseTransformPoint(p.T.position);
+                if (p.def.model == PM.S_Frogbit) // leaves on the water, roots below it: with the level up and down, and flat on the floor of a drained tank
+                {
+                    float top = tv.WaterTopLocal, bed = tv.BedY(lp.x, lp.z) + 0.02f; lp.y = Mathf.Lerp(lp.y, Mathf.Max(top + Mathf.Sin(Time.time * 1.3f + id) * 0.0012f, bed), 1 - Mathf.Exp(-3f * dt));
+                    p.T.position = tt.TransformPoint(lp); continue;
+                }
                 float sc = Scale(p), ground = GroundLocal(tv, lp);
                 float bob = Time.time * 1.9f + id * 1.7f;
                 float surf = tv.WaterTopLocal - k.draft * sc;

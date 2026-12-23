@@ -19,6 +19,9 @@ namespace TF
         public string tile;
         /// <summary>Clay balls for drainage show through the glass under this one (rainforest floors are built in layers).</summary>
         public bool wet;
+        /// <summary>A real texture (one of NatArt.Solids), how bright and how many repeats per metre. Null = drawn like everything else.</summary>
+        public string nat; public float natTint = 1f, natK = 5f;
+        public FloorDef Nat(string t, float tint, float k) { nat = t; natTint = tint; natK = k; return this; }
         public FloorDef Tile(string t, bool wet = false) { tile = t; this.wet = wet; return this; }
         public FloorDef(string n, int price, int level, int pack, bool coarse, float pr, float density, string cols, string d)
         {
@@ -35,7 +38,11 @@ namespace TF
         public const int Mix = 0, Sand = 1, Black = 2, Neon = 3, White = 4, Soil = 5, Coral = 6, Cobbles = 7, RedSand = 8, Lava = 9, Litter = 10, Moss = 11, Grass = 12,
             Clover = 13, Shells = 14, Slate = 15, Bark = 16, Marbles = 17, Seagrass = 18, Tiles = 19, Zen = 20, Glacier = 21, Gold = 22, Planks = 23,
             // terrariums only (from `Land` on)
-            Land = 24, Coco = 24, Desert = 25, Sphagnum = 26, Forest = 27, CorkChips = 28, Mud = 29, Beech = 30, Carpet = 31, Paper = 32, Leca = 33;
+            Land = 24, Coco = 24, Desert = 25, Sphagnum = 26, Forest = 27, CorkChips = 28, Mud = 29, Beech = 30, Carpet = 31, Paper = 32, Leca = 33,
+            // aquascapes: real textures (TF_Natural)
+            AquaSand = 34, GardenSand = 35, AquaSoil = 36, Brook = 37, BlackEarth = 38;
+        /// <summary>Is it a terrarium's floor?</summary>
+        public static bool IsLand(int i) => i >= Land && i <= Leca || i == BlackEarth;
 
         public static readonly FloorDef[] All =
         {
@@ -73,6 +80,11 @@ namespace TF
             new FloorDef("Terrarium Carpet", 16, 1, 1, false, 0.004f, 0f, "4a8a4a 38703a 6aa85e", "Green, flat, washable. Your lizard's idea of golf.").Tile("TFCarpet"),
             new FloorDef("Paper Towels", 4, 0, 1, false, 0.004f, 0f, "f0ede4 d8d4c8 ffffff", "For quarantine and for people who gave up. Printed with little geckos.").Tile("TFPaper"),
             new FloorDef("Clay Balls", 16, 1, 0, false, 0.004f, 0f, "b06a44 8a4c2e cc8a62", "Drainage you can see. Rolls under the sofa, lives there now.").Tile("TFLeca"),
+            new FloorDef("Aquascape Sand", 32, 2, 0, false, 0.0048f, 0f, "efe3cc dccdb0 fbf3e2", "Pale, fine and expensive. The sand in all the photos.").Nat("sand", 1.42f, 5f),
+            new FloorDef("Garden Sand", 40, 3, 0, false, 0.0048f, 0f, "e6d6b8 cfbd9a f6ead2", "Raked in long, calm lines. Fish ruin it, you rake it again. That is the point.").Nat("sand", 1.25f, 5f),
+            new FloorDef("Aqua Soil", 34, 2, 0, false, 0.0048f, 0f, "4a3426 382618 5e4634", "Dark brown grains full of plant food. Smells like success and swamp.").Nat("soil", 1.25f, 5f),
+            new FloorDef("Brook Gravel", 28, 1, 0, false, 0.0048f, 0f, "b48a54 8e6a3c d6ae74", "Honey-coloured gravel straight out of a forest stream.").Nat("gravel", 1.25f, 4f),
+            new FloorDef("Black Earth", 26, 2, 0, false, 0.004f, 0f, "3a2a20 281c14 4e3a2c", "Rich, dark and crumbly. Everything grows in it, including rumours.").Nat("soil", 0.95f, 4.4f),
         };
         public static int Count => All.Length;
         public static FloorDef Get(int i) => i >= 0 && i < All.Length ? All[i] : All[0];
@@ -80,7 +92,7 @@ namespace TF
         public static readonly int[] Homely = { 0, 1, 2, 3, 4, 5, 0, 1, 4, 5, Coral, Cobbles, RedSand, Litter, Shells, Slate, Bark };
 
         /// <summary>Does this floor suit fresh / salt water? (moss, soil and leaves don't grow in the sea, coral and seagrass only there)</summary>
-        public static bool Fits(int i, Water w) => w == Water.Land || i >= Land ? w == Water.Land && i >= Land : w == Water.Salt ? !(i == Soil || i == Litter || i == Moss || i == Grass || i == Clover || i == Bark) : !(i == Coral || i == Seagrass);
+        public static bool Fits(int i, Water w) => w == Water.Land || IsLand(i) ? w == Water.Land && IsLand(i) : w == Water.Salt ? !(i == Soil || i == AquaSoil || i == Brook || i == Litter || i == Moss || i == Grass || i == Clover || i == Bark) : !(i == Coral || i == Seagrass);
 
         static Color32 C(string h) => Mats.C32(h);
         static Color32 Sh(Color32 c, float k) => Flora.Shade(c, k);
@@ -115,6 +127,19 @@ namespace TF
 
         /// <summary>A slab of floor for the models you buy (tray, sack window, crate, mat): `sx` by `sz`, its top round y = 0. Leaves are
         /// in it too, so it is one solid mesh.</summary>
+        /// <summary>A floor with a real texture: its material (the mesh's colours only tint it, see NatTint).</summary>
+        public static Material NatMat(int type) { var d = Get(type); return NatArt.Solid(d.nat, d.natK, 1.12f, 0.45f); }
+        /// <summary>Colour of a bed point: half grey = the texture as it is; soft drifts of lighter and darker.</summary>
+        public static Color32 NatTint(FloorDef d, float x, float z, int seed)
+        {
+            float n = Tex.Fbm(x * 7f + 7f, z * 7f + 3f, seed + 5, 3), k = 127f * d.natTint * (0.86f + 0.3f * n); byte v = (byte)Mathf.Clamp(k, 0f, 255f); return new Color32(v, v, v, 255);
+        }
+        /// <summary>A flat piece of it (shop pictures), drawn with NatMat.</summary>
+        public static Mesh NatSample(int type, float sx, float sz)
+        {
+            var d = Get(type); var rel = Relief(type, sx, sz, 5, 0.7f, out float st); var mb = new MB { keepFlush = true };
+            mb.Grid(Vector3.zero, new Vector2(sx, sz), rel != null ? 60 : 24, rel != null ? 60 : 20, new Color32(128, 128, 128, 255), (x, z) => (rel != null ? rel(x, z) : 0) + 0.004f * Mathf.Sin(x * 31f + type) * Mathf.Cos(z * 27f), (x, z) => NatTint(d, x, z, 5)); return mb.ToMesh("natsample" + type);
+        }
         public static Mesh Sample(int type, float sx, float sz)
         {
             type = Mathf.Clamp(type, 0, Count - 1); if (All[type].tile != null) return TerraFloor.Sample(type, sx, sz); string key = type + "_" + Mathf.RoundToInt(sx * 1000) + "_" + Mathf.RoundToInt(sz * 1000); if (samples.TryGetValue(key, out var done) && done != null) return done;
@@ -158,6 +183,11 @@ namespace TF
                     float best = 9f, r = 0; foreach (var s in st) { float d = Mathf.Sqrt((x - s.x) * (x - s.x) + (z - s.y) * (z - s.y)) - s.z; if (d < best) { best = d; r = s.z; } }
                     float w = 0.0165f * q; bool ring = best < 0.075f * q + r * 0.8f; if (best < 0) return 0; return 0.0036f * q * Mathf.Sin((ring ? best : z) / w * 6.2832f);
                 };
+            }
+            if (type == GardenSand) // long raked lines that bend round something that isn't there
+            {
+                step = 0.0068f * q; float w = 0.0175f * q, a = seed % 7 * 0.9f;
+                return (x, z) => 0.0030f * q * Mathf.Sin((z + 0.055f * q * Mathf.Sin(x / q * 5.2f + a) + 0.02f * q * Mathf.Sin(x / q * 11f + a * 2f)) / w * 6.2832f) * Mathf.SmoothStep(0.12f, 0.42f, Tex.Fbm(x * 3.1f + seed, z * 3.1f + 5f, seed, 2));
             }
             return null;
         }

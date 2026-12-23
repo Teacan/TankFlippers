@@ -90,7 +90,7 @@ namespace TF
             if (float.IsNaN(rot.x + rot.y + rot.z + rot.w)) rot = p.T.rotation;
             E(Op.PropPlace).I(p.id).V(tv.transform.TransformPoint(lp)).Q(rot.normalized).I(p.tank).I(-1); Commit();
             // a boat parked on the surface stays afloat (it rides the water level up and down: Rides.Afloat)
-            bool afloat = Rides.KindOf(p.def.model).mode == RideMode.Float && lp.y > tv.baseY + 0.012f;
+            bool afloat = Rides.Floats(p.def.model) && lp.y > tv.baseY + 0.012f;
             if ((p.count == 1) != afloat) { E(Op.PropContent).I(p.id).I(p.content).I(afloat ? 1 : 0); Commit(); }
         }
 

@@ -124,7 +124,7 @@ namespace TF
                 yield return null;
                 foreach (PM m in System.Enum.GetValues(typeof(PM)))
                 {
-                    if (m == PM.Creation) continue;
+                    if (m == PM.Creation || PropArt.IsNatural(m)) continue; // (moss is made of crossing leaves)
                     foreach (var brk in new[] { false, true })
                     {
                         Mesh mesh = null; try { mesh = PropArt.Get(m, brk); } catch (System.Exception) { }

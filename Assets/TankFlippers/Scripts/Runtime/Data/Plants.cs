@@ -34,6 +34,13 @@ namespace TF
                 case PM.TBromeliad: case PM.TJade: case PM.TBarrelCactus: return PlantFx.Popular;
                 case PM.TMonstera: case PM.TOrchid: case PM.TPricklyPear: return PlantFx.SellsMore;
                 case PM.TPitcher: case PM.TFlytrap: case PM.TSavannaGrass: return PlantFx.CleanGravel;
+                // aquascapes
+                case PM.S_Anubias: case PM.S_Buce: case PM.S_Frogbit: case PM.S_MJava: case PM.S_MPellia: case PM.S_MSpiky: return PlantFx.LessAlgae;
+                case PM.S_Hygro: case PM.S_Feather: case PM.S_MRiccia: case PM.S_MFlame: case PM.S_Lily: return PlantFx.MoreAir;
+                case PM.S_Vallis: case PM.S_GrassBush: case PM.S_MWeeping: case PM.S_MChristmas: case PM.S_MMiniChristmas: return PlantFx.ClearWater;
+                case PM.S_JavaFern: case PM.S_Bolbitis: case PM.S_MFissidens: return PlantFx.Healing;
+                case PM.S_Rotala: case PM.S_MRiccardia: case PM.S_MPeacock: return PlantFx.SellsMore;
+                case PM.S_Carpet: case PM.S_Grass: case PM.S_MStar: return PlantFx.CleanGravel;
                 default: return PlantFx.None;
             }
         }

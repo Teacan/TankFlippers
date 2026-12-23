@@ -28,3 +28,25 @@ bends (the snakes) sets `Body.rings`: the decimated belly has no points along th
 
 **New animal:** a function here → `go.sh` → a line at the END of `CritterDB.AddAll`. **New prop:** a function here → a `PM` at the end of the enum → `PropArt.IsBlend` → an
 `Add(…).Ld()` at the end of `ItemDB.Terra`. **New wall or floor:** a tile → a row at the end of `BackArt` / `FloorArt` + its `PM`, then `TerraSets`.
+
+## The aquascapes (`s_*.py`, `scapes.blend`)
+
+75 stones, roots, mosses and plants that fit together into 16 pictures ([`docs/AQUASCAPES.md`](../../docs/AQUASCAPES.md)). They are made to look real, so they have a kit of their own:
+the mesh only says *which material* a triangle wears, the game's `TF_Natural` shader does the rest.
+
+```bash
+Tools/blender/py.sh 'result={"r": str(s_scapes.stream())}'                                       # rebuild a piece and export it (Assets/TankFlippers/Resources/Scape/S_*.bytes)
+Tools/blender/py.sh 's_kit.view(["S_Stream","S_FernBank"], "a.png", res=(1500,700)); result={}'     # a picture of some pieces (Tools/out/blender/shots). Look at it.
+Tools/blender/py.sh 's_tex.solids(["cork"], "cork.png"); result={}'                             # repaint a stone / wood / soil texture (N_*.png), with a contact sheet
+Tools/blender/py.sh 's_kit.save(); result={}'                                                   # writes scapes.blend (only with all 75 pieces in the running Blender: append them first)
+<Blender>/5.3/python/bin/python.exe Tools/blender/scrub.py scapes.blend                          # always before a commit
+```
+
+| File | What |
+|---|---|
+| `s_kit.py` | `Piece`: `rock` (a ball cut by planes, slate layers), `wood` (`Limbs`), `mossbase` / `moss` (cards that follow a mask), `drape` (hanging strands), leaves, export, `view`, `save` |
+| `s_tex.py` | the repeating textures: river stone, shards, boulder, slate, cork, bark, driftwood, soil, sand, gravel, moss mat (colour, height, roughness) |
+| `s_leaf.py` | the sheet of 32 leaves and moss shoots, drawn branch by branch |
+| `s_plants.py`, `s_scapes.py` | the plants and mosses / the hardscape pieces, sorted by picture |
+
+A piece is in metres, seen from the front (x to the right, y away from you), standing on z = 0 with its foot about 2 cm deep in the floor. Keep it under ~25 k triangles: moss cards add up.

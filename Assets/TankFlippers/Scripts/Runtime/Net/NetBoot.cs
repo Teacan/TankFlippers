@@ -12,7 +12,7 @@ namespace TF
     /// <summary>Creates and drives the NetworkManager. Solo play is a host bound to localhost.</summary>
     public static class NetBoot
     {
-        public const string Version = "TF-1.0.9";
+        public const string Version = "TF-1.0.10";
         public const ushort DefaultPort = 47770;
         public const int DiscoveryPort = 47777;
         /// <summary>The game port: <c>-tf_port N</c> moves test instances off the default so they can run next to a game

@@ -113,6 +113,9 @@ namespace TF
             s = new Sheet(big ? 256 : 64, 100 + type * 7);
             switch (type)
             {
+                case LightScreen: s.Grad("fbfdfd", "e6eff2", "c9d8de", 0.45f); break;
+                case TealFilm: s.Grad("1b5560", "123f4a", "08222b", 0.5f); break;
+                case BlackFilm: s.Grad("1c1f21", "121415", "0a0b0c", 0.5f); break;
                 case Ocean: PaintOcean(s); break;
                 case Midnight: PaintMidnight(s); break;
                 case Jungle: PaintJungle(s); break;

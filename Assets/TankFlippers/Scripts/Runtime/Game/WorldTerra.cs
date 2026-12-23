@@ -38,6 +38,7 @@ namespace TF
                 if (p.tank != t.id) continue;
                 if (p.slot == (int)EquipType.Heater && !p.broken) lamp = Mathf.Max(1, p.def.tier); else if (p.slot == (int)EquipType.Filter && !p.broken) rain = Mathf.Max(1, p.def.tier);
                 else if (p.def.model == PM.TWaterBowl) bowl = true; else if (p.def.cat == ItemCat.Plant && p.def.theme == "tropic") { green++; if (Plants.Fx(p.def.model) == PlantFx.Damp) damp++; }
+                else if (PropArt.IsNatural(p.def.model) && (p.def.cat == ItemCat.Plant || p.def.theme == "tropic")) { green += p.def.land ? 2 : 1; damp += p.def.land ? 1f : 0.5f; } // (a bank of moss is a sponge)
             }
             bool wet = FloorArt.Get(t.v.spec.substrate & 63).wet && t.gravelOut < 0.5f;
             if (lamp > 0) t.temp = Mathf.MoveTowards(t.temp, wt, dt * (lamp == 3 ? 1.1f : lamp == 2 ? 0.65f : 0.4f)); else t.temp = Mathf.MoveTowards(t.temp, RoomTemp, dt * 0.05f);

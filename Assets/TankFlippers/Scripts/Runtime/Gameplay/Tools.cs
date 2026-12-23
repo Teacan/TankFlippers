@@ -635,7 +635,7 @@ namespace TF
             }
             else if (aimTank != null && held.def.substrate >= 0 && !aimTank.v.spec.Pond)
             {
-                if (held.def.substrate >= FloorArt.Land != aimTank.Land) prompt = aimTank.Land ? "Aquarium gravel: a terrarium wants soil, sand or moss" : held.def.name + " is for terrariums";
+                if (FloorArt.IsLand(held.def.substrate) != aimTank.Land) prompt = aimTank.Land ? "Aquarium gravel: a terrarium wants soil, sand or moss" : held.def.name + " is for terrariums";
                 else if (aimTank.gravelOut >= 0.99f)
                 {
                     prompt = "[E] Pour in the " + held.def.name;
@@ -647,7 +647,7 @@ namespace TF
             {
                 bool mine = world.locId == 0 && aimTank.shop, order = Meta.I.job != null && Meta.I.job.Setup;
                 int has = aimTank.v.spec.background;
-                if (held.def.backdrop > 0 && held.def.backdrop >= BackArt.Land != aimTank.Land) prompt = held.def.name + (aimTank.Land ? " is for aquariums" : " is for terrariums");
+                if (held.def.backdrop > 0 && BackArt.IsLand(held.def.backdrop) != aimTank.Land) prompt = held.def.name + (aimTank.Land ? " is for aquariums" : " is for terrariums");
                 else prompt = !mine && !order ? "Backdrops go into your own tanks" : has == held.def.backdrop ? (has == 0 ? "This tank has no backdrop" : "This tank has that backdrop already")
                     : held.def.backdrop == 0 ? "[E] Take down the " + BackArt.Get(has).name : "[E] Put up the " + held.def.name;
                 if (mine && has > 0 && has != held.def.backdrop) extra = "Up now: " + BackArt.Get(has).name + " (you get it back)\n";
@@ -695,16 +695,17 @@ namespace TF
             }
             var prot = Quaternion.Euler(0, np.yaw + np.holdYaw + Carry.Turn(held), 0);
             // the decorate view: a decoration aimed into a tank floats there, the glass fades, the view zooms in
-            TankRt dtank = null;
+            TankRt dtank = null; bool onBed = hitN && ptank >= 0 && world.tanks.TryGetValue(ptank, out var bedTank) && hn.collider == bedTank.v.substrateCol;
+            if (!onBed && aimStation == null && ScapeBed(held, ptank >= 0 && world.tanks.TryGetValue(ptank, out var scTank) ? scTank : aimTank, ref pp)) { onBed = canPlace = true; if (ptank < 0) ptank = aimTank.id; }
             bool deco = canPlace && ptank >= 0 && Decorates(held) && aimStation == null && world.tanks.TryGetValue(ptank, out dtank);
-            DecorateAim(deco, dtank, deco && hitN && hn.collider == dtank.v.substrateCol, held, ref pp, ref prot);
+            DecorateAim(deco, dtank, deco && onBed, held, ref pp, ref prot);
             if (world.locId == 0 && In.Down(Key.V)) { GridOn = !GridOn; HUD.Toast(GridOn ? "Floor grid on [V]" : "Floor grid off [V]", ToastKind.Info); }
             bool snapped = canPlace && ptank < 0 && GridSnap(ref pp, ref prot, hn);
             marker.gameObject.SetActive(canPlace && !deco);
             if (canPlace) { marker.position = pp + Vector3.up * 0.01f; marker.rotation = snapped ? prot : Quaternion.identity; }
             if (deco)
             {
-                prompt = "[LMB] Set it down here";
+                prompt = decoSnap ? "[LMB] Fits like it grew there" : "[LMB] Set it down here"; if (!decoSnap && decoSet >= 0) extra = Scapes.PartText(held.def.model) + (Scapes.Partner(world, dtank, held) ? ": hold it next to its neighbour" : "") + "   " + extra;
                 prompt2 = extra + "[Q/R] or [Scroll] Turn it   [G] Drop";
             }
             else

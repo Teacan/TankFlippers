@@ -39,7 +39,7 @@ namespace TF
         /// <summary>Optional: 1 where a voxel can hold dirt (it shades a point of the visible mesh). Voxels in the
         /// air around a prop or deep inside it would count as dirt nobody can see or reach.</summary>
         public byte[] mask;
-        int maskCells = -1;
+        int maskCells = -1; public int Cells => maskCells;
         /// <summary>Near-done outline: rings what is left per layer once a surface is this clean (relative). Finding dirt is a
         /// skill: without the Eagle Eye perk there is no outline and no glow at all; its second rank shows it much earlier.</summary>
         public static float RevealAt => Meta.I == null || Meta.I.Rank(Perk.EagleEye) <= 0 ? 2f : Meta.I.Rank(Perk.EagleEye) >= 2 ? 0.6f : 0.88f;
@@ -176,11 +176,12 @@ namespace TF
                 float vmin = Mathf.Min(vx, Mathf.Min(vy, vz));
                 float step = Mathf.Max(0.0015f, 0.45f * vmin);
                 // 1. dense surface samples
-                var pts = new List<Vector3>(4096);
+                var pts = new List<Vector3>(4096); bool fine = tris.Length > 24000; // (thousands of leaves, each smaller than a cell: one sample apiece)
                 for (int t = 0; t + 2 < tris.Length; t += 3)
                 {
                     Vector3 a = verts[tris[t]], b = verts[tris[t + 1]], c = verts[tris[t + 2]];
                     float longest = Mathf.Max((b - a).magnitude, Mathf.Max((c - a).magnitude, (c - b).magnitude));
+                    if (fine && longest < step * 2.4f) { pts.Add((a + b + c) / 3f); continue; }
                     int k = Mathf.Clamp(Mathf.CeilToInt(longest / step), 1, 96);
                     for (int i = 0; i <= k; i++)
                         for (int j = 0; j <= k - i; j++)
@@ -270,6 +271,28 @@ namespace TF
             maskCells = cells;
             Recount(true);
             texDirty = true;
+        }
+
+        /// <summary>The cells within r of any of these points (this surface's local space).</summary>
+        public byte[] Near(List<Vector3> pts, float r)
+        {
+            var c = new byte[data.Length]; var done = new HashSet<int>(); float vx = size.x / nx, vy = size.y / ny, vz = size.z / nz; int rx = Mathf.CeilToInt(r / vx), ry = Mathf.CeilToInt(r / vy), rz = Mathf.CeilToInt(r / vz);
+            foreach (var p in pts)
+            {
+                int px = Mathf.Clamp((int)((p.x - min.x) / vx), 0, nx - 1), py = Mathf.Clamp((int)((p.y - min.y) / vy), 0, ny - 1), pz = Mathf.Clamp((int)((p.z - min.z) / vz), 0, nz - 1); if (!done.Add(Idx(px, py, pz))) continue;
+                for (int z = Mathf.Max(0, pz - rz); z <= Mathf.Min(nz - 1, pz + rz); z++)
+                    for (int y = Mathf.Max(0, py - ry); y <= Mathf.Min(ny - 1, py + ry); y++)
+                        for (int x = Mathf.Max(0, px - rx); x <= Mathf.Min(nx - 1, px + rx); x++) { float dx = (x - px) * vx, dy = (y - py) * vy, dz = (z - pz) * vz; if (dx * dx + dy * dy + dz * dz <= r * r) c[Idx(x, y, z)] = 1; }
+            }
+            return c;
+        }
+
+        /// <summary>Dirt only in these cells from now on. (A mask of its own: the one from MaskToMesh is shared by all props with this mesh.)</summary>
+        public void Only(byte[] cells)
+        {
+            if (data == null || cells.Length != data.Length) return; var m = new byte[data.Length]; maskCells = 0;
+            for (int i = 0; i < m.Length; i++) { m[i] = (byte)(cells[i] != 0 && (mask == null || mask[i] != 0) ? 1 : 0); maskCells += m[i]; if (m[i] == 0) data[i] = 0; }
+            mask = m; Recount(true); texDirty = true;
         }
 
         public void Recount(bool asInitial)
@@ -522,6 +545,18 @@ namespace TF
             }
             rend.SetPropertyBlock(mpb);
             if (also != null) also.SetPropertyBlock(mpb);
+        }
+        static readonly int _GlassX = Shader.PropertyToID("_GlassX"), _GlassZ = Shader.PropertyToID("_GlassZ");
+        /// <summary>The tank this piece stands in: leaves that would grow through a pane end there (TF_Natural.shader). null = none.</summary>
+        public static void Glass(PropView pv, TankView v)
+        {
+            var rend = pv.rend; var mpb = pv.dirt != null ? pv.dirt.mpb : new MaterialPropertyBlock(); if (mpb == null) return; Vector4 gx = Vector4.zero, gz = Vector4.zero;
+            if (v != null && v.spec.shape == 0 && !v.spec.Pond)
+            {
+                var tr = rend.transform; var s = v.spec.size; var o = v.transform.InverseTransformPoint(tr.position); Vector3 ax = v.transform.InverseTransformVector(tr.right * tr.lossyScale.x), ay = v.transform.InverseTransformVector(tr.up * tr.lossyScale.y), az = v.transform.InverseTransformVector(tr.forward * tr.lossyScale.z);
+                float hx = s.x * 0.5f - 0.002f, hz = s.z * 0.5f - 0.002f; gx = new Vector4(ax.x, ay.x, az.x, o.x) / hx; gz = new Vector4(ax.z, ay.z, az.z, o.z) / hz;
+            }
+            mpb.SetVector(_GlassX, gx); mpb.SetVector(_GlassZ, gz); rend.SetPropertyBlock(mpb);
         }
         Renderer also;
         /// <summary>A second renderer that wears the same dirt (the leaves on a backdrop wall, the grass on a floor).</summary>

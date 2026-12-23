@@ -169,6 +169,7 @@ namespace TF
             if (loc == 11) { j.pay = 6000; j.stars = 5; j.story = true; j.title = "THE LEVIATHAN TANK"; }
             j.blurb = Blurb(loc, rng) + (j.Has(Task.GravelSwap) ? " They want a new floor in the tank: it came with the van." : "") + (j.broken > 0 ? " Something in there is broken, too." : "") + (j.junk > 0 ? " There is... stuff in the tank." : "") + (j.decorWanted > 0 ? " They ordered new decorations - they're in the van." : "");
             if (massive) ParkText(j);
+            Scapes.Dress(j);
             return j;
         }
 

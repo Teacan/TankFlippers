@@ -5,7 +5,7 @@ namespace TF
 {
     /// <summary>Career counters that the shop keeps (saved with the game, replicated with <see cref="Meta"/>).
     /// New ones go at the END: saves store them by position.</summary>
-    public enum Stat : byte { Slaps, HighFives, Shoves, Litres, DecorPlaced, Spent, TanksSold, Getaways, PerfectJobs, Squashed, Netted, Earned, LandJobs, Mists, Count }
+    public enum Stat : byte { Slaps, HighFives, Shoves, Litres, DecorPlaced, Spent, TanksSold, Getaways, PerfectJobs, Squashed, Netted, Earned, LandJobs, Mists, Scapes, Count }
 
     /// <summary>Trophies: three tiers each (bronze, silver, gold), worked out from the shared <see cref="Meta"/>, so the
     /// whole crew earns them together and they come back with the save. Every peer toasts its own unlocks.</summary>
@@ -46,6 +46,7 @@ namespace TF
             D("Cold-Blooded", "Finish jobs with a terrarium.", "♨", "d98a2b", m => m.Get(Stat.LandJobs), 1, 6, 20),
             D("Zookeeper", "Get to know different terrarium animals.", "☘", "7bb85a", m => m.DexLand(2), 3, 15, 40),
             D("Weather Maker", "Make it rain with the spray bottle.", "☂", "4aa8d8", m => m.Get(Stat.Mists), 20, 250, 1500, " squirts"),
+            D("Nature Scaper", "Complete an aquascape in your own tank: all of its pieces, each in its place.", "❧", "4fae5a", m => m.Get(Stat.Scapes), 1, 5, 15),
         };
 
         static Def D(string name, string desc, string glyph, string col, Func<Meta, int> v, int a, int b, int c, string unit = "")

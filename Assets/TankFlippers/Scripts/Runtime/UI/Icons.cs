@@ -68,8 +68,8 @@ namespace TF
                 var go = new GameObject("icon");
                 go.transform.SetParent(root, false);
                 go.AddComponent<MeshFilter>().sharedMesh = mesh;
-                go.AddComponent<MeshRenderer>().sharedMaterial = Mats.Vertex;
-            }, stock ? new Vector3(-0.42f, -0.3f, -1f) : d.backdrop >= 0 ? new Vector3(-0.3f, -0.12f, -1f) : d.substrate >= 0 ? new Vector3(-0.45f, -1.05f, -1f) : new Vector3(-0.8f, 0.55f, -1f));
+                go.AddComponent<MeshRenderer>().sharedMaterial = PropArt.IsNatural(d.model) ? NatArt.Still : Mats.Vertex;
+            }, stock ? new Vector3(-0.42f, -0.3f, -1f) : d.backdrop >= 0 ? new Vector3(-0.3f, -0.12f, -1f) : d.substrate >= 0 ? new Vector3(-0.45f, -1.05f, -1f) : PropArt.IsNatural(d.model) ? new Vector3(-0.3f, -0.28f, -1f) : new Vector3(-0.8f, 0.55f, -1f));
         }
 
         /// <summary>A tray with a piece of the tank floor in it.</summary>
@@ -78,7 +78,7 @@ namespace TF
             const float W = 0.3f, D = 0.25f; var mb = new MB(); Color32 w0 = Mats.C32("d9b47a"), w1 = Mats.C32("b98e54");
             mb.Box(new Vector3(0, -0.012f, 0), new Vector3(W, 0.012f, D), w1);
             foreach (int s in new[] { -1, 1 }) { mb.RoundBox(new Vector3(0, 0, s * (D * 0.5f + 0.006f)), new Vector3(W + 0.03f, 0.036f, 0.014f), 0.005f, w0, 1); mb.RoundBox(new Vector3(s * (W * 0.5f + 0.006f), 0, 0), new Vector3(0.014f, 0.036f, D), 0.005f, w0, 1); }
-            mb.Append(FloorArt.Sample(sub, W, D), Matrix4x4.identity, new Color32(255, 255, 255, 255));
+            var fd = FloorArt.Get(sub); if (fd.nat != null) Mats.MakeObj("bed", FloorArt.NatSample(sub, W, D), FloorArt.NatMat(sub), root, false); else mb.Append(FloorArt.Sample(sub, W, D), Matrix4x4.identity, new Color32(255, 255, 255, 255));
             Mats.MakeObj("tray", mb.ToMesh("tray"), Mats.Vertex, root, false);
         }
 

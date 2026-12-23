@@ -32,6 +32,12 @@ namespace TF
             var pv = PropView.Create(m, tank.decorRoot, false, false); at.y = tank.BedY(at.x, at.z) - 0.004f; pv.transform.localPosition = at; pv.transform.localRotation = Quaternion.Euler(0, yaw, 0);
             Rt.local.Add(new PropRt { id = Rt.local.Count + 1, def = ItemDB.ByModel(m), v = pv, tank = rt.id }); return pv;
         }
+        /// <summary>A finished aquascape, every piece in its place.</summary>
+        public void AddScape(ScapeDef s)
+        {
+            Rt.type = s.land ? Water.Land : Water.Fresh;
+            for (int i = 0; i < s.parts.Length; i++) { var p = Scapes.Spot(s, i, tank); var pv = AddDecor(s.parts[i].m, p, 0); pv.transform.localPosition = p; pv.transform.localRotation = s.Rot(i); if (s.land) pv.rend.sharedMaterial = NatArt.Still; else pv.rend.sharedMaterial = NatArt.Mat; if (PropArt.Get(s.parts[i].m).bounds.max.y < tank.spec.size.y) DirtSurface.Glass(pv, tank); }
+        }
         public void AddGear(EquipType e, PM m)
         {
             var pv = PropView.Create(m, tank.slots[(int)e], false, false); Rt.local.Add(new PropRt { id = Rt.local.Count + 1, def = ItemDB.ByModel(m), v = pv, tank = rt.id, slot = (int)e });

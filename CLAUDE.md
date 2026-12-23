@@ -24,7 +24,7 @@ Read this first, then [`GAMESTATE.md`](GAMESTATE.md) (status, next steps, known 
   Project: this repo root. If the editor has the project open, batch builds fail: use a second clone for the batch loop.
 * Packages: URP 17.7, Input System 6.7, uGUI + TMP 2.7, Netcode for GameObjects 2.14, Unity Transport.
 * Shell: the `Tools/*.sh` scripts are for **Git Bash** on Windows. Blender is at
-  `E:/SteamLibrary/steamapps/common/Blender/blender.exe`: the terrarium animals, plants, decor, walls and floors are modelled in it, headless, through the
+  `E:/SteamLibrary/steamapps/common/Blender/blender.exe`: the terrarium animals, plants, decor, walls, floors and the aquascapes are modelled in it, headless, through the
   Blender MCP (scripts, how-to and the `.blend` in [`Tools/blender`](Tools/blender/README.md)). Everything else is procedural.
 
 ## Build and test loop (the fast path)
@@ -97,6 +97,9 @@ Tools/run.sh -tf_test terra            # a terrarium from the box to the first n
                                        # -tf_what job | setup (-tf_loc N -tf_biome 0..2: a whole terrarium job, tj*), store (Scales & Tails, st*), animals (an_NN, -tf_from -tf_to), sets (every wall and floor), items, sizes,
                                        # old (-tf_slot N: does a copy of an older save still load)
 TF_MODE=terra Tools/lan.sh             # two players: the client lets animals in, sprays, feeds, wipes: TERRAHOST OK, TERRAJOIN OK, identical "sums"
+Tools/run.sh -tf_test scape            # the 16 finished aquascapes, front + side (sc_NN, sd_NN; -tf_from -tf_to), build time, triangles: SCAPE OK (pics) / FAIL
+                                       # -tf_what fit (what sticks out of the glass, no pictures), items (every piece), build (-tf_scape N: by hand, snap, reward, save), job (-tf_from -tf_to: a job with each, can all dirt be reached), store
+TF_MODE=scape Tools/lan.sh             # two players in a job with a full tank: same pieces, same dirt from the first second, the client scrubs: SCAPEHOST OK, SCAPEJOIN OK, identical "fresh" and "late" sums
 Tools/run.sh -tf_test looks            # every wallpaper and floor, shop and back room, + the Interior tab (lk_*; -tf_from / -tf_to): LOOKS OK / FAIL
 Tools/run.sh -tf_test toollook -tf_what hand # every hand tool in every tier (th_*); -tf_what use = sponge, brush, vac, net at work (tu_*); water = siphon, washer, hose, mop (tw_*): TOOLLOOK OK / FAIL
 TF_MODE=tool Tools/lan.sh              # two players: the client uses every tool, the host watches (tc_*): TOOLHOST OK, identical "sums"
@@ -110,6 +113,7 @@ Tools/run.sh -tf_test pick             # character select, each character picked
 Tools/lan.sh                           # host + client on one PC: van ride (VAN SYNC OK), then a job; "sums" lines must be identical
 Tools/run.sh -tf_test netui            # host addresses (pause, Crew app) + join to a dead IP: readable error, NETUI OK
 ```
+* `TF_JOBS=8 Tools/build.sh` = fewer worker processes: use it when memory is short ("out of memory" from the shader compiler, the importer or bee: something else holds the RAM and the page file can't grow).
 * `TF_BUILD_DIR=<dir>` builds / runs a separate copy (e.g. `Build/Test`). Tests use game port **47790** by default
   (`TF_PORT` changes it). Never run them on 47770 while the owner's game is open: test clients joined the owner's
   running game once (since fixed: solo games now refuse joins).
@@ -245,6 +249,9 @@ Tools/run.sh -tf_test netui            # host addresses (pause, Crew app) + join
   carrier (the bucket for animals: `World.BoxFor`), droppings, `Game/JobsTerra.cs` = jobs (`JobOffer.water == Land`, `Task.Climate`), `Game/TownTerra.cs` = the store Scales & Tails and `TerraSets`
   (which floors, walls and decor go with which `Biome`). Gear slots: Heater = heat lamp, Light = UV, Filter = rain (`ItemDB.LandEquip`). Items for terrariums carry `.Ld()` (`ItemDef.land`): filter
   them out of every pool meant for aquariums. Models: `BlendArt.Mesh(name)` / `BlendArt.Put(mb, name, …)` from `Resources/Terra`. New tool: `ToolId.Mister`.
+* **Aquascapes** ([`docs/AQUASCAPES.md`](docs/AQUASCAPES.md)): 75 realistic pieces (`PM.S_*`, `PropArt.IsNatural`) from Blender (`Resources/Scape/*.bytes`) with their own shader (`TF_Natural`, material `NatArt.Mat`; the mesh's UV says
+  which texture slice a triangle wears, > 31 = a leaf). `Game/Scapes.cs` = the 16 finished pictures (`ScapeDef`: tank, floor, wall, `parts`, `set` = signature pieces) and everything that reads them: `Snap` (building), `Complete` (reward),
+  `Keep` (stone stays inside the glass; leaves are cut by the shader: `DirtSurface.Glass`), `Reachable` (dirt only where a player can see it), `For(job)` / `Dress` (jobs: `Scapes.JobBit` in `JobOffer.tasks`). `World.S_Scape` puts one into a tank. Positions are seen from the front: x right, y away.
 * **The town is kept between trips** (`Game/TownKeep.cs`): `BuildTown` (Town.cs, in small steps with `yield return`) runs once, behind the title
   screen (`Locations.Warm`) or on the first load, under its own root "Town". `Town(root, info)` then only moves it under the new location, hides
   the active job's lot, and switches stations and lights off at a job (`Interact.enabled`, so check that when you look for an `Interact`).
@@ -389,6 +396,8 @@ Tools/run.sh -tf_test netui            # host addresses (pause, Crew app) + join
   gamepad; toasts and tool hints pass through it. `GameRoot.Awake` forces the invariant culture ("$4,321" on a German PC too).
 * Two tests at once fight over the log file and the game port, and load the PC: one after the other (`Tools/seq.sh`).
 * `Graphics.Blit` leaves its target active: put `RenderTexture.active` back afterwards, or the next screen clear wipes that texture (an empty hotbar slot).
+* A shader error can be stale: Unity caches the failed compile ("out of memory" too) and repeats it in every later build until the shader's code really changes (a comment is not always enough).
+* Pieces of a scape and other leaf models are full of crossing faces on purpose: `ZFight` skips them, `NoFights` never sees them (they come from files).
 * `WaitForEndOfFrame` never returns without a window: take pictures with `Boot.Shot` only.
 * The `pad` test swaps in a virtual mouse and keyboard; never warp or drive the real cursor in a test (someone may be using the PC).
 * Never use `??` or `?.` on UnityEngine.Object (destroyed objects aren't null). Use explicit `!= null`.

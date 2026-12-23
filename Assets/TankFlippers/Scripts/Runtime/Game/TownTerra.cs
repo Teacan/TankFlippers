@@ -62,10 +62,11 @@ namespace TF
         static readonly Rect ScalesLot = MM(49.6f, 23.6f, 64.4f, 38.4f);
 
         /// <summary>A furnished display terrarium: floor, wall, decor, lamps, and animals that live in it.</summary>
-        public static LocalTank TerraDisplay(TankView tv, Biome biome, System.Random r, FishSpecies sp, int count, int props)
+        public static LocalTank TerraDisplay(TankView tv, Biome biome, System.Random r, FishSpecies sp, int count, int props, ScapeDef scape = null)
         {
             tv.SetWater(0f, 0f, Water.Land); var lt = tv.gameObject.AddComponent<LocalTank>(); lt.tank = tv; var s = tv.spec.size;
             float zb = -s.z * 0.5f + tv.backInset;
+            if (scape != null) { lt.AddScape(scape); lt.AddGear(EquipType.Heater, PM.THeatLamp); lt.AddGear(EquipType.Light, PM.TUVStrip); tv.SetHeat(1, true); if (sp != null) lt.AddFish(sp, count); return lt; }
             lt.AddDecor(TerraSets.BigOne(biome, r), new Vector3(-s.x * 0.24f, 0, Mathf.Lerp(zb, s.z * 0.5f, 0.42f)), -20f + r.Next(40));
             lt.AddDecor(PM.TWaterBowl, new Vector3(s.x * 0.34f, 0, s.z * 0.22f), r.Next(360));
             for (int i = 0; i < props; i++)
@@ -107,7 +108,7 @@ namespace TF
                 foreach (var sp in TerraSets.Pick(r, b, 2, 0, 2))
                 {
                     var spec = TerraSpec(new Vector3(1.4f, 0.55f, 0.55f), b, k, k % 2 == 0 ? 1 : 0, 1, 0.78f, r); spec.seed = 40 + k;
-                    FishTank(root, info, sp, spec, new Vector3(X1 - 1.5f - k * 3.36f, 0, Z1 - 0.62f), 180, sp.length > 0.5f ? 1 : 2, false, b, 3); k++; yield return null;
+                    FishTank(root, info, sp, spec, new Vector3(X1 - 1.5f - k * 3.36f, 0, Z1 - 0.62f), 180, sp.length > 0.5f ? 1 : 2, false, b, 3, k == 3 ? Scapes.All[13] : null); k++; yield return null;
                 }
             Label(root, "DESERT", new Vector3(X1 - 3.2f, 2.6f, Z1 - 0.12f), 180, 0.34f, H("b0642a")); Label(root, "WOODLAND", new Vector3(X0 + 3.2f, 2.6f, Z1 - 0.12f), 180, 0.34f, H("6a5a2a"));
             // three towers of rainforest on the right
@@ -115,7 +116,7 @@ namespace TF
             foreach (var sp in TerraSets.Pick(r, Biome.Rainforest, 3, 0, 2, 0.4f))
             {
                 var spec = TerraSpec(new Vector3(0.85f, 1.15f, 0.6f), Biome.Rainforest, k == 1 ? 2 : k == 2 ? 4 : 0, 0, 1, 0.62f, r); spec.seed = 50 + k;
-                FishTank(root, info, sp, spec, new Vector3(X1 - 0.62f, 0, 28.6f + k * 2.5f), -90, 2, false, Biome.Rainforest, 4); k++; yield return null;
+                FishTank(root, info, sp, spec, new Vector3(X1 - 0.62f, 0, 28.6f + k * 2.5f), -90, 2, false, Biome.Rainforest, 4, k == 0 ? Scapes.All[11] : k == 2 ? Scapes.All[12] : null); k++; yield return null;
             }
             Label(root, "RAINFOREST", new Vector3(X1 - 0.12f, 2.75f, 31.1f), -90, 0.34f, H("2f7a3a"));
             // animal of the week, right behind the window
@@ -142,12 +143,12 @@ namespace TF
                 int next = 0;
                 foreach (var face in new[] { -1f, 1f })
                 {
-                    var stock = g == 1 ? decor : face < 0 ? front : beds; if (g == 0) next = 0; int per = stock == beds ? 5 : Per;
+                    var stock = g == 1 ? decor : face < 0 ? front : beds; if (g == 0) next = 0; int per = stock == beds ? Mathf.Max(5, (beds.Count + 2) / 3) : stock == decor ? Mathf.Max(Per, (decor.Count + 5) / 6) : Per;
                     for (int lv = GL - 1; lv >= 0; lv--)
                         for (int i = 0; i < per && next < stock.Count; i++)
                         {
                             var p = new Vector3(gc.x - face * (i - (per - 1) * 0.5f) * (GW - 0.3f) / per, TownArt.ShelfY(GH, GL, lv), gc.z + face * GD * 0.25f);
-                            ShopItem(root, info, StoreScales, stock[next++], p, face > 0 ? 0 : 180, new Vector3(per == 5 ? 0.9f : 0.72f, (GH - 0.2f) / GL - 0.1f, GD * 0.42f), GD * 0.25f + 0.014f); yield return null;
+                            ShopItem(root, info, StoreScales, stock[next++], p, face > 0 ? 0 : 180, new Vector3(Mathf.Min(stock == beds ? 0.9f : 0.72f, (GW - 0.4f) / per), (GH - 0.2f) / GL - 0.1f, GD * 0.42f), GD * 0.25f + 0.014f); yield return null;
                         }
                 }
             }
@@ -156,7 +157,7 @@ namespace TF
                 var led = new MB(); const float GZ = 32.6f, GLen = 6.7f; led.RoundBox(new Vector3(0.03f, 1.12f, 0), new Vector3(0.05f, 1.6f, GLen + 0.2f), 0.02f, C("f0e2c0"), 1);
                 for (int row = 0; row < 2; row++) { float y = 0.52f + row * 0.75f; led.RoundBox(new Vector3(0.14f, y, 0), new Vector3(0.2f, 0.035f, GLen), 0.01f, moss, 1); led.RoundBox(new Vector3(0.24f, y - 0.012f, 0), new Vector3(0.02f, 0.075f, GLen), 0.006f, C("f0e2c0"), 1); }
                 EnvArt.Obj("WallGallery", led, root, new Vector3(X0 + 0.02f, 0, GZ), 0, false); Solid(new Vector3(X0 + 0.14f, 1f, GZ), new Vector3(0.26f, 2f, GLen));
-                for (int i = 0; i < walls.Count; i++) { ShopItem(root, info, StoreScales, walls[i], new Vector3(X0 + 0.15f, 0.54f + (1 - i / 7) * 0.75f, GZ + (3f - i % 7) * 0.93f), 90, new Vector3(0.74f, 0.54f, 0.17f), 0.106f); yield return null; }
+                int per = Mathf.Max(7, (walls.Count + 1) / 2); for (int i = 0; i < walls.Count; i++) { ShopItem(root, info, StoreScales, walls[i], new Vector3(X0 + 0.15f, 0.54f + (1 - i / per) * 0.75f, GZ + ((per - 1) * 0.5f - i % per) * 6.51f / per), 90, new Vector3(5.18f / per, 0.54f, 0.17f), 0.137f); yield return null; }
                 Label(root, "BACK WALLS", new Vector3(X0 + 0.12f, 2.35f, GZ), 90, 0.32f, H("4a6a2c"));
             }
             // the counter

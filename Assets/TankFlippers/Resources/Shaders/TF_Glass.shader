@@ -99,7 +99,7 @@ Shader "TF/Glass"
 
                 // base glass
                 half3 col = _Tint.rgb;
-                half alpha = _Tint.a + fres * 0.25;
+                half alpha = _Tint.a * 0.4 + fres * 0.22; // (clean glass is seen through, not looked at)
 
                 // cartoon glass streaks
                 float diag = (i.positionOS.x * 1.1 + i.positionOS.y * 1.6) * 1.4;

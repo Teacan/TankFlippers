@@ -24,7 +24,11 @@ namespace TF
             Forest = 11, Branches = 12, Bamboo = 13, Moss = 14, Plants = 15, Grass = 16, Waterfall = 17, SandFall = 18, Reef = 19, Kelp = 20,
             Mangrove = 21, Temple = 22, Wreck = 23, Ice = 24,
             // terrariums only (from `Land` on)
-            Land = 25, Cork = 25, TreeFern = 26, Burrow = 27, Ledges = 28, Fig = 29, JungleWall = 30, Coconut = 31, LostCity = 32, Termite = 33, Pueblo = 34, DesertPic = 35, RainPic = 36, SavannaPic = 37;
+            Land = 25, Cork = 25, TreeFern = 26, Burrow = 27, Ledges = 28, Fig = 29, JungleWall = 30, Coconut = 31, LostCity = 32, Termite = 33, Pueblo = 34, DesertPic = 35, RainPic = 36, SavannaPic = 37,
+            // for aquascapes: nothing but light, or nothing at all
+            LightScreen = 38, TealFilm = 39, BlackFilm = 40;
+        /// <summary>Is it made for terrariums?</summary>
+        public static bool IsLand(int i) => i >= Land && i <= SavannaPic || i == BlackFilm;
 
         public static readonly BackDef[] All =
         {
@@ -66,10 +70,13 @@ namespace TF
             new BackDef("Desert Poster", 22, 0, false, "Dunes at sundown, with a very small caravan of beetles.", "TPDesert"),
             new BackDef("Rainforest Poster", 24, 0, false, "Mist, giant trees and a toucan who refused to pose.", "TPRainforest"),
             new BackDef("Savanna Poster", 22, 1, false, "One tree, one sun, a lot of grass. That's the savanna, that's the poster.", "TPSavanna"),
+            new BackDef("Light Screen", 58, 2, false, "Frosted white with a glow from above. Makes any stone look like art."),
+            new BackDef("Deep Teal Film", 26, 1, false, "Dark blue-green, getting darker. Greens jump right out of it."),
+            new BackDef("Black Film", 20, 0, false, "Plain black for terrariums. The jungle does the rest."),
         };
         public static int Count => All.Length;
         /// <summary>Does it suit fresh / salt water? (roots, moss and meadows belong to rivers, reefs and wrecks to the sea)</summary>
-        public static bool Fits(int i, Water w) => w == Water.Land || i >= Land ? w == Water.Land && i >= Land : w == Water.Salt ? i <= Space && i != Jungle || i == Slate || i == Basalt || i == Lava || i >= SandFall && i != Mangrove : i != Ocean && i != Reef && i != Kelp && i != Wreck && i != SandFall;
+        public static bool Fits(int i, Water w) => w == Water.Land || IsLand(i) ? w == Water.Land && IsLand(i) : i >= LightScreen ? true : w == Water.Salt ? i <= Space && i != Jungle || i == Slate || i == Basalt || i == Lava || i >= SandFall && i != Mangrove : i != Ocean && i != Reef && i != Kelp && i != Wreck && i != SandFall;
         public static BackDef Get(int i) => i >= 0 && i < All.Length ? All[i] : All[0];
         public static string[] Names { get { if (names == null) { names = new string[All.Length]; for (int i = 0; i < names.Length; i++) names[i] = All[i].name; } return names; } }
         static string[] names;

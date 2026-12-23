@@ -1,7 +1,8 @@
 """Blender writes absolute folders (with the Windows user name) into every .blend. The repository is public: run this after save.py, before a commit.
-Needs Blender's own Python (it knows zstd):  <Blender>/5.3/python/bin/python.exe Tools/blender/scrub.py"""
+Needs Blender's own Python (it knows zstd):  <Blender>/5.3/python/bin/python.exe Tools/blender/scrub.py [scapes.blend]"""
 import os, re
-P = os.path.join(os.path.dirname(os.path.abspath(__file__)), "terrarium.blend")
+import sys
+P = os.path.join(os.path.dirname(os.path.abspath(__file__)), sys.argv[1] if len(sys.argv) > 1 else "terrarium.blend")
 raw = open(P, "rb").read()
 try:
     import io, zstandard as z
@@ -12,7 +13,7 @@ except ImportError:
     data = z.decompress(raw)
     pack = lambda d: z.compress(d, 12)
 b = bytearray(data)
-found = list(re.finditer(rb"[A-Z]:[\\/][^\0]{2,250}\0", data))
+found = list(re.finditer(rb"[A-Z]:[\\/][^\0]{8,250}\0", data))
 for m in found:
     if re.match(rb"[A-Z]:[\\/][ -~]+\0$", m.group()):
         b[m.start():m.end()] = b"//" + b"\0" * (m.end() - m.start() - 2)

@@ -44,7 +44,7 @@ namespace TF
             if (i < TownView.Walkers) { TownView.Walker(i, keep); if (i == TownView.Walkers - 1) Folk.Release(); return true; }
             i -= TownView.Walkers;
             if (i < keepInfo.keepers.Count) { TownView.ShopKeeper(i, keepInfo.keepers[i].look, keep); Folk.Release(); return true; }
-            i -= keepInfo.keepers.Count;
+            i -= keepInfo.keepers.Count; if (i-- == 0) { NatArt.Init(); return true; }
             if (i < ItemDB.All.Count) { if (ItemDB.All[i].model != PM.None) PropArt.Get(ItemDB.All[i].model); return true; }
             return false;
         }

@@ -64,6 +64,7 @@ namespace TF
             j.pay = Mathf.RoundToInt((75 + def.level * 60 + nt * 20 + area * 42) * (0.9f + (float)rng.NextDouble() * 0.3f) * (venue ? 1.4f : 1f));
             j.stars = Mathf.Clamp(def.level / 2 + 1, 1, 5);
             j.blurb = Text(j, Blurbs, rng) + " It's " + Zone(biome) + " in there: " + Need(biome) + (j.broken > 0 ? " The lamp gave up, a new one is by the van." : "") + (j.Has(Task.GravelSwap) ? " They want a new floor, too: it came with the van." : "") + (j.decorWanted > 0 ? " New decorations are packed." : "");
+            Scapes.Dress(j);
             return j;
         }
         static string Need(Biome b) => b == Biome.Desert ? "warm and dry." : b == Biome.Woodland ? "mild, not too dry." : "warm and dripping wet. Bring the spray bottle.";
@@ -162,10 +163,12 @@ namespace TF
         void PopulateTerra(JobOffer j)
         {
             var rng = new System.Random(j.seed); var def = Locations.Def(j.loc); var biome = TerraJobs.BiomeOf(j); int maxR = Mathf.Clamp(def.level / 2, 0, 3), left = j.fish, broken = j.broken, junk = j.junk, slots = info.tankSlots.Count;
+            int si = Scapes.For(j); var scape = si < 0 ? null : Scapes.All[si];
             for (int ti = 0; ti < slots; ti++)
             {
                 var slot = info.tankSlots[ti]; var spec = slot.spec; spec.water = Water.Land; spec.background = TerraWallPick(rng, biome, def.level); spec.substrate = (spec.substrate & ~127) | TerraFloorPick(rng, biome, def.level, -1);
-                var t = S_SpawnTank(spec, slot.pos, slot.yaw, 0f, 0f, Water.Land, rng.Next(1, 99999), (byte)j.dirt, false);
+                var sc = ti == 0 ? scape : null; var at = slot.pos; if (sc != null) { spec = sc.Spec(spec); at = Scapes.Back(sc, slot.pos, slot.yaw, slot.spec.size); }
+                var t = S_SpawnTank(spec, at, slot.yaw, 0f, 0f, Water.Land, rng.Next(1, 99999), (byte)j.dirt, false);
                 // lamps, and in a rainforest maybe rain
                 var gear = TerraGear(rng, biome, false); bool lampOut = false;
                 foreach (var et in gear)
@@ -175,6 +178,7 @@ namespace TF
                     if (bad) { jobSlotsNeeded[t.id * 8 + (int)et] = 1; S_SpawnProp(ItemDB.Package, LoadSpot(loadNext++), LoadRot, false, -1, -1, 0, 0, ed.id, 1); }
                 }
                 int nd = Mathf.Clamp(Mathf.RoundToInt(spec.size.x * 3.2f + 2 + rng.Next(0, 2)), 3, 14);
+                if (sc != null) { nd = 0; S_Scape(t, sc, (byte)Mathf.Clamp(j.dirt + 20, 0, 255), rng); }
                 for (int k = 0; k < nd; k++)
                 {
                     var pm = k == 0 ? TerraSets.BigOne(biome, rng) : k == 1 ? PM.TWaterBowl : k % 5 == 4 && spec.size.x > 1.5f ? TerraSets.BigOne(biome, rng) : TerraSets.SmallOne(biome, rng); var d = ItemDB.ByModel(pm); if (d == null) continue;

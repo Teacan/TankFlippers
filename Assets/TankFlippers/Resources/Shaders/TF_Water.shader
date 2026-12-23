@@ -104,7 +104,7 @@ Shader "TF/Water"
                 alpha = lerp(alpha, _MurkColor.a, _Murk * (0.5 + 0.5 * a));
                 // clean tank water is seen through, not looked at: a deep tint instead of a bright haze over what's behind it
                 half clr = _Clear * (1.0 - saturate(_Murk * 2.5)) * step(N.y, 0.5);
-                col *= 1.0 - 0.6 * clr; alpha *= 1.0 - 0.45 * clr;
+                col *= 1.0 - 0.82 * clr; alpha *= 1.0 - 0.45 * clr;
 
                 Light ml = GetMainLight();
                 half up = saturate(N.y);
@@ -136,9 +136,9 @@ Shader "TF/Water"
                 col = lerp(col, _FoamColor.rgb, contact * 0.5 * up);
 
                 half fres = pow(1.0 - saturate(dot(N, V)), 3.0);
-                col += fres * 0.15;
+                col += fres * 0.15 * (1.0 - 0.6 * clr);
                 col *= (0.75 + 0.25 * ml.color) ;
-                col += _TF_AmbientSky * 0.05;
+                col += _TF_AmbientSky * 0.05 * (1.0 - 0.8 * clr);
                 // hood LED: without it the water looks dim and murky-blue; with it, it glows from the top down
                 half vert = up > 0.5 ? 1.0 : saturate(i.uv.y);
                 half room = saturate(_TF_RoomLight);

@@ -10,6 +10,9 @@ namespace TF
         public MeshRenderer rend;
         public MeshFilter mf;
         public BoxCollider col;
+        /// <summary>A piece of an aquascape is touched on its own shape, not on a box round it (a wave of stone is mostly gaps).</summary>
+        public MeshCollider hull;
+        public void SetCol(bool on) { if (hull != null) hull.enabled = on; else if (col != null) col.enabled = on; }
         public DirtSurface dirt;
         float sway, swayAmp;
 
@@ -34,13 +37,14 @@ namespace TF
                 vis.layer = gameObject.layer;
                 mf = vis.AddComponent<MeshFilter>();
                 rend = vis.AddComponent<MeshRenderer>();
-                rend.sharedMaterial = IsPlant(m) ? Mats.VertexCullOff : Mats.Vertex;
+                rend.sharedMaterial = PropArt.Mat(m);
                 col = vis.AddComponent<BoxCollider>();
             }
             mf.sharedMesh = mesh;
             var b = mesh.bounds;
             col.center = b.center;
             col.size = Vector3.Max(b.size, Vector3.one * 0.03f);
+            if (PropArt.IsNatural(m) && hull == null) { hull = rend.gameObject.AddComponent<MeshCollider>(); hull.sharedMesh = BlendArt.Hull(m.ToString()); col.enabled = false; }
             if (Shelves.IsShelf(m) && GetComponent<ShelfView>() == null) ShelfView.Attach(this, m);
             if (withDirt && dirt == null && m != PM.Creation) // a creation gets its dirt once its parts are known
             {
@@ -50,13 +54,13 @@ namespace TF
                 int Res(float v) => Mathf.Clamp(Mathf.RoundToInt(v * 90f), 4, 28);
                 dirt.Setup(rend, b.min - Vector3.one * 0.01f, sz, Res(sz.x), Res(sz.y), Res(sz.z));
                 dirt.MaskToMesh(mesh);
-                dirt.owner = this;
+                dirt.owner = this; if (PropArt.IsNatural(m)) dirt.finish = 0.1f; // (a thousand leaves: nobody should have to hunt for the last speck)
             }
             if (m == PM.Bucket && water == null) water = BucketWater(transform);
             if (m == PM.CleanTable && GetComponent<CleanTableView>() == null) CleanTableView.Attach(this);
             if (m == PM.FishBag) BagView.Attach(this); if (m == PM.CritterBox) BoxView.Attach(this);
             if (PropArt.HasLid(m)) ChestView.Attach(this, m, brk);
-            swayAmp = IsPlant(m) && !Stiff(m) ? 2.5f : 0f;
+            swayAmp = IsPlant(m) && !Stiff(m) && !PropArt.IsNatural(m) ? 2.5f : 0f;
             sway = Random.value * 10f;
         }
 
@@ -64,17 +68,18 @@ namespace TF
         public void BuildCreation(System.Collections.Generic.List<Part> parts, int id)
         {
             var mb = new MB();
-            bool plant = false;
+            bool plant = false, nat = false;
             foreach (var pt in parts)
             {
                 var d = ItemDB.Get(pt.item);
                 if (d == null || d.model == PM.Creation) continue;
-                plant |= IsPlant(d.model);
+                plant |= IsPlant(d.model); nat |= PropArt.IsNatural(d.model);
                 mb.Append(PropArt.Get(d.model, false), Matrix4x4.TRS(pt.pos, pt.rot, Vector3.one * d.scale), new Color32(255, 255, 255, 255));
             }
+            mb.keepFlush |= nat; // (leaves by the thousand: nothing to compare face by face)
             var mesh = mb.ToMesh("creation_" + id);
             mf.sharedMesh = mesh;
-            if (plant) rend.sharedMaterial = Mats.VertexCullOff;
+            if (nat) rend.sharedMaterial = NatArt.Still; else if (plant) rend.sharedMaterial = Mats.VertexCullOff;
             var b = mesh.bounds;
             col.center = b.center;
             col.size = Vector3.Max(b.size, Vector3.one * 0.03f);
@@ -145,7 +150,7 @@ namespace TF
             water.localScale = new Vector3(r, 1, r);
         }
 
-        public static bool IsPlant(PM m) => m >= PM.JavaFern && m <= PM.CactusPlant || m == PM.PlasticPlant || m >= PM.TBromeliad && m <= PM.TSavannaGrass;
+        public static bool IsPlant(PM m) => m >= PM.JavaFern && m <= PM.CactusPlant || m == PM.PlasticPlant || m >= PM.TBromeliad && m <= PM.TSavannaGrass || m >= PM.S_JavaFern && m <= PM.S_MMiniChristmas;
         static bool Stiff(PM m) => m == PM.TBarrelCactus || m == PM.TPricklyPear || m == PM.TJade || m == PM.TAloe || m == PM.TSnakePlant || m == PM.TMoss;
 
         void Update()

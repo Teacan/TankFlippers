@@ -480,7 +480,7 @@ namespace TF
             bool mine = locId == 0 && t.shop, ordered = jobBack.TryGetValue(tid, out int want);
             if (!mine && !ordered) { S_Toast("The client likes the wall they have. Yours goes into your own tanks.", ToastKind.Warn, from); return; }
             if (!mine && want != type) { S_Toast("The client ordered the " + BackArt.Get(want).name + " for this one.", ToastKind.Warn, from); return; }
-            if (type > 0 && type >= BackArt.Land != t.Land) { S_Toast(t.Land ? "That one is made for aquariums. Terrariums get cork, clay and jungle (AquaMart > Setup)." : "That wall is made for terrariums. It would fall apart in water.", ToastKind.Warn, from); return; }
+            if (type > 0 && BackArt.IsLand(type) != t.Land) { S_Toast(t.Land ? "That one is made for aquariums. Terrariums get cork, clay and jungle (AquaMart > Setup)." : "That wall is made for terrariums. It would fall apart in water.", ToastKind.Warn, from); return; }
             if (old == type) { S_Toast(type == 0 ? "There's nothing behind this tank already." : "That's the one it already has.", ToastKind.Info, from); return; }
             foreach (var d in tiny.Values) if (d.tank == tid && d.state == 3) { S_Toast("There's a diver in there! Out first.", ToastKind.Warn, from); return; }
             S_RemoveProp(p);
@@ -649,7 +649,7 @@ namespace TF
                         if (CarriedBy(from) != NoOne) { S_Toast("Your hands are full of tiny friend. [G] puts them down.", ToastKind.Info, from); break; }
                         if (bench.prop == id) { bench = new BenchState(); SendBench(); }
                         if (p.def.model == PM.Bucket && CountFish(FC.Bucket, p.id) > 0 && false) break;
-                        if (p.count == 1 && Rides.KindOf(p.def.model).mode == RideMode.Float) { E(Op.PropContent).I(p.id).I(p.content).I(0); Commit(); } // lifted out: no longer afloat
+                        if (p.count == 1 && Rides.Floats(p.def.model)) { E(Op.PropContent).I(p.id).I(p.content).I(0); Commit(); } // lifted out: no longer afloat
                         E(Op.PropHold).I(id).U(from); Commit();
                         S_Sound(SfxId.Pick, p.T.position);
                         break;
@@ -668,6 +668,7 @@ namespace TF
                                 var inner = t.v.spec.size * 0.5f;
                                 lp.x = Mathf.Clamp(lp.x, -inner.x + 0.04f, inner.x - 0.04f);
                                 lp.z = Mathf.Clamp(lp.z, -inner.z + 0.04f, inner.z - 0.04f);
+                                Scapes.Keep(p.def, t.v, ref lp, Mathf.DeltaAngle(t.v.transform.eulerAngles.y, rot.eulerAngles.y));
                                 lp.y = Mathf.Max(lp.y, t.v.baseY - 0.02f);
                                 if (t.v.backDirt != null) lp.z = Mathf.Max(lp.z, Mathf.Min(t.v.BackZ(lp.x, 0.03f, lp.y, lp.y + 0.05f) + 0.02f, inner.z - 0.04f));
                                 pos = t.v.LocalToWorld(lp);
@@ -678,7 +679,7 @@ namespace TF
                         else tank = -1;
                         E(Op.PropPlace).I(id).V(pos).Q(rot).I(tank).I(slot); Commit();
                         S_Sound(SfxId.Place, pos);
-                        if (tank >= 0) S_Fx(6, pos, Vector3.up);
+                        if (tank >= 0) { S_Fx(6, pos, Vector3.up); ScapePlaced(p, from); }
                         break;
                     }
                 case Cmd.Throw:
@@ -940,7 +941,7 @@ namespace TF
                         if (!tanks.TryGetValue(tid, out var t) || t.v == null || t.v.spec.Pond) break;
                         var pnp = NetPlayer.Get(from);
                         if (pnp == null || Vector3.Distance(pnp.transform.position, t.v.transform.position) > Mathf.Max(t.v.spec.size.x, t.v.spec.size.z) * 0.5f + 2.5f) break;
-                        if (p.def.substrate >= FloorArt.Land != t.Land) { S_Toast(t.Land ? "That's aquarium gravel. A terrarium wants soil, sand or moss (AquaMart > Setup)." : "That's a terrarium floor. In water it turns into soup.", ToastKind.Warn, from); break; }
+                        if (FloorArt.IsLand(p.def.substrate) != t.Land) { S_Toast(t.Land ? "That's aquarium gravel. A terrarium wants soil, sand or moss (AquaMart > Setup)." : "That's a terrarium floor. In water it turns into soup.", ToastKind.Warn, from); break; }
                         if (t.gravelOut < 0.99f) { S_Toast("Scoop the old gravel out first: drain the tank, then hold E on the gravel with empty hands.", ToastKind.Warn, from); break; }
                         S_RemoveProp(p);
                         t.pouring = true; jobGravelPoured.Add(t.id);
@@ -1706,25 +1707,28 @@ namespace TF
             bool pond = Locations.IsPond(j.loc);
             // ponds get stones, wood and hardy plants (plus the odd gnome), not castles and shipwrecks
             string[] pondDecor = { "River Stones", "Slate Stack", "Lava Rock", "Driftwood", "Moss Ball", "Vallisneria", "Java Fern", "Anubias", "Garden Gnome", "Stone Head" };
-            foreach (var d in ItemDB.All) if ((d.cat == ItemCat.Decor || d.cat == ItemCat.Plant) && (d.water == Water.None || d.water == j.water) && !d.hidden && !d.land && (!pond || System.Array.IndexOf(pondDecor, d.name) >= 0)) decorPool.Add(d);
+            foreach (var d in ItemDB.All) if ((d.cat == ItemCat.Decor || d.cat == ItemCat.Plant) && (d.water == Water.None || d.water == j.water) && !d.hidden && !d.land && Scapes.Loose(d) && (!pond || System.Array.IndexOf(pondDecor, d.name) >= 0)) decorPool.Add(d);
             if (decorPool.Count == 0) foreach (var d in ItemDB.All) if (d.cat == ItemCat.Decor && !d.hidden) decorPool.Add(d);
             // the ocean park: only today's tanks are dirty, the others are clean show tanks (stocked, but not part of the job)
             bool park = Locations.Massive(j.loc); int todayA = -1, todayB = -1;
             if (park) { Jobs.ParkToday(j.seed, out todayA, out todayB); decorPool.RemoveAll(d => System.Array.IndexOf(ParkDecorNo, d.name) >= 0); }
+            int si = Scapes.For(j); var scape = si < 0 ? null : Scapes.All[si];
             for (int ti = 0; ti < info.tankSlots.Count; ti++)
             {
                 var slot = info.tankSlots[ti];
                 var spec = slot.spec;
-                spec.water = j.water;
+                spec.water = j.water; var sc = ti == 0 ? scape : null; var at = slot.pos;
+                if (sc != null) { spec = sc.Spec(spec); at = Scapes.Back(sc, slot.pos, slot.yaw, slot.spec.size); }
                 bool show = park && ti != todayA && ti != todayB;
                 int dirt = show ? 0 : j.dirt;
                 float murk = dirt / 255f * 0.65f;
-                var t = S_SpawnTank(spec, slot.pos, slot.yaw, 1f, murk, j.water, rng.Next(1, 99999), (byte)dirt, false);
+                var t = S_SpawnTank(spec, at, slot.yaw, 1f, murk, j.water, rng.Next(1, 99999), (byte)dirt, false);
                 t.show = show;
                 // equipment
                 var types = pond ? new List<EquipType> { EquipType.Filter, EquipType.AirPump }
                                  : new List<EquipType> { EquipType.Filter, EquipType.Heater, EquipType.Light, j.water == Water.Salt ? EquipType.Skimmer : EquipType.AirPump };
                 if (park) types.Clear(); // (the park has its own machine rooms)
+                if (sc != null && sc.open) types.Remove(EquipType.Light); // (something grows out of the top: no hood)
                 foreach (var et in types)
                 {
                     int tier = Mathf.Clamp(1 + def.level / 4, 1, 3);
@@ -1744,13 +1748,13 @@ namespace TF
                 }
                 // decor
                 int nDecor = pond ? 3 + rng.Next(0, 3) : Mathf.Min(24, Mathf.RoundToInt(spec.size.x * 4 + rng.Next(0, 3))); // a 14 m tank had 56
-                if (park) nDecor = slot.decor;
+                if (park) nDecor = slot.decor; if (sc != null) { nDecor = 0; S_Scape(t, sc, (byte)Mathf.Clamp(dirt + 30, 0, 255), rng); }
                 for (int k = 0; k < nDecor; k++)
                 {
                     var d = decorPool[rng.Next(decorPool.Count)];
                     var lp = new Vector3(((float)rng.NextDouble() - 0.5f) * spec.size.x * 0.85f, 0, ((float)rng.NextDouble() - 0.5f) * spec.size.z * 0.7f - spec.size.z * 0.05f);
-                    lp.y = t.v.baseY - 0.01f; lp = InFront(t.v, d, lp);
-                    var dp = S_SpawnProp(d.id, t.v.LocalToWorld(lp), t.v.transform.rotation * Quaternion.Euler(0, (float)rng.NextDouble() * 360, 0), false, t.id, -1, rng.Next(), (byte)(show ? 0 : Mathf.Clamp(j.dirt + 30, 0, 255)));
+                    lp.y = t.v.baseY - 0.01f; lp = InFront(t.v, d, lp); float dy = (float)rng.NextDouble() * 360; if (PropArt.IsNatural(d.model)) { Scapes.Keep(d, t.v, ref lp, dy); lp.y = t.v.BedY(lp.x, lp.z) - 0.005f; }
+                    var dp = S_SpawnProp(d.id, t.v.LocalToWorld(lp), t.v.transform.rotation * Quaternion.Euler(0, dy, 0), false, t.id, -1, rng.Next(), (byte)(show ? 0 : Mathf.Clamp(j.dirt + 30, 0, 255)));
                     jobDecorOrig[dp.id] = d.id;
                 }
                 // junk
@@ -1759,6 +1763,7 @@ namespace TF
                 for (int k = 0; k < nJunk; k++)
                 {
                     var lp = new Vector3(((float)rng.NextDouble() - 0.5f) * spec.size.x * 0.8f, t.v.baseY, ((float)rng.NextDouble() - 0.5f) * spec.size.z * 0.6f);
+                    if (sc != null) { lp.z = spec.size.z * (0.24f + 0.12f * (float)rng.NextDouble()); lp.y = t.v.BedY(lp.x, lp.z) + 0.01f; } // (in front of the picture, not inside a rock)
                     int junk = junkIds[rng.Next(3)]; lp = InFront(t.v, ItemDB.Get(junk), lp);
                     var p = S_SpawnProp(junk, t.v.LocalToWorld(lp), t.v.transform.rotation * Quaternion.Euler(0, rng.Next(360), rng.Next(-30, 30)), false, t.id, -1);
                     jobJunk.Add(p.id);
@@ -1770,7 +1775,8 @@ namespace TF
                 for (int k = 0; k < nFish; k++)
                 {
                     FishSpecies sp;
-                    if (park) sp = FishDB.ByName(slot.fish[k % slot.fish.Length]) ?? FishDB.Roll(rng, j.water, 1, false, false);
+                    if (sc != null) sp = FishDB.ByName(sc.fish[k % sc.fish.Length]) ?? FishDB.Roll(rng, j.water, 1, false, false);
+                    else if (park) sp = FishDB.ByName(slot.fish[k % slot.fish.Length]) ?? FishDB.Roll(rng, j.water, 1, false, false);
                     else if (j.loc == 11 && k == 0) sp = FishDB.ByName("Leviathan Guppy") ?? FishDB.Roll(rng, j.water, 4, true, true);
                     else if (pond) sp = FishDB.RollPond(rng, maxR, j.loc == 13, false);
                     else sp = FishDB.Roll(rng, j.water, maxR, j.loc == 7 || j.loc == 10, weird);
@@ -1841,7 +1847,7 @@ namespace TF
             Vector3 Next() => LoadSpot(loadNext++);
             int fishLeft = j.fish;
             var decorPool = new List<ItemDef>();
-            foreach (var d in ItemDB.All) if ((d.cat == ItemCat.Decor || d.cat == ItemCat.Plant) && (d.water == Water.None || d.water == j.water) && !d.hidden && !d.land && d.price >= 12) decorPool.Add(d);
+            foreach (var d in ItemDB.All) if ((d.cat == ItemCat.Decor || d.cat == ItemCat.Plant) && (d.water == Water.None || d.water == j.water) && !d.hidden && !d.land && Scapes.Loose(d) && d.price >= 12) decorPool.Add(d);
             for (int ti = 0; ti < info.tankSlots.Count; ti++)
             {
                 var slot = info.tankSlots[ti];
@@ -2147,7 +2153,7 @@ namespace TF
                 {
                     if (!t.shop) continue;
                     float clean = Mathf.Clamp01((t.v.AvgGlassAbsClean(0) + t.v.AvgGlassAbsClean(1)) * 0.5f);
-                    int decor = 0; foreach (var p in props.Values) if (p.tank == t.id && (p.def.cat == ItemCat.Decor || p.def.cat == ItemCat.Plant)) decor += Workshop.Beauty(p);
+                    int decor = 0; foreach (var p in props.Values) if (p.tank == t.id && (p.def.cat == ItemCat.Decor || p.def.cat == ItemCat.Plant)) decor += Workshop.Beauty(p); decor += ScapeBeauty(t);
                     var pfx = Plants.In(this, t.id);
                     float chance = Mathf.Clamp(0.15f + 0.35f * clean + decor * 0.01f + 0.08f * Plants.Stack(pfx[(int)PlantFx.Popular]) - 0.04f * pfx[(int)PlantFx.Fake], 0.05f, 0.8f);
                     float priceMul = 1f + 0.12f * Plants.Stack(pfx[(int)PlantFx.SellsMore]);

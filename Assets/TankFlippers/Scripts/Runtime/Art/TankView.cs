@@ -404,7 +404,7 @@ namespace TF
             if (line[0].x > line[line.Count - 1].x) line.Reverse(); // left to right, seen from the front
             var b = BackArt.Build(transform, spec.background, line, glassBottom, s.y, s.z, spec.seed * 31 + 7, shaped ? Mathf.Max(0f, -s.z * 0.5f - TankShape.BackZ(outline, 0f)) : 0f);
             if (b == null) return;
-            backRoot = b.root; rockWall = b.wall; backArt = b.w; backInset = b.inset;
+            backRoot = b.root; screen = spec.background == BackArt.LightScreen ? b.root.GetComponentInChildren<Renderer>() : null; screenLit = -1f; rockWall = b.wall; backArt = b.w; backInset = b.inset;
             if (b.wall == null) return;
             var bb = b.wall.GetComponent<MeshFilter>().sharedMesh.bounds;
             backDirt = b.wall.AddComponent<DirtSurface>();
@@ -727,6 +727,7 @@ namespace TF
         }
 
         Light led; Texture2D[] ledCookies;
+        Renderer screen; float screenLit = -1f; MaterialPropertyBlock screenMpb; static readonly int _EmissionColor = Shader.PropertyToID("_EmissionColor");
         bool ledOn, ledKnown; Color ledCol = Color.white; float ledK = 1f, ledShown = -1f, ledFlick;
         static readonly int _Lit = Shader.PropertyToID("_Lit"), _LedColor = Shader.PropertyToID("_LedColor");
 
@@ -775,6 +776,12 @@ namespace TF
                 led.intensity = shown * ledK * Mathf.Lerp(3.6f, 1.4f, Boot.RoomLight) * LedBoost * (Giant ? depth * 0.5f * K * depth * 0.5f * K : 1f); // (falloff doesn't scale with the tank)
                 led.color = ledCol;
                 led.cookie = NoCookie ? null : ledCookies[(int)(Time.time * 9f + index * 3) % TankLight.Frames];
+            }
+            if (screen != null && screenLit != shown)
+            {
+                // the light screen behind the glass goes on and off with the lamp
+                screenLit = shown; if (screenMpb == null) screenMpb = new MaterialPropertyBlock();
+                screenMpb.SetColor(_EmissionColor, Color.Lerp(ledCol, Color.white, 0.6f) * (shown * 0.62f)); screen.SetPropertyBlock(screenMpb);
             }
             if (waterMat != null)
             {
@@ -844,12 +851,17 @@ namespace TF
             Color32 deep = Color32.Lerp(cols[1], new Color32(24, 20, 22, 255), type == 3 ? 0.72f : 0.55f);
             Color32 Bed(float x, float z)
             {
-                if (coarse) return deep;
+                if (coarse) return deep; if (def.nat != null) return FloorArt.NatTint(def, x, z, spec.seed);
                 float n = Tex.Fbm(x * 9f + 7f, z * 9f + 3f, spec.seed + 5, 3), m = Tex.Fbm(x * 31f, z * 31f + 9f, spec.seed + 9, 2);
                 return Color32.Lerp(Color32.Lerp(cols[1], cols[0], Mathf.Clamp01(n * 1.6f - 0.3f)), cols[2], Mathf.Clamp01(m * 1.4f - 0.5f) * 0.6f);
             }
             int g0 = mb.VertCount;
-            if (ripple != null)
+            if (ripple != null && def.nat != null)
+            {
+                // raked for real: the pattern is in the ground, the texture stays the sand's own
+                float amp = 0.003f * qf; mb.Grid(new Vector3(0, glassBottom, 0), new Vector2(bw, bd), nx, nz, deep, (x, z) => hf(x, z) + ripple(x, z), (x, z) => { var c = Bed(x, z); float k = 0.9f + 0.16f * Mathf.Clamp(ripple(x, z) / amp, -1f, 1f); return new Color32((byte)Mathf.Min(255, c.r * k), (byte)Mathf.Min(255, c.g * k), (byte)Mathf.Min(255, c.b * k), 255); });
+            }
+            else if (ripple != null)
             {
                 // blown or raked sand: light crests, dark troughs
                 float amp = (type == FloorArt.Zen ? 0.0036f : 0.0058f) * qf; var crest = Color32.Lerp(cols[2], new Color32(255, 255, 255, 255), type == FloorArt.Zen ? 0.15f : 0f); var trough = Color32.Lerp(cols[1], cols[cols.Length - 1], type == FloorArt.Zen ? 0f : 0.6f); trough = Color32.Lerp(trough, new Color32(60, 40, 40, 255), type == FloorArt.Zen ? 0.34f : 0.2f);
@@ -932,7 +944,7 @@ namespace TF
             return mb.ToMesh("substrate");
         }
 
-        Material BedMat(int type) => FloorArt.Get(type).tile != null ? TerraFloor.Mat(type, spec.size.x, spec.size.z) : Mats.Bed;
+        Material BedMat(int type) => FloorArt.Get(type).tile != null ? TerraFloor.Mat(type, spec.size.x, spec.size.z) : FloorArt.Get(type).nat != null ? FloorArt.NatMat(type) : Mats.Bed;
 
         GameObject growthObj;
         /// <summary>What grows (or lies loose) on the floor: a second mesh whose tips sway. It wears the floor's dirt.</summary>

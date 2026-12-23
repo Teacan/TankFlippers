@@ -46,6 +46,11 @@ CBUFFER_START(UnityPerMaterial)
     float _FloorY;
     float4 _Scroll;
     half _LightMax;
+    half _Slice;
+    half _Gloss;
+    float _TileK;
+    float4 _GlassX;
+    float4 _GlassZ;
 CBUFFER_END
 
 float3 _TF_AmbientSky;
@@ -153,3 +158,5 @@ float TF_Caustic(float2 p, float t)
 }
 
 #endif
+
+// (also used by TF_Natural.shader)

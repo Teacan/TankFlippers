@@ -115,7 +115,11 @@ namespace TF
         }
 
         /// <summary>A model from Blender (terrariums): it has the enum's name in Resources/Terra.</summary>
-        public static bool IsBlend(PM m) => m >= PM.TCorkTunnel && m <= PM.CritterBox || m == PM.TCritterMix;
+        public static bool IsBlend(PM m) => m >= PM.TCorkTunnel && m <= PM.CritterBox || m == PM.TCritterMix || IsNatural(m);
+        /// <summary>A piece of an aquascape: real textures (NatArt) instead of flat colours, and a hull of its own to touch.</summary>
+        public static bool IsNatural(PM m) => m >= PM.S_ZenStones && m <= PM.S_MMiniChristmas;
+        /// <summary>What a prop's model is drawn with. `dry` = nothing on it moves (on a shelf, in a picture, behind the glass of a terrarium).</summary>
+        public static Material Mat(PM m, bool dry = false) => IsNatural(m) ? dry || ItemDB.ByModel(m)?.land == true ? NatArt.Still : NatArt.Mat : PropView.IsPlant(m) ? Mats.VertexCullOff : Mats.Vertex;
         /// <summary>Broken gear: sooty at the top, dull all over, and nothing on it glows.</summary>
         static Mesh Burnt(Mesh src)
         {
@@ -123,7 +127,7 @@ namespace TF
             for (int i = 0; i < c.Length; i++) { float n = Tex.Fbm(v[i].x * 28f + 3f, v[i].y * 28f + v[i].z * 21f, 5, 3), k = Mathf.Lerp(0.72f, 0.16f, Mathf.Clamp01((n - 0.42f) * 5f + (v[i].y - b.center.y) / Mathf.Max(0.02f, b.size.y) * 0.8f)); c[i] = new Color32((byte)(c[i].r * k), (byte)(c[i].g * k * 0.96f), (byte)(c[i].b * k * 0.92f), 255); }
             m.colors32 = c; return m;
         }
-        static int FloorOf(PM m) => m >= PM.TFCoco && m <= PM.TFLeca ? m - PM.TFCoco + FloorArt.Land : m >= PM.FloorCoral ? m - PM.FloorCoral + FloorArt.Coral : m - PM.GravelRiver;
+        static int FloorOf(PM m) => m >= PM.FAquaSand && m <= PM.FBlackEarth ? m - PM.FAquaSand + FloorArt.AquaSand : m >= PM.TFCoco && m <= PM.TFLeca ? m - PM.TFCoco + FloorArt.Land : m >= PM.FloorCoral ? m - PM.FloorCoral + FloorArt.Coral : m - PM.GravelRiver;
 
         // ------------------------------------------------------------------ chests: a body + a lid on a hinge
         static bool skipLid;
@@ -892,6 +896,7 @@ namespace TF
                 case PM.FloorCoral: case PM.FloorCobbles: case PM.FloorRedSand: case PM.FloorLava: case PM.FloorLitter: case PM.FloorShells: case PM.FloorSlate:
                 case PM.FloorBark: case PM.FloorMarbles: case PM.FloorZen: case PM.FloorGlacier: case PM.FloorGold:
                 case PM.TFCoco: case PM.TFDesert: case PM.TFForest: case PM.TFCork: case PM.TFMud: case PM.TFBeech: case PM.TFLeca:
+                case PM.FAquaSand: case PM.FGardenSand: case PM.FAquaSoil: case PM.FBrook: case PM.FBlackEarth:
                     {
                         // a plump burlap sack, tied at the top, with a window showing the gravel inside
                         mb.keepFlush = true; // (a floor sample has thousands of faces: comparing them all takes minutes)
@@ -904,7 +909,7 @@ namespace TF
                         // a window with a real bit of the floor behind it, and the label band in its colour
                         mb.RoundBox(new Vector3(0, 0.108f, 0.074f), new Vector3(0.196f, 0.134f, 0.016f), 0.012f, C("f4f0e4"), 1);
                         mb.Append(FloorArt.Sample(fl, 0.31f, 0.2f), Matrix4x4.TRS(new Vector3(0, 0.108f, 0.0835f), Quaternion.Euler(90, 0, 0), Vector3.one * 0.55f), new Color32(255, 255, 255, 255));
-                        mb.Box(new Vector3(0, 0.19f, 0.076f), new Vector3(0.2f, 0.018f, 0.004f), fl < 6 ? C("2f8fb0") : fl >= FloorArt.Land ? C("5a9a3c") : C("e0683a"));
+                        mb.Box(new Vector3(0, 0.19f, 0.076f), new Vector3(0.2f, 0.018f, 0.004f), fl < 6 ? C("2f8fb0") : FloorArt.IsLand(fl) ? C("5a9a3c") : C("e0683a"));
                         break;
                     }
                 case PM.FloorMoss: case PM.FloorGrass: case PM.FloorClover: case PM.FloorSeagrass: case PM.TFSphagnum: case PM.TFCarpet: case PM.TFPaper:
@@ -912,7 +917,7 @@ namespace TF
                         // a carpet that grew on a jute mat, rolled up like the real ones, with one end lying open
                         mb.keepFlush = true;
                         int fl = FloorOf(m); Color32 jute = C("a88a5c"), juteD = C("7e6440"), strap = C("5a3420"), brass = C("d8b050");
-                        var grow = FloorArt.Get(fl).cols; Color32 g0 = fl >= FloorArt.Land ? grow[0] : fl == FloorArt.Seagrass ? C("4e9a3e") : fl == FloorArt.Moss ? C("5c8a2c") : fl == FloorArt.Clover ? C("4a9440") : C("62a838");
+                        var grow = FloorArt.Get(fl).cols; Color32 g0 = FloorArt.IsLand(fl) ? grow[0] : fl == FloorArt.Seagrass ? C("4e9a3e") : fl == FloorArt.Moss ? C("5c8a2c") : fl == FloorArt.Clover ? C("4a9440") : C("62a838");
                         const float W = 0.4f, RR = 0.088f;
                         mb.Push(new Vector3(-W * 0.5f, RR, -0.05f), Quaternion.Euler(0, 0, -90)); mb.Cylinder(Vector3.zero, W, RR, RR, 24, jute, true, true, 1); mb.Pop();
                         foreach (int s in new[] { -1, 1 })
@@ -949,6 +954,9 @@ namespace TF
                     break;
                 case PM.TWCork: case PM.TWTreeFern: case PM.TWBurrow: case PM.TWLedges: case PM.TWFig: case PM.TWJungle: case PM.TWCoco: case PM.TWLost: case PM.TWTermite: case PM.TWPueblo: case PM.TPDesert: case PM.TPRainforest: case PM.TPSavanna:
                     mb.keepFlush = true; BackArt.Sample(mb, m - PM.TWCork + BackArt.Land);
+                    break;
+                case PM.WLightScreen: case PM.WTealFilm: case PM.WBlackFilm:
+                    mb.keepFlush = true; BackArt.Sample(mb, m - PM.WLightScreen + BackArt.LightScreen);
                     break;
                 case PM.TableCase:
                     {

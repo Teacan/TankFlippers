@@ -43,7 +43,8 @@ namespace TF
             foreach (var p in list)
             {
                 if (p.v.mf == null || p.v.mf.sharedMesh == null || !p.v.mf.sharedMesh.isReadable) continue;
-                var m = inv * p.v.mf.transform.localToWorldMatrix; var v = p.v.mf.sharedMesh.vertices; var tr = p.v.mf.sharedMesh.triangles; for (int i = 0; i < v.Length; i++) v[i] = m.MultiplyPoint3x4(v[i]);
+                var me = p.v.hull != null ? p.v.hull.sharedMesh : p.v.mf.sharedMesh; // (what you can walk on of an aquascape: its hull, not every leaf)
+                var m = inv * p.v.mf.transform.localToWorldMatrix; var v = me.vertices; var tr = me.triangles; for (int i = 0; i < v.Length; i++) v[i] = m.MultiplyPoint3x4(v[i]);
                 for (int i = 0; i < tr.Length; i += 3) Tri(v[tr[i]], v[tr[i + 1]], v[tr[i + 2]]);
                 AddCaves(p, inv * p.T.localToWorldMatrix);
             }
