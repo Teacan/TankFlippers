@@ -62,6 +62,47 @@ namespace TF
             }
         }
 
+        static Texture2D Shape(string key, int w, int h, System.Func<float, float, Color> f, TextureWrapMode wrap = TextureWrapMode.Clamp)
+        {
+            if (cache.TryGetValue(key, out var t)) return t;
+            t = New(w, h, key, true, wrap);
+            for (int y = 0; y < h; y++) for (int x = 0; x < w; x++) t.SetPixel(x, y, f((x + 0.5f) / w * 2f - 1f, (y + 0.5f) / h * 2f - 1f));
+            t.Apply(); cache[key] = t; return t;
+        }
+
+        /// <summary>A soap sud: nearly solid white with a blue-ish belly, a crisp rim and a highlight.</summary>
+        public static Texture2D Sud => Shape("sud", 64, 64, (x, y) =>
+        {
+            float d = Mathf.Sqrt(x * x + y * y), shade = Mathf.Clamp01((x * 0.5f - y * 0.85f) * 0.9f + d * 0.25f);
+            var c = Color.Lerp(new Color(1f, 1f, 1f), new Color(0.72f, 0.88f, 0.96f), shade);
+            if (d > 0.8f) c = Color.Lerp(c, new Color(0.55f, 0.76f, 0.88f), Mathf.Clamp01((d - 0.8f) * 9f));
+            if ((new Vector2(x, y) - new Vector2(-0.32f, 0.36f)).magnitude < 0.17f) c = Color.white;
+            c.a = Mathf.Clamp01((0.97f - d) * 16f) * (d > 0.8f ? 0.95f : 0.82f); return c;
+        });
+
+        /// <summary>A thin ring (ripples on water).</summary>
+        public static Texture2D Ring => Shape("ring", 128, 128, (x, y) =>
+        {
+            float d = Mathf.Sqrt(x * x + y * y);
+            return new Color(1, 1, 1, Mathf.Max(Mathf.Clamp01(1f - Mathf.Abs(d - 0.88f) * 13f), Mathf.Clamp01(1f - Mathf.Abs(d - 0.6f) * 16f) * 0.45f));
+        });
+
+        /// <summary>A pastel rainbow, one half arc.</summary>
+        public static Texture2D Rainbow => Shape("rainbow", 128, 128, (x, y) =>
+        {
+            float d = Mathf.Sqrt(x * x + (y + 0.6f) * (y + 0.6f)) / 1.35f, u = Mathf.InverseLerp(0.62f, 0.94f, d);
+            var c = Color.HSVToRGB(Mathf.Lerp(0.78f, 0f, u), 0.55f, 1f);
+            c.a = Mathf.Clamp01(Mathf.Min(u, 1f - u) * 6f) * Mathf.Clamp01((y + 0.75f) * 1.4f) * (d > 0.62f && d < 0.94f ? 1f : 0f); return c;
+        });
+
+        /// <summary>A strip of running water, along x: solid in the middle, frayed and streaky at the edges. Tiles in x.</summary>
+        public static Texture2D Stream => Shape("stream", 128, 32, (x, y) =>
+        {
+            float a = (x + 1f) * Mathf.PI, wob = 0.72f + 0.12f * Mathf.Sin(a * 3f) + 0.09f * Mathf.Sin(a * 5f + 1.7f + Mathf.Sign(y) * 0.8f) + 0.05f * Mathf.Sin(a * 11f + 0.4f);
+            float edge = Mathf.Clamp01((wob - Mathf.Abs(y)) * 7f), streak = 0.72f + 0.28f * Mathf.Sin(a * 4f + y * 6f + Mathf.Sin(a * 2f) * 2f);
+            return new Color(1f, 1f, 1f, edge * streak);
+        }, TextureWrapMode.Repeat);
+
         public static Texture2D Vignette
         {
             get

@@ -389,6 +389,14 @@ namespace TF
             return moved;
         }
 
+        /// <summary>Is this world point over the pane (not past its edge)? Always true for things that are not flat panes.</summary>
+        public bool Covers(Vector3 world, float margin = 0f)
+        {
+            if (!layered) return true;
+            var l = ToLocal(world);
+            return l.x > min.x + margin && l.x < min.x + size.x - margin && l.y > min.y + margin && l.y < min.y + size.y - margin;
+        }
+
         /// <summary>Dirt value (0..255) at a local position.</summary>
         public int SampleAt(Vector3 local, int layer)
         {

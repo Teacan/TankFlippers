@@ -111,6 +111,7 @@ namespace TF
             switch (t)
             {
                 case ToolId.Net: return Quaternion.Euler(0, 0, 45) * side * Quaternion.Euler(0, 0, 70); // hoop turned to the viewer
+                case ToolId.Mop: return Quaternion.Euler(0, 0, 45) * side * Quaternion.Euler(0, 0, 80); // the yarn fanned out, seen from above
                 case ToolId.Sponge: return Quaternion.Euler(0, 0, 20) * side * Quaternion.Euler(-25, 0, 0);
                 case ToolId.Shrink:
                 case ToolId.Washer: return Quaternion.Euler(0, 0, 12) * side;
@@ -130,8 +131,9 @@ namespace TF
         static Texture Get(string key, int w, int h, System.Action<Transform> build, Vector3 view, string focus = null)
         {
             var I = Inst;
+            if (Screen.height > 1200) { bool big = Screen.height > 1700; w = big ? w * 2 : w * 3 / 2; h = big ? h * 2 : h * 3 / 2; key += big ? "_x2" : "_x15"; } // crisp at 1440p and 4K
             if (I.cache.TryGetValue(key, out var rt) && rt != null && rt.IsCreated()) return rt;
-            rt = new RenderTexture(w, h, 16, RenderTextureFormat.ARGB32) { antiAliasing = 4, name = key };
+            rt = new RenderTexture(w, h, 0, RenderTextureFormat.ARGB32) { name = key }; // (drawn with 4x MSAA into a borrowed texture, see Render)
             rt.Create();
             I.cache[key] = rt;
             I.queue.Enqueue((key, rt, build, view, focus));
@@ -187,7 +189,8 @@ namespace TF
                 }
                 cam.orthographicSize = Mathf.Max(maxProj, maxProjX / aspect) * 1.12f + 0.001f;
                 cam.aspect = aspect;
-                cam.targetTexture = rt;
+                var tmp = RenderTexture.GetTemporary(rt.width, rt.height, 16, RenderTextureFormat.ARGB32, RenderTextureReadWrite.Default, 4);
+                cam.targetTexture = tmp;
                 // studio light: the same bright key and ambient whatever the time of day (an icon first drawn at a night
                 // job stayed dark for the rest of the session)
                 var aSky = Shader.GetGlobalVector("_TF_AmbientSky"); var aGround = Shader.GetGlobalVector("_TF_AmbientGround");
@@ -204,6 +207,7 @@ namespace TF
                 Mats.SetAmbient(aSky, aGround);
                 if (sun != null) { sun.transform.rotation = sRot; sun.color = sCol; sun.intensity = sInt; sun.enabled = sOn; }
                 cam.targetTexture = null;
+                Graphics.Blit(tmp, rt); RenderTexture.ReleaseTemporary(tmp);
             }
             root.gameObject.SetActive(false);
             Destroy(root.gameObject);

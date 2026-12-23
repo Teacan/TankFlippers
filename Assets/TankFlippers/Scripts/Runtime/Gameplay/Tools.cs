@@ -98,6 +98,7 @@ namespace TF
             EndDecorate();
             if (vm) Destroy(vm.gameObject);
             if (wt) Destroy(wt.gameObject);
+            if (jet) Destroy(jet.gameObject);
             if (leftArm) Destroy(leftArm.gameObject);
             EndMove();
             if (gridViz != null) Destroy(gridViz.gameObject);
@@ -171,7 +172,7 @@ namespace TF
 
         WorldTool EnsureWorldTool(ToolId t, float scale = 1f)
         {
-            if (wt != null && wt.tool == t) { wt.SetScale(scale); return wt; }
+            if (wt != null && wt.tool == t && wt.Tier == Meta.I.ToolTier(t)) { wt.SetScale(scale); return wt; }
             if (wt != null) Destroy(wt.gameObject);
             var look = CharArt.PlayerLook(np != null ? np.CharId : Options.Char);
             wt = WorldTool.Create(t, Meta.I.ToolTier(t), look, World.I != null && World.I.root != null ? World.I.root : null);
@@ -337,8 +338,20 @@ namespace TF
             if (cardTank == null && aimTank != null && carry < 0) cardTank = aimTank; // the HUD tank card follows whatever tank you look at
             if (tool != ToolId.Net && netIn) LiftNet();
             if (tool != ToolId.Hose || carry >= 0) { siphonFlow = false; pumps = 0; }
-            if (wringing) { SpongeGrime = Mathf.MoveTowards(SpongeGrime, 0f, dt / 0.55f); if (SpongeGrime <= 0f || tool != ToolId.Sponge) wringing = false; }
+            if (wringing)
+            {
+                // the muck runs out in a stream, and out comes a sponge as good as new
+                var wp = cam.transform.TransformPoint(new Vector3(0.1f, -0.2f, 0.42f));
+                if (Random.value < dt * 60f) Fx.Drip(wp + Random.insideUnitSphere * 0.04f, Color.Lerp(new Color(0.75f, 0.9f, 0.95f), new Color(0.45f, 0.48f, 0.24f), SpongeGrime), 2);
+                SpongeGrime = Mathf.MoveTowards(SpongeGrime, 0f, dt / 0.55f);
+                if (SpongeGrime <= 0f || tool != ToolId.Sponge)
+                {
+                    wringing = false;
+                    if (tool == ToolId.Sponge) { Fx.Sparkle(cam.transform.TransformPoint(new Vector3(0.06f, -0.1f, 0.5f)), 10); Sfx.Play(SfxId.Sparkle, 0.28f, 1.35f); }
+                }
+            }
             FeedUpdate(cam.transform);
+            NetDrips(dt);
             if (!engaged && !netIn && !(tool == ToolId.Hose && (siphonFlow || pumps > 0))) HideWorldTool();
             if (wasEngaged && !engaged) lastValid = false;
             UpdateVacRelease(dt);
@@ -977,7 +990,7 @@ namespace TF
             hoopVel = Vector3.down * 0.5f;
             var toTank = t.v.transform.position - origin; toTank.y = 0;
             sweepDir = toTank.sqrMagnitude > 1e-4f ? toTank.normalized : Vector3.forward;
-            Fx.Splash(new Vector3(hoopPos.x, t.v.WaterTopWorld, hoopPos.z), Vector3.up, 10);
+            { var top = new Vector3(hoopPos.x, t.v.WaterTopWorld, hoopPos.z); Fx.Splash(top, Vector3.up, 12); Fx.Ring(top, 0.45f); Fx.Ring(top, 0.28f); Fx.Bubbles(hoopPos, 8); }
             Sfx.At(SfxId.Splash, hoopPos, 0.45f, 1.2f);
             catchCd.Clear();
         }
@@ -989,13 +1002,24 @@ namespace TF
             if (netTank != null && netTank.v != null)
             {
                 var top = new Vector3(hoopPos.x, netTank.v.WaterTopWorld, hoopPos.z);
-                Fx.Splash(top, Vector3.up, 12);
+                Fx.Splash(top, Vector3.up, 14); Fx.Ring(top, 0.55f); Fx.Ring(top, 0.34f);
                 Fx.Drip(top + Vector3.up * 0.2f, new Color(0.6f, 0.8f, 1f), 4);
+                netDripT = 1.8f;
                 Sfx.At(SfxId.Splash, top, 0.5f, 1.05f);
             }
             if (vm) vm.Kick(0.3f);
             netTank = null;
             HideWorldTool();
+        }
+
+        float netDripT;
+        /// <summary>A net just lifted out drips for a moment.</summary>
+        void NetDrips(float dt)
+        {
+            if (netDripT <= 0f) return;
+            netDripT -= dt;
+            if (tool != ToolId.Net || netIn || vm == null || vm.netBag == null) return;
+            if (Random.value < dt * 16f * netDripT) Fx.Drip(vm.netBag.position + Vector3.down * 0.2f + Random.insideUnitSphere * 0.05f, new Color(0.72f, 0.9f, 1f, 0.95f), 1);
         }
 
         void NetDrive(Vector3 origin, float dt)
@@ -1023,6 +1047,10 @@ namespace TF
             wt.PoseArm(Shoulder(cam), pd);
             np.AimPoint = hoopPos; // fish flee from the net (server side threat)
             if (Random.value < dt * spd * 25f) Fx.Bubbles(hoopPos + Random.insideUnitSphere * 0.06f, 1);
+            // the pole draws rings on the water
+            ringT -= dt;
+            float upTo = tv.WaterTopWorld - hoopPos.y;
+            if (ringT <= 0f && spd > 0.15f && pd.y > 0.05f && upTo > 0f) { ringT = 0.15f; Fx.Ring(hoopPos + pd * (upTo / pd.y), 0.13f + 0.07f * Mathf.Min(2.5f, spd)); }
             scrubIntensity = Mathf.Clamp01(spd / 2.5f);
             // anything inside the hoop while it moves gets scooped up
             if (spd < 0.18f) return;
@@ -1075,6 +1103,7 @@ namespace TF
             }
             if (!siphonFlow && primeT <= 0) pumps = 0;
             bool hooked = siphonTank != null && siphonTank.v != null && (siphonFlow || pumps > 0);
+            if (vm != null) vm.FrontHose(!hooked);
             if (!hooked) return false;
             // J-tube hooked over the rim nearest to the player, outlet hose down to the floor
             var tv = siphonTank.v;
@@ -1090,12 +1119,18 @@ namespace TF
             wt.Show(true);
             wt.PosePole(siphonAt, Vector3.up, Vector3.up, -toUser, up);
             var floor = transform.position + (siphonAt - transform.position) * 0.4f; floor.y = transform.position.y + 0.02f;
-            wt.PoseTail(floor, toUser);
+            wt.Work(siphonFlow ? 1f : primeT > 1.25f ? 0.8f : 0f, 0f, dt);
+            // the hose runs from the rim to the bulb in your hand (and on, behind you, to the floor)
+            if (vm != null && vm.hoseIn != null) { vm.FrontHose(false); wt.PoseTailTo(vm.hoseIn.position, vm.hoseIn.forward, toUser); }
+            else wt.PoseTail(floor, toUser);
             np.AimPoint = siphonAt;
             if (!siphonFlow) return true;
             waterTank = siphonTank.id;
             waterAcc -= dt * 0.09f * rate * Meta.I.HoseMul * VolMul(siphonTank);
-            if (Random.value < dt * 14) Fx.Bubbles(siphonAt + Vector3.up * 0.05f, 2);
+            Fx.Suck(siphonAt + Vector3.up * 0.02f, Vector3.up, 0.12f, new Color(0.62f, 0.66f, 0.42f), new Color(0.86f, 0.93f, 0.9f), Random.value < dt * 24f ? 1 : 0);
+            if (Random.value < dt * 9) Fx.Bubbles(siphonAt + Vector3.up * 0.05f, 1);
+            ringT -= dt;
+            if (ringT <= 0f && siphonTank.level > 0.08f) { ringT = 0.5f; Fx.Ring(new Vector3(siphonAt.x, tv.WaterTopWorld, siphonAt.z), 0.24f); }
             if (Random.value < dt * 10) Fx.Splash(floor + toUser * 0.25f, Vector3.up, 2);
             return true;
         }
@@ -1130,14 +1165,13 @@ namespace TF
                 waterTank = aimTank.id;
                 if (In.LMB)
                 {
-                    SprayFx(7f, 3);
+                    SprayFx(7f, aimTank.v);
                     // brim-full: half a second's grace (you see it's full), then it runs over the rim
                     fullHold = aimTank.level >= 0.999f ? fullHold + dt : 0f;
                     if (aimTank.level < 0.999f || (!aimTank.v.spec.Pond && fullHold > 0.5f))
                     {
                         waterAcc += dt * 0.14f * Meta.I.HoseMul * VolMul(aimTank);
                         murkAcc -= dt * 0.05f;
-                        if (Random.value < dt * 12) Fx.Splash(aimTank.v.LocalToWorld(new Vector3(0, aimTank.v.WaterTopLocal, 0)) + Random.insideUnitSphere * 0.12f, Vector3.up, 2);
                         if (aimTank.level >= 0.999f && Random.value < dt * 10)
                         {
                             // over the top: a sheet of water down the front glass
@@ -1157,7 +1191,7 @@ namespace TF
                 prompt = bp >= 100 ? "The bucket is full" : "[LMB] Fill the bucket with " + wn + " water";
                 if (In.LMB)
                 {
-                    SprayFx(7f, 3);
+                    SprayFx(7f);
                     bucketFillT += dt;
                     if (bucketFillT >= 0.2f) { bucketFillT = 0; int id = aimProp.id, hi = idx; Cmd(w => w.B(TF.Cmd.Bucket).B(2).I(id).I(hi)); }
                     if (Random.value < dt * 10) Fx.Splash(aimProp.T.TransformPoint(new Vector3(0, PropView.BucketWaterY(bp / 100f), 0)), Vector3.up, 2);
@@ -1167,32 +1201,61 @@ namespace TF
             else if (aimPlayer != null && aimPlayer != np)
             {
                 targetName = aimPlayer.PlayerName; prompt = "[LMB] Hose them down";
-                if (In.LMB) { SprayFx(7f, 3); if (gagCd <= 0) { gagCd = 0.4f; ulong id = aimPlayer.OwnerClientId; Cmd(w => w.B(TF.Cmd.Spray).U(id).F(0.8f)); } return true; }
+                if (In.LMB) { SprayFx(7f); if (gagCd <= 0) { gagCd = 0.4f; ulong id = aimPlayer.OwnerClientId; Cmd(w => w.B(TF.Cmd.Spray).U(id).F(0.8f)); } return true; }
             }
             else if (aimNpc != null)
             {
                 targetName = aimNpc.npcName; prompt = "[LMB] Hose them down (rude!)";
-                if (In.LMB) { SprayFx(7f, 3); if (gagCd <= 0) { gagCd = 0.4f; NpcGag(aimNpc, NpcHit.Spray); } return true; }
+                if (In.LMB) { SprayFx(7f); if (gagCd <= 0) { gagCd = 0.4f; NpcGag(aimNpc, NpcHit.Spray); } return true; }
             }
             else if (string.IsNullOrEmpty(prompt))
             {
                 prompt = "Aim at a tank and hold [LMB] to fill it";
-                if (In.LMB) { SprayFx(7f, 3); return true; }
+                if (In.LMB) { SprayFx(7f); return true; }
             }
             return false;
         }
 
-        void SprayFx(float speed, int n)
+        Jet jet; float jetHeld, jetLast = -1f, ringT;
+        /// <summary>Water out of the nozzle in your hand: speed over 10 = the pressure washer's hard jet, else a hose. `into` = the
+        /// tank it fills: the jet then goes over the rim and lands on the water.</summary>
+        void SprayFx(float speed, TankView into = null)
         {
-            Vector3 from = vm != null && vm.nozzle != null ? vm.nozzle.position : PlayerController.Cam.transform.position + PlayerController.Cam.transform.forward * 0.5f;
+            var cam = PlayerController.Cam.transform; float dt = Time.deltaTime; bool hard = speed > 10f;
+            Vector3 from = vm != null && vm.nozzle != null ? vm.nozzle.position : cam.position + cam.forward * 0.5f;
+            if (jet == null) jet = Jet.Create(World.I != null ? World.I.root : null);
+            jetHeld = Time.time - jetLast < 0.25f ? jetHeld + dt : 0f; jetLast = Time.time;
+            SprayJet(jet, from, aimPoint, cam.position, speed, into, jetHeld, ref ringT, dt);
             var dir = (aimPoint - from).normalized;
-            Fx.Spray(from, dir * speed + Random.insideUnitSphere * 0.3f, n);
-            if (Random.value < 0.3f) Fx.Splash(aimPoint, -dir, 2);
+            if (Random.value < dt * (hard ? 46f : 14f)) Fx.Spray(from + dir * 0.1f, dir * speed + Random.insideUnitSphere * 0.5f, 1);
+        }
+
+        /// <summary>The jet and what it does where it lands (also for the other players' nozzles).</summary>
+        public static void SprayJet(Jet jet, Vector3 from, Vector3 to, Vector3 eye, float speed, TankView into, float held, ref float ringT, float dt)
+        {
+            bool hard = speed > 10f; float dist = Vector3.Distance(from, to);
+            if (into != null && !into.spec.Pond && !into.Giant)
+            {
+                ToolFx.IntoTank(into, from, to, out var over, out var water);
+                const float u = 0.6f; // the bend that makes the curve pass over the rim
+                var b = (over - from * ((1 - u) * (1 - u)) - water * (u * u)) / (2f * u * (1 - u));
+                jet.Set(from, b, water, 0.036f, 0.07f, 5f);
+                ringT -= dt;
+                if (ringT <= 0f) { ringT = 0.17f; Fx.Ring(water, Random.Range(0.22f, 0.36f)); }
+                if (Random.value < dt * 26f) Fx.Splash(water + Vector3.up * 0.01f, Vector3.up, 1);
+                if (Random.value < dt * 16f) Fx.Bubbles(water + Vector3.down * 0.05f + Random.insideUnitSphere * 0.05f, 1);
+                return;
+            }
+            var mid = (from + to) * 0.5f + Vector3.up * (hard ? 0f : Mathf.Min(0.25f, dist * 0.06f));
+            jet.Set(from, mid, to, hard ? 0.026f : 0.038f, hard ? 0.055f + dist * 0.03f : 0.075f, hard ? 9f : 5f);
+            var d = (to - eye).normalized;
+            if (Physics.Raycast(to - d * 0.3f, d, out var h, 0.45f, Layers.Aim, QueryTriggerInteraction.Ignore)) ToolFx.Impact(h.point, h.normal, hard, held, dt, h.collider.GetComponent<DirtSurface>());
         }
 
         // ================================================================== CLEANING
         // sticky contact (see CleanUpdate)
         DirtSurface stickSurf; Collider stickCol; Vector3 stickPoint, stickNormal; int stickLayer; TankRt stickTank; float stickAt;
+        Vector3 contactVel;
         bool scrubbedLast, spongeBoth; float engageLen; Vector3 leashPoint;
         const float PondReach = 2.0f; // hand tools on pond walls: the walls are below your waist, you bend down
         static bool ContactTool(ToolId t) => t == ToolId.Sponge || t == ToolId.Brush || t == ToolId.GravelVac;
@@ -1364,7 +1427,7 @@ namespace TF
                 prompt2 = Lines(TankInfo(washTank), washTank.type == Water.Salt && washTank.level > 0.06f ? "<color=#ff9a40>Fresh water into a SALT tank makes it brackish!</color>" : "");
             }
             bool active = In.LMB && !(tool == ToolId.Sponge && wringing);
-            if (active && tool == ToolId.Washer) { SprayFx(12f, 4); CamShake.Add(dt * 0.25f); }
+            if (active && tool == ToolId.Washer) { SprayFx(12f); CamShake.Add(dt * 0.25f); }
             if (active && washTank != null && washTank.level < 0.999f)
             {
                 // the jet goes in over the rim: a slow top-up with tap water, stirring the surface
@@ -1401,9 +1464,14 @@ namespace TF
                 }
                 if (lastContactValid) contactSpeed = Mathf.Lerp(contactSpeed, (point - lastContact).magnitude / Mathf.Max(dt, 0.001f), 1 - Mathf.Exp(-14f * dt));
                 else contactSpeed = 0;
+                contactVel = lastContactValid ? Vector3.Lerp(contactVel, (point - lastContact) / Mathf.Max(dt, 0.001f), 1 - Mathf.Exp(-14f * dt)) : Vector3.zero;
                 lastContact = point; lastContactValid = true;
                 if (tool == ToolId.Sponge && PlayerController.I != null) PlayerController.I.LeanTo = point;
                 PoseContact(point, normal, tank, origin, dt);
+                bool wet = tank != null && tank.v != null && tool != ToolId.Sponge && point.y < tank.v.WaterTopWorld;
+                bool cleanHere = surf.SampleAt(surf.ToLocal(point), Mathf.Max(0, layer)) < 8;
+                ToolFx.Work(tool, point, normal, contactVel, cleanHere, SpongeGrime, wet, dt, true, 1f, surf);
+                wt.Work(tool == ToolId.GravelVac ? (clogged ? 0f : 1f) : Mathf.Clamp01(contactSpeed / 0.45f), SpongeGrime, dt);
             }
             else { lastContactValid = false; contactSpeed = 0; }
             if (active && tool == ToolId.GravelVac && aimTank != null && surf != null && !clogged)
@@ -1431,14 +1499,6 @@ namespace TF
                 if (tool == ToolId.Sponge)
                 {
                     SoakSponge(surf, removedTotal, tier, 1f);
-                }
-                var n = normal.sqrMagnitude > 0.01f ? normal : (PlayerController.Cam.transform.position - point).normalized;
-                switch (tool)
-                {
-                    case ToolId.Sponge: if (Random.value < 0.6f) Fx.Foam(point + n * 0.02f, n, 2); break;
-                    case ToolId.Brush: if (Random.value < 0.5f) Fx.Dust(point + n * 0.03f, n, new Color(0.3f, 0.5f, 0.2f), 2); break;
-                    case ToolId.GravelVac: if (Random.value < 0.5f) Fx.Bubbles(point + Vector3.up * 0.03f, 2); break;
-                    case ToolId.Washer: if (Random.value < 0.6f) Fx.Foam(point + n * 0.02f, n, 3); break;
                 }
             }
             else if (smeared > 0) SmearFx(point, normal, smeared);
@@ -1567,7 +1627,7 @@ namespace TF
                         {
                             vacIntake = point;
                             wt.PosePole(point + Vector3.down * 0.02f, normal, pd, Vector3.zero, len);
-                            wt.SetClog(vacClog);
+                            wt.SetClog(vacClog, dt);
                             var toUser = origin - point; toUser.y = 0; toUser = toUser.sqrMagnitude > 1e-4f ? toUser.normalized : Vector3.back;
                             var floor = transform.position + (point - transform.position) * 0.35f; floor.y = transform.position.y + 0.02f;
                             wt.PoseTail(floor, toUser);
@@ -1691,12 +1751,12 @@ namespace TF
     public class ViewModel : MonoBehaviour
     {
         public static ViewModel I;
-        public Transform netBag, nozzle, head, hoseIn, bit;
+        public Transform netBag, nozzle, head, hoseIn, bit, needle;
         public bool using_, alt, hit, hideModel;
         public Vector3 hitPoint;
         GameObject model;
         ToolId cur = (ToolId)255;
-        float equipT, swingT = 1, kick, wringT = 1, pumpT = 1, grabT = 1;
+        float equipT, press, swingT = 1, kick, wringT = 1, pumpT = 1, grabT = 1;
         ArmRig arm; Transform wrist; HandPose wristPose;
         /// <summary>Camera-local right shoulder of the first-person arm.</summary>
         static readonly Vector3 VmShoulder = new Vector3(0.22f, -0.3f, -0.15f);
@@ -1706,6 +1766,10 @@ namespace TF
         void Awake() { I = this; }
         void OnDestroy() { if (I == this) I = null; }
         void Start() { SetTool(PlayerTools.I != null ? PlayerTools.I.tool : ToolId.Hands); }
+
+        Transform frontHose;
+        /// <summary>The loose end of the siphon hose in your hand (gone while it hangs in a tank).</summary>
+        public void FrontHose(bool on) { if (frontHose != null && frontHose.gameObject.activeSelf != on) frontHose.gameObject.SetActive(on); }
 
         public void SetTool(ToolId t)
         {
@@ -1722,10 +1786,10 @@ namespace TF
                 netBag = model.transform.Find("Bag");
                 nozzle = model.transform.Find("Nozzle");
                 head = model.transform.Find("Head");
-                hoseIn = model.transform.Find("HoseIn");
-                bit = model.transform.Find("Bit");
+                hoseIn = model.transform.Find("HoseIn"); frontHose = model.transform.Find("FrontHose");
+                bit = model.transform.Find("Bit"); needle = model.transform.Find("Gauge/Needle");
             }
-            else bit = null;
+            else bit = needle = null;
             wrist = model != null ? model.transform.Find("Wrist") : null;
             wristPose = wrist != null ? wrist.GetComponent<HandPose>() : null;
             equipT = 0;
@@ -1754,9 +1818,9 @@ namespace TF
                 case ToolId.GravelVac: return new Vector3(0.2f, -0.28f, 0.24f);
                 case ToolId.Brush: return new Vector3(0.2f, -0.27f, 0.15f);
                 case ToolId.Hose: return new Vector3(0.2f, -0.24f, 0.36f);
-                case ToolId.Washer: return new Vector3(0.21f, -0.22f, 0.26f);
+                case ToolId.Washer: return new Vector3(0.19f, -0.205f, 0.37f);
                 case ToolId.Shrink: return new Vector3(0.19f, -0.2f, 0.36f);
-                case ToolId.Mop: return new Vector3(0.22f, -0.3f, 0.12f);
+                case ToolId.Mop: return new Vector3(0.21f, -0.25f, 0.2f);
                 case ToolId.Pickaxe: return Meta.I.ToolTier(ToolId.Pickaxe) >= 2 ? new Vector3(0.19f, -0.2f, 0.36f) : new Vector3(0.22f, -0.3f, 0.4f);
             }
             return new Vector3(0.2f, -0.25f, 0.35f);
@@ -1771,7 +1835,7 @@ namespace TF
                 case ToolId.Brush: return new Vector3(8, -5, 0);
                 case ToolId.Hands: return new Vector3(10, -10, 0);
                 case ToolId.Hose: return new Vector3(4, -12, 0);
-                case ToolId.Mop: return new Vector3(26, -8, 0);
+                case ToolId.Mop: return new Vector3(17, -9, 0);
                 case ToolId.Pickaxe: return Meta.I.ToolTier(ToolId.Pickaxe) >= 2 ? new Vector3(0, -4, 0) : new Vector3(-8, -10, 8);
             }
             return new Vector3(0, -4, 0);
@@ -1798,8 +1862,16 @@ namespace TF
             var p = rest + new Vector3(Mathf.Cos(bobT) * 0.012f, Mathf.Abs(Mathf.Sin(bobT)) * 0.014f, 0) * bobAmt + new Vector3(sway.x * 0.03f, sway.y * 0.03f, 0);
             var r = rrot + new Vector3(sway.y * 4f, -sway.x * 4f, sway.x * 3f);
             var sc = Vector3.one * (cur == ToolId.Washer ? 0.75f : 1f);
-            p.y -= (1 - Smooth(equipT)) * 0.35f;
-            r.x += (1 - Smooth(equipT)) * 30f;
+            // coming up with a little overshoot and a twist of the wrist
+            float eb = 1f + 2.2f * Mathf.Pow(equipT - 1f, 3f) + 1.2f * Mathf.Pow(equipT - 1f, 2f);
+            p.y -= (1 - eb) * 0.35f;
+            r += new Vector3((1 - eb) * 30f, 0, cur == ToolId.Hands ? 0 : Mathf.Sin(equipT * Mathf.PI) * -9f);
+            if (needle != null)
+            {
+                // the pressure gauge: up with a jolt, trembling in the red, sinking back when you let go
+                press = Mathf.Lerp(press, using_ ? 1f : 0f, 1f - Mathf.Exp(-(using_ ? 9f : 2.4f) * dt));
+                needle.localRotation = Quaternion.Euler(0, Mathf.Lerp(-120f, 96f, press) + (using_ ? (Mathf.PerlinNoise(Time.time * 22f, 0.5f) - 0.5f) * 34f : 0f), 0);
+            }
             if (cur == ToolId.Net && swingT < 1)
             {
                 float s = Mathf.Sin(swingT * Mathf.PI);

@@ -78,6 +78,8 @@ Tools/run.sh -tf_test outline          # 4 views x 6 shots, camera nudged 4 mm p
 Tools/run.sh -tf_test tanklife         # snails / lime seated on real surfaces, bucket fish swim forwards, feeding, NPCs step aside: six OK lines
 Tools/run.sh -tf_test care             # shop shelves + fish care: put up, stock, blocked spots, top up, customer, overnight, pack, save (ca01..ca18): CARE OK / FAIL
 Tools/run.sh -tf_test looks            # every wallpaper and floor, shop and back room, + the Interior tab (lk_*; -tf_from / -tf_to): LOOKS OK / FAIL
+Tools/run.sh -tf_test toollook -tf_what hand # every hand tool in every tier (th_*); -tf_what use = sponge, brush, vac, net at work (tu_*); water = siphon, washer, hose, mop (tw_*): TOOLLOOK OK / FAIL
+TF_MODE=tool Tools/lan.sh              # two players: the client uses every tool, the host watches (tc_*): TOOLHOST OK, identical "sums"
 Tools/run.sh -tf_test zfight           # lists faces that share a plane (z-fighting), biggest overlap first (-tf_what props = every model on its own; -tf_loc N = one location)
 Tools/run.sh -tf_test title            # title screen screenshot
 Tools/run.sh -tf_test showcase|fish    # tank showcase / fish gallery (-tf_page N)
@@ -216,6 +218,11 @@ Tools/run.sh -tf_test netui            # host addresses (pause, Crew app) + join
     (`PoseArm`). Remote players get the same rig from `NetPlayer.UpdateRemoteWorldTool` (AimPoint +
     `toolEngaged` flag bit 16). Contact-tool art convention (`GearArt`): origin = contact point, +z into the
     surface, +y up the handle.
+  * **Tool looks and effects:** `Art/ToolKit.cs` has the shared parts (`Loft`, `Soft`, `Handle`, `ClearTube`, `Accent(tier)`); `GearArt`
+    builds the tools once for the world and `ToolArt` places the same parts in the hand. See-through parts go into a second
+    `MB clear` drawn with `Mats.Clear` (world, before the tank's water) or `Mats.ClearVm` (in the hand). `Gameplay/ToolFx.cs`
+    `Work(...)` = what a contact tool does per frame, `Impact` = where a jet lands; `Jet.Set(from, bend, to, …)` every frame it runs.
+    Call them for the local tool **and** in `NetPlayer.UpdateRemoteWorldTool / UpdateRemoteFx`, so co-op players see the same.
   * **Water trailer hoses** (`Hoses.cs`): `Cmd.HoseGrab/HoseDrop` (40/41) set `World.hoseHolder[i]` via `Op.Hose` (31).
     Every peer traces the hose itself from the holder's position (floor crumbs + string-pulling) and the holder is
     leashed with `PlayerController.SetLeash`. While carrying, `np.tool = 20 + idx` and the viewmodel is the nozzle

@@ -116,27 +116,33 @@ namespace TF
         }
 
         // ------------------------------------------------------------------ sponge (outside glass, props)
-        public static void Sponge(MB mb, Color32 sponge, Color32 scour)
+        /// <summary>The sponge's colours by tier, from fresh (grime 0) to murky (1).</summary>
+        public static void SpongeColors(int tier, float grime, out Color32 foam, out Color32 pad)
         {
-            // scour pad on the contact face (+z), sponge block behind it
-            mb.RoundBox(new Vector3(0, 0, -0.012f), new Vector3(0.15f, 0.095f, 0.024f), 0.008f, scour, 1);
-            mb.RoundBox(new Vector3(0, 0, -0.07f), new Vector3(0.145f, 0.09f, 0.095f), 0.03f, sponge, 2);
-            var rng = new System.Random(5);
-            for (int i = 0; i < 16; i++)
-            {
-                float x = (float)rng.NextDouble() * 0.12f - 0.06f, z = -0.03f - (float)rng.NextDouble() * 0.08f;
-                bool top = i % 2 == 0;
-                mb.Sphere(new Vector3(x, top ? 0.043f : -0.043f, z), new Vector3(0.007f, 0.003f, 0.007f), Mats.Shade(sponge, 0.72f), 3, 5);
-            }
+            foam = (Color32)Color.Lerp(tier == 2 ? Mats.Hex("ff8fc0") : Mats.Hex("ffe04a"), tier == 2 ? Mats.Hex("8a6a4a") : Mats.Hex("7a8a3a"), grime);
+            pad = (Color32)Color.Lerp(tier == 2 ? Mats.Hex("2fa8d8") : Mats.Hex("3ab868"), tier == 2 ? Mats.Hex("33505a") : Mats.Hex("3a4a2a"), grime);
+        }
+
+        public static void Sponge(MB mb, Color32 sponge, Color32 scour, int tier = 1)
+        {
+            // scour pad with a scalloped edge on the contact face (+z), a soft pinched foam block behind it
+            float w = tier == 2 ? 0.084f : 0.077f, h = tier == 2 ? 0.054f : 0.049f;
+            ToolKit.Soft(mb, w + 0.002f, h + 0.002f, -0.022f, 0f, 0.006f, scour, 0f, 3.6f, 40, 0.028f, 14);
+            if (tier == 2) ToolKit.Soft(mb, w - 0.001f, h - 0.001f, -0.036f, -0.02f, 0.004f, ToolKit.Chalk, 0f, 3.6f, 32); // the Mega Sponge has a white middle layer
+            ToolKit.Soft(mb, w - 0.003f, h - 0.003f, -0.118f, tier == 2 ? -0.034f : -0.02f, 0.016f, sponge, 0.008f, 3.6f, 32);
+            ToolKit.Pores(mb, w - 0.003f, h - 0.003f, -0.102f, tier == 2 ? -0.05f : -0.036f, 0.008f, 3.6f, Mats.Shade(sponge, 0.78f), 5);
         }
 
         /// <summary>Magnet Sponge: a magnet shell on the back of the sponge block (the hand grips it).</summary>
         public static void SpongeMagnetCap(MB mb, Color32 accent)
         {
-            Color32 shell = C("2a7ae0");
-            mb.RoundBox(new Vector3(0, 0, -0.123f), new Vector3(0.15f, 0.094f, 0.018f), 0.008f, shell, 2);
-            mb.Box(new Vector3(-0.04f, 0, -0.133f), new Vector3(0.045f, 0.06f, 0.004f), C("e03a3a"));
-            mb.Box(new Vector3(0.04f, 0, -0.133f), new Vector3(0.045f, 0.06f, 0.004f), accent);
+            // a fat horseshoe magnet, red with bright feet, let into a blue shell
+            ToolKit.Soft(mb, 0.074f, 0.046f, -0.134f, -0.112f, 0.007f, C("2a7ae0"), 0f, 3.6f, 30);
+            var arc = new List<Vector3>(); for (int i = 0; i <= 10; i++) { float a = i / 10f * Mathf.PI; arc.Add(new Vector3(-Mathf.Sin(a) * 0.026f - 0.006f, Mathf.Cos(a) * 0.024f, -0.136f)); }
+            var rad = new float[11]; for (int i = 0; i < 11; i++) rad[i] = 0.0095f;
+            mb.Tube(arc, rad, 8, C("e8413c"));
+            foreach (var s in new[] { -1f, 1f }) mb.Tube(new List<Vector3> { new Vector3(-0.006f, s * 0.024f, -0.136f), new Vector3(0.016f, s * 0.024f, -0.136f) }, new[] { 0.0098f, 0.0098f }, 8, ToolKit.Chalk);
+            foreach (var s in new[] { -1f, 1f }) mb.Tube(new List<Vector3> { new Vector3(0.036f, s * 0.012f, -0.136f), new Vector3(0.05f, s * 0.006f, -0.136f) }, new[] { 0.003f, 0.001f }, 6, accent); // sparks of pull
         }
 
         /// <summary>Magnet Sponge inner pad: scour face on the glass (+z at the origin), a slim magnet block behind it.</summary>
@@ -149,15 +155,32 @@ namespace TF
         }
 
         // ------------------------------------------------------------------ long algae brush
-        public static void Brush(MB mb, Color32 accent, float len)
+        public static void Brush(MB mb, int tier, Color32 accent, float len)
         {
-            Color32 head = C("2a8ae0"), bristle = C("f0f0f0");
-            mb.RoundBox(new Vector3(0, 0, -0.065f), new Vector3(0.06f, 0.14f, 0.035f), 0.012f, head, 2);
-            for (int i = 0; i < 14; i++)
-                mb.Box(new Vector3(((i % 2) - 0.5f) * 0.026f, -0.055f + (i / 2) * 0.018f, -0.024f), new Vector3(0.014f, 0.014f, 0.048f), bristle);
-            mb.Push(new Vector3(0, 0.06f, -0.065f));
-            mb.Cylinder(Vector3.zero, len - 0.06f, 0.016f, 0.016f, 8, C("e8e0d0"));
-            mb.Cylinder(new Vector3(0, len - 0.3f, 0), 0.22f, 0.022f, 0.022f, 8, accent);
+            Color32 head = tier >= 3 ? C("6a4fd8") : tier == 2 ? C("d9483a") : C("2a8ae0");
+            Color32 bristle = tier >= 3 ? C("bfe9ff") : tier == 2 ? C("d99a56") : ToolKit.Chalk, tip = tier >= 3 ? G("8ff2ff") : tier == 2 ? C("f4c47a") : C("8fd8ff");
+            // a rounded paddle full of fat tufts
+            ToolKit.Soft(mb, 0.036f, 0.078f, -0.086f, -0.05f, 0.012f, head, 0f, 2.7f, 26);
+            ToolKit.Soft(mb, 0.033f, 0.074f, -0.054f, -0.046f, 0.003f, Mats.Shade(head, 0.72f), 0f, 2.7f, 26);
+            for (int ix = -1; ix <= 1; ix++)
+                for (int iy = -2; iy <= 2; iy++)
+                {
+                    if (ix != 0 && Mathf.Abs(iy) == 2) continue;
+                    float x = ix * 0.0195f, y = iy * 0.0265f;
+                    mb.Push(new Vector3(x, y, -0.048f), Quaternion.Euler(90, 0, 0) * Quaternion.Euler(0, 0, -ix * 5f));
+                    mb.Cylinder(Vector3.zero, 0.036f, 0.0082f, 0.0102f, 8, bristle, false);
+                    mb.Cylinder(new Vector3(0, 0.035f, 0), 0.013f, 0.0103f, 0.0094f, 8, tip);
+                    mb.Pop();
+                }
+            if (tier >= 3) { mb.Push(new Vector3(0, -0.018f, -0.09f), Quaternion.Euler(-90, 0, 0)); mb.Cylinder(Vector3.zero, 0.008f, 0.02f, 0.015f, 6, G("9ff6ff"), true, false); mb.Pop(); } // the diamond
+            // swan neck into the pole
+            mb.Tube(new List<Vector3> { new Vector3(0, 0.03f, -0.08f), new Vector3(0, 0.075f, -0.094f), new Vector3(0, 0.12f, -0.09f), new Vector3(0, 0.165f, -0.072f), new Vector3(0, 0.2f, -0.065f) },
+                new[] { 0.017f, 0.0165f, 0.015f, 0.0145f, 0.0145f }, 10, head);
+            mb.Push(new Vector3(0, 0, -0.065f));
+            float top = len - 0.26f;
+            mb.Cylinder(new Vector3(0, 0.19f, 0), 0.03f, 0.018f, 0.018f, 12, accent);
+            ToolKit.Rod(mb, 0.21f, Mathf.Max(0.01f, top - 0.21f), 0.0125f, ToolKit.Cream, accent);
+            ToolKit.Handle(mb, top, 0.24f, 0.019f, accent);
             mb.Pop();
         }
         public static Vector3 BrushGrip(float len) => new Vector3(0, len - 0.14f, -0.065f);
@@ -165,11 +188,10 @@ namespace TF
         /// <summary>Mop handle: from the swivel at the origin up +y (the head is a separate piece, <see cref="MopHead"/>).</summary>
         public static void MopPole(MB mb, Color32 accent, float len)
         {
-            mb.Sphere(new Vector3(0, 0.02f, 0), 0.022f, C("9098a8"), 5, 8);                  // swivel
-            mb.Cylinder(new Vector3(0, 0.02f, 0), 0.06f, 0.019f, 0.016f, 8, C("9098a8"));     // ferrule
-            mb.Cylinder(new Vector3(0, 0.07f, 0), len - 0.07f, 0.015f, 0.015f, 8, C("e8c890"));
-            mb.Cylinder(new Vector3(0, len - 0.32f, 0), 0.24f, 0.02f, 0.02f, 8, accent);       // grip
-            mb.Sphere(new Vector3(0, len, 0), 0.02f, accent, 5, 8);
+            mb.Sphere(new Vector3(0, 0.022f, 0), 0.026f, ToolKit.Steel, 7, 12);                        // swivel
+            mb.Cylinder(new Vector3(0, 0.03f, 0), 0.075f, 0.026f, 0.019f, 12, C("3a7ad8"));             // socket
+            ToolKit.Rod(mb, 0.1f, len - 0.38f, 0.0145f, C("f0c98a"), accent);
+            ToolKit.Handle(mb, len - 0.29f, 0.26f, 0.0195f, accent);
         }
         public static Vector3 MopGrip(float len) => new Vector3(0, len - 0.16f, 0);
 
@@ -179,22 +201,19 @@ namespace TF
         {
             var strand = (Color32)Color.Lerp(Mats.Hex("f2f0e8"), Mats.Hex("9aa8b0"), wet);
             var strand2 = (Color32)Color.Lerp(Mats.Hex("e4e0d4"), Mats.Hex("84929c"), wet);
-            mb.RoundBox(new Vector3(0, 0.03f, 0), new Vector3(0.3f, 0.022f, 0.06f), 0.008f, C("3a7ad8"), 2); // the bar
-            var rng = new System.Random(5);
-            for (int i = 0; i < 26; i++)
-            {
-                float x = -0.15f + i / 25f * 0.3f;
+            // the bar, and a thick fringe of yarn on both sides, a blue one now and then
+            mb.RoundBox(new Vector3(0, 0.036f, 0), new Vector3(0.3f, 0.026f, 0.066f), 0.012f, C("3a7ad8"), 2);
+            var rng = new System.Random(5); float R(float a, float b) => a + (float)rng.NextDouble() * (b - a);
+            var yarn = (Color32)Color.Lerp(Mats.Hex("58b4ec"), Mats.Hex("3f7ea8"), wet);
+            const int N = 11;
+            for (int i = 0; i < N; i++)
                 for (int k = -1; k <= 1; k += 2)
                 {
-                    float z = k * (0.035f + (float)rng.NextDouble() * 0.05f);
-                    var top = new Vector3(x, 0.025f, k * 0.02f);
-                    var foot = new Vector3(x + ((float)rng.NextDouble() - 0.5f) * 0.03f, 0.006f, z);
-                    var d = foot - top;
-                    mb.Push(top, Quaternion.FromToRotation(Vector3.down, d.normalized));
-                    mb.Cylinder(new Vector3(0, -d.magnitude, 0), d.magnitude, 0.008f, 0.007f, 4, (i + k) % 3 == 0 ? strand2 : strand, false, false);
-                    mb.Pop();
+                    float x = -0.136f + i / (N - 1f) * 0.272f, reach = R(0.062f, 0.1f), fan = (i - (N - 1) * 0.5f) / N * 0.05f;
+                    var path = new List<Vector3> { new Vector3(x, 0.034f, k * 0.022f), new Vector3(x + fan * 0.3f, 0.03f, k * 0.046f), new Vector3(x + fan * 0.7f, 0.016f, k * (0.03f + reach * 0.62f)), new Vector3(x + fan + R(-0.006f, 0.006f), 0.0135f, k * (0.03f + reach)) };
+                    mb.Tube(path, new[] { 0.0105f, 0.0135f, 0.0145f, 0.0125f }, 7, (i * 2 + k) % 5 == 0 ? yarn : (i + k) % 3 == 0 ? strand2 : strand);
+                    mb.Sphere(path[3], 0.0125f, (i * 2 + k) % 5 == 0 ? yarn : (i + k) % 3 == 0 ? strand2 : strand, 5, 7);
                 }
-            }
         }
 
         /// <summary>Small hand scrub brush for cleaning objects in the hands: bristles touch at the origin (+z into the
@@ -250,66 +269,82 @@ namespace TF
             }
         }
 
-        public static void VacTube(MB mb, Color32 accent)
+        /// <summary>`ext` = how far the telescopic handle is pulled out, so the hand stays above the rim of a deep tank.</summary>
+        public static void VacTube(MB mb, MB clear, int tier, Color32 accent, float ext = 0f)
         {
-            Color32 clear = new Color32(190, 230, 255, 255);
-            mb.Cylinder(new Vector3(0, 0.0f, 0), 0.48f, 0.055f, 0.055f, 16, clear, false);
-            mb.Cylinder(new Vector3(0, 0.0f, 0), 0.025f, 0.06f, 0.06f, 16, accent, false);
-            mb.Cylinder(new Vector3(0, 0.46f, 0), 0.04f, 0.06f, 0.06f, 16, accent);
-            mb.Cone(new Vector3(0, 0.5f, 0), 0.07f, 0.045f, 12, C("40a060"));
-            mb.Cylinder(new Vector3(0, 0.55f, 0), 0.05f, 0.024f, 0.024f, 10, C("40a060"));
+            // bell mouth, clear tube, a green pump head with a rubber grip, hose out of the top
+            Color32 body = tier >= 3 ? C("5a48c8") : C("3fae6a");
+            mb.Lathe(new[] { new Vector2(0.052f, 0.03f), new Vector2(0.064f, 0.022f), new Vector2(0.069f, 0.008f), new Vector2(0.066f, 0f), new Vector2(0.055f, 0f), new Vector2(0.05f, 0.02f) }, 22, accent);
+            ToolKit.ClearTube(clear, 0.02f, 0.42f, 0.052f, C("bfe8ff"));
+            if (tier >= 2) mb.Torus(new Vector3(0, 0.23f, 0), 0.054f, 0.006f, 22, 6, tier >= 3 ? G("a98bff") : accent);
+            mb.Cylinder(new Vector3(0, 0.425f, 0), 0.024f, 0.059f, 0.059f, 20, accent);
+            mb.Lathe(new[] { new Vector2(0.056f, 0.447f), new Vector2(0.058f, 0.462f), new Vector2(0.05f, 0.485f), new Vector2(0.032f, 0.505f), new Vector2(0.023f, 0.52f) }, 18, body);
+            if (ext > 0.001f) { mb.Cylinder(new Vector3(0, 0.515f, 0), ext + 0.01f, 0.0165f, 0.0165f, 14, ToolKit.Steel); mb.Cylinder(new Vector3(0, 0.512f, 0), 0.024f, 0.0235f, 0.0235f, 14, accent); }
+            ToolKit.Handle(mb, 0.52f + ext, 0.13f, 0.024f, accent, false);
+            mb.Cylinder(new Vector3(0, 0.66f + ext, 0), 0.03f, 0.026f, 0.026f, 12, ToolKit.Steel);
         }
-        public static readonly Vector3 VacGrip = new Vector3(0, 0.42f, 0), VacHoseOut = new Vector3(0, 0.6f, 0);
+        public static Vector3 VacGrip(float ext) => new Vector3(0, 0.585f + ext, 0);
+        public static Vector3 VacHoseOut(float ext) => new Vector3(0, 0.685f + ext, 0);
 
-        /// <summary>Gravel being sucked up the tube (scaled along y by how clogged it is).</summary>
-        public static void VacGravel(MB mb)
+        /// <summary>One of the stones whirling in the tube.</summary>
+        public static void VacPebble(MB mb, int seed)
         {
-            var rng = new System.Random(11);
-            for (int i = 0; i < 40; i++)
-            {
-                float a = (float)rng.NextDouble() * Mathf.PI * 2, r = (float)rng.NextDouble() * 0.04f, y = (float)rng.NextDouble();
-                Color32 c = Color.HSVToRGB(0.08f + (float)rng.NextDouble() * 0.06f, 0.25f + (float)rng.NextDouble() * 0.3f, 0.45f + (float)rng.NextDouble() * 0.45f);
-                mb.Sphere(new Vector3(Mathf.Cos(a) * r, y, Mathf.Sin(a) * r), 0.009f + (float)rng.NextDouble() * 0.008f, c, 3, 5);
-            }
+            var rng = new System.Random(seed); Color32[] cs = { C("c9a878"), C("a88a66"), C("e4d2ae"), C("8f9aa4") };
+            float r = 0.0095f + (float)rng.NextDouble() * 0.005f;
+            mb.Sphere(Vector3.zero, new Vector3(r, r * 0.75f, r * 0.9f), cs[seed % cs.Length], 5, 8);
         }
 
         // ------------------------------------------------------------------ fish net (dipped into the tank)
         /// <summary>Hoop in the local XY plane facing +z (the sweep direction); the bag trails behind (-z);
         /// the pole runs up +y from the top of the hoop.</summary>
-        public static void Net(MB mb, Color32 accent, float poleLen, float hoopR)
+        public static void Net(MB mb, MB clear, int tier, Color32 accent, float poleLen, float hoopR)
         {
             mb.Push(Vector3.zero, Quaternion.Euler(90, 0, 0));
-            mb.Torus(Vector3.zero, hoopR, 0.011f, 24, 5, accent);
+            mb.Torus(Vector3.zero, hoopR, 0.0115f, 26, 7, accent);
             mb.Pop();
-            var bagCol = new Color32(235, 255, 240, 255);
-            int mer = 12;
-            for (int k = 0; k < mer; k++)
+            // rubber bumpers left and right, so it doesn't scratch the glass
+            foreach (var s in new[] { -1f, 1f })
             {
-                float ang = k / (float)mer * Mathf.PI * 2f;
-                var pth = new List<Vector3>();
-                for (int j = 0; j <= 5; j++)
-                {
-                    float u = j / 5f;
-                    float rr = hoopR * (1f - u * 0.8f);
-                    pth.Add(new Vector3(Mathf.Cos(ang) * rr, Mathf.Sin(ang) * rr - u * 0.03f, -u * hoopR * 1.7f));
-                }
-                mb.Tube(pth, new[] { 0.0028f, 0.0028f, 0.0028f, 0.0028f, 0.0028f, 0.0028f }, 4, bagCol, false);
+                var p = new List<Vector3>(); var rr0 = new float[7];
+                for (int i = 0; i < 7; i++) { float a = (s < 0 ? 180f : 0f) + (i - 3) * 9f - s * 10f; p.Add(new Vector3(Mathf.Cos(a * Mathf.Deg2Rad), Mathf.Sin(a * Mathf.Deg2Rad), 0) * hoopR); rr0[i] = 0.0158f; }
+                mb.Tube(p, rr0, 9, ToolKit.Rubber);
             }
-            for (int j = 1; j <= 4; j++)
+            // the bag: tinted gauze with a wide string mesh over it, a knot at the end
+            var str = new Color32(250, 255, 250, 255); var gauze = ToolKit.A(tier >= 2 ? C("9ff0d8") : C("d8fff0"), 80);
+            float depth = hoopR * 1.75f; const int J = 6, K = 8;
+            float RR(float u) => hoopR * (0.97f - 0.72f * u * u); Vector3 Q(float ang, float u) => new Vector3(Mathf.Cos(ang) * RR(u), Mathf.Sin(ang) * RR(u) - u * u * 0.03f, -u * depth);
+            for (int k = 0; k < K; k++)
             {
-                float u = j / 5f, rr = hoopR * (1f - u * 0.8f);
-                mb.Push(new Vector3(0, -u * 0.03f, -u * hoopR * 1.7f), Quaternion.Euler(90, 0, 0));
-                mb.Torus(Vector3.zero, rr, 0.0028f, 16, 3, bagCol);
+                float a0 = k / (float)K * Mathf.PI * 2f, a1 = (k + 1f) / K * Mathf.PI * 2f;
+                var p = new List<Vector3>(); var q = new List<Vector3>(); var c = new List<Color32>(); var rad = new float[J + 1];
+                for (int j = 0; j <= J; j++) { p.Add(Q(a0, j / (float)J)); q.Add(Q(a1, j / (float)J)); c.Add(gauze); rad[j] = 0.0032f; }
+                clear.Strip(p, q, c, c);
+                mb.Tube(p, rad, 5, str, false);
+            }
+            foreach (var u in new[] { 0.3f, 0.58f, 0.82f })
+            {
+                mb.Push(new Vector3(0, -u * u * 0.03f, -u * depth), Quaternion.Euler(90, 0, 0)); mb.Torus(Vector3.zero, RR(u), 0.0032f, 18, 5, str); mb.Pop();
+            }
+            mb.Sphere(new Vector3(0, -0.03f, -depth), new Vector3(RR(1f) * 1.05f, RR(1f) * 1.05f, RR(1f) * 0.8f), accent, 7, 12);
+            // a fork carries the hoop, then the telescopic pole
+            foreach (var s in new[] { -1f, 1f })
+                mb.Tube(new List<Vector3> { new Vector3(s * hoopR * 0.52f, hoopR * 0.855f, 0), new Vector3(s * hoopR * 0.42f, hoopR * 1.12f, 0), new Vector3(s * hoopR * 0.12f, hoopR * 1.38f, 0), new Vector3(0, hoopR * 1.62f, 0) }, new[] { 0.0085f, 0.009f, 0.0095f, 0.0095f }, 8, ToolKit.Steel);
+            float y0 = hoopR * 1.55f, end = hoopR + poleLen, mid = Mathf.Lerp(y0, end, 0.45f);
+            mb.Cylinder(new Vector3(0, y0, 0), 0.05f, 0.017f, 0.0145f, 12, accent);
+            ToolKit.Rod(mb, y0 + 0.04f, mid - y0 - 0.04f, 0.0115f, ToolKit.Steel, accent);
+            mb.Cylinder(new Vector3(0, mid - 0.02f, 0), 0.05f, 0.019f, 0.021f, 12, ToolKit.Rubber);                       // the lock you never screw tight enough
+            mb.Push(new Vector3(0.022f, mid + 0.005f, 0), Quaternion.Euler(0, 0, -90)); mb.Cylinder(Vector3.zero, 0.014f, 0.008f, 0.011f, 8, accent); mb.Pop();
+            ToolKit.Rod(mb, mid + 0.02f, end - 0.24f - mid - 0.02f, 0.0155f, C("f0b45c"), ToolKit.Cream);
+            ToolKit.Handle(mb, end - 0.24f, 0.22f, 0.02f, accent);
+            if (tier >= 2)
+            {
+                // the Pro Net's lucky charm: a little fish on the fork
+                mb.Push(new Vector3(0, hoopR * 1.3f, 0.022f));
+                mb.Sphere(Vector3.zero, new Vector3(0.016f, 0.011f, 0.008f), C("ffb52e"), 7, 12);
+                mb.Sphere(new Vector3(-0.018f, 0.005f, 0), new Vector3(0.006f, 0.007f, 0.004f), C("ff8a2a"), 5, 8); mb.Sphere(new Vector3(-0.018f, -0.005f, 0), new Vector3(0.006f, 0.007f, 0.004f), C("ff8a2a"), 5, 8);
+                mb.Sphere(new Vector3(0.009f, 0.003f, 0.006f), 0.0028f, C("1c2430"), 5, 8);
                 mb.Pop();
             }
-            mb.Sphere(new Vector3(0, -0.03f, -hoopR * 1.7f), hoopR * 0.22f, bagCol, 4, 8);
-            // pole: telescopic, two tones
-            mb.Push(new Vector3(0, hoopR, 0));
-            mb.Cylinder(Vector3.zero, poleLen * 0.55f, 0.012f, 0.012f, 8, C("c8c8d0"));
-            mb.Cylinder(new Vector3(0, poleLen * 0.53f, 0), poleLen * 0.47f, 0.016f, 0.016f, 8, C("c8904a"));
-            mb.Cylinder(new Vector3(0, poleLen * 0.52f, 0), 0.04f, 0.02f, 0.02f, 8, C("2a2a36"));
-            mb.Cylinder(new Vector3(0, poleLen - 0.2f, 0), 0.2f, 0.022f, 0.022f, 8, C("2a2a36"));
-            mb.Pop();
         }
         public static Vector3 NetGrip(float poleLen, float hoopR) => new Vector3(0, hoopR + poleLen - 0.1f, 0);
         public static Vector3 NetBag(float hoopR) => new Vector3(0, -0.01f, -hoopR * 0.9f);
@@ -317,14 +352,23 @@ namespace TF
         // ------------------------------------------------------------------ siphon
         /// <summary>Rigid J-tube hooked over the tank rim: strainer at the origin (in the water), straight up
         /// <paramref name="up"/> metres to the rim, then hooked over it towards -z.</summary>
-        public static void SiphonHook(MB mb, float up, Color32 hose)
+        public static void SiphonHook(MB mb, MB clear, float up, Color32 hose)
         {
-            Color32 clear = new Color32(200, 235, 255, 255);
-            mb.Cylinder(new Vector3(0, -0.02f, 0), 0.08f, 0.026f, 0.026f, 10, C("2a2a36"));
-            for (int k = 0; k < 8; k++) { float a = k / 8f * Mathf.PI * 2; mb.Sphere(new Vector3(Mathf.Cos(a) * 0.026f, 0.02f, Mathf.Sin(a) * 0.026f), 0.006f, C("101018"), 2, 4); }
-            var path = new List<Vector3> { new Vector3(0, 0.05f, 0), new Vector3(0, up * 0.5f, 0), new Vector3(0, up, 0), new Vector3(0, up + 0.07f, -0.05f), new Vector3(0, up + 0.03f, -0.13f), new Vector3(0, up - 0.06f, -0.16f) };
-            mb.Tube(path, new[] { 0.017f, 0.017f, 0.017f, 0.017f, 0.017f, 0.017f }, 8, clear);
-            mb.Cylinder(new Vector3(0, up - 0.12f, -0.16f), 0.06f, 0.022f, 0.022f, 8, hose);
+            Color32 cap = C("ff8a2a");
+            // strainer basket
+            mb.Lathe(new[] { new Vector2(0.004f, -0.024f), new Vector2(0.024f, -0.02f), new Vector2(0.031f, -0.004f), new Vector2(0.031f, 0.034f), new Vector2(0.024f, 0.05f), new Vector2(0.018f, 0.056f) }, 14, cap);
+            for (int k = 0; k < 6; k++) { float a = k / 6f * Mathf.PI * 2; mb.Push(new Vector3(Mathf.Cos(a) * 0.0305f, 0.014f, Mathf.Sin(a) * 0.0305f), Quaternion.Euler(0, -a * Mathf.Rad2Deg, 0)); mb.RoundBox(Vector3.zero, new Vector3(0.005f, 0.03f, 0.009f), 0.002f, C("4a2a18"), 1); mb.Pop(); }
+            // the clear J with the water in it
+            var path = new List<Vector3> { new Vector3(0, 0.05f, 0), new Vector3(0, up * 0.5f, 0), new Vector3(0, up, 0), new Vector3(0, up + 0.045f, -0.02f), new Vector3(0, up + 0.066f, -0.075f), new Vector3(0, up + 0.045f, -0.135f), new Vector3(0, up, -0.158f), new Vector3(0, up - 0.08f, -0.16f) };
+            var r0 = new float[path.Count]; var r1 = new float[path.Count]; for (int i = 0; i < path.Count; i++) { r0[i] = 0.0125f; r1[i] = 0.0185f; }
+            clear.Tube(path, r0, 10, ToolKit.A(C("5cc4ff"), 150), false);
+            clear.Tube(path, r1, 14, ToolKit.A(C("d8f4ff"), 80), false);
+            // a clamp with a wing screw sits on the rim
+            mb.RoundBox(new Vector3(0, up + 0.012f, -0.08f), new Vector3(0.05f, 0.03f, 0.2f), 0.012f, C("2f8fb0"), 2);
+            mb.Cylinder(new Vector3(0, up - 0.05f, -0.172f), 0.045f, 0.012f, 0.012f, 10, ToolKit.Steel);
+            mb.Sphere(new Vector3(0, up - 0.055f, -0.172f), new Vector3(0.022f, 0.01f, 0.01f), cap, 6, 10);
+            mb.Cylinder(new Vector3(0, up - 0.125f, -0.16f), 0.06f, 0.0235f, 0.0235f, 12, hose);
+            mb.Cylinder(new Vector3(0, up - 0.075f, -0.16f), 0.014f, 0.0265f, 0.0265f, 12, ToolKit.Brass);
         }
         public static Vector3 SiphonOut(float up) => new Vector3(0, up - 0.12f, -0.16f);
     }

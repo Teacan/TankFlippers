@@ -13,6 +13,8 @@ namespace TF
         MeshRenderer mr;
         public Color32 color = new Color32(60, 200, 110, 255);
         public float radius = 0.024f;
+        /// <summary>Corrugated hose (gravel vac), and bulges of water running along it from the start to the end (0 = still).</summary>
+        public bool ribbed; public float pulse;
 
         public static HoseLine Create(string name, Transform parent, Color32 c, float radius)
         {
@@ -42,7 +44,7 @@ namespace TF
             {
                 Vector3 p0 = world[Mathf.Max(0, i - 1)], p1 = world[i], p2 = world[i + 1], p3 = world[Mathf.Min(world.Count - 1, i + 2)];
                 float len = (p2 - p1).magnitude;
-                int steps = Mathf.Clamp(Mathf.CeilToInt(len / 0.12f), 1, 8);
+                float step = ribbed ? 0.022f : pulse > 0.01f ? 0.045f : 0.12f; int steps = Mathf.Clamp(Mathf.CeilToInt(len / step), 1, ribbed || pulse > 0.01f ? 60 : 8);
                 for (int s = 0; s < steps; s++)
                 {
                     float t = s / (float)steps;
@@ -55,7 +57,14 @@ namespace TF
             // drop near-duplicate points (they break the tube frames)
             for (int i = pts.Count - 2; i >= 1; i--) if ((pts[i] - pts[i + 1]).sqrMagnitude < 1e-6f) pts.RemoveAt(i);
             if (pts.Count < 2) { Hide(); return; }
-            for (int i = 0; i < pts.Count; i++) rad.Add(radius);
+            float run = 0f;
+            for (int i = 0; i < pts.Count; i++)
+            {
+                if (i > 0) run += (pts[i] - pts[i - 1]).magnitude;
+                float r = radius * (ribbed && (i & 1) == 1 ? 0.84f : 1f);
+                if (pulse > 0.01f) { float w = Mathf.Max(0f, Mathf.Sin(run * 21f - Time.time * 15f)); r *= 1f + pulse * 0.34f * w * w * w; }
+                rad.Add(r);
+            }
             mb.Clear();
             mb.Tube(pts, rad, seg, color, true);
             mb.Fill(mesh);

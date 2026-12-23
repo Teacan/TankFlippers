@@ -226,7 +226,7 @@ namespace TF
                         var toEye = cam.position - p; toEye.y = 0;
                         axis = (Vector3.up + (toEye.sqrMagnitude > 1e-6f ? toEye.normalized : Vector3.back) * 0.6f).normalized;
                         wt.PosePole(p + wob * 0.5f + Vector3.down * 0.012f * S, n, axis, Vector3.zero, 0.55f);
-                        wt.SetClog(0.3f + Mathf.Sin(Time.time * 6f) * 0.1f);
+                        wt.SetClog(0.4f + Mathf.Sin(Time.time * 6f) * 0.1f, Time.deltaTime);
                         break;
                     }
             }

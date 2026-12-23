@@ -131,6 +131,7 @@ namespace TF
                 handMode = true; handMax = new Vector2(11f, 9f);
                 if (lastContactValid) contactSpeed = Mathf.Lerp(contactSpeed, (point - lastContact).magnitude / K / Mathf.Max(dt, 0.001f), 1 - Mathf.Exp(-14f * dt));
                 else contactSpeed = 0;
+                contactVel = lastContactValid ? Vector3.Lerp(contactVel, (point - lastContact) / K / Mathf.Max(dt, 0.001f), 1 - Mathf.Exp(-14f * dt)) : Vector3.zero;
                 lastContact = point; lastContactValid = true;
                 EnsureWorldTool(tool);
                 wt.Show(true);
@@ -138,8 +139,10 @@ namespace TF
                 var cam = PlayerController.Cam.transform;
                 wt.PoseGiant(point, normal, G, tool == ToolId.Sponge ? 0.4f + contactSpeed * 0.8f : 0f, cam.TransformPoint(new Vector3(0.2f, -0.36f, 0.5f)), tk.v.K, both);
                 wt.PoseGiantArm(Shoulder(cam));
+                ToolFx.Work(tool, point, normal, contactVel, surf.SampleAt(surf.ToLocal(point), Mathf.Max(0, layer)) < 8, SpongeGrime, false, dt, true, G, surf);
+                wt.Work(Mathf.Clamp01(contactSpeed / 0.4f), SpongeGrime, dt);
             }
-            else { SprayFx(16f, 5); CamShake.Add(dt * 0.25f); }
+            else { SprayFx(16f); CamShake.Add(dt * 0.25f); }
             np.AimPoint = point;
             float rub = contact ? Mathf.Lerp(0.12f, 1.4f, Mathf.Clamp01(contactSpeed / 0.3f)) : 1f;
             float eff = tool == ToolId.Sponge ? SpongeEff : 1f;
@@ -148,12 +151,6 @@ namespace TF
             {
                 scrubIntensity = Mathf.Clamp01(scrubIntensity + removed / 800f);
                 if (tool == ToolId.Sponge) SoakSponge(surf, removed, tier, 3f); // (a big sponge)
-                Fx.Scale = G;
-                if (Random.value < 0.6f)
-                {
-                    Fx.Foam(point + normal * 0.05f, normal, 3);
-                }
-                Fx.Scale = 1f;
             }
             else if (smeared > 0) { Fx.Scale = G; SmearFx(point, normal, smeared); Fx.Scale = 1f; }
             return true;

@@ -73,6 +73,7 @@ namespace TF
                 case "dirt": yield return TestBot.Dirt(); break;
                 case "zfight": yield return ZFight.Run(); break;
                 case "care": yield return TestBot.CareTest(); break;
+                case "toollook": yield return TestBot.ToolLook(); break;
                 case "looks": yield return TestBot.LooksTest(); break;
                 case "tanklife": yield return TestBot.TankLife(); break;
                 case "putback": yield return TestBot.PutBack(); break;
@@ -90,6 +91,8 @@ namespace TF
                 case "terrain": yield return TestBot.Terrain(); break;
                 case "look": yield return TestBot.LookTown(); break;
                 case "park": yield return TestBot.Park(); break;
+                case "toolhost": yield return TestBot.ToolHost(); break;
+                case "tooljoin": yield return TestBot.ToolJoin(); break;
                 case "parkhost": yield return TestBot.ParkHost(); break;
                 case "parkjoin": yield return TestBot.ParkJoin(); break;
                 case "heist": yield return TestBot.Heist(); break;

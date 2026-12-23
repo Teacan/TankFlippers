@@ -8,7 +8,7 @@ namespace TF
     {
         Click, Hover, Bonk, Bubble, Coin, Ding, Equip, HighFive, Jump, Pick, Place, Pocket, Pop, Sad, Screw, Unscrew,
         Whoosh, Splash, Sparkle, Slap, Thud, Step, Talk, Error, LevelUp, Notify, Open, Close, Catch, Cash,
-        Squish, Clack, Tug, Reel, Gravel, Pump, Horn, Door, Trumpet, Roar, Chatter, Count
+        Squish, Clack, Tug, Reel, Gravel, Pump, Horn, Door, Trumpet, Roar, Chatter, Squeak, Count
     }
 
     /// <summary>All sound effects are synthesized at startup (no audio assets needed).</summary>
@@ -265,6 +265,14 @@ namespace TF
                         float drops = 0;
                         for (int k = 0; k < 6; k++) { float st = t - 0.05f - k * 0.07f; if (st > 0) drops += Mathf.Sin(2 * Mathf.PI * (700 + k * 210 + st * 3000) * st) * Mathf.Exp(-st * 45) * 0.25f; }
                         return body + drops;
+                    }));
+                case SfxId.Squeak: // a sponge on glass that is already clean: two quick chirps
+                    return Clip("squeak", Render(0.24f, (t, i) =>
+                    {
+                        float k = t < 0.1f ? t / 0.1f : (t - 0.115f) / 0.125f; if (k < 0f || k > 1f) return 0f;
+                        float fr = t < 0.1f ? 1180f + 520f * k : 1420f + 430f * Mathf.Sin(k * 2.6f);
+                        float s = Mathf.Sin(2f * Mathf.PI * fr * t + 2.2f * Mathf.Sin(2f * Mathf.PI * 61f * t));
+                        return (s * 0.55f + s * s * s * 0.3f) * Mathf.Sin(k * Mathf.PI) * 0.6f;
                     }));
                 case SfxId.Squish: // wet sponge being wrung out
                     return Clip("squish", Render(0.5f, (t, i) =>

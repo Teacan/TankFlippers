@@ -94,6 +94,7 @@ namespace TF
             All.Remove(this);
             if (Local == this) Local = null;
             if (remoteWt != null) Destroy(remoteWt.gameObject);
+            if (jet != null) Destroy(jet.gameObject);
         }
 
         void BuildBody()
@@ -406,6 +407,13 @@ namespace TF
                     }
             }
             worldNetBag = (ToolId)tool == ToolId.Net ? remoteWt.bag : null;
+            // the same suds, flakes and whirling stones as in their own view
+            var ds = hit.collider != null ? hit.collider.GetComponent<DirtSurface>() : null;
+            float work = (ToolId)tool == ToolId.GravelVac || (ToolId)tool == ToolId.Hose ? 1f : Mathf.Clamp01(aimVel.magnitude / 0.45f);
+            if ((ToolId)tool != ToolId.Net && (ToolId)tool != ToolId.Hose)
+                ToolFx.Work((ToolId)tool, p, (ToolId)tool == ToolId.Mop ? Vector3.up : n, Vector3.ClampMagnitude(aimVel, 2f), ds != null && ds.layered && ds.SampleAt(ds.ToLocal(p), (ToolId)tool == ToolId.Sponge ? 1 : 0) < 8, 0.2f, tv != null, dt, false, 1f, ds);
+            remoteWt.Work(work, 0f, dt);
+            if ((ToolId)tool == ToolId.GravelVac) remoteWt.SetClog(0.5f, dt);
             return true;
         }
 
@@ -439,14 +447,21 @@ namespace TF
             while (buf.Count > 2 && buf[1].t < rt - 0.5f) buf.RemoveAt(0);
         }
 
+        Jet jet; float jetHeld, ringT;
         void UpdateRemoteFx(float dt)
         {
+            if (!usingTool) jetHeld = 0f;
             bool spray = usingTool && (tool == 20 || tool == 21 || tool == (int)ToolId.Washer);
             if (spray)
             {
                 var noz = handTool != null ? handTool.transform.Find("Nozzle") : null;
                 var from = noz != null ? noz.position : handTool != null ? handTool.transform.position + Aim * 0.3f : EyePos + Aim * 0.5f;
-                Fx.Spray(from, Aim * (tool == (int)ToolId.Washer ? 9f : 6f), tool == (int)ToolId.Washer ? 4 : 3);
+                if (jet == null) jet = Jet.Create(World.I != null ? World.I.root : null);
+                TankView into = null;
+                if (tool != (int)ToolId.Washer && World.I != null) foreach (var t in World.I.tanks.Values) if (t.v != null && t.v.InsideTank(AimPoint, -0.06f)) { into = t.v; break; }
+                jetHeld += dt;
+                PlayerTools.SprayJet(jet, from, AimPoint, EyePos, tool == (int)ToolId.Washer ? 12f : 7f, into, jetHeld, ref ringT, dt);
+                if (Random.value < dt * 20f) Fx.Spray(from, Aim * (tool == (int)ToolId.Washer ? 9f : 6f), 1);
             }
         }
 

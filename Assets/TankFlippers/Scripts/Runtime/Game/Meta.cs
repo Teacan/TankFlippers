@@ -42,7 +42,7 @@ namespace TF
         {
             new Def { id = Perk.ElbowGrease, name = "Elbow Grease", glyph = "✦", col = "ff8a2a", max = 3, level = 2, desc = "Scrubbing tools clean <b>15%</b> faster per rank." },
             new Def { id = Perk.ThirstySponge, name = "Thirsty Sponge", glyph = "◍", col = "ffd23f", max = 2, level = 2, desc = "Your sponge holds <b>40%</b> more grime per rank before it needs wringing." },
-            new Def { id = Perk.EagleEye, name = "Eagle Eye", glyph = "◉", col = "ffe35a", max = 2, level = 2, desc = "What you clean glows and the last specks of dirt get an <b>outline</b>. Rank 2: much earlier." },
+            new Def { id = Perk.EagleEye, name = "Eagle Eye", glyph = "◉", col = "ffe35a", max = 2, level = 2, desc = "The last specks of dirt get a glowing <b>outline</b>. Rank 2: much earlier." },
             new Def { id = Perk.Sneakers, name = "Comfy Sneakers", glyph = "»", col = "40d0ff", max = 2, level = 2, desc = "Walk and run <b>8%</b> faster per rank." },
             new Def { id = Perk.PressurePump, name = "Pressure Pump", glyph = "≋", col = "2ee6d6", max = 2, level = 3, desc = "Hoses fill and drain tanks <b>35%</b> faster per rank." },
             new Def { id = Perk.SmoothTalker, name = "Smooth Talker", glyph = "☺", col = "ff4fa0", max = 3, level = 3, desc = "Clients pay <b>8%</b> more per rank." },

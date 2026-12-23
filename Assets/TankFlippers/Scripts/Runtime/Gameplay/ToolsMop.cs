@@ -86,8 +86,7 @@ namespace TF
                 mopSquishT = 0.5f + Random.value * 0.25f;
                 Sfx.At(SfxId.Splash, point, 0.12f + wipe * 0.12f, 1.5f + Random.value * 0.3f);
             }
-            if (Random.value < dt * (3f + wipe * 14f)) Fx.Splash(point + Vector3.up * 0.02f + Random.insideUnitSphere * 0.08f, Vector3.up, 1);
-            if (wipe > 0.3f && Random.value < dt * 6f) Fx.Foam(point + Vector3.up * 0.015f, Vector3.up, 1);
+            ToolFx.Work(ToolId.Mop, point, Vector3.up, sweep.sqrMagnitude > 1e-8f ? sweep.normalized * contactSpeed : Vector3.zero, false, 0f, false, dt, true);
 
             // the mop in the world: head flat on the floor, handle up to your hands
             EnsureWorldTool(ToolId.Mop);

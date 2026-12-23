@@ -74,6 +74,19 @@ namespace TF
             }
         }
 
+        static Material clear, clearVm;
+        /// <summary>See-through plastic and cloth on tools (vertex alpha = opacity). Drawn before the tank's water and glass, so a
+        /// tool inside a tank sits behind them; without an ink line of its own.</summary>
+        public static Material Clear
+        {
+            get { if (clear == null) clear = new Material(Particle(null, false)) { name = "Clear", renderQueue = 2950 }; return clear; }
+        }
+        /// <summary>The same for the tool in your own hand (view model depth).</summary>
+        public static Material ClearVm
+        {
+            get { if (clearVm == null) { clearVm = new Material(Particle(null, false)) { name = "ClearVm", renderQueue = 3070 }; clearVm.SetFloat(_ViewModel, 1f); } return clearVm; }
+        }
+
         public static Material Toon(Color c, Texture tex = null, bool cullOff = false, float rim = 0.28f, float spec = 0.06f, string tag = null)
         {
             Init();
