@@ -144,8 +144,8 @@ Assets/
       Gameplay/   Player, Tools, WorldTool, Hoses, DirtSurface, FishSim, FishView, PropView, Npc
       Data/       FishDB (97 species), ItemDB (items, tools, tanks)
       Art/        MB (mesh builder), Mats, Tex, FishArt, PropArt, EnvArt, CharArt, BodyArt, ToolArt, GearArt, TankView, Fx
-      UI/         UIKit, HUD, Phone, Menus, Icons
-Tools/            build.sh, run.sh, lan.sh (automated build and screenshot tests, Git Bash)
+      UI/         Skin (the look: glass, water, key caps, windows), Glyphs, UIKit, HUD, Phone, Menus, Icons
+Tools/            build.sh, run.sh, seq.sh, lan.sh (automated build and screenshot tests, no window opens, Git Bash)
 Tools/music/      FL Studio projects and scores of the radio's songs, make.py renders them into the game
 CLAUDE.md         working guide for AI agents / contributors
 GAMESTATE.md      feature status, roadmap, known issues

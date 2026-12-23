@@ -215,24 +215,22 @@ namespace TF
         {
             string key = "rr" + radius + "_" + border;
             if (spriteCache.TryGetValue(key, out var s)) return s;
-            int size = radius * 2 + 4;
+            // (painted at twice the size, so corners stay crisp at 1440p and 4K)
+            int size = (radius * 2 + 4) * 2, rad = radius * 2, bor = border * 2;
             var t = New(size, size, key, false, TextureWrapMode.Clamp);
+            var px = new Color32[size * size];
             for (int y = 0; y < size; y++)
                 for (int x = 0; x < size; x++)
                 {
-                    float cx = Mathf.Clamp(x + 0.5f, radius, size - radius);
-                    float cy = Mathf.Clamp(y + 0.5f, radius, size - radius);
+                    float cx = Mathf.Clamp(x + 0.5f, rad, size - rad);
+                    float cy = Mathf.Clamp(y + 0.5f, rad, size - rad);
                     float d = Vector2.Distance(new Vector2(x + 0.5f, y + 0.5f), new Vector2(cx, cy));
-                    float a = Mathf.Clamp01(radius - d + 0.5f);
-                    if (border > 0)
-                    {
-                        float inner = Mathf.Clamp01(d - (radius - border) + 0.5f);
-                        a *= inner;
-                    }
-                    t.SetPixel(x, y, new Color(1, 1, 1, a));
+                    float a = Mathf.Clamp01(rad - d + 0.5f);
+                    if (bor > 0) a *= Mathf.Clamp01(d - (rad - bor) + 0.5f);
+                    px[y * size + x] = new Color32(255, 255, 255, (byte)(a * 255));
                 }
-            t.Apply();
-            s = Sprite.Create(t, new Rect(0, 0, size, size), new Vector2(0.5f, 0.5f), 100, 0, SpriteMeshType.FullRect, new Vector4(radius + 1, radius + 1, radius + 1, radius + 1));
+            t.SetPixels32(px); t.Apply();
+            s = Sprite.Create(t, new Rect(0, 0, size, size), new Vector2(0.5f, 0.5f), 200, 0, SpriteMeshType.FullRect, Vector4.one * (rad + 2));
             spriteCache[key] = s;
             return s;
         }

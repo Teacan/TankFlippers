@@ -142,7 +142,7 @@ namespace TF
         static Texture Get(string key, int w, int h, System.Action<Transform> build, Vector3 view, string focus = null)
         {
             var I = Inst;
-            if (Screen.height > 1200) { bool big = Screen.height > 1700; w = big ? w * 2 : w * 3 / 2; h = big ? h * 2 : h * 3 / 2; key += big ? "_x2" : "_x15"; } // crisp at 1440p and 4K
+            if (Offscreen.Height > 1200) { bool big = Offscreen.Height > 1700; w = big ? w * 2 : w * 3 / 2; h = big ? h * 2 : h * 3 / 2; key += big ? "_x2" : "_x15"; } // crisp at 1440p and 4K
             if (I.cache.TryGetValue(key, out var rt) && rt != null && rt.IsCreated()) return rt;
             rt = new RenderTexture(w, h, 0, RenderTextureFormat.ARGB32) { name = key }; // (drawn with 4x MSAA into a borrowed texture, see Render)
             rt.Create();
@@ -151,10 +151,25 @@ namespace TF
             return rt;
         }
 
+        /// <summary>Tests: the names of finished icons with nothing in them, and how many there are in all.</summary>
+        public static string Empty(out int all)
+        {
+            var sb = new System.Text.StringBuilder(); all = 0; var I = Inst; var old = RenderTexture.active;
+            var waiting = new HashSet<RenderTexture>(); foreach (var q in I.queue) waiting.Add(q.rt);
+            foreach (var kv in I.cache)
+            {
+                var rt = kv.Value; if (rt == null || !rt.IsCreated() || waiting.Contains(rt)) continue;
+                all++; RenderTexture.active = rt; var t = new Texture2D(rt.width, rt.height, TextureFormat.RGBA32, false); t.ReadPixels(new Rect(0, 0, rt.width, rt.height), 0, 0, false);
+                bool any = false; foreach (var p in t.GetPixels32()) if (p.a > 40) { any = true; break; }
+                Destroy(t); if (!any) sb.Append(' ').Append(kv.Key);
+            }
+            RenderTexture.active = old; return sb.ToString();
+        }
+
         void LateUpdate()
         {
             int n = 0;
-            while (queue.Count > 0 && n < 6)
+            while (queue.Count > 0 && n < 3)
             {
                 var q = queue.Dequeue();
                 Render(q.rt, q.build, q.view, q.focus);
@@ -218,7 +233,8 @@ namespace TF
                 Mats.SetAmbient(aSky, aGround);
                 if (sun != null) { sun.transform.rotation = sRot; sun.color = sCol; sun.intensity = sInt; sun.enabled = sOn; }
                 cam.targetTexture = null;
-                Graphics.Blit(tmp, rt); RenderTexture.ReleaseTemporary(tmp);
+                // (Blit leaves its target active, and the next clear of "the screen" wiped the icon drawn last)
+                var active = RenderTexture.active; Graphics.Blit(tmp, rt); RenderTexture.active = active == tmp ? null : active; RenderTexture.ReleaseTemporary(tmp);
             }
             root.gameObject.SetActive(false);
             Destroy(root.gameObject);

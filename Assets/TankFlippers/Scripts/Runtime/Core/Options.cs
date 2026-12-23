@@ -23,7 +23,7 @@ namespace TF
             Sens = PlayerPrefs.GetFloat("sens", 1);
             Bob = PlayerPrefs.GetFloat("bob", 1);
             Shake = PlayerPrefs.GetFloat("shake", 1);
-            UiScale = PlayerPrefs.GetFloat("ui", 1);
+            UiScale = PlayerPrefs.GetFloat("ui", 1); if (Boot.HasArg("ui") && float.TryParse(Boot.Arg("ui"), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out float us)) UiScale = us; // (tests)
             MasterVol = PlayerPrefs.GetFloat("vol", 0.8f);
             MusicVol = PlayerPrefs.GetFloat("mus", 0.6f);
             SfxVol = PlayerPrefs.GetFloat("sfx", 0.9f);
@@ -46,6 +46,7 @@ namespace TF
 
         public static void Save()
         {
+            if (Boot.HasArg("test")) return; // (a test run never touches the settings of whoever uses this PC)
             PlayerPrefs.SetFloat("fov", Fov); PlayerPrefs.SetFloat("sens", Sens); PlayerPrefs.SetFloat("bob", Bob); PlayerPrefs.SetFloat("shake", Shake);
             PlayerPrefs.SetFloat("ui", UiScale); PlayerPrefs.SetFloat("vol", MasterVol); PlayerPrefs.SetFloat("mus", MusicVol); PlayerPrefs.SetFloat("sfx", SfxVol);
             PlayerPrefs.SetInt("inv", InvertY ? 1 : 0); PlayerPrefs.SetInt("vsync", VSync ? 1 : 0); PlayerPrefs.SetInt("fps", ShowFps ? 1 : 0);
@@ -59,6 +60,7 @@ namespace TF
         {
             QualitySettings.vSyncCount = VSync ? 1 : 0;
             Application.targetFrameRate = VSync ? -1 : 240;
+            if (Offscreen.On) { QualitySettings.vSyncCount = 0; Application.targetFrameRate = Offscreen.Fps; resolution = false; }
             if (resolution && !Boot.HasArg("shotdir"))
             {
                 var r = Resolutions[Mathf.Clamp(Res, 0, Resolutions.Length - 1)];

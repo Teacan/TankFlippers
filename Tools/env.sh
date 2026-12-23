@@ -15,3 +15,7 @@ PORT_ARG="-tf_port ${TF_PORT:-47790}"
 mkdir -p "$OUT_DIR" "$SHOT_DIR"
 # Windows-style path for Unity arguments (Git Bash /e/... -> E:/...)
 winpath() { if command -v cygpath >/dev/null 2>&1; then cygpath -m "$1"; else echo "$1"; fi; }
+# Tests run WITHOUT a window (the game draws its pictures into a texture), silent, at 30 fps and at the lowest priority, so
+# someone can go on using the PC. TF_WINDOW=1 = a real window (the pad test and anything with a real mouse needs one).
+#   GAME <timeout in seconds> <arguments...>
+GAME() { local t=$1; shift; timeout "$t" nice -n 19 "$GAME_EXE" $([ -z "$TF_WINDOW" ] && echo -batchmode) $PORT_ARG "$@"; }

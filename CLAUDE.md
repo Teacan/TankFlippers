@@ -13,6 +13,9 @@ Read this first, then [`GAMESTATE.md`](GAMESTATE.md) (status, next steps, known 
 * Target: Windows PC, default **1920×1080**, plus 2K (2560×1440) and 4K options. The UI must look right at all of them.
 * **New Input System only** (`UnityEngine.InputSystem`). Never use `UnityEngine.Input`.
 * Scripts compile in seconds: never use long fixed waits. Check the log or console for errors after every change.
+* **Mind the PC (owner, 2026-12-23: seven test windows at once nearly crashed it).** Do as much as you can without opening
+  anything, look what the owner has open and how busy the PC is before a build or a test, test last and **one test at a
+  time** (`Tools/seq.sh` does all of that). The test scripts open no window and run at the lowest priority: keep it that way.
 * When finishing a session in the editor: stop Play, save the scene, and end with a short summary plus the controls.
 
 ## Environment
@@ -27,6 +30,9 @@ Read this first, then [`GAMESTATE.md`](GAMESTATE.md) (status, next steps, known 
 ```bash
 Tools/build.sh                         # batch-compile + build Build/TankFlippers.exe (~5–15 s warm)
 Tools/build.sh TF.TFSetup.SetupProject # recreate layers / renderer / net prefabs / Main scene
+Tools/seq.sh "ui" "hud" "hud@4k:300:-tf_shotname h4k:3840x2160"   # several tests, strictly one after the other, each waits until the PC has room
+                                       # (mode[@tag][:timeout[:arguments]][:WxH]; results Tools/out/t_<mode><tag>/, summary Tools/out/seq.txt)
+Tools/run.sh -tf_test hud              # the whole overlay at work: messages, popup, chat, travel wave, checklist, hold ring, tank card, designer (hud_*): HUD OK
 Tools/run.sh -tf_test play             # solo play-through, writes screenshots p01..p19
 Tools/run.sh -tf_test shop             # shop systems: repair, unbox, buy, plant, bag, sell, steal (s01..s05)
 Tools/run.sh -tf_test saveload         # save → title → load: prints SAVELOAD OK / DIFF
@@ -85,8 +91,8 @@ Tools/run.sh -tf_test looks            # every wallpaper and floor, shop and bac
 Tools/run.sh -tf_test toollook -tf_what hand # every hand tool in every tier (th_*); -tf_what use = sponge, brush, vac, net at work (tu_*); water = siphon, washer, hose, mop (tw_*): TOOLLOOK OK / FAIL
 TF_MODE=tool Tools/lan.sh              # two players: the client uses every tool, the host watches (tc_*): TOOLHOST OK, identical "sums"
 Tools/run.sh -tf_test zfight           # lists faces that share a plane (z-fighting), biggest overlap first (-tf_what props = every model on its own; -tf_loc N = one location)
-Tools/radio.sh                         # the radio in seven parts side by side (~75 s): every song audible, rotation, knobs, day / night / chase, pictures, two players in sync: RADIO OK per part, RADIO SYNC OK
-Tools/run.sh -tf_test title            # title screen screenshot
+Tools/radio.sh                         # the radio in seven parts, one after the other, aloud (~6 min): every song audible, rotation, knobs, day / night / chase, pictures, two players in sync: RADIO OK per part, RADIO SYNC OK
+Tools/run.sh -tf_test title            # title screen screenshot + does a pointer hit every menu entry: MENU OK (-tf_ui 1.25 = another UI scale, works in every test)
 Tools/run.sh -tf_test showcase|fish    # tank showcase / fish gallery (-tf_page N)
 Tools/run.sh -tf_test chars            # every player and NPC look: front, side, three-quarter, close-up, walking (ch0..ch6)
 Tools/run.sh -tf_test heroes           # the 12 playable characters: line-ups, portraits, 6 expressions, walk, sit, wave, dance, tool, swim (hr_*); -tf_from 8 / -tf_to 11 = a range, -tf_only N = one
@@ -99,6 +105,10 @@ Tools/run.sh -tf_test netui            # host addresses (pause, Crew app) + join
   running game once (since fixed: solo games now refuse joins).
 * `TankFlippers.exe -tf_visit <loc>` (no test, the game stays open and playable): a fresh level 13 game in hidden slot 7, straight
   at that job location. For looking at a place without playing up to its level (18 = the ocean park).
+* **No window:** `Tools/env.sh` starts the game with `-batchmode`; `Core/Offscreen.cs` then draws the world and the interface into
+  textures only when `Boot.Shot` asks for a picture (Unity draws nothing by itself without a window) and lays them over each other (any size, 4K too), silent, 30 fps.
+  `TF_WINDOW=1` = a real window (needed for `pad`). Use `Offscreen.Width / Height`, never `Screen.width / height`; new canvases
+  only through `UIKit.MakeCanvas`.
 * Output goes to `Tools/out/` (git-ignored): `build.log`, `run.log`, `host.log`, `join.log`, `shots/*.png`.
 * **Batch mode fails if the Unity editor has the project open.** Close it, or test inside the editor.
 * Always **look at the screenshots** (Read the PNGs) after visual changes. Bugs hide there.
@@ -302,9 +312,17 @@ Tools/run.sh -tf_test netui            # host addresses (pause, Crew app) + join
   `BodyArt` (`CharLook`, heads with jaw / nose / irises, hair, beards, five-finger `Hand` and `GripHand` around
   a pole), `ToolArt` (viewmodels), `GearArt` (world tools, water trailer, nozzles), `TankView`, `Fx` (particles).
   `MB.Clear()` + `MB.Fill(mesh)` rebuild a mesh in place (the hose tube is rebuilt every frame).
-* **UI** (`UI/`): `UIKit` (code-built uGUI, palette, fonts, `Panel`, `Text`, `Button`, `At`, `Size`),
-  `HUD`, `IconPainter` (SDF-drawn icons, squircles, soft shadows), `Phone` (apps enum: Home, Jobs, AquaMart, FishMart, Dex, Messages, Bank, Shop, Crew, Perks, FishBay, Night, Trophies, Radio = a widget on the home screen), `Menus`
-  (title, slots, character select, join, options, pause), `Icons` (3D → RenderTexture icons).
+* **UI** (`UI/`), the look is "wet and inked": `Skin` = the kit everything is built from: `Glass` (dark tank glass, HUD), `PaperCard`,
+  `Window` (a menu window = an aquarium: hood with the title, lamp, water, weeds, gravel; returns the space inside), `Bubble` (round icon),
+  `Flat` (**every button: one colour, thin edge, no gloss, no wobble; the owner found glossy candy buttons childish**), `Candy` / `Frame` (faces and ink edges for
+  HUD parts and plain images), `LiquidBar` (every bar), `WaterSlider`, `ToggleSwitch`, `Chip` (a pill as wide
+  as its text), `KeyText` (**draws `[E]`, `[Hold LMB]`, `[Q/R]` as key caps, mouse and pad buttons: use it for every text with keys**), `WaveSheet` (moving
+  water, the travel curtain and the title), `PopIn`, `Sway`, `Burst`. `Glyphs` / `IconPainter` = SDF-drawn icons by name (`IconPainter.Glyph("net")`,
+  `TaskGlyph(task)`). `UIKit` = nodes, text, `Button(…, glyph)`, `At`, `Fill`, `Size`. `HUD` = overlay (one `game` root; messages stack on the left under
+  the phone chip, the song card sits small at the bottom left and lifts the chat; popups with five ★/☆ in their text show them as big stars, text colours are darkened for
+  paper by `OnPaper`), `Phone` (apps enum: Home, Jobs, AquaMart, FishMart, Dex, Messages, Bank, Shop, Crew, Perks, FishBay, Night, Trophies, Radio = a widget on
+  the home screen; `Card`, `Tile`, `Tab`, `IconTab`, `K` are its parts), `MenuList` (title and pause menu: words + one gliding slab), `Menus` (title, slots, character select, join, options, pause; `Win` = a window that fits
+  every UI scale), `Icons` (3D → RenderTexture icons). Colours in UI art: `Skin.H("rrggbb")`.
   Canvas reference resolution 1920×1080 (`ScaleWithScreenSize`, match 0.5) scaled by `Options.UiScale`.
 
 ## Recipes
@@ -327,8 +345,8 @@ Tools/run.sh -tf_test netui            # host addresses (pause, Crew app) + join
 * Thin steps and slivers (stacked mouldings) give dashed ink lines: use one board with a sloped lip (`EnvArt.Room`, `Slope`).
 * The outline inks every small bump and thin edge black: build characters from few, big, soft shapes. A two-colour part needs two
   shells (colours blend across a triangle when set per vertex).
-* `TF_OUT` must be an absolute path, or a test writes no screenshots. Tests can run side by side with their own `TF_OUT`,
-  `TF_PORT` **and** save slot (`Session.Host(n)` in the test).
+* `TF_OUT` must be an absolute path, or a test writes no screenshots.
+* Growths, tools and divers that must respect a sculpted back wall hit `TankView.WallFilter` (its mesh); the tank's own colliders don't know it.
 * Never create Unity objects (`MaterialPropertyBlock`, `Material`, `Mesh`, `Texture2D`, …) in a MonoBehaviour's field
   initializer: the editor throws and leaves the rest of the fields null, a built game doesn't. The `Tools/run.sh` tests only
   run the built game, so press Play in the editor (or in a second clone) after touching fields of `World` and friends.
@@ -346,7 +364,9 @@ Tools/run.sh -tf_test netui            # host addresses (pause, Crew app) + join
 * TMP in this version: use `textWrappingMode = TextWrappingModes.NoWrap/Normal` (`enableWordWrapping` is gone).
 * Key names in player-facing text go in brackets (`[E]`, `[Hold LMB]`, `[TAB]`) so `In.Prompt` can rename them for a
   gamepad; toasts and tool hints pass through it. `GameRoot.Awake` forces the invariant culture ("$4,321" on a German PC too).
-* Two test windows at once fight over the log file and the game port: wait until one test's process has exited.
+* Two tests at once fight over the log file and the game port, and load the PC: one after the other (`Tools/seq.sh`).
+* `Graphics.Blit` leaves its target active: put `RenderTexture.active` back afterwards, or the next screen clear wipes that texture (an empty hotbar slot).
+* `WaitForEndOfFrame` never returns without a window: take pictures with `Boot.Shot` only.
 * The `pad` test swaps in a virtual mouse and keyboard; never warp or drive the real cursor in a test (someone may be using the PC).
 * Never use `??` or `?.` on UnityEngine.Object (destroyed objects aren't null). Use explicit `!= null`.
 * Toon shader: specular only from the main light and only on curved surfaces (flat floors got hard blobs).

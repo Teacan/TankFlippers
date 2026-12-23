@@ -16,7 +16,9 @@ namespace TF
             Aqua = Mats.Hex("2ee6d6"), Coral = Mats.Hex("ff5a5f"), Sun = Mats.Hex("ffd23f"), Pink = Mats.Hex("ff4fa0"),
             Lime = Mats.Hex("8cff5a"), Ink = Mats.Hex("0b0f1f"), Cream = Mats.Hex("fff6e6"), Sky = Mats.Hex("5ab4ff"), Purple = Mats.Hex("9a5aff");
 
-        static TMP_FontAsset title, body, bold, sym;
+        static TMP_FontAsset title, body, bold, sym, logo;
+        /// <summary>The title font with room for a very thick outline (the logo).</summary>
+        public static TMP_FontAsset Logo { get { if (logo == null) logo = Make("ChangaOne-Regular", null, 128, 26, 2048); return logo != null ? logo : Title; } }
         public static TMP_FontAsset Title { get { if (title == null) Init(); return title; } }
         public static TMP_FontAsset Body { get { if (body == null) Init(); return body; } }
         public static TMP_FontAsset Bold { get { if (bold == null) Init(); return bold; } }
@@ -32,12 +34,12 @@ namespace TF
             if (bold == null) bold = title;
         }
 
-        static TMP_FontAsset Make(string file, TMP_FontAsset fallback)
+        static TMP_FontAsset Make(string file, TMP_FontAsset fallback, int size = 72, int pad = 8, int atlas = 1024)
         {
             var f = Resources.Load<Font>("Fonts/" + file);
             if (f == null) { Debug.LogWarning("[TF] font missing " + file); return null; }
             TMP_FontAsset fa = null;
-            try { fa = TMP_FontAsset.CreateFontAsset(f, 72, 8, GlyphRenderMode.SDFAA, 1024, 1024, AtlasPopulationMode.Dynamic, true); }
+            try { fa = TMP_FontAsset.CreateFontAsset(f, size, pad, GlyphRenderMode.SDFAA, atlas, atlas, AtlasPopulationMode.Dynamic, true); }
             catch (Exception e) { Debug.LogWarning("[TF] font asset failed " + e.Message); }
             if (fa == null) return null;
             fa.name = file;
@@ -53,6 +55,7 @@ namespace TF
             UnityEngine.Object.DontDestroyOnLoad(go);
             var c = go.AddComponent<Canvas>();
             c.renderMode = RenderMode.ScreenSpaceOverlay;
+            Offscreen.Adopt(c);
             c.sortingOrder = order;
             var cs = go.AddComponent<CanvasScaler>();
             cs.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
@@ -159,19 +162,23 @@ namespace TF
             return t;
         }
 
-        public static Button Button(Transform parent, string label, Action onClick, Color bg, Color fg, float fontSize = 30, string name = "Button")
+        public static Button Button(Transform parent, string label, Action onClick, Color bg, Color fg, float fontSize = 30, string name = "Button", string glyph = null)
         {
-            var img = Panel(parent, bg, 16, name);
+            // a flat button: one colour, a thin ink edge, no gloss (the colour is still image.color)
+            var img = Panel(parent, bg, 10, name);
+            Skin.Flat(img, 10);
             var b = img.gameObject.AddComponent<Button>();
             var cb = b.colors; cb.normalColor = Color.white; cb.highlightedColor = new Color(1.12f, 1.12f, 1.12f); cb.pressedColor = new Color(0.8f, 0.8f, 0.8f); cb.selectedColor = Color.white; cb.colorMultiplier = 1.2f; b.colors = cb;
             b.onClick.AddListener(() => { Sfx.Play(SfxId.Click, 0.5f); onClick?.Invoke(); });
             var t = Text(img.transform, label, fontSize, fg, Title, TextAlignmentOptions.Center, "Label");
-            t.rectTransform.Fill(10, 4, 10, 4);
+            float gs = glyph != null ? fontSize * 1.12f : 0;
+            t.rectTransform.Fill(10 + (glyph != null ? gs + 14 : 0), 2, 10, 2); t.characterSpacing = 2;
             t.textWrappingMode = TextWrappingModes.NoWrap;
             t.overflowMode = TextOverflowModes.Ellipsis;
+            if (glyph != null) Skin.Glyph(img.transform, glyph, fg, 0, 0.5f, new Vector2(Mathf.Max(16, fontSize * 0.55f), 2), gs);
             img.gameObject.AddComponent<UIHover>();
             var sh = img.gameObject.AddComponent<Shadow>();
-            sh.effectColor = new Color(0, 0, 0, 0.5f); sh.effectDistance = new Vector2(0, -5);
+            sh.effectColor = new Color(0, 0, 0.05f, 0.3f); sh.effectDistance = new Vector2(0, -3);
             return b;
         }
 
@@ -179,7 +186,8 @@ namespace TF
 
         public static TMP_InputField Input(Transform parent, string placeholder, float size, int limit = 32)
         {
-            var bg = Panel(parent, new Color(1, 1, 1, 0.95f), 12, "Input");
+            var bg = Panel(parent, new Color(1, 1, 1, 0.97f), 12, "Input");
+            Skin.Frame(bg.transform, 12);
             var field = bg.gameObject.AddComponent<TMP_InputField>();
             var area = Node(bg.transform, "TextArea"); area.Fill(14, 6, 14, 6);
             area.gameObject.AddComponent<RectMask2D>();
@@ -258,16 +266,25 @@ namespace TF
         public static string Hex(Color c) => ColorUtility.ToHtmlStringRGB(c);
     }
 
-    /// <summary>Little bounce on hover for buttons.</summary>
-    public class UIHover : MonoBehaviour, IPointerEnterHandler, IPointerExitHandler
+    /// <summary>Buttons bounce and wiggle a little under the cursor and give way when pressed.</summary>
+    public class UIHover : MonoBehaviour, IPointerEnterHandler, IPointerExitHandler, IPointerDownHandler, IPointerUpHandler
     {
-        bool over; float s = 1;
-        public void OnPointerEnter(PointerEventData e) { over = true; Sfx.Play(SfxId.Hover, 0.25f); }
-        public void OnPointerExit(PointerEventData e) { over = false; }
-        void OnDisable() { over = false; s = 1; transform.localScale = Vector3.one; }
+        bool over, down; float s = 1; PopIn pop;
+        void Start() { pop = GetComponent<PopIn>(); }
+        public void OnPointerEnter(PointerEventData e)
+        {
+            over = true; Sfx.Play(SfxId.Hover, 0.22f);
+        }
+        public void OnPointerExit(PointerEventData e) { over = down = false; }
+        public void OnPointerDown(PointerEventData e) { down = true; }
+        public void OnPointerUp(PointerEventData e) { down = false; }
+        void OnDisable() { over = down = false; s = 1; transform.localScale = Vector3.one; transform.localRotation = Quaternion.identity; }
         void Update()
         {
-            s = Mathf.Lerp(s, over ? 1.05f : 1f, 1 - Mathf.Exp(-18 * Time.unscaledDeltaTime));
+            if (pop != null) return; // (still popping in)
+            float dt = Time.unscaledDeltaTime, to = down ? 0.97f : over ? 1.03f : 1f;
+            if (Mathf.Abs(s - to) < 0.0005f) return;
+            s = Mathf.Lerp(s, to, 1 - Mathf.Exp(-18 * dt)); if (Mathf.Abs(s - to) < 0.0005f) s = to;
             transform.localScale = new Vector3(s, s, 1);
         }
     }
@@ -281,11 +298,11 @@ namespace TF
             var row = UIKit.HRow(parent, 6, "Selector");
             var s = row.gameObject.AddComponent<Selector>();
             s.values = values; s.index = Mathf.Clamp(index, 0, values.Length - 1); s.onChange = onChange;
-            var l = UIKit.Button(row.transform, "<", () => s.Step(-1), UIKit.Navy3, Color.white, 28); UIKit.Size(l, 52, 52);
-            var mid = UIKit.Panel(row.transform, new Color(0, 0, 0, 0.25f), 10); UIKit.Size(mid, 52, -1, 1);
+            var l = UIKit.Button(row.transform, "", () => s.Step(-1), UIKit.Aqua, UIKit.Ink, 28); UIKit.Size(l, 50, 54); Skin.Glyph(l.transform, "left", UIKit.Ink, 0.5f, 0.5f, new Vector2(-1, 2), 26).rectTransform.pivot = Vector2.one * 0.5f;
+            var mid = UIKit.Panel(row.transform, new Color(0.01f, 0.03f, 0.12f, 0.62f), 14); UIKit.Size(mid, 50, -1, 1);
             s.label = UIKit.Text(mid.transform, values[s.index], 26, Color.white, UIKit.Bold, TMPro.TextAlignmentOptions.Center);
             s.label.rectTransform.Fill(); s.label.textWrappingMode = TMPro.TextWrappingModes.NoWrap;
-            var r = UIKit.Button(row.transform, ">", () => s.Step(1), UIKit.Navy3, Color.white, 28); UIKit.Size(r, 52, 52);
+            var r = UIKit.Button(row.transform, "", () => s.Step(1), UIKit.Aqua, UIKit.Ink, 28); UIKit.Size(r, 50, 54); Skin.Glyph(r.transform, "right", UIKit.Ink, 0.5f, 0.5f, new Vector2(1, 2), 26).rectTransform.pivot = Vector2.one * 0.5f;
             return s;
         }
         public void Step(int d) { index = (index + d + values.Length) % values.Length; label.text = values[index]; onChange?.Invoke(index); }

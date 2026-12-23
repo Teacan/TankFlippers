@@ -380,6 +380,9 @@ namespace TF
             return growths.TryGetValue(id, out var g) ? g : null;
         }
 
+        /// <summary>Tests: take a snail or a lump of lime away, no fuss.</summary>
+        public void TestRemoveGrowth(int id) { E(Op.Growth).B(2).I(id).B(0); Commit(); }
+
         static readonly RaycastHit[] growHits = new RaycastHit[12];
 
         /// <summary>A ray against what is really there inside a tank: the glass, the rock wall, the stones of the gravel bed and
@@ -399,6 +402,10 @@ namespace TF
             var sm = tv.SubstrateFilter;
             if (sm != null && tv.GravelOut < 0.9f && MeshRay.Cast(sm.sharedMesh, sm.transform, o, d, bd, out var sp, out var sn))
             { bd = Vector3.Distance(o, sp); point = sp; normal = sn; ok = true; inside = false; }
+            // a sculpted back wall: without it things settled on the glass behind it, out of sight and out of reach
+            var bw = tv.WallFilter;
+            if (bw != null && MeshRay.Cast(bw.sharedMesh, bw.transform, o, d, bd, out var bp, out var bn))
+            { bd = Vector3.Distance(o, bp); point = bp; normal = bn; ok = true; inside = MeshRay.FromInside; }
             foreach (var p in props.Values)
             {
                 if (p.tank != t.id || p.slot >= 0 || p.v == null || p.v.mf == null || p.holder != NoOne || PropView.IsPlant(p.def.model)) continue;
@@ -441,7 +448,7 @@ namespace TF
             var tv = t.v; var tr = tv.transform;
             Physics.SyncTransforms();
             var sb = tv.SwimBoundsLocal;
-            for (int tries = 0; tries < 16; tries++)
+            for (int tries = 0; tries < 28; tries++)
             {
                 float u = (float)srng.NextDouble(), v = (float)srng.NextDouble();
                 var start = new Vector3(Mathf.Lerp(sb.min.x, sb.max.x, 0.2f + 0.6f * u), Mathf.Lerp(sb.min.y, sb.max.y, 0.3f + 0.5f * v), sb.center.z);
@@ -460,7 +467,9 @@ namespace TF
                 bool crowded = false;
                 foreach (var g in growths.Values) if (g.tank == t.id && (g.pos - p).sqrMagnitude < 0.05f * 0.05f) crowded = true;
                 if (crowded) continue;
-                lp = p; ln = tr.InverseTransformDirection(wn).normalized;
+                ln = tr.InverseTransformDirection(wn).normalized;
+                if (!Seated(t, p, ln)) continue; // (a crevice: something else is in the way right in front of it)
+                lp = p;
                 return true;
             }
             return false;

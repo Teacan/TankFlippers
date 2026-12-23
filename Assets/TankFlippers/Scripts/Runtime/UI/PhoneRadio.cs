@@ -20,15 +20,13 @@ namespace TF
         /// <summary>A round button with a glyph; (x, y) = its centre from the parent's top left.</summary>
         Button Round(Transform p, string g, float x, float y, float s, Color bg, Color fg, System.Action act)
         {
-            var img = UIKit.Node(p, "Btn_" + g).gameObject.AddComponent<Image>();
-            img.sprite = Tex.CircleSprite; img.color = bg;
-            img.rectTransform.At(0, 1, new Vector2(x, -y), new Vector2(s, s)); img.rectTransform.pivot = new Vector2(0.5f, 0.5f);
-            var b = img.gameObject.AddComponent<Button>();
+            var root = Skin.Bubble(p, s, bg.a < 0.9f ? Color.Lerp(Skin.H("33408a"), Color.white, bg.a * 0.5f) : bg, g, "Btn_" + g, fg);
+            root.At(0, 1, new Vector2(x, -y), new Vector2(s, s)); root.pivot = new Vector2(0.5f, 0.5f);
+            var img = root.Find("Disc").GetComponent<Image>(); img.raycastTarget = true;
+            var b = root.gameObject.AddComponent<Button>(); b.targetGraphic = img;
             var cb = b.colors; cb.highlightedColor = new Color(0.92f, 0.92f, 0.92f, 1); cb.pressedColor = new Color(0.75f, 0.75f, 0.75f, 1); cb.selectedColor = Color.white; b.colors = cb;
             b.onClick.AddListener(() => { Sfx.Play(SfxId.Click, 0.5f); act(); });
-            img.gameObject.AddComponent<UIHover>();
-            var gi = UIKit.Node(img.transform, "G").gameObject.AddComponent<Image>(); gi.sprite = IconPainter.Glyph(g); gi.color = fg; gi.raycastTarget = false;
-            float m = s * 0.24f; gi.rectTransform.Fill(m, m, m, m);
+            root.gameObject.AddComponent<UIHover>();
             return b;
         }
 
@@ -94,8 +92,8 @@ namespace TF
             // volume (the same slider as in the options)
             int v = Mathf.RoundToInt(Options.MusicVol * 10);
             void Vol(int d) { Options.MusicVol = Mathf.Clamp01((v + d) / 10f); Options.Save(); Rebuild(true); }
-            var minus = UIKit.Button(np.transform, "–", () => Vol(-1), new Color(1, 1, 1, 0.18f), Color.white, 30, "VolDown"); ((RectTransform)minus.transform).At(0, 1, new Vector2(276, -219), new Vector2(46, 46));
-            var plus = UIKit.Button(np.transform, "+", () => Vol(1), new Color(1, 1, 1, 0.18f), Color.white, 30, "VolUp"); ((RectTransform)plus.transform).At(0, 1, new Vector2(470, -219), new Vector2(46, 46));
+            var minus = UIKit.Button(np.transform, "–", () => Vol(-1), Skin.H("4a56a0"), Color.white, 30, "VolDown"); ((RectTransform)minus.transform).At(0, 1, new Vector2(276, -219), new Vector2(46, 46));
+            var plus = UIKit.Button(np.transform, "+", () => Vol(1), Skin.H("4a56a0"), Color.white, 30, "VolUp"); ((RectTransform)plus.transform).At(0, 1, new Vector2(470, -219), new Vector2(46, 46));
             for (int i = 0; i < 10; i++)
             {
                 var pip = UIKit.Panel(np.transform, i < v ? Color.Lerp(ca, Color.white, 0.25f) : new Color(1, 1, 1, 0.16f), 3, "Pip"); pip.raycastTarget = false;
@@ -112,7 +110,7 @@ namespace TF
             for (int i = 0; i < RadioDB.Stations.Length; i++)
             {
                 var st = RadioDB.Stations[i]; int si = i; bool cur = i == now.station;
-                var tile = UIKit.Panel(grid, cur ? st.col : Color.Lerp(st.col, new Color(0.1f, 0.1f, 0.26f), 0.62f), 18, "Station" + i);
+                var tile = UIKit.Panel(grid, cur ? st.col : Color.Lerp(st.col, new Color(0.1f, 0.1f, 0.26f), 0.62f), 18, "Station" + i); Dress(tile, 18);
                 var b = tile.gameObject.AddComponent<Button>(); var cbk = b.colors; cbk.highlightedColor = new Color(0.9f, 0.9f, 0.9f, 1); b.colors = cbk;
                 b.onClick.AddListener(() => { Sfx.Play(SfxId.Click, 0.5f); if (si != Radio.Now.station) Radio.Send(Radio.CmdStation, si); });
                 if (cur) { var r = UIKit.Node(tile.transform, "Rim").gameObject.AddComponent<Image>(); r.sprite = Tex.RoundRect(18, 3); r.type = Image.Type.Sliced; r.color = Color.white; r.raycastTarget = false; r.rectTransform.Fill(); }
@@ -131,7 +129,8 @@ namespace TF
                 if (cur) { var e = EqBars.Make(row.transform, 5, 40, 28, Color.Lerp(g.a, Color.white, 0.2f)); ((RectTransform)e.transform).At(1, 0.5f, new Vector2(-20, 0), new Vector2(40, 28)); }
                 else T(row.transform, Clock(g.len), 16, new Color(1, 1, 1, 0.6f), 536 - 28 - 90, 26, 74, 24, UIKit.Bold, TextAlignmentOptions.TopRight);
             }
-            var note = UIKit.Text(list, NetPlayer.All.Count > 1 ? "The crew shares one radio: whoever turns the knob turns it for everybody. Pause and volume are only yours." : "[N] next song · [M] radio on / off, anywhere in the game", 16, new Color(1, 1, 1, 0.7f), UIKit.Body, TextAlignmentOptions.Center, "Note");
+            var note = KeyText.Make(list, 16, new Color(1, 1, 1, 0.8f), UIKit.Body, TextAlignmentOptions.Center, "Note");
+            note.text = NetPlayer.All.Count > 1 ? "The crew shares one radio: whoever turns the knob turns it for everybody. Pause and volume are only yours." : In.Prompt("[N] next song    [M] radio on / off, anywhere in the game");
             UIKit.Size(note, 46);
         }
     }

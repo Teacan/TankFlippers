@@ -53,75 +53,63 @@ namespace TF
         void Build()
         {
             canvas = UIKit.MakeCanvas("TankBuilderCanvas", 70);
-            var panel = UIKit.Shadowed(canvas.transform, UIKit.Navy, 26);
-            ((RectTransform)panel.transform.parent).At(1, 0.5f, new Vector2(-50, 0), new Vector2(660, 920));
-            UIKit.Outline(panel, UIKit.Sky, 4);
+            var inner = Skin.Window(canvas.transform, 690, 950, "GLASS ACT", UIKit.Sky, out var win, "tank");
+            Canvas.ForceUpdateCanvases(); // (a big UI scale leaves less than the window's height: it shrinks to fit)
+            win.localScale = Vector3.one * Mathf.Min(1f, ((RectTransform)canvas.transform).rect.height * 0.98f / 974f);
+            win.anchorMin = win.anchorMax = win.pivot = new Vector2(1, 0.5f); win.anchoredPosition = new Vector2(-56, 0);
+            var panel = UIKit.Node(inner, "Body"); panel.Fill();
             var v = panel.gameObject.AddComponent<VerticalLayoutGroup>();
-            v.padding = new RectOffset(34, 34, 24, 24); v.spacing = 10; v.childControlHeight = true; v.childControlWidth = true; v.childForceExpandHeight = false;
+            v.padding = new RectOffset(34, 34, 16, 26); v.spacing = 9; v.childControlHeight = true; v.childControlWidth = true; v.childForceExpandHeight = false;
+            var sub = UIKit.Text(panel, "Any size, any shape. Built while you wait!", 21, new Color(0.9f, 0.98f, 1f, 0.95f), UIKit.Bold, TextAlignmentOptions.Center); UIKit.Size(sub, 28);
 
-            var h = UIKit.Heading(panel.transform, "GLASS ACT", 46, UIKit.Sky, TextAlignmentOptions.Center); UIKit.Size(h, 54);
-            var sub = UIKit.Text(panel.transform, "Any size, any shape. Built while you wait!", 22, UIKit.Cream, UIKit.Body, TextAlignmentOptions.Center); UIKit.Size(sub, 30);
-
-            Row(panel.transform, "Shape", TankShape.Names, shape, i => shape = i);
-            SizeRow(panel.transform, "Width", ItemDB.CustomWMin, ItemDB.CustomWMax, dw, x => dw = x);
-            SizeRow(panel.transform, "Height", ItemDB.CustomHMin, ItemDB.CustomHMax, dh, x => dh = x);
-            SizeRow(panel.transform, "Depth", ItemDB.CustomDMin, ItemDB.CustomDMax, dd, x => dd = x);
-            Row(panel.transform, "Frame", ItemDB.FrameNames, frame, i => frame = i);
-            Row(panel.transform, "Stand", ItemDB.StandNames, stand, i => stand = i);
+            Row(panel, "Shape", TankShape.Names, shape, i => shape = i);
+            SizeRow(panel, "Width", ItemDB.CustomWMin, ItemDB.CustomWMax, dw, x => dw = x);
+            SizeRow(panel, "Height", ItemDB.CustomHMin, ItemDB.CustomHMax, dh, x => dh = x);
+            SizeRow(panel, "Depth", ItemDB.CustomDMin, ItemDB.CustomDMax, dd, x => dd = x);
+            Row(panel, "Frame", ItemDB.FrameNames, frame, i => frame = i);
+            Row(panel, "Stand", ItemDB.StandNames, stand, i => stand = i);
             // (only what your level can buy)
             var backs = new System.Collections.Generic.List<int>(); for (int i = 0; i < BackArt.Count; i++) if (BackArt.Get(i).level <= Meta.I.Level) backs.Add(i);
             if (!backs.Contains(bg)) bg = 1;
-            Row(panel.transform, "Backdrop", backs.ConvertAll(i => BackArt.Get(i).name).ToArray(), backs.IndexOf(bg), i => bg = backs[i]);
+            Row(panel, "Backdrop", backs.ConvertAll(i => BackArt.Get(i).name).ToArray(), backs.IndexOf(bg), i => bg = backs[i]);
 
-            var box = UIKit.Panel(panel.transform, new Color(0, 0, 0, 0.28f), 16); UIKit.Size(box, 128);
-            stats = UIKit.Text(box.transform, "", 23, Color.white, UIKit.Body, TextAlignmentOptions.TopLeft);
-            stats.rectTransform.Fill(18, 10, 18, 10);
-            priceText = UIKit.Text(box.transform, "", 40, UIKit.Sun, UIKit.Title, TextAlignmentOptions.BottomRight);
-            priceText.rectTransform.Fill(18, 8, 18, 8);
+            var box = Skin.PaperCard(panel, 18, "Slip"); UIKit.Size(box, 122);
+            stats = UIKit.Text(box, "", 22, UIKit.Ink, UIKit.Body, TextAlignmentOptions.TopLeft);
+            stats.rectTransform.Fill(20, 10, 18, 12);
+            priceText = UIKit.Text(box, "", 44, Skin.H("1f9a5a"), UIKit.Title, TextAlignmentOptions.BottomRight);
+            priceText.rectTransform.Fill(18, 8, 20, 8);
 
-            status = UIKit.Text(panel.transform, "", 21, UIKit.Cream, UIKit.Body, TextAlignmentOptions.Center); UIKit.Size(status, 30);
+            status = UIKit.Text(panel, "", 21, UIKit.Cream, UIKit.Body, TextAlignmentOptions.Center); UIKit.Size(status, 30);
 
-            var btns = UIKit.HRow(panel.transform, 14, "Buttons"); UIKit.Size(btns, 70);
+            var btns = UIKit.HRow(panel, 14, "Buttons"); UIKit.Size(btns, 70);
             btns.childForceExpandWidth = true;
-            orderBtn = UIKit.Button(btns.transform, "ORDER", OrderIt, UIKit.Coral, Color.white, 30); UIKit.Size(orderBtn, 70, -1, 2);
-            var close = UIKit.Button(btns.transform, In.Prompt("CLOSE [ESC]"), Close, UIKit.Navy3, Color.white, 24); UIKit.Size(close, 70, -1, 1);
+            orderBtn = UIKit.Button(btns.transform, "ORDER", OrderIt, Skin.H("2fc4b8"), Skin.H("071427"), 30, "Order"); UIKit.Size(orderBtn, 70, -1, 2);
+            var close = UIKit.Button(btns.transform, "CLOSE", Close, Skin.H("1c2f63"), Color.white, 26, "Close"); UIKit.Size(close, 70, -1, 1);
             Refresh();
         }
 
         void Row(Transform parent, string label, string[] values, int index, System.Action<int> set)
         {
-            var row = UIKit.HRow(parent, 12, label); UIKit.Size(row, 56);
-            var l = UIKit.Text(row.transform, label, 26, UIKit.Cream, UIKit.Bold, TextAlignmentOptions.Left); UIKit.Size(l, 56, 150);
+            var row = UIKit.HRow(parent, 12, label); UIKit.Size(row, 54);
+            var l = UIKit.Text(row.transform, label, 25, Color.white, UIKit.Bold, TextAlignmentOptions.MidlineLeft); UIKit.Size(l, 54, 142);
             var sel = Selector.Make(row.transform, values, index, i => { set(i); Changed(); });
-            UIKit.Size(sel, 56, -1, 1);
+            UIKit.Size(sel, 54, -1, 1);
         }
 
         /// <summary>A size slider in 5 cm steps; the preview rebuilds once the handle rests.</summary>
         void SizeRow(Transform parent, string label, float min, float max, float val, System.Action<float> set)
         {
-            var row = UIKit.HRow(parent, 12, label); UIKit.Size(row, 56);
+            var row = UIKit.HRow(parent, 12, label); UIKit.Size(row, 54);
             row.childControlWidth = true; row.childForceExpandWidth = false;
-            var l = UIKit.Text(row.transform, label, 26, UIKit.Cream, UIKit.Bold, TextAlignmentOptions.Left); UIKit.Size(l, 56, 150);
-            var bgr = UIKit.Node(row.transform, "Slider"); UIKit.Size(bgr, 56, -1, 1);
-            var sl = bgr.gameObject.AddComponent<Slider>();
-            var track = UIKit.Panel(bgr, new Color(0, 0, 0, 0.4f), 10, "Track");
-            track.rectTransform.anchorMin = new Vector2(0, 0.5f); track.rectTransform.anchorMax = new Vector2(1, 0.5f); track.rectTransform.sizeDelta = new Vector2(0, 16);
-            var fillArea = UIKit.Node(bgr, "FillArea"); fillArea.anchorMin = new Vector2(0, 0.5f); fillArea.anchorMax = new Vector2(1, 0.5f); fillArea.sizeDelta = new Vector2(-20, 16);
-            var fill = UIKit.Panel(fillArea, UIKit.Sky, 8, "Fill"); fill.rectTransform.sizeDelta = new Vector2(10, 0);
-            var handleArea = UIKit.Node(bgr, "HandleArea"); handleArea.Fill(14, 0, 14, 0);
-            var handle = UIKit.Panel(handleArea, Color.white, 18, "Handle"); handle.rectTransform.sizeDelta = new Vector2(34, 0);
-            UIKit.Outline(handle, UIKit.Ink, 3);
-            sl.fillRect = fill.rectTransform; sl.handleRect = handle.rectTransform; sl.targetGraphic = handle;
-            // whole steps of 5 cm
-            sl.wholeNumbers = true; sl.minValue = Mathf.Round(min / ItemDB.CustomStep); sl.maxValue = Mathf.Round(max / ItemDB.CustomStep);
-            sl.value = Mathf.Round(val / ItemDB.CustomStep);
-            var vt = UIKit.Text(row.transform, Cm(val), 26, UIKit.Sun, UIKit.Title, TextAlignmentOptions.MidlineRight); UIKit.Size(vt, 56, 120);
-            sl.onValueChanged.AddListener(x =>
+            var l = UIKit.Text(row.transform, label, 25, Color.white, UIKit.Bold, TextAlignmentOptions.MidlineLeft); UIKit.Size(l, 54, 142);
+            var holder = UIKit.Node(row.transform, "Slider"); UIKit.Size(holder, 54, -1, 1);
+            float lo = Mathf.Round(min / ItemDB.CustomStep), hi = Mathf.Round(max / ItemDB.CustomStep); // whole steps of 5 cm
+            WaterSlider.Make(holder, lo, hi, Mathf.Round(val / ItemDB.CustomStep), x =>
             {
-                float m = x * ItemDB.CustomStep; set(m); vt.text = Cm(m);
-                if (Time.unscaledTime - lastTick > 0.05f) { lastTick = Time.unscaledTime; Sfx.Play(SfxId.Click, 0.18f, 0.9f + (x - sl.minValue) / Mathf.Max(1f, sl.maxValue - sl.minValue) * 0.6f); }
+                set(x * ItemDB.CustomStep);
+                if (Time.unscaledTime - lastTick > 0.05f) { lastTick = Time.unscaledTime; Sfx.Play(SfxId.Click, 0.18f, 0.9f + (x - lo) / Mathf.Max(1f, hi - lo) * 0.6f); }
                 previewT = 0.18f; Refresh();
-            });
+            }, x => Cm(x * ItemDB.CustomStep), true, 108, 25);
         }
         static float lastTick;
 
@@ -142,7 +130,7 @@ namespace TF
             float litres = ItemDB.Litres(s);
             var ext = TankShape.Extents(s.shape, s.size);
             string fun = litres < 40 ? "Desk buddy" : litres < 150 ? "Living-room classic" : litres < 500 ? "Show tank" : litres < 1500 ? "Monster tank" : litres < 4000 ? "Public-aquarium vibes" : "Is that a swimming pool?";
-            stats.text = "<b>" + Mathf.RoundToInt(litres).ToString("N0") + " litres</b>  <color=#9fd8ff>" + fun + "</color>\n" +
+            stats.text = "<b>" + Mathf.RoundToInt(litres).ToString("N0") + " litres</b>  <color=#c8480a>" + fun + "</color>\n" +
                          "Footprint " + Cm(ext.x * 2f) + " x " + Cm(ext.y * 2f) + "\n" + "Built in about " + Mathf.RoundToInt(secs) + " s";
             priceText.text = UIKit.Money(price);
             bool busy = m.orderSpec != -1;
@@ -153,7 +141,7 @@ namespace TF
             else status.text = "It goes on the pick-up pad in the workshop when it's done.";
             orderBtn.interactable = ok;
             UIKit.SetLabel(orderBtn, busy ? "BUILDING..." : "ORDER " + UIKit.Money(price));
-            orderBtn.image.color = ok ? UIKit.Coral : new Color(0.45f, 0.45f, 0.52f);
+            orderBtn.image.color = ok ? Skin.H("2fc4b8") : new Color(0.45f, 0.45f, 0.52f);
         }
 
         void OrderIt()

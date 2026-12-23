@@ -525,7 +525,7 @@ namespace TF
                 if (aimTank != null && GravelScoopable(aimTank))
                 {
                     targetName = aimTank.shop ? "Display tank" : "Tank";
-                    prompt = "Hold [E] Scoop out the " + (aimTank.v.gravel != null ? aimTank.v.gravel.label.ToLowerInvariant() : "gravel") + " (" + Mathf.RoundToInt(aimTank.gravelOut * 100) + "% out)";
+                    prompt = "[Hold E] Scoop out the " + (aimTank.v.gravel != null ? aimTank.v.gravel.label.ToLowerInvariant() : "gravel") + " (" + Mathf.RoundToInt(aimTank.gravelOut * 100) + "% out)";
                     prompt2 = TankInfo(aimTank);
                     if (In.Key(Key.E))
                     {
@@ -636,7 +636,7 @@ namespace TF
                 int has = aimTank.v.spec.background;
                 prompt = !mine && !order ? "Backdrops go into your own tanks" : has == held.def.backdrop ? (has == 0 ? "This tank has no backdrop" : "This tank has that backdrop already")
                     : held.def.backdrop == 0 ? "[E] Take down the " + BackArt.Get(has).name : "[E] Put up the " + held.def.name;
-                if (mine && has > 0 && has != held.def.backdrop) extra = "Up now: " + BackArt.Get(has).name + " (you get it back)   ";
+                if (mine && has > 0 && has != held.def.backdrop) extra = "Up now: " + BackArt.Get(has).name + " (you get it back)\n";
                 if ((mine || order) && has != held.def.backdrop && In.Down(Key.E)) { int id = held.id, tid = aimTank.id; Cmd(w => w.B(TF.Cmd.Backdrop).I(id).I(tid)); if (vm) vm.Kick(0.5f); }
             }
             else if (aimTank != null && held.def.model == PM.FishBag)

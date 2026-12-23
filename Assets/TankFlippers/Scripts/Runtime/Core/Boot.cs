@@ -59,6 +59,7 @@ namespace TF
                 data.renderShadows = true;
             }
             Underwater.Ensure(Cam);
+            Offscreen.Setup(Cam);
             if (Sun == null)
             {
                 var sg = new GameObject("Sun");
@@ -115,7 +116,7 @@ namespace TF
 
         public static void UpdateOutlineScale()
         {
-            Shader.SetGlobalFloat("_TF_OutlineScale", Mathf.Max(1f, Screen.height / 1080f));
+            Shader.SetGlobalFloat("_TF_OutlineScale", Mathf.Max(1f, Offscreen.Height / 1080f));
         }
 
         public static void SetSky(Color top, Color horizon, Color bottom, float clouds, float stars)
@@ -170,8 +171,17 @@ namespace TF
 
         public static IEnumerator Shot(string name)
         {
-            yield return new WaitForEndOfFrame();
             string p = Path.Combine(ShotDir, name + ".png");
+            if (Offscreen.On)
+            {
+                // no window: this frame is drawn at full size, then saved
+                Offscreen.Aim(true); yield return null;
+                Offscreen.Draw(); Offscreen.Save(p); Offscreen.Aim(false);
+                Debug.Log("[TF] Screenshot " + p);
+                yield return null;
+                yield break;
+            }
+            yield return new WaitForEndOfFrame();
             ScreenCapture.CaptureScreenshot(p);
             Debug.Log("[TF] Screenshot " + p);
             yield return null;

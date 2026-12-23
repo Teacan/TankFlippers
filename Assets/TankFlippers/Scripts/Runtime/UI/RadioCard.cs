@@ -44,16 +44,20 @@ namespace TF
         }
     }
 
-    /// <summary>"Now playing": slides in from the left when a new song starts, with its sleeve, and during a jingle with
+    /// <summary>"Now playing": slides in at the bottom left when a new song starts, with its sleeve, and during a jingle with
     /// what DJ Clam has to say. Never takes a click.</summary>
     public class RadioCard : MonoBehaviour
     {
         static RadioCard inst;
+        /// <summary>The card is out (the chat moves up over it then).</summary>
+        public static bool Showing => inst != null && inst.show > 0 && inst.t > 0;
         Canvas canvas; CanvasGroup group;
         RectTransform card;
-        Image bg, cover, stripe; TextMeshProUGUI top, title, sub, hint; EqBars eq;
+        Image cover, stripe; TextMeshProUGUI top, title, sub; KeyText hint; EqBars eq;
         float show, t; bool talk; int shown = -1, warm;
-        const float W = 452, HH = 104;
+        const float W = 452, HH = 104, InGame = 0.86f, Low = 36;
+        /// <summary>Its upper edge in the game, from the bottom of the screen.</summary>
+        public const float Top = Low + HH * InGame;
 
         /// <summary>Show what is on for a few seconds.</summary>
         public static void Show()
@@ -76,16 +80,14 @@ namespace TF
             Destroy(canvas.GetComponent<GraphicRaycaster>());
             group = canvas.gameObject.AddComponent<CanvasGroup>(); group.blocksRaycasts = false; group.interactable = false;
             card = UIKit.Node(canvas.transform, "Card");
-            var sh = UIKit.Node(card, "Shadow").gameObject.AddComponent<Image>(); sh.sprite = IconPainter.SoftRect(26, 18); sh.type = Image.Type.Sliced; sh.color = new Color(0, 0, 0.05f, 0.5f); sh.raycastTarget = false; sh.rectTransform.Fill(-14, -22, -14, -8);
-            bg = UIKit.Panel(card, new Color(0.06f, 0.08f, 0.17f, 0.94f), 22, "Bg"); bg.rectTransform.Fill(); bg.raycastTarget = false;
-            var rim = UIKit.Node(card, "Rim").gameObject.AddComponent<Image>(); rim.sprite = Tex.RoundRect(22, 2); rim.type = Image.Type.Sliced; rim.color = new Color(1, 1, 1, 0.16f); rim.raycastTarget = false; rim.rectTransform.Fill();
+            var glass = Skin.Glass(card, 22, "Glass", 0.9f); glass.Fill();
             stripe = UIKit.Panel(card, Color.white, 3, "Stripe"); stripe.rectTransform.At(0, 0, new Vector2(106, 9), new Vector2(W - 128, 5)); stripe.raycastTarget = false;
             cover = UIKit.Node(card, "Cover").gameObject.AddComponent<Image>(); cover.raycastTarget = false;
             cover.rectTransform.At(0, 0.5f, new Vector2(53, 0), new Vector2(84, 84)); cover.rectTransform.pivot = new Vector2(0.5f, 0.5f);
             top = Line(106, 9, 250, 20, 14.5f, UIKit.Bold); top.characterSpacing = 3;
             title = Line(106, 28, W - 124, 32, 25, UIKit.Title);
             sub = Line(106, 60, W - 200, 24, 17, UIKit.Body); sub.color = new Color(1, 1, 1, 0.78f);
-            hint = Line(0, 0, 100, 20, 14, UIKit.Bold); hint.rectTransform.At(1, 0, new Vector2(-18, 18), new Vector2(110, 22)); hint.alignment = TextAlignmentOptions.MidlineRight; hint.color = new Color(1, 1, 1, 0.6f);
+            hint = KeyText.Make(card, 14, new Color(1, 1, 1, 0.75f), UIKit.Bold, TextAlignmentOptions.MidlineRight, "Hint"); hint.Rt.At(1, 0, new Vector2(-18, 17), new Vector2(110, 24)); hint.t.textWrappingMode = TextWrappingModes.NoWrap;
             eq = EqBars.Make(card, 9, 72, 22, Color.white); ((RectTransform)eq.transform).At(1, 1, new Vector2(-18, -9), new Vector2(72, 22));
             t = 0; Place();
         }
@@ -131,7 +133,7 @@ namespace TF
         {
             // paint one sleeve a frame while nobody is waiting for it, so opening the phone's radio doesn't hitch
             if (warm < RadioDB.Songs.Length && Time.frameCount % 3 == 0) IconPainter.Cover(RadioDB.Songs[warm++]);
-            bool hide = Phone.IsOpen || UIState.PauseOpen || !Radio.HasSong;
+            bool hide = Phone.IsOpen || UIState.PauseOpen || !Radio.HasSong || Menus.Wide;
             if (Radio.On && Radio.Talking) show = Mathf.Max(show, 5.5f); // (stays for the talk, then names the song)
             show -= Time.unscaledDeltaTime;
             float want = show > 0 && !hide ? 1 : 0;
@@ -150,8 +152,9 @@ namespace TF
         {
             float e = 1 - Mathf.Pow(1 - t, 3);
             bool game = World.I != null;
-            // in the game under the phone hint on the left; on the title in the top right corner
-            if (game) card.At(0, 1, new Vector2(Mathf.Lerp(-W - 40, 20, e), -226), new Vector2(W, HH));
+            // in the game small in the bottom left corner, out of the way; on the title in the top right one
+            card.localScale = Vector3.one * (game ? InGame : 1f);
+            if (game) card.At(0, 0, new Vector2(Mathf.Lerp(-W - 40, 20, e), Low), new Vector2(W, HH));
             else card.At(1, 1, new Vector2(Mathf.Lerp(W + 40, -24, e), -24), new Vector2(W, HH));
         }
     }

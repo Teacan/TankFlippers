@@ -81,6 +81,8 @@ namespace TF
         GameObject backRoot; BackWall backArt;
         public DirtSurface backDirt;
         public bool RockWall => rockWall != null;
+        /// <summary>The sculpted back wall as it is drawn (null: glass or a poster).</summary>
+        public MeshFilter WallFilter => rockWall != null ? rockWall.GetComponent<MeshFilter>() : null;
         public float WaterTopLocal => glassBottom + spec.size.y * 0.92f * Mathf.Clamp01(shownLevel < 0 ? level : shownLevel);
         public float WaterTopWorld => transform.TransformPoint(new Vector3(0, WaterTopLocal, 0)).y;
 

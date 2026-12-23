@@ -40,9 +40,9 @@ namespace TF
             var s = p.leftStick.ReadValue() + p.dpad.ReadValue() * 0.55f;
             if (s.sqrMagnitude > 0.0025f)
             {
-                float speed = 1500f * Screen.height / 1080f;
+                float speed = 1500f * Offscreen.Height / 1080f;
                 var pos = m.position.ReadValue() + s * Mathf.Clamp01(s.magnitude) * speed * Time.unscaledDeltaTime;
-                pos.x = Mathf.Clamp(pos.x, 0, Screen.width - 1); pos.y = Mathf.Clamp(pos.y, 0, Screen.height - 1);
+                pos.x = Mathf.Clamp(pos.x, 0, Offscreen.Width - 1); pos.y = Mathf.Clamp(pos.y, 0, Offscreen.Height - 1);
                 InputState.Change(m.position, pos);
                 m.WarpCursorPosition(pos);
             }

@@ -59,7 +59,7 @@ namespace TF
         public static Sprite Make(string key, Func<Vector2, float> sdf, int size = 128)
         {
             if (cache.TryGetValue(key, out var s) && s != null) return s;
-            var t = new Texture2D(size, size, TextureFormat.RGBA32, true) { name = key, wrapMode = TextureWrapMode.Clamp, filterMode = FilterMode.Trilinear };
+            var sw = System.Diagnostics.Stopwatch.StartNew();
             var px = new Color32[size * size];
             for (int y = 0; y < size; y++)
                 for (int x = 0; x < size; x++)
@@ -68,10 +68,25 @@ namespace TF
                     byte a = (byte)(Mathf.Clamp01(0.5f - d * size) * 255);
                     px[y * size + x] = new Color32(255, 255, 255, a);
                 }
+            if (Dump != null) { Dump(key, size, size, Array.ConvertAll(px, c => (Color)c)); return null; }
+            var t = new Texture2D(size, size, TextureFormat.RGBA32, true) { name = key, wrapMode = TextureWrapMode.Clamp, filterMode = FilterMode.Trilinear };
             t.SetPixels32(px); t.Apply(true);
             s = Sprite.Create(t, new Rect(0, 0, size, size), new Vector2(0.5f, 0.5f), 100);
-            cache[key] = s;
+            cache[key] = s; Tick(sw);
             return s;
+        }
+
+        // painting an icon takes a few milliseconds: the title screen paints them all ahead, one every few frames, so opening
+        // the phone or starting a job doesn't hitch
+        public static int Painted; public static double PaintMs; static int warm;
+        static void Tick(System.Diagnostics.Stopwatch sw) { Painted++; PaintMs += sw.Elapsed.TotalMilliseconds; }
+        static readonly string[] All = ("jobs,mart,fish,dex,msg,bank,shop,crew,perks,bay,night,trophy,radio,net,sponge,brush,drain,refill,gravel,coral,cog,sack,plug,return,box,drop,tank,check,bubbles,back,prev,next,play,pause," +
+            "sun,phone,van,coin,clock,cross,plus,heart,bang,info,skull,mask,leaf,castle,user,wrench,food,light,stock,shelf,wall,weed,snail,boot,swap,up,left,right,enter,leave,save,trash,help,note,pad,monitor,speaker,power,wifi").Split(',');
+        public static void Warm()
+        {
+            if (warm > All.Length + 2 || Time.frameCount % 3 != 0) return;
+            if (warm < All.Length) Glyph(All[warm]); else MouseIcon(warm == All.Length ? "mouseL" : warm == All.Length + 1 ? "mouseR" : "mouseW");
+            warm++;
         }
 
         // ------------------------------------------------------------------ glyphs for the phone apps
@@ -207,6 +222,8 @@ namespace TF
                 case "back":
                     return Make("g_back", p => Mathf.Min(Seg(p, V(0.58f, 0.78f), V(0.32f, 0.5f), 0.07f), Seg(p, V(0.32f, 0.5f), V(0.58f, 0.22f), 0.07f)));
             }
+            var more = Shape(name);
+            if (more != null) return Make("g_" + name, more);
             return Make("g_dot", p => Circle(p, V(0.5f, 0.5f), 0.3f));
         }
 

@@ -27,7 +27,7 @@ namespace TF
         int myBoat = -1; Vector3 bpos; float heading, spd, haulT, unboardT = -9;
 
         // HUD
-        Canvas canvas; RectTransform panel; Image panelBg, bar, flash; TextMeshProUGUI title, sub, loot;
+        Canvas canvas; RectTransform panel; Image flash, iconGlyph, iconDisc; RectTransform icon; string iconName = "night"; TextMeshProUGUI title; KeyText sub; Chip loot; LiquidBar bar;
         float alarmMax = 40f;
 
         public static void Attach(World world)
@@ -280,21 +280,12 @@ namespace TF
             var root = (RectTransform)canvas.transform;
             flash = UIKit.Node(root, "PoliceFlash").gameObject.AddComponent<Image>();
             flash.rectTransform.Fill(); flash.raycastTarget = false; flash.color = Color.clear;
-            panelBg = UIKit.Panel(root, new Color(0.04f, 0.05f, 0.12f, 0.82f), 18, "NightPanel");
-            panel = panelBg.rectTransform;
-            panel.At(0.5f, 1, new Vector2(0, -16), new Vector2(720, 96)); panel.pivot = new Vector2(0.5f, 1);
-            UIKit.Outline(panelBg, new Color(0.6f, 0.65f, 1f, 0.35f), 2);
-            title = UIKit.Text(panel, "", 30, Color.white, UIKit.Title, TextAlignmentOptions.TopLeft, "Title");
-            title.rectTransform.Fill(20, 40, 160, 8);
-            loot = UIKit.Text(panel, "", 22, UIKit.Sun, UIKit.Bold, TextAlignmentOptions.TopRight, "Loot");
-            loot.rectTransform.Fill(300, 40, 20, 12);
-            sub = UIKit.Text(panel, "", 17, new Color(1, 1, 1, 0.8f), UIKit.Body, TextAlignmentOptions.TopLeft, "Sub");
-            sub.rectTransform.Fill(20, 24, 20, 52); sub.textWrappingMode = TextWrappingModes.NoWrap; sub.overflowMode = TextOverflowModes.Ellipsis;
-            var bg = UIKit.Panel(panel, new Color(1, 1, 1, 0.12f), 5, "BarBg");
-            bg.rectTransform.anchorMin = new Vector2(0, 0); bg.rectTransform.anchorMax = new Vector2(1, 0); bg.rectTransform.pivot = new Vector2(0.5f, 0);
-            bg.rectTransform.sizeDelta = new Vector2(-40, 10); bg.rectTransform.anchoredPosition = new Vector2(0, 10);
-            bar = UIKit.Panel(bg.transform, UIKit.Lime, 5, "Bar");
-            bar.rectTransform.anchorMin = Vector2.zero; bar.rectTransform.anchorMax = new Vector2(0, 1); bar.rectTransform.offsetMin = Vector2.zero; bar.rectTransform.offsetMax = Vector2.zero;
+            panel = Skin.Glass(root, 22, "NightPanel", 0.88f, Skin.H("3a2f86"), Skin.H("0a0b26")); panel.At(0.5f, 1, new Vector2(0, -16), new Vector2(760, 100));
+            icon = Skin.Bubble(panel, 60, Skin.H("7a5cff"), "night", "Icon"); icon.anchorMin = icon.anchorMax = new Vector2(0, 0.5f); icon.anchoredPosition = new Vector2(46, 2); iconGlyph = icon.Find("Glyph").GetComponent<Image>(); iconDisc = icon.Find("Disc").GetComponent<Image>();
+            title = UIKit.Heading(panel, "", 30, Color.white, TextAlignmentOptions.TopLeft); title.rectTransform.Fill(88, 56, 190, 8); title.characterSpacing = 1; title.textWrappingMode = TextWrappingModes.NoWrap;
+            loot = Chip.Make(panel, 32, 18, "fish", UIKit.Sun, null, 240, 0.7f, "Loot"); loot.rt.At(1, 1, new Vector2(-14, -10), loot.rt.sizeDelta);
+            sub = KeyText.Make(panel, 17, new Color(0.93f, 0.93f, 1f, 0.95f), UIKit.Body, TextAlignmentOptions.MidlineLeft, "Sub"); sub.Rt.Fill(88, 28, 16, 44); sub.t.textWrappingMode = TextWrappingModes.NoWrap; sub.t.enableAutoSizing = true; sub.t.fontSizeMin = 11; sub.t.fontSizeMax = 17;
+            bar = LiquidBar.Make(panel, 654, 15, UIKit.Lime, "Bar"); bar.Rt.At(0, 0, new Vector2(88, 11), new Vector2(654, 15));
         }
 
         void UpdateHud()
@@ -336,11 +327,12 @@ namespace TF
                 fill = n.noise / 100f; col = up ? UIKit.Sun : Color.Lerp(UIKit.Lime, UIKit.Coral, fill);
                 flash.color = Color.clear;
             }
-            bar.rectTransform.anchorMax = new Vector2(Mathf.Lerp(bar.rectTransform.anchorMax.x, fill, 1 - Mathf.Exp(-10 * Time.deltaTime)), 1);
-            bar.color = col;
+            bar.Set(fill, col);
+            string g = alarm ? "bang" : lake ? "night" : n.noise > 1f || n.lure > 0 ? "speaker" : "mask"; if (g != iconName) { iconName = g; iconGlyph.sprite = IconPainter.Glyph(g); icon.Find("GlyphShadow").GetComponent<Image>().sprite = iconGlyph.sprite; }
+            iconDisc.color = Color.Lerp(iconDisc.color, alarm ? new Color(1f, 0.45f, 0.45f) : Color.white, 0.2f); icon.localScale = Vector3.one * (1 + (alarm ? 0.09f * Mathf.Abs(Mathf.Sin(Time.time * 9f)) : 0.12f * fill * Mathf.Abs(Mathf.Sin(Time.time * 14f))));
             int pocket = 0;
             foreach (var f in w.fish.Values) if (f.hot && (f.c == FC.Pocket || f.c == FC.Net) && (ulong)f.cid == NetBoot.LocalId) pocket++;
-            loot.text = "Loot: " + pocket + " fish";
+            loot.Set("Loot: " + pocket);
             Sfx.Loop(6, alarm, 0.12f + 0.3f * (1f - Mathf.Clamp01(n.policeT / alarmMax)), 1f);
         }
 
@@ -360,7 +352,7 @@ namespace TF
                     {
                         myBoat = mine; bpos = n.boatPos[mine]; heading = n.boatYaw[mine]; spd = 0; haulT = 0;
                         PlayerController.InBoat = true;
-                        HUD.Toast("Jet boat! W/S throttle · A/D steer · Shift boost · [F] hop out at the dock", ToastKind.Info);
+                        HUD.Toast("Jet boat! [W/S] throttle  [A/D] steer  [Shift] boost  [F] hop out at the dock", ToastKind.Info);
                         Sfx.Play(SfxId.Splash, 0.5f);
                     }
                     else
@@ -507,7 +499,7 @@ namespace TF
         /// <summary>Called by PlayerTools while driving: the prompts, hauling the net, hopping out.</summary>
         public void DriveInput(float dt, out string prompt, out string prompt2)
         {
-            prompt = ""; prompt2 = "W/S throttle · A/D steer · Shift boost";
+            prompt = ""; prompt2 = "[W/S] throttle  [A/D] steer  [Shift] boost";
             var n = w.night;
             // nearest live fishing spot
             int best = -1; float bd = 4.2f;
@@ -525,7 +517,7 @@ namespace TF
                 {
                     bool holding = In.G(Key.E);
                     haulT = holding ? haulT + dt : 0;
-                    prompt = holding ? "Hauling in... " + Mathf.RoundToInt(Mathf.Clamp01(haulT / 1.4f) * 100) + "%" : "Hold [E] Haul in the net (" + n.spotLeft[best] + " fish here)";
+                    prompt = holding ? "Hauling in... " + Mathf.RoundToInt(Mathf.Clamp01(haulT / 1.4f) * 100) + "%" : "[Hold E] Haul in the net (" + n.spotLeft[best] + " fish here)";
                     Sfx.Loop(4, holding, 0.4f, 0.9f);
                     if (haulT >= 1.4f)
                     {

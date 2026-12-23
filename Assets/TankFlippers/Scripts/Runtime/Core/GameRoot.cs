@@ -105,6 +105,7 @@ namespace TF
                 case "heist": yield return TestBot.Heist(); break;
                 case "decorate": yield return TestBot.Decorate(); break;
                 case "ui": yield return TestBot.Ui(); break;
+                case "hud": yield return TestBot.Hud(); break;
                 case "netui": yield return TestBot.NetUi(); break;
                 case "progression": yield return TestBot.Progression(); break;
                 case "tools": yield return TestBot.ToolsBuy(); break;

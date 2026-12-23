@@ -146,7 +146,7 @@ namespace TF
                 var basePos = p.transform.position + Vector3.up * (p.rig.height + 0.4f);
                 var sp = cam.WorldToScreenPoint(basePos);
                 if (sp.z <= 0.2f) continue;
-                float ppm = Screen.height / (2f * sp.z * tanHalf); // pixels per metre at that distance
+                float ppm = cam.pixelHeight / (2f * sp.z * tanHalf); // pixels per metre at that distance
                 var b = p.tag.textBounds.size;
                 float w = Mathf.Max(0.4f, b.x + 0.1f) * ppm, h = Mathf.Max(0.22f, b.y + 0.05f) * ppm;
                 float lift = 0;
