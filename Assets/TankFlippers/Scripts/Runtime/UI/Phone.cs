@@ -250,7 +250,7 @@ namespace TF
             {
                 case App.Home: return m.Unread + "|" + (m.job != null) + "|" + m.money + "|" + TimeText() + "|" + m.board.Count + "|" + m.Level + "|" + m.PerkPoints;
                 case App.Jobs: return m.board.Count + "|" + m.active + "|" + (m.job != null ? m.job.seed : 0) + "|" + m.Level + "|" + (w != null ? w.locId : -1) + "|" + m.day;
-                case App.AquaMart: return m.money / 1 + "|" + m.Level + "|" + m.upgrades.Count + "|" + martCat + "|" + string.Join(",", m.supplies);
+                case App.AquaMart: return m.money / 1 + "|" + m.Level + "|" + m.upgrades.Count + "|" + martCat + "|" + string.Join(",", m.supplies) + "|" + lookPart + string.Join(",", m.look) + "|" + string.Join(",", m.lookOwned);
                 case App.FishMart: return m.money + "|" + m.Level + "|" + fishFilter + "|" + m.DexCount(1);
                 case App.Dex: return m.DexCount(1) + "|" + m.DexCount(2) + "|" + m.DexCount(3) + "|" + dexSel;
                 case App.Messages: return m.inbox.Count + "|" + m.Unread;
@@ -462,23 +462,27 @@ namespace TF
         }
 
         // ---------------------------------------------------------------- AquaMart
-        static readonly string[] CatNames = { "Tools", "Gear", "Decor", "Plants", "Supplies", "Setup" };
-        static readonly ItemCat[] CatOf = { ItemCat.Tool, ItemCat.Equipment, ItemCat.Decor, ItemCat.Plant, ItemCat.Supply, ItemCat.Tank };
+        static readonly string[] CatNames = { "Tools", "Gear", "Decor", "Plants", "Supplies", "Setup", "Care", "Interior" };
+        static readonly ItemCat[] CatOf = { ItemCat.Tool, ItemCat.Equipment, ItemCat.Decor, ItemCat.Plant, ItemCat.Supply, ItemCat.Tank, ItemCat.Care, ItemCat.Tank };
+        const int InteriorTab = 7; int lookPart;
 
         void BuildMart()
         {
             var m = Meta.I;
-            var tabs = UIKit.Node(page, "Tabs");
-            tabs.anchorMin = new Vector2(0, 1); tabs.anchorMax = new Vector2(1, 1); tabs.pivot = new Vector2(0.5f, 1); tabs.sizeDelta = new Vector2(-20, 48); tabs.anchoredPosition = new Vector2(0, -6);
-            var hl = tabs.gameObject.AddComponent<HorizontalLayoutGroup>(); hl.spacing = 6; hl.childControlWidth = true; hl.childForceExpandWidth = true; hl.childControlHeight = true;
-            for (int i = 0; i < CatNames.Length; i++)
+            // two rows of tabs
+            for (int row = 0; row < 2; row++)
             {
-                int c = i;
-                UIKit.Button(tabs, CatNames[i], () => { martCat = c; Rebuild(false); }, martCat == i ? UIKit.Aqua : new Color(0, 0, 0, 0.35f), martCat == i ? UIKit.Ink : Color.white, 19);
+                var tabs = TabRow(6 + row * 46);
+                for (int i = row * 4; i < row * 4 + 4; i++)
+                {
+                    int c = i;
+                    UIKit.Button(tabs, CatNames[i], () => { martCat = c; Rebuild(false); }, martCat == i ? UIKit.Aqua : new Color(0, 0, 0, 0.35f), martCat == i ? UIKit.Ink : Color.white, 19);
+                }
             }
+            if (martCat == InteriorTab) { BuildInterior(); return; }
             var stock = UIKit.Text(page, "Stock: Salt mix <b>" + m.supplies[0] + "</b> · Spare parts <b>" + m.supplies[1] + "</b> · Food <b>" + m.supplies[2] + "</b>", 18, Color.white, UIKit.Body, TextAlignmentOptions.Center, "Stock");
-            stock.rectTransform.anchorMin = new Vector2(0, 1); stock.rectTransform.anchorMax = new Vector2(1, 1); stock.rectTransform.pivot = new Vector2(0.5f, 1); stock.rectTransform.sizeDelta = new Vector2(0, 28); stock.rectTransform.anchoredPosition = new Vector2(0, -58);
-            var list = List(90);
+            stock.rectTransform.anchorMin = new Vector2(0, 1); stock.rectTransform.anchorMax = new Vector2(1, 1); stock.rectTransform.pivot = new Vector2(0.5f, 1); stock.rectTransform.sizeDelta = new Vector2(0, 28); stock.rectTransform.anchoredPosition = new Vector2(0, -100);
+            var list = List(134);
             var cat = CatOf[martCat];
             var items = ItemDB.All.Where(d => d.cat == cat && !d.hidden).OrderBy(d => d.rep).ThenBy(d => d.price).ToList();
             if (cat == ItemCat.Tool) items = items.Where(d => d.tier > 1 || d.tool == ToolId.Washer).ToList();
@@ -511,6 +515,50 @@ namespace TF
             }
             var note = Card(list, new Color(0, 0, 0, 0.25f), 80);
             T(note.transform, World.I != null && World.I.locId == 0 ? "Orders are delivered to the package spot by the door. [F] opens packages." : "Orders made on a job arrive at your shop when you get back.", 18, Color.white, 16, 12, 500, 60);
+        }
+
+        /// <summary>For tests: open AquaMart at a tab.</summary>
+        public void TestMart(int cat, int part = 0) { martCat = cat; lookPart = part; GoPublic((int)App.AquaMart); }
+
+        RectTransform TabRow(float y)
+        {
+            var tabs = UIKit.Node(page, "Tabs");
+            tabs.anchorMin = new Vector2(0, 1); tabs.anchorMax = new Vector2(1, 1); tabs.pivot = new Vector2(0.5f, 1); tabs.sizeDelta = new Vector2(-20, 42); tabs.anchoredPosition = new Vector2(0, -y);
+            var hl = tabs.gameObject.AddComponent<HorizontalLayoutGroup>(); hl.spacing = 6; hl.childControlWidth = true; hl.childForceExpandWidth = true; hl.childControlHeight = true;
+            return tabs;
+        }
+
+        /// <summary>Wallpapers and floors for the shop and the workshop behind it: buy once, change as often as you like.</summary>
+        void BuildInterior()
+        {
+            var m = Meta.I;
+            var sub = TabRow(104);
+            for (int i = 0; i < ShopLooks.Parts; i++)
+            {
+                int p = i;
+                UIKit.Button(sub, ShopLooks.PartNames[i], () => { lookPart = p; Rebuild(false); }, lookPart == i ? UIKit.Sun : new Color(0, 0, 0, 0.35f), lookPart == i ? UIKit.Ink : Color.white, 18);
+            }
+            var list = List(156);
+            var all = ShopLooks.All[lookPart];
+            for (int i = 0; i < all.Length; i++)
+            {
+                var l = all[i]; int idx = i, part = lookPart;
+                bool own = (m.lookOwned[part] & (1 << i)) != 0, on = m.look[part] == i, locked = !own && l.level > m.Level;
+                var card = Card(list, locked ? Mats.Hex("3a3f5c") : on ? Mats.Hex("d9f7e4") : Mats.Hex("f4f1ea"), 150);
+                var frame = UIKit.Panel(card.transform, UIKit.Ink, 10, "Frame");
+                frame.rectTransform.At(0, 1, new Vector2(12, -12), new Vector2(126, 126));
+                var ri = UIKit.Node(frame.transform, "Swatch").gameObject.AddComponent<RawImage>();
+                ri.rectTransform.Fill(4, 4, 4, 4); ri.texture = ShopLooks.Swatch(part, i); ri.raycastTarget = false;
+                if (l.motif == Motif.None) ri.uvRect = new Rect(0, 0, 1.3f, 1.3f);
+                if (locked) ri.color = new Color(0.55f, 0.55f, 0.65f, 1f);
+                Color ink = locked ? Color.white : UIKit.Ink;
+                T(card.transform, l.name, 24, ink, 152, 12, 360, 34, UIKit.Title);
+                T(card.transform, l.desc, 17, ink * new Color(1, 1, 1, 0.8f), 152, 46, 350, 54);
+                int price = m.Price(l.price);
+                T(card.transform, on ? "<color=#1f9a5a>IT'S UP</color>" : own ? "<color=#1f9a5a>OWNED</color>" : locked ? "<color=#ff8a8f>LVL " + l.level + "</color>" : UIKit.Money(price), 28, Mats.Hex("1f9a5a"), 152, 102, 200, 40, UIKit.Title);
+                if (!on && !locked)
+                    B(card.transform, own ? "PUT UP" : "BUY", () => Cmd(x => x.B(TF.Cmd.Look).B((byte)part).B((byte)idx)), own ? UIKit.Navy3 : m.money >= price ? UIKit.Coral : new Color(0.5f, 0.5f, 0.55f), 14, 98, 120, 44, 22, true);
+            }
         }
 
         // ---------------------------------------------------------------- FishMart

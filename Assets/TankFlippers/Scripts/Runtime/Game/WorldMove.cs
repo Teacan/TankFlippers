@@ -37,7 +37,7 @@ namespace TF
             var c = worldPos + Vector3.up * 0.95f;
             foreach (var col in Physics.OverlapBox(c, new Vector3(half.x - 0.03f, 0.6f, half.y - 0.03f), rot, Layers.M(Layers.Default, Layers.Interact, Layers.Npc, Layers.PlayerBlock), QueryTriggerInteraction.Ignore))
             {
-                if (col.transform.IsChildOf(t.v.transform) || PropAt(col) != null || col.GetComponentInParent<NetPlayer>() != null || col.GetComponentInParent<Npc>() != null) continue;
+                if (col.transform.IsChildOf(t.v.transform) || (PropAt(col) is PropRt op2 && !Shelves.IsShelf(op2.def.model)) || col.GetComponentInParent<NetPlayer>() != null || col.GetComponentInParent<Npc>() != null) continue;
                 return "Something is in the way";
             }
             return null;

@@ -76,6 +76,8 @@ Tools/shrinklan.sh                     # host zaps the client, carries them, thr
 Tools/run.sh -tf_test bench            # repair bench: unscrew, hand scrub, BZZZT with a bad part in, scrap, kit, rebuild; 4 devices + a service (rb01..rb07, rh01..rh07): BENCH OK / FAIL
 Tools/run.sh -tf_test outline          # 4 views x 6 shots, camera nudged 4 mm per shot; python Tools/flicker.py prints the % of pixels flipping
 Tools/run.sh -tf_test tanklife         # snails / lime seated on real surfaces, bucket fish swim forwards, feeding, NPCs step aside: six OK lines
+Tools/run.sh -tf_test care             # shop shelves + fish care: put up, stock, blocked spots, top up, customer, overnight, pack, save (ca01..ca18): CARE OK / FAIL
+Tools/run.sh -tf_test looks            # every wallpaper and floor, shop and back room, + the Interior tab (lk_*; -tf_from / -tf_to): LOOKS OK / FAIL
 Tools/run.sh -tf_test zfight           # lists faces that share a plane (z-fighting), biggest overlap first (-tf_what props = every model on its own; -tf_loc N = one location)
 Tools/run.sh -tf_test title            # title screen screenshot
 Tools/run.sh -tf_test showcase|fish    # tank showcase / fish gallery (-tf_page N)
@@ -193,6 +195,13 @@ Tools/run.sh -tf_test netui            # host addresses (pause, Crew app) + join
   progress evaluated in `WorldServer.EvaluateTasks`, payout in `FinishJob`. `Story` sends phone messages.
 * **Data:** `FishDB` (species via `N(name, latin, water, rarity, flavour, blurb)`, price by rarity, weighted
   random pick), `ItemDB` (items: category, price, level `rep`, model `PM`, equipment type, water).
+* **Shelves and care** (`Game/Shelves.cs` = spots, sizes, `SlotAt`; `Game/WorldShelves.cs` = server; `Gameplay/ShelfView.cs`,
+  `ToolsShelf.cs`): a standing shelf is a prop, its spots are numbered by `Shelves.SlotNo` and its shelf code is `CodeBase + prop id` (the built-in gear shelves keep the
+  low ones). Care articles (`ItemCat.Care`, `ItemDef.use / units / markup`) are trays, `count` = pieces left. The server refuses
+  shelving from more than 5 m away: tests must walk there first.
+* **Shop looks** (`Game/ShopLook.cs` catalogue, `Art/LookTex.cs` patterns, `Meta.look / lookOwned`, `Cmd.Look` 71): four parts
+  (shop wall, shop floor, back wall, back floor); `ShopLooks.Refresh` repaints the built rooms on every peer. New looks go at the
+  END of their part's list (saved by position).
 * **Trophies** (`Game/Trophies.cs`): derived from `Meta` (+ `Meta.stats`, bumped on the server with `S_Stat(Stat.X)`);
   new `Stat` values go at the END of the enum (saved by position).
 * **Gamepad:** `In` maps pad buttons onto keys (`In.Pad`), `In.Prompt` renames "[E]" etc. while the pad is in use,

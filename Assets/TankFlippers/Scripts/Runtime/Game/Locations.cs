@@ -57,6 +57,8 @@ namespace TF
             return false;
         }
         public int music;
+        /// <summary>Shop only: sales room and back room with their styles, for new wallpaper and floors.</summary>
+        public readonly GameObject[] lookRooms = new GameObject[2]; public readonly RoomStyle[] lookStyles = new RoomStyle[2];
         public Vector3 shopperDoor, shopperInside;
         /// <summary>Water trailer hose reels (root-local): [0] fresh, [1] salt. hoseLen = how far a hose unrolls.</summary>
         public Vector3[] hoseReels;
@@ -1069,14 +1071,18 @@ namespace TF
             // sales floor 14 x 10, back room 14 x 5 behind (-z)
             var st = new RoomStyle { wallA = H("bfe6e8"), wallB = H("9fd4d8"), wallPattern = 3, floorA = H("e8e0d0"), floorB = H("c8bca8"), floorType = 4, height = 3.4f, trim = H("2f8fb0") };
             st.ext = new ExtStyle { wall = 0, wallC = H("f6f3ea"), trim = H("2f8fb0"), roof = 1, awning = H("2f8fb0"), canopy = false, skip = 1 << 1, door = H("2f8fb0"), plinth = H("6a7a80") };
-            Room(root, new Vector3(-7, 0, -5), new Vector3(7, 0, 5), st,
+            ShopLooks.Style(st, 0);
+            info.lookStyles[0] = st;
+            info.lookRooms[0] = Room(root, new Vector3(-7, 0, -5), new Vector3(7, 0, 5), st,
                 // wall 1 (-z) runs from +x to -x, so offset -4.5 puts the back door at x = +4.5, lined up with the
                 // back room's door (its wall 0 runs -x to +x) and the delivery pad behind it
                 new List<Vector4> { new Vector4(0, 0, 2.2f, 2.6f), new Vector4(1, -4.5f, 1.4f, 2.3f) },
                 new List<Vector4> { new Vector4(0, -4.2f, 3.6f, 1.6f), new Vector4(0, 4.2f, 3.6f, 1.6f) });
             var back = new RoomStyle { wallA = H("d8d0c4"), wallB = H("c8bcb0"), wallPattern = 0, floorA = H("8a8a8a"), floorB = H("6a6a6a"), floorType = 2, height = 3.0f, trim = H("6a5a4a") };
             back.ext = new ExtStyle { wall = 1, wallC = H("b8644a"), wallC2 = H("d8d0c4"), trim = H("e8e0d4"), roof = 1, skip = 1 << 0, porchLight = false, canopy = false, plinth = H("7a7468") };
-            Room(root, new Vector3(-7, 0, -10.2f), new Vector3(7, 0, -5.2f), back,
+            ShopLooks.Style(back, 1);
+            info.lookStyles[1] = back;
+            info.lookRooms[1] = Room(root, new Vector3(-7, 0, -10.2f), new Vector3(7, 0, -5.2f), back,
                 new List<Vector4> { new Vector4(0, 4.5f, 1.4f, 2.3f) }, null);
             // shop sign over the door
             var sign = EnvArt.Obj("ShopSign", EnvArt.Sign("", new Vector2(5.2f, 1.0f), C("2f8fb0"), C("ffd040")), root, new Vector3(0, 3.38f, 5.22f), 0, false);
@@ -1096,9 +1102,10 @@ namespace TF
             // stocked shelving along the left wall + an island in the middle of the floor
             // the real one: gear for sale (shoppers buy what's on it), see ShelfStation
             ShelfStation(root, info, 0, new Vector3(2.4f, 2.0f, 0.5f), C("2f8fb0"), new Vector3(-6.7f, 0, 1.95f), 90, true, "GEAR FOR SALE");
-            EnvArt.Obj("ShelfL2", EnvArt.ProductShelf(new Vector3(2.4f, 2.0f, 0.5f), C("2f8fb0"), 4, rng), root, new Vector3(-6.7f, 0, -0.65f), 90);
-            EnvArt.Obj("Island1", EnvArt.ProductShelf(new Vector3(2.0f, 1.3f, 0.45f), C("ff8a2a"), 3, rng), root, new Vector3(-2.6f, 0, 0.75f), 0);
-            EnvArt.Obj("Island2", EnvArt.ProductShelf(new Vector3(2.0f, 1.3f, 0.45f), C("ff8a2a"), 3, rng), root, new Vector3(-2.6f, 0, 0.25f), 180);
+            // (three shelves full of set dressing stood here; the numbers they drew are still drawn, or the town changes)
+            EnvArt.ProductShelf(new Vector3(2.4f, 2.0f, 0.5f), C("2f8fb0"), 4, rng);
+            EnvArt.ProductShelf(new Vector3(2.0f, 1.3f, 0.45f), C("ff8a2a"), 3, rng);
+            EnvArt.ProductShelf(new Vector3(2.0f, 1.3f, 0.45f), C("ff8a2a"), 3, rng);
             // posters + decor on the walls
             EnvArt.Obj("Poster1", EnvArt.FishPoster(new Vector2(1.0f, 1.3f), C("ffd040"), C("ff6a3a")), root, new Vector3(-2.5f, 1.9f, -4.97f), 0, false);
             EnvArt.Obj("Poster2", EnvArt.FishPoster(new Vector2(1.0f, 1.3f), C("2fb8e0"), C("ffd040")), root, new Vector3(2.5f, 1.9f, -4.97f), 0, false);

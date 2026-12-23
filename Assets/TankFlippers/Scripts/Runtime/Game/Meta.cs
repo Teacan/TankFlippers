@@ -78,6 +78,9 @@ namespace TF
         public byte[] perks = new byte[16];
         /// <summary>One-off gifts already sent (bit 0: Barnaby's cleaning table).</summary>
         public int gifts;
+        /// <summary>The shop's interior (see <see cref="ShopLooks"/>): what is up on each of the four surfaces, and a bit per
+        /// wallpaper / floor that is paid for.</summary>
+        public readonly byte[] look = new byte[ShopLooks.Parts]; public readonly int[] lookOwned = { 1, 1, 1, 1 };
         /// <summary>FishBay: listings bought today (bit per listing), valid while bayDay == day.</summary>
         public int bayDay = -1, bayBought;
         /// <summary>Police interest 0..100: selling hot (stolen) fish raises it, more for every one sold the same day;
@@ -175,6 +178,7 @@ namespace TF
             w.U16((ushort)stats.Length); foreach (var v in stats) w.I(v);
             w.I(orderSpec).F(orderLeft).F(orderTotal);
             w.I(XpCurve);
+            for (int i = 0; i < ShopLooks.Parts; i++) w.B(look[i]).I(lookOwned[i]);
         }
 
         /// <summary>Tasks that existed when the save format was fixed; newer ones are written at the end.</summary>
@@ -206,6 +210,12 @@ namespace TF
             if (r.More) { orderSpec = r.I(); orderLeft = r.F(); orderTotal = r.F(); } else { orderSpec = -1; orderLeft = orderTotal = 0; }
             int curve = r.More ? r.I() : 1;
             if (curve < XpCurve) xp = RescaleXp(xp);
+            bool hasLook = r.More;
+            for (int i = 0; i < ShopLooks.Parts; i++)
+            {
+                look[i] = hasLook ? r.B() : (byte)0; lookOwned[i] = (hasLook ? r.I() : 0) | 1;
+                if (look[i] >= ShopLooks.All[i].Length) look[i] = 0;
+            }
             Recall();
         }
 

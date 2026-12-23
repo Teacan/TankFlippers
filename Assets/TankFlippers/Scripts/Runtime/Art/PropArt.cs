@@ -97,6 +97,7 @@ namespace TF
         {
             var c = broken ? brokenCache : cache;
             if (c.TryGetValue(m, out var mesh)) return mesh;
+            if (CareArt.Is(m)) return c[m] = CareArt.Tray(m, 6);
             // art from the Pandazole pack, if this PC has it imported (Tank Flippers > Import Pandazole Decor):
             // fitted to the procedural model's bounds, so colliders and dirt match players without it
             if (!broken && Application.isPlaying)
@@ -238,6 +239,7 @@ namespace TF
 
         static void Build(MB mb, PM m, bool broken)
         {
+            if (Shelves.IsBox(m) || Shelves.IsShelf(m)) { ShelfArt.Build(mb, m); return; }
             var rng = new System.Random((int)m * 977 + 3);
             switch (m)
             {

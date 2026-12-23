@@ -17,6 +17,8 @@ namespace TF
         /// 0 none, 1 panelling, 2 chair rail only.</summary>
         public int wainscot = -1;
         public ExtStyle ext;   // null = no exterior (an inner room or a backdrop)
+        /// <summary>Shop only: a bought wallpaper / floor instead of the patterns above (see ShopLooks).</summary>
+        public ShopLook wallLook, floorLook;
     }
 
     /// <summary>Environment building blocks: rooms, furniture, set dressing.</summary>
@@ -42,14 +44,15 @@ namespace TF
                 case 4: ft = Tex.Tiles(st.floorA, st.floorB, Mats.Hex("888888"), 4, true); break;
                 default: ft = Tex.Planks(st.floorA, st.floorB, 3); break;
             }
+            var fl = st.floorLook; if (fl != null) ft = LookTex.Get(fl, 1024);
             var size = max - min;
             {
                 var mb = new MB();
                 mb.Box(new Vector3((min.x + max.x) * 0.5f, -0.05f, (min.z + max.z) * 0.5f), new Vector3(size.x, 0.1f, size.z), new Color32(255, 255, 255, 255));
-                var fm = Mats.Toon(Color.white, ft, false, 0.12f, st.floorType == 1 || st.floorType == 4 ? 0.2f : 0.05f, "floor" + st.floorType + ColorUtility.ToHtmlStringRGB(st.floorA));
+                var fm = fl != null ? Mats.Toon(Color.white, ft, false, 0.12f, fl.gloss, "look") : Mats.Toon(Color.white, ft, false, 0.12f, st.floorType == 1 || st.floorType == 4 ? 0.2f : 0.05f, "floor" + st.floorType + ColorUtility.ToHtmlStringRGB(st.floorA));
                 var go = Mats.MakeObj("Floor", mb.ToMesh("floor"), fm, root.transform);
                 // world-scaled UVs: box UVs are in meters already
-                fm.SetTextureScale(Mats._BaseMap, new Vector2(1.3f, 1.3f));
+                fm.SetTextureScale(Mats._BaseMap, Vector2.one * (fl != null ? 1f / fl.tile : 1.3f));
                 Mats.Behind(fm, 20);
                 go.AddComponent<BoxCollider>();
             }
@@ -63,7 +66,8 @@ namespace TF
                 go.AddComponent<BoxCollider>();
             }
             // walls
-            var wt = Tex.Wallpaper(st.wallA, st.wallB, st.wallPattern, 1);
+            var wl = st.wallLook;
+            var wt = wl != null ? LookTex.Get(wl, 1024) : Tex.Wallpaper(st.wallA, st.wallB, st.wallPattern, 1);
             var trimMb = new MB();
             for (int w = 0; w < 4; w++)
             {
@@ -118,8 +122,10 @@ namespace TF
                     cur = hole.y;
                 }
                 seg(cur, len, 0, wallTop);
-                var wm = Mats.Toon(Color.white, wt, false, 0.1f, 0f, "wall" + st.wallPattern + ColorUtility.ToHtmlStringRGB(st.wallA) + "_" + w);
-                wm.SetTextureScale(Mats._BaseMap, new Vector2(1.1f, 1.1f));
+                // the pattern runs on along the whole wall (box UVs would start again beside every window)
+                for (int i = 0; i < mb.V.Count; i++) if (Mathf.Abs(Vector3.Dot(mb.N[i], inward)) > 0.9f) mb.UV[i] = new Vector2(Vector3.Dot(mb.V[i] - a, dir), mb.V[i].y);
+                var wm = Mats.Toon(Color.white, wt, false, 0.1f, wl != null ? wl.gloss : 0f, "wall" + st.wallPattern + ColorUtility.ToHtmlStringRGB(st.wallA) + "_" + w);
+                wm.SetTextureScale(Mats._BaseMap, Vector2.one * (wl != null ? 1f / wl.tile : 1.1f));
                 Mats.Behind(wm, 4 + w + 4 * ((st.wallPattern + (int)(st.wallA.r * 255f) + (int)(st.wallA.b * 255f)) % 3)); // (walls of two rooms share planes at the corners and in doorways)
                 var go = Mats.MakeObj("Wall" + w, mb.ToMesh("wall"), wm, root.transform, false);
                 // colliders per wall piece: use a mesh collider (static)
@@ -243,7 +249,33 @@ namespace TF
             }
             Mats.MakeObj("Trim", trimMb.ToMesh("trim"), Mats.VertexBack(1), root.transform);
             if (st.ext != null) HouseArt.Exterior(root.transform, min, max, h, st.ext, openings, windows);
+            var kept = root.AddComponent<RoomPlan>(); kept.min = min; kept.max = max; kept.openings = openings; kept.windows = windows;
             return root;
+        }
+
+        /// <summary>What a room was built from (to repaint it later).</summary>
+        class RoomPlan : MonoBehaviour { public Vector3 min, max; public List<Vector4> openings, windows; }
+
+        /// <summary>New wallpaper, floor and trim colour for a room that stands: built once more out of sight, and the standing
+        /// room takes over its materials and mouldings (colliders, windows and the outside stay).</summary>
+        public static void Repaint(GameObject room, RoomStyle st, System.Action change)
+        {
+            var plan = room.GetComponent<RoomPlan>();
+            if (plan == null) return;
+            change();
+            var hide = new GameObject("Repaint"); hide.SetActive(false);
+            var ext = st.ext; st.ext = null;
+            GameObject tmp;
+            try { tmp = Room(hide.transform, plan.min, plan.max, st, plan.openings, plan.windows); }
+            finally { st.ext = ext; }
+            foreach (var part in new[] { "Floor", "Wall0", "Wall1", "Wall2", "Wall3", "Trim" })
+            {
+                var a = room.transform.Find(part); var b = tmp.transform.Find(part);
+                if (a == null || b == null) continue;
+                a.GetComponent<MeshRenderer>().sharedMaterial = b.GetComponent<MeshRenderer>().sharedMaterial;
+                if (part == "Trim") a.GetComponent<MeshFilter>().sharedMesh = b.GetComponent<MeshFilter>().sharedMesh;
+            }
+            Object.Destroy(hide);
         }
 
         public static GameObject Obj(string name, MB mb, Transform parent, Vector3 pos, float yaw, bool collider = true, Material mat = null)

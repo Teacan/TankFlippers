@@ -81,7 +81,7 @@ namespace TF
             }
             var sz = mx - mn;
             s.support = Support(s);
-            bool big = m == PM.Package || m == PM.TankBox || Mathf.Max(sz.x, sz.z) > 0.34f || sz.y > 0.42f || sz.x * sz.y * sz.z > 0.018f;
+            bool big = p.def.cat == ItemCat.Care || m == PM.Package || m == PM.TankBox || Mathf.Max(sz.x, sz.z) > 0.34f || sz.y > 0.42f || sz.x * sz.y * sz.z > 0.018f;
             s.style = big ? CarryStyle.Two : CarryStyle.Palm;
             return s;
         }
@@ -188,6 +188,9 @@ namespace TF
 
         /// <summary>Where the local player's held prop sits: in view, in front of the eye, leaning with the view a
         /// little (look down and it comes along), bobbing with the steps.</summary>
+        /// <summary>Some things show their carrier the front: a display tray full of fish food.</summary>
+        public static float Turn(PropRt p) => p.def.cat == ItemCat.Care ? 180f : 0f;
+
         public static (Vector3 pos, Quaternion rot) FirstPerson(Transform cam, float holdYaw, PropRt p)
         {
             var s = Of(p);
@@ -203,7 +206,7 @@ namespace TF
             {
                 case CarryStyle.Two:
                     {
-                        var rot = Quaternion.Euler(0, yaw + holdYaw, 0);
+                        var rot = Quaternion.Euler(0, yaw + holdYaw + Turn(p), 0);
                         var sz = s.Size;
                         // how deep it is along the view, whichever way round it's turned
                         float hd = Mathf.Abs(Vector3.Dot(rot * Vector3.right, F)) * sz.x * 0.5f + Mathf.Abs(Vector3.Dot(rot * Vector3.forward, F)) * sz.z * 0.5f;

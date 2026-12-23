@@ -432,6 +432,7 @@ namespace TF
                     }
                     return false;
                 }
+                if (aimProp != null && aimProp.holder == World.NoOne && ShelfHands(dt)) return false;
                 if (aimProp != null && aimProp.holder == World.NoOne && Workshop.TableOf(world, aimProp) is PropRt onTable)
                 {
                     targetName = Workshop.Name(aimProp);
@@ -445,7 +446,8 @@ namespace TF
                 {
                     targetName = Workshop.Name(aimProp) + (aimProp.broken ? " (BROKEN)" : "");
                     int shelfSlot = Workshop.ShelfSlotOf(aimProp);
-                    if (shelfSlot >= 0 && shelfSlot < world.info.shelfSlots.Count && world.info.shelfSlots[shelfSlot].sale)
+                    if (aimProp.def.cat == ItemCat.Care) prompt2 = Shelves.Units(aimProp) + "/" + aimProp.def.units + " left" + (Shelves.SlotAt(world, shelfSlot, out var cs) && cs.sale ? ", on sale for $" + Workshop.ShelfPrice(aimProp) + " a piece" : "");
+                    else if (Shelves.SlotAt(world, shelfSlot, out var gs) && gs.sale)
                     {
                         int sp = Workshop.ShelfPrice(aimProp);
                         prompt2 = sp > 0 ? "On sale: $" + sp + (sp < Workshop.Value(aimProp) ? " (cleaner = pricier)" : "") : aimProp.broken ? "Broken: nobody will buy it" : "Not for sale";
@@ -550,6 +552,7 @@ namespace TF
 
             // ---- holding something
             if (Inspecting) return InspectUpdate(held, dt);
+            if (ShelfBoxUpdate(held)) { targetName = held.def.name; return false; }
             targetName = (held.def.id == ItemDB.CustomTank ? ItemDB.CustomName(held.content) : Workshop.Name(held)) + (held.broken ? " (BROKEN)" : "");
             if (In.Down(Key.Q)) np.holdYaw -= 45; if (In.Down(Key.R)) np.holdYaw += 45;
             if (In.Key(Key.Q)) np.holdYaw -= 90 * dt; if (In.Key(Key.R)) np.holdYaw += 90 * dt;
@@ -590,6 +593,7 @@ namespace TF
                     }
                 }
             }
+            else if (StockUpdate(held) || CareAtTank(held)) { }
             else if (aimStation != null && HeistAim(dt, true)) { }
             else if (aimStation != null)
             {
@@ -651,7 +655,7 @@ namespace TF
                 if (pr != held) { canPlace = true; pp = hn.point; }
                 if (ptank < 0 && t != null && col != t.v.substrateCol) canPlace = false; // no placing on tank frames
             }
-            var prot = Quaternion.Euler(0, np.yaw + np.holdYaw, 0);
+            var prot = Quaternion.Euler(0, np.yaw + np.holdYaw + Carry.Turn(held), 0);
             // the decorate view: a decoration aimed into a tank floats there, the glass fades, the view zooms in
             TankRt dtank = null;
             bool deco = canPlace && ptank >= 0 && Decorates(held) && aimStation == null && world.tanks.TryGetValue(ptank, out dtank);
@@ -768,7 +772,8 @@ namespace TF
         {
             if (held.def.cat == ItemCat.Equipment) return held.broken ? Mathf.Max(5, held.def.price / 10) : held.def.price * 6 / 10;
             if (held.def.cat == ItemCat.Decor || held.def.cat == ItemCat.Plant) return Workshop.Value(held) / 2;
-            if (held.def.model == PM.TableCase) return held.def.price / 2;
+            if (held.def.model == PM.TableCase || Shelves.IsBox(held.def.model)) return held.def.price / 2;
+            if (held.def.cat == ItemCat.Care) return Mathf.Max(1, Workshop.Value(held) / 2);
             if (held.def.model == PM.FishBag) return FishDB.Get(held.content).price * Mathf.Max(1, held.count) / 2;
             return 1;
         }

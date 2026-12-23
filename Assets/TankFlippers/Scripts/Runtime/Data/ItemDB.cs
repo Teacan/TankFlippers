@@ -3,7 +3,7 @@ using UnityEngine;
 
 namespace TF
 {
-    public enum ItemCat : byte { Tool, Equipment, Decor, Plant, Supply, Tank, Part }
+    public enum ItemCat : byte { Tool, Equipment, Decor, Plant, Supply, Tank, Part, Care }
     public enum EquipType : byte { None, Filter, Heater, Light, AirPump, Skimmer }
     public enum ToolId : byte { Hands, Net, Sponge, GravelVac, Brush, Hose, Washer, Shrink, Pickaxe, Mop, Count }
 
@@ -32,8 +32,16 @@ namespace TF
         // ocean decor (the "Ocean Assets - Starter Pack" models where it is imported, procedural ones otherwise)
         PirateShip, Submarine, SeaMine, SeaBase, OldChest, Rowboat, Buoy, ReefCoral, CoralSprig, SeaGrass,
         // outdoor pond gear (sits on the coping of a garden pond)
-        PondFilter, PondFilterUV, PondAirPump, PondAirPumpPro
+        PondFilter, PondFilterUV, PondAirPump, PondAirPumpPro,
+        // shop furniture: shelves in their flat packs, the same shelves standing (same order, see Shelves)
+        ShelfBoxSmall, ShelfBoxTall, ShelfBoxFish, ShelfSmall, ShelfTall, ShelfFish,
+        // fish care, sold by the piece from a display tray (see CareArt)
+        CareFlakes, CarePellets, CareWafers, CareGummies, CareConditioner, CareBites, CareSponges, CareBacteria,
+        CareTest, CarePlant, CareShrimp, CareStones, CareTonic, CareSalt, CareVitamins
     }
+
+    /// <summary>What a piece from a care tray does when you use it on a tank of your own.</summary>
+    public enum CareUse : byte { None, Feed, Heal, Clear, Test }
 
     public class ItemDef
     {
@@ -54,6 +62,9 @@ namespace TF
         public bool hidden;     // not in shop
         public int substrate = -1; // gravel bag: which substrate it pours (TankSpec.substrate)
         public bool pond;       // outdoor pond gear: fits garden ponds only (and ponds take nothing else)
+        public int units;       // care tray: pieces in a full one (price = the whole tray)
+        public float markup;    // care tray: what a customer pays for a piece, times what it cost you
+        public CareUse use; public float strength; // care tray: a piece used on your own tank
 
         public ItemDef W(Water w) { water = w; return this; }
         public ItemDef Th(string t) { theme = t; return this; }
@@ -83,6 +94,14 @@ namespace TF
         {
             var d = Add(name, ItemCat.Equipment, model, price, rep, 0, desc);
             d.equip = t; d.tier = tier; d.icon = t == EquipType.Filter ? "⟳" : t == EquipType.Heater ? "♨" : t == EquipType.Light ? "☀" : t == EquipType.AirPump ? "∘" : "⚗";
+            return d;
+        }
+
+        /// <summary>A care article: six pieces in a cardboard display tray, <paramref name="price"/> for the tray.</summary>
+        static ItemDef Cr(string name, PM model, int price, int rep, float markup, CareUse use, float strength, string desc)
+        {
+            var d = Add(name, ItemCat.Care, model, price, rep, 0, desc);
+            d.units = 6; d.markup = markup; d.use = use; d.strength = strength;
             return d;
         }
 
@@ -249,6 +268,29 @@ namespace TF
             Eq("UV Pond Filter", EquipType.Filter, 2, PM.PondFilterUV, 420, 3, "Pond filter with a UV clarifier that zaps green water clear. Ponds only.").Pd();
             Eq("Pond Aerator", EquipType.AirPump, 1, PM.PondAirPump, 80, 1, "Weatherproof air pump with two air stones on long lines. Ponds only.").Pd();
             Eq("Koi Air Station", EquipType.AirPump, 2, PM.PondAirPumpPro, 240, 3, "Four air stones, a rain hood and a hum you can feel in your teeth. Koi love it. Ponds only.").Pd();
+            // shelves you put up yourself: a flat pack each, and the hidden standing shelf it turns into
+            Add("Flatfisk Shelf", ItemCat.Tank, PM.ShelfBoxSmall, 45, 0, 0, "A small oak shelf with six spots for fish care. Tools included, patience not.");
+            Add("Flatfisk Tower", ItemCat.Tank, PM.ShelfBoxTall, 80, 1, 0, "A tall white shelf with eight spots that fits into every corner. Even the one with the draught.");
+            Add("Flatfisk Big Fish", ItemCat.Tank, PM.ShelfBoxFish, 130, 2, 0, "A shelf shaped like a fish that swallowed a shelf. Six spots, two googly eyes.");
+            Add("Small Shelf", ItemCat.Part, PM.ShelfSmall, 0, 0, 0, "Six spots for things you sell.").Hide();
+            Add("Tower Shelf", ItemCat.Part, PM.ShelfTall, 0, 0, 0, "Eight spots for things you sell.").Hide();
+            Add("Big Fish Shelf", ItemCat.Part, PM.ShelfFish, 0, 0, 0, "Six spots for things you sell. It watches your customers.").Hide();
+            // fish care by the tray: put it on a sales shelf, customers buy it piece by piece
+            Cr("Sunny Flakes", PM.CareFlakes, 24, 0, 1.6f, CareUse.Feed, 0.3f, "Flake food in a tin. Smells like a harbour at noon. Fish adore it.");
+            Cr("Guppy Gummies", PM.CareGummies, 18, 0, 1.75f, CareUse.Feed, 0.2f, "Chewy treats shaped like smaller fish. Nobody has told the guppies.");
+            Cr("Sinky Pellets", PM.CarePellets, 27, 0, 1.6f, CareUse.Feed, 0.35f, "They sink. That is the whole idea, and it is a good one.");
+            Cr("Clear-O Conditioner", PM.CareConditioner, 36, 0, 1.6f, CareUse.Clear, 0.45f, "One capful and tap water stops being rude to fish.");
+            Cr("Algae Wafers", PM.CareWafers, 30, 1, 1.6f, CareUse.Feed, 0.35f, "Crunchy green discs for bottom feeders with standards.");
+            Cr("Betta Bites", PM.CareBites, 30, 1, 1.65f, CareUse.Feed, 0.35f, "For the angry little man in your life.");
+            Cr("Filter Sponges", PM.CareSponges, 24, 1, 1.7f, CareUse.Clear, 0.3f, "Two spare sponges for the filter. Please don't do the dishes with them.");
+            Cr("Friendly Bacteria", PM.CareBacteria, 42, 2, 1.6f, CareUse.Clear, 0.7f, "Billions of tiny employees who clean your water and never ask for a raise.");
+            Cr("Water Test Kit", PM.CareTest, 54, 2, 1.6f, CareUse.Test, 0f, "Drip, shake, compare colours, pretend to understand the chart.");
+            Cr("Kelp Me Grow", PM.CarePlant, 36, 2, 1.65f, CareUse.None, 0f, "Plant food. Stronger leaves, greener greens, happier hiding places.");
+            Cr("Frozen Shrimp", PM.CareShrimp, 48, 3, 1.6f, CareUse.Feed, 0.6f, "Shrimp in ice cubes. Do not put these in a drink. Again.");
+            Cr("Air Stones", PM.CareStones, 30, 3, 1.7f, CareUse.None, 0f, "Stones that make bubbles. Geology has peaked.");
+            Cr("Dr. Gill's Tonic", PM.CareTonic, 66, 4, 1.65f, CareUse.Heal, 0.7f, "Cures the sniffles, the wobbles and most kinds of Monday.");
+            Cr("Healing Salt", PM.CareSalt, 42, 4, 1.65f, CareUse.Heal, 0.4f, "A spa day for fish with an itch.");
+            Cr("Vita-Fin Drops", PM.CareVitamins, 60, 5, 1.65f, CareUse.Heal, 0.55f, "Shinier scales in two weeks or your fish back.");
             SaltMix = ByModel(PM.SaltBag).id; SpareParts = ByModel(PM.NewPart).id;
         }
 

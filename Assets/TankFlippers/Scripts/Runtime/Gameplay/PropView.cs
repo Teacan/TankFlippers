@@ -41,6 +41,7 @@ namespace TF
             var b = mesh.bounds;
             col.center = b.center;
             col.size = Vector3.Max(b.size, Vector3.one * 0.03f);
+            if (Shelves.IsShelf(m) && GetComponent<ShelfView>() == null) ShelfView.Attach(this, m);
             if (withDirt && dirt == null && m != PM.Creation) // a creation gets its dirt once its parts are known
             {
                 dirt = rend.gameObject.AddComponent<DirtSurface>();

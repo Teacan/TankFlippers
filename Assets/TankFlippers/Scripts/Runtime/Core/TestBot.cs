@@ -7,7 +7,7 @@ using UnityEngine.InputSystem.LowLevel;
 namespace TF
 {
     /// <summary>Automated play-throughs used for screenshots and smoke tests (-tf_test title|play|host|join).</summary>
-    public static class TestBot
+    public static partial class TestBot
     {
         static void Log(string s) => Debug.Log("[TFTest] " + s);
 
@@ -1196,6 +1196,7 @@ namespace TF
             var pump = w.S_SpawnProp(pumpDef.id, pc.transform.position + Vector3.up, Quaternion.identity, false, -1, -1, 0, 0, -1, 0, NetBoot.LocalId);
             yield return new WaitForSeconds(0.3f);
             var sl0 = w.info.shelfSlots[4];
+            { var at0 = sl0.pos + Quaternion.Euler(0, sl0.yaw, 0) * new Vector3(0.3f, 0f, 1.9f); at0.y = root.position.y; yield return LookFrom(at0, sl0.pos); yield return new WaitForSeconds(0.3f); } // the server only takes it from someone at the shelf
             int pid = pump.id; Cmd(x => x.B(TF.Cmd.Shelve).I(pid).I(0).V(sl0.pos)); yield return new WaitForSeconds(0.4f);
             var heat = w.S_SpawnProp(heatDef.id, pc.transform.position + Vector3.up, Quaternion.identity, true, -1, -1, 0, 0, -1, 0, NetBoot.LocalId);
             yield return new WaitForSeconds(0.3f);
@@ -1244,7 +1245,7 @@ namespace TF
             Session.Host(4, false);
             yield return WaitGame();
             var w = World.I;
-            Meta.I.tutorialDone = true; Meta.I.gifts = 1; Meta.I.xp = Meta.LevelXp[3]; Meta.I.money = 500;
+            Meta.I.tutorialDone = true; Meta.I.gifts = 3; Meta.I.xp = Meta.LevelXp[3]; Meta.I.money = 500;
             w.S_Meta();
             yield return new WaitForSeconds(0.3f);
             // the board offers setup jobs now and then
@@ -1365,7 +1366,7 @@ namespace TF
             Session.Host(4, false);
             yield return WaitGame();
             var w = World.I;
-            Meta.I.tutorialDone = true; Meta.I.gifts = 1; Meta.I.money = 3000;
+            Meta.I.tutorialDone = true; Meta.I.gifts = 3; Meta.I.money = 3000;
             w.S_Meta();
             yield return new WaitForSeconds(0.4f);
             HUD.CloseAllPopups();
@@ -3276,7 +3277,7 @@ namespace TF
             Session.Delete(4); Session.Host(4, false);
             yield return WaitGame();
             var w = World.I;
-            Meta.I.tutorialDone = true; Meta.I.gifts = 1; Meta.I.xp = Meta.LevelXp[3]; Meta.I.money = 2000;
+            Meta.I.tutorialDone = true; Meta.I.gifts = 3; Meta.I.xp = Meta.LevelXp[3]; Meta.I.money = 2000;
             w.S_Meta(); yield return new WaitForSeconds(0.4f);
             HUD.CloseAllPopups();
             Cmd(x => x.B(TF.Cmd.Night).B(2)); yield return new WaitForSeconds(3.0f);
@@ -5285,7 +5286,7 @@ namespace TF
             Session.Host(4, false);
             yield return WaitGame();
             var w = World.I;
-            Meta.I.tutorialDone = true; Meta.I.gifts = 1; Meta.I.xp = Meta.LevelXp[1]; Meta.I.money = 2000;
+            Meta.I.tutorialDone = true; Meta.I.gifts = 3; Meta.I.xp = Meta.LevelXp[1]; Meta.I.money = 2000;
             w.S_Meta();
             yield return new WaitForSeconds(0.4f);
             HUD.CloseAllPopups();

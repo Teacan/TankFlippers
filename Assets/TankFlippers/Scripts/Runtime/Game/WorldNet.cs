@@ -320,16 +320,15 @@ namespace TF
                 var candidates = new List<TankRt>();
                 foreach (var t in tanks.Values) if (t.shop && CountFish(FC.Tank, t.id) > 0) candidates.Add(t);
                 // gear on the sales shelf draws its own shoppers
-                var wares = new List<int>();
-                for (int i = 0; i < info.shelfSlots.Count; i++) if (info.shelfSlots[i].sale) { var w = Workshop.OnShelf(this, i); if (w != null && Workshop.ShelfPrice(w) > 0) wares.Add(i); }
+                var wares = WaresForSale(false);
+                shopperTimer *= Mathf.Lerp(1f, 0.6f, wares.Count / 10f); // a well-stocked shop gets talked about
                 if (wares.Count > 0 && shoppers.Count < 2 && (candidates.Count == 0 || srng.NextDouble() < 0.45 || TestShelfShoppers))
                 {
                     int slot = wares[srng.Next(wares.Count)];
-                    var sl = info.shelfSlots[slot];
                     int id = nextNpcId++;
                     var door = root.TransformPoint(info.shopperDoor);
-                    var front = sl.pos + Quaternion.Euler(0, sl.yaw, 0) * new Vector3(0, 0, 0.95f); front.y = 0;
-                    string[] names = { "Handy Hank", "Tinkerer", "Bargain Hunter", "DIY Dad", "Gear Head", "Hobbyist" };
+                    var front = BrowseSpot(slot);
+                    string[] names = Workshop.OnShelf(this, slot).def.cat == ItemCat.Care ? new[] { "Guppy Mum", "Betta Boss", "Fish Dad", "Snack Scout", "Aquarist", "New Owner" } : new[] { "Handy Hank", "Tinkerer", "Bargain Hunter", "DIY Dad", "Gear Head", "Hobbyist" };
                     E(Op.NpcSpawn).I(id).I(1).V(door).F(180).I(0).Str(names[srng.Next(names.Length)]);
                     E(Op.NpcGoal).I(id).V(front).B(0);
                     Commit();
@@ -367,19 +366,7 @@ namespace TF
                     s.state = 2; s.t = 0;
                     if (s.slot >= 0)
                     {
-                        var ware = Workshop.OnShelf(this, s.slot);
-                        int price = ware != null ? Workshop.ShelfPrice(ware) : 0;
-                        float clean = ware != null && ware.v.dirt != null ? ware.v.dirt.LayerAbsClean01(0) : 1f;
-                        if (price > 0 && srng.NextDouble() < 0.3f + 0.6f * clean)
-                        {
-                            string nm = Workshop.Name(ware);
-                            E(Op.NpcSay).I(n.id).Str(Pick("A " + nm + "! Just what I needed.", "Sold! This " + nm + " looks brand new.", "I'll take the " + nm + ".", "Ooh, " + nm + ". Wrap it up!"));
-                            var at = ware.T.position;
-                            S_Fx(0, at + Vector3.up * 0.1f, Vector3.up);
-                            S_RemoveProp(ware);
-                            Money(price, "Shopper bought the " + nm, n.transform.position + Vector3.up * 2f);
-                        }
-                        else E(Op.NpcSay).I(n.id).Str(ware == null ? Pick("Hm, it's gone.", "Someone beat me to it.") : clean < 0.6f ? Pick("Bit grubby, isn't it?", "Used, and it looks it.", "Not at that price, not that dirty.") : Pick("Just browsing!", "Maybe next time.", "I'll think about it."));
+                        BuyFromShelf(n, s.slot);
                     }
                     else if (tanks.TryGetValue(s.tank, out var t))
                     {
@@ -402,9 +389,19 @@ namespace TF
                         }
                         else
                         {
+                            s.t = 1f; // (no fish today, but perhaps something for the ones at home)
                             string complaint = clean < 0.6f ? Pick("Ew, this tank is filthy.", "I can't even see the fish...", "Is that algae or a fish?") : beauty < 6 ? Pick("Kind of boring in there.", "Needs more decorations.", "Nice fish, sad tank.") : Pick("Just looking, thanks!", "Maybe next time.", "Hmm, too expensive.");
                             E(Op.NpcSay).I(n.id).Str(complaint);
                         }
+                        // and something for the fish on the way out
+                        var more = WaresForSale(true);
+                        if (more.Count > 0 && srng.NextDouble() < (s.t > 0.5f ? 0.3 : 0.6))
+                        {
+                            s.slot = more[srng.Next(more.Count)]; s.tank = -1; s.state = 0; s.t = 0; s.spot = BrowseSpot(s.slot);
+                            E(Op.NpcGoal).I(n.id).V(s.spot).B(0); Commit();
+                            continue;
+                        }
+                        s.t = 0;
                     }
                     E(Op.NpcGoal).I(n.id).V(root.TransformPoint(info.shopperDoor)).B(0);
                     Commit();

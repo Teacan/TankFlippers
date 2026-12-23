@@ -12,7 +12,7 @@ namespace TF
             RenameShop = 27, SellTank = 28, Travel = 29, NetSlap = 30, Abandon = 31, PlaceTank = 32, BuyFish = 33, HighFive = 34, Emote = 35, DirtReq = 36,
             NetCatch = 39, HoseGrab = 40, HoseDrop = 41, NpcGag = 42, Stomp = 43, Perk = 44, Scoop = 45, Pour = 46, Unfold = 47, Fold = 48, TableTurn = 49, Shelve = 50, BayBuy = 51, Night = 52, Unboard = 53, Poach = 54,
             VanSeat = 55, VanLeave = 56, VanPose = 57, VanHonk = 58, StoreBuy = 59, CustomOrder = 60, Bench = 61, Tiny = 62,
-            Bucket = 63, Mop = 64, Chest = 65, Heist = 66, Lift = 67;
+            Bucket = 63, Mop = 64, Chest = 65, Heist = 66, Lift = 67, SetShelf = 68, PackShelf = 69, CareUse = 70, Look = 71;
     }
 
     public partial class World
@@ -434,6 +434,15 @@ namespace TF
         void Gifts()
         {
             var m = Meta.I;
+            if (m.tutorialDone && (m.gifts & 2) == 0)
+            {
+                m.gifts |= 2;
+                m.AddMsg("Great-Uncle Barnaby", "I cleared my dusty old stock off the shop floor, there's room for yours now! I've sent you a flat-packed shelf and a tray of Sunny Flakes. Carry the shelf where you want it, put it up, then set the tray on it with [E]. Customers buy it tin by tin. AquaMart has more under Care and Setup, and wallpaper under Interior!");
+                var sb = ItemDB.ByModel(PM.ShelfBoxSmall); var fl = ItemDB.ByModel(PM.CareFlakes);
+                if (locId == 0) { DeliverNow(sb, 1); DeliverNow(fl, 1); } else { pendingDeliveries.Add((-1, sb.id, 1)); pendingDeliveries.Add((-2, fl.id, 0)); }
+                S_Toast("Barnaby sent you a shelf and something to put on it! Check your messages.", ToastKind.Good);
+                S_Meta();
+            }
             if (!m.tutorialDone || (m.gifts & 1) != 0 || m.Level < 2) return;
             m.gifts |= 1;
             m.AddMsg("Great-Uncle Barnaby", "Level 2! I'm proud of you, kiddo. I've sent you my old cleaning table: it's the fancy suitcase in the back room. Unfold it (hold it, press F), clamp an ornament in the gimbal and scrub away. Gets into every nook.");
@@ -567,7 +576,7 @@ namespace TF
                         if (p.tank >= 0 && tanks.TryGetValue(p.tank, out var gt0) && gt0.v != null && gt0.v.Giant) { S_Toast("That's bigger than your van. It stays where it is.", ToastKind.Info, from); break; }
                         if (HoseOf(from) >= 0) { S_Toast("Your hands are full of hose. [G] puts it back.", ToastKind.Info, from); break; }
                         if (p.def.cat == ItemCat.Equipment && p.slot >= 0) break; // must unmount first
-                        if (p.def.model == PM.CleanTable) break; // fold it up first (hold F)
+                        if (p.def.model == PM.CleanTable || Shelves.IsShelf(p.def.model)) break; // fold it up first (hold F)
                         if (BenchLocked(id)) { S_Toast("It's in pieces! Put it back together first.", ToastKind.Info, from); break; }
                         if (TinyOf(from) != null) { S_Toast("You're far too small to lift that!", ToastKind.Info, from); break; }
                         if (RiderOf(id) != NoOne) { S_Toast("Someone tiny is driving that! Let them park first.", ToastKind.Info, from); break; }
@@ -900,31 +909,11 @@ namespace TF
                         E(Op.PropPlace).I(id).V(pos).Q(rot).I(-1).I(-1); Commit();
                         break;
                     }
-                case Cmd.Shelve:
-                    {
-                        int id = r.I(), shelf = r.I(); var at = r.V();
-                        if (!props.TryGetValue(id, out var p) || p.holder != from || !Workshop.Shelvable(p)) break;
-                        int best = -1; float bd = 1e9f;
-                        for (int i = 0; i < info.shelfSlots.Count; i++)
-                        {
-                            var sl = info.shelfSlots[i];
-                            if (sl.shelf != shelf || Workshop.OnShelf(this, i) != null) continue;
-                            float d = (sl.pos - at).sqrMagnitude;
-                            if (d < bd) { bd = d; best = i; }
-                        }
-                        if (best < 0) { S_Toast("That shelf is full!", ToastKind.Warn, from); break; }
-                        var slot = info.shelfSlots[best];
-                        var rot = Quaternion.Euler(0, slot.yaw, 0);
-                        E(Op.PropPlace).I(id).V(slot.pos).Q(rot).I(-1).I(Workshop.ShelfMark(best)); Commit();
-                        S_Sound(SfxId.Place, slot.pos);
-                        if (slot.sale)
-                        {
-                            int price = Workshop.ShelfPrice(p);
-                            if (price <= 0) S_Toast(p.broken ? "Nobody buys broken gear. Repair it at the bench first." : "Shoppers won't pay for that.", ToastKind.Warn, from);
-                            else S_Toast("On sale for $" + price + (price < Workshop.Value(p) ? " (clean it to sell for more)" : "") + ". Shoppers browse the shelf.", ToastKind.Good, from);
-                        }
-                        break;
-                    }
+                case Cmd.Shelve: ShelveCmd(from, r); break;
+                case Cmd.SetShelf: { int id = r.I(); var pos = r.V(); float yaw = r.F(); SetShelf(from, id, pos, yaw); break; }
+                case Cmd.PackShelf: PackShelf(from, r.I()); break;
+                case Cmd.CareUse: { int id = r.I(), tid = r.I(); var at = r.V(); UseCare(from, id, tid, at); break; }
+                case Cmd.Look: { int part = r.B(), idx = r.B(); BuyLook(from, part, idx); break; }
                 case Cmd.Night:
                     {
                         int kind = r.B();
@@ -1084,14 +1073,10 @@ namespace TF
                         int tid = r.I();
                         if (!tanks.TryGetValue(tid, out var t)) break;
                         var at = r.V();
-                        if (t.feedT > Feeding.MealTime - 4f || CountAlive(tid) == 0 || t.v == null || t.v.Giant) break; // still busy with the last tin
+                        if (!CanFeed(t)) break; // still busy with the last tin
                         if (Meta.I.supplies[2] <= 0) { S_Toast("No fish food. Order Fish Food Deluxe in AquaMart.", ToastKind.Info, from); break; }
                         Meta.I.supplies[2]--; S_Meta();
-                        var inn = t.v.Inner;
-                        at = new Vector3(Mathf.Clamp(at.x, -inn.x * 0.42f, inn.x * 0.42f), t.v.WaterTopLocal, Mathf.Clamp(at.z, -inn.z * 0.4f, inn.z * 0.4f));
-                        t.feedT = Feeding.MealTime; t.feedAt = at;
-                        foreach (var f in fish.Values) if (f.c == FC.Tank && f.cid == tid) { f.a.sick = Mathf.Max(0, f.a.sick - 0.3f); f.a.retarget = 0; }
-                        E(Op.Feed).I(tid).V(at).U(from); Commit();
+                        Meal(t, at, from, 0.3f);
                         S_Toast("Fed the fish. They look delighted.", ToastKind.Good, from);
                         break;
                     }
@@ -1369,6 +1354,12 @@ namespace TF
                     var tp = t.v.transform.position;
                     if (Mathf.Abs(tp.x - pos.x) < th.x + half.x + 0.3f && Mathf.Abs(tp.z - pos.z) < th.y + half.y + 0.3f) { S_Toast("Too close to another tank.", ToastKind.Warn, from); return; }
                 }
+                foreach (var sh in props.Values)
+                {
+                    if (!Shelves.IsShelf(sh.def.model)) continue;
+                    var ss = Shelves.Size(sh.def.model); bool sd = Mathf.RoundToInt(sh.T.eulerAngles.y / 90f) % 2 != 0; var sp = sh.T.position;
+                    if (Mathf.Abs(sp.x - pos.x) < (sd ? ss.z : ss.x) * 0.5f + half.x + 0.05f && Mathf.Abs(sp.z - pos.z) < (sd ? ss.x : ss.z) * 0.5f + half.y + 0.05f) { S_Toast("There's a shelf in the way.", ToastKind.Warn, from); return; }
+                }
                 S_RemoveProp(p);
                 spec.substrate |= 64; // comes bare: build it up from the glass
                 var nt = S_SpawnTank(spec, ToLocalRoot(pos), snapYaw, 0f, 0f, spec.water, 0, 0, true);
@@ -1412,7 +1403,7 @@ namespace TF
                 for (int i = 0; i < count; i++)
                 {
                     if (locId == 0) DeliverNow(d, 1);
-                    else pendingDeliveries.Add((d.cat == ItemCat.Tank ? -1 : ItemDB.Package, d.id, 1));
+                    else pendingDeliveries.Add((d.cat == ItemCat.Tank ? -1 : d.cat == ItemCat.Care ? -2 : ItemDB.Package, d.id, d.cat == ItemCat.Care ? 0 : 1));
                 }
                 S_Toast(locId == 0 ? "Ordered " + count + "x " + d.name + " - delivered to the back room!" : "Ordered " + count + "x " + d.name + " - delivered to your shop.", ToastKind.Money, from);
             }
@@ -1442,6 +1433,7 @@ namespace TF
         void DeliverNow(ItemDef d, int count)
         {
             if (d.cat == ItemCat.Tank) S_SpawnProp(d.id, DeliveryPoint(), Quaternion.identity, false, -1, -1, 0, 0, d.id, 1);
+            else if (d.cat == ItemCat.Care) S_SpawnProp(d.id, DeliveryPoint(), Quaternion.identity); // comes ready to put on a shelf
             else S_SpawnProp(ItemDB.Package, DeliveryPoint(), Quaternion.identity, false, -1, -1, 0, 0, d.id, count);
         }
 
@@ -1503,7 +1495,8 @@ namespace TF
                         if (held.def.cat == ItemCat.Equipment) price = held.broken ? Mathf.Max(5, held.def.price / 10) : held.def.price * 6 / 10;
                         else if (held.def.cat == ItemCat.Decor || held.def.cat == ItemCat.Plant) price = Workshop.Value(held) / 2;
                         else if (held.def.model == PM.FishBag) { var s = FishDB.Get(held.content); price = s.price * Mathf.Max(1, held.count) / 2; }
-                        else if (held.def.model == PM.TableCase) price = held.def.price / 2;
+                        else if (held.def.model == PM.TableCase || Shelves.IsBox(held.def.model)) price = held.def.price / 2;
+                        else if (held.def.cat == ItemCat.Care) price = Mathf.Max(1, Workshop.Value(held) / 2);
                         else price = 1;
                         var at = held.T.position;
                         S_RemoveProp(held);
@@ -2061,10 +2054,12 @@ namespace TF
                     bool filt = EquipIn(t, EquipType.Filter) is PropRt fp && !fp.broken;
                     t.murk = Mathf.Clamp01(t.murk + 0.08f * (filt ? 0.4f : 1f) * (1f - 0.4f * Plants.Stack(pfx[(int)PlantFx.ClearWater]) / 1.9f));
                 }
-                if (sold > 0)
+                OvernightCare(out int bits, out int careIncome);
+                if (sold > 0 || bits > 0)
                 {
-                    Meta.I.money += income; Meta.I.fishSold += sold; S_Stat(Stat.Earned, income);
-                    S_Popup("Shop report - Day " + Meta.I.day, "While you were away, customers bought <b>" + sold + " fish</b> from your display tanks.\nIncome: <b>$" + income + "</b>\n\nTip: clean tanks with lots of decor sell better!");
+                    Meta.I.money += income + careIncome; Meta.I.fishSold += sold; S_Stat(Stat.Earned, income + careIncome);
+                    string what = (sold > 0 ? "<b>" + sold + " fish</b> from your display tanks" : "") + (sold > 0 && bits > 0 ? " and " : "") + (bits > 0 ? "<b>" + bits + (bits == 1 ? " piece" : " pieces") + " of fish care</b> from your shelves" : "");
+                    S_Popup("Shop report - Day " + Meta.I.day, "While you were away, customers bought " + what + ".\nIncome: <b>$" + (income + careIncome) + "</b>\n\nTip: clean tanks with lots of decor sell better" + (bits > 0 ? ", and full shelves do too!" : "!"));
                 }
                 else if (slept) S_Toast("Day " + Meta.I.day + ". Rise and shine!", ToastKind.Info);
                 // stolen fish sold overnight still count; then the police's interest cools off a little
@@ -2203,11 +2198,12 @@ namespace TF
                 if (tank >= 0 && shift.TryGetValue(tank, out var sh)) pos += sh;
                 if (tank >= 0 && !map.TryGetValue(tank, out tank)) tank = -1;
                 if (item == ItemDB.Bucket && bucket != null) continue; // old saves could hold duplicates
-                int keepSlot = tank >= 0 ? slot : slot <= -100 && -100 - slot < info.shelfSlots.Count ? slot : -1; // shelf spots survive too
+                int keepSlot = tank >= 0 ? slot : slot <= -100 && (-100 - slot < info.shelfSlots.Count || -100 - slot >= Shelves.First) ? slot : -1; // shelf spots survive too
                 var p = S_SpawnProp(item, root.TransformPoint(pos), root.rotation * rot, broken, tank, keepSlot, 0, 0, content, count);
                 if (parts != null) S_Parts(p, parts);
                 if (item == ItemDB.Bucket) bucket = p;
             }
+            LostWares();
             ShopExtras();
             if (bucket == null) foreach (var p in props.Values) if (p.def.model == PM.Bucket) bucket = p;
             int nf = r.I();

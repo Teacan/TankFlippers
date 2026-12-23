@@ -58,16 +58,17 @@ namespace TF
 
         public static Texture Item(ItemDef d, int w = 128, int h = 128)
         {
-            string k = "i" + d.id + "_" + w;
+            bool stock = d.cat == ItemCat.Care || Shelves.IsBox(d.model); // seen from a little above, in softer light: small and colourful
+            string k = (stock ? "ic" : "i") + d.id + "_" + w;
             return Get(k, w, h, root =>
             {
                 if (d.cat == ItemCat.Tool) { BuildTool(root, d.tool, Mathf.Max(1, d.tier)); return; }
-                var mesh = PropArt.Get(d.model);
+                var mesh = PropArt.Get(Shelves.IsBox(d.model) ? Shelves.ShelfOf(d.model) : d.model); // (a flat pack shows what's in it)
                 var go = new GameObject("icon");
                 go.transform.SetParent(root, false);
                 go.AddComponent<MeshFilter>().sharedMesh = mesh;
                 go.AddComponent<MeshRenderer>().sharedMaterial = Mats.Vertex;
-            }, new Vector3(-0.8f, 0.55f, -1f));
+            }, stock ? new Vector3(-0.42f, -0.3f, -1f) : new Vector3(-0.8f, 0.55f, -1f));
         }
 
         /// <summary>A tool as the hotbar shows it: the real model, cut short (ToolArt.IconMode) and posed so its working
@@ -195,7 +196,7 @@ namespace TF
                 {
                     sRot = sun.transform.rotation; sCol = sun.color; sInt = sun.intensity; sOn = sun.enabled; sun.enabled = true;
                     sun.transform.rotation = Quaternion.LookRotation(dir + new Vector3(0.5f, -0.9f, 0.2f), Vector3.up);
-                    sun.color = new Color(1f, 0.97f, 0.92f); sun.intensity = focus != null ? 0.86f : 1.15f; // skin and white hats burn out in the full key light
+                    sun.color = new Color(1f, 0.97f, 0.92f); sun.intensity = focus != null || rt.name.StartsWith("ic", System.StringComparison.Ordinal) ? 0.86f : 1.15f; // skin and white hats burn out in the full key light
                 }
                 float amb = focus != null ? 0.78f : 1f;
                 Mats.SetAmbient(new Color(0.6f, 0.66f, 0.8f) * amb, new Color(0.38f, 0.34f, 0.34f) * amb);

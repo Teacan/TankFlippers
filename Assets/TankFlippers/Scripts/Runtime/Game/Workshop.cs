@@ -89,6 +89,7 @@ namespace TF
 
         public static int Value(PropRt p)
         {
+            if (p.def.cat == ItemCat.Care) return Mathf.RoundToInt(p.def.price * Shelves.Units(p) / (float)Mathf.Max(1, p.def.units)); // what's left on the tray
             if (p.parts == null) return p.def.price;
             float v = 0; foreach (var pt in p.parts) { var d = ItemDB.Get(pt.item); if (d != null) v += d.price; }
             return Mathf.RoundToInt(v * 1.25f);
@@ -184,11 +185,13 @@ namespace TF
 
         /// <summary>Things that go on a shelf (not boxes, buckets, bags of fish or tables).</summary>
         public static bool Shelvable(PropRt p) => p.def.model != PM.Package && p.def.model != PM.TankBox && p.def.model != PM.Bucket &&
-            p.def.model != PM.FishBag && p.def.model != PM.CleanTable && p.def.model != PM.TableCase;
+            p.def.model != PM.FishBag && p.def.model != PM.CleanTable && p.def.model != PM.TableCase && !Shelves.IsBox(p.def.model) && !Shelves.IsShelf(p.def.model);
 
-        /// <summary>What a shopper pays for it on a sales shelf: a sparkling item a little over list price, a grubby one about half. 0 = not for sale.</summary>
+        /// <summary>What a shopper pays for it on a sales shelf: a sparkling item a little over list price, a grubby one about half.
+        /// Care trays: the price of one piece. 0 = not for sale.</summary>
         public static int ShelfPrice(PropRt p)
         {
+            if (p.def.cat == ItemCat.Care) return Shelves.UnitPrice(p.def);
             int v = Value(p);
             if (p.broken || v <= 0 || ItemDB.IsJunk(p.def.id)) return 0;
             float clean = p.v != null && p.v.dirt != null ? p.v.dirt.LayerAbsClean01(0) : 1f;

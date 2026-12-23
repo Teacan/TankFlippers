@@ -284,7 +284,7 @@ namespace TF
                 case Op.PropRemove:
                     {
                         int id = r.I();
-                        if (props.TryGetValue(id, out var p)) { if (p.v.dirt != null) DirtSurface.Registry.Remove(p.v.dirt.id); Destroy(p.v.gameObject); props.Remove(id); }
+                        if (props.TryGetValue(id, out var p)) { if (p.v.dirt != null) DirtSurface.Registry.Remove(p.v.dirt.id); if (Shelves.IsShelf(p.def.model)) { p.v.gameObject.SetActive(false); NavGrid.Invalidate(); } Destroy(p.v.gameObject); props.Remove(id); }
                         break;
                     }
                 case Op.PropBroken:
@@ -296,7 +296,7 @@ namespace TF
                 case Op.PropContent:
                     {
                         int id = r.I(), c = r.I(), n = r.I();
-                        if (props.TryGetValue(id, out var p)) { p.content = c; p.count = n; }
+                        if (props.TryGetValue(id, out var p)) { p.content = c; p.count = n; if (p.def.cat == ItemCat.Care) ShowTray(p); }
                         break;
                     }
                 case Op.FishSpawn:
@@ -379,6 +379,7 @@ namespace TF
                         string outList = r.Str();
                         if (!IsServer) { Meta.I.Read(new R(b)); jobOut = outList; }
                         Meta.Changed();
+                        if (locId == 0) ShopLooks.Refresh(info);
                         break;
                     }
                 case Op.NpcSpawn:
@@ -528,6 +529,7 @@ namespace TF
             var pv = PropView.Create(def.model, root, broken, dirt);
             pv.name = "Prop_" + id + "_" + def.name;
             if (def.scale != 1f) pv.transform.localScale = Vector3.one * def.scale;
+            if (def.cat == ItemCat.Care && count <= 0) count = def.units; // a new tray is full (an empty one is gone)
             var p = new PropRt { id = id, def = def, v = pv, broken = broken, content = content, count = count, dirtSeed = ds, dirtAmt = da };
             var tag = pv.gameObject.AddComponent<PropTag>(); tag.id = id;
             props[id] = p;
@@ -541,6 +543,8 @@ namespace TF
             if (holder != NoOne) { p.holder = holder; pv.transform.SetParent(root, false); pv.transform.position = pos; SetPropColliders(p, false); }
             else DoPlace(p, pos, rot, tank, slot);
             if (id >= nextPropId) nextPropId = id + 1;
+            if (def.cat == ItemCat.Care) ShowTray(p);
+            else if (Shelves.IsShelf(def.model)) { NavGrid.Invalidate(); Physics.SyncTransforms(); } // shoppers walk round it
         }
 
         void DoPlace(PropRt p, Vector3 pos, Quaternion rot, int tank, int slot)

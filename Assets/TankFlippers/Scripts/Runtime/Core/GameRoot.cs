@@ -72,6 +72,8 @@ namespace TF
                 case "night": yield return TestBot.NightTest(); break;
                 case "dirt": yield return TestBot.Dirt(); break;
                 case "zfight": yield return ZFight.Run(); break;
+                case "care": yield return TestBot.CareTest(); break;
+                case "looks": yield return TestBot.LooksTest(); break;
                 case "tanklife": yield return TestBot.TankLife(); break;
                 case "putback": yield return TestBot.PutBack(); break;
                 case "arms": yield return TestBot.Arms(); break;
