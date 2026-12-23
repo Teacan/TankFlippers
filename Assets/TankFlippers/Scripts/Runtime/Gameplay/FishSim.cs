@@ -16,6 +16,7 @@ namespace TF
         public float dryTime;              // time spent with too little water
         public bool owned = true;          // belongs to customer (vs. shop stock)
         public byte flags;
+        public bool eager;                 // food in the water: it hurries
     }
 
     /// <summary>Lightweight deterministic-free fish steering. Runs on the server (or locally for menus).</summary>
@@ -66,7 +67,7 @@ namespace TF
                 Vector3 desired = (f.target - f.pos);
                 float dist = desired.magnitude;
                 desired = dist > 0.0001f ? desired / dist : Vector3.zero;
-                float speed = maxSpeed * (sp.behave == Behave.Lazy ? 0.4f : sp.behave == Behave.Still ? 0.1f : 0.65f) * Mathf.Clamp01(dist * 6f + 0.2f);
+                float speed = maxSpeed * (f.eager ? 1.15f : sp.behave == Behave.Lazy ? 0.4f : sp.behave == Behave.Still ? 0.1f : 0.65f) * Mathf.Clamp01(dist * 6f + 0.2f);
 
                 // separation
                 Vector3 sep = Vector3.zero;

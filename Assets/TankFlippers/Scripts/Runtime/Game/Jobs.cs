@@ -15,7 +15,7 @@ namespace TF
 
         public static readonly string[] TaskNames =
         {
-            "Catch all fish (net > bucket)", "Drain the water (hose LMB)", "Scrape algae inside glass", "Wipe smudges outside glass",
+            "Catch all fish (net > bucket)", "Drain the water (hose LMB)", "Brush algae inside glass", "Wipe smudges outside glass",
             "Vacuum the gravel", "Scrub decor & plants", "Replace broken equipment", "Refill with the right water",
             "Put the fish back", "Remove junk from the tank", "Add the new decorations", "Swap the gravel (scoop out, pour new)",
             "Pour in the gravel", "Install the new equipment", "Add the client's fish",

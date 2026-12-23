@@ -32,7 +32,7 @@ namespace TF
 
     public class Msg { public string from, text; public int day; public bool read; }
 
-    public enum Perk : byte { ElbowGrease, ThirstySponge, PressurePump, SmoothTalker, Haggler, Sneakers, FishWhisperer, Count }
+    public enum Perk : byte { ElbowGrease, ThirstySponge, PressurePump, SmoothTalker, Haggler, Sneakers, FishWhisperer, EagleEye, Count }
 
     /// <summary>Level perks: one point per level after the first, spent in the Perks phone app.</summary>
     public static class Perks
@@ -42,6 +42,7 @@ namespace TF
         {
             new Def { id = Perk.ElbowGrease, name = "Elbow Grease", glyph = "✦", col = "ff8a2a", max = 3, level = 2, desc = "Scrubbing tools clean <b>15%</b> faster per rank." },
             new Def { id = Perk.ThirstySponge, name = "Thirsty Sponge", glyph = "◍", col = "ffd23f", max = 2, level = 2, desc = "Your sponge holds <b>40%</b> more grime per rank before it needs wringing." },
+            new Def { id = Perk.EagleEye, name = "Eagle Eye", glyph = "◉", col = "ffe35a", max = 2, level = 2, desc = "What you clean glows and the last specks of dirt get an <b>outline</b>. Rank 2: much earlier." },
             new Def { id = Perk.Sneakers, name = "Comfy Sneakers", glyph = "»", col = "40d0ff", max = 2, level = 2, desc = "Walk and run <b>8%</b> faster per rank." },
             new Def { id = Perk.PressurePump, name = "Pressure Pump", glyph = "≋", col = "2ee6d6", max = 2, level = 3, desc = "Hoses fill and drain tanks <b>35%</b> faster per rank." },
             new Def { id = Perk.SmoothTalker, name = "Smooth Talker", glyph = "☺", col = "ff4fa0", max = 3, level = 3, desc = "Clients pay <b>8%</b> more per rank." },
@@ -136,6 +137,19 @@ namespace TF
 
         public bool HasTool(ToolId t) => t != ToolId.Washer || ToolTier(ToolId.Washer) > 0;
 
+        /// <summary>Dirt (m² of thick grime) a sponge of this tier takes before it is full and only smears: half a filthy pane for
+        /// the starter sponge, both sides of a normal one for the Magnet Sponge.</summary>
+        public static float SpongeCap(int tier) => tier >= 3 ? 0.5f : tier == 2 ? 0.27f : 0.12f;
+
+        /// <summary>Gear that is no longer in the game (the magnet scraper) is bought back at full price.</summary>
+        void Recall()
+        {
+            if (!upgrades.Contains(ItemDB.RetiredScraper)) return;
+            int back = 0; while (upgrades.Remove(ItemDB.RetiredScraper)) back += ItemDB.Get(ItemDB.RetiredScraper).price;
+            money += back;
+            AddMsg("AquaMart", "PRODUCT RECALL: magnet scrapers. Too many of them met too many fingers. We put $" + back + " back on your account. Scrub the inside of the glass with your Algae Brush, or save up for the Magnet Sponge: it does both sides at once.");
+        }
+
         public int DexCount(int lvl) { int n = 0; for (int i = 0; i < FishDB.Count; i++) if (dex[i] >= lvl) n++; return n; }
 
         public void Write(W w)
@@ -192,6 +206,7 @@ namespace TF
             if (r.More) { orderSpec = r.I(); orderLeft = r.F(); orderTotal = r.F(); } else { orderSpec = -1; orderLeft = orderTotal = 0; }
             int curve = r.More ? r.I() : 1;
             if (curve < XpCurve) xp = RescaleXp(xp);
+            Recall();
         }
 
         public int Unread { get { int n = 0; foreach (var m in inbox) if (!m.read) n++; return n; } }

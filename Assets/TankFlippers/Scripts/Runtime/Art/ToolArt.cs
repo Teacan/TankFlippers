@@ -107,19 +107,6 @@ namespace TF
                         var anchor = new GameObject("Bag").transform; anchor.SetParent(root.transform, false); anchor.localPosition = new Vector3(0, -0.08f, 1.05f);
                         break;
                     }
-                case ToolId.Scraper:
-                    {
-                        mb.Push(new Vector3(0, 0, -0.08f), Quaternion.Euler(90, 0, 0));
-                        mb.Cylinder(Vector3.zero, 0.42f, 0.02f, 0.018f, 8, H("2a2a36"));
-                        mb.Pop();
-                        mb.RoundBox(new Vector3(0, 0.0f, 0.36f), new Vector3(0.2f, 0.1f, 0.06f), 0.02f, H("2a7ae0"), 2);
-                        mb.RoundBox(new Vector3(0, 0.0f, 0.395f), new Vector3(0.21f, 0.105f, 0.02f), 0.008f, H("f0f0f0"), 1);
-                        mb.Box(new Vector3(-0.05f, 0.0f, 0.33f), new Vector3(0.06f, 0.11f, 0.02f), H("e03a3a"));
-                        mb.Box(new Vector3(0.05f, 0.0f, 0.33f), new Vector3(0.06f, 0.11f, 0.02f), accent);
-                        Grip(mb, viewModel, new Vector3(0, 0, 0.02f), Vector3.forward, Forearm);
-                        Head(root, new Vector3(0, 0, 0.4f));
-                        break;
-                    }
                 case ToolId.Sponge:
                     {
                         float g = PlayerTools.SpongeGrime;

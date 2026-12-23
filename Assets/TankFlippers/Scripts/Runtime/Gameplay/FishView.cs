@@ -53,6 +53,10 @@ namespace TF
             phase = Random.value * 10f;
         }
 
+        float nomT;
+        /// <summary>Just swallowed a bite: a little lunge and a full-cheeks pulse.</summary>
+        public void Nom() { nomT = 1f; }
+
         void Update()
         {
             if (rend == null) return;
@@ -91,8 +95,14 @@ namespace TF
                 float bank = 0;
                 model.localRotation = Quaternion.Slerp(model.localRotation, Quaternion.Euler(0, 0, bank), dt * 6f);
             }
-            if (species != null && species.behave == Behave.Puffer)
-                model.localScale = Vector3.one * size * (1f + puff * 0.8f);
+            bool puffer = species != null && species.behave == Behave.Puffer;
+            if (puffer || nomT > 0)
+            {
+                nomT = Mathf.Max(0, nomT - dt * 4f);
+                float k = Mathf.Sin(nomT * Mathf.PI);
+                model.localScale = Vector3.Scale(Vector3.one * size * (puffer ? 1f + puff * 0.8f : 1f), new Vector3(1f + k * 0.16f, 1f + k * 0.12f, 1f - k * 0.07f));
+                if (!flopping && !dead && species != null) model.localPosition = new Vector3(0, 0, k * species.length * 0.1f);
+            }
         }
     }
 }

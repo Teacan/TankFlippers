@@ -148,30 +148,6 @@ namespace TF
             mb.Box(new Vector3(0, 0.02f, -0.05f), new Vector3(0.03f, 0.012f, 0.004f), accent);
         }
 
-        // ------------------------------------------------------------------ magnet scraper
-        /// <summary>Outer half: felt pad on the glass (contact face +z at the origin), rounded body, handle loop.</summary>
-        public static void MagnetOuter(MB mb, Color32 accent)
-        {
-            Color32 felt = C("d8dce4"), shell = C("2a7ae0");
-            mb.RoundBox(new Vector3(0, 0, -0.006f), new Vector3(0.16f, 0.09f, 0.012f), 0.006f, felt, 1);
-            mb.RoundBox(new Vector3(0, 0, -0.035f), new Vector3(0.165f, 0.095f, 0.05f), 0.022f, shell, 2);
-            mb.Box(new Vector3(-0.045f, 0, -0.061f), new Vector3(0.05f, 0.07f, 0.006f), C("e03a3a"));
-            mb.Box(new Vector3(0.045f, 0, -0.061f), new Vector3(0.05f, 0.07f, 0.006f), accent);
-            // grip handle sticking back towards the user
-            var path = new List<Vector3> { new Vector3(-0.05f, 0, -0.06f), new Vector3(-0.045f, 0, -0.11f), new Vector3(0, 0, -0.13f), new Vector3(0.045f, 0, -0.11f), new Vector3(0.05f, 0, -0.06f) };
-            mb.Tube(path, new[] { 0.014f, 0.016f, 0.017f, 0.016f, 0.014f }, 8, C("2a2a36"));
-        }
-        public static readonly Vector3 MagnetGrip = new Vector3(0, 0, -0.12f);
-
-        /// <summary>Inner half: sits inside the tank, contact face +z on the glass, with a white scraper blade.</summary>
-        public static void MagnetInner(MB mb, Color32 accent)
-        {
-            mb.RoundBox(new Vector3(0, 0, -0.006f), new Vector3(0.15f, 0.085f, 0.012f), 0.005f, C("f4f4f4"), 1);
-            mb.RoundBox(new Vector3(0, 0, -0.03f), new Vector3(0.155f, 0.09f, 0.04f), 0.018f, C("1f5fb8"), 2);
-            mb.Box(new Vector3(0, 0.05f, -0.01f), new Vector3(0.155f, 0.012f, 0.02f), C("ffffff"));
-            mb.Sphere(new Vector3(0, 0, -0.05f), new Vector3(0.04f, 0.025f, 0.012f), accent, 4, 8);
-        }
-
         // ------------------------------------------------------------------ long algae brush
         public static void Brush(MB mb, Color32 accent, float len)
         {
@@ -246,6 +222,34 @@ namespace TF
 
         // ------------------------------------------------------------------ gravel vacuum
         /// <summary>Clear intake tube standing in the gravel: intake at the origin, tube up +y.</summary>
+        /// <summary>A round tin of fish flakes with a shaker lid: centre at the origin, lid up (+y).</summary>
+        public static void FoodTin(MB mb)
+        {
+            Color32 tin = Mats.C32("ff8a2c"), dark = Mats.C32("d8602a"), lid = Mats.C32("2f8fb0"), cream = Mats.C32("fff4dc"), ink = Mats.C32("28303c");
+            mb.Cylinder(new Vector3(0, -0.05f, 0), 0.082f, 0.034f, 0.034f, 20, tin);
+            mb.Torus(new Vector3(0, -0.048f, 0), 0.0335f, 0.003f, 20, 6, dark);
+            // the label: a cream band with a fat little fish on both sides
+            mb.Cylinder(new Vector3(0, -0.034f, 0), 0.05f, 0.0348f, 0.0348f, 20, cream, false);
+            for (int s = -1; s <= 1; s += 2)
+            {
+                mb.Push(new Vector3(0, -0.009f, 0.0345f * s), Quaternion.Euler(0, s < 0 ? 180 : 0, 0));
+                mb.Sphere(new Vector3(0.002f, 0, 0), new Vector3(0.013f, 0.0095f, 0.003f), Mats.C32("ff5a4a"), 6, 12);
+                mb.Sphere(new Vector3(-0.0135f, 0.004f, 0), new Vector3(0.005f, 0.0058f, 0.0022f), Mats.C32("e03c34"), 5, 8);
+                mb.Sphere(new Vector3(-0.0135f, -0.004f, 0), new Vector3(0.005f, 0.0058f, 0.0022f), Mats.C32("e03c34"), 5, 8);
+                mb.Sphere(new Vector3(0.0085f, 0.003f, 0.0025f), 0.0028f, cream, 5, 8);
+                mb.Sphere(new Vector3(0.0092f, 0.003f, 0.0046f), 0.0014f, ink, 4, 6);
+                mb.Pop();
+            }
+            // shaker lid with its holes
+            mb.Cylinder(new Vector3(0, 0.032f, 0), 0.018f, 0.0365f, 0.034f, 20, lid);
+            mb.Cylinder(new Vector3(0, 0.05f, 0), 0.006f, 0.026f, 0.023f, 18, Mats.C32("3fb0d4"));
+            for (int i = 0; i < 6; i++)
+            {
+                float a = i / 6f * Mathf.PI * 2f;
+                mb.Cylinder(new Vector3(Mathf.Cos(a) * 0.0135f, 0.0552f, Mathf.Sin(a) * 0.0135f), 0.0014f, 0.0032f, 0.0032f, 8, ink);
+            }
+        }
+
         public static void VacTube(MB mb, Color32 accent)
         {
             Color32 clear = new Color32(190, 230, 255, 255);

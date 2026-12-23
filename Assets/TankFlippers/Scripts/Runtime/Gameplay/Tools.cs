@@ -6,7 +6,7 @@ namespace TF
 {
     /// <summary>Everything the local player does with tools and hands. Cleaning is applied locally at once
     /// (feels instant) and streamed to the server, which relays it to everyone else.
-    /// Contact tools (sponge, magnet scraper, brush, gravel vac) and the net exist in the world while in use:
+    /// Contact tools (sponge, brush, gravel vac) and the net exist in the world while in use:
     /// they touch the surface the player aims at, and the mouse moves them ("hand mode"), so the player does
     /// the scrubbing / chasing themselves.</summary>
     public partial class PlayerTools : MonoBehaviour
@@ -47,8 +47,10 @@ namespace TF
         Vector3 lastContact; bool lastContactValid; float contactSpeed;
         public static float SpongeGrime;     // 0 fresh .. 1 filthy (read by ToolArt for the view model colour)
         float grimeShown = -1, grimeWarnCd;
-        // magnet scraper
-        bool magnetLost; float magnetStill, magnetReturn = -1; Vector3 innerPos, innerVel, innerFrom; TankRt magnetTank; Vector3 innerN;
+        /// <summary>A soaked sponge lifts nothing any more: it pushes the dirt around until you wring it out.</summary>
+        public static bool SpongeFull => SpongeGrime >= 1f;
+        /// <summary>Squeezing the sponge out right now (a moment without scrubbing).</summary>
+        bool wringing;
         // gravel vac
         float vacClog; bool vacWasOn; Vector3 vacIntake;
         // net
@@ -180,7 +182,6 @@ namespace TF
         void HideWorldTool()
         {
             if (wt == null) return;
-            if (wt.tool == ToolId.Scraper && magnetLost) return; // the dropped inner magnet stays visible
             wt.Show(false);
         }
 
@@ -323,7 +324,6 @@ namespace TF
                 {
                     case ToolId.Hands: using_ = HandsUpdate(held, hitG, hg, hitN, hn, dt, reelHandled); break;
                     case ToolId.Net: using_ = NetUpdate(origin, dir, dt, reelHandled); break;
-                    case ToolId.Scraper:
                     case ToolId.Sponge:
                     case ToolId.Brush:
                     case ToolId.GravelVac:
@@ -337,7 +337,8 @@ namespace TF
             if (cardTank == null && aimTank != null && carry < 0) cardTank = aimTank; // the HUD tank card follows whatever tank you look at
             if (tool != ToolId.Net && netIn) LiftNet();
             if (tool != ToolId.Hose || carry >= 0) { siphonFlow = false; pumps = 0; }
-            if (tool != ToolId.Scraper) magnetLost = false;
+            if (wringing) { SpongeGrime = Mathf.MoveTowards(SpongeGrime, 0f, dt / 0.55f); if (SpongeGrime <= 0f || tool != ToolId.Sponge) wringing = false; }
+            FeedUpdate(cam.transform);
             if (!engaged && !netIn && !(tool == ToolId.Hose && (siphonFlow || pumps > 0))) HideWorldTool();
             if (wasEngaged && !engaged) lastValid = false;
             UpdateVacRelease(dt);
@@ -538,7 +539,9 @@ namespace TF
                            : aimTank.gravelOut > 0.97f && !aimTank.v.spec.Pond ? "Empty tank: pour gravel in first (hold a bag, [E])"
                            : aimTank.level < 0.4f ? "Fill it with the hose, then add fish" : "No fish yet: hold a fish bag and press [E]";
                     prompt2 = TankInfo(aimTank);
-                    if (anyFish && In.Down(Key.E)) { int tid = aimTank.id; Cmd(w => w.B(TF.Cmd.Feed).I(tid)); }
+                    var meal = anyFish ? Feeding.At(aimTank.id) : null;
+                    if (meal != null) prompt = meal.Eaten > 2 ? "Nom nom nom..." : "Din-dins!";
+                    else if (anyFish && In.Down(Key.E)) FeedTank(aimTank);
                     MoveOffer(aimTank, dt);
                 }
                 else moveHoldT = 0;
@@ -1183,37 +1186,20 @@ namespace TF
         }
 
         // ================================================================== CLEANING
-        bool pondWall; // the scraper is on a pond liner (no magnet: there is no outside)
         // sticky contact (see CleanUpdate)
         DirtSurface stickSurf; Collider stickCol; Vector3 stickPoint, stickNormal; int stickLayer; TankRt stickTank; float stickAt;
         bool scrubbedLast, spongeBoth; float engageLen; Vector3 leashPoint;
         const float PondReach = 2.0f; // hand tools on pond walls: the walls are below your waist, you bend down
-        static bool ContactTool(ToolId t) => t == ToolId.Sponge || t == ToolId.Scraper || t == ToolId.Brush || t == ToolId.GravelVac;
+        static bool ContactTool(ToolId t) => t == ToolId.Sponge || t == ToolId.Brush || t == ToolId.GravelVac;
 
         bool CleanUpdate(bool hitG, RaycastHit hg, bool hitN, RaycastHit hn, float dt, Vector3 origin, Vector3 dir)
         {
             int tier = Meta.I.ToolTier(tool);
             float tierMul = Meta.TierPower(tier) * Meta.I.CleanMul;
             DirtSurface surf = null; int layer = -1; Vector3 point = aimPoint, normal = -dir; float radius = 0.07f; int strength = 24;
-            pondWall = false;
             float maxDist = 2.6f; bool tooFar = false; TankRt tank = aimTank;
             switch (tool)
             {
-                case ToolId.Scraper:
-                    radius = tier >= 2 ? 0.085f : 0.07f; strength = Mathf.RoundToInt(26 * tierMul); maxDist = 1.45f;
-                    if (hitG)
-                    {
-                        var ds = hg.collider.GetComponent<DirtSurface>();
-                        if (ds != null && ds.layered)
-                        {
-                            var ht = World.I.TankOf(hg.collider);
-                            if (ht != null && ht.v.spec.Pond) maxDist = PondReach; // you bend down into the basin
-                            if (hg.distance <= maxDist) { surf = ds; point = hg.point; normal = hg.normal; layer = 0; tank = ht; }
-                            else tooFar = true;
-                        }
-                    }
-                    pondWall = tank != null && tank.v.spec.Pond;
-                    break;
                 case ToolId.Sponge:
                     radius = tier >= 2 ? 0.1f : 0.08f; strength = Mathf.RoundToInt(22 * tierMul); maxDist = 1.45f;
                     if (hitG)
@@ -1229,7 +1215,10 @@ namespace TF
                     break;
                 case ToolId.Brush:
                     radius = 0.06f; strength = Mathf.RoundToInt(22 * tierMul); maxDist = aimTank != null && aimTank.v.spec.Pond ? 3.0f : 2.4f + (aimTank != null ? aimTank.v.DeepReach : 0f); // long handle: reaches across a pond (and into a deep venue tank)
-                    if (hitN)
+                    // algae on the pane in front of you comes first: only through clean glass do you get at what stands behind it
+                    bool algae = hitG && hg.distance < maxDist && hg.collider.GetComponent<DirtSurface>() is DirtSurface gd && gd.layered && gd.SampleAt(gd.ToLocal(hg.point), 0) > 40
+                        && !(stickSurf != null && In.LMB && !stickSurf.layered);
+                    if (hitN && !algae)
                     {
                         var pr = World.I.PropAt(hn.collider);
                         if (pr != null && pr.v.dirt != null)
@@ -1245,7 +1234,8 @@ namespace TF
                         {
                             var outward = TankView.GlassOutward(gs, gp);
                             surf = gs; layer = 0; normal = -outward; point = gp - outward * 0.013f;
-                            strength = Mathf.RoundToInt(strength * 0.6f);
+                            // the inside of the glass is the brush's main job: a wide, firm stroke
+                            radius = tier >= 3 ? 0.095f : tier == 2 ? 0.085f : 0.072f; strength = Mathf.RoundToInt(26 * tierMul);
                             tank = World.I.TankOf(gs.GetComponent<Collider>());
                         }
                     }
@@ -1322,7 +1312,6 @@ namespace TF
                     if ((p - stickPoint).magnitude < 0.5f)
                     {
                         surf = stickSurf; layer = stickLayer; normal = stickNormal; tank = stickTank; point = p; tooFar = false;
-                        if (tool == ToolId.Scraper) pondWall = tank != null && tank.v.spec.Pond;
                     }
                 }
                 if (surf != null)
@@ -1335,7 +1324,7 @@ namespace TF
             bool contact = ContactTool(tool);
             // Magnet Sponge: on a tank pane its inside pad follows through the glass, both sides get the stroke
             spongeBoth = tool == ToolId.Sponge && tier >= 3 && surf != null && surf.layered && layer == 1;
-            bool magnetOff = tool == ToolId.Scraper && magnetLost && !pondWall;
+            bool full = tool == ToolId.Sponge && SpongeFull;
             bool clogged = tool == ToolId.GravelVac && vacClog >= 1f;
             // HUD info
             if (surf != null)
@@ -1345,7 +1334,7 @@ namespace TF
                 targetClean = spongeBoth ? Mathf.Min(surf.LayerClean01(0), surf.LayerClean01(1)) : surf.layered && layer >= 0 ? surf.LayerClean01(layer) : surf.Clean01;
                 if (highlighted != surf) { if (highlighted) highlighted.SetHighlight(0); highlighted = surf; }
                 surf.SetHighlight(0.5f);
-                if (contact) prompt = In.LMB ? "Move the mouse to " + (tool == ToolId.GravelVac ? "work the gravel" : tool == ToolId.Scraper ? "scrape" : "scrub") : "[Hold LMB] " + (tool == ToolId.GravelVac ? "Push the vac into the gravel" : tool == ToolId.Scraper ? "Put the magnet on the glass" : "Press it on and scrub");
+                if (contact) prompt = In.LMB ? "Move the mouse to " + (tool == ToolId.GravelVac ? "work the gravel" : full ? "smear it around" : "scrub") : "[Hold LMB] " + (tool == ToolId.GravelVac ? "Push the vac into the gravel" : "Press it on and scrub");
                 else prompt = "[LMB] Blast";
             }
             else
@@ -1358,10 +1347,8 @@ namespace TF
             if (tool == ToolId.Sponge)
             {
                 // the grime itself is a bar on the sponge's hotbar slot; nag only once it really slows you down
-                if (SpongeGrime >= 0.5f) prompt2 = Lines(prompt2, SpongeGrime >= 0.85f ? "<color=#ff9a40>Your sponge is filthy and barely cleans.</color>  [R] Wring it out" : "[R] Wring out the sponge");
-                if (In.Down(Key.R) && SpongeGrime > 0.05f) Wring();
+                if (SpongePrompt() is string sp) prompt2 = Lines(prompt2, sp);
             }
-            if (magnetOff) prompt = "The inner magnet slipped off! Hold the scraper still on the glass to pull it back";
             if (clogged) prompt = "Clogged with gravel! Let go of LMB to drop it back";
 
             if (tool != ToolId.Washer) washTank = null;
@@ -1371,7 +1358,7 @@ namespace TF
                 prompt = washTank.level >= 0.999f ? "It's full" : "[Hold LMB] Spray tap water in (slow, FRESH)";
                 prompt2 = Lines(TankInfo(washTank), washTank.type == Water.Salt && washTank.level > 0.06f ? "<color=#ff9a40>Fresh water into a SALT tank makes it brackish!</color>" : "");
             }
-            bool active = In.LMB;
+            bool active = In.LMB && !(tool == ToolId.Sponge && wringing);
             if (active && tool == ToolId.Washer) { SprayFx(12f, 4); CamShake.Add(dt * 0.25f); }
             if (active && washTank != null && washTank.level < 0.999f)
             {
@@ -1410,11 +1397,10 @@ namespace TF
                 if (lastContactValid) contactSpeed = Mathf.Lerp(contactSpeed, (point - lastContact).magnitude / Mathf.Max(dt, 0.001f), 1 - Mathf.Exp(-14f * dt));
                 else contactSpeed = 0;
                 lastContact = point; lastContactValid = true;
-                if ((tool == ToolId.Sponge || tool == ToolId.Scraper) && PlayerController.I != null) PlayerController.I.LeanTo = point;
+                if (tool == ToolId.Sponge && PlayerController.I != null) PlayerController.I.LeanTo = point;
                 PoseContact(point, normal, tank, origin, dt);
             }
-            else { lastContactValid = false; contactSpeed = 0; magnetStill = 0; }
-            if (tool == ToolId.Scraper && !pondWall) UpdateMagnet(dt, tank); // a pond wall has no outside: a plain blade
+            else { lastContactValid = false; contactSpeed = 0; }
             if (active && tool == ToolId.GravelVac && aimTank != null && surf != null && !clogged)
             {
                 waterTank = aimTank.id;
@@ -1422,38 +1408,12 @@ namespace TF
                 murkAcc -= dt * 0.02f;
             }
             if (active && tool == ToolId.Brush && surf != null && tank != null && tank.level > 0.3f && contactSpeed > 0.1f) { waterTank = tank.id; murkAcc += dt * 0.004f; }
-            if (!active || surf == null || magnetOff || clogged) { lastValid = false; return active; }
+            if (!active || surf == null || clogged) { lastValid = false; return active; }
             // how hard the player is actually scrubbing (contact tools only clean while moving)
             float rub = contact ? Mathf.Lerp(0.12f, 1.4f, Mathf.Clamp01(contactSpeed / 0.45f)) : 1f;
-            // a grimy sponge cleans noticeably worse (and a filthy one hardly at all), so wringing it out is worth it
-            float eff = tool == ToolId.Sponge ? 1f - 0.82f * Mathf.SmoothStep(0, 1, SpongeGrime) : tool == ToolId.GravelVac ? 1f - 0.3f * vacClog : 1f;
+            float eff = tool == ToolId.Sponge ? SpongeEff : tool == ToolId.GravelVac ? 1f - 0.3f * vacClog : 1f;
             int str = Mathf.Max(1, Mathf.RoundToInt(strength * rub * eff));
-            // fixed-rate stamping, interpolated along the swipe
-            strokeTick += dt;
-            const float tick = 1f / 30f;
-            var local = surf.ToLocal(point);
-            int removedTotal = 0;
-            while (strokeTick >= tick)
-            {
-                strokeTick -= tick;
-                if (lastValid && lastSurf == surf && (lastLocal - local).magnitude < 0.6f)
-                {
-                    float dist = (lastLocal - local).magnitude;
-                    int steps = Mathf.Clamp(Mathf.CeilToInt(dist / (radius * 0.5f)), 1, 12);
-                    for (int s = 1; s <= steps; s++)
-                    {
-                        var at = Vector3.Lerp(lastLocal, local, s / (float)steps);
-                        removedTotal += Stamp(surf, at, radius, str / steps + 2, layer);
-                        if (spongeBoth) removedTotal += Stamp(surf, at, radius * 0.85f, str / steps + 2, 0);
-                    }
-                }
-                else
-                {
-                    removedTotal += Stamp(surf, local, radius, str, layer);
-                    if (spongeBoth) removedTotal += Stamp(surf, local, radius * 0.85f, str, 0);
-                }
-                lastLocal = local; lastSurf = surf; lastValid = true;
-            }
+            int removedTotal = Rub(surf, surf.ToLocal(point), radius, str, layer, spongeBoth, full, dt, out int smeared);
             if (tool == ToolId.GravelVac)
             {
                 // gravel creeps up the tube; faster when the vac is held in one spot
@@ -1465,22 +1425,94 @@ namespace TF
                 scrubIntensity = Mathf.Clamp01(scrubIntensity + removedTotal / 800f);
                 if (tool == ToolId.Sponge)
                 {
-                    // grime by the area of dirt soaked up: a sponge holds about 0.3 m² of thick dirt (a tank side or two of smudges)
-                    float cellArea = surf.size.x / surf.nx * (surf.size.y / surf.ny);
-                    SpongeGrime = Mathf.Min(1f, SpongeGrime + removedTotal / 255f * cellArea / (0.3f * Mathf.Max(1f, tierMul)) * Meta.I.GrimeMul);
-                    if (SpongeGrime >= 0.95f && grimeWarnCd <= 0) { grimeWarnCd = 6f; HUD.Toast("Your sponge is filthy! Press R to wring it out.", ToastKind.Warn); }
+                    SoakSponge(surf, removedTotal, tier, 1f);
                 }
                 var n = normal.sqrMagnitude > 0.01f ? normal : (PlayerController.Cam.transform.position - point).normalized;
                 switch (tool)
                 {
                     case ToolId.Sponge: if (Random.value < 0.6f) Fx.Foam(point + n * 0.02f, n, 2); break;
-                    case ToolId.Scraper: if (Random.value < 0.4f) Fx.Dust(point - n * 0.03f, -n, new Color(0.35f, 0.55f, 0.25f), 2); break;
                     case ToolId.Brush: if (Random.value < 0.5f) Fx.Dust(point + n * 0.03f, n, new Color(0.3f, 0.5f, 0.2f), 2); break;
                     case ToolId.GravelVac: if (Random.value < 0.5f) Fx.Bubbles(point + Vector3.up * 0.03f, 2); break;
                     case ToolId.Washer: if (Random.value < 0.6f) Fx.Foam(point + n * 0.02f, n, 3); break;
                 }
             }
+            else if (smeared > 0) SmearFx(point, normal, smeared);
             return true;
+        }
+
+        // ------------------------------------------------------------------ the stroke
+        /// <summary>How well the sponge still picks dirt up: as good as new until it is half full, then worse and worse.</summary>
+        static float SpongeEff => 1f - 0.5f * Mathf.SmoothStep(0, 1, Mathf.InverseLerp(0.5f, 1f, SpongeGrime));
+
+        /// <summary>Works a tool over a surface at a fixed rate, interpolated along the swipe; `both` works the inside of the pane
+        /// too (Magnet Sponge). A full sponge (`smear`) lifts nothing: it drags the dirt along with the swipe. Returns the dirt
+        /// taken off, `smeared` the dirt pushed around.</summary>
+        int Rub(DirtSurface surf, Vector3 local, float radius, int str, int layer, bool both, bool smear, float dt, out int smeared)
+        {
+            int removed = 0; smeared = 0;
+            strokeTick += dt;
+            const float tick = 1f / 30f;
+            while (strokeTick >= tick)
+            {
+                strokeTick -= tick;
+                bool cont = lastValid && lastSurf == surf && (lastLocal - local).magnitude < 0.6f;
+                float dist = cont ? (lastLocal - local).magnitude : 0f;
+                if (smear)
+                {
+                    float cell = surf.CellSize;
+                    if (cont && dist < cell * 1.05f) continue; // not a whole dirt cell yet: wait for the swipe to get there
+                    if (cont)
+                    {
+                        int parts = Mathf.Clamp(Mathf.CeilToInt(dist / (radius * 0.6f)), 1, Mathf.Clamp(Mathf.FloorToInt(dist / cell), 1, 10));
+                        var d = (local - lastLocal) / parts;
+                        for (int s = 0; s < parts; s++)
+                        {
+                            smeared += StampSmear(surf, lastLocal + d * s, d, radius, layer);
+                            if (both) smeared += StampSmear(surf, lastLocal + d * s, d, radius * 0.85f, 0);
+                        }
+                    }
+                }
+                else
+                {
+                    int steps = cont ? Mathf.Clamp(Mathf.CeilToInt(dist / (radius * 0.5f)), 1, 12) : 1, st = cont ? str / steps + 2 : str;
+                    for (int s = 1; s <= steps; s++)
+                    {
+                        var at = cont ? Vector3.Lerp(lastLocal, local, s / (float)steps) : local;
+                        removed += Stamp(surf, at, radius, st, layer);
+                        if (both) removed += Stamp(surf, at, radius * 0.85f, st, 0);
+                    }
+                }
+                lastLocal = local; lastSurf = surf; lastValid = true;
+            }
+            return removed;
+        }
+
+        /// <summary>The sponge takes up what it wiped off (by area of thick dirt); `size` = how much bigger the sponge is.</summary>
+        void SoakSponge(DirtSurface surf, int removed, int tier, float size)
+        {
+            float cellArea = surf.size.x / surf.nx * (surf.size.y / surf.ny);
+            bool was = SpongeFull;
+            SpongeGrime = Mathf.Min(1f, SpongeGrime + removed / 255f * cellArea / (Meta.SpongeCap(tier) * size) * Meta.I.GrimeMul);
+            if (!was && SpongeFull)
+            {
+                HUD.Toast("Your sponge is full! It only smears the dirt around now. [R] wring it out.", ToastKind.Warn);
+                Sfx.Play(SfxId.Squish, 0.5f, 0.7f); grimeWarnCd = 9f;
+            }
+        }
+
+        /// <summary>A full sponge squelches brown drops along the swipe.</summary>
+        static void SmearFx(Vector3 p, Vector3 n, int smeared)
+        {
+            if (Random.value > Mathf.Clamp01(smeared / 2500f)) return;
+            Fx.Drip(p + n * 0.02f * Fx.Scale, new Color(0.38f, 0.4f, 0.2f), 2);
+        }
+
+        /// <summary>The sponge's own prompt line ([R] wrings it out), or null while it is still fresh.</summary>
+        string SpongePrompt()
+        {
+            if (In.Down(Key.R) && SpongeGrime > 0.05f && !wringing) Wring();
+            if (wringing) return null;
+            return SpongeFull ? "<color=#ff9a40>Your sponge is full: it only smears!</color>  [R] Wring it out" : SpongeGrime >= 0.6f ? "[R] Wring out the sponge" : null;
         }
 
         /// <summary>The tank whose open top the aim ray drops into (from above the rim), with the point on the rim plane.</summary>
@@ -1521,12 +1553,6 @@ namespace TF
                     if (wt.magnet) wt.PoseInner(point - normal * 0.013f, normal, spongeBoth);
                     wt.PoseArm(Shoulder(cam), Vector3.up);
                     break;
-                case ToolId.Scraper:
-                    wt.PoseSurface(point, normal, 0);
-                    wt.PoseArm(Shoulder(cam), Vector3.up);
-                    innerN = normal;
-                    if (!magnetLost && magnetReturn < 0) { innerPos = point - normal * 0.013f; innerVel = Vector3.zero; magnetTank = tank; }
-                    break;
                 case ToolId.Brush:
                 case ToolId.GravelVac:
                     {
@@ -1549,52 +1575,6 @@ namespace TF
             np.AimPoint = point;
         }
 
-        void UpdateMagnet(float dt, TankRt aimedTank)
-        {
-            if (wt == null || wt.tool != ToolId.Scraper) return;
-            // slip off when dragged too fast
-            float slip = Meta.I.ToolTier(ToolId.Scraper) >= 2 ? 2.4f : 1.6f;
-            if (engaged && !magnetLost && magnetReturn < 0 && contactSpeed > slip)
-            {
-                magnetLost = true; magnetStill = 0;
-                innerVel = -innerN * 0.4f + Vector3.down * 0.2f;
-                Sfx.At(SfxId.Thud, innerPos, 0.5f, 1.4f);
-                HUD.Toast("Too fast! The inner magnet slipped off. Hold still on the glass to pull it back.", ToastKind.Warn);
-            }
-            if (magnetLost && magnetTank != null && magnetTank.v != null)
-            {
-                // sinks to the bottom of the tank (slowly in water)
-                var tv = magnetTank.v;
-                float floorY = tv.LocalToWorld(new Vector3(0, tv.baseY + 0.03f, 0)).y;
-                bool wet = tv.InsideWater(innerPos);
-                innerVel += Vector3.down * (wet ? 1.2f : 9.8f) * dt;
-                innerVel *= Mathf.Exp(-(wet ? 3f : 0.2f) * dt);
-                innerPos += innerVel * dt;
-                if (innerPos.y < floorY) { innerPos.y = floorY; innerVel = Vector3.zero; }
-                var lp = tv.WorldToLocal(innerPos);
-                lp.x = Mathf.Clamp(lp.x, -tv.Inner.x * 0.5f + 0.06f, tv.Inner.x * 0.5f - 0.06f);
-                lp.z = Mathf.Clamp(lp.z, -tv.Inner.z * 0.5f + 0.04f, tv.Inner.z * 0.5f - 0.04f);
-                innerPos = tv.LocalToWorld(lp);
-                wt.Show(true);
-                // hold still on the same tank's glass to pull it back up through the glass
-                if (engaged && aimedTank == magnetTank && contactSpeed < 0.15f) magnetStill += dt; else magnetStill = 0;
-                if (magnetStill > 0.5f) { magnetLost = false; magnetReturn = 0; innerFrom = innerPos; }
-                if (Vector3.Distance(transform.position, tv.transform.position) > 7f) magnetLost = false; // fished it out on the way
-            }
-            else if (magnetLost) magnetLost = false;
-            if (magnetReturn >= 0)
-            {
-                magnetReturn += dt / 0.4f;
-                var target = lastContact - innerN * 0.013f;
-                innerPos = Vector3.Lerp(innerFrom, target, magnetReturn * magnetReturn * (3 - 2 * magnetReturn));
-                if (magnetReturn >= 1f) { magnetReturn = -1; Sfx.At(SfxId.Clack, innerPos, 0.7f); Fx.Bubbles(innerPos, 4); }
-            }
-            bool showInner = engaged || magnetLost || magnetReturn >= 0;
-            wt.PoseInner(innerPos, innerN.sqrMagnitude > 0.01f ? innerN : Vector3.forward, showInner);
-            if (magnetLost && !engaged && wt.model.gameObject.activeSelf) { wt.model.gameObject.SetActive(false); wt.ShowArm(false); }
-            else if (engaged && !wt.model.gameObject.activeSelf) wt.model.gameObject.SetActive(true);
-        }
-
         void UpdateVacRelease(float dt)
         {
             bool on = tool == ToolId.GravelVac && engaged;
@@ -1613,14 +1593,14 @@ namespace TF
 
         void Wring()
         {
-            SpongeGrime = 0;
+            wringing = true; // the grime runs out over the squeeze (Update)
             Sfx.Play(SfxId.Squish, 0.7f);
             if (vm) vm.Wring();
             var cam = PlayerController.Cam.transform;
             Fx.Drip(cam.TransformPoint(new Vector3(0.18f, -0.2f, 0.45f)), new Color(0.45f, 0.5f, 0.25f), 8);
         }
 
-        /// <summary>For the magnet scraper: the first glass pane along the ray whose inside still has dirt here.</summary>
+        /// <summary>For the brush: the first glass pane along the ray whose inside still has dirt here.</summary>
         void PickGlass(Vector3 o, Vector3 d, int layer, float max, out DirtSurface surf, out Vector3 point)
         {
             surf = null; point = Vector3.zero;
@@ -1649,6 +1629,20 @@ namespace TF
             return removed;
         }
 
+        /// <summary>Layer byte of a smear in the stroke stream: 16 + layer + 1, followed by the push.</summary>
+        public const int SmearCode = 16;
+        int StampSmear(DirtSurface ds, Vector3 local, Vector3 delta, float radius, int layer)
+        {
+            int moved = ds.Smear(local, delta, radius, layer);
+            if (moved <= 0) return 0;
+            if (strokeCount == 0) strokes.Clear();
+            strokes.I(ds.id).V(local).F(radius).U16(0).B((byte)(SmearCode + layer + 1)).V(delta);
+            strokeCount++;
+            World.I.MarkLocalStroke(ds.id);
+            if (strokeCount >= 200) FlushStrokes();
+            return moved;
+        }
+
         void FlushStrokes()
         {
             if (strokeCount == 0 || NetGame.I == null || World.I == null) { strokeCount = 0; return; }
@@ -1667,13 +1661,13 @@ namespace TF
         {
             float scrub = scrubIntensity;
             bool handBrush = Inspecting || AtTable;
-            bool rubbing = engaged && (tool == ToolId.Scraper || tool == ToolId.Sponge || tool == ToolId.Brush || handBrush) && contactSpeed > 0.05f && !(tool == ToolId.Scraper && magnetLost && !handBrush);
+            bool rubbing = engaged && (tool == ToolId.Sponge || tool == ToolId.Brush || handBrush) && contactSpeed > 0.05f;
             float rubAmt = Mathf.Clamp01(contactSpeed / 0.6f);
             if (AtTable && tableScrubNow) { rubbing = true; rubAmt = Mathf.Max(rubAmt, 0.35f); } // a spinning ornament under a still brush scrubs too
             if (AtBench && benchScrubNow) { rubbing = true; rubAmt = 0.6f; }
             if (TinyScrubbing && tool != ToolId.GravelVac) { rubbing = true; rubAmt = 0.55f; }
             if (handBrush || AtBench) Sfx.Loop(0, rubbing, 0.25f + rubAmt * 0.5f, 1.45f + rubAmt * 0.3f); // the short stiff hand brush: a higher scritch
-            else Sfx.Loop(0, rubbing, 0.2f + rubAmt * 0.45f, (tool == ToolId.Scraper ? 1.25f : tool == ToolId.Brush ? 1.5f : 0.9f) + rubAmt * 0.25f);
+            else Sfx.Loop(0, rubbing, 0.2f + rubAmt * 0.45f, (tool == ToolId.Brush ? 1.4f : SpongeFull ? 0.62f : 0.9f) + rubAmt * 0.25f);
             bool water = (Carrying >= 0 && using_) || (tool == ToolId.Hose && siphonFlow);
             Sfx.Loop(1, water, 0.5f, Carrying >= 0 ? 1.1f : 0.7f);
             Sfx.Loop(2, tool == ToolId.Washer && using_ && Carrying < 0, 0.6f, 1f + scrub * 0.15f);
@@ -1683,7 +1677,7 @@ namespace TF
 
         public static void ResetAll()
         {
-            if (I != null) { I.strokeCount = 0; I.waterTank = -1; I.waterAcc = 0; I.murkAcc = 0; I.netIn = false; I.siphonFlow = false; I.pumps = 0; I.magnetLost = false; I.vacClog = 0; }
+            if (I != null) { I.strokeCount = 0; I.waterTank = -1; I.waterAcc = 0; I.murkAcc = 0; I.netIn = false; I.siphonFlow = false; I.pumps = 0; I.vacClog = 0; }
         }
     }
 
@@ -1751,7 +1745,6 @@ namespace TF
             {
                 case ToolId.Hands: return new Vector3(0.2f, -0.26f, 0.42f);
                 case ToolId.Net: return new Vector3(0.24f, -0.3f, 0.2f);
-                case ToolId.Scraper: return new Vector3(0.2f, -0.24f, 0.3f);
                 case ToolId.Sponge: return new Vector3(0.19f, -0.22f, 0.34f);
                 case ToolId.GravelVac: return new Vector3(0.2f, -0.28f, 0.24f);
                 case ToolId.Brush: return new Vector3(0.2f, -0.27f, 0.15f);
@@ -1771,7 +1764,6 @@ namespace TF
                 case ToolId.Net: return new Vector3(-14, -6, 0);
                 case ToolId.GravelVac: return new Vector3(10, -6, 0);
                 case ToolId.Brush: return new Vector3(8, -5, 0);
-                case ToolId.Scraper: return new Vector3(-4, -6, 0);
                 case ToolId.Hands: return new Vector3(10, -10, 0);
                 case ToolId.Hose: return new Vector3(4, -12, 0);
                 case ToolId.Mop: return new Vector3(26, -8, 0);
@@ -1853,7 +1845,7 @@ namespace TF
             else if (PlayerTools.TinyScrubbing)
             {
                 // the tiny diver works with the whole arm: quick little circles
-                float a = Time.time * (cur == ToolId.Scraper ? 11f : 16f);
+                float a = Time.time * 16f;
                 if (cur == ToolId.Hands) { p += new Vector3(-0.07f + Mathf.Cos(a) * 0.03f, 0.08f + Mathf.Sin(a) * 0.025f, 0.12f); r += new Vector3(-45, 0, 0); }
                 else { p += new Vector3(-0.05f + Mathf.Cos(a) * 0.025f, 0.05f + Mathf.Sin(a) * 0.02f, 0.06f); r += new Vector3(-20f + Mathf.Sin(a) * 6f, 0, Mathf.Cos(a) * 8f); }
             }

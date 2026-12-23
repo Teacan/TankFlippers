@@ -209,6 +209,8 @@ namespace TF
             n.transform.SetPositionAndRotation(at, Quaternion.Euler(0, info.customerYaw + root.eulerAngles.y, 0));
             E(Op.NpcGoal).I(n.id).V(at).B(1); Commit();
         }
+        /// <summary>Test hook: the server leaves the customer alone.</summary>
+        public bool TestHoldNpc;
         public Npc CustomerNpc => customerNpc >= 0 && npcs.TryGetValue(customerNpc, out var n) ? n : null;
         readonly List<Shopper> shoppers = new List<Shopper>();
 
@@ -271,6 +273,7 @@ namespace TF
         void ServerNpcs(float dt)
         {
             // job customer: periodically watches the crew
+            if (TestHoldNpc) return;
             if (locId != 0 && customerNpc >= 0 && npcs.TryGetValue(customerNpc, out var cust))
             {
                 customerStateT -= dt;
@@ -283,7 +286,14 @@ namespace TF
                     if (customerWatching)
                     {
                         customerStateT = 5f + (float)srng.NextDouble() * 4f;
-                        var to = CustomerSpot(info.customerPos + new Vector3((float)srng.NextDouble() - 0.5f, 0, (float)srng.NextDouble() - 0.5f) * 1.2f);
+                        // over to have a look, but not right where someone is working
+                        var to = Vector3.zero; float room = -1f;
+                        for (int k = 0; k < 6 && room < 1.8f; k++)
+                        {
+                            var c = CustomerSpot(info.customerPos + new Vector3((float)srng.NextDouble() - 0.5f, 0, (float)srng.NextDouble() - 0.5f) * (1.2f + k * 0.5f));
+                            float d = 99f; foreach (var np in NetPlayer.All) d = Mathf.Min(d, Vector3.Distance(np.transform.position, c));
+                            if (d > room) { room = d; to = c; }
+                        }
                         E(Op.NpcGoal).I(cust.id).V(to).B(1);
                         if (srng.NextDouble() < 0.4) E(Op.NpcSay).I(cust.id).Str(Story.CustomerLine(Meta.I.job ?? new JobOffer { loc = locId }, srng));
                     }

@@ -30,12 +30,59 @@ namespace TF
             var m = Mats.MakeObj("Mesh", mesh, Mats.Vertex, go.transform, true);
             v.body = m.transform;
             v.spawnK = animate ? 0f : 1f;
-            v.tangent = Vector3.Cross(n, Mathf.Abs(n.y) > 0.9f ? Vector3.right : Vector3.up).normalized;
-            v.bitangent = Vector3.Cross(n, v.tangent);
+            v.SetAxes(n);
             v.crawlA = (float)rnd.NextDouble() * 6.28f;
             v.crawlSpeed = (rnd.NextDouble() < 0.5 ? -1f : 1f) * (0.08f + (float)rnd.NextDouble() * 0.08f);
             v.Apply();
             return v;
+        }
+
+        void SetAxes(Vector3 n)
+        {
+            tangent = Vector3.Cross(n, Mathf.Abs(n.y) > 0.9f ? Vector3.right : Vector3.up).normalized;
+            bitangent = Vector3.Cross(n, tangent);
+            traced = false;
+        }
+
+        // ------------------------------------------------------------------ the crawl: a small loop traced on the real surface
+        const int Loop = 14;
+        readonly Vector3[] loopP = new Vector3[Loop], loopN = new Vector3[Loop]; // tank-local, relative to g.pos
+        bool traced; float loopR; Vector3 fallTo, fallNrm; bool falling;
+
+        /// <summary>Finds the loop a snail crawls along: on a flat pane a circle, on a rock it follows the bumps, and where there is
+        /// no room for one it stays put.</summary>
+        void Trace()
+        {
+            traced = true;
+            var par = transform.parent; var w = World.I;
+            var n = g.nrm.sqrMagnitude > 0.01f ? g.nrm.normalized : Vector3.up;
+            for (int i = 0; i < Loop; i++) { loopP[i] = Vector3.zero; loopN[i] = n; }
+            loopR = 0;
+            if (par == null || w == null || !w.tanks.TryGetValue(g.tank, out var t) || t.v == null) return;
+            float k = t.v.K;
+            foreach (var r in new[] { 0.022f, 0.012f })
+            {
+                bool ok = true;
+                for (int i = 0; i < Loop && ok; i++)
+                {
+                    float a = i / (float)Loop * Mathf.PI * 2f;
+                    var o = g.pos + (tangent * Mathf.Cos(a) + bitangent * Mathf.Sin(a)) * r + n * 0.018f;
+                    ok = w.TankRay(t, par.TransformPoint(o), -par.TransformDirection(n), 0.034f * k, out var p, out var pn);
+                    if (!ok) break;
+                    loopP[i] = par.InverseTransformPoint(p) - g.pos; loopN[i] = par.InverseTransformDirection(pn).normalized;
+                    ok = Vector3.Dot(loopN[i], n) > 0.35f && (i == 0 || (loopP[i] - loopP[i - 1]).magnitude < r * 0.9f);
+                }
+                if (ok && (loopP[0] - loopP[Loop - 1]).magnitude < r * 0.9f) { loopR = r; return; }
+            }
+            for (int i = 0; i < Loop; i++) { loopP[i] = Vector3.zero; loopN[i] = n; }
+        }
+
+        /// <summary>It lost its hold: tumbles down to the spot the server found for it.</summary>
+        public void MoveTo(Vector3 pos, Vector3 nrm)
+        {
+            if (removeT >= 0) return;
+            fallTo = pos; fallNrm = nrm.sqrMagnitude > 0.01f ? nrm.normalized : Vector3.up; falling = true; fallVel = Vector3.zero;
+            var c = Centre; Fx.Scale = 0.3f; Fx.Bubbles(c, 3); Fx.Scale = 1f;
         }
 
         /// <summary>Centre for aiming (world).</summary>
@@ -109,17 +156,32 @@ namespace TF
             shownSize = Mathf.Lerp(shownSize, size, 1 - Mathf.Exp(-3f * dt));
             chipK = Mathf.MoveTowards(chipK, 0, dt * 6f);
             shownDmg = Mathf.Lerp(shownDmg, dmg, 1 - Mathf.Exp(-14f * dt));
-            if (g.kind == World.Snail && pull <= 0.01f)
+            if (falling)
+            {
+                // sinks to the new spot, turning over on the way
+                fallVel.y = Mathf.Min(0.5f, fallVel.y + 0.6f * dt);
+                transform.localPosition = Vector3.MoveTowards(transform.localPosition, fallTo, fallVel.y * dt);
+                transform.localRotation = Quaternion.Slerp(transform.localRotation, Quaternion.FromToRotation(transform.localRotation * Vector3.up, fallNrm) * transform.localRotation, 1 - Mathf.Exp(-6f * dt));
+                if ((transform.localPosition - fallTo).sqrMagnitude < 1e-7f)
+                {
+                    falling = false; SetAxes(fallNrm);
+                    transform.localRotation = Quaternion.FromToRotation(transform.localRotation * Vector3.up, fallNrm) * transform.localRotation;
+                    Fx.Scale = 0.3f; Fx.Dust(transform.position, transform.up, new Color(0.8f, 0.75f, 0.6f), 4); Fx.Scale = 1f;
+                }
+            }
+            else if (g.kind == World.Snail && pull <= 0.01f)
             {
                 // crawl in a slow loop around the spot it was found at, facing where it goes
-                crawlA += crawlSpeed * dt;
-                const float r = 0.022f;
-                var off = (tangent * Mathf.Cos(crawlA) + bitangent * Mathf.Sin(crawlA)) * r;
-                var dir = (-tangent * Mathf.Sin(crawlA) + bitangent * Mathf.Cos(crawlA)) * Mathf.Sign(crawlSpeed);
-                body.localPosition = transform.InverseTransformDirection(transform.parent != null ? transform.parent.TransformDirection(off) : off);
-                var dl = transform.InverseTransformDirection(transform.parent != null ? transform.parent.TransformDirection(dir) : dir);
-                dl.y = 0;
-                if (dl.sqrMagnitude > 1e-6f) body.localRotation = Quaternion.LookRotation(dl.normalized, Vector3.up);
+                if (!traced) Trace();
+                crawlA = Mathf.Repeat(crawlA + crawlSpeed * dt, Mathf.PI * 2f);
+                float u = crawlA / (Mathf.PI * 2f) * Loop; int i0 = (int)u % Loop, i1 = (i0 + 1) % Loop; float fr = u - (int)u;
+                var off = Vector3.Lerp(loopP[i0], loopP[i1], fr);
+                var nn = Vector3.Slerp(loopN[i0], loopN[i1], fr).normalized;
+                var dir = loopR > 0 ? (loopP[i1] - loopP[i0]) * Mathf.Sign(crawlSpeed) : -tangent * Mathf.Sin(crawlA) + bitangent * Mathf.Cos(crawlA);
+                dir = Vector3.ProjectOnPlane(dir, nn);
+                var inv = Quaternion.Inverse(transform.localRotation); // (tank-local → this object's frame)
+                body.localPosition = inv * off;
+                if (dir.sqrMagnitude > 1e-12f) body.localRotation = Quaternion.Slerp(body.localRotation, inv * Quaternion.LookRotation(dir.normalized, nn), 1 - Mathf.Exp(-5f * dt));
             }
             Apply();
             pull = Mathf.MoveTowards(pull, 0, dt * 2f);

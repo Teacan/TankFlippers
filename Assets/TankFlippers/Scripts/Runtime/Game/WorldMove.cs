@@ -35,7 +35,7 @@ namespace TF
             // shelves, counters, sofas, stations: anything solid in the footprint (things lying on the floor can be pushed aside)
             var rot = Quaternion.Euler(0, yaw + root.eulerAngles.y, 0);
             var c = worldPos + Vector3.up * 0.95f;
-            foreach (var col in Physics.OverlapBox(c, new Vector3(half.x - 0.03f, 0.6f, half.y - 0.03f), rot, Layers.M(Layers.Default, Layers.Interact, Layers.PlayerBlock), QueryTriggerInteraction.Ignore))
+            foreach (var col in Physics.OverlapBox(c, new Vector3(half.x - 0.03f, 0.6f, half.y - 0.03f), rot, Layers.M(Layers.Default, Layers.Interact, Layers.Npc, Layers.PlayerBlock), QueryTriggerInteraction.Ignore))
             {
                 if (col.transform.IsChildOf(t.v.transform) || PropAt(col) != null || col.GetComponentInParent<NetPlayer>() != null || col.GetComponentInParent<Npc>() != null) continue;
                 return "Something is in the way";

@@ -30,6 +30,8 @@ namespace TF
         bool rodeLast;
         public int tool;
         public int emote;
+        /// <summary>This player is shaking a food tin over a tank: where their hand is, and until when (see Feeding).</summary>
+        [System.NonSerialized] public Vector3 feedHand; [System.NonSerialized] public float feedHandT;
         public bool grounded = true, crouch, usingTool, altUse;
         public bool toolEngaged;          // the tool is out in the world (on glass, in a tank) at AimPoint
         public Vector3 AimPoint;
@@ -55,6 +57,8 @@ namespace TF
         /// <summary>Where this remote player's own machine says they are (before the seat or a carrier's hand moves them).</summary>
         public Vector3 NetPos { get; private set; }
         bool netPosSet;
+        /// <summary>They have finished loading and are really here (their first position has arrived).</summary>
+        public bool Arrived => IsOwner || netPosSet;
         struct Snap { public float t; public Vector3 pos; public float yaw, pitch; }
         readonly List<Snap> buf = new List<Snap>();
 
@@ -163,7 +167,7 @@ namespace TF
             if (IsOwner)
             {
                 sendT += dt;
-                if (sendT >= 0.05f)
+                if (sendT >= 0.05f && World.I != null && World.I.synced && World.I.info != null) // (nothing to tell before the level stands)
                 {
                     sendT = 0;
                     byte flags = (byte)((grounded ? 1 : 0) | (crouch ? 2 : 0) | (usingTool ? 4 : 0) | (altUse ? 8 : 0) | (toolEngaged ? 16 : 0));
@@ -173,6 +177,13 @@ namespace TF
             else
             {
                 Interpolate();
+                // while a joining player still builds the town their body would stand at the world's origin: not shown yet
+                if (rig != null && rig.gameObject.activeSelf != netPosSet)
+                {
+                    rig.gameObject.SetActive(netPosSet);
+                    if (tag) tag.gameObject.SetActive(netPosSet);
+                    if (netPosSet && World.I != null && World.I.JustAppeared) { Fx.Smoke(transform.position + Vector3.up * 0.8f, 8); Sfx.At(SfxId.Pop, transform.position); }
+                }
                 // carried in someone's hand: sit on that hand on every screen
                 var tr = World.I != null ? World.I.TinyOf(OwnerClientId) : null;
                 if (tr != null && tr.state == World.TinyCarried)
@@ -258,6 +269,11 @@ namespace TF
                     rig.gripping = ct.fistR;
                     if (ct.left) { rig.armTargetL = Carry.ArmRot(rig.armL, rig.palmL, ct.dirL, ct.palmL, false); rig.armOverrideL = true; }
                 }
+                else if (!IsOwner && em == 0 && Time.time < feedHandT)
+                {
+                    var dl = rig.armR.parent.InverseTransformDirection((feedHand - rig.armR.position).normalized);
+                    rig.armTarget = Quaternion.FromToRotation(Vector3.down, dl); rig.armOverride = true; rig.gripping = true;
+                }
                 else if (!IsOwner && tool != 0 && em == 0)
                 {
                     // reach the tool arm towards whatever the tool is doing
@@ -281,7 +297,7 @@ namespace TF
         /// <summary>The van seat this player sits in on this screen (-1: not in the van).</summary>
         int VanSeat => VanDrive.I != null && World.I != null && World.I.InTown ? World.I.VanSeatOf(OwnerClientId) : -1;
 
-        static bool WorldToolKind(int t) => t == (int)ToolId.Sponge || t == (int)ToolId.Scraper || t == (int)ToolId.Brush || t == (int)ToolId.GravelVac || t == (int)ToolId.Net || t == (int)ToolId.Hose || t == (int)ToolId.Mop;
+        static bool WorldToolKind(int t) => t == (int)ToolId.Sponge || t == (int)ToolId.Brush || t == (int)ToolId.GravelVac || t == (int)ToolId.Net || t == (int)ToolId.Hose || t == (int)ToolId.Mop;
 
         /// <summary>Shows another player's tool where they are using it (on the glass, in the tank).</summary>
         bool UpdateRemoteWorldTool(float dt)
@@ -321,7 +337,6 @@ namespace TF
                 switch ((ToolId)tool)
                 {
                     case ToolId.Sponge: remoteWt.PoseSurface(p, n, 0.4f + Mathf.Sin(Time.time * 20f) * 0.1f); break;
-                    case ToolId.Scraper: remoteWt.PoseSurface(p, n, 0); remoteWt.PoseInner(p, n, false); break;
                     case ToolId.Brush: remoteWt.PoseHandBrush(p, n, eye, 0.6f); break;
                     case ToolId.GravelVac:
                         {
@@ -336,13 +351,13 @@ namespace TF
                 return true;
             }
             // on a giant tank's glass: the pole tool
-            if (World.I.HasGiants && ((ToolId)tool == ToolId.Sponge || (ToolId)tool == ToolId.Scraper))
+            if (World.I.HasGiants && (ToolId)tool == ToolId.Sponge)
                 foreach (var t in World.I.tanks.Values)
                     if (t.v != null && t.v.Giant && t.v.DistTo(p) < 0.35f * t.v.K && Vector3.Distance(eye, p) > 1.2f)
                     {
                         if (Physics.Raycast(eye, (p - eye).normalized, out var gh, Vector3.Distance(eye, p) + 1f, 1 << Layers.Glass, QueryTriggerInteraction.Ignore)) n = gh.normal;
                         var hands = transform.position + transform.rotation * new Vector3(0.22f, 1.2f, 0.45f);
-                        remoteWt.PoseGiant(p, n, PlayerTools.GiantHead(t.v), 0.5f, hands, t.v.K, (ToolId)tool == ToolId.Scraper || remoteWt.magnet);
+                        remoteWt.PoseGiant(p, n, PlayerTools.GiantHead(t.v), 0.5f, hands, t.v.K, remoteWt.magnet);
                         worldNetBag = null;
                         return true;
                     }
@@ -352,10 +367,6 @@ namespace TF
                     remoteWt.PoseSurface(p, n, 0.4f + (Mathf.PerlinNoise(Time.time * 4f, OwnerClientId * 0.37f) - 0.5f) * 0.2f);
                     // Magnet Sponge on a pane: its inside pad rides along through the glass
                     if (remoteWt.magnet) remoteWt.PoseInner(p - n * 0.013f, n, hit.collider != null && hit.collider.gameObject.layer == Layers.Glass && (hit.point - p).sqrMagnitude < 0.09f);
-                    break;
-                case ToolId.Scraper:
-                    remoteWt.PoseSurface(p, n, 0);
-                    remoteWt.PoseInner(p - n * 0.013f, n, true);
                     break;
                 case ToolId.Net:
                     {

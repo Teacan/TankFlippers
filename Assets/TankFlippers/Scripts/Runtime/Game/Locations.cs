@@ -271,7 +271,7 @@ namespace TF
                     pieces[i] = new Bounds(new Vector3(cr.center.x, pc.center.y, cr.center.y), new Vector3(cr.width, pc.size.y, cr.height));
                 }
             foreach (var pc in pieces) mb.Box(pc.center, pc.size, new Color32(255, 255, 255, 255));
-            var g = Mats.MakeObj("Ground", mb.ToMesh("ground"), GrassMat(grassA, grassB), root);
+            var g = Mats.MakeObj("Ground", mb.ToMesh("ground"), Mats.Behind(GrassMat(grassA, grassB), 24), root);
             foreach (var pc in pieces) { var bc = g.AddComponent<BoxCollider>(); bc.center = pc.center; bc.size = pc.size; }
             // road (in town the town's street runs past instead)
             if (!lotClip.HasValue)
@@ -312,7 +312,7 @@ namespace TF
             if (r.width < 0.05f || r.height < 0.05f) return;
             var mb = new MB();
             mb.Box(new Vector3(r.center.x, -0.06f, r.center.y), new Vector3(r.width, 0.1f, r.height), new Color32(255, 255, 255, 255));
-            var g = Mats.MakeObj("GroundX", mb.ToMesh("groundx"), GrassMat(grassA, grassB), root);
+            var g = Mats.MakeObj("GroundX", mb.ToMesh("groundx"), Mats.Behind(GrassMat(grassA, grassB), 24), root);
             g.AddComponent<BoxCollider>();
         }
 

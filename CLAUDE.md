@@ -50,7 +50,7 @@ Tools/run.sh -tf_test venues           # Castellane Manor, Wildwood Zoo: tanks, 
 Tools/run.sh -tf_test zoo              # Wildwood Zoo: portraits, every pen, animals stay in, players stay out, free paths (animals_N, pens_N, zo01..): ZOO OK / FAIL
 Tools/run.sh -tf_test look             # town check-up: every plot from front and side, road joints, crossings, doors (-tf_what lots,sides,roads,nodes,doors); prints "lots N, doubtful N" and DOORS OK / FAIL
 Tools/run.sh -tf_test park             # Sea Life Bay Ocean Park: 5 giant tanks, decks, stairs, ramp, lift, dive in / scrub / climb out, pole tools, visitors (pk01..; -tf_shots 1 = pictures only): PARK OK / FAIL
-TF_MODE=park Tools/lan.sh              # the park with two players: lift, dive, pole scraper; PARK HOST OK, PARK CLIENT OK, identical "sums"
+TF_MODE=park Tools/lan.sh              # the park with two players: lift, dive, pole sponge; PARK HOST OK, PARK CLIENT OK, identical "sums"
 Tools/run.sh -tf_test terrain          # hills + terraced town from the air, land collider = mesh, walk up the trail, lookout deck, hill limit (tr01..tr09): TERRAIN OK / FAIL
 TF_W=2560 TF_H=1440 Tools/run.sh -tf_test ui -tf_shotname r1440   # every menu + phone app
 python Tools/sheet.py Tools/out/sheet.png "Tools/out/shots/t*.png"  # contact sheet to review many shots at once
@@ -75,6 +75,8 @@ Tools/run.sh -tf_test decor            # the 13 crystal / mineral / shell / cora
 Tools/shrinklan.sh                     # host zaps the client, carries them, throws them ([RMB]), picks them up, drops them in a tank; client clears it and climbs out: SHRINKLAN OK + SHRINKJOIN OK
 Tools/run.sh -tf_test bench            # repair bench: unscrew, hand scrub, BZZZT with a bad part in, scrap, kit, rebuild; 4 devices + a service (rb01..rb07, rh01..rh07): BENCH OK / FAIL
 Tools/run.sh -tf_test outline          # 4 views x 6 shots, camera nudged 4 mm per shot; python Tools/flicker.py prints the % of pixels flipping
+Tools/run.sh -tf_test tanklife         # snails / lime seated on real surfaces, bucket fish swim forwards, feeding, NPCs step aside: six OK lines
+Tools/run.sh -tf_test zfight           # lists faces that share a plane (z-fighting), biggest overlap first (-tf_what props = every model on its own; -tf_loc N = one location)
 Tools/run.sh -tf_test title            # title screen screenshot
 Tools/run.sh -tf_test showcase|fish    # tank showcase / fish gallery (-tf_page N)
 Tools/run.sh -tf_test chars            # every player and NPC look: front, side, three-quarter, close-up, walking (ch0..ch6)
@@ -200,7 +202,7 @@ Tools/run.sh -tf_test netui            # host addresses (pause, Crew app) + join
   `DirtSurface` (3D dirt texture per surface; IDs `1000 + tank*8 + pane` for glass, `1000000 + propId` for props).
   * **Hand mode:** while LMB holds a contact tool / the net, `PlayerController.LookFilter` hands the mouse delta
     to `PlayerTools` (`handOff`) so the mouse moves the tool, not the camera. `HandDir` is the aim ray.
-  * **World tools** (`WorldTool.cs`): sponge / scraper / brush / vac / net / siphon hook are posed *on the surface*
+  * **World tools** (`WorldTool.cs`): sponge / brush / vac / net / siphon hook / food tin are posed *on the surface*
     (`PoseSurface`, `PosePole`, `PoseInner`, `PoseTail`) and the local arm reaches from `Shoulder(cam)` to the grip
     (`PoseArm`). Remote players get the same rig from `NetPlayer.UpdateRemoteWorldTool` (AimPoint +
     `toolEngaged` flag bit 16). Contact-tool art convention (`GearArt`): origin = contact point, +z into the
@@ -285,6 +287,10 @@ Tools/run.sh -tf_test netui            # host addresses (pause, Crew app) + join
 ## Pitfalls already hit (don't repeat)
 * `MB.Push` with a negative scale mirrors a part and turns its triangles inside out (left hands looked like skeletons):
   remember `mb.TriCount` before it and call `mb.FlipFrom(start)` after it.
+* Two faces in one plane flicker. `MB.ToMesh` lifts coplanar faces of one mesh apart (`NoFights`; `MB.keepFlush` turns it off),
+  between objects give the big backdrop a higher rank with `Mats.Behind(material, rank)` (walls 4+, floors 20, lawns 24, land
+  28). Never use the hardware `Offset`: the lawn came through the shop floor. Check with `-tf_test zfight`.
+* Thin steps and slivers (stacked mouldings) give dashed ink lines: use one board with a sloped lip (`EnvArt.Room`, `Slope`).
 * The outline inks every small bump and thin edge black: build characters from few, big, soft shapes. A two-colour part needs two
   shells (colours blend across a triangle when set per vertex).
 * `TF_OUT` must be an absolute path, or a test writes no screenshots. Tests can run side by side with their own `TF_OUT`,

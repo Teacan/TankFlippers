@@ -3,7 +3,7 @@ using UnityEngine.InputSystem;
 
 namespace TF
 {
-    /// <summary>Working on Sea Life Bay's giant tanks (TankSpec.big) from the outside: the sponge and the magnet scraper ride on
+    /// <summary>Working on Sea Life Bay's giant tanks (TankSpec.big) from the outside: the sponge rides on
     /// a telescopic pole that reaches the top of a ten metre pane from the floor, the pressure washer blasts the outside, and
     /// from the gallery round the rim you dive in at full size (ToolsShrink.TinyUpdate does the work under water). The
     /// ordinary tool code never sees these tanks: Update takes them out of the aim first (<see cref="GiantAim"/>).</summary>
@@ -49,7 +49,7 @@ namespace TF
             giantWork = false; using_ = false;
             if (!World.I.HasGiants) return false;
             var t = GiantAim(origin, dir, out var h);
-            bool worker = tool == ToolId.Sponge || tool == ToolId.Scraper || tool == ToolId.Washer;
+            bool worker = tool == ToolId.Sponge || tool == ToolId.Washer;
             bool keep = gSurf != null && gTank != null && gTank.v != null && In.LMB && Time.time - gAt < 0.6f && worker;
             var rim = RimTank();
             if (held != null || carry >= 0)
@@ -75,7 +75,7 @@ namespace TF
             if (offerDive) prompt = "[E] Dive in";
             if (!worker)
             {
-                if (!offerDive) prompt = tk.v.AvgGlassAbsClean(0) > 0.97f && tk.v.AvgGlassAbsClean(1) > 0.97f ? "Spotless. Enjoy the view!" : tool == ToolId.Hands ? "Sponge or magnet scraper: both reach up from here" : tool == ToolId.Brush || tool == ToolId.GravelVac ? "Too deep to reach from out here: dive in from the gallery" : "That does nothing on a tank this size";
+                if (!offerDive) prompt = tk.v.AvgGlassAbsClean(0) > 0.97f && tk.v.AvgGlassAbsClean(1) > 0.97f ? "Spotless. Enjoy the view!" : tool == ToolId.Hands ? "The sponge reaches all the way up from here" : tool == ToolId.Brush || tool == ToolId.GravelVac ? "Too deep to reach from out here: dive in from the gallery" : "That does nothing on a tank this size";
                 if (highlighted) { highlighted.SetHighlight(0); highlighted = null; }
                 return tool != ToolId.Shrink;
             }
@@ -106,21 +106,20 @@ namespace TF
             }
             int tier = Meta.I.ToolTier(tool);
             float tierMul = Meta.TierPower(tier) * Meta.I.CleanMul;
-            int layer = tool == ToolId.Scraper ? 0 : 1;
-            bool both = tool == ToolId.Sponge && tier >= 3, contact = tool != ToolId.Washer;
+            const int layer = 1;
+            bool full = tool == ToolId.Sponge && SpongeFull, both = tool == ToolId.Sponge && tier >= 3, contact = tool != ToolId.Washer;
             float radius = tool == ToolId.Washer ? (tier >= 2 ? 0.06f : 0.05f) : tier >= 2 ? 0.066f : 0.056f;
             int strength = Mathf.RoundToInt((tool == ToolId.Washer ? 24 : 27) * tierMul);
-            targetName = tk.v.title + ": " + surf.label.ToLower() + (both ? " (outside + inside)" : layer == 0 ? " (inside)" : " (outside)");
+            targetName = tk.v.title + ": " + surf.label.ToLower() + (both ? " (outside + inside)" : " (outside)");
             targetClean = both ? Mathf.Min(surf.LayerClean01(0), surf.LayerClean01(1)) : surf.LayerClean01(layer);
             if (highlighted != surf) { if (highlighted) highlighted.SetHighlight(0); highlighted = surf; }
             surf.SetHighlight(0.35f);
-            if (!offerDive || In.LMB) prompt = contact ? (In.LMB ? "Move the mouse to " + (tool == ToolId.Scraper ? "scrape" : "scrub") : "[Hold LMB] " + (tool == ToolId.Scraper ? "Magnet scraper on the pole" : "Sponge on the pole")) : "[LMB] Blast";
+            if (!offerDive || In.LMB) prompt = contact ? (In.LMB ? "Move the mouse to " + (full ? "smear it around" : "scrub") : "[Hold LMB] " + "Sponge on the pole") : "[LMB] Blast";
             if (tool == ToolId.Sponge)
             {
-                if (SpongeGrime >= 0.5f) prompt2 = SpongeGrime >= 0.85f ? "<color=#ff9a40>Your sponge is filthy and barely cleans.</color>  [R] Wring it out" : "[R] Wring out the sponge";
-                if (In.Down(Key.R) && SpongeGrime > 0.05f) Wring();
+                if (SpongePrompt() is string sp) prompt2 = sp;
             }
-            if (!In.LMB) { gSurf = null; lastContactValid = false; contactSpeed = 0; lastValid = false; return true; }
+            if (!In.LMB || (tool == ToolId.Sponge && wringing)) { gSurf = null; lastContactValid = false; contactSpeed = 0; lastValid = false; return true; }
             using_ = true;
             if (gSurf != surf) gCol = surf.GetComponent<Collider>();
             gSurf = surf; gTank = tk; gPoint = point; gNormal = normal; gAt = Time.time;
@@ -137,48 +136,26 @@ namespace TF
                 wt.Show(true);
                 if (tool == ToolId.Sponge) wt.SetGrime(SpongeGrime);
                 var cam = PlayerController.Cam.transform;
-                wt.PoseGiant(point, normal, G, tool == ToolId.Sponge ? 0.4f + contactSpeed * 0.8f : 0f, cam.TransformPoint(new Vector3(0.2f, -0.36f, 0.5f)), tk.v.K, tool == ToolId.Scraper || both);
+                wt.PoseGiant(point, normal, G, tool == ToolId.Sponge ? 0.4f + contactSpeed * 0.8f : 0f, cam.TransformPoint(new Vector3(0.2f, -0.36f, 0.5f)), tk.v.K, both);
                 wt.PoseGiantArm(Shoulder(cam));
             }
             else { SprayFx(16f, 5); CamShake.Add(dt * 0.25f); }
             np.AimPoint = point;
             float rub = contact ? Mathf.Lerp(0.12f, 1.4f, Mathf.Clamp01(contactSpeed / 0.3f)) : 1f;
-            float eff = tool == ToolId.Sponge ? 1f - 0.82f * Mathf.SmoothStep(0, 1, SpongeGrime) : 1f;
-            int str = Mathf.Max(1, Mathf.RoundToInt(strength * rub * eff)), removed = 0;
-            strokeTick += dt;
-            const float tick = 1f / 30f;
-            var local = surf.ToLocal(point);
-            while (strokeTick >= tick)
-            {
-                strokeTick -= tick;
-                bool cont = lastValid && lastSurf == surf && (lastLocal - local).magnitude < 0.6f;
-                float dist = cont ? (lastLocal - local).magnitude : 0f;
-                int steps = cont ? Mathf.Clamp(Mathf.CeilToInt(dist / (radius * 0.5f)), 1, 12) : 1;
-                for (int s = 1; s <= steps; s++)
-                {
-                    var at = cont ? Vector3.Lerp(lastLocal, local, s / (float)steps) : local;
-                    removed += Stamp(surf, at, radius, str / steps + 2, layer);
-                    if (both) removed += Stamp(surf, at, radius * 0.85f, str / steps + 2, 0);
-                }
-                lastLocal = local; lastSurf = surf; lastValid = true;
-            }
+            float eff = tool == ToolId.Sponge ? SpongeEff : 1f;
+            int removed = Rub(surf, surf.ToLocal(point), radius, Mathf.Max(1, Mathf.RoundToInt(strength * rub * eff)), layer, both, full, dt, out int smeared);
             if (removed > 0)
             {
                 scrubIntensity = Mathf.Clamp01(scrubIntensity + removed / 800f);
-                if (tool == ToolId.Sponge)
-                {
-                    float cellArea = surf.size.x / surf.nx * (surf.size.y / surf.ny);
-                    SpongeGrime = Mathf.Min(1f, SpongeGrime + removed / 255f * cellArea / (0.6f * Mathf.Max(1f, tierMul)) * Meta.I.GrimeMul); // (a big sponge)
-                    if (SpongeGrime >= 0.95f && grimeWarnCd <= 0) { grimeWarnCd = 6f; HUD.Toast("Your sponge is filthy! Press [R] to wring it out.", ToastKind.Warn); }
-                }
+                if (tool == ToolId.Sponge) SoakSponge(surf, removed, tier, 3f); // (a big sponge)
                 Fx.Scale = G;
                 if (Random.value < 0.6f)
                 {
-                    if (tool == ToolId.Scraper) Fx.Dust(point - normal * 0.02f * K, -normal, new Color(0.35f, 0.55f, 0.25f), 3);
-                    else Fx.Foam(point + normal * 0.05f, normal, 3);
+                    Fx.Foam(point + normal * 0.05f, normal, 3);
                 }
                 Fx.Scale = 1f;
             }
+            else if (smeared > 0) { Fx.Scale = G; SmearFx(point, normal, smeared); Fx.Scale = 1f; }
             return true;
         }
     }

@@ -21,7 +21,7 @@ namespace TF
         const float Wheelbase = 3.15f, MaxFwd = 16f, Cruise = 11.5f, MaxRev = 5f, HitchZ = -2.3f, TrailerLen = 2.25f;
         static readonly Vector3 VanHalf = new Vector3(0.98f, 0.85f, 2.45f), VanCenter = new Vector3(0, 1.16f, 0.2f);
         static readonly Vector3 TrailerHalf = new Vector3(0.95f, 0.85f, 1.45f), TrailerCenter = new Vector3(0, 1.2f, GearArt.TrailerZ);
-        static int Mask => Layers.M(Layers.Default, Layers.Glass, Layers.Interact, Layers.PlayerBlock);
+        static int Mask => Layers.M(Layers.Default, Layers.Glass, Layers.Interact, Layers.PlayerBlock, Layers.Npc);
 
         World w; Transform van, trailer;
         readonly Transform[] wheels = new Transform[4];

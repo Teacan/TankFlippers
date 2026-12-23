@@ -111,7 +111,6 @@ namespace TF
             {
                 case ToolId.Net: return Quaternion.Euler(0, 0, 45) * side * Quaternion.Euler(0, 0, 70); // hoop turned to the viewer
                 case ToolId.Sponge: return Quaternion.Euler(0, 0, 20) * side * Quaternion.Euler(-25, 0, 0);
-                case ToolId.Scraper: return Quaternion.Euler(0, 0, 40) * side * Quaternion.Euler(0, 0, 90);
                 case ToolId.Shrink:
                 case ToolId.Washer: return Quaternion.Euler(0, 0, 12) * side;
                 case ToolId.Pickaxe: return tier >= 2 ? Quaternion.Euler(0, 0, 10) * side : Quaternion.Euler(0, 0, -28) * side;

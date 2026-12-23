@@ -3,8 +3,8 @@ using UnityEngine;
 
 namespace TF
 {
-    /// <summary>A tool as it exists in the world while it is being used: a sponge pressed onto the glass, the
-    /// two halves of the magnet scraper on either side of it, a brush or gravel vac reaching into the tank from
+    /// <summary>A tool as it exists in the world while it is being used: a sponge pressed onto the glass
+    /// (the Magnet Sponge with its second pad on the far side), a brush or gravel vac reaching into the tank from
     /// above, a net dipped into the water, the siphon hooked over the rim. For the local player it also draws
     /// their own sleeve and hand reaching from the bottom of the screen to the grip.</summary>
     public class WorldTool : MonoBehaviour
@@ -52,13 +52,7 @@ namespace TF
                     }
                     break;
                 case HandBrushId: GearArt.HandBrush(mb, w.accent); w.mf.sharedMesh = mb.ToMesh("hand_brush"); g.localPosition = GearArt.HandBrushGrip; break;
-                case ToolId.Scraper:
-                    GearArt.MagnetOuter(mb, w.accent); w.mf.sharedMesh = mb.ToMesh("magnet_out");
-                    g.localPosition = GearArt.MagnetGrip;
-                    var ib = new MB(); GearArt.MagnetInner(ib, w.accent);
-                    var ig = Mats.MakeObj("MagnetInner", ib.ToMesh("magnet_in"), Mats.Vertex, go.transform);
-                    w.inner = ig.transform;
-                    break;
+                case FoodTinId: GearArt.FoodTin(mb); w.mf.sharedMesh = mb.ToMesh("food_tin"); g.localPosition = new Vector3(0, -0.008f, 0); break;
                 case ToolId.GravelVac:
                     {
                         GearArt.VacTube(mb, w.accent); w.mf.sharedMesh = mb.ToMesh("vac_world");
@@ -89,12 +83,12 @@ namespace TF
             if (arm != null)
             {
                 w.arm = ArmRig.Create("Arm", go.transform, arm, true, Mats.Vertex);
-                // how the hand closes on this tool: around the sponge, flat on the magnet, a fist on poles
+                // how the hand closes on this tool: around the sponge, a fist on poles
                 switch (t)
                 {
                     case HandBrushId: w.arm.SetHand(0.9f, 0.75f); break;
                     case ToolId.Sponge: w.arm.SetHand(0.34f, 0.3f); break;
-                    case ToolId.Scraper: w.arm.SetHand(0.4f, 0.35f); break;
+                    case FoodTinId: w.arm.SetHand(0.62f, 0.55f); break;
                     default: w.arm.SetHand(0.86f, 0.72f); break;
                 }
                 w.arm.SnapHand();
@@ -105,6 +99,8 @@ namespace TF
 
         /// <summary>The small scrub brush used for cleaning objects in the hands (not a selectable tool).</summary>
         public const ToolId HandBrushId = (ToolId)30;
+        /// <summary>The fish food tin shaken over a tank (not a selectable tool either).</summary>
+        public const ToolId FoodTinId = (ToolId)31;
 
         public void Show(bool on) { if (gameObject.activeSelf != on) gameObject.SetActive(on); }
 
@@ -150,7 +146,7 @@ namespace TF
             giantPose = false; grip.localPosition = gripHome;
             if (pole != null) pole.gameObject.SetActive(false);
             if (inner != null) inner.localScale = Vector3.one;
-            if (arm != null) { if (tool == ToolId.Sponge) arm.SetHand(0.34f, 0.3f); else arm.SetHand(0.4f, 0.35f); }
+            if (arm != null) { arm.SetHand(0.34f, 0.3f); }
         }
 
         /// <summary>The sponge / magnet head (scaled by G) on a giant pane at p, on a pole down to the user's hands at `hand`.
@@ -185,7 +181,7 @@ namespace TF
                 inner.SetPositionAndRotation(p - n * 0.014f * K, Quaternion.LookRotation(n, UpOn(n)));
                 inner.localScale = Vector3.one * G;
             }
-            var head = model.TransformPoint(new Vector3(0, 0, tool == ToolId.Sponge ? -0.105f : -0.055f));
+            var head = model.TransformPoint(new Vector3(0, 0, -0.105f));
             poleAxis = (head - hand).normalized;
             var butt = hand - poleAxis * 0.55f;
             pole.SetPositionAndRotation(butt, Quaternion.FromToRotation(Vector3.up, poleAxis));
@@ -252,7 +248,7 @@ namespace TF
             return up.normalized;
         }
 
-        /// <summary>Sponge / outer magnet pressed onto a surface. n points out of the surface (towards the user).</summary>
+        /// <summary>Sponge pressed onto a surface. n points out of the surface (towards the user).</summary>
         public void PoseSurface(Vector3 p, Vector3 n, float press)
         {
             EndGiant();
@@ -262,7 +258,7 @@ namespace TF
             else model.localScale = Vector3.one;
         }
 
-        /// <summary>Inner magnet half: p on the inside face of the glass, n = the glass' outward normal.</summary>
+        /// <summary>The Magnet Sponge's inner pad: p on the inside face of the glass, n = the glass' outward normal.</summary>
         public void PoseInner(Vector3 p, Vector3 n, bool visible)
         {
             if (inner == null) return;
@@ -353,17 +349,17 @@ namespace TF
             if (fwd.sqrMagnitude < 1e-4f) fwd = Vector3.forward;
             fwd.Normalize();
             Vector3 up;
-            if (tool == ToolId.Sponge || tool == ToolId.Scraper || tool == ToolId.Hose) up = Vector3.ProjectOnPlane(Vector3.up, fwd);
+            if (tool == ToolId.Sponge || tool == ToolId.Hose) up = Vector3.ProjectOnPlane(Vector3.up, fwd);
             else up = Vector3.Cross(fwd, -Vector3.ProjectOnPlane(axisHint, fwd).normalized); // fist closed around the pole, thumb up
             if (up.sqrMagnitude < 1e-4f) up = Vector3.up;
             var rot = Quaternion.LookRotation(fwd, up.normalized);
             var cam = PlayerController.Cam != null ? PlayerController.Cam.transform : null;
-            if (tool == ToolId.Sponge || tool == ToolId.Scraper)
+            if (tool == ToolId.Sponge)
             {
                 // the palm lies flat on the back of the sponge / magnet (the side facing the user), fingers pointing
                 // away from the shoulder along the surface and curled over the edge
                 var n = -model.forward;
-                var back = model.TransformPoint(new Vector3(0, 0, tool == ToolId.Sponge ? -0.118f : -0.062f));
+                var back = model.TransformPoint(new Vector3(0, 0, -0.118f));
                 var along = Vector3.ProjectOnPlane(back - shoulder, n);
                 if (along.sqrMagnitude < 1e-4f) along = UpOn(n);
                 var prot = Quaternion.LookRotation(along.normalized, n);

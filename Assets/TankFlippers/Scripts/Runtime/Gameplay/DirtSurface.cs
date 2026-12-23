@@ -23,6 +23,9 @@ namespace TF
         public byte[] data;
         public Vector3 min, size;
         public bool layered;
+        /// <summary>A gravel bed: every stone samples the dirt at its own middle (its UVs hold that point), so it is either
+        /// dirty or clean as a whole.</summary>
+        public bool stones;
         public long initialSum, sum;
         public long[] layerInit = new long[2], layerSum = new long[2];
         public Renderer rend;
@@ -37,8 +40,9 @@ namespace TF
         /// air around a prop or deep inside it would count as dirt nobody can see or reach.</summary>
         public byte[] mask;
         int maskCells = -1;
-        /// <summary>Near-done outline: fades in per layer once a surface is this clean (relative), see LateUpdate.</summary>
-        public const float RevealAt = 0.88f;
+        /// <summary>Near-done outline: rings what is left per layer once a surface is this clean (relative). Finding dirt is a
+        /// skill: without the Eagle Eye perk there is no outline and no glow at all; its second rank shows it much earlier.</summary>
+        public static float RevealAt => Meta.I == null || Meta.I.Rank(Perk.EagleEye) <= 0 ? 2f : Meta.I.Rank(Perk.EagleEye) >= 2 ? 0.6f : 0.88f;
         Vector2 reveal, revealShown;
 
         public float Clean01 => initialSum <= 0 ? 1f : 1f - (float)sum / initialSum;
@@ -340,6 +344,51 @@ namespace TF
             return removed;
         }
 
+        /// <summary>Edge length of a dirt cell (metres, surface space): shorter pushes than this can't move anything.</summary>
+        public float CellSize { get { float c = Mathf.Min(size.x / nx, layered || ny > 2 ? size.y / ny : 99f); return layered || nz <= 2 ? c : Mathf.Min(c, size.z / nz); } }
+
+        /// <summary>A sponge that is full lifts nothing: it pushes the dirt under it along with the swipe (`delta`), piling it up
+        /// where the swipe ends. Dirt is moved, never made or lost, so the surface gets no cleaner. Returns the dirt moved.</summary>
+        public int Smear(Vector3 local, Vector3 delta, float radius, int layer)
+        {
+            if (data == null) return 0;
+            int sx = Mathf.RoundToInt(delta.x / size.x * nx), sy = Mathf.RoundToInt(delta.y / size.y * ny), sz = Mathf.RoundToInt(delta.z / size.z * nz);
+            if (layered || nz <= 2) sz = 0;
+            if (ny <= 2 && !layered) sy = 0;
+            if (sx == 0 && sy == 0 && sz == 0) return 0;
+            float fx = (local.x - min.x) / size.x * nx - 0.5f, fy = (local.y - min.y) / size.y * ny - 0.5f, fz = (local.z - min.z) / size.z * nz - 0.5f;
+            float rx = Mathf.Max(radius / size.x * nx, 0.001f), ry = Mathf.Max(radius / size.y * ny, 0.001f), rz = Mathf.Max(radius / size.z * nz, 0.001f);
+            int x0 = Mathf.Max(0, Mathf.FloorToInt(fx - rx)), x1 = Mathf.Min(nx - 1, Mathf.CeilToInt(fx + rx));
+            int y0 = Mathf.Max(0, Mathf.FloorToInt(fy - ry)), y1 = Mathf.Min(ny - 1, Mathf.CeilToInt(fy + ry));
+            int z0 = Mathf.Max(0, Mathf.FloorToInt(fz - rz)), z1 = Mathf.Min(nz - 1, Mathf.CeilToInt(fz + rz));
+            if (layered) z0 = z1 = Mathf.Clamp(layer, 0, nz - 1); else if (nz <= 2) { z0 = 0; z1 = nz - 1; }
+            if (ny <= 2 && !layered) { y0 = 0; y1 = ny - 1; }
+            int moved = 0;
+            // front of the push first: every cell moves into the room the one ahead of it just made, so nothing is ever lost
+            for (int iz = z0; iz <= z1; iz++)
+                for (int iy = y0; iy <= y1; iy++)
+                    for (int ix = x0; ix <= x1; ix++)
+                    {
+                        int x = sx > 0 ? x0 + x1 - ix : ix, y = sy > 0 ? y0 + y1 - iy : iy, z = sz > 0 ? z0 + z1 - iz : iz;
+                        float dx = (x - fx) / rx, dy = ny <= 2 && !layered ? 0 : (y - fy) / ry, dz = layered || nz <= 2 ? 0 : (z - fz) / rz;
+                        float d2 = dx * dx + dy * dy + dz * dz;
+                        if (d2 > 1f) continue;
+                        int i = Idx(x, y, z), cur = data[i];
+                        if (cur == 0) continue;
+                        int tx = x + sx, ty = y + sy, tz = z + sz;
+                        if (tx < 0 || ty < 0 || tz < 0 || tx >= nx || ty >= ny || tz >= nz || (layered && (tx == 0 || tx == nx - 1))) continue; // it stays put at the edge
+                        int to = Idx(tx, ty, tz);
+                        if (mask != null && mask[to] == 0) continue;
+                        // most of it comes along, a streak stays behind (every fourth cell drags less: finger-wide streaks)
+                        float part = (0.72f - 0.3f * d2) * (((x * 3 + y * 5 + z) & 3) == 0 ? 0.55f : 1f);
+                        int take = Mathf.Min(cur < 12 ? cur : Mathf.RoundToInt(cur * part), 255 - data[to]);
+                        if (take <= 0) continue;
+                        data[i] = (byte)(cur - take); data[to] = (byte)(data[to] + take); moved += take;
+                    }
+            if (moved > 0) { Recount(false); texDirty = true; }
+            return moved;
+        }
+
         /// <summary>Dirt value (0..255) at a local position.</summary>
         public int SampleAt(Vector3 local, int layer)
         {
@@ -409,6 +458,7 @@ namespace TF
         // ------------------------------------------------------------------ visuals
         public void SetHighlight(float h)
         {
+            if (Meta.I == null || Meta.I.Rank(Perk.EagleEye) <= 0) h = 0; // the glow comes with the perk
             if (Mathf.Abs(h - highlight) < 0.01f) return;
             highlight = h;
             Apply();
@@ -442,7 +492,7 @@ namespace TF
             mpb.SetTexture(Mats._DirtVol, tex);
             mpb.SetVector(Mats._DirtMin, new Vector4(min.x, min.y, min.z, mapper != null ? 1f : 0f));
             mpb.SetVector(Mats._DirtSize, size);
-            mpb.SetFloat(Mats._DirtEnabled, 1f);
+            mpb.SetFloat(Mats._DirtEnabled, stones ? 2f : 1f);
             mpb.SetFloat(Mats._Highlight, highlight);
             mpb.SetVector(Mats._DirtReveal, new Vector4(revealShown.x, revealShown.y, 0, 0));
             if (!layered)

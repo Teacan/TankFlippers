@@ -40,6 +40,7 @@ CBUFFER_START(UnityPerMaterial)
     half _Wet;
     half _Pale;
     half _Cull;
+    float _ZBack;
 CBUFFER_END
 
 float3 _TF_AmbientSky;
@@ -60,6 +61,13 @@ float3 TF_Deform(float3 posOS)
 
 float4 TF_ViewModelClip(float4 cs)
 {
+    // Mats.Behind: a hair further away than it is, the same share at any distance and any viewing angle (a hardware depth
+    // bias grows with the slope and the size of the triangle: the lawn came through the shop floor)
+    #if UNITY_REVERSED_Z
+        cs.z *= 1.0 - _ZBack;
+    #else
+        cs.z += (cs.w - cs.z) * _ZBack;
+    #endif
     if (_ViewModel > 0.5)
     {
     #if UNITY_REVERSED_Z

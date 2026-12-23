@@ -23,6 +23,9 @@ namespace TF
 
         /// <summary>Ray in mesh space (dir need not be unit length; t is in units of dir). Two-sided: the returned
         /// normal always faces the ray origin.</summary>
+        /// <summary>The last hit met the back of a triangle: the ray started inside the thing.</summary>
+        public static bool FromInside { get; private set; }
+
         public static bool CastLocal(Mesh m, Vector3 o, Vector3 dir, float maxT, out float t, out Vector3 n)
         {
             t = maxT; n = Vector3.up;
@@ -52,7 +55,8 @@ namespace TF
             }
             if (!hit) return false;
             n = n.normalized;
-            if (Vector3.Dot(n, dir) > 0) n = -n;
+            FromInside = Vector3.Dot(n, dir) > 0;
+            if (FromInside) n = -n;
             return true;
         }
 

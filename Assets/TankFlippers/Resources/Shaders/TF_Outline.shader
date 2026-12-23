@@ -41,18 +41,32 @@ Shader "TF/Outline"
             // so it draws no line and can't flicker.
             float Held(float j1, float j2) { return j1 * j2 > 0 ? min(abs(j1), abs(j2)) : 0; }
 
-            float DepthJump(float d0, float2 uv, float2 o)
-            {
-                float d1 = EyeDepth(uv + o), d2 = EyeDepth(uv + o * 2.0);
-                float thr = _DepthSens * min(d0, min(d1, d2)) + 0.015;
-                return smoothstep(thr, thr * 1.6, Held(d1 - d0, d2 - d0));
-            }
+            // The ink mask of one pixel is yes or no, so a slanted line is a staircase and a line near the limit a row of
+            // dashes that crawl when the camera moves. The mask is therefore worked out for the pixel and its eight
+            // neighbours (33 samples, shared between them) and blended: steps turn soft, gaps close, lone dots vanish.
+            static float gD[49];
+            static float3 gN[49];
+            #define AT(x, y) ((y) * 7 + (x) + 24)
 
-            float NormalJump(float3 n0, float2 uv, float2 o)
+            float Edge(int x, int y)
             {
-                float a = 1.0 - dot(n0, SampleSceneNormals(uv + o));
-                float b = 1.0 - dot(n0, SampleSceneNormals(uv + o * 2.0));
-                return smoothstep(_NormalSens, _NormalSens * 1.5, min(a, b));
+                int c = AT(x, y);
+                float d0 = gD[c]; float3 n0 = gN[c];
+                float de = 0, ne = 0;
+                static const int step4[4] = { 1, -1, 7, -7 };
+                [unroll] for (int k = 0; k < 4; k++)
+                {
+                    int a = c + step4[k], b = a + step4[k];
+                    float d1 = gD[a], d2 = gD[b];
+                    float thr = _DepthSens * min(d0, min(d1, d2)) + 0.015;
+                    de = max(de, smoothstep(thr, thr * 1.6, Held(d1 - d0, d2 - d0)));
+                    float j = min(1.0 - dot(n0, gN[a]), 1.0 - dot(n0, gN[b]));
+                    ne = max(ne, smoothstep(_NormalSens, _NormalSens * 1.5, j));
+                }
+                // creases fade out sooner than silhouettes: far-away detail is where the shimmer lives
+                float depthFade = 1.0 - smoothstep(_MaxDist * 0.6, _MaxDist, d0);
+                float normalFade = 1.0 - smoothstep(_MaxDist * 0.35, _MaxDist * 0.7, d0);
+                return max(de * depthFade, ne * normalFade);
             }
 
             half4 Frag(Varyings input) : SV_Target
@@ -60,21 +74,19 @@ Shader "TF/Outline"
                 UNITY_SETUP_STEREO_EYE_INDEX_POST_VERTEX(input);
                 float2 uv = input.texcoord;
                 half4 col = SAMPLE_TEXTURE2D_X(_BlitTexture, sampler_LinearClamp, uv);
+                if (_TF_OutlineOff > 0.5) return col;
 
-                float scale = max(_TF_OutlineScale, 0.5);
-                float2 px = _ScreenSize.zw * _OutlineThickness * scale;
-                float2 ox = float2(px.x, 0), oy = float2(0, px.y);
-
-                float d0 = EyeDepth(uv);
-                float depthEdge = max(max(DepthJump(d0, uv, ox), DepthJump(d0, uv, -ox)), max(DepthJump(d0, uv, oy), DepthJump(d0, uv, -oy)));
-
-                float3 n0 = SampleSceneNormals(uv);
-                float normalEdge = max(max(NormalJump(n0, uv, ox), NormalJump(n0, uv, -ox)), max(NormalJump(n0, uv, oy), NormalJump(n0, uv, -oy)));
-
-                // creases fade out sooner than silhouettes: far-away detail is where the shimmer lives
-                float depthFade = 1.0 - smoothstep(_MaxDist * 0.6, _MaxDist, d0);
-                float normalFade = 1.0 - smoothstep(_MaxDist * 0.35, _MaxDist * 0.7, d0);
-                float edge = max(depthEdge * depthFade, normalEdge * normalFade) * (1.0 - _TF_OutlineOff);
+                float2 px = _ScreenSize.zw * max(1.0, floor(_OutlineThickness * max(_TF_OutlineScale, 0.5)));
+                [unroll] for (int y = -3; y <= 3; y++)
+                    [unroll] for (int x = -3; x <= 3; x++)
+                    {
+                        int i = AT(x, y);
+                        if (abs(x) > 1 && abs(y) > 1) { gD[i] = 0; gN[i] = 0; continue; }
+                        float2 p = uv + float2(x, y) * px;
+                        gD[i] = EyeDepth(p); gN[i] = SampleSceneNormals(p);
+                    }
+                float ink = Edge(0, 0) * 4.0 + (Edge(1, 0) + Edge(-1, 0) + Edge(0, 1) + Edge(0, -1)) * 2.0 + Edge(1, 1) + Edge(-1, 1) + Edge(1, -1) + Edge(-1, -1);
+                float edge = saturate((ink / 16.0 - 0.14) * 1.75);
                 half3 lineCol = col.rgb * _OutlineColor.rgb;
                 col.rgb = lerp(col.rgb, lineCol, edge * _OutlineColor.a);
                 return col;

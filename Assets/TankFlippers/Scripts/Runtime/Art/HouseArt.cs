@@ -505,10 +505,12 @@ namespace TF
 
             WorldUV(skin);
             var wm = Mats.Toon(Color.white, WallTex(e.wall, e.wallC, e.wallC2), false, 0.1f, 0f, "extwall");
+            Mats.Behind(wm, 17);
             Mats.MakeObj("ExtWalls", skin.ToMesh("extwalls"), wm, root);
             var rm = Mats.Toon(Color.white, roofTex, false, 0.12f, 0f, "extroof");
+            Mats.Behind(rm, 3);
             if (roof.VertCount > 0) Mats.MakeObj("ExtRoof", roof.ToMesh("extroof"), rm, root);
-            Mats.MakeObj("ExtTrim", trim.ToMesh("exttrim"), Mats.Vertex, root);
+            Mats.MakeObj("ExtTrim", trim.ToMesh("exttrim"), Mats.Behind(Mats.Toon(Color.white, tag: "exttrim"), 2), root);
             foreach (var (text, pos, yaw) in labels) Locations.Label(root, text, pos, yaw, 0.16f, Color.white);
         }
 

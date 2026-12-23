@@ -36,6 +36,7 @@ Shader "TF/Toon"
         _Wet ("Wet", Float) = 0
         _Pale ("Pale (sick)", Float) = 0
         [Enum(UnityEngine.Rendering.CullMode)] _Cull ("Cull", Float) = 2
+        _ZBack ("Depth push-back, share of the distance (loses against anything in the same plane)", Float) = 0
     }
 
     SubShader
@@ -146,9 +147,11 @@ Shader "TF/Toon"
                 // --- dirt --------------------------------------------------------
                 half dirtVal = _DirtAmount;
                 half dirtRing = 0;
+                float3 dirtAt = i.positionOS;
                 if (_DirtEnabled > 0.5)
                 {
-                    float3 uvw = (i.positionOS - _DirtMin.xyz) / max(_DirtSize.xyz, 0.0001);
+                    if (_DirtEnabled > 1.5) dirtAt = float3(i.uv.x, i.positionOS.y * 0.25, i.uv.y); // gravel: the middle of this stone
+                    float3 uvw = (dirtAt - _DirtMin.xyz) / max(_DirtSize.xyz, 0.0001);
                     dirtVal = max(dirtVal, SAMPLE_TEXTURE3D(_DirtVol, sampler_DirtVol, saturate(uvw)).r);
                     // near-done outline: a soft ring just outside whatever dirt is left
                     if (_DirtReveal.x > 0.001)
@@ -167,14 +170,15 @@ Shader "TF/Toon"
                 }
                 if (dirtVal > 0.001)
                 {
-                    float n = TF_Fbm(i.positionOS * _DirtScale);
-                    float n2 = TF_Noise(i.positionOS * _DirtScale * 3.1 + 5.0);
+                    float n = TF_Fbm(dirtAt * _DirtScale);
+                    float n2 = TF_Noise(dirtAt * _DirtScale * 3.1 + 5.0);
                     half cover = smoothstep(n - 0.12, n + 0.12, dirtVal * 1.18 - 0.05);
                     // every bit of dirt that counts is visible: low amounts read as a thin film instead of vanishing
                     cover = max(cover, smoothstep(0.012, 0.06, dirtVal) * (0.4 + 0.2 * n2));
                     half3 dcol = lerp(_DirtColor2.rgb, _DirtColor.rgb, n2);
                     // heavy dirt gets crusty darker spots
                     dcol = lerp(dcol, _DirtColor2.rgb * 0.6, smoothstep(0.75, 0.95, dirtVal) * step(0.55, n2));
+                    if (_DirtEnabled > 1.5) dcol *= 0.45 + 1.15 * dot(albedo, half3(0.3, 0.59, 0.11)); // (a slimy stone is still a stone)
                     albedo = lerp(albedo, dcol, cover);
                 }
 

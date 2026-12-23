@@ -13,7 +13,9 @@ namespace TF
         /// <summary>Tests: a key held down (UnityEngine.InputSystem.Key.None = nothing).</summary>
         public static UnityEngine.InputSystem.Key FakeHold = UnityEngine.InputSystem.Key.None;
         public static bool Key(Key k) => (FakeHold != UnityEngine.InputSystem.Key.None && FakeHold == k) || (K != null && K[k].isPressed) || PadKey(k);
-        public static bool Down(Key k) => (K != null && K[k].wasPressedThisFrame) || PadDown(k);
+        /// <summary>Tests: a key press in exactly one frame.</summary>
+        public static UnityEngine.InputSystem.Key FakeKey = UnityEngine.InputSystem.Key.None; public static int FakeKeyFrame = -1;
+        public static bool Down(Key k) => (FakeKeyFrame == Time.frameCount && FakeKey == k) || (K != null && K[k].wasPressedThisFrame) || PadDown(k);
         public static bool Up(Key k) => (K != null && K[k].wasReleasedThisFrame) || PadUp(k);
         public static bool G(Key k) => !Blocked && Key(k);
         public static bool GDown(Key k) => !Blocked && Down(k);
@@ -306,7 +308,7 @@ namespace TF
         public static bool CamOverride; public static Vector3 CamPos; public static Quaternion CamRot = Quaternion.identity;
         bool wasBoat;
 
-        /// <summary>Set every frame by PlayerTools while a hand-held tool (sponge, magnet scraper) is pressed on a surface:
+        /// <summary>Set every frame by PlayerTools while a hand-held tool (the sponge) is pressed on a surface:
         /// the camera leans towards that point so the arm stays arm-length. Null = stand upright.</summary>
         [System.NonSerialized] public Vector3? LeanTo;
         Vector3 leanCur;

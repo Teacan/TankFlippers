@@ -77,6 +77,13 @@ namespace TF
                         if (growths.TryGetValue(id, out var g)) { g.size = size; if (g.v != null) g.v.SetSize(size); }
                         break;
                     }
+                case 3:
+                    {
+                        // lost its hold (the decor it sat on was taken away): it drops onto something else
+                        int id = r.I(); var pos = r.V(); var nrm = r.V();
+                        if (growths.TryGetValue(id, out var g)) { g.pos = pos; g.nrm = nrm; if (g.v != null) g.v.MoveTo(pos, nrm); }
+                        break;
+                    }
                 case 2:
                     {
                         int id = r.I(); byte how = r.B();
@@ -323,6 +330,7 @@ namespace TF
                     }
                 }
             }
+            SeatGrowths(dt);
             if (locId != 0) return;
             growthT -= dt;
             if (growthT > 0) return;
@@ -372,7 +380,59 @@ namespace TF
             return growths.TryGetValue(id, out var g) ? g : null;
         }
 
-        static readonly RaycastHit[] growHits = new RaycastHit[8];
+        static readonly RaycastHit[] growHits = new RaycastHit[12];
+
+        /// <summary>A ray against what is really there inside a tank: the glass, the rock wall, the stones of the gravel bed and
+        /// the models of the decorations (their colliders are boxes, and things that grew on those hung in mid-water).
+        /// Soft plants and equipment are left out: nothing settles on them. World space in and out.</summary>
+        public bool TankRay(TankRt t, Vector3 o, Vector3 d, float max, out Vector3 point, out Vector3 normal)
+        {
+            point = normal = Vector3.zero;
+            var tv = t.v; if (tv == null) return false;
+            var tr = tv.transform; float bd = max; bool ok = false, inside = false;
+            int n = Physics.RaycastNonAlloc(o, d, growHits, max, Layers.M(Layers.Glass, Layers.Default), QueryTriggerInteraction.Ignore);
+            for (int i = 0; i < n; i++)
+            {
+                var h = growHits[i];
+                if (h.distance < bd && h.collider.transform.IsChildOf(tr)) { bd = h.distance; point = h.point; normal = h.normal; ok = true; }
+            }
+            var sm = tv.SubstrateFilter;
+            if (sm != null && tv.GravelOut < 0.9f && MeshRay.Cast(sm.sharedMesh, sm.transform, o, d, bd, out var sp, out var sn))
+            { bd = Vector3.Distance(o, sp); point = sp; normal = sn; ok = true; inside = false; }
+            foreach (var p in props.Values)
+            {
+                if (p.tank != t.id || p.slot >= 0 || p.v == null || p.v.mf == null || p.holder != NoOne || PropView.IsPlant(p.def.model)) continue;
+                if (MeshRay.Cast(p.v.mf.sharedMesh, p.v.mf.transform, o, d, bd, out var pp, out var pn))
+                { bd = Vector3.Distance(o, pp); point = pp; normal = pn; ok = true; inside = MeshRay.FromInside; }
+            }
+            return ok && !inside;
+        }
+
+        float seatT; int seatNext;
+        /// <summary>Server: a few times a second, look whether a growth still sits on something (decor gets picked up and moved,
+        /// gravel scooped out, old saves have them in mid-water); if not it drops to whatever is below.</summary>
+        void SeatGrowths(float dt)
+        {
+            if (growths.Count == 0 || (seatT -= dt) > 0) return;
+            seatT = 0.12f;
+            int i = 0; GrowthRt g = null;
+            seatNext = (seatNext + 1) % growths.Count;
+            foreach (var x in growths.Values) if (i++ == seatNext) { g = x; break; }
+            if (g == null || !tanks.TryGetValue(g.tank, out var t) || t.v == null) return;
+            if (Seated(t, g.pos, g.nrm)) return;
+            var tr = t.v.transform; Vector3 np, nn;
+            if (TankRay(t, tr.TransformPoint(g.pos + g.nrm * 0.01f), Vector3.down, 3f * t.v.K, out var wp, out var wn)) { np = tr.InverseTransformPoint(wp); nn = tr.InverseTransformDirection(wn).normalized; }
+            else if (!GrowthSpot(t, g.kind, out np, out nn)) { E(Op.Growth).B(2).I(g.id).B(0); Commit(); return; }
+            E(Op.Growth).B(3).I(g.id).V(np).V(nn); Commit();
+        }
+
+        /// <summary>There is a surface right under a growth at this spot (tank-local).</summary>
+        public bool Seated(TankRt t, Vector3 pos, Vector3 nrm)
+        {
+            var tr = t.v.transform; float k = t.v.K; var n = tr.TransformDirection(nrm);
+            return TankRay(t, tr.TransformPoint(pos) + n * 0.02f * k, -n, 0.032f * k, out _, out _);
+        }
+
         /// <summary>A spot on the inside of the tank: glass, decor, the rock wall or the floor. Crust likes the
         /// waterline and the floor, snails anywhere.</summary>
         bool GrowthSpot(TankRt t, byte kind, out Vector3 lp, out Vector3 ln)
@@ -381,7 +441,6 @@ namespace TF
             var tv = t.v; var tr = tv.transform;
             Physics.SyncTransforms();
             var sb = tv.SwimBoundsLocal;
-            int mask = Layers.M(Layers.Glass, Layers.Prop, Layers.Default);
             for (int tries = 0; tries < 16; tries++)
             {
                 float u = (float)srng.NextDouble(), v = (float)srng.NextDouble();
@@ -395,21 +454,13 @@ namespace TF
                     dir = new Vector3(Mathf.Cos(ang), kind == Crust ? 0.05f : ((float)srng.NextDouble() - 0.5f) * 0.6f, Mathf.Sin(ang)).normalized;
                     if (kind == Crust && pick < 0.75) start.y = Mathf.Max(sb.min.y, tv.WaterTopLocal - 0.04f - (float)srng.NextDouble() * 0.05f); // the lime line under the surface
                 }
-                var o = tr.TransformPoint(start); var d = tr.TransformDirection(dir);
-                int n = Physics.RaycastNonAlloc(o, d, growHits, 3f * tv.K, mask, QueryTriggerInteraction.Ignore);
-                RaycastHit best = default; float bd = 99f;
-                for (int i = 0; i < n; i++)
-                {
-                    var h = growHits[i];
-                    if (h.distance < bd && h.collider.transform.IsChildOf(tr)) { bd = h.distance; best = h; }
-                }
-                if (bd > 50f) continue;
-                var p = tr.InverseTransformPoint(best.point);
+                if (!TankRay(t, tr.TransformPoint(start), tr.TransformDirection(dir), 3f * tv.K, out var wp, out var wn)) continue;
+                var p = tr.InverseTransformPoint(wp);
                 if (p.y > tv.WaterTopLocal - 0.015f) continue;
                 bool crowded = false;
                 foreach (var g in growths.Values) if (g.tank == t.id && (g.pos - p).sqrMagnitude < 0.05f * 0.05f) crowded = true;
                 if (crowded) continue;
-                lp = p; ln = tr.InverseTransformDirection(best.normal).normalized;
+                lp = p; ln = tr.InverseTransformDirection(wn).normalized;
                 return true;
             }
             return false;

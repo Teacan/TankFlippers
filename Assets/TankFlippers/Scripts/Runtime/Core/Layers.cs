@@ -15,6 +15,8 @@ namespace TF
         public const int LocalPlayer = 15;
         /// <summary>Invisible walls only players bump into (e.g. over a pond): no aim ray, prop or fish hits them.</summary>
         public const int PlayerBlock = 16;
+        /// <summary>Customers, shoppers, visitors: aimed at like everything else, but they never push a player about.</summary>
+        public const int Npc = 17;
 
         public static int M(params int[] layers)
         {
@@ -24,13 +26,13 @@ namespace TF
         }
 
         /// <summary>Everything the player physically collides with.</summary>
-        public static int Solid => M(Default, Glass, Prop, Player, Interact);
+        public static int Solid => M(Default, Glass, Prop, Player, Interact, Npc);
         /// <summary>What tools aim at.</summary>
-        public static int Aim => M(Default, Glass, Prop, Interact, Player);
-        public static int AimNoGlass => M(Default, Prop, Interact, Player);
+        public static int Aim => M(Default, Glass, Prop, Interact, Player, Npc);
+        public static int AimNoGlass => M(Default, Prop, Interact, Player, Npc);
         /// <summary>Static level geometry: walls, floors, furniture, glass (what nothing may pass through).</summary>
         public static int World => M(Default, Glass);
         /// <summary>What a dropped or landing prop can rest on.</summary>
-        public static int Ground => M(Default, Glass, Prop, Interact);
+        public static int Ground => M(Default, Glass, Prop, Interact, Npc);
     }
 }

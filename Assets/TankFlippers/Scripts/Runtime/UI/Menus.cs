@@ -528,9 +528,9 @@ namespace TF
                 "1. Accept a job on your phone <b>[TAB]</b>, drive there with the <b>van</b>.\n" +
                 "2. <b>Catch</b> every fish with the net and release them into the <b>bucket</b> [E].\n" +
                 "3. <b>Drain</b> the tank with the hose (LMB).\n" +
-                "4. <b>Scrape</b> algae inside, <b>sponge</b> smudges outside, <b>vacuum</b> gravel, <b>brush</b> decor.\n" +
+                "4. <b>Brush</b> algae inside and on decor, <b>sponge</b> smudges outside ([R] wrings it out), <b>vacuum</b> gravel.\n" +
                 "5. <b>Replace</b> broken gear: hold E to unmount, open the delivery box [F], install [E].\n" +
-                "6. <b>Refill</b> with the right water (RMB, R switches fresh/salt).\n" +
+                "6. <b>Refill</b> with the right water from the trailer hoses (green = fresh, blue = salt).\n" +
                 "7. Put the fish <b>back</b>, rearrange decor, then finish at the van.\n\n" +
                 "<color=#ff5a5f><b>WATCH OUT</b></color>\n" +
                 "Fish out of water dry out. Wrong water makes them sick.\n" +

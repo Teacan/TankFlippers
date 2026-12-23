@@ -165,9 +165,9 @@ namespace TF
             Color grassA = H("6fc05a"), grassB = H("58a848");
             var ratio = new Color(grassB.r / grassA.r, grassB.g / grassA.g, grassB.b / grassA.b, 1f);
             avgTex = Color.Lerp(Color.white, ratio, 0.5f).linear;
-            landTex = Mats.Toon(Color.white, Tex.Noisy(Color.white, ratio, 6f, 11, "landgrass"), false, 0.1f, 0.02f, "landgrass");
+            landTex = Mats.Toon(Color.white, Tex.Noisy(Color.white, ratio, 6f, 11, "landgrass"), false, 0.1f, 0.02f, "landgrass"); Mats.Behind(landTex, 28);
             landTex.SetTextureScale(Mats._BaseMap, new Vector2(0.5f, 0.5f));
-            landFlat = Mats.Toon(Color.white, null, false, 0.1f, 0f, "landflat");
+            landFlat = Mats.Behind(Mats.Toon(Color.white, null, false, 0.1f, 0f, "landflat"), 28);
         }
 
         /// <summary>How much forest grows here (0..1): the far forest by a slow noise, thinning up the slopes.</summary>
@@ -554,7 +554,7 @@ namespace TF
             EnvArt.Obj("Trail", mb, root, Vector3.zero, 0, false);
             Solid(sp + new Vector3(0, 1.1f, 0.04f), new Vector3(2.5f, 2.2f, 0.15f));
             SignBoard(root, "WILDWOOD TRAIL", sp + new Vector3(0, 1.85f, -0.04f), 180, new Vector2(2.4f, 0.55f), C("3a6a3a"), C("f4e8c8"), H("fff8e0"), 0.3f);
-            SignBoard(root, "Harbour View lookout · 400 m", sp + new Vector3(0, 1.35f, -0.04f), 180, new Vector2(2.4f, 0.32f), C("f4e8c8"), C("3a6a3a"), H("2a4a2a"), 0.17f);
+            SignBoard(root, "Harbour View lookout · 400 m", sp + new Vector3(0, 1.27f, -0.04f), 180, new Vector2(2.4f, 0.32f), C("f4e8c8"), C("3a6a3a"), H("2a4a2a"), 0.17f);
         }
 
         // ------------------------------------------------------------------ the lookout
@@ -612,7 +612,7 @@ namespace TF
             mb.Box(sp + new Vector3(0, 1.0f, 0), new Vector3(0.12f, 2.0f, 0.12f), rail);
             EnvArt.Obj("Lookout", mb, root, Vector3.zero, 0, false);
             SignBoard(root, "HARBOUR VIEW", sp + new Vector3(0.1f, 1.75f, 0), 90, new Vector2(1.9f, 0.45f), C("3a6a3a"), C("f4e8c8"), H("fff8e0"), 0.28f);
-            SignBoard(root, "lookout · " + Mathf.RoundToInt(LandY(Lookout.x, Lookout.y) - HCoast) + " m above the sea", sp + new Vector3(0.1f, 1.37f, 0), 90, new Vector2(1.9f, 0.26f), C("f4e8c8"), C("3a6a3a"), H("2a4a2a"), 0.14f);
+            SignBoard(root, "lookout · " + Mathf.RoundToInt(LandY(Lookout.x, Lookout.y) - HCoast) + " m above the sea", sp + new Vector3(0.1f, 1.28f, 0), 90, new Vector2(1.9f, 0.26f), C("f4e8c8"), C("3a6a3a"), H("2a4a2a"), 0.14f);
         }
     }
 }

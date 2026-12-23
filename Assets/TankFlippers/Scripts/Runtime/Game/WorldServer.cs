@@ -46,6 +46,25 @@ namespace TF
         // ------------------------------------------------------------------ server helpers
         public void S_Toast(string text, ToastKind k = ToastKind.Info, ulong to = NoOne) { E(Op.Toast).Str(text).I((int)k).U(to); }
         public void S_Popup(string title, string body, ulong to = NoOne) { E(Op.Popup).Str(title).Str(body).U(to); }
+        /// <summary>Food in the water: everyone hurries over and weaves through the flakes, first at the surface, then deeper
+        /// as they sink.</summary>
+        void FeedFish(TankRt t, List<FishAgent> list, Bounds b, float dt)
+        {
+            bool on = t.feedT > 0;
+            foreach (var a in list) a.eager = on && a.state == FishState.Swim;
+            if (!on) return;
+            t.feedT -= dt;
+            float age = Feeding.MealTime - t.feedT, deep = Mathf.Max(0, age - 4f) * 0.032f;
+            if (age < 0.6f) return; // the tin is just coming out
+            foreach (var a in list)
+            {
+                if (a.state != FishState.Swim || a.retarget > dt * 2f && a.retarget < 1.6f && (a.target - a.pos).sqrMagnitude > 0.0015f) continue;
+                var p = t.feedAt + new Vector3(((float)srng.NextDouble() - 0.5f) * 0.2f, -0.008f - deep * (float)srng.NextDouble(), ((float)srng.NextDouble() - 0.5f) * 0.2f);
+                a.target = Vector3.Max(b.min, Vector3.Min(b.max, p));
+                a.retarget = 0.45f + (float)srng.NextDouble() * 0.9f;
+            }
+        }
+
         public void S_Fx(byte kind, Vector3 p, Vector3 d) { E(Op.Fx).B(kind).V(p).V(d); }
         public void S_Sound(SfxId s, Vector3 p) { E(Op.Sound).B((byte)s).V(p); }
         public void S_Meta() { metaDirty = true; }
@@ -207,6 +226,7 @@ namespace TF
                 if (t.oxygen < 0.4f && t.level > 0.1f)
                     foreach (var a in list)
                         if (a.state == FishState.Swim && a.target.y < b.max.y - 0.04f) { a.target = new Vector3(a.target.x, b.max.y - 0.01f, a.target.z); a.retarget = Mathf.Max(a.retarget, 1.5f); }
+                FeedFish(t, list, b, dt);
                 FishSim.Step(list, b, t.v.Giant ? dt * 1.25f / Mathf.Sqrt(t.v.K) : dt, threat, shallow, rng); // (the giants cruise)
                 int strandedN = 0;
                 foreach (var a in list)
@@ -531,7 +551,11 @@ namespace TF
                     {
                         int ep = r.I(); int n = r.U16();
                         var w = E(Op.Strokes); w.I(ep).U(from).U16((ushort)n);
-                        for (int i = 0; i < n; i++) { w.I(r.I()).V(r.V()).F(r.F()).U16(r.U16()).B(r.B()); }
+                        for (int i = 0; i < n; i++)
+                        {
+                            w.I(r.I()).V(r.V()).F(r.F()).U16(r.U16()); byte lay = r.B(); w.B(lay);
+                            if ((sbyte)lay >= PlayerTools.SmearCode) w.V(r.V());
+                        }
                         Commit();
                         break;
                     }
@@ -1059,10 +1083,15 @@ namespace TF
                     {
                         int tid = r.I();
                         if (!tanks.TryGetValue(tid, out var t)) break;
+                        var at = r.V();
+                        if (t.feedT > Feeding.MealTime - 4f || CountAlive(tid) == 0 || t.v == null || t.v.Giant) break; // still busy with the last tin
                         if (Meta.I.supplies[2] <= 0) { S_Toast("No fish food. Order Fish Food Deluxe in AquaMart.", ToastKind.Info, from); break; }
                         Meta.I.supplies[2]--; S_Meta();
-                        foreach (var f in fish.Values) if (f.c == FC.Tank && f.cid == tid) { f.a.sick = Mathf.Max(0, f.a.sick - 0.3f); f.a.retarget = 0; f.a.target = new Vector3(0, t.v.WaterTopLocal - 0.05f, 0); }
-                        S_Fx(6, t.v.transform.position + Vector3.up * (t.v.WaterTopWorld - t.v.transform.position.y), Vector3.up);
+                        var inn = t.v.Inner;
+                        at = new Vector3(Mathf.Clamp(at.x, -inn.x * 0.42f, inn.x * 0.42f), t.v.WaterTopLocal, Mathf.Clamp(at.z, -inn.z * 0.4f, inn.z * 0.4f));
+                        t.feedT = Feeding.MealTime; t.feedAt = at;
+                        foreach (var f in fish.Values) if (f.c == FC.Tank && f.cid == tid) { f.a.sick = Mathf.Max(0, f.a.sick - 0.3f); f.a.retarget = 0; }
+                        E(Op.Feed).I(tid).V(at).U(from); Commit();
                         S_Toast("Fed the fish. They look delighted.", ToastKind.Good, from);
                         break;
                     }

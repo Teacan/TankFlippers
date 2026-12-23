@@ -50,6 +50,7 @@ namespace TF
                 var go = Mats.MakeObj("Floor", mb.ToMesh("floor"), fm, root.transform);
                 // world-scaled UVs: box UVs are in meters already
                 fm.SetTextureScale(Mats._BaseMap, new Vector2(1.3f, 1.3f));
+                Mats.Behind(fm, 20);
                 go.AddComponent<BoxCollider>();
             }
             // ceiling
@@ -63,8 +64,6 @@ namespace TF
             }
             // walls
             var wt = Tex.Wallpaper(st.wallA, st.wallB, st.wallPattern, 1);
-            var wm = Mats.Toon(Color.white, wt, false, 0.1f, 0f, "wall" + st.wallPattern + ColorUtility.ToHtmlStringRGB(st.wallA));
-            wm.SetTextureScale(Mats._BaseMap, new Vector2(1.1f, 1.1f));
             var trimMb = new MB();
             for (int w = 0; w < 4; w++)
             {
@@ -119,6 +118,9 @@ namespace TF
                     cur = hole.y;
                 }
                 seg(cur, len, 0, wallTop);
+                var wm = Mats.Toon(Color.white, wt, false, 0.1f, 0f, "wall" + st.wallPattern + ColorUtility.ToHtmlStringRGB(st.wallA) + "_" + w);
+                wm.SetTextureScale(Mats._BaseMap, new Vector2(1.1f, 1.1f));
+                Mats.Behind(wm, 4 + w + 4 * ((st.wallPattern + (int)(st.wallA.r * 255f) + (int)(st.wallA.b * 255f)) % 3)); // (walls of two rooms share planes at the corners and in doorways)
                 var go = Mats.MakeObj("Wall" + w, mb.ToMesh("wall"), wm, root.transform, false);
                 // colliders per wall piece: use a mesh collider (static)
                 var mc = go.AddComponent<MeshCollider>();
@@ -130,6 +132,14 @@ namespace TF
                     if (s1 - s0 < 0.01f) return;
                     var cc = a + dir * ((s0 + s1) * 0.5f) + Vector3.up * ((y0 + y1) * 0.5f) + inward * (d * 0.5f - 0.004f);
                     trimMb.Box(cc, new Vector3(Mathf.Abs(dir.x) * (s1 - s0) + Mathf.Abs(inward.x) * (d + 0.008f), y1 - y0, Mathf.Abs(dir.z) * (s1 - s0) + Mathf.Abs(inward.z) * (d + 0.008f)), col);
+                }
+                // a slope from height y0 (d0 out of the wall) to y1 (d1 out): a lip with a soft edge gets no ink line, a stack
+                // of thin steps got four that broke into dashes a few metres away
+                void Slope(float s0, float s1, float y0, float d0, float y1, float d1, Color32 col)
+                {
+                    if (s1 - s0 < 0.01f) return;
+                    Vector3 P(float s, float y, float d) => a + dir * s + Vector3.up * y + inward * d;
+                    trimMb.QuadFace(P(s1, y0, d0), P(s0, y0, d0), P(s0, y1, d1), P(s1, y1, d1), col);
                 }
                 // the stretches of this wall that no opening cuts between heights y0 and y1
                 List<Vector2> Spans(float y0, float y1)
@@ -146,12 +156,11 @@ namespace TF
                     return r;
                 }
                 Color32 trimC = (Color32)st.trim, trimD = Mats.Shade(trimC, 0.86f);
-                // skirting: a tall board with a rounded-over cap and a dark shadow line where it meets the floor
+                // skirting: a tall board with a sloped cap
                 foreach (var sp in Spans(0, 0.16f))
                 {
-                    Run(sp.x, sp.y, 0f, 0.14f, 0.022f, trimC);
-                    Run(sp.x, sp.y, 0.14f, 0.165f, 0.03f, Mats.Shade(trimC, 1.06f));
-                    Run(sp.x, sp.y, 0f, 0.012f, 0.026f, trimD);
+                    Run(sp.x, sp.y, 0f, 0.142f, 0.024f, trimC);
+                    Slope(sp.x, sp.y, 0.142f, 0.024f, 0.168f, 0f, Mats.Shade(trimC, 1.06f));
                 }
                 // lower wall: painted panelling under a chair rail (house rooms), or just the rail
                 int wain = st.wainscot >= 0 ? st.wainscot : (st.wallPattern <= 2 && st.floorType != 2 && h < 3.6f ? 1 : 0);
@@ -176,19 +185,20 @@ namespace TF
                                     Run(p1 - 0.03f, p1, 0.27f, 0.7f, 0.02f, paintD);
                                 }
                         }
-                        Run(sp.x, sp.y, 0.8f, 0.85f, 0.03f, trimC);           // chair rail
-                        Run(sp.x, sp.y, 0.79f, 0.8f, 0.02f, trimD);
+                        // chair rail
+                        Slope(sp.x, sp.y, 0.78f, 0.01f, 0.803f, 0.03f, trimD);
+                        Run(sp.x, sp.y, 0.803f, 0.84f, 0.03f, trimC);
+                        Slope(sp.x, sp.y, 0.84f, 0.03f, 0.866f, 0f, trimC);
                     }
                 }
-                // crown moulding: a stepped cornice in the ceiling's colour where wall meets ceiling
+                // crown moulding: a board in the ceiling's colour where wall meets ceiling, sloping back to the wall below
                 if (st.ceilingOn)
                 {
                     Color32 crown = Mats.Shade((Color32)st.ceiling, 0.97f), crownD = Mats.Shade((Color32)st.ceiling, 0.88f);
                     foreach (var sp in Spans(h - 0.16f, h))
                     {
-                        Run(sp.x - 0.004f, sp.y + 0.004f, h - 0.06f, h, 0.075f, crown);
-                        Run(sp.x, sp.y, h - 0.11f, h - 0.06f, 0.04f, crown);
-                        Run(sp.x, sp.y, h - 0.13f, h - 0.11f, 0.018f, crownD);
+                        Run(sp.x - 0.004f, sp.y + 0.004f, h - 0.09f, h, 0.07f, crown);
+                        Slope(sp.x, sp.y, h - 0.15f, 0f, h - 0.09f, 0.07f, crownD);
                     }
                 }
             }
@@ -231,7 +241,7 @@ namespace TF
                     col.AddComponent<BoxCollider>().size = new Vector3(o.z, o.w, 0.1f);
                 }
             }
-            Mats.MakeObj("Trim", trimMb.ToMesh("trim"), Mats.Vertex, root.transform);
+            Mats.MakeObj("Trim", trimMb.ToMesh("trim"), Mats.VertexBack(1), root.transform);
             if (st.ext != null) HouseArt.Exterior(root.transform, min, max, h, st.ext, openings, windows);
             return root;
         }

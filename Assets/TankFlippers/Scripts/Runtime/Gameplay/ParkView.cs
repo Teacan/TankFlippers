@@ -347,7 +347,8 @@ namespace TF
                 // a gondola is a fish bowl with a brass rim
                 var g = new MB(); var c = cs[i % cs.Length]; g.Lathe(new List<Vector2> { new Vector2(0.001f, -1.75f), new Vector2(0.6f, -1.68f), new Vector2(0.86f, -1.3f), new Vector2(0.84f, -1.0f) }, 16, c); g.Torus(new Vector3(0, -1.0f, 0), 0.85f, 0.06f, 20, 6, gold);
                 g.Cone(new Vector3(0, -0.28f, 0), 0.38f, 1.0f, 12, white); for (int k = 0; k < 4; k++) { float a = k * Mathf.PI / 2f + 0.78f; g.Cylinder(new Vector3(Mathf.Cos(a) * 0.76f, -1.0f, Mathf.Sin(a) * 0.76f), 0.74f, 0.03f, 0.03f, 5, white); } g.Cylinder(new Vector3(0, -0.02f, 0), 0.12f, 0.05f, 0.05f, 6, gold);
-                gondolas.Add((Obj("Gondola", g, wheelC).transform, i * Mathf.PI * 2f / N));
+                float ga = i * Mathf.PI * 2f / N; // (in place from the start: the wheel only turns while someone is near)
+                gondolas.Add((Obj("Gondola", g, wheelC + new Vector3(Mathf.Cos(ga), Mathf.Sin(ga), 0) * R).transform, ga));
             }
         }
 

@@ -62,6 +62,17 @@ namespace TF
         /// <summary>White vertex-coloured toon material (most props/environment).</summary>
         public static Material Vertex => Toon(Color.white);
         public static Material VertexCullOff => Toon(Color.white, cullOff: true);
+        static Material noInk;
+        /// <summary>Vertex colours, two-sided, drawn after the glass and the water and left alone by the ink outline: for things
+        /// so small that the line would swallow them (food flakes, hearts).</summary>
+        public static Material NoInk
+        {
+            get
+            {
+                if (noInk == null) noInk = new Material(VertexCullOff) { name = "NoInk", renderQueue = 3060 };
+                return noInk;
+            }
+        }
 
         public static Material Toon(Color c, Texture tex = null, bool cullOff = false, float rim = 0.28f, float spec = 0.06f, string tag = null)
         {
@@ -79,6 +90,13 @@ namespace TF
             cache[key] = m;
             return m;
         }
+
+        /// <summary>Big plain faces (floors, walls) that must lose against whatever is stuck flush onto them: `rank` 1, 2, 3...
+        /// pushes the surface back a hair in the depth buffer (surfaces of the same rank in one plane would still fight).</summary>
+        public static Material Behind(Material m, int rank) { m.SetFloat("_ZBack", rank * 1e-5f); return m; }
+
+        /// <summary>Vertex colours like <see cref="Vertex"/>, but losing against rank-0 things in the same plane.</summary>
+        public static Material VertexBack(int rank) => Behind(Toon(Color.white, tag: "back" + rank), rank);
 
         /// <summary>Unique toon material (not cached) for objects that need per-instance properties set on the material itself.</summary>
         public static Material ToonUnique(Color c, Texture tex = null, bool cullOff = false)

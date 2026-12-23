@@ -826,7 +826,6 @@ namespace TF
             {
                 case ToolId.Hands: return "✋";
                 case ToolId.Net: return "◒";
-                case ToolId.Scraper: return "▰";
                 case ToolId.Sponge: return "▩";
                 case ToolId.GravelVac: return "⌇";
                 case ToolId.Brush: return "♆";

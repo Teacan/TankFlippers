@@ -12,7 +12,7 @@ namespace TF
             PropSpawn = 7, PropPlace = 8, PropHold = 9, PropRemove = 10, PropBroken = 11, PropThrow = 12,
             FishSpawn = 13, FishMove = 14, FishRemove = 15, Strokes = 16, DirtSnap = 17, Fx = 18, Toast = 19,
             Chat = 20, Meta = 21, NpcSpawn = 22, NpcGoal = 23, NpcRemove = 24, NpcSay = 25, PropContent = 26,
-            Sound = 27, Popup = 28, DirtClear = 29, Caught = 30, Hose = 31, NpcReact = 32, Air = 33, Lights = 34, Gravel = 35, PropParts = 36, Night = 37, Van = 38, Bench = 39, Tiny = 40, Growth = 41, TankMove = 42, Puddle = 43, Ride = 44, Lift = 45;
+            Sound = 27, Popup = 28, DirtClear = 29, Caught = 30, Hose = 31, NpcReact = 32, Air = 33, Lights = 34, Gravel = 35, PropParts = 36, Night = 37, Van = 38, Bench = 39, Tiny = 40, Growth = 41, TankMove = 42, Puddle = 43, Ride = 44, Lift = 45, Feed = 46;
     }
 
     public class TankRt
@@ -38,6 +38,8 @@ namespace TF
         public float plantAir = 1f, plantHeal = 1f;
         /// <summary>How much of the gravel bed has been scooped out (0..1); pouring runs it back down on the server.</summary>
         public float gravelOut; public bool pouring; public float sentGravel;
+        /// <summary>Server: food in the water: seconds the fish still go for it, and where it was poured in (tank-local).</summary>
+        public float feedT; public Vector3 feedAt;
     }
 
     public class PropRt
@@ -223,6 +225,12 @@ namespace TF
                 case Op.Puddle: ApplyPuddle(r); break;
                 case Op.Ride: ApplyRide(r); break;
                 case Op.Lift: ApplyLift(r); break;
+                case Op.Feed:
+                    {
+                        int tid = r.I(); var at = r.V(); ulong who = r.U();
+                        if (synced && tanks.TryGetValue(tid, out var ft)) Feeding.Begin(ft, at, who);
+                        break;
+                    }
                 case Op.Lights:
                     {
                         lightsOff = r.Bo();
@@ -317,7 +325,9 @@ namespace TF
                         for (int i = 0; i < n; i++)
                         {
                             int sid = r.I(); var lp = r.V(); float rad = r.F(); int str = r.U16(); int layer = (sbyte)r.B();
-                            if (!skip && DirtSurface.Registry.TryGetValue(sid, out var ds)) ds.Stroke(lp, rad, str, layer);
+                            bool smear = layer >= PlayerTools.SmearCode; var push = smear ? r.V() : Vector3.zero;
+                            if (skip || !DirtSurface.Registry.TryGetValue(sid, out var ds)) continue;
+                            if (smear) ds.Smear(lp, push, rad, layer - PlayerTools.SmearCode - 1); else ds.Stroke(lp, rad, str, layer);
                         }
                         break;
                     }
@@ -787,7 +797,7 @@ namespace TF
                             float top = PropView.BucketWaterY(pct / 100f) - 0.04f;
                             float y = Mathf.Min(0.17f + (f.a.uid % 3) * 0.03f, top - (f.a.uid % 3) * 0.02f);
                             f.v.transform.position = b.T.TransformPoint(new Vector3(Mathf.Cos(ang) * 0.07f, Mathf.Max(0.05f, y), Mathf.Sin(ang) * 0.07f));
-                            f.v.transform.rotation = Quaternion.Euler(0, -ang * Mathf.Rad2Deg, 0);
+                            f.v.transform.rotation = b.T.rotation * Quaternion.Euler(0, -ang * Mathf.Rad2Deg, 0);
                             f.v.flopping = false; f.v.swimSpeed01 = 0.2f;
                         }
                     }

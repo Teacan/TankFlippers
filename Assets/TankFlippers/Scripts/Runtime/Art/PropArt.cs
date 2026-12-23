@@ -1103,7 +1103,7 @@ namespace TF
                             var at = new Vector3(Mathf.Cos(th) * R, (1f - t) * 0.09f - 0.03f + 0.002f + 0.03f * t * t * 0.8f, Mathf.Sin(th) * R);
                             mb.Cone(at, 0.01f + t * 0.008f, 0.004f, 5, C("d8c0a0"), false);
                         }
-                        mb.Disc(path[n], rad[n] * 0.85f, 12, (path[n] - path[n - 1]).normalized, C("ffb0c0"));
+                        mb.Disc(path[n] + (path[n] - path[n - 1]).normalized * 0.0006f, rad[n] * 0.85f, 12, (path[n] - path[n - 1]).normalized, C("ffb0c0"));
                         mb.Pop();
                         break;
                     }

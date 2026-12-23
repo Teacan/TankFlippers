@@ -150,7 +150,7 @@ namespace TF
         static float TierMul(ToolId t) { int tier = t == ToolId.Hands ? 1 : Meta.I.ToolTier(t); return tier >= 3 ? 1.8f : tier == 2 ? 1.35f : 1f; }
 
         /// <summary>Tools a tiny diver can take into a tank.</summary>
-        public static bool TinyToolOk(ToolId t) => t == ToolId.Hands || t == ToolId.Pickaxe || t == ToolId.Sponge || t == ToolId.Scraper || t == ToolId.Brush || t == ToolId.GravelVac;
+        public static bool TinyToolOk(ToolId t) => t == ToolId.Hands || t == ToolId.Pickaxe || t == ToolId.Sponge || t == ToolId.Brush || t == ToolId.GravelVac;
 
         /// <summary>How a tool works at tiny size: scrub radius / strength, which surfaces, crust damage per chip,
         /// whether it gets snails off.</summary>
@@ -161,8 +161,7 @@ namespace TF
             switch (t)
             {
                 case ToolId.Sponge: return new TinyTool { rad = 0.009f, str = 230, chip = 0f, pull = 0f, glass = true, decor = true, verb = "Wipe" };
-                case ToolId.Scraper: return new TinyTool { rad = 0.008f, str = 255, chip = 0.3f, pull = 1.6f, glass = true, verb = "Scrape" };
-                case ToolId.Brush: return new TinyTool { rad = 0.008f, str = 220, chip = 0.15f, pull = 1.2f, glass = true, decor = true, gravel = true, verb = "Brush" };
+                case ToolId.Brush: return new TinyTool { rad = 0.0085f, str = 255, chip = 0.3f, pull = 1.6f, glass = true, decor = true, gravel = true, verb = "Brush" };
                 case ToolId.GravelVac: return new TinyTool { rad = 0.013f, str = 230, chip = 0f, pull = 3f, gravel = true, verb = "Vacuum" };
                 case ToolId.Pickaxe: return new TinyTool { rad = 0f, str = 0, chip = 0f, pull = 0.8f, verb = "" };
                 default: return new TinyTool { rad = 0.006f, str = 130, chip = 0f, pull = 1f, glass = true, decor = true, gravel = true, verb = "Scrub" };
@@ -218,10 +217,6 @@ namespace TF
                 case ToolId.Sponge:
                     wt.SetGrime(SpongeGrime);
                     wt.PoseSurface(p + wob, n, 0.45f + Mathf.Sin(Time.time * 20f) * 0.1f);
-                    break;
-                case ToolId.Scraper:
-                    wt.PoseSurface(p + wob, n, 0);
-                    wt.PoseInner(p, n, false);
                     break;
                 case ToolId.Brush:
                     wt.PoseHandBrush(p + wob, n, cam.position, 0.55f + Mathf.Sin(Time.time * 18f) * 0.2f);
@@ -329,9 +324,9 @@ namespace TF
                 targetName = snail ? "Snail" : "Lime crust";
                 string pickKey = "[" + (Available().IndexOf(ToolId.Pickaxe) + 1) + "]";
                 if (!snail && pick) prompt = drill ? "[Hold LMB] Drill it away" : "[Hold LMB] Hack chunks off";
-                else if (rate <= 0) prompt = snail ? (drill ? "Not the drill! Pull snails off with your hands or the scraper." : "The sponge just slides off it. Hands, scraper or brush!")
+                else if (rate <= 0) prompt = snail ? (drill ? "Not the drill! Pull snails off with your hands or the brush." : "The sponge just slides off it. Hands or brush!")
                                              : "Too hard for that. Hack it off with your " + (Meta.I.ToolTier(ToolId.Pickaxe) >= 2 ? "drill " : "pickaxe ") + pickKey + "!";
-                else prompt = snail ? (tool == ToolId.GravelVac ? "[Hold LMB] Suck it up" : pick ? "[Hold LMB] Pry it off" : "[Hold LMB] Pull it off") : tool == ToolId.Scraper ? "[Hold LMB] Scrape it off (the pickaxe is faster)" : "[Hold LMB] Chip it off";
+                else prompt = snail ? (tool == ToolId.GravelVac ? "[Hold LMB] Suck it up" : pick ? "[Hold LMB] Pry it off" : "[Hold LMB] Pull it off") : tool == ToolId.Brush ? "[Hold LMB] Scrub it off (the pickaxe is faster)" : "[Hold LMB] Chip it off";
                 aimPoint = bestG.v.Centre;
                 if (In.LMB && pick && !snail) { PickWork(bestG, drill, dt); return true; }
                 if (In.LMB && rate > 0)

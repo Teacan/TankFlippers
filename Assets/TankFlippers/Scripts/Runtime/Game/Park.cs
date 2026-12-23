@@ -417,7 +417,7 @@ namespace TF
                 }
                 ribs.Box(new Vector3(cx, deck - 0.34f, tz), new Vector3(4.36f, 0.04f, 23.8f), G("3aa8dc"));  // the lit surface overhead
                 foreach (var z in new[] { -10.0f, -34.0f }) { ribs.Box(new Vector3(cx, (deck + 4.5f) * 0.5f, z), new Vector3(4.4f, deck - 4.5f, 0.1f), C("0e2c44")); }
-                EnvArt.Obj("VaultRibs", ribs, root, Vector3.zero, 0, false);
+                EnvArt.Obj("VaultRibs", ribs, root, Vector3.zero, 0, false).GetComponent<MeshRenderer>().sharedMaterial = Mats.VertexBack(1);
                 Label(root, "KEEP YOUR FINS TO YOURSELF", new Vector3(cx, 5.4f, -9.93f), 0, 0.42f, H("ffb070"), true);
                 pv.TunnelSharks(new Vector3(cx, 5.35f, tz), 10.5f);
                 Slab(root, "TunnelDeck", Rect.MinMaxRect(cx - 2.2f, -34f, cx + 2.2f, -9.8f), deck, deckC, deckB, C("e8743a"));
@@ -517,7 +517,7 @@ namespace TF
                         seat.Box(new Vector3(x, yt + 0.2f, z0 + 0.72f), new Vector3(0.48f, 0.08f, 0.42f), scc); seat.Box(new Vector3(x, yt + 0.42f, z0 + 0.95f), new Vector3(0.48f, 0.44f, 0.06f), scc); seat.Box(new Vector3(x, yt + 0.09f, z0 + 0.74f), new Vector3(0.1f, 0.18f, 0.1f), steel);
                     }
                 }
-                EnvArt.Obj("Grandstand", gs, root, Vector3.zero, 0, false); EnvArt.Obj("Seats", seat, root, Vector3.zero, 0, false);
+                EnvArt.Obj("Grandstand", gs, root, Vector3.zero, 0, false).GetComponent<MeshRenderer>().sharedMaterial = Mats.VertexBack(1); // (the aisle steps end flush with the rows) EnvArt.Obj("Seats", seat, root, Vector3.zero, 0, false);
                 foreach (var ax in ais)
                 {
                     int n = Mathf.RoundToInt(deck / 0.18f); float tr = dep * Rows / n; // (as many steps as Stairs makes; it starts a row early, so no row pokes up through it)

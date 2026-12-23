@@ -18,7 +18,7 @@ Up to **4 players** over LAN or direct IP (Netcode for GameObjects).
 | | |
 |---|---|
 | ![Shop](docs/img/p03_shop_wide.jpg) | ![Phone jobs](docs/img/p05_phone_jobs.jpg) |
-| ![Netting fish](docs/img/p12_net_full.jpg) | ![Magnet scraper](docs/img/p13_scrape.jpg) |
+| ![Netting fish](docs/img/p12_net_full.jpg) | ![Scrubbing the glass](docs/img/p13_scrape.jpg) |
 | ![Payout](docs/img/p18_payout.jpg) | ![LAN co-op](docs/img/h01_host_sees_client.jpg) |
 
 > **For AI agents / new contributors:** read [`CLAUDE.md`](CLAUDE.md) for how to build, test and extend
@@ -30,11 +30,11 @@ Up to **4 players** over LAN or direct IP (Netcode for GameObjects).
 
 | Area | What's there |
 |---|---|
-| **Cleaning** | Per-surface 3D dirt volumes. Glass has two layers: algae **inside** (magnet scraper) and smudges **outside** (sponge). Gravel debris (gravel vac), algae on decor (brush), anything with the pressure washer. Tools are hands-on: hold LMB and the tool sits on the glass with your arm on it, the mouse scrubs it around, and faster rubbing cleans harder. The sponge gets grimy (wring it out), the inner magnet slips off if you rush, the gravel vac clogs. |
+| **Cleaning** | Per-surface 3D dirt volumes. Glass has two layers: algae **inside** (algae brush) and smudges **outside** (sponge; the Magnet Sponge upgrade cleans both sides at once). Gravel debris (gravel vac), algae on decor (brush), anything with the pressure washer. Tools are hands-on: hold LMB and the tool sits on the glass with your arm on it, the mouse scrubs it around, and faster rubbing cleans harder. A full sponge only smears the dirt about (wring it out), the gravel vac clogs. The Eagle Eye perk makes the last specks glow. |
 | **Fish catching** | Dip the net into the tank and chase the fish with the mouse. Fast sweeps scoop them up; scared fish dart away and tire out. |
 | **Water trailer** | The van tows a trailer with a FRESH and a SALT water tank. Grab the right hose off its reel, drag it into the house (it follows you around corners and has a limited length) and fill the tank. |
 | **Fish** | 97 procedurally modelled species. Fresh, salt and brackish water. Rarities from Common to Legendary, including goofy (top-hat aristocrat, business carp), absurd (quantum guppy, bread fish) and horror (The Gazer, Void Tetra, Tentacled Horror) fish. |
-| **Job loop** | Catch fish (net → bucket) → drain (siphon: pump 3×, hold) → scrape inside → wipe outside → vacuum gravel → fix equipment / redecorate / remove junk → refill with the right water (green FRESH or blue SALT hose from the van's trailer) → return fish → drive home for the payout. |
+| **Job loop** | Catch fish (net → bucket) → drain (siphon: pump 3×, hold) → brush inside → wipe outside → vacuum gravel → fix equipment / redecorate / remove junk → refill with the right water (green FRESH or blue SALT hose from the van's trailer) → return fish → drive home for the payout. |
 | **Town** | The shop sits on Main Street in a small town: a street grid with traffic-light crossings, a roundabout and a curvy ring road, dozens of shops, flats and houses, a park with a fountain, a Mega Mart, a gas station, cars that turn and stop at red, and people walking around. Drive the van (with its water trailer) to three stores: **Reef & Ripple** (fish and decor, live display tanks), **Sparky's Spares** (equipment, spare parts, tool upgrades, a repair desk) and **Glass Act** (design a custom tank in any size from 30 cm to 6 m and eight shapes: classic, bow front, round, hexagon, octagon, capsule, diamond, triangle; it's built while you wait). Stash what you buy in the van; it unloads when you park at home. |
 | **Shop** | Your own aquarium store: display tanks that sell fish while you're away, a repair bench, a sell bin, a trash can, a delivery area and a shop PC. Buy new tanks of different sizes and stock them. |
 | **Repair** | Broken filters, heaters and pumps can be fixed at the repair bench (timing minigame plus a Spare Parts Kit), then installed or sold. |
@@ -59,11 +59,12 @@ in code at runtime**. The repo contains almost no binary assets.
 |---|---|
 | WASD / Space / Shift / C or Ctrl | Move / jump / sprint / crouch toggle |
 | Mouse | Look |
-| 1 – 9, mouse wheel | Tools: Hands, Net, Magnet Scraper, Sponge, Gravel Vac, Algae Brush, Siphon Hose, Pressure Washer, Shrink Ray (locked tools are bought in AquaMart) |
-| Hold LMB + move mouse | Scrub / scrape / vacuum / brush: the tool stays on the surface and the mouse moves it (faster = cleaner). Net: dip it into the tank and sweep it through the fish (mouse wheel = depth) |
+| 1 – 9, mouse wheel | Tools: Hands, Net, Sponge, Gravel Vac, Algae Brush, Siphon Hose, Pressure Washer, Shrink Ray (locked tools are bought in AquaMart) |
+| Hold LMB + move mouse | Scrub / vacuum / brush: the tool stays on the surface and the mouse moves it (faster = cleaner). Net: dip it into the tank and sweep it through the fish (mouse wheel = depth) |
 | LMB | Siphon: click 3× to pump, then hold to drain. Trailer hose: hold to fill. Washer: blast. With hands: pick up |
 | RMB | Hands shove, net slaps, take a fish out of your pocket, throw what you hold (a tiny friend too) |
-| R | Sponge: wring it out |
+| R | Sponge: wring it out (a full one only smears) |
+| E at a tank with fish (empty hands) | Feed them: shake the food tin over the water |
 | E at the trailer reel / G | Grab the FRESH (green) or SALT (blue) hose / hang it back up |
 | Q / R (holding an item) | Rotate the held item. V (shop): floor grid on / off |
 | Holding decor or a plant at a tank | Decorate view: the camera zooms in, the glass fades and the piece stands on the gravel. Q / R or the mouse wheel turn it in 15° steps, LMB sets it down |
@@ -84,7 +85,7 @@ in code at runtime**. The repo contains almost no binary assets.
 | E at a tiny player / E at a tank | Pick them up (they ride on your palm) / drop them into the tank |
 | Tiny: WASD + mouse, Space / Ctrl | Swim in the tank, up / down. Hold LMB: scrub the glass from inside, pull snails, chip lime crust. E at the surface: climb out. Hold R on the floor: grow back |
 | Tiny: E at a decor car / sub / UFO / boat / duck / bathtub | Get in and drive it: W/S, A/D (flyers: Space / Ctrl up / down), Shift boost, LMB honk, mouse orbits the camera, E get out. E at a chest: open / close it |
-| Tiny: 1 – 5, mouse wheel | Tools you take into the tank: Hands, Scraper (glass, crust), Sponge (glass, decor), Gravel Vac (gravel, snails), Brush (all-rounder) |
+| Tiny: 1 – 5, mouse wheel | Tools you take into the tank: Hands, Sponge (glass, decor), Gravel Vac (gravel, snails), Brush (all-rounder) |
 | TAB | Phone (apps include Trophies: 21 crew trophies with bronze / silver / gold tiers, and career stats) |
 | T | Chat |
 | Z / X / H | Wave / dance / high five (with a nearby player) |

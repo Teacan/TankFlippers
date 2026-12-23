@@ -5,7 +5,7 @@ namespace TF
 {
     public enum ItemCat : byte { Tool, Equipment, Decor, Plant, Supply, Tank, Part }
     public enum EquipType : byte { None, Filter, Heater, Light, AirPump, Skimmer }
-    public enum ToolId : byte { Hands, Net, Scraper, Sponge, GravelVac, Brush, Hose, Washer, Shrink, Pickaxe, Mop, Count }
+    public enum ToolId : byte { Hands, Net, Sponge, GravelVac, Brush, Hose, Washer, Shrink, Pickaxe, Mop, Count }
 
     /// <summary>Prop models built procedurally by PropArt.</summary>
     public enum PM : ushort
@@ -165,9 +165,10 @@ namespace TF
             Add("Fish Food Deluxe", ItemCat.Supply, PM.None, 10, 0, 0, "Happy fish sell for more.");
 
             // ---------------- tools
-            Tl("Turbo Scraper", ToolId.Scraper, 2, 150, 1, "Bigger blade, stronger magnet. +60% scraping speed.");
-            Tl("Diamond Scraper", ToolId.Scraper, 3, 600, 4, "Cuts algae like butter. +150% speed.");
-            Tl("Mega Sponge", ToolId.Sponge, 2, 120, 1, "Absorbs 300% more grime.");
+            // (the magnet scraper is gone: its first upgrade is bought back when an old save loads, the second is a brush now)
+            RetiredScraper = Add("Turbo Scraper", ItemCat.Part, PM.None, 150, 1, 0, "Discontinued.").Hide().id;
+            Tl("Diamond Brush", ToolId.Brush, 3, 600, 4, "Diamond-tipped bristles. Algae inside the glass comes off like butter.");
+            Tl("Mega Sponge", ToolId.Sponge, 2, 120, 1, "Twice the muscle, and it soaks up two and a half times as much before it only smears.");
             Tl("Gravel Vac XL", ToolId.GravelVac, 2, 200, 2, "Wider nozzle, more suck.");
             Tl("Nano Gravel Vac", ToolId.GravelVac, 3, 700, 5, "Sucks up dirt from another dimension.");
             Tl("Wire Brush", ToolId.Brush, 2, 140, 2, "Stiff bristles for stubborn algae.");
@@ -241,8 +242,8 @@ namespace TF
             Add("Sea Grass", ItemCat.Decor, PM.SeaGrass, 18, 0, 3, "Long green blades that sway in the filter current.").Th("nature");
             // the tiny diver's own tool: the pickaxe everyone starts with, the drill is the upgrade
             Tl("Mini Drill", ToolId.Pickaxe, 2, 260, 2, "For tiny divers: a pocket drill that grinds lime crust away three times faster than the pickaxe.");
-            // late sponge upgrade: two magnetic pads, one on each side of the pane
-            Tl("Magnet Sponge", ToolId.Sponge, 3, 780, 6, "Two pads held together by a magnet through the glass: every stroke cleans the outside and the inside at once.");
+            // mid-game sponge upgrade: two magnetic pads, one on each side of the pane
+            Tl("Magnet Sponge", ToolId.Sponge, 3, 560, 5, "A second pad rides along inside the tank, held on by a magnet: every stroke cleans the outside AND the inside of the glass.");
             // outdoor pond gear: weatherproof, big, and far too ugly for a living room
             Eq("Pond Box Filter", EquipType.Filter, 1, PM.PondFilter, 150, 1, "A green box full of sponges that sits on the edge of a garden pond and pours clean water back in. Ponds only.").Pd();
             Eq("UV Pond Filter", EquipType.Filter, 2, PM.PondFilterUV, 420, 3, "Pond filter with a UV clarifier that zaps green water clear. Ponds only.").Pd();
@@ -251,7 +252,7 @@ namespace TF
             SaltMix = ByModel(PM.SaltBag).id; SpareParts = ByModel(PM.NewPart).id;
         }
 
-        public static int TankNano, TankStd, TankBig, TankReef, Bucket, Package, FishBag, Boot, Can, Sock, SaltMix, SpareParts, GravelFirst, TableCase, CleanTable, Creation, CustomTank;
+        public static int TankNano, TankStd, TankBig, TankReef, Bucket, Package, FishBag, Boot, Can, Sock, SaltMix, SpareParts, GravelFirst, TableCase, CleanTable, Creation, CustomTank, RetiredScraper;
 
         // ---------------------------------------------------------------- custom tanks (Glass Act)
         /// <summary>Sizes come in 5 cm steps. The limits are only what fits through the shop and under its ceiling.</summary>
@@ -367,17 +368,16 @@ namespace TF
             return best;
         }
 
-        public static readonly string[] ToolNames = { "Hands", "Fish Net", "Magnet Scraper", "Sponge", "Gravel Vac", "Algae Brush", "Siphon Hose", "Pressure Washer", "Shrink Ray", "Tiny Pickaxe", "Mop" };
+        public static readonly string[] ToolNames = { "Hands", "Fish Net", "Sponge", "Gravel Vac", "Algae Brush", "Siphon Hose", "Pressure Washer", "Shrink Ray", "Tiny Pickaxe", "Mop" };
         public static readonly string[] ToolHints =
         {
             // (keys in [brackets] so In.Prompt can rename them for a gamepad)
             // (a no-break space after a key keeps "[F] pocket" on one line)
             "Pick up, place and carry things.   [RMB] shove",
             "[Hold LMB] at a tank to dip the net in, then chase fish with the mouse ([Scroll] depth).   [E] release   [F] pocket",
-            "[Hold LMB] on the glass and move the mouse to scrape the INSIDE. Too fast and the inner magnet slips off!",
-            "[Hold LMB] on the glass and scrub with the mouse (OUTSIDE glass, equipment).   [R] wring it out",
+            "[Hold LMB] on the glass and scrub (OUTSIDE, equipment). A full one only smears!   [R] wring it out",
             "[Hold LMB] in the gravel and move it around. When it clogs, let go so the gravel drops.",
-            "[Hold LMB] on decor, plants or the inside of the glass and scrub with the mouse.",
+            "[Hold LMB] on the INSIDE of the glass, decor or plants and scrub with the mouse.",
             "Click [LMB] 3x at a tank to pump the siphon, then hold to drain. Fill tanks at the water trailer!",
             "[LMB] BLAST dirt off anything (stronger up close). Do not point at friends. (Point at friends.)",
             "[LMB] zap a friend down to pocket size (zap again to undo). [E] picks them up, [E] at a tank drops them in to clean it from the inside.   Alone: [RMB] at a tank shrinks YOU and dives in.",

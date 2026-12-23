@@ -132,14 +132,14 @@ namespace TF
                 if (n.round > 0)
                 {
                     // give way to the ring
-                    On(n.round + 0.9f, () => { for (float x = -Hf + 0.3f; x < -0.2f; x += 0.7f) mb.Box(new Vector3(x + 0.2f, 0.004f, 0), new Vector3(0.4f, 0.008f, 0.3f), line); });
-                    On(n.round + 5.6f, () => { for (float x = -Hf + 0.5f; x < Hf - 0.3f; x += 0.9f) mb.Box(new Vector3(x, 0.004f, 0), new Vector3(0.5f, 0.008f, 2.6f), line); });
+                    On(n.round + 0.9f, () => { for (float x = -Hf + 0.3f; x < -0.2f; x += 0.7f) mb.Box(new Vector3(x + 0.2f, 0.007f, 0), new Vector3(0.4f, 0.014f, 0.3f), line); });
+                    On(n.round + 5.6f, () => { for (float x = -Hf + 0.5f; x < Hf - 0.3f; x += 0.9f) mb.Box(new Vector3(x, 0.007f, 0), new Vector3(0.5f, 0.014f, 2.6f), line); });
                     continue;
                 }
-                On(7.0f, () => { for (float x = -Hf + 0.5f; x < Hf - 0.3f; x += 0.9f) mb.Box(new Vector3(x, 0.004f, 0), new Vector3(0.5f, 0.008f, 2.8f), line); });
+                On(7.0f, () => { for (float x = -Hf + 0.5f; x < Hf - 0.3f; x += 0.9f) mb.Box(new Vector3(x, 0.007f, 0), new Vector3(0.5f, 0.014f, 2.8f), line); });
                 // stop line (lights) or a dashed give-way line (side road of a T)
-                if (n.lights) On(8.85f, () => mb.Box(new Vector3(-Hf * 0.5f, 0.004f, 0), new Vector3(Hf - 0.2f, 0.008f, 0.3f), line));
-                else if (net.IsStem(ni, a.edge)) On(8.85f, () => { for (float x = -Hf + 0.3f; x < -0.2f; x += 0.7f) mb.Box(new Vector3(x + 0.2f, 0.004f, 0), new Vector3(0.4f, 0.008f, 0.3f), line); });
+                if (n.lights) On(8.85f, () => mb.Box(new Vector3(-Hf * 0.5f, 0.007f, 0), new Vector3(Hf - 0.2f, 0.014f, 0.3f), line));
+                else if (net.IsStem(ni, a.edge)) On(8.85f, () => { for (float x = -Hf + 0.3f; x < -0.2f; x += 0.7f) mb.Box(new Vector3(x + 0.2f, 0.007f, 0), new Vector3(0.4f, 0.014f, 0.3f), line); });
             }
         }
     }

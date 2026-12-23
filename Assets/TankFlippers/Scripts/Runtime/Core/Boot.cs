@@ -103,6 +103,7 @@ namespace TF
                 Physics.IgnoreLayerCollision(Layers.Water, i, true);
                 Physics.IgnoreLayerCollision(Layers.Fish, i, true);
                 Physics.IgnoreLayerCollision(Layers.PlayerBlock, i, i != Layers.LocalPlayer && i != Layers.Player);
+                Physics.IgnoreLayerCollision(Layers.Npc, i, true); // they step aside by themselves (Npc.Manners)
             }
             UpdateOutlineScale();
             Shader.SetGlobalFloat("_TF_RoomLight", 1f);

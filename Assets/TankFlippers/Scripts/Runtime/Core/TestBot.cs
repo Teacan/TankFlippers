@@ -300,9 +300,9 @@ namespace TF
                 // drain
                 Cmd(w => w.B(TF.Cmd.Water).I(jt.id).F(-0.9f).B((byte)Water.Fresh));
                 yield return new WaitForSeconds(1f);
-                // scrape inside glass with the scraper
+                // brush the inside of the glass
                 yield return FaceTank(jt, 0.75f, 0.0f, -0.15f);
-                PlayerTools.I.SetTool(ToolId.Scraper);
+                PlayerTools.I.SetTool(ToolId.Brush);
                 yield return new WaitForSeconds(0.5f);
                 In.FakeLMB = true;
                 float yaw0 = PlayerController.I.transform.eulerAngles.y;
@@ -599,7 +599,7 @@ namespace TF
             float far0 = tv.panes[1].LayerClean01(0);
             var inPos = tv.transform.TransformPoint(new Vector3(0.1f, tv.baseY + 0.02f, -s.z * 0.5f + 0.75f));
             yield return LookFrom(inPos, tv.transform.TransformPoint(new Vector3(0, tv.glassBottom + s.y * 0.4f, -s.z * 0.5f)));
-            PlayerTools.I.SetTool(ToolId.Scraper);
+            PlayerTools.I.SetTool(ToolId.Brush);
             yield return new WaitForSeconds(0.4f);
             In.FakeLMB = true;
             for (float t = 0; t < 3.5f; t += Time.deltaTime)
@@ -886,31 +886,40 @@ namespace TF
             var tk = FirstTank();
             if (tk == null) { Log("CLEANFEEL FAIL: no tank"); Application.Quit(); yield break; }
             var tv = tk.v; var sz = tv.spec.size; var pane = tv.panes[0];
-            foreach (var ps in tv.panes) ps.Generate(99, 1f, DirtKind.Smudge, 1);
+            foreach (var ps in tv.panes) ps.Generate(99, 0.5f, DirtKind.Smudge, 1);
             PlayerTools.I.SetTool(ToolId.Sponge);
             yield return FaceTank(tk, 0.75f, 0.0f);
             yield return Boot.Shot("c01_card");
+            {
+                // a push moves dirt, it never makes or loses any
+                long s0 = pane.layerSum[1]; int mv = 0;
+                for (int i = 0; i < 40; i++) mv += pane.Smear(new Vector3(0.1f + 0.1f * Mathf.Sin(i * 0.7f), 0.05f * Mathf.Cos(i), 0), new Vector3(0.03f * Mathf.Cos(i * 0.7f), 0.02f * Mathf.Sin(i * 1.3f), 0), 0.08f, 1);
+                Log("smear: moved " + mv + ", dirt " + s0 + " -> " + pane.layerSum[1] + (mv > 5000 && s0 == pane.layerSum[1] ? "  SMEAR OK" : "  SMEAR FAIL"));
+            }
             // grime effect: same swipes with a fresh and a filthy sponge on fresh dirt
-            float[] removed = new float[2];
+            float[] removed = new float[2]; long shifted = 0; int dbg = 0;
             for (int k = 0; k < 2; k++)
             {
-                PlayerTools.SpongeGrime = k == 0 ? 0f : 0.9f;
+                var cells0 = (byte[])pane.data.Clone();
+                PlayerTools.SpongeGrime = k == 0 ? 0f : 1f;
                 long before = pane.layerSum[1];
                 In.FakeLMB = true;
                 for (float t = 0; t < 1.6f; t += Time.deltaTime)
                 {
                     PlayerController.I.LookAtPoint(tv.transform.TransformPoint(new Vector3((k == 0 ? -0.25f : 0.25f) * sz.x + Mathf.Sin(t * 7f) * sz.x * 0.12f, tv.glassBottom + sz.y * (0.4f + 0.15f * Mathf.Sin(t * 5f)), sz.z * 0.5f)));
                     if (k == 0) PlayerTools.SpongeGrime = Mathf.Min(PlayerTools.SpongeGrime, 0.05f);
-                    else PlayerTools.SpongeGrime = 0.9f;
+                    else { if (PlayerTools.SpongeGrime < 1f || !PlayerTools.I.engaged) dbg++; PlayerTools.SpongeGrime = 1f; }
                     yield return null;
                 }
                 In.FakeLMB = false;
                 yield return new WaitForSeconds(0.2f);
                 removed[k] = before - pane.layerSum[1];
+                if (k == 1) { PlayerController.I.LookAtPoint(tv.transform.TransformPoint(new Vector3(0.1f, tv.glassBottom + sz.y * 0.45f, sz.z * 0.5f))); yield return null; for (int i = 0; i < cells0.Length; i++) shifted += Mathf.Abs(cells0[i] - pane.data[i]); yield return Boot.Shot("c01b_smear"); }
             }
-            Log("sponge: fresh removed " + removed[0] + ", filthy removed " + removed[1] + (removed[1] < removed[0] * 0.5f && removed[0] > 0 ? "  GRIME EFFECT OK" : "  GRIME EFFECT FAIL"));
+            // a full sponge takes nothing off, but it does push the dirt around
+            Log("sponge: fresh removed " + removed[0] + ", full removed " + removed[1] + " and pushed " + shifted / 2 + " around (" + dbg + " odd frames)" + (Mathf.Abs(removed[1]) < removed[0] * 0.01f && removed[0] > 0 && shifted / 2 > removed[0] * 0.1f ? "  GRIME EFFECT OK" : "  GRIME EFFECT FAIL"));
             // grime fill rate: a full 6 s of scrubbing on fresh dirt from zero
-            foreach (var ps in tv.panes) ps.Generate(7, 1f, DirtKind.Smudge, 1);
+            foreach (var ps in tv.panes) ps.Generate(7, 0.6f, DirtKind.Smudge, 1);
             PlayerTools.SpongeGrime = 0;
             In.FakeLMB = true;
             for (float t = 0; t < 6f; t += Time.deltaTime)
@@ -921,7 +930,12 @@ namespace TF
             }
             In.FakeLMB = false;
             float g6 = PlayerTools.SpongeGrime;
-            Log("sponge grime after 6 s of scrubbing: " + g6.ToString("0.00") + (g6 > 0.1f && g6 < 0.8f ? "  GRIME RATE OK" : "  GRIME RATE FAIL"));
+            // the starter sponge is full after about a pane of thick smudges
+            Log("sponge grime after 6 s of scrubbing: " + g6.ToString("0.00") + ", pane " + (pane.LayerClean01(1) * 100f).ToString("0") + " % clean" + (g6 > 0.6f ? "  GRIME RATE OK" : "  GRIME RATE FAIL"));
+            In.FakeKey = UnityEngine.InputSystem.Key.R; In.FakeKeyFrame = Time.frameCount + 1; yield return new WaitForSeconds(0.25f);
+            yield return Boot.Shot("c03_wring");
+            yield return new WaitForSeconds(0.6f);
+            Log("wrung out: grime " + PlayerTools.SpongeGrime.ToString("0.00") + (PlayerTools.SpongeGrime < 0.01f ? "  WRING OK" : "  WRING FAIL"));
             // sticky: sweep the aim well past the side of the tank while holding the sponge on
             yield return FaceTank(tk, 0.75f, 0.0f);
             PlayerTools.SpongeGrime = 0;
@@ -1543,6 +1557,151 @@ namespace TF
         }
 
         /// <summary>Dirt visibility: prop masks, faint dirt film and the near-done outline (-tf_test dirt).</summary>
+        /// <summary>Straight to a job at a location (helper for the picture and scan tests).</summary>
+        public static IEnumerator GoTo(int loc)
+        {
+            Meta.I.board.Insert(0, Jobs.Make(loc, new System.Random(5 + loc), Meta.I.Level));
+            Cmd(w => w.B(TF.Cmd.AcceptJob).I(0)); yield return new WaitForSeconds(0.3f);
+            Cmd(w => w.B(TF.Cmd.Travel).I(1)); yield return new WaitForSeconds(2.5f);
+            HUD.CloseAllPopups();
+        }
+
+        /// <summary>Life in and around a tank (-tf_test tanklife): the gravel stones, snails and lime crust sit on real surfaces,
+        /// bucket fish swim forwards, feeding (tin, flakes, nibbling), customers make room instead of pushing (tl01..).</summary>
+        public static IEnumerator TankLife()
+        {
+            Options.Name = "Tester"; Options.Char = TestChar(3);
+            Session.Delete(3);
+            Session.Host(3, false);
+            yield return WaitGame();
+            Cmd(w => w.B(TF.Cmd.AcceptJob).I(0));
+            yield return new WaitForSeconds(0.5f);
+            Cmd(w => w.B(TF.Cmd.Travel).I(1));
+            yield return new WaitForSeconds(2.5f);
+            HUD.CloseAllPopups();
+            var jt = FirstTank();
+            if (jt == null) { Log("TANKLIFE FAIL: no tank"); Application.Quit(); yield break; }
+            var tv = jt.v; var tr = tv.transform; var sz = tv.spec.size; int tid = jt.id;
+            foreach (var p in tv.panes) { p.Stroke(Vector3.zero, 5f, 255, 0); p.Stroke(Vector3.zero, 5f, 255, 1); }
+            jt.murk = 0; tv.SetWater(jt.level, 0, jt.type);
+
+            // ---- 1. the gravel: dirty on the left, clean on the right
+            for (float x = 0; x < sz.x * 0.5f; x += 0.02f) for (float z = -sz.z * 0.5f; z < sz.z * 0.5f; z += 0.02f) tv.gravel.Stroke(new Vector3(x, tv.baseY, z), 0.03f, 255, 0);
+            yield return FaceTank(jt, 0.42f, -0.25f);
+            yield return Boot.Shot("tl01_gravel");
+            yield return LookFrom(tr.TransformPoint(new Vector3(0, 0, sz.z * 0.5f + 0.35f)) - Vector3.up * tr.position.y + Vector3.up * (World.I.root.position.y + 0.35f), tr.TransformPoint(new Vector3(0.02f, tv.baseY, 0)));
+            yield return Boot.Shot("tl02_gravel_top");
+
+            // ---- 2. growths: on real surfaces only; the ones on a piece of decor drop when it's taken away
+            for (int i = 0; i < 24; i++) World.I.S_SpawnGrowth(jt, i % 2 == 0 ? World.Snail : World.Crust, 0.8f);
+            yield return new WaitForSeconds(0.5f);
+            int bad = 0, total = 0, onDecor = 0; PropRt host = null; GrowthRt hostG = null;
+            foreach (var g in World.I.growths.Values)
+            {
+                if (g.tank != tid) continue;
+                total++;
+                if (!World.I.Seated(jt, g.pos, g.nrm)) bad++;
+                foreach (var p in World.I.props.Values)
+                {
+                    if (p.tank != tid || p.slot >= 0 || PropView.IsPlant(p.def.model)) continue;
+                    var wp = tr.TransformPoint(g.pos); var wn = tr.TransformDirection(g.nrm);
+                    if (MeshRay.Cast(p.v.mf.sharedMesh, p.v.mf.transform, wp + wn * 0.01f, -wn, 0.02f, out _, out _)) { onDecor++; if (host == null || g.kind == World.Snail) { host = p; hostG = g; } break; }
+                }
+            }
+            Log("growths " + total + ", in mid-water " + bad + ", on decor " + onDecor + (total > 8 && bad == 0 ? "  SEATED OK" : "  SEATED FAIL"));
+            yield return FaceTank(jt, 0.45f, -0.05f);
+            yield return Boot.Shot("tl03_growths");
+            if (host != null)
+            {
+                var hp = tr.TransformPoint(hostG.pos); var hn = tr.TransformDirection(hostG.nrm); hn.y = 0;
+                yield return LookFrom(new Vector3(hp.x, World.I.root.position.y, 0) + new Vector3(0, 0, tr.TransformPoint(new Vector3(0, 0, sz.z * 0.5f + 0.32f)).z), hp);
+                yield return Boot.Shot("tl04_on_decor");
+                int hid = host.id; Cmd(w => w.B(TF.Cmd.Hold).I(hid));
+                yield return new WaitForSeconds(5f);
+                int bad2 = 0; foreach (var g in World.I.growths.Values) if (g.tank == tid && !World.I.Seated(jt, g.pos, g.nrm)) bad2++;
+                Log("took the " + host.def.name + " away: in mid-water " + bad2 + (bad2 == 0 && host.holder != World.NoOne ? "  RESEAT OK" : "  RESEAT FAIL"));
+                yield return Boot.Shot("tl05_reseated");
+                Cmd(w => w.B(TF.Cmd.DropAll)); yield return new WaitForSeconds(0.6f);
+            }
+            else Log("RESEAT SKIP (nothing grew on decor)");
+
+            // ---- 3. bucket fish swim forwards whichever way the bucket is turned
+            var bucket = FindProp(p => p.def.model == PM.Bucket);
+            World.I.TestFillBucket(bucket);
+            int moved = 0; foreach (var f in new System.Collections.Generic.List<FishRt>(World.I.fish.Values)) if (f.c == FC.Tank && f.cid == tid && moved < 2) { World.I.S_MoveFish(f, FC.Bucket, bucket.id, Vector3.zero); moved++; }
+            World.I.Commit();
+            float worst = 1f;
+            foreach (var yaw in new[] { 0f, 90f, 200f })
+            {
+                bucket.T.rotation = Quaternion.Euler(0, yaw, 0); yield return null; yield return null;
+                var last = new System.Collections.Generic.Dictionary<int, Vector3>();
+                foreach (var f in World.I.fish.Values) if (f.c == FC.Bucket) last[f.a.uid] = f.v.transform.position;
+                yield return new WaitForSeconds(0.15f);
+                foreach (var f in World.I.fish.Values) if (f.c == FC.Bucket && last.TryGetValue(f.a.uid, out var lp)) worst = Mathf.Min(worst, Vector3.Dot(f.v.transform.forward, (f.v.transform.position - lp).normalized));
+            }
+            Log("bucket fish " + moved + ": heading vs swimming direction, worst " + worst.ToString("0.00") + (moved > 0 && worst > 0.8f ? "  BUCKETFISH OK" : "  BUCKETFISH FAIL"));
+            var bp = bucket.T.position;
+            yield return LookFrom(bp + World.I.root.TransformDirection(new Vector3(0.5f, 0.02f, 0.5f)), bp + Vector3.up * 0.2f);
+            yield return Boot.Shot("tl06_bucket");
+
+            // ---- 4. feeding
+            PlayerTools.I.SetTool(ToolId.Hands);
+            foreach (var f in new System.Collections.Generic.List<FishRt>(World.I.fish.Values)) if (f.c == FC.Bucket) World.I.S_MoveFish(f, FC.Tank, tid, new Vector3(0, tv.glassBottom + sz.y * 0.4f, 0));
+            World.I.Commit();
+            Meta.I.supplies[2] = 3;
+            yield return FaceTank(jt, 0.75f, 0.12f, 0.1f); yield return new WaitForSeconds(0.3f);
+            In.FakeKey = UnityEngine.InputSystem.Key.E; In.FakeKeyFrame = Time.frameCount + 1;
+            yield return new WaitForSeconds(0.62f); yield return Boot.Shot("tl07_feed_shake");
+            yield return new WaitForSeconds(0.35f); yield return Boot.Shot("tl07b_feed_shake");
+            var meal = Feeding.At(tid); int most = meal != null ? meal.Left : 0;
+            yield return new WaitForSeconds(1.2f); if (meal != null) most = Mathf.Max(most, meal.Left + meal.Eaten); yield return Boot.Shot("tl08_feed_float");
+            yield return LookFrom(tr.TransformPoint(new Vector3(0.1f, 0, sz.z * 0.5f + 0.3f)) - Vector3.up * (tr.position.y - World.I.root.position.y), tr.TransformPoint(new Vector3(0.05f, tv.WaterTopLocal - 0.05f, 0)));
+            yield return new WaitForSeconds(1f); yield return Boot.Shot("tl09_feed_eat");
+            yield return new WaitForSeconds(2f); yield return Boot.Shot("tl10_feed_sink");
+            yield return new WaitForSeconds(4f);
+            Log("feeding: " + most + " flakes, " + (meal != null ? meal.Eaten : 0) + " eaten, food left " + Meta.I.supplies[2] + (most > 30 && meal != null && meal.Eaten > most * 0.4f && Meta.I.supplies[2] == 2 ? "  FEED OK" : "  FEED FAIL"));
+
+            // ---- 5. the customer walks round the player, and makes room when walked into
+            var cust = World.I.CustomerNpc;
+            var spot = NavGrid.FreeSpot(World.I.root.TransformPoint(World.I.info.customerPos), 2f);
+            Vector3 a = spot, b = spot; float free = 0;
+            for (int k = 0; k < 16; k++)
+            {
+                var d = Quaternion.Euler(0, k * 22.5f, 0) * Vector3.forward;
+                float len = 0; while (len < 2.4f && NavGrid.Clear(spot, spot + d * (len + 0.2f)) && NavGrid.Clear(spot, spot - d * (len + 0.2f))) len += 0.2f;
+                if (len > free) { free = len; a = spot - d * len; b = spot + d * len; }
+            }
+            World.I.TestHoldNpc = true;
+            var side = Vector3.Cross(Vector3.up, (b - a).normalized);
+            yield return LookFrom(spot, a);
+            cust.transform.position = a; cust.goal = b;
+            var stood = PlayerController.I.transform.position; float push = 0, close = 99f, took = 0;
+            for (float t = 0; t < 12f; t += Time.deltaTime)
+            {
+                push = Mathf.Max(push, Vector3.Distance(PlayerController.I.transform.position, stood));
+                var d = cust.transform.position - PlayerController.I.transform.position; d.y = 0; close = Mathf.Min(close, d.magnitude);
+                took = t; var g = cust.transform.position - b; g.y = 0; if (g.magnitude < 0.15f) break;
+                yield return null;
+            }
+            Log("customer walks past (room " + free.ToString("0.0") + " m): player pushed " + push.ToString("0.00") + " m, closest " + close.ToString("0.00") + " m, " + took.ToString("0.0") + " s" + (push < 0.03f && close > 0.5f ? "  NPCPASS OK" : "  NPCPASS FAIL"));
+            // now the player walks straight at them
+            cust.goal = cust.transform.position; close = 99f; float pushed = 0;
+            var from = cust.transform.position + (a - b).normalized * 1.6f; from.y = PlayerController.I.transform.position.y;
+            yield return LookFrom(from, cust.transform.position + Vector3.up * 1.3f);
+            for (float t = 0; t < 1.6f; t += Time.deltaTime)
+            {
+                var want = PlayerController.I.transform.position + (b - a).normalized * 1.2f * Time.deltaTime;
+                PlayerController.I.Carry(want - PlayerController.I.transform.position); yield return null;
+                pushed = Mathf.Max(pushed, Vector3.Distance(PlayerController.I.transform.position, want));
+                var d = cust.transform.position - PlayerController.I.transform.position; d.y = 0; close = Mathf.Min(close, d.magnitude);
+                if (t > 1.1f && t - Time.deltaTime <= 1.1f) yield return Boot.Shot("tl11_make_room");
+            }
+            World.I.TestHoldNpc = false;
+            Log("walked at the customer: closest " + close.ToString("0.00") + " m, pushed back " + pushed.ToString("0.00") + " m" + (close > 0.3f && pushed < 0.06f ? "  NPCROOM OK" : "  NPCROOM FAIL"));
+            Session.Leave(false); yield return new WaitForSeconds(0.5f);
+            Application.Quit();
+        }
+
         public static IEnumerator Dirt()
         {
             Options.Name = "Tester"; Options.Char = TestChar(3);
@@ -1574,11 +1733,16 @@ namespace TF
                     foreach (var k in keep) if (Vector2.Distance(new Vector2(x / (pw / 2), y / (ph / 2)), k) < 0.2f) skip = true;
                     if (!skip) front.Stroke(new Vector3(x, y, 0), 0.03f, 255, 0);
                 }
+            // without the Eagle Eye perk nothing shows where dirt is left
+            yield return FaceTank(jt, 0.75f, 0.05f); yield return new WaitForSeconds(0.8f);
+            float noPerk = front.RevealShown(0);
+            yield return Boot.Shot("d00_no_perk");
+            Meta.I.perks[(int)Perk.EagleEye] = 1;
             Log("front glass inner clean " + front.LayerClean01(0).ToString("0.000") + " (outline from " + DirtSurface.RevealAt + ")");
             yield return FaceTank(jt, 0.75f, 0.05f);
             yield return new WaitForSeconds(0.8f);
-            Log("reveal shown " + front.RevealShown(0).ToString("0.00"));
-            Log(front.LayerClean01(0) >= DirtSurface.RevealAt && front.RevealShown(0) > 0.99f ? "REVEAL OK" : "REVEAL FAIL");
+            Log("reveal shown " + front.RevealShown(0).ToString("0.00") + ", without the perk " + noPerk.ToString("0.00"));
+            Log(front.LayerClean01(0) >= DirtSurface.RevealAt && front.RevealShown(0) > 0.99f && noPerk < 0.01f ? "REVEAL OK" : "REVEAL FAIL");
             yield return Boot.Shot("d01_glass_outline");
             // 2. a decor prop: scrub all but one side
             PropRt deco = null; foreach (var p in World.I.props.Values) if (p.v.dirt != null && p.v.dirt.initialSum > 0 && p.def.cat == ItemCat.Decor) { deco = p; break; }
@@ -1894,7 +2058,7 @@ namespace TF
             HUD.CloseAllPopups();
             var jt = FirstTank();
             if (jt != null) yield return FaceTank(jt, 1.0f, 0.0f, -0.3f);
-            PlayerTools.I.SetTool(ToolId.Scraper);
+            PlayerTools.I.SetTool(ToolId.Brush);
             In.FakeLMB = true;
             for (float k = 0; k < 3f; k += Time.deltaTime)
             {
@@ -2154,7 +2318,7 @@ namespace TF
             Log("new tank: box " + (box != null) + " tanks " + tanksBefore + " -> " + World.I.tanks.Count);
             // feed + sleep: passive shop sales overnight
             int food = Meta.I.supplies[2]; int ftid = tank.id;
-            Cmd(w => w.B(TF.Cmd.Feed).I(ftid)); yield return new WaitForSeconds(0.3f);
+            Cmd(w => w.B(TF.Cmd.Feed).I(ftid).V(Vector3.zero)); yield return new WaitForSeconds(0.3f);
             int fishShop = World.I.fish.Count, mSleep = Meta.I.money, day = Meta.I.day;
             Cmd(w => w.B(TF.Cmd.Sleep)); yield return new WaitForSeconds(1.5f);
             Log("fed (food " + food + " -> " + Meta.I.supplies[2] + "), slept day " + day + " -> " + Meta.I.day + " money " + mSleep + " -> " + Meta.I.money + " fish " + fishShop + " -> " + World.I.fish.Count);
@@ -2493,7 +2657,7 @@ namespace TF
 
         /// <summary>Sea Life Bay Ocean Park (18): nine tanks, five of them giants, only today's dirty; every gallery holds a player
         /// and is walkable up its stairs / spiral ramp; the lift carries you; diving in from a gallery at full size, scrubbing
-        /// inside, climbing out onto the gallery again; the pole scraper on a pane from the floor; visitors wander. Shots
+        /// inside, climbing out onto the gallery again; the Magnet Sponge on its pole on a pane from the floor; visitors wander. Shots
         /// pk01... -tf_shots 1 = pictures only. Prints PARK OK / FAIL.</summary>
         /// <summary>-tf_visit N (not a test: nothing drives the player and the game stays open): straight to a job location with a
         /// fresh level 13 game in hidden slot 7, to look at a place without playing up to its level first.</summary>
@@ -2638,11 +2802,14 @@ namespace TF
             }
             // ---- the pole from the floor
             {
-                PlayerTools.I.SetTool(ToolId.Scraper); var pane = blue.v.panes[0]; float c0 = pane.LayerClean01(0);
+                var magnet = ItemDB.All.Find(d => d.cat == ItemCat.Tool && d.tool == ToolId.Sponge && d.tier == 3);
+                if (!Meta.I.upgrades.Contains(magnet.id)) Meta.I.upgrades.Add(magnet.id);
+                PlayerTools.SpongeGrime = 0; PlayerTools.I.SetTool(ToolId.Hands); yield return null;
+                PlayerTools.I.SetTool(ToolId.Sponge); var pane = blue.v.panes[0]; float c0 = pane.LayerClean01(0), o0 = pane.LayerClean01(1);
                 yield return LookFrom(W(-7f, 0, -15.6f), W(-7f, 5.5f, -20.7f)); In.FakeLMB = true; In.FakeLMBFrame = Time.frameCount;
                 for (float k = 0; k < 4f; k += Time.deltaTime) { In.FakeLook = new Vector2(Mathf.Cos(k * 6f) * 22f, Mathf.Sin(k * 2f) * 9f); yield return null; }
-                In.FakeLook = Vector2.zero; yield return Boot.Shot(S("pole_scraper")); In.FakeLMB = false; yield return new WaitForSeconds(0.3f);
-                float c1 = pane.LayerClean01(0); Check("magnet scraper on the pole: " + (c0 * 100f).ToString("0.0") + " % -> " + (c1 * 100f).ToString("0.0") + " % in 4 s", c1 > c0 + 0.004f);
+                In.FakeLook = Vector2.zero; yield return Boot.Shot(S("pole_magnet")); In.FakeLMB = false; yield return new WaitForSeconds(0.3f);
+                float c1 = pane.LayerClean01(0), o1 = pane.LayerClean01(1); Check("Magnet Sponge on the pole, 4 s: inside " + (c0 * 100f).ToString("0.0") + " % -> " + (c1 * 100f).ToString("0.0") + " %, outside " + (o0 * 100f).ToString("0.0") + " % -> " + (o1 * 100f).ToString("0.0") + " %", c1 > c0 + 0.002f && o1 > o0 + 0.002f);
                 PlayerTools.I.SetTool(ToolId.Hands);
             }
             // ---- visitors
@@ -2675,7 +2842,7 @@ namespace TF
             HUD.CloseAllPopups();
             var rt = World.I.root; ulong cid = World.NoOne; NetPlayer cp = null; foreach (var p in NetPlayer.All) if (!p.IsOwner) { cid = p.OwnerClientId; cp = p; }
             Vector3 W(float x, float y, float z) => rt.TransformPoint(new Vector3(x, y, z));
-            PlayerTools.I.SetTool(ToolId.Scraper);
+            PlayerTools.I.SetTool(ToolId.Sponge);
             yield return LookFrom(W(5f, 0, -15.4f), W(5f, 5.5f, -20.7f)); In.FakeLMB = true; In.FakeLMBFrame = Time.frameCount;
             for (float k = 0; k < 3f; k += Time.deltaTime) { In.FakeLook = new Vector2(Mathf.Cos(k * 6f) * 22f, Mathf.Sin(k * 2f) * 9f); yield return null; }
             In.FakeLook = Vector2.zero; In.FakeLMB = false; PlayerTools.I.SetTool(ToolId.Hands);
@@ -3519,8 +3686,8 @@ namespace TF
                 yield return TinyLook(eye, c);
                 yield return TinyLook(eye, g.v != null ? g.v.Centre : c);
                 bool snail = g.kind == World.Snail;
-                // snails come off with the scraper, crust needs the diver's pickaxe (or drill)
-                PlayerTools.I.SetTool(snail ? ToolId.Scraper : ToolId.Pickaxe);
+                // snails come off with the brush, crust needs the diver's pickaxe (or drill)
+                PlayerTools.I.SetTool(snail ? ToolId.Brush : ToolId.Pickaxe);
                 yield return new WaitForSeconds(0.3f);
                 In.FakeLMB = true;
                 float tt = 0; bool shot = false;
@@ -3563,6 +3730,8 @@ namespace TF
             NetPlayer friend = null; foreach (var p in NetPlayer.All) if (p != NetPlayer.Local) friend = p;
             var t = WetTank();
             if (friend == null || t == null) { yield return Finish("SHRINKLAN FAIL (no friend / tank)"); yield break; }
+            t0 = 0; while (!friend.Arrived && t0 < 20) { t0 += Time.deltaTime; yield return null; } // still building the town (3-5 s)
+            yield return new WaitForSeconds(1f);
             ulong fid = friend.OwnerClientId;
             w.S_SpawnGrowth(t, World.Snail, 1f); w.S_SpawnGrowth(t, World.Snail, 1f); w.S_SpawnGrowth(t, World.Crust, 0.7f);
             int g0 = w.GrowthCount(t.id);
@@ -3721,7 +3890,7 @@ namespace TF
             yield return Boot.Shot("sh03_inside");
             // the cleaning tools come along into the tank
             var av = PlayerTools.I.Available();
-            bool toolsOk = av.Contains(ToolId.Sponge) && av.Contains(ToolId.Scraper) && av.Contains(ToolId.Brush) && av.Contains(ToolId.GravelVac) && av.Contains(ToolId.Pickaxe) && !av.Contains(ToolId.Shrink);
+            bool toolsOk = av.Contains(ToolId.Sponge) && av.Contains(ToolId.Brush) && av.Contains(ToolId.GravelVac) && av.Contains(ToolId.Pickaxe) && !av.Contains(ToolId.Shrink);
             Log("tiny tools " + string.Join(",", av));
             bool uwOk = Underwater.PassActive && Underwater.Amount > 0.9f;
             Log("underwater pass " + Underwater.PassActive + " amount " + Underwater.Amount.ToString("0.00"));
@@ -3744,10 +3913,10 @@ namespace TF
                 yield return Boot.Shot("sh03e_across");
             }
             Log("swimming " + PlayerController.I.Swimming + " stroke " + PlayerController.I.StrokeAmt.ToString("0.00"));
-            // pull every snail, chip every crust (with the scraper)
-            PlayerTools.I.SetTool(ToolId.Scraper);
+            // pull every snail, chip every crust
+            PlayerTools.I.SetTool(ToolId.Brush);
             yield return new WaitForSeconds(0.4f);
-            toolsOk &= PlayerTools.I.tool == ToolId.Scraper;
+            toolsOk &= PlayerTools.I.tool == ToolId.Brush;
             int removed = 0;
             yield return ClearGrowths(t, "sh04_snail", "sh05_crust", n => removed = n);
             // the mini drill (an upgrade) grinds a big crust away faster than the pickaxe
@@ -5005,7 +5174,7 @@ namespace TF
             HUD.CloseAllPopups();
             var jt = FirstTank();
             if (jt != null) yield return FaceTank(jt, 1.0f, 0.0f, -0.3f);
-            PlayerTools.I.SetTool(ToolId.Scraper);
+            PlayerTools.I.SetTool(ToolId.Brush);
             In.FakeLMB = true;
             for (float k = 0; k < 3f; k += Time.deltaTime)
             {

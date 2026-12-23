@@ -32,7 +32,7 @@ namespace TF
             n.rig = CharArt.Build(go.transform, CharArt.NpcLook(look, id * 31 + (kind == 1 ? Random.Range(0, 1000) : 0)), Layers.Default);
             var col = go.AddComponent<CapsuleCollider>();
             col.center = new Vector3(0, 0.9f, 0); col.height = 1.8f; col.radius = 0.3f;
-            go.layer = Layers.Interact;
+            go.layer = Layers.Npc;
             var it = go.AddComponent<Interact>(); it.kind = IK.Customer; it.id = id;
             // name tag + speech bubble
             n.nameTag = MakeText(go.transform, new Vector3(0, n.rig.height + 0.35f, 0), 1.6f, new Color(1, 1, 1, 0.85f));
@@ -189,6 +189,71 @@ namespace TF
         Vector3 pathGoal = Vector3.positiveInfinity; float pathRetry;
         static Vector3 Flat(Vector3 v) { v.y = 0; return v; }
 
+        // ------------------------------------------------------------------ manners: they never push a player about
+        const float Personal = 0.85f; // closer than this to a player and they make room
+        float excuseCd, asideT; Vector3 asideDir; int roundSide;
+        static readonly string[] Excuses = { "Oh, excuse me!", "Don't mind me.", "Sorry, sorry!", "After you!", "Oops, in your way.", "I'll just... over here." };
+
+        /// <summary>A player on this NPC's floor who takes up room (not tiny, not in the van).</summary>
+        static bool InTheWay(NetPlayer np, Vector3 pos, out Vector3 d)
+        {
+            d = Vector3.zero;
+            if (np == null || World.I == null || World.I.TinyState(np.OwnerClientId) != 0) return false;
+            d = np.transform.position - pos;
+            if (Mathf.Abs(d.y) > 1.2f) return false;
+            d.y = 0;
+            return true;
+        }
+
+        /// <summary>The direction to walk in: straight on, or round a player who stands in the way. Zero = wait.</summary>
+        Vector3 Around(Vector3 pos, Vector3 dir)
+        {
+            NetPlayer block = null; Vector3 bd = Vector3.zero; float near = 1.35f;
+            foreach (var np in NetPlayer.All)
+                if (InTheWay(np, pos, out var d) && d.magnitude < near && Vector3.Dot(d.normalized, dir) > 0.35f) { near = d.magnitude; block = np; bd = d; }
+            if (block == null) { roundSide = 0; return dir; }
+            var side = Vector3.Cross(Vector3.up, bd.normalized);
+            if (roundSide == 0) roundSide = Vector3.Dot(side, dir) >= 0 ? 1 : -1;
+            for (int k = 0; k < 2; k++)
+            {
+                // along a circle round the player, leaning outwards when too close
+                var way = (side * roundSide - bd.normalized * Mathf.Clamp(1.05f - near, -0.3f, 0.6f)).normalized;
+                if (NavGrid.Clear(pos, pos + way * 0.45f)) { pathGoal = Vector3.positiveInfinity; return way; }
+                roundSide = -roundSide;
+            }
+            return Vector3.zero;
+        }
+
+        /// <summary>A player walks right up to (or into) them: they take a step out of the way. Returns the speed walked at.</summary>
+        float StepAside(float dt)
+        {
+            excuseCd -= dt; asideT -= dt;
+            Vector3 away = Vector3.zero; float near = Personal;
+            foreach (var np in NetPlayer.All)
+                if (InTheWay(np, transform.position, out var d) && d.magnitude < near) { near = d.magnitude; away = d.sqrMagnitude > 1e-4f ? -d.normalized : transform.right; }
+            if (near >= Personal) { if (asideT < -0.2f) asideDir = Vector3.zero; return 0; }
+            if (asideDir == Vector3.zero || Vector3.Dot(asideDir, away) < 0.1f || !NavGrid.Clear(transform.position, transform.position + asideDir * 0.3f))
+            {
+                // straight back if there's room, else off to a side
+                asideDir = Vector3.zero;
+                foreach (var a in new[] { 0f, 40f, -40f, 75f, -75f })
+                {
+                    var c = Quaternion.Euler(0, a, 0) * away;
+                    if (NavGrid.Clear(transform.position, transform.position + c * 0.45f)) { asideDir = c; break; }
+                }
+                if (asideDir == Vector3.zero) return 0; // boxed in: the player simply squeezes past
+            }
+            asideT = 0.3f; pathGoal = Vector3.positiveInfinity;
+            float v = Mathf.Lerp(0.8f, 3.2f, Mathf.InverseLerp(Personal, 0.35f, near));
+            transform.position += asideDir * v * dt;
+            if (excuseCd <= 0 && near < 0.6f && bubbleT <= 0 && mood != 3)
+            {
+                excuseCd = 14f + Random.value * 12f;
+                Say(Excuses[Random.Range(0, Excuses.Length)]);
+            }
+            return Mathf.Max(0.6f, v * 0.7f);
+        }
+
         void Update()
         {
             float dt = Time.deltaTime;
@@ -218,11 +283,16 @@ namespace TF
             if (to.magnitude > 0.08f && reactT < 1.1f) // stand still for the first second of a reaction
             {
                 speed = mood == 3 ? 2.4f : 1.3f;
-                var step = to.normalized * Mathf.Min(speed * dt, to.magnitude);
-                transform.position = pos + step;
-                var rot = Quaternion.LookRotation(to.normalized);
-                transform.rotation = Quaternion.Slerp(transform.rotation, rot, 1 - Mathf.Exp(-8 * dt));
+                var way = Around(pos, to.normalized);
+                if (way == Vector3.zero) speed = 0; // someone is in the way and there's no way round: wait
+                else
+                {
+                    transform.position = pos + way * Mathf.Min(speed * dt, to.magnitude);
+                    transform.rotation = Quaternion.Slerp(transform.rotation, Quaternion.LookRotation(way), 1 - Mathf.Exp(-8 * dt));
+                }
             }
+            if (reactT < 1.1f) speed = Mathf.Max(speed, StepAside(dt));
+            pos = transform.position;
             rig.speed = speed;
             // look at nearest player when watching or angry
             Transform target = null; float best = 12f;
