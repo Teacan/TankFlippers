@@ -293,9 +293,9 @@ namespace TF
             float glass = pond ? v.AvgGlassAbsClean(0) : (v.AvgGlassAbsClean(0) + v.AvgGlassAbsClean(1)) * 0.5f;
             SetRow(1, pond ? "Walls" : "Glass", glass, Color.Lerp(UIKit.Coral, UIKit.Lime, glass), Mathf.FloorToInt(glass * 100) + "%");
             float grav = v.gravel != null ? v.gravel.Clean01 : 1f;
-            if (tk.gravelOut > 0.97f && !pond) SetRow(2, "Gravel", 0, UIKit.Coral, "none");
-            else if (tk.gravelOut > 0.01f && !pond) SetRow(2, "Gravel", 1 - tk.gravelOut, UIKit.Sun, Mathf.RoundToInt((1 - tk.gravelOut) * 100) + "% bed");
-            else SetRow(2, pond ? "Bottom" : "Gravel", grav, Color.Lerp(UIKit.Coral, UIKit.Lime, grav), Mathf.FloorToInt(grav * 100) + "%");
+            if (tk.gravelOut > 0.97f && !pond) SetRow(2, "Floor", 0, UIKit.Coral, "none");
+            else if (tk.gravelOut > 0.01f && !pond) SetRow(2, "Floor", 1 - tk.gravelOut, UIKit.Sun, Mathf.RoundToInt((1 - tk.gravelOut) * 100) + "% bed");
+            else SetRow(2, pond ? "Bottom" : "Floor", grav, Color.Lerp(UIKit.Coral, UIKit.Lime, grav), Mathf.FloorToInt(grav * 100) + "%");
             // air: only while a pump is unplugged (or the air is still coming back)
             bool air = tk.airOut || tk.oxygen < 0.995f;
             if (cardRows[3].row.gameObject.activeSelf != air) cardRows[3].row.gameObject.SetActive(air);

@@ -313,8 +313,8 @@ namespace TF
             info.tankSlots.Add(new TankSlot { spec = new TankSpec { size = new Vector3(3.6f, 1.6f, 1.2f), frame = 6, stand = 2, standHeight = 0.7f, substrate = 4, background = 2, seed = rng.Next() }, pos = new Vector3(-13.15f, 0, 2.5f), yaw = 90 });
             info.tankSlots.Add(new TankSlot { spec = new TankSpec { size = new Vector3(1.8f, 2.2f, 1.8f), frame = 2, stand = 4, standHeight = 0.3f, substrate = 1, background = 0, shape = 3, seed = rng.Next() }, pos = new Vector3(0, 0, 1.5f), yaw = 0 });
             info.tankSlots.Add(new TankSlot { spec = new TankSpec { size = new Vector3(2.4f, 1.0f, 0.8f), frame = 1, stand = 1, standHeight = 0.8f, substrate = 5, background = 4, seed = rng.Next() }, pos = new Vector3(13.4f, 0, -2.0f), yaw = -90 });
-            Label(root, "THE FLOODED FOREST", new Vector3(0, 3.75f, -D / 2 + 0.08f), 0, 0.5f, H("f0e4b0"));
-            Label(root, "LAKE MALAWI", new Vector3(-W + 0.08f, 2.75f, 2.5f), 90, 0.3f, H("f0e4b0"));
+            Label(root, "THE FLOODED FOREST", new Vector3(0, 4.15f, -D / 2 + 0.08f), 0, 0.5f, H("f0e4b0"));
+            Label(root, "LAKE MALAWI", new Vector3(-W + 0.08f, 3.05f, 2.5f), 90, 0.3f, H("f0e4b0"));
             Label(root, "AMAZON", new Vector3(W - 0.08f, 2.4f, -2.0f), -90, 0.3f, H("f0e4b0"));
             // jungle: big plants in the corners and along the walls, vines from the ceiling, a log and some rocks
             var plantSpots = new[] { new Vector3(-12.6f, 0, -8.6f), new Vector3(12.6f, 0, -8.6f), new Vector3(-12.6f, 0, 8.4f), new Vector3(12.6f, 0, 8.4f), new Vector3(-5.6f, 0, -7.0f), new Vector3(5.6f, 0, -7.0f), new Vector3(-13.0f, 0, -4.2f), new Vector3(13.0f, 0, 3.0f), new Vector3(-3.6f, 0, 8.8f), new Vector3(3.6f, 0, 8.8f) };

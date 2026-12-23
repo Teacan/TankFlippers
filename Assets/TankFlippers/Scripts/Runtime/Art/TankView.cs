@@ -73,10 +73,13 @@ namespace TF
         }
         /// <summary>Extra reach for the long-handled brush and the gravel vac in deep tanks (venues): 0 up to 1.2 m deep.</summary>
         public float DeepReach => spec.Pond || Giant ? 0f : Mathf.Clamp((spec.size.z - 1.2f) * 0.8f, 0f, 2.4f);
-        /// <summary>How far the rock wall (backdrop 2) reaches into the inner box from the back; fish keep clear of it.</summary>
+        /// <summary>How far a sculpted backdrop reaches into the inner box from the back; fish keep clear of it.</summary>
         public float backInset;
-        /// <summary>The 3D rock wall of a "Rock Wall" backdrop (null otherwise). It hides the back glass from the inside.</summary>
+        /// <summary>The sculpted wall of the backdrop (null with a poster or none). It hides the back glass from the inside, and
+        /// collects its algae instead of it (`backDirt`).</summary>
         public GameObject rockWall;
+        GameObject backRoot; BackWall backArt;
+        public DirtSurface backDirt;
         public bool RockWall => rockWall != null;
         public float WaterTopLocal => glassBottom + spec.size.y * 0.92f * Mathf.Clamp01(shownLevel < 0 ? level : shownLevel);
         public float WaterTopWorld => transform.TransformPoint(new Vector3(0, WaterTopLocal, 0)).y;
@@ -203,7 +206,7 @@ namespace TF
                     return baseH * (0.75f + back * 0.6f) + (n - 0.5f) * baseH * 0.35f;
                 };
                 substrateType = spec.substrate & 63; substrateH = baseH;
-                var g = Mats.MakeObj("Substrate", SubstrateMesh(substrateType), Mats.Vertex, transform, false);
+                var g = Mats.MakeObj("Substrate", SubstrateMesh(substrateType, out var growth, out float sway), Mats.Bed, transform, false);
                 substrateObj = g;
                 g.GetComponent<MeshRenderer>().receiveShadows = true;
                 baseY = glassBottom + baseH * 0.9f;
@@ -211,66 +214,19 @@ namespace TF
                 substrateCol.center = new Vector3(0, glassBottom + baseH * 0.5f, 0);
                 substrateCol.size = new Vector3(s.x - 0.01f, baseH, s.z - 0.01f);
                 gravel = g.AddComponent<DirtSurface>();
-                gravel.label = "Gravel";
+                gravel.label = FloorArt.Get(substrateType).name;
                 gravel.stones = true;
                 gravel.owner = this;
                 gravel.Setup(g.GetComponent<MeshRenderer>(), new Vector3(-s.x * 0.5f, glassBottom - 0.01f, -s.z * 0.5f), new Vector3(s.x, baseH * 2f + 0.02f, s.z),
                     Mathf.Clamp(Mathf.RoundToInt(s.x * 70), 16, 128), 1, Mathf.Clamp(Mathf.RoundToInt(s.z * 70), 12, 96));
                 g.layer = Layers.Prop;
+                Growth(growth, sway);
                 if ((spec.substrate & 64) != 0) ApplyGravelOut(1f);
                 if (shaped) BuildBulgeFloor(baseH);
             }
 
-            // ------------------------------------------------ background
-            if (spec.background != 0 && !pond)
-            {
-                var mb = new MB();
-                Texture2D bgTex;
-                var backLine = shaped ? TankShape.Pane(spec.shape, s, 1) : null;
-                switch (spec.background)
-                {
-                    case 2: bgTex = Tex.Noisy(Mats.Hex("5a6a7a"), Mats.Hex("2a3440"), 4f, 3, "bgrock"); break;
-                    case 3: bgTex = null; break;
-                    case 4: bgTex = Tex.Noisy(Mats.Hex("2a6a3a"), Mats.Hex("0e2a18"), 6f, 5, "bgjungle"); break;
-                    case 5: bgTex = Tex.Noisy(Mats.Hex("1a1040"), Mats.Hex("05030f"), 8f, 9, "bgspace"); break;
-                    default: bgTex = null; break;
-                }
-                Color32 top = spec.background == 1 ? C("1a5a9a") : spec.background == 3 ? C("08080a") : new Color32(255, 255, 255, 255);
-                Color32 bot = spec.background == 1 ? C("0a2040") : spec.background == 3 ? C("08080a") : new Color32(200, 200, 200, 255);
-                if (backLine != null)
-                {
-                    // follows the curved / bent back glass, just outside it
-                    var off = new List<Vector2>();
-                    for (int i = 0; i < backLine.Count; i++)
-                    {
-                        var p0 = backLine[Mathf.Max(0, i - 1)]; var p1 = backLine[Mathf.Min(backLine.Count - 1, i + 1)];
-                        var dd = (p1 - p0).normalized; off.Add(backLine[i] + new Vector2(-dd.y, dd.x) * 0.014f);
-                    }
-                    float u = 0;
-                    for (int i = 0; i < off.Count - 1; i++)
-                    {
-                        var p = off[i]; var q = off[i + 1]; float len = (q - p).magnitude;
-                        var nn = -new Vector3(-(q - p).normalized.y, 0, (q - p).normalized.x);
-                        int a = mb.Vert(new Vector3(p.x, glassBottom, p.y), nn, new Vector2(u, 0), bot);
-                        int b = mb.Vert(new Vector3(q.x, glassBottom, q.y), nn, new Vector2(u + len, 0), bot);
-                        int c = mb.Vert(new Vector3(q.x, glassBottom + s.y, q.y), nn, new Vector2(u + len, s.y), top);
-                        int d = mb.Vert(new Vector3(p.x, glassBottom + s.y, p.y), nn, new Vector2(u, s.y), top);
-                        mb.Quad(a, d, c, b);
-                        u += len;
-                    }
-                }
-                else
-                {
-                    int a = mb.Vert(new Vector3(-s.x * 0.5f, glassBottom, -s.z * 0.5f - 0.012f), Vector3.forward, new Vector2(0, 0), bot);
-                    int b = mb.Vert(new Vector3(s.x * 0.5f, glassBottom, -s.z * 0.5f - 0.012f), Vector3.forward, new Vector2(s.x, 0), bot);
-                    int c = mb.Vert(new Vector3(s.x * 0.5f, glassBottom + s.y, -s.z * 0.5f - 0.012f), Vector3.forward, new Vector2(s.x, s.y), top);
-                    int d = mb.Vert(new Vector3(-s.x * 0.5f, glassBottom + s.y, -s.z * 0.5f - 0.012f), Vector3.forward, new Vector2(0, s.y), top);
-                    mb.Quad(a, b, c, d);
-                }
-                var mat = Mats.Toon(Color.white, bgTex, true, 0f, 0f, "bg" + spec.background);
-                Mats.MakeObj("Background", mb.ToMesh("bg"), mat, transform, false);
-                if (spec.background == 2) BuildRockWall(s, backLine);
-            }
+            // ------------------------------------------------ backdrop
+            BuildBackdrop();
 
             // ------------------------------------------------ water
             {
@@ -422,6 +378,7 @@ namespace TF
             bubbles = Fx.MakeBubbles(transform, bubbleAt, s.y * 0.9f);
             if (Giant) { var bm = bubbles.main; bm.scalingMode = ParticleSystemScalingMode.Hierarchy; }
             if (pond) BuildLilies(s, rng);
+            PlaceBackGear();
 
             SetWater(level, murk, waterType);
         }
@@ -429,134 +386,74 @@ namespace TF
         // ------------------------------------------------------------------ unusual shapes (Glass Act)
         bool shaped; List<Vector2> outline;
 
-        /// <summary>A cliff of faceted rock along the inside of the back glass: boulders, crags and ledges with moss on top,
-        /// grown out of the gravel. Deterministic from the tank's seed, so every peer builds the same rocks.</summary>
-        void BuildRockWall(Vector3 s, List<Vector2> backLine)
+        /// <summary>The poster behind the glass and the sculpted wall in front of it (BackArt). Deterministic from the tank's seed,
+        /// so every peer builds the same stones and leaves.</summary>
+        void BuildBackdrop()
         {
-            int seed = spec.seed * 31 + 7;
-            var line = new List<Vector2>();
-            if (backLine != null) line.AddRange(backLine);
+            if (backRoot != null) { backRoot.SetActive(false); Destroy(backRoot); }
+            backRoot = null; rockWall = null; backArt = null; backDirt = null; backInset = 0;
+            if (spec.background == 0 || spec.Pond) return;
+            var s = spec.size; var line = new List<Vector2>();
+            if (shaped) line.AddRange(TankShape.Pane(spec.shape, s, 1));
             else { line.Add(new Vector2(-s.x * 0.5f, -s.z * 0.5f)); line.Add(new Vector2(s.x * 0.5f, -s.z * 0.5f)); }
             if (line[0].x > line[line.Count - 1].x) line.Reverse(); // left to right, seen from the front
-            // resample evenly, a hair inside the glass
-            var cum = new List<float> { 0 };
-            for (int i = 1; i < line.Count; i++) cum.Add(cum[i - 1] + (line[i] - line[i - 1]).magnitude);
-            float L = cum[cum.Count - 1];
-            int nu = Mathf.Clamp(Mathf.RoundToInt(L / 0.032f), 14, 160), nv = Mathf.Clamp(Mathf.RoundToInt(s.y / 0.032f), 10, 72);
-            var basePt = new Vector2[nu + 1]; var inw = new Vector2[nu + 1];
-            int seg = 0;
-            for (int i = 0; i <= nu; i++)
-            {
-                float d = L * i / nu;
-                while (seg < line.Count - 2 && cum[seg + 1] < d) seg++;
-                float f = Mathf.InverseLerp(cum[seg], cum[seg + 1], d);
-                var t = (line[seg + 1] - line[seg]).normalized;
-                var n = new Vector2(-t.y, t.x);
-                if (n.y < 0 && backLine == null) n = -n;
-                basePt[i] = Vector2.Lerp(line[seg], line[seg + 1], f) + n * 0.006f; inw[i] = n;
-            }
-            float maxD = Mathf.Clamp(s.z * 0.2f, 0.045f, 0.3f);
-            float cell = Mathf.Clamp(Mathf.Min(s.y, L) * 0.22f, 0.07f, 0.3f);
-            // boulders: one per cell of a jittered grid along the wall, each a squashed dome
-            float Boulders(float u, float y)
-            {
-                int ci = Mathf.FloorToInt(u / cell), cj = Mathf.FloorToInt(y / cell);
-                float best = 0;
-                for (int a = -1; a <= 1; a++)
-                    for (int b = -1; b <= 1; b++)
-                    {
-                        int gi = ci + a, gj = cj + b;
-                        float cx = (gi + 0.2f + 0.6f * Tex.Hash(gi, gj, seed)) * cell, cy = (gj + 0.2f + 0.6f * Tex.Hash(gi, gj, seed + 1)) * cell;
-                        float r = cell * (0.55f + 0.45f * Tex.Hash(gi, gj, seed + 2)), h = 0.45f + 0.55f * Tex.Hash(gi, gj, seed + 3);
-                        float dx = (u - cx) / r, dy = (y - cy) / (r * 0.8f);
-                        float q = 1f - dx * dx - dy * dy;
-                        if (q > 0) best = Mathf.Max(best, h * Mathf.Sqrt(q));
-                    }
-                return best;
-            }
-            float tf = 1f / cell;
-            var top = new float[nu + 1];
-            for (int i = 0; i <= nu; i++)
-            {
-                float u = L * i / nu;
-                top[i] = s.y * Mathf.Clamp(0.58f + 0.42f * Tex.Fbm(u * tf * 0.6f + 3.1f, 1.7f, seed + 9, 3), 0.45f, 0.985f);
-            }
-            var P = new Vector3[nu + 1, nv + 1]; var Dn = new float[nu + 1, nv + 1];
-            for (int i = 0; i <= nu; i++)
-                for (int j = 0; j <= nv; j++)
-                {
-                    float u = L * i / nu, y = top[i] * j / nv;
-                    float ridge = 1f - Mathf.Abs(2f * Tex.Fbm(u * tf * 2.2f, y * tf * 2.2f, seed + 5, 3) - 1f);
-                    float ledge = Mathf.SmoothStep(0, 1, Mathf.Repeat(y * tf * 1.4f + 0.35f * Tex.Fbm(u * tf, 0.3f, seed + 6, 2), 1f));
-                    float dn = Mathf.Clamp01(0.62f * Boulders(u, y) + 0.3f * ridge + 0.12f * ledge);
-                    // fold back to the glass along the jagged top and at the side glass
-                    float endFade = Mathf.SmoothStep(0.35f, 1f, Mathf.Clamp01(Mathf.Min(u, L - u) / Mathf.Max(0.05f, cell * 0.8f)));
-                    float topFade = Mathf.SmoothStep(0f, 1f, Mathf.Clamp01((top[i] - y) / Mathf.Max(0.04f, cell * 0.6f)));
-                    float depth = maxD * (0.18f + 0.82f * dn) * endFade * topFade;
-                    Dn[i, j] = dn * topFade;
-                    var bp = basePt[i] + inw[i] * depth;
-                    P[i, j] = new Vector3(bp.x, glassBottom + y, bp.y);
-                }
-            // colours: slate, sandstone or basalt, darker in the cracks, moss on ledges facing up
-            int pal = ((spec.seed % 3) + 3) % 3;
-            // warm stone with deep cracks: the contrast (not the darkness) is what reads through the cyan water haze
-            Color32 rockA = pal == 0 ? C("b8aa94") : pal == 1 ? C("d8a26a") : C("b06c52");
-            Color32 rockB = pal == 0 ? C("3e3832") : pal == 1 ? C("5a3820") : C("3a201c");
-            Color32 moss = C("8cd44a"), mossDark = C("3e8a26");
-            var mb = new MB();
-            void Facet(Vector3 a, Vector3 b, Vector3 c, float dn, float h, Vector3 inward)
-            {
-                var n = Vector3.Cross(b - a, c - a);
-                if (n.sqrMagnitude < 1e-12f) return;
-                n.Normalize();
-                var mid = (a + b + c) / 3f;
-                if (Vector3.Dot(n, inward) < 0) { var tmp = b; b = c; c = tmp; n = -n; } // a heightfield: every face looks into the tank
-                float v = 0.1f + 0.9f * dn + (Tex.Hash(Mathf.RoundToInt(mid.x * 300), Mathf.RoundToInt(mid.y * 300 + mid.z * 170), seed + 8) - 0.5f) * 0.22f;
-                Color32 col = Color32.Lerp(rockB, rockA, Mathf.Clamp01(v));
-                if (n.y > 0.5f && h > 0.08f) col = Color32.Lerp(col, Tex.Hash(Mathf.RoundToInt(mid.x * 200), Mathf.RoundToInt(mid.z * 200), seed + 4) > 0.5f ? moss : mossDark, Mathf.Clamp01((n.y - 0.5f) * 2.2f));
-                int ia = mb.Vert(a, n, Vector2.zero, col), ib = mb.Vert(b, n, Vector2.zero, col), ic = mb.Vert(c, n, Vector2.zero, col);
-                mb.Tri(ia, ib, ic);
-            }
-            for (int i = 0; i < nu; i++)
-                for (int j = 0; j < nv; j++)
-                {
-                    var a = P[i, j]; var b = P[i + 1, j]; var c = P[i + 1, j + 1]; var d = P[i, j + 1];
-                    float dn = (Dn[i, j] + Dn[i + 1, j] + Dn[i + 1, j + 1] + Dn[i, j + 1]) * 0.25f, h = (a.y + c.y) * 0.5f - glassBottom;
-                    // alternate the split so the facets don't line up into stripes
-                    var iw = new Vector3(inw[i].x + inw[i + 1].x, 0, inw[i].y + inw[i + 1].y).normalized;
-                    if (((i + j) & 1) == 0) { Facet(a, d, c, dn, h, iw); Facet(a, c, b, dn, h, iw); }
-                    else { Facet(a, d, b, dn, h, iw); Facet(b, d, c, dn, h, iw); }
-                }
-            // end caps against the side glass, and a dark slab on the back so it looks solid from behind
-            Color32 back = rockB;
-            for (int e = 0; e < 2; e++)
-            {
-                int i = e == 0 ? 0 : nu;
-                for (int j = 0; j < nv; j++)
-                {
-                    var g0 = new Vector3(basePt[i].x, P[i, j].y, basePt[i].y); var g1 = new Vector3(basePt[i].x, P[i, j + 1].y, basePt[i].y);
-                    // the cap faces out of the wall's end, toward the side glass
-                    var n = new Vector3(line[e == 0 ? 0 : line.Count - 1].x - line[e == 0 ? 1 : line.Count - 2].x, 0, line[e == 0 ? 0 : line.Count - 1].y - line[e == 0 ? 1 : line.Count - 2].y).normalized;
-                    int a = mb.Vert(g0, n, Vector2.zero, back), b = mb.Vert(P[i, j], n, Vector2.zero, back), c = mb.Vert(P[i, j + 1], n, Vector2.zero, back), d = mb.Vert(g1, n, Vector2.zero, back);
-                    if (Vector3.Dot(Vector3.Cross(P[i, j] - g0, P[i, j + 1] - g0), n) > 0) mb.Quad(a, b, c, d); else mb.Quad(a, d, c, b);
-                }
-            }
-            for (int i = 0; i < nu; i++)
-            {
-                var a = new Vector3(basePt[i].x, glassBottom, basePt[i].y); var b = new Vector3(basePt[i + 1].x, glassBottom, basePt[i + 1].y);
-                var c = new Vector3(basePt[i + 1].x, glassBottom + top[i + 1], basePt[i + 1].y); var d = new Vector3(basePt[i].x, glassBottom + top[i], basePt[i].y);
-                var n = new Vector3(-inw[i].x, 0, -inw[i].y);
-                int ia = mb.Vert(a, n, Vector2.zero, back), ib = mb.Vert(b, n, Vector2.zero, back), ic = mb.Vert(c, n, Vector2.zero, back), id = mb.Vert(d, n, Vector2.zero, back);
-                if (Vector3.Dot(Vector3.Cross(b - a, c - a), n) > 0) mb.Quad(ia, ib, ic, id); else mb.Quad(ia, id, ic, ib);
-            }
-            var mesh = mb.ToMesh("rockwall");
-            rockWall = Mats.MakeObj("RockWall", mesh, Mats.Toon(Color.white, null, false, 0.05f, 0f, "rock"), transform, true);
-            rockWall.layer = Layers.Prop;
-            var mc = rockWall.AddComponent<MeshCollider>(); mc.sharedMesh = mesh;
-            // how far the rocks reach into the inner box (a bulging back keeps most of them out of the fishes' way)
-            float gap = shaped ? Mathf.Max(0f, -s.z * 0.5f - TankShape.BackZ(outline, 0f)) : 0f;
-            backInset = Mathf.Max(0f, maxD * 0.75f - gap);
+            var b = BackArt.Build(transform, spec.background, line, glassBottom, s.y, s.z, spec.seed * 31 + 7, shaped ? Mathf.Max(0f, -s.z * 0.5f - TankShape.BackZ(outline, 0f)) : 0f);
+            if (b == null) return;
+            backRoot = b.root; rockWall = b.wall; backArt = b.w; backInset = b.inset;
+            if (b.wall == null) return;
+            var bb = b.wall.GetComponent<MeshFilter>().sharedMesh.bounds;
+            backDirt = b.wall.AddComponent<DirtSurface>();
+            backDirt.label = "Back wall"; backDirt.owner = this; backDirt.finish = 0.1f;
+            var mn = new Vector3(bb.min.x - 0.01f, glassBottom - 0.01f, bb.min.z - 0.01f); var sz = new Vector3(bb.size.x + 0.02f, bb.max.y - mn.y + 0.01f, bb.size.z + 0.02f);
+            backDirt.Setup(b.skins[0], mn, sz, Mathf.Clamp(Mathf.RoundToInt(sz.x * 70), 20, 160), Mathf.Clamp(Mathf.RoundToInt(sz.y * 70), 12, 110), 1);
+            if (b.skins.Length > 1) backDirt.Also(b.skins[1]);
+            // none above its edge, none under the gravel
+            var tops = new float[backDirt.nx]; for (int i = 0; i < tops.Length; i++) tops[i] = glassBottom + backArt.TopAtX(mn.x + sz.x * (i + 0.5f) / tops.Length);
+            float bed = baseY + (baseY - glassBottom) * 0.35f;
+            float rim = glassBottom + spec.size.y * 0.97f; // (nor on a cliff that stands out of the water)
+            backDirt.MaskOut(c => c.y < bed || c.y > rim || c.y > tops[Mathf.Clamp((int)((c.x - mn.x) / sz.x * tops.Length), 0, tops.Length - 1)]);
         }
+
+        /// <summary>Another backdrop in the finished tank (bought and put in): the gear at the back moves in front of it.</summary>
+        public void SetBackdrop(int type, bool show = false)
+        {
+            spec.background = type;
+            BuildBackdrop(); PlaceBackGear();
+            if (!show || !Application.isPlaying) return;
+            if (backRoot != null) StartCoroutine(SlideIn(backRoot.transform));
+            float top = glassBottom + spec.size.y * 0.9f, z = -spec.size.z * 0.5f + backInset;
+            for (int i = 0; i < 9; i++)
+            {
+                var p = transform.TransformPoint(new Vector3((i / 8f - 0.5f) * spec.size.x * 0.9f, Mathf.Min(top, level > 0.2f ? WaterTopLocal - 0.04f : top) * (0.35f + 0.65f * ((i * 5) % 9) / 8f), z + 0.02f));
+                if (level > 0.2f) Fx.Bubbles(p, 5); else Fx.Dust(p, transform.forward, new Color(0.8f, 0.75f, 0.62f), 2);
+            }
+        }
+
+        /// <summary>The new backdrop comes down from above and settles with a little bounce.</summary>
+        System.Collections.IEnumerator SlideIn(Transform b)
+        {
+            float t = 0, h = spec.size.y * 1.02f;
+            while (t < 1f && b != null)
+            {
+                t += Time.deltaTime / 0.55f; float k = Mathf.Clamp01(t);
+                float y = k < 0.62f ? 1f - (k / 0.62f) * (k / 0.62f) : 0.05f * Mathf.Sin((k - 0.62f) / 0.38f * Mathf.PI);
+                b.localPosition = new Vector3(0, y * h, 0); yield return null;
+            }
+            if (b != null) b.localPosition = Vector3.zero;
+        }
+
+                /// <summary>Heater, skimmer and the air stone stand at the back: in front of whatever wall is there.</summary>
+        void PlaceBackGear()
+        {
+            if (spec.Pond) return;
+            var s = spec.size; float top = glassBottom + s.y;
+            void Put(EquipType t, float z, float half) { var sl = slots[(int)t]; var p = sl.localPosition; float w = BackZ(p.x, half, p.y, Mathf.Min(top, p.y + 0.4f)); sl.localPosition = new Vector3(p.x, p.y, Mathf.Max(z, w + z + s.z * 0.5f - 0.015f)); }
+            Put(EquipType.Heater, -s.z * 0.5f + 0.035f, 0.03f); Put(EquipType.Skimmer, -s.z * 0.5f + 0.07f, 0.07f);
+            if (bubbles != null) { var p = bubbles.transform.localPosition; bubbles.transform.localPosition = new Vector3(p.x, p.y, Mathf.Max(-s.z * 0.5f + 0.06f, BackZ(p.x, 0.03f, p.y, p.y + 0.1f) + 0.03f)); }
+        }
+
+        /// <summary>How far to the front the backdrop wall reaches round x, between the heights y0 and y1 (tank space).</summary>
+        public float BackZ(float x, float half, float y0, float y1) => backArt == null ? -spec.size.z * 0.5f : backArt.FrontZ(x, half, y0 - glassBottom, y1 - glassBottom);
 
         /// <summary>The glass of pane i along the shape's outline, in the pane's own space (x along its chord, z outward).
         /// Dirt maps by local x/y, so the usual pane dirt / cleaning works on the bent glass too.</summary>
@@ -893,26 +790,6 @@ namespace TF
         // ------------------------------------------------------------------ the gravel bed: real stones
         System.Func<float, float, float> subHf; // bed height above the glass bottom at local (x, z)
 
-        /// <summary>Coarse substrates (the mix, black, neon) are a bed of pebbles; sand and soil a fine bed with grit on top.</summary>
-        static bool CoarseSub(int type) => type == 0 || type == 2 || type == 3;
-
-        /// <summary>The colours single stones come in, weighted (the first ones are the common ones).</summary>
-        static Color32[] StoneColors(int sub)
-        {
-            string[] h;
-            switch (sub)
-            {
-                case 1: h = new[] { "f0dfb4", "e2cd98", "d6bd86", "f8eccb", "c9a96e" }; break;
-                case 2: h = new[] { "2c2d33", "232428", "3a3b43", "4b4d57", "1b1b1f", "5e606b" }; break;
-                case 3: h = new[] { "ff4fa0", "40d0ff", "b0ff40", "ffb52e", "a86bff", "ff6f5c" }; break;
-                case 4: h = new[] { "f7f6f0", "e9e7de", "ffffff", "dcd9cd", "efe6d8" }; break;
-                case 5: h = new[] { "4c3a29", "3b2a1b", "5d4933", "6f573c", "2f2116" }; break;
-                default: h = new[] { "b3905f", "96754e", "cdb68c", "79624a", "a59680", "ddd0b6", "8a5233", "6c6963" }; break;
-            }
-            var c = new Color32[h.Length]; for (int i = 0; i < h.Length; i++) c[i] = Mats.C32(h[i]);
-            return c;
-        }
-
         /// <summary>Height of the gravel's visible surface (local y) at a local point, squashed as it's scooped out.</summary>
         public float BedY(float x, float z)
         {
@@ -926,27 +803,28 @@ namespace TF
         /// lie two deep over a dark, shadowy bed and press against the panes, so it is gravel all the way down. A stone's UVs
         /// hold the point it lies at, which the shader asks for dirt: a whole stone comes clean at once.
         /// Deterministic from the seed; visual only (the collider stays a box).</summary>
-        Mesh SubstrateMesh(int type)
+        Mesh SubstrateMesh(int type, out Mesh growth, out float sway)
         {
-            var s = spec.size; var hf = subHf;
-            bool coarse = CoarseSub(type), pond = spec.Pond;
-            bool sides = coarse && !shaped && !pond;
+            var s = spec.size; var hf = subHf; var def = FloorArt.Get(type);
+            bool coarse = def.coarse, pond = spec.Pond;
+            bool sides = coarse && def.density > 0 && !shaped && !pond;
+            float qf = Mathf.Clamp(Mathf.Min(s.x, s.z) / 0.45f, 0.7f, 2.2f);
             var rng = new System.Random(spec.seed * 31 + 7 + type);
             float R() => (float)rng.NextDouble();
-            var cols = StoneColors(type);
+            var cols = def.cols;
             float area = s.x * s.z;
-            float pr = coarse ? 0.0105f : 0.0048f;
-            float density = coarse ? 1f : type == 5 ? 0.34f : 0.2f;
+            float pr = def.pr, density = def.density;
             // big venue tanks get more (and so finer) stones: a fixed count made 20 cm boulders across a 14 m bed
             int maxN = coarse ? Mathf.RoundToInt(Mathf.Clamp(1700f * Mathf.Sqrt(area / 1.5f), 1700f, 5000f)) : 1100;
             float cell = 1.62f * pr;
             float cnt = area / (cell * cell) * density;
+            var ripple = FloorArt.Relief(type, s.x, s.z, spec.seed, qf, out float gs);
             if (cnt > maxN) pr *= Mathf.Sqrt(cnt / maxN);
             cell = 1.62f * pr;
-            float inset = sides ? pr * 0.8f : 0.002f, sink = coarse ? pr * 0.55f : 0f; // the bed itself stays below the stones
+            float inset = sides ? pr * 0.8f : type == FloorArt.Marbles ? FloorArt.MarbleR(s.x, s.z, qf) * 1.3f : 0.002f, sink = coarse ? pr * 0.55f : 0f; // the bed itself stays below the stones
             var mb = new MB();
             float bw = s.x - inset * 2f, bd = s.z - inset * 2f;
-            int nx = Mathf.Clamp(Mathf.RoundToInt(s.x / 0.03f), 12, 80), nz = Mathf.Clamp(Mathf.RoundToInt(s.z / 0.03f), 8, 60);
+            int nx = Mathf.Clamp(Mathf.RoundToInt(s.x / gs), 12, ripple != null ? 260 : 80), nz = Mathf.Clamp(Mathf.RoundToInt(s.z / gs), 8, ripple != null ? 200 : 60);
             // coarse gravel: only deep shadow between the stones; sand and soil: the fine bed itself, in soft drifts of colour
             Color32 deep = Color32.Lerp(cols[1], new Color32(24, 20, 22, 255), type == 3 ? 0.72f : 0.55f);
             Color32 Bed(float x, float z)
@@ -956,7 +834,13 @@ namespace TF
                 return Color32.Lerp(Color32.Lerp(cols[1], cols[0], Mathf.Clamp01(n * 1.6f - 0.3f)), cols[2], Mathf.Clamp01(m * 1.4f - 0.5f) * 0.6f);
             }
             int g0 = mb.VertCount;
-            mb.Grid(new Vector3(0, glassBottom, 0), new Vector2(bw, bd), nx, nz, deep, (x, z) => hf(x, z) - sink, Bed);
+            if (ripple != null)
+            {
+                // blown or raked sand: light crests, dark troughs
+                float amp = (type == FloorArt.Zen ? 0.0036f : 0.0058f) * qf; var crest = Color32.Lerp(cols[2], new Color32(255, 255, 255, 255), type == FloorArt.Zen ? 0.15f : 0f); var trough = Color32.Lerp(cols[1], cols[cols.Length - 1], type == FloorArt.Zen ? 0f : 0.6f); trough = Color32.Lerp(trough, new Color32(60, 40, 40, 255), type == FloorArt.Zen ? 0.34f : 0.2f);
+                mb.Grid(new Vector3(0, glassBottom, 0), new Vector2(bw, bd), nx, nz, deep, (x, z) => hf(x, z) + ripple(x, z), (x, z) => Color32.Lerp(trough, crest, Mathf.Clamp01(0.5f + ripple(x, z) / amp * 0.55f)));
+            }
+            else mb.Grid(new Vector3(0, glassBottom, 0), new Vector2(bw, bd), nx, nz, deep, (x, z) => hf(x, z) - sink, Bed);
             // the skirt: the side of the bed seen through the glass
             for (int side = 0; side < 4; side++)
             {
@@ -977,7 +861,7 @@ namespace TF
             }
             mb.UVFromXZ(g0); // (dirt is looked up by UV)
             // stones on the surface: a jittered grid, each a squashed, lumpy little rock
-            int gx = Mathf.Max(1, Mathf.FloorToInt(bw / cell)), gz = Mathf.Max(1, Mathf.FloorToInt(bd / cell));
+            if (density > 0) { int gx = Mathf.Max(1, Mathf.FloorToInt(bw / cell)), gz = Mathf.Max(1, Mathf.FloorToInt(bd / cell));
             for (int j = 0; j < gz; j++)
                 for (int i = 0; i < gx; i++)
                 {
@@ -993,6 +877,7 @@ namespace TF
                     float y = glassBottom + hf(Mathf.Clamp(x, -bw * 0.5f, bw * 0.5f), Mathf.Clamp(z, -bd * 0.5f, bd * 0.5f)) - rad.y * (0.1f + R() * 0.4f);
                     Stone(mb, new Vector3(x, Mathf.Max(y, glassBottom + rad.y), z), rad, new Vector3(R() * 26f - 13f, R() * 360f, R() * 26f - 13f), rng, Vector3.up, cols);
                 }
+            }
             // and the ones pressed against the glass
             if (sides)
                 for (int side = 0; side < 4; side++)
@@ -1021,11 +906,29 @@ namespace TF
                         }
                     }
                 }
+            growth = null; sway = 0;
+            if (type > FloorArt.Soil)
+            {
+                mb.keepFlush = true;
+                var bed = new FloorArt.Bed { solid = mb, leaf = new MB { keepFlush = true }, hf = hf, y0 = glassBottom, sx = s.x, sz = s.z, q = qf, r = new System.Random(spec.seed * 17 + type * 5 + 3) };
+                FloorArt.Dress(type, bed, spec.seed);
+                sway = bed.swayAmp; if (bed.leaf.VertCount > 0) growth = bed.leaf.ToMesh("growth");
+            }
             return mb.ToMesh("substrate");
         }
 
+        GameObject growthObj;
+        /// <summary>What grows (or lies loose) on the floor: a second mesh whose tips sway. It wears the floor's dirt.</summary>
+        void Growth(Mesh m, float sway)
+        {
+            if (growthObj != null) { growthObj.SetActive(false); Destroy(growthObj); growthObj = null; gravel.Also(null); }
+            if (m == null) return;
+            growthObj = Mats.MakeObj("SubstrateGrowth", m, Flora.Leafy(sway, 1f), substrateObj.transform, false);
+            growthObj.layer = Layers.Prop; gravel.Also(growthObj.GetComponent<Renderer>());
+        }
+
         /// <summary>One stone: top, three lumpy rings of six and a bottom (20 verts), all in one colour, a touch darker underneath.</summary>
-        static void Stone(MB mb, Vector3 c, Vector3 rad, Vector3 euler, System.Random rng, Vector3 bias, Color32[] cols, float jitterMax = 1f)
+        internal static void Stone(MB mb, Vector3 c, Vector3 rad, Vector3 euler, System.Random rng, Vector3 bias, Color32[] cols, float jitterMax = 1f)
         {
             var q = Quaternion.Euler(euler);
             // the first colours are the common ones; each stone is a shade lighter or darker than the next
@@ -1070,19 +973,8 @@ namespace TF
         /// <summary>0 = full gravel bed, 1 = scooped out down to the bare glass.</summary>
         public float GravelOut { get; private set; }
 
-        /// <summary>The three colours of a substrate (0 mix, 1 sand, 2 black, 3 neon, 4 white sand, 5 soil).</summary>
-        public static (Color a, Color b, Color c) SubstrateColors(int sub)
-        {
-            switch (sub)
-            {
-                case 1: return (Mats.Hex("e8d4a0"), Mats.Hex("d0b880"), Mats.Hex("f4e6c0"));
-                case 2: return (Mats.Hex("2a2a2e"), Mats.Hex("18181a"), Mats.Hex("44444a"));
-                case 3: return (Mats.Hex("ff4fa0"), Mats.Hex("40d0ff"), Mats.Hex("b0ff40"));
-                case 4: return (Mats.Hex("f4f4f0"), Mats.Hex("dcdcd4"), Mats.Hex("ffffff"));
-                case 5: return (Mats.Hex("4a3a2a"), Mats.Hex("3a2a1a"), Mats.Hex("6a5a40"));
-                default: return (Mats.Hex("b89a70"), Mats.Hex("8a7458"), Mats.Hex("d8c8a8"));
-            }
-        }
+        /// <summary>The three colours of a substrate (bags, dust).</summary>
+        public static (Color a, Color b, Color c) SubstrateColors(int sub) { var d = FloorArt.Get(sub); return (d.a, d.b, d.c); }
 
         /// <summary>Server-driven gravel state: the substrate (bit 64 = bare) and how far it's scooped out.</summary>
         public void SetGravel(int sub, float out01)
@@ -1094,7 +986,8 @@ namespace TF
             {
                 substrateType = type;
                 var mf = substrateObj.GetComponent<MeshFilter>();
-                if (mf != null) { var old = mf.sharedMesh; mf.sharedMesh = SubstrateMesh(type); if (old != null) Destroy(old); }
+                gravel.label = FloorArt.Get(type).name;
+                if (mf != null) { var old = mf.sharedMesh; mf.sharedMesh = SubstrateMesh(type, out var growth, out float sway); if (old != null) Destroy(old); Growth(growth, sway); }
             }
             ApplyGravelOut(out01);
         }
@@ -1109,6 +1002,7 @@ namespace TF
             var r = substrateObj.GetComponent<MeshRenderer>();
             bool vis = GravelOut < 0.97f;
             if (r.enabled != vis) r.enabled = vis;
+            if (growthObj != null && growthObj.activeSelf != vis) growthObj.SetActive(vis);
             baseY = glassBottom + substrateH * 0.9f * k;
         }
 
@@ -1147,6 +1041,7 @@ namespace TF
             }
             // (a theme-park tank is a scaled-up one: the same look through many more metres of water, long slow waves)
             waterMat.SetFloat("_Density", (spec.Pond ? 1.6f : 1.25f) / K);
+            waterMat.SetFloat("_Clear", spec.Pond || Giant ? 0f : 1f);
             if (Giant && !waveSet) { waveSet = true; waterMat.SetFloat("_WaveAmp", 0.008f * K * 0.8f); waterMat.SetFloat("_WaveFreq", 9f / (K * 0.7f)); waterMat.SetFloat("_Unit", K); }
             UpdateBubbles();
             UpdateLed();
@@ -1505,10 +1400,15 @@ namespace TF
             return Mathf.Abs(l.x) < s.x * 0.5f - margin && Mathf.Abs(l.z) < s.z * 0.5f - margin && l.y > glassBottom && l.y < glassBottom + s.y + 0.1f;
         }
 
+        /// <summary>(layer 0 = the inside: a sculpted wall stands in front of the back glass and counts instead of it)</summary>
         public float AvgGlassAbsClean(int layer)
         {
             float t = 0; int n = 0;
-            foreach (var p in panes) if (p != null) { t += p.LayerAbsClean01(layer); n++; }
+            for (int i = 0; i < panes.Length; i++)
+            {
+                var p = layer == 0 && i == 1 && backDirt != null ? backDirt : panes[i];
+                if (p != null) { t += p.LayerAbsClean01(layer); n++; }
+            }
             return n > 0 ? t / n : 1;
         }
 
@@ -1518,6 +1418,7 @@ namespace TF
         {
             long init = 0, left = 0;
             foreach (var p in panes) if (p != null) { init += p.layerInit[layer]; left += System.Math.Min(p.layerSum[layer], p.layerInit[layer]); }
+            if (layer == 0 && backDirt != null) { init += backDirt.layerInit[0]; left += System.Math.Min(backDirt.layerSum[0], backDirt.layerInit[0]); }
             return init <= 0 ? 1f : 1f - (float)left / init;
         }
     }

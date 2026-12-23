@@ -12,7 +12,7 @@ namespace TF
             RenameShop = 27, SellTank = 28, Travel = 29, NetSlap = 30, Abandon = 31, PlaceTank = 32, BuyFish = 33, HighFive = 34, Emote = 35, DirtReq = 36,
             NetCatch = 39, HoseGrab = 40, HoseDrop = 41, NpcGag = 42, Stomp = 43, Perk = 44, Scoop = 45, Pour = 46, Unfold = 47, Fold = 48, TableTurn = 49, Shelve = 50, BayBuy = 51, Night = 52, Unboard = 53, Poach = 54,
             VanSeat = 55, VanLeave = 56, VanPose = 57, VanHonk = 58, StoreBuy = 59, CustomOrder = 60, Bench = 61, Tiny = 62,
-            Bucket = 63, Mop = 64, Chest = 65, Heist = 66, Lift = 67, SetShelf = 68, PackShelf = 69, CareUse = 70, Look = 71;
+            Bucket = 63, Mop = 64, Chest = 65, Heist = 66, Lift = 67, SetShelf = 68, PackShelf = 69, CareUse = 70, Look = 71, Backdrop = 72;
     }
 
     public partial class World
@@ -40,6 +40,7 @@ namespace TF
         public readonly List<(int item, int content, int count)> pendingDeliveries = new List<(int, int, int)>();
         readonly Dictionary<int, int> jobGravelOrig = new Dictionary<int, int>();
         readonly HashSet<int> jobGravelPoured = new HashSet<int>();
+        readonly Dictionary<int, int> jobBack = new Dictionary<int, int>(); // setup jobs: tank -> the backdrop the client bought
         public byte[] shopData;
         readonly Dictionary<ulong, List<(int sp, float sick, bool stolen, FC c, bool hot)>> carry = new Dictionary<ulong, List<(int, float, bool, FC, bool)>>();
 
@@ -90,7 +91,7 @@ namespace TF
             Commit();
             jobFish.Clear(); jobDecorNew.Clear(); jobJunk.Clear(); jobSlotsNeeded.Clear(); jobDecorOrig.Clear(); jobSlotOrig.Clear(); jobEquipIds.Clear(); jobSlotTouched.Clear(); jobOut = "";
             latchedDrain = latchedRefill = allCaughtOnce = false; jobFishCaught.Clear(); tanksDrained.Clear(); tanksRefilled.Clear(); customerNpc = -1; shoppers.Clear(); visitors.Clear(); shopperTimer = 8f;
-            jobGravelOrig.Clear(); jobGravelPoured.Clear(); jobStockTotal = 0;
+            jobGravelOrig.Clear(); jobGravelPoured.Clear(); jobBack.Clear(); jobStockTotal = 0;
             jobBrought.Clear(); loadNext = 0;
             ResetNightServer();
             nextPropId = 10000; nextFishId = 1; nextTankId = 0; nextNpcId = 1;
@@ -194,7 +195,7 @@ namespace TF
                         t.pouring = false;
                         if (t.v.gravel != null) { E(Op.DirtClear).I(epoch).I(t.v.gravel.id); Commit(); }
                         S_Fx(1, t.v.transform.TransformPoint(new Vector3(0, t.v.baseY + 0.05f, 0)), Vector3.up);
-                        S_Toast("Fresh gravel!", ToastKind.Good);
+                        S_Toast("New floor: " + FloorArt.Get(t.v.spec.substrate & 63).name + "!", ToastKind.Good);
                     }
                     if (t.sentGravel - t.gravelOut > 0.06f || t.gravelOut <= 0) S_Gravel(t, t.v.spec.substrate & 63);
                 }
@@ -458,6 +459,58 @@ namespace TF
             E(Op.Gravel).I(t.id).B((byte)sub).B((byte)Mathf.RoundToInt(t.gravelOut * 255)); Commit();
         }
 
+        /// <summary>A backdrop panel in hand goes up in a tank: your own at any time (what was there comes back into your hands), a
+        /// client's new tank where they bought one.</summary>
+        void PutUpBackdrop(ulong from, int id, int tid)
+        {
+            if (!props.TryGetValue(id, out var p) || p.holder != from || p.def.backdrop < 0) return;
+            if (!tanks.TryGetValue(tid, out var t) || t.v == null || t.v.spec.Pond) return;
+            var np = NetPlayer.Get(from);
+            if (np == null || Vector3.Distance(np.transform.position, t.v.transform.position) > Mathf.Max(t.v.spec.size.x, t.v.spec.size.z) * 0.5f + 2.5f) return;
+            int type = p.def.backdrop, old = t.v.spec.background;
+            bool mine = locId == 0 && t.shop, ordered = jobBack.TryGetValue(tid, out int want);
+            if (!mine && !ordered) { S_Toast("The client likes the wall they have. Yours goes into your own tanks.", ToastKind.Warn, from); return; }
+            if (!mine && want != type) { S_Toast("The client ordered the " + BackArt.Get(want).name + " for this one.", ToastKind.Warn, from); return; }
+            if (old == type) { S_Toast(type == 0 ? "There's nothing behind this tank already." : "That's the one it already has.", ToastKind.Info, from); return; }
+            foreach (var d in tiny.Values) if (d.tank == tid && d.state == 3) { S_Toast("There's a diver in there! Out first.", ToastKind.Warn, from); return; }
+            S_RemoveProp(p);
+            E(Op.Backdrop).I(tid).B((byte)type); Commit();
+            Physics.SyncTransforms();
+            ClearOfWall(t);
+            S_Sound(SfxId.Place, t.v.transform.position + Vector3.up); S_Sound(SfxId.Thud, t.v.transform.position + Vector3.up);
+            if (BackArt.Get(type).wall && t.level > 0.2f) { t.murk = Mathf.Clamp01(t.murk + 0.08f); S_Water(t); }
+            S_Toast(type == 0 ? "Bare glass. Very modern." : "The " + BackArt.Get(type).name + " is up!", ToastKind.Good, from);
+            if (mine && old > 0) S_SpawnProp(ItemDB.BackItem(old), np.transform.position + Vector3.up, Quaternion.identity, false, -1, -1, 0, 0, -1, 0, from);
+            S_Stat(Stat.DecorPlaced);
+        }
+
+        /// <summary>Decor, snails and crust that the new wall would swallow move out in front of it.</summary>
+        void ClearOfWall(TankRt t)
+        {
+            foreach (var p in new List<PropRt>(props.Values))
+            {
+                if (p.tank != t.id || p.slot >= 0 || p.holder != NoOne) continue;
+                var lp = t.v.WorldToLocal(p.T.position); var to = InFront(t.v, p.def, lp);
+                if (to.z > lp.z + 0.002f) { E(Op.PropPlace).I(p.id).V(t.v.LocalToWorld(to)).Q(p.T.rotation).I(t.id).I(-1); Commit(); }
+            }
+            foreach (var g in new List<GrowthRt>(growths.Values))
+            {
+                if (g.tank != t.id || g.pos.z > t.v.BackZ(g.pos.x, 0.02f, g.pos.y - 0.02f, g.pos.y + 0.02f) + 0.004f && Seated(t, g.pos, g.nrm)) continue;
+                if (GrowthSpot(t, g.kind, out var np, out var nn)) E(Op.Growth).B(3).I(g.id).V(np).V(nn); else E(Op.Growth).B(2).I(g.id).B(0);
+                Commit();
+            }
+        }
+
+        /// <summary>A spot for a decoration (tank space) that keeps it out of a sculpted back wall.</summary>
+        static Vector3 InFront(TankView v, ItemDef d, Vector3 lp)
+        {
+            if (v.backDirt == null) return lp;
+            var e = PropArt.Get(d.model).bounds.extents * d.scale;
+            float back = v.BackZ(lp.x, Mathf.Max(e.x, e.z) * 0.75f, v.baseY, v.baseY + e.y * 2f) + Mathf.Min(e.x, e.z) * 0.8f;
+            lp.z = Mathf.Max(lp.z, Mathf.Min(back, v.spec.size.z * 0.5f - Mathf.Min(0.05f + e.z * 0.5f, v.spec.size.z * 0.3f)));
+            return lp;
+        }
+
         /// <summary>Why this player can't scoop gravel out of this tank right now (null = go ahead).</summary>
         string GravelBlock(ulong from, TankRt t)
         {
@@ -603,6 +656,7 @@ namespace TF
                                 lp.x = Mathf.Clamp(lp.x, -inner.x + 0.04f, inner.x - 0.04f);
                                 lp.z = Mathf.Clamp(lp.z, -inner.z + 0.04f, inner.z - 0.04f);
                                 lp.y = Mathf.Max(lp.y, t.v.baseY - 0.02f);
+                                if (t.v.backDirt != null) lp.z = Mathf.Max(lp.z, Mathf.Min(t.v.BackZ(lp.x, 0.03f, lp.y, lp.y + 0.05f) + 0.02f, inner.z - 0.04f));
                                 pos = t.v.LocalToWorld(lp);
                                 if (Meta.I.job != null && Meta.I.job.Has(Task.Rearrange) && (p.def.cat == ItemCat.Decor || p.def.cat == ItemCat.Plant)) jobDecorNew.Add(p.id);
                                 if (p.def.cat == ItemCat.Decor || p.def.cat == ItemCat.Plant) S_Stat(Stat.DecorPlaced);
@@ -850,7 +904,7 @@ namespace TF
                         if (t.gravelOut >= 1f)
                         {
                             sub |= 64;
-                            S_Toast("Old gravel's out! Now pour in a bag of new gravel.", ToastKind.Good, from);
+                            S_Toast("The old floor is out! Now put in the new one.", ToastKind.Good, from);
                         }
                         S_Gravel(t, sub);
                         if (Mathf.Repeat(t.gravelOut, 0.15f) < 0.05f) S_Sound(SfxId.Gravel, t.v.transform.position);
@@ -871,6 +925,7 @@ namespace TF
                         if (t.level > 0.2f) { t.murk = Mathf.Clamp01(t.murk + 0.45f); S_Water(t); S_Toast("Pouring gravel into water clouds it right up!", ToastKind.Warn, from); }
                         break;
                     }
+                case Cmd.Backdrop: PutUpBackdrop(from, r.I(), r.I()); break;
                 case Cmd.Unfold:
                     {
                         int id = r.I(); var pos = r.V(); float yaw = r.F();
@@ -1117,7 +1172,7 @@ namespace TF
                         if (locId != 0 || !tanks.TryGetValue(tid, out var t) || !t.shop) break;
                         if (CountFish(FC.Tank, tid) > 0) { S_Toast("Take the fish out first!", ToastKind.Warn, from); break; }
                         foreach (var p in new List<PropRt>(props.Values)) if (p.tank == tid) S_RemoveProp(p);
-                        int value = (int)(t.v.spec.size.x * 120);
+                        int value = (int)(t.v.spec.size.x * 120) + BackArt.Get(t.v.spec.background).price * 2 / 5;
                         E(Op.TankRemove).I(tid); Commit();
                         S_Stat(Stat.TanksSold);
                         Money(value, "Sold a tank");
@@ -1365,7 +1420,7 @@ namespace TF
                 var nt = S_SpawnTank(spec, ToLocalRoot(pos), snapYaw, 0f, 0f, spec.water, 0, 0, true);
                 nt.gravelOut = 1f;
                 S_Fx(5, pos + Vector3.up * 0.5f, Vector3.up);
-                S_Toast("New tank set up! It's bare: pour in a bag of gravel (AquaMart > Tanks), add decor, fill it with a hose, then add fish.", ToastKind.Good, from);
+                S_Toast("New tank set up! It's bare: pour in a bag of gravel (AquaMart > Setup > Floors), put up a backdrop if you like, add decor, fill it with a hose, then add fish.", ToastKind.Good, from);
             }
         }
 
@@ -1641,7 +1696,7 @@ namespace TF
                 {
                     var d = decorPool[rng.Next(decorPool.Count)];
                     var lp = new Vector3(((float)rng.NextDouble() - 0.5f) * spec.size.x * 0.85f, 0, ((float)rng.NextDouble() - 0.5f) * spec.size.z * 0.7f - spec.size.z * 0.05f);
-                    lp.y = t.v.baseY - 0.01f;
+                    lp.y = t.v.baseY - 0.01f; lp = InFront(t.v, d, lp);
                     var dp = S_SpawnProp(d.id, t.v.LocalToWorld(lp), t.v.transform.rotation * Quaternion.Euler(0, (float)rng.NextDouble() * 360, 0), false, t.id, -1, rng.Next(), (byte)(show ? 0 : Mathf.Clamp(j.dirt + 30, 0, 255)));
                     jobDecorOrig[dp.id] = d.id;
                 }
@@ -1651,7 +1706,8 @@ namespace TF
                 for (int k = 0; k < nJunk; k++)
                 {
                     var lp = new Vector3(((float)rng.NextDouble() - 0.5f) * spec.size.x * 0.8f, t.v.baseY, ((float)rng.NextDouble() - 0.5f) * spec.size.z * 0.6f);
-                    var p = S_SpawnProp(junkIds[rng.Next(3)], t.v.LocalToWorld(lp), t.v.transform.rotation * Quaternion.Euler(0, rng.Next(360), rng.Next(-30, 30)), false, t.id, -1);
+                    int junk = junkIds[rng.Next(3)]; lp = InFront(t.v, ItemDB.Get(junk), lp);
+                    var p = S_SpawnProp(junk, t.v.LocalToWorld(lp), t.v.transform.rotation * Quaternion.Euler(0, rng.Next(360), rng.Next(-30, 30)), false, t.id, -1);
                     jobJunk.Add(p.id);
                 }
                 // fish
@@ -1680,9 +1736,8 @@ namespace TF
                 foreach (var t in tanks.Values)
                 {
                     jobGravelOrig[t.id] = t.v.spec.substrate & 63;
-                    int sub = (t.v.spec.substrate + 1 + rng.Next(0, 4)) % 6;
-                    if (j.water == Water.Salt && sub == 5) sub = 4;
-                    S_SpawnProp(ItemDB.GravelFirst + sub, LoadSpot(loadNext++), LoadRot);
+                    int sub = PickFloor(rng, j.water, def.level, t.v.spec.substrate & 63);
+                    S_SpawnProp(ItemDB.FloorItem(sub), LoadSpot(loadNext++), LoadRot);
                     k++;
                 }
             }
@@ -1710,6 +1765,21 @@ namespace TF
                 }
         }
 
+        /// <summary>A tank floor a client could want: fits the water, not grander than the job, not the one they have.</summary>
+        static int PickFloor(System.Random rng, Water w, int level, int not)
+        {
+            var pool = new List<int>();
+            for (int i = 0; i < FloorArt.Count; i++) if (i != not && FloorArt.Get(i).level <= level + 1 && FloorArt.Fits(i, w)) pool.Add(i);
+            return pool[rng.Next(pool.Count)];
+        }
+
+        static int PickBack(System.Random rng, Water w, int level)
+        {
+            var pool = new List<int>();
+            for (int i = 1; i < BackArt.Count; i++) if (BackArt.Get(i).level <= level + 1 && BackArt.Fits(i, w)) { pool.Add(i); if (BackArt.Get(i).wall) pool.Add(i); }
+            return pool[rng.Next(pool.Count)];
+        }
+
         /// <summary>Things that look silly as big as a house.</summary>
         static readonly string[] ParkDecorNo = { "Moss Ball", "Garden Gnome" };
 
@@ -1732,11 +1802,14 @@ namespace TF
                 var slot = info.tankSlots[ti];
                 var spec = slot.spec;
                 spec.water = j.water;
-                int sub = rng.Next(0, 6); if (j.water == Water.Salt && sub == 5) sub = 4;
+                int sub = PickFloor(rng, j.water, def.level, -1);
+                spec.background = 0; // the backdrop is part of the order too
                 spec.substrate = (spec.substrate & ~63) | sub | 64; // bare: no gravel yet
                 var t = S_SpawnTank(spec, slot.pos, slot.yaw, 0f, 0f, j.water, rng.Next(1, 99999), (byte)j.dirt, false);
                 // the client's gravel (the same kind the tank was designed for)
-                S_SpawnProp(ItemDB.GravelFirst + sub, Next(), vr);
+                S_SpawnProp(ItemDB.FloorItem(sub), Next(), vr);
+                int back = PickBack(rng, j.water, def.level); jobBack[t.id] = back;
+                S_SpawnProp(ItemDB.BackItem(back), Next(), vr);
                 // the gear, boxed
                 var types = new List<EquipType> { EquipType.Filter, EquipType.Heater, EquipType.Light, j.water == Water.Salt ? EquipType.Skimmer : EquipType.AirPump };
                 foreach (var et in types)
@@ -1820,6 +1893,7 @@ namespace TF
                 int tid = kv.Key / 8, slot = kv.Key % 8;
                 foreach (var p in props.Values) if (p.tank == tid && p.slot == slot && !p.broken) { ok++; break; }
             }
+            foreach (var kv in jobBack) { need++; if (tanks.TryGetValue(kv.Key, out var bt) && bt.v.spec.background == kv.Value) ok++; } // (setup jobs: the backdrop counts like a piece of gear)
             pr[(int)Task.Equip] = need == 0 ? 1 : ok / (float)need;
             float refillSum = 0;
             foreach (var t in tanks.Values)
@@ -2079,6 +2153,7 @@ namespace TF
                     var dfx = Plants.In(this, t.id);
                     float algae = grow * (1f - 0.35f * Plants.Stack(dfx[(int)PlantFx.LessAlgae]) / 1.6f);
                     for (int i = 0; i < 4; i++) { if (!(i == 1 && t.v.RockWall)) t.v.panes[i].Generate(Meta.I.day * 17 + t.id * 5 + i, algae, DirtKind.Algae, 0, true); if (i != 1) t.v.panes[i].Generate(Meta.I.day * 19 + i, grow * 0.9f, DirtKind.Smudge, 1, true); }
+                    if (t.v.backDirt != null) t.v.backDirt.Generate(Meta.I.day * 23 + t.id * 5, algae, DirtKind.Algae, -1, true);
                     if (t.level > 0.3f) GrowSome(t, 1 + srng.Next(0, 3));
                     if (t.v.gravel)
                     {
@@ -2094,13 +2169,16 @@ namespace TF
             S_Meta();
         }
 
+        /// <summary>Tests: dirt was changed by hand, bring the clients up to date.</summary>
+        public void TestResendDirt() => ResendShopDirt();
+
         void ResendShopDirt()
         {
             // dirt changed on the server outside of strokes: push snapshots to clients
             Flush();
             if (NetGame.I == null) return;
             foreach (var t in tanks.Values)
-                for (int i = 0; i < 5; i++)
+                for (int i = 0; i < Surfaces; i++)
                 {
                     var b = DirtSnapshotOf(PaneId(t.id, i));
                     if (b != null) NetGame.I.BroadcastRaw(b);
@@ -2119,8 +2197,8 @@ namespace TF
                 w.I(t.id); WriteSpec(w, t.v.spec); w.V(t.v.transform.localPosition).F(t.v.transform.localEulerAngles.y).F(t.level).F(t.murk).B((byte)t.type);
                 float clean = (t.v.AvgGlassAbsClean(0) + t.v.AvgGlassAbsClean(1)) * 0.5f;
                 w.B((byte)Mathf.Clamp((1 - clean) * 255, 0, 255));
-                // v2: the exact dirt volumes (4 panes + gravel), RLE like the network snapshots
-                for (int i = 0; i < 5; i++)
+                // v2: the exact dirt volumes (4 panes, gravel, v7: the back wall), RLE like the network snapshots
+                for (int i = 0; i < Surfaces; i++)
                 {
                     var ds = TankSurface(t, i);
                     w.Bo(ds != null);
@@ -2176,7 +2254,7 @@ namespace TF
                 var t = S_SpawnTank(spec, clear, yaw, lvl, murk, type, Meta.I.day * 7 + i, dirt, true);
                 map[oldId] = t.id;
                 if (ver >= 2)
-                    for (int k = 0; k < 5; k++)
+                    for (int k = 0; k < (ver >= 7 ? 6 : 5); k++)
                     {
                         if (!r.Bo()) continue;
                         var rle = r.Bytes();
@@ -2234,10 +2312,10 @@ namespace TF
             if (exactDirt) ResendShopDirt();
         }
 
-        /// <summary>v6 = v5 plus the air pump hand-out for older shops (same layout).</summary>
-        const int ShopFormat = 6;
+        /// <summary>v6 = v5 plus the air pump hand-out for older shops (same layout), v7 = a sixth surface: the back wall.</summary>
+        const int ShopFormat = 7;
 
-        static DirtSurface TankSurface(TankRt t, int i) => i < 4 ? t.v.panes[i] : t.v.gravel;
+        static DirtSurface TankSurface(TankRt t, int i) => i < 4 ? t.v.panes[i] : i == 4 ? t.v.gravel : t.v.backDirt;
 
         void NewShop()
         {

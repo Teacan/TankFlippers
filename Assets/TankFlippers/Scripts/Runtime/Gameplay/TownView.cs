@@ -228,7 +228,7 @@ namespace TF
         {
             var cam = PlayerController.Cam;
             var me = PlayerController.I != null ? PlayerController.I.transform.position : Vector3.one * 9999f;
-            bool building = Meta.I.orderSpec >= 0;
+            bool building = Meta.I.orderSpec != -1;
             foreach (var kr in keepers)
             {
                 var p = kr.rig.transform.position;
@@ -721,7 +721,7 @@ namespace TF
                 buildingSpec = spec;
                 if (building != null) Destroy(building.gameObject);
                 building = null;
-                if (spec >= 0)
+                if (spec != -1)
                 {
                     var s = ItemDB.CustomSpec(spec, 77); s.stand = 0; s.standHeight = 0;
                     building = TankView.Build(root, s, info.buildBay + new Vector3(0, 0.2f, 0), 0, 701);
@@ -732,7 +732,7 @@ namespace TF
             if (building == null) return;
             float total = Mathf.Max(1f, w.orderTotalRep > 0 ? w.orderTotalRep : Meta.I.orderTotal);
             float k = 1f - Mathf.Clamp01(w.OrderLeftNow / total);
-            if (w.orderSpecRep < 0) k = 0.1f;
+            if (w.orderSpecRep == -1) k = 0.1f;
             building.transform.localScale = new Vector3(bayScale, bayScale * Mathf.Lerp(0.3f, 1f, Mathf.SmoothStep(0, 1, k)), bayScale);
             sparkT -= dt;
             if (sparkT <= 0)
@@ -752,7 +752,7 @@ namespace TF
             previewSpec = spec;
             if (preview != null) Destroy(preview.gameObject);
             preview = null;
-            if (spec < 0) return;
+            if (spec == -1) return;
             var s = ItemDB.CustomSpec(spec, 31);
             preview = TankView.Build(root, s, info.glassPreview + new Vector3(0, 0.15f, 0), 0, 702);
             preview.SetWater(0.92f, 0, Water.Fresh);

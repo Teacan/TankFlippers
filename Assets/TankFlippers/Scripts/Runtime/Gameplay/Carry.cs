@@ -71,7 +71,7 @@ namespace TF
             if (m == PM.Bucket) g = new Vector3(0, 0.445f, 0.042f);                       // the grip on top of the wire bail
             else if (m == PM.TableCase) g = new Vector3(0, 0.528f, 0);                    // the leather handle
             else if (m == PM.FishBag) { g = new Vector3(0, 0.183f, 0); s.curl = 0.95f; }  // the knot
-            else if (m >= PM.GravelRiver && m <= PM.GravelSoil) { g = new Vector3(0, 0.276f, 0); s.curl = 0.7f; } // the sack's tied neck
+            else if (p.def.substrate >= 0 && FloorArt.Get(p.def.substrate).pack == 0) { g = new Vector3(0, 0.276f, 0); s.curl = 0.7f; } // the sack's tied neck
             if (g.HasValue && mesh != null)
             {
                 s.style = CarryStyle.Handle;
@@ -189,7 +189,7 @@ namespace TF
         /// <summary>Where the local player's held prop sits: in view, in front of the eye, leaning with the view a
         /// little (look down and it comes along), bobbing with the steps.</summary>
         /// <summary>Some things show their carrier the front: a display tray full of fish food.</summary>
-        public static float Turn(PropRt p) => p.def.cat == ItemCat.Care ? 180f : 0f;
+        public static float Turn(PropRt p) => p.def.cat == ItemCat.Care || p.def.backdrop >= 0 ? 180f : 0f;
 
         public static (Vector3 pos, Quaternion rot) FirstPerson(Transform cam, float holdYaw, PropRt p)
         {
@@ -212,6 +212,11 @@ namespace TF
                         float hd = Mathf.Abs(Vector3.Dot(rot * Vector3.right, F)) * sz.x * 0.5f + Mathf.Abs(Vector3.Dot(rot * Vector3.forward, F)) * sz.z * 0.5f;
                         // held up against the chest: the near face 0.42 m ahead, the top a hand under the chin
                         var want = F * (0.42f + hd) + U * (-0.2f - sz.y * 0.5f + bob);
+                        if (p.def.backdrop >= 0)
+                        {
+                            // a backdrop: the picture towards you, low and leaning away, so you see the tank you want to put it in
+                            rot = Quaternion.AngleAxis(42f, R) * rot; want = F * 0.6f + U * (-0.42f + bob);
+                        }
                         want = Quaternion.AngleAxis(pitch * 0.3f, R) * want;
                         return (eye + want - rot * s.Centre, rot);
                     }

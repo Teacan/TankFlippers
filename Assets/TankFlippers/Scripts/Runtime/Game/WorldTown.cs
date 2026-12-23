@@ -346,7 +346,9 @@ namespace TF
             var np = NetPlayer.Get(from);
             if (np == null || !AtShop) return;
             if (Vector3.Distance(np.transform.position, root.TransformPoint(info.tankCounter)) > 6f) return;
-            if (Meta.I.orderSpec >= 0) { S_Toast("Glass Act is still building your last order.", ToastKind.Info, from); return; }
+            if (Meta.I.orderSpec != -1) { S_Toast("Glass Act is still building your last order.", ToastKind.Info, from); return; }
+            var bk = BackArt.Get(ItemDB.CustomSpec(packed, 1).background);
+            if (packed == -1 || bk.level > Meta.I.Level) { S_Toast("The " + bk.name + " needs level " + bk.level + ".", ToastKind.Warn, from); return; }
             int price = Meta.I.Price(ItemDB.CustomPrice(packed));
             if (Meta.I.money < price) { S_Toast("Not enough money! That build costs $" + price + ".", ToastKind.Bad, from); return; }
             Meta.I.money -= price; S_Stat(Stat.Spent, price);
@@ -363,7 +365,7 @@ namespace TF
         {
             TickTravel();
             var m = Meta.I;
-            if (m.orderSpec < 0) return;
+            if (m.orderSpec == -1) return;
             m.orderLeft -= dt;
             orderSendT -= dt;
             if (m.orderLeft <= 0) CompleteOrder();

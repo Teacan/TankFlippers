@@ -877,25 +877,63 @@ namespace TF
                     }
                 case PM.GravelRiver: case PM.GravelSand: case PM.GravelBlack:
                 case PM.GravelNeon: case PM.GravelWhite: case PM.GravelSoil:
+                case PM.FloorCoral: case PM.FloorCobbles: case PM.FloorRedSand: case PM.FloorLava: case PM.FloorLitter: case PM.FloorShells: case PM.FloorSlate:
+                case PM.FloorBark: case PM.FloorMarbles: case PM.FloorZen: case PM.FloorGlacier: case PM.FloorGold:
                     {
                         // a plump burlap sack, tied at the top, with a window showing the gravel inside
-                        var (ga, gb, gc) = TankView.SubstrateColors(m - PM.GravelRiver);
+                        mb.keepFlush = true; // (a floor sample has thousands of faces: comparing them all takes minutes)
+                        int fl = m >= PM.FloorCoral ? m - PM.FloorCoral + FloorArt.Coral : m - PM.GravelRiver;
                         Color32 sack = C("c8a878"), sackD = C("a8885a");
                         mb.RoundBox(new Vector3(0, 0.12f, 0), new Vector3(0.26f, 0.24f, 0.15f), 0.06f, sack, 2);
                         mb.Cylinder(new Vector3(0, 0.255f, 0), 0.05f, 0.05f, 0.035f, 10, sackD);
                         mb.Torus(new Vector3(0, 0.255f, 0), 0.04f, 0.009f, 12, 6, C("6a4a2a"));
                         mb.Sphere(new Vector3(0, 0.3f, 0), 0.045f, sack, 6, 8);
-                        // gravel window + label band
-                        mb.RoundBox(new Vector3(0, 0.12f, 0.077f), new Vector3(0.17f, 0.1f, 0.006f), 0.02f, C("f4f0e4"), 1);
-                        var rr = new System.Random(5 + (int)m);
-                        for (int i = 0; i < 14; i++)
-                        {
-                            var col = i % 3 == 0 ? ga : i % 3 == 1 ? gb : gc;
-                            mb.Sphere(new Vector3(-0.065f + (float)rr.NextDouble() * 0.13f, 0.085f + (float)rr.NextDouble() * 0.07f, 0.081f), 0.012f, (Color32)col, 4, 5);
-                        }
-                        mb.Box(new Vector3(0, 0.19f, 0.076f), new Vector3(0.2f, 0.025f, 0.004f), C("2f8fb0"));
+                        // a window with a real bit of the floor behind it, and the label band in its colour
+                        mb.RoundBox(new Vector3(0, 0.108f, 0.074f), new Vector3(0.196f, 0.134f, 0.016f), 0.012f, C("f4f0e4"), 1);
+                        mb.Append(FloorArt.Sample(fl, 0.31f, 0.2f), Matrix4x4.TRS(new Vector3(0, 0.108f, 0.0835f), Quaternion.Euler(90, 0, 0), Vector3.one * 0.55f), new Color32(255, 255, 255, 255));
+                        mb.Box(new Vector3(0, 0.19f, 0.076f), new Vector3(0.2f, 0.018f, 0.004f), fl < 6 ? C("2f8fb0") : C("e0683a"));
                         break;
                     }
+                case PM.FloorMoss: case PM.FloorGrass: case PM.FloorClover: case PM.FloorSeagrass:
+                    {
+                        // a carpet that grew on a jute mat, rolled up like the real ones, with one end lying open
+                        mb.keepFlush = true;
+                        int fl = m - PM.FloorCoral + FloorArt.Coral; Color32 jute = C("a88a5c"), juteD = C("7e6440"), strap = C("5a3420"), brass = C("d8b050");
+                        var grow = FloorArt.Get(fl).cols; Color32 g0 = fl == FloorArt.Seagrass ? C("4e9a3e") : fl == FloorArt.Moss ? C("5c8a2c") : fl == FloorArt.Clover ? C("4a9440") : C("62a838");
+                        const float W = 0.4f, RR = 0.088f;
+                        mb.Push(new Vector3(-W * 0.5f, RR, -0.05f), Quaternion.Euler(0, 0, -90)); mb.Cylinder(Vector3.zero, W, RR, RR, 24, jute, true, true, 1); mb.Pop();
+                        foreach (int s in new[] { -1, 1 })
+                        {
+                            // the spiral on both ends: jute, green, jute, green
+                            for (int k = 0; k < 4; k++) { mb.Push(new Vector3(s * (W * 0.5f + 0.001f + k * 0.0012f), RR, -0.05f), Quaternion.Euler(0, 0, 90)); mb.Torus(Vector3.zero, 0.016f + k * 0.019f, 0.0085f, 18, 6, k % 2 == 0 ? g0 : juteD, 0.6f); mb.Pop(); }
+                            mb.Push(new Vector3(s * 0.12f, RR, -0.05f), Quaternion.Euler(0, 0, 90)); mb.Torus(Vector3.zero, RR + 0.002f, 0.007f, 26, 6, strap); mb.Pop();
+                            mb.RoundBox(new Vector3(s * 0.12f, RR * 2f + 0.004f, -0.05f), new Vector3(0.026f, 0.012f, 0.032f), 0.004f, brass, 1);
+                        }
+                        mb.RoundBox(new Vector3(0, 0.007f, 0.075f), new Vector3(W, 0.014f, 0.2f), 0.004f, juteD, 1);
+                        mb.Append(FloorArt.Sample(fl, 0.42f, 0.2f), Matrix4x4.TRS(new Vector3(0, 0.017f, 0.08f), Quaternion.identity, Vector3.one * 0.92f), new Color32(255, 255, 255, 255));
+                        break;
+                    }
+                case PM.FloorTiles: case PM.FloorPlanks:
+                    {
+                        // a slatted crate, open at the top, with a laid-out piece of the floor in it
+                        mb.keepFlush = true;
+                        int fl = m - PM.FloorCoral + FloorArt.Coral; Color32 w0 = C("c89a5e"), w1 = C("b0844c"), iron = C("5a5e68");
+                        const float W = 0.42f, H = 0.17f, D = 0.3f;
+                        mb.Box(new Vector3(0, H * 0.45f, 0), new Vector3(W - 0.03f, H * 0.86f, D - 0.03f), C("4a3420"));
+                        for (int k = 0; k < 3; k++)
+                        {
+                            float y = 0.03f + k * 0.055f; var c = k % 2 == 0 ? w0 : w1;
+                            foreach (int s in new[] { -1, 1 }) { mb.RoundBox(new Vector3(0, y, s * (D * 0.5f - 0.008f)), new Vector3(W, 0.044f, 0.016f), 0.004f, c, 1); mb.RoundBox(new Vector3(s * (W * 0.5f - 0.008f), y, 0), new Vector3(0.016f, 0.044f, D - 0.034f), 0.004f, c, 1); }
+                        }
+                        foreach (int sx in new[] { -1, 1 }) foreach (int sz in new[] { -1, 1 }) mb.RoundBox(new Vector3(sx * (W * 0.5f - 0.012f), H * 0.5f, sz * (D * 0.5f - 0.004f)), new Vector3(0.036f, H + 0.01f, 0.016f), 0.004f, iron, 1);
+                        mb.Append(FloorArt.Sample(fl, W - 0.036f, D - 0.036f), Matrix4x4.Translate(new Vector3(0, H * 0.94f, 0)), new Color32(255, 255, 255, 255));
+                        break;
+                    }
+                case PM.BackClear: case PM.BackOcean: case PM.BackRocks: case PM.BackMidnight: case PM.BackJungle: case PM.BackSpace: case PM.BackSlate: case PM.BackBasalt:
+                case PM.BackCanyon: case PM.BackLava: case PM.BackRoots: case PM.BackForest: case PM.BackBranches: case PM.BackBamboo: case PM.BackMoss: case PM.BackPlants:
+                case PM.BackGrass: case PM.BackWaterfall: case PM.BackSandFall: case PM.BackReef: case PM.BackKelp: case PM.BackMangrove: case PM.BackTemple: case PM.BackWreck: case PM.BackIce:
+                    mb.keepFlush = true; BackArt.Sample(mb, m - PM.BackClear);
+                    break;
                 case PM.TableCase:
                     {
                         // a very fancy suitcase: wine-red leather, gold piping, brass corners and latches, monogram plate

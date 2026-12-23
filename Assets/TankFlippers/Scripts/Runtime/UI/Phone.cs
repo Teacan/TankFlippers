@@ -464,7 +464,8 @@ namespace TF
         // ---------------------------------------------------------------- AquaMart
         static readonly string[] CatNames = { "Tools", "Gear", "Decor", "Plants", "Supplies", "Setup", "Care", "Interior" };
         static readonly ItemCat[] CatOf = { ItemCat.Tool, ItemCat.Equipment, ItemCat.Decor, ItemCat.Plant, ItemCat.Supply, ItemCat.Tank, ItemCat.Care, ItemCat.Tank };
-        const int InteriorTab = 7; int lookPart;
+        const int InteriorTab = 7, SetupTab = 5; int lookPart, setupPart;
+        static readonly string[] SetupNames = { "Tanks & more", "Floors", "Backdrops" };
 
         void BuildMart()
         {
@@ -480,11 +481,22 @@ namespace TF
                 }
             }
             if (martCat == InteriorTab) { BuildInterior(); return; }
-            var stock = UIKit.Text(page, "Stock: Salt mix <b>" + m.supplies[0] + "</b> · Spare parts <b>" + m.supplies[1] + "</b> · Food <b>" + m.supplies[2] + "</b>", 18, Color.white, UIKit.Body, TextAlignmentOptions.Center, "Stock");
-            stock.rectTransform.anchorMin = new Vector2(0, 1); stock.rectTransform.anchorMax = new Vector2(1, 1); stock.rectTransform.pivot = new Vector2(0.5f, 1); stock.rectTransform.sizeDelta = new Vector2(0, 28); stock.rectTransform.anchoredPosition = new Vector2(0, -100);
-            var list = List(134);
+            bool setup = martCat == SetupTab;
+            if (setup)
+            {
+                var sub = TabRow(104);
+                for (int i = 0; i < SetupNames.Length; i++)
+                {
+                    int p = i;
+                    UIKit.Button(sub, SetupNames[i], () => { setupPart = p; Rebuild(false); }, setupPart == i ? UIKit.Sun : new Color(0, 0, 0, 0.35f), setupPart == i ? UIKit.Ink : Color.white, 18);
+                }
+            }
+            var stock = setup ? null : UIKit.Text(page, "Stock: Salt mix <b>" + m.supplies[0] + "</b> · Spare parts <b>" + m.supplies[1] + "</b> · Food <b>" + m.supplies[2] + "</b>", 18, Color.white, UIKit.Body, TextAlignmentOptions.Center, "Stock");
+            if (stock != null) { stock.rectTransform.anchorMin = new Vector2(0, 1); stock.rectTransform.anchorMax = new Vector2(1, 1); stock.rectTransform.pivot = new Vector2(0.5f, 1); stock.rectTransform.sizeDelta = new Vector2(0, 28); stock.rectTransform.anchoredPosition = new Vector2(0, -100); }
+            var list = List(setup ? 156 : 134);
             var cat = CatOf[martCat];
             var items = ItemDB.All.Where(d => d.cat == cat && !d.hidden).OrderBy(d => d.rep).ThenBy(d => d.price).ToList();
+            if (setup) items = items.Where(d => (d.backdrop >= 0 ? 2 : d.substrate >= 0 ? 1 : 0) == setupPart).ToList();
             if (cat == ItemCat.Tool) items = items.Where(d => d.tier > 1 || d.tool == ToolId.Washer).ToList();
             foreach (var d in items)
             {
@@ -518,7 +530,7 @@ namespace TF
         }
 
         /// <summary>For tests: open AquaMart at a tab.</summary>
-        public void TestMart(int cat, int part = 0) { martCat = cat; lookPart = part; GoPublic((int)App.AquaMart); }
+        public void TestMart(int cat, int part = 0) { martCat = cat; if (cat == SetupTab) setupPart = part; else lookPart = part; GoPublic((int)App.AquaMart); }
 
         RectTransform TabRow(float y)
         {

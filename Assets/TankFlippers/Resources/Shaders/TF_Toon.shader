@@ -37,6 +37,11 @@ Shader "TF/Toon"
         _Pale ("Pale (sick)", Float) = 0
         [Enum(UnityEngine.Rendering.CullMode)] _Cull ("Cull", Float) = 2
         _ZBack ("Depth push-back, share of the distance (loses against anything in the same plane)", Float) = 0
+        _Sway ("Plant sway (metres at the tips; vertex alpha 0 = tip)", Float) = 0
+        _SwayFreq ("Plant sway frequency", Float) = 9
+        _FloorY ("Falling water ends here (OS)", Float) = -9999
+        _Scroll ("Texture scroll per second", Vector) = (0,0,0,0)
+        _LightMax ("Most light it can take (0 = no limit)", Float) = 0
     }
 
     SubShader
@@ -89,12 +94,12 @@ Shader "TF/Toon"
             Varyings vert(Attributes v)
             {
                 Varyings o;
-                float3 pos = TF_Deform(v.positionOS.xyz);
+                float3 pos = TF_Deform(v.positionOS.xyz, v.color.a);
                 o.positionOS = v.positionOS.xyz;
                 o.positionWS = TransformObjectToWorld(pos);
                 o.normalWS = TransformObjectToWorldNormal(v.normalOS);
                 o.positionCS = TF_ViewModelClip(TransformWorldToHClip(o.positionWS));
-                o.uv = TRANSFORM_TEX(v.uv, _BaseMap);
+                o.uv = TRANSFORM_TEX(v.uv, _BaseMap) + frac(_Scroll.xy * _Time.y);
                 o.color = v.color;
                 o.fogFactor = ComputeFogFactor(o.positionCS.z);
                 return o;
@@ -216,6 +221,14 @@ Shader "TF/Toon"
                 }
                 #endif
 
+                // under a tank's own lamp, the room's sun and the ambient light a pale thing burns out: a soft shoulder keeps its colour
+                if (_LightMax > 0.01)
+                {
+                    half3 lk = col / max(albedo, 0.004);
+                    half m = max(max(lk.r, lk.g), lk.b), q = m / _LightMax; q *= q; q *= q;
+                    col /= pow(1.0 + q, 0.25);
+                }
+
                 // rim
                 half fres = pow(1.0 - saturate(dot(N, V)), _RimPower);
                 half rim = smoothstep(0.45, 0.55, fres) * saturate(dot(N, mainLight.direction) * 0.5 + 0.6);
@@ -276,13 +289,13 @@ Shader "TF/Toon"
             float3 _LightDirection;
             float3 _LightPosition;
 
-            struct A { float4 positionOS : POSITION; float3 normalOS : NORMAL; };
+            struct A { float4 positionOS : POSITION; float3 normalOS : NORMAL; half4 color : COLOR; };
             struct VOut { float4 positionCS : SV_POSITION; };
 
             VOut vertShadow(A v)
             {
                 VOut o;
-                float3 pos = TF_Deform(v.positionOS.xyz);
+                float3 pos = TF_Deform(v.positionOS.xyz, v.color.a);
                 float3 positionWS = TransformObjectToWorld(pos);
                 float3 normalWS = TransformObjectToWorldNormal(v.normalOS);
                 #if _CASTING_PUNCTUAL_LIGHT_SHADOW
@@ -318,13 +331,13 @@ Shader "TF/Toon"
             #pragma fragment fragDepth
             #include "TF_ToonCommon.hlsl"
 
-            struct A { float4 positionOS : POSITION; };
+            struct A { float4 positionOS : POSITION; half4 color : COLOR; };
             struct VOut { float4 positionCS : SV_POSITION; };
 
             VOut vertDepth(A v)
             {
                 VOut o;
-                float3 pos = TF_Deform(v.positionOS.xyz);
+                float3 pos = TF_Deform(v.positionOS.xyz, v.color.a);
                 o.positionCS = TF_ViewModelClip(TransformObjectToHClip(pos));
                 return o;
             }
@@ -347,13 +360,13 @@ Shader "TF/Toon"
             #include "TF_ToonCommon.hlsl"
             #include "Packages/com.unity.render-pipelines.core/ShaderLibrary/Packing.hlsl"
 
-            struct A { float4 positionOS : POSITION; float3 normalOS : NORMAL; };
+            struct A { float4 positionOS : POSITION; float3 normalOS : NORMAL; half4 color : COLOR; };
             struct VOut { float4 positionCS : SV_POSITION; float3 normalWS : TEXCOORD0; };
 
             VOut vertDN(A v)
             {
                 VOut o;
-                float3 pos = TF_Deform(v.positionOS.xyz);
+                float3 pos = TF_Deform(v.positionOS.xyz, v.color.a);
                 o.positionCS = TF_ViewModelClip(TransformObjectToHClip(pos));
                 o.normalWS = TransformObjectToWorldNormal(v.normalOS);
                 return o;

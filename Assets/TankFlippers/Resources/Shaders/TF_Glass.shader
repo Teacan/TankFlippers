@@ -2,7 +2,7 @@ Shader "TF/Glass"
 {
     Properties
     {
-        _Tint ("Tint", Color) = (0.75,0.92,1,0.07)
+        _Tint ("Tint", Color) = (0.7,0.9,1,0.035)
         _EdgeColor ("Edge Color", Color) = (0.7,0.95,1,0.35)
         _AlgaeColor ("Algae Color", Color) = (0.33,0.5,0.14,1)
         _AlgaeColor2 ("Algae Color 2", Color) = (0.16,0.3,0.08,1)

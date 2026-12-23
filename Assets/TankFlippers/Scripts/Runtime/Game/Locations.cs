@@ -215,6 +215,7 @@ namespace TF
                     else BuildSite(loc, rng, root, info);
                     break;
             }
+            DressTanks(loc, info);
             if (IsDayJob(loc)) LoadingZone(root, info, InTownSite(loc) ? SiteLotLocal(loc) : (Rect?)null);
             Debug.Log("[TF] Built location " + loc + " in " + sw.ElapsedMilliseconds + " ms" + (info.town ? " (in town)" : ""));
             info.hoseReels = new[] { TrailerReel(info.van, info.vanYaw, 0), TrailerReel(info.van, info.vanYaw, 1) };

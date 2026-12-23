@@ -111,6 +111,11 @@ namespace TF
         /// <summary>Vertex colours like <see cref="Vertex"/>, but losing against rank-0 things in the same plane.</summary>
         public static Material VertexBack(int rank) => Behind(Toon(Color.white, tag: "back" + rank), rank);
 
+        /// <summary>For what lives under a tank's lamp (backdrops, floors): takes this much light at most, so its colours never burn out.</summary>
+        public static Material Lamplit(Material m, float max = 1f) { m.SetFloat("_LightMax", max); return m; }
+        /// <summary>The floor of a tank.</summary>
+        public static Material Bed => Lamplit(Toon(Color.white, null, false, 0.05f, 0f, "bed"), 1.12f);
+
         /// <summary>Unique toon material (not cached) for objects that need per-instance properties set on the material itself.</summary>
         public static Material ToonUnique(Color c, Texture tex = null, bool cullOff = false)
         {

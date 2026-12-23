@@ -68,7 +68,10 @@ namespace TF
             SizeRow(panel.transform, "Depth", ItemDB.CustomDMin, ItemDB.CustomDMax, dd, x => dd = x);
             Row(panel.transform, "Frame", ItemDB.FrameNames, frame, i => frame = i);
             Row(panel.transform, "Stand", ItemDB.StandNames, stand, i => stand = i);
-            Row(panel.transform, "Backdrop", ItemDB.BackgroundNames, bg, i => bg = i);
+            // (only what your level can buy)
+            var backs = new System.Collections.Generic.List<int>(); for (int i = 0; i < BackArt.Count; i++) if (BackArt.Get(i).level <= Meta.I.Level) backs.Add(i);
+            if (!backs.Contains(bg)) bg = 1;
+            Row(panel.transform, "Backdrop", backs.ConvertAll(i => BackArt.Get(i).name).ToArray(), backs.IndexOf(bg), i => bg = backs[i]);
 
             var box = UIKit.Panel(panel.transform, new Color(0, 0, 0, 0.28f), 16); UIKit.Size(box, 128);
             stats = UIKit.Text(box.transform, "", 23, Color.white, UIKit.Body, TextAlignmentOptions.TopLeft);
@@ -142,7 +145,7 @@ namespace TF
             stats.text = "<b>" + Mathf.RoundToInt(litres).ToString("N0") + " litres</b>  <color=#9fd8ff>" + fun + "</color>\n" +
                          "Footprint " + Cm(ext.x * 2f) + " x " + Cm(ext.y * 2f) + "\n" + "Built in about " + Mathf.RoundToInt(secs) + " s";
             priceText.text = UIKit.Money(price);
-            bool busy = m.orderSpec >= 0;
+            bool busy = m.orderSpec != -1;
             bool ok = !busy && m.money >= price;
             if (busy) status.text = "Building: " + ItemDB.CustomName(m.orderSpec) + " (" + Mathf.CeilToInt(World.I != null ? World.I.OrderLeftNow : 0) + " s left)";
             else if (ext.x * 2f > 11f || ext.y * 2f > 8f) status.text = "<color=#ffd27a>That's huge: make sure your shop floor has room!</color>";

@@ -525,7 +525,7 @@ namespace TF
                 if (aimTank != null && GravelScoopable(aimTank))
                 {
                     targetName = aimTank.shop ? "Display tank" : "Tank";
-                    prompt = "Hold [E] Scoop out the " + (world.locId == 0 ? "" : "old ") + "gravel (" + Mathf.RoundToInt(aimTank.gravelOut * 100) + "% out)";
+                    prompt = "Hold [E] Scoop out the " + (aimTank.v.gravel != null ? aimTank.v.gravel.label.ToLowerInvariant() : "gravel") + " (" + Mathf.RoundToInt(aimTank.gravelOut * 100) + "% out)";
                     prompt2 = TankInfo(aimTank);
                     if (In.Key(Key.E))
                     {
@@ -628,7 +628,16 @@ namespace TF
                     prompt = "[E] Pour in the " + held.def.name;
                     if (In.Down(Key.E)) { int id = held.id, tid = aimTank.id; Cmd(w => w.B(TF.Cmd.Pour).I(id).I(tid)); if (vm) vm.Kick(0.4f); }
                 }
-                else prompt = aimTank.gravelOut > 0 ? "Scoop out the rest of the old gravel first" : "Drain it and scoop the old gravel out first (empty hands, hold E)";
+                else prompt = aimTank.gravelOut > 0 ? "Scoop out the rest of the old floor first" : "Drain it and scoop the old floor out first (empty hands, hold E)";
+            }
+            else if (aimTank != null && held.def.backdrop >= 0 && !aimTank.v.spec.Pond)
+            {
+                bool mine = world.locId == 0 && aimTank.shop, order = Meta.I.job != null && Meta.I.job.Setup;
+                int has = aimTank.v.spec.background;
+                prompt = !mine && !order ? "Backdrops go into your own tanks" : has == held.def.backdrop ? (has == 0 ? "This tank has no backdrop" : "This tank has that backdrop already")
+                    : held.def.backdrop == 0 ? "[E] Take down the " + BackArt.Get(has).name : "[E] Put up the " + held.def.name;
+                if (mine && has > 0 && has != held.def.backdrop) extra = "Up now: " + BackArt.Get(has).name + " (you get it back)   ";
+                if ((mine || order) && has != held.def.backdrop && In.Down(Key.E)) { int id = held.id, tid = aimTank.id; Cmd(w => w.B(TF.Cmd.Backdrop).I(id).I(tid)); if (vm) vm.Kick(0.5f); }
             }
             else if (aimTank != null && held.def.model == PM.FishBag)
             {
@@ -751,7 +760,7 @@ namespace TF
                 case IK.StoreItem:
                 case IK.StoreFish: return TownView.BuyPrompt(st.kind, st.id, held);
                 case IK.RepairDesk: return "Buy a Spare Parts Kit ($" + World.KitPrice + ")";
-                case IK.TankCounter: return Meta.I.orderSpec >= 0 ? "Check on your custom tank" : "Design a custom tank";
+                case IK.TankCounter: return Meta.I.orderSpec != -1 ? "Check on your custom tank" : "Design a custom tank";
                 case IK.Customer: return "Talk";
                 case IK.Bed: return "Sleep (next day)";
                 case IK.LightSwitch: return world.lightsOff ? "Switch the lights on" : "Switch the lights off (show off the tank LEDs)";
@@ -800,7 +809,7 @@ namespace TF
                 case IK.StoreFish: return TownView.BuyInfo(st.kind, st.id);
                 case IK.RepairDesk: return "You have " + Meta.I.supplies[1] + ". Fix broken gear yourself at your shop's repair bench";
                 case IK.TankCounter:
-                    if (Meta.I.orderSpec >= 0) return "Building: " + ItemDB.CustomName(Meta.I.orderSpec) + " (" + Mathf.CeilToInt(World.I.OrderLeftNow) + " s left)";
+                    if (Meta.I.orderSpec != -1) return "Building: " + ItemDB.CustomName(Meta.I.orderSpec) + " (" + Mathf.CeilToInt(World.I.OrderLeftNow) + " s left)";
                     return "Pick the size, frame, stand and backdrop. Built while you wait";
             }
             return "";
@@ -1113,6 +1122,7 @@ namespace TF
             if (Mathf.Abs(lp.z) / Mathf.Max(0.01f, tv.Inner.z) > Mathf.Abs(lp.x) / Mathf.Max(0.01f, tv.Inner.x)) at = new Vector3(Mathf.Clamp(lp.x, -hx, hx), tv.baseY + 0.05f, Mathf.Sign(lp.z) * hz);
             else at = new Vector3(Mathf.Sign(lp.x) * hx, tv.baseY + 0.05f, Mathf.Clamp(lp.z, -hz, hz));
             float up = tv.glassBottom + tv.Inner.y + 0.02f - at.y;
+            if (at.z < 0 && tv.backDirt != null) at.z = Mathf.Max(at.z, tv.BackZ(at.x, 0.04f, tv.baseY, tv.glassBottom + tv.Inner.y) + 0.04f); // in front of a sculpted wall
             siphonAt = tv.LocalToWorld(at);
             var toUser = transform.position - siphonAt; toUser.y = 0; toUser = toUser.sqrMagnitude > 1e-4f ? toUser.normalized : Vector3.back;
             EnsureWorldTool(ToolId.Hose);
@@ -1295,6 +1305,12 @@ namespace TF
                             else tooFar = true;
                         }
                     }
+                    // a sculpted back wall grows algae like the glass it stands in front of
+                    if (surf == null && hitN && !algae && World.I.TankOf(hn.collider) is TankRt bt && bt.v != null && bt.v.backDirt != null && hn.collider.gameObject == bt.v.backDirt.gameObject)
+                    {
+                        if (hn.distance <= maxDist) { surf = bt.v.backDirt; point = hn.point; normal = hn.normal; tank = bt; radius = tier >= 3 ? 0.095f : tier == 2 ? 0.085f : 0.072f; strength = Mathf.RoundToInt(26 * tierMul); }
+                        else tooFar = true;
+                    }
                     if (surf == null && hitG)
                     {
                         PickGlass(origin, dir, 0, maxDist, out var gs, out var gp);
@@ -1335,7 +1351,7 @@ namespace TF
                         bool drainedTank = aimTank != null && aimTank.level < 0.15f;
                         var ds = hn.collider.GetComponent<DirtSurface>();
                         if (pr != null && pr.v.dirt != null && (pr.tank < 0 || drainedTank || pr.slot >= 0)) { surf = pr.v.dirt; point = hn.point; }
-                        else if (ds != null && drainedTank && aimTank != null && ds == aimTank.v.gravel) { surf = ds; point = hn.point; }
+                        else if (ds != null && drainedTank && aimTank != null && (ds == aimTank.v.gravel || ds == aimTank.v.backDirt)) { surf = ds; point = hn.point; }
                     }
                     if (surf == null && hitG && hg.distance < maxDist)
                     {
@@ -1369,14 +1385,24 @@ namespace TF
                 {
                     var ray = new Ray(origin, dir);
                     Vector3 p;
-                    if (stickCol is BoxCollider || stickSurf.layered || stickSurf == (stickTank != null ? stickTank.v.gravel : null))
+                    bool wall = stickTank != null && stickSurf == stickTank.v.backDirt;
+                    if (wall)
+                    {
+                        // the rugged back wall: slide across its general plane, then feel for the rock under the brush
+                        var back = stickTank.v.transform.forward; var plane = new Plane(back, stickPoint);
+                        p = plane.Raycast(ray, out var enter) && enter < maxDist + 0.6f ? ray.GetPoint(enter) : stickPoint;
+                        if (stickCol != null && stickCol.Raycast(new Ray(p + back * 0.25f * stickTank.v.K, -back), out var wh, 0.6f * stickTank.v.K)) { p = wh.point; stickNormal = Vector3.Slerp(stickNormal, wh.normal, 0.35f); }
+                        else p = stickPoint;
+                    }
+                    else if (stickCol is BoxCollider || stickSurf.layered || stickSurf == (stickTank != null ? stickTank.v.gravel : null))
                     {
                         // flat surfaces: follow the aim across the surface's plane, then clamp onto it
                         var plane = new Plane(stickNormal, stickPoint);
                         p = plane.Raycast(ray, out var enter) && enter < maxDist + 0.6f ? ray.GetPoint(enter) : stickPoint;
                     }
                     else p = ray.GetPoint(Vector3.Dot(stickPoint - origin, dir)); // round things: the aim point nearest the last contact
-                    if (stickCol != null) p = stickCol.ClosestPoint(p);
+                    if (stickCol is MeshCollider mc && !mc.convex) { if (!wall && mc.Raycast(new Ray(p + stickNormal * 0.2f, -stickNormal), out var bh, 0.4f)) p = bh.point; } // (ClosestPoint only knows convex shapes)
+                    else if (stickCol != null) p = stickCol.ClosestPoint(p);
                     if ((p - stickPoint).magnitude < 0.5f)
                     {
                         surf = stickSurf; layer = stickLayer; normal = stickNormal; tank = stickTank; point = p; tooFar = false;

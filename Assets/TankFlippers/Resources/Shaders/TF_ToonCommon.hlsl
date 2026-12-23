@@ -41,14 +41,28 @@ CBUFFER_START(UnityPerMaterial)
     half _Pale;
     half _Cull;
     float _ZBack;
+    float _Sway;
+    float _SwayFreq;
+    float _FloorY;
+    float4 _Scroll;
+    half _LightMax;
 CBUFFER_END
 
 float3 _TF_AmbientSky;
 float3 _TF_AmbientGround;
 
 // --- Deformation -------------------------------------------------------------
-float3 TF_Deform(float3 posOS)
+// (alpha = the vertex colour's: with _Sway set it says how loose this point is, 1 = rooted, 0 = the tip of a leaf)
+float3 TF_Deform(float3 posOS, float alpha)
 {
+    if (_Sway > 0.0)
+    {
+        float w = (1.0 - alpha) * _Sway, p = (posOS.x + posOS.z * 0.7) * _SwayFreq;
+        posOS.x += (sin(_Time.y * 1.15 + p) + 0.4 * sin(_Time.y * 2.3 + p * 2.7 + posOS.y * _SwayFreq)) * w;
+        posOS.z += cos(_Time.y * 0.9 + p * 1.6) * w * 0.6;
+    }
+    // falling water ends at the water line, falling sand at the bottom
+    posOS.y = max(posOS.y, _FloorY);
     float denom = max(0.0001, _SwimHead - _SwimTail);
     float t = saturate((_SwimHead - posOS.z) / denom);
     float w = t * t * 0.85 + 0.15 * t;

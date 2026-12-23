@@ -49,6 +49,9 @@ namespace TF
         public long LayerSum(int l) => layerSum[l];
         public float LayerClean01(int l) => layerInit[l] <= 0 ? 1f : 1f - (float)layerSum[l] / layerInit[l];
         public bool IsClean => sum <= 0;
+        /// <summary>The rest that wipes itself off (0 = the usual 1-2 %): a craggy wall has corners no brush gets into.</summary>
+        public float finish;
+
         /// <summary>Absolute cleanliness for display (a lightly dirty surface reads ~90%, a filthy one 0%).</summary>
         public float LayerAbsClean01(int l)
         {
@@ -334,7 +337,7 @@ namespace TF
                 {
                     if (layerInit[l] > 0 && layerSum[l] > 0 && layerSum[l] < layerInit[l] * 0.012f) ClearLayer(l);
                 }
-                else if (initialSum > 0 && sum > 0 && sum < initialSum * (mask != null ? 0.025f : 0.012f)) ClearLayer(-1); // props: no hunting for the last specks
+                else if (initialSum > 0 && sum > 0 && sum < initialSum * (finish > 0 ? finish : mask != null ? 0.025f : 0.012f)) ClearLayer(-1); // props: no hunting for the last specks
                 if (sum <= 0 && !cleanedFired)
                 {
                     cleanedFired = true;
@@ -518,7 +521,11 @@ namespace TF
                 mpb.SetColor(Mats._DirtColor2, b);
             }
             rend.SetPropertyBlock(mpb);
+            if (also != null) also.SetPropertyBlock(mpb);
         }
+        Renderer also;
+        /// <summary>A second renderer that wears the same dirt (the leaves on a backdrop wall, the grass on a floor).</summary>
+        public void Also(Renderer r) { also = r; Apply(); }
 
         /// <summary>World-space point to local stroke position.</summary>
         /// <summary>Bent glass (shaped tanks): maps a world point to the unrolled pane (x = along the glass).

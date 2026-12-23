@@ -14,6 +14,7 @@ Shader "TF/Water"
         _Highlight ("Highlight", Float) = 0
         _Lit ("LED on", Range(0,1)) = 1
         _LedColor ("LED colour", Color) = (0,0,0,0)
+        _Clear ("Clear when clean (tanks)", Range(0,1)) = 0
     }
 
     SubShader
@@ -48,6 +49,7 @@ Shader "TF/Water"
                 half _Highlight;
                 half _Lit;
                 half4 _LedColor;
+                half _Clear;
             CBUFFER_END
 
             float3 _TF_AmbientSky;
@@ -100,6 +102,9 @@ Shader "TF/Water"
                 half alpha = lerp(_ShallowColor.a, _DeepColor.a, a);
                 col = lerp(col, _MurkColor.rgb, _Murk * 0.85);
                 alpha = lerp(alpha, _MurkColor.a, _Murk * (0.5 + 0.5 * a));
+                // clean tank water is seen through, not looked at: a deep tint instead of a bright haze over what's behind it
+                half clr = _Clear * (1.0 - saturate(_Murk * 2.5)) * step(N.y, 0.5);
+                col *= 1.0 - 0.6 * clr; alpha *= 1.0 - 0.45 * clr;
 
                 Light ml = GetMainLight();
                 half up = saturate(N.y);
@@ -111,7 +116,9 @@ Shader "TF/Water"
                     half band = smoothstep(0.62, 0.7, w * 0.5 + 0.5);
                     col = lerp(col, half3(1,1,1), band * 0.28 * (1.0 - _Murk));
                     // a floor, not a lid: from standing height you look down through the surface into the tank
-                    alpha = max(alpha, 0.2 + band * 0.12);
+                    half ct = _Clear * (1.0 - saturate(_Murk * 2.5));
+                    col *= 1.0 - 0.3 * ct * (1.0 - band * 0.8);
+                    alpha = max(alpha, 0.2 + band * 0.12) * (1.0 - 0.4 * ct * (1.0 - band * 0.5));
                     float2 e = min(i.uv, 1.0 - i.uv);
                     half rimFoam = 1.0 - smoothstep(0.0, _Unit > 1.5 ? 0.012 : 0.035, min(e.x, e.y));
                     col = lerp(col, _FoamColor.rgb, rimFoam * _FoamColor.a);
@@ -139,7 +146,7 @@ Shader "TF/Water"
                 half bright = room * lerp(0.6, 1.0, _Lit) + _Lit * (1.0 - room) * 0.3 + 0.04;
                 col *= bright;
                 col = lerp(col, col * half3(0.78, 0.88, 1.08), 1.0 - _Lit);
-                alpha = saturate(alpha * lerp(1.0, 0.6, _Lit * (1.0 - room)) + (1.0 - _Lit) * 0.07);
+                alpha = saturate(alpha * lerp(1.0, 0.6, _Lit * (1.0 - room)) + (1.0 - _Lit) * 0.07 * (1.0 - 0.6 * clr));
                 col += _LedColor.rgb * (0.02 + 0.08 * vert * vert) * (0.6 + 0.6 * (1.0 - room));
                 if (_Unit > 1.5)
                 {

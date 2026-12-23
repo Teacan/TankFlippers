@@ -1026,7 +1026,7 @@ namespace TF
             yield return FaceTank(t, 1.0f, -0.1f);
             yield return Boot.Shot("k05_bare");
             int neon = 3 == sub0 ? 4 : 3;
-            var bag = World.I.S_SpawnProp(ItemDB.GravelFirst + neon, t.v.transform.position + Vector3.up, Quaternion.identity, false, -1, -1, 0, 0, -1, 0, NetBoot.LocalId);
+            var bag = World.I.S_SpawnProp(ItemDB.FloorItem(neon), t.v.transform.position + Vector3.up, Quaternion.identity, false, -1, -1, 0, 0, -1, 0, NetBoot.LocalId);
             yield return new WaitForSeconds(0.3f);
             int bid = bag.id;
             Cmd(w => w.B(TF.Cmd.Pour).I(bid).I(tid)); yield return new WaitForSeconds(1.0f);
@@ -1282,6 +1282,18 @@ namespace TF
             }
             yield return new WaitForSeconds(2.8f);
             yield return Boot.Shot("n04_gravel");
+            // ... and the client's backdrop (the wrong one is refused)
+            int upN = 0;
+            foreach (var bt in tanks)
+                foreach (var bp in new System.Collections.Generic.List<PropRt>(w.props.Values))
+                {
+                    if (bp.def.backdrop < 0 || bt.v.spec.background != 0) continue;
+                    int bpid = bp.id, btid = bt.id; yield return FaceTank(bt, 1.0f, 0f); Cmd(x => x.B(TF.Cmd.Hold).I(bpid)); yield return new WaitForSeconds(0.25f);
+                    Cmd(x => x.B(TF.Cmd.Backdrop).I(bpid).I(btid)); yield return new WaitForSeconds(0.5f);
+                    if (w.props.ContainsKey(bpid)) { var sp0 = w.root.TransformPoint(info.van) + Vector3.up; Cmd(x => x.B(TF.Cmd.Place).I(bpid).V(sp0).Q(Quaternion.identity).I(-1)); yield return new WaitForSeconds(0.2f); } else upN++;
+                }
+            Log("backdrops up " + upN + "/" + tanks.Count + (upN == tanks.Count ? "  SETUPBACK OK" : "  SETUPBACK FAIL"));
+            yield return Boot.Shot("n04b_backdrop");
             // 2) unbox everything, install the gear, decorate
             var pkgs = new System.Collections.Generic.List<PropRt>(); foreach (var p in w.props.Values) if (p.def.model == PM.Package) pkgs.Add(p);
             foreach (var pk in pkgs)
@@ -2426,7 +2438,8 @@ namespace TF
                 Log("loc " + loc + " " + Locations.Def(loc).name + ": tanks " + World.I.tanks.Count + " fish " + World.I.fish.Count + " props " + World.I.props.Count + " npcs " + npc + " tasks 0x" + j.tasks.ToString("X"));
                 yield return new WaitForSeconds(0.5f);
                 yield return Boot.Shot("t" + loc.ToString("00") + "a_arrive");
-                if (Boot.Arg("ext", "0") == "1")
+                if (Boot.HasArg("clean")) yield return CleanTanks(loc);
+                else if (Boot.Arg("ext", "0") == "1")
                 {
                     // the outside: from the street, from a corner of the lawn, and looking back across the road
                     var rt = World.I.root; var sp = World.I.info.spawns[0];
@@ -4360,7 +4373,7 @@ namespace TF
                 int shape = sh % TankShape.Count;
                 int k = (sh - 1) % 4; float z = sh <= 4 ? -2.6f : 1.2f;
                 var spec = ItemDB.CustomSpec(ItemDB.PackSpec(1.05f, 0.55f, 0.42f, (sh * 3) % 7, 1 + sh % 4, 1 + sh % 5, shape), 10 + sh);
-                spec.substrate = sh % 6;
+                spec.substrate = sh * 3 % FloorArt.Count;
                 made.Add(w.S_SpawnTank(spec, new Vector3(xs[k], 0, z), 0, 0.9f, 0.05f, Water.Fresh, 40 + sh, 150, true));
             }
             yield return new WaitForSeconds(1.2f);
@@ -4609,7 +4622,7 @@ namespace TF
             yield return Aerial(root.TransformPoint(info.buildBay + new Vector3(-3.5f, 2.6f, 6f)), root.TransformPoint(info.buildBay + new Vector3(0, 0.6f, 0)), "t12_build_bay");
             Meta.I.orderLeft = 0.5f; yield return new WaitForSeconds(1.2f);
             var crate = FindProp(p => p.def.id == ItemDB.CustomTank);
-            bool built = crate != null && crate.content == packed && Meta.I.orderSpec < 0;
+            bool built = crate != null && crate.content == packed && Meta.I.orderSpec == -1;
             Log("custom tank built: " + built + (crate != null ? " at " + crate.T.position : ""));
             if (crate != null)
             {

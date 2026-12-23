@@ -594,7 +594,9 @@ namespace TF
             var fresh = StoreFishList(r, Water.Fresh, 6, 2);
             for (int i = 0; i < fresh.Count; i++)
             {
-                var spec = Spec(new Vector3(1.2f, 0.55f, 0.45f), i % 2 == 0 ? 0 : 6, 2, 0.8f, r.Next(6) % 5, 1, Water.Fresh, r);
+                // every display tank shows off another floor and backdrop you can buy here
+                int[] fs = { FloorArt.Moss, FloorArt.Cobbles, FloorArt.Litter, FloorArt.Black, FloorArt.Grass, FloorArt.Slate }, bs = { BackArt.Roots, BackArt.Slate, BackArt.Branches, BackArt.Midnight, BackArt.Bamboo, BackArt.Plants };
+                r.Next(6); var spec = Spec(new Vector3(1.2f, 0.55f, 0.45f), i % 2 == 0 ? 0 : 6, 2, 0.8f, fs[i % 6], bs[i % 6], Water.Fresh, r);
                 FishTank(root, info, fresh[i], spec, new Vector3(38.6f + i * 3.0f, 0, Z0 + 0.62f), 0, 4 + r.Next(4));
             }
             Label(root, "FRESHWATER", new Vector3(CX, 2.75f, Z0 + 0.12f), 0, 0.36f, H("1a6a7a"));
@@ -602,7 +604,7 @@ namespace TF
             var salt = StoreFishList(r, Water.Salt, 3, 2);
             for (int i = 0; i < salt.Count; i++)
             {
-                var spec = Spec(new Vector3(1.4f, 0.6f, 0.5f), 5, 2, 0.75f, 4, 3, Water.Salt, r);
+                var spec = Spec(new Vector3(1.4f, 0.6f, 0.5f), 5, 2, 0.75f, i == 0 ? FloorArt.Coral : i == 1 ? FloorArt.Seagrass : FloorArt.White, i == 0 ? BackArt.Reef : i == 1 ? BackArt.Kelp : BackArt.Midnight, Water.Salt, r);
                 FishTank(root, info, salt[i], spec, new Vector3(X1 - 0.65f, 0, -6.8f + i * 3.0f), -90, 3 + r.Next(3));
             }
             Label(root, "SALTWATER", new Vector3(X1 - 0.12f, 2.75f, -3.8f), -90, 0.36f, H("2a5aa0"));
@@ -615,7 +617,7 @@ namespace TF
             }
             if (rare.Count > 0)
             {
-                var spec = Spec(new Vector3(1.4f, 0.7f, 0.6f), 3, 3, 0.65f, 4, rare[0].water == Water.Salt ? 3 : 4, rare[0].water == Water.Salt ? Water.Salt : Water.Fresh, r);
+                var spec = Spec(new Vector3(1.4f, 0.7f, 0.6f), 3, 3, 0.65f, rare[0].water == Water.Salt ? FloorArt.Glacier : FloorArt.Moss, rare[0].water == Water.Salt ? BackArt.Ice : BackArt.Waterfall, rare[0].water == Water.Salt ? Water.Salt : Water.Fresh, r);
                 FishTank(root, info, rare[0], spec, new Vector3(51.0f, 0, -6.4f), 0, 2, true);
                 Label(root, "FISH OF THE WEEK", new Vector3(51.0f, 2.25f, -6.4f), 0, 0.28f, H("ff8a2a"));
             }
@@ -623,14 +625,16 @@ namespace TF
             var items = new List<int>();
             foreach (var d in ItemDB.All) if (!d.hidden && d.cat == ItemCat.Plant) items.Add(d.id);
             foreach (var d in ItemDB.All) if (!d.hidden && d.cat == ItemCat.Decor) items.Add(d.id);
-            foreach (var d in ItemDB.All) if (!d.hidden && d.substrate >= 0) items.Add(d.id);
-            items.Add(ItemDB.SaltMix);
+            var beds = new List<int>(); foreach (var d in ItemDB.All) if (!d.hidden && d.substrate >= 0) beds.Add(d.id);
+            beds.Add(ItemDB.SaltMix);
             var food = ItemDB.All.Find(d => d.cat == ItemCat.Supply && d.model == PM.None);
-            if (food != null) items.Add(food.id);
+            if (food != null) beds.Add(food.id);
             int next = 0;
-            const float GW = 6f, GH = 1.5f, GD = 0.9f; const int GL = 3, PerRow = 6;
-            foreach (var gz in new[] { -2.4f, 0.4f })
+            const float GW = 6f, GH = 1.5f, GD = 0.9f; const int GL = 3;
+            foreach (var gz in new[] { -5.2f, -2.4f, 0.4f })
             {
+                // the back one holds everything for the bottom of a tank, the other two plants and decor
+                bool floors = gz < -4f; int PerRow = floors ? 5 : 7; var stock = floors ? beds : items; if (floors || gz < 0) next = 0;
                 var g = new MB();
                 TownArt.StoreShelf(g, GW, GH, GD, GL, C("1a8a9a"), C("f4f0e4"), false);
                 g.Box(new Vector3(0, GH * 0.5f, 0), new Vector3(GW - 0.1f, GH - 0.1f, 0.04f), C("cfe8ec"));
@@ -639,12 +643,25 @@ namespace TF
                 Solid(gc + new Vector3(0, GH * 0.5f, 0), new Vector3(GW, GH, GD));
                 foreach (var face in new[] { 1f, -1f })
                     for (int lv = 0; lv < GL; lv++)
-                        for (int k = 0; k < PerRow && next < items.Count; k++)
+                        for (int k = 0; k < PerRow && next < stock.Count; k++)
                         {
                             float x = gc.x + (k - (PerRow - 1) * 0.5f) * (GW - 0.3f) / PerRow;
                             var p = new Vector3(x, TownArt.ShelfY(GH, GL, lv), gc.z + face * GD * 0.25f);
-                            ShopItem(root, info, StoreFish, items[next++], p, face > 0 ? 0 : 180, new Vector3(0.8f, (GH - 0.2f) / GL - 0.1f, GD * 0.42f), GD * 0.25f + 0.014f);
+                            ShopItem(root, info, StoreFish, stock[next++], p, face > 0 ? 0 : 180, new Vector3(floors ? 0.9f : 0.74f, (GH - 0.2f) / GL - 0.1f, GD * 0.42f), GD * 0.25f + 0.014f);
                         }
+            }
+            // the backdrop gallery on the left wall: a framed sample of every one, on three ledges
+            {
+                var led = new MB(); const float GZ = -4.75f, GLen = 7.5f;
+                led.RoundBox(new Vector3(0.03f, 1.33f, 0), new Vector3(0.05f, 2.2f, GLen + 0.2f), 0.02f, C("e6dcc4"), 1);
+                for (int row = 0; row < 3; row++) { float y = 0.42f + row * 0.7f; led.RoundBox(new Vector3(0.14f, y, 0), new Vector3(0.2f, 0.035f, GLen), 0.01f, C("1a8a9a"), 1); led.RoundBox(new Vector3(0.24f, y - 0.012f, 0), new Vector3(0.02f, 0.075f, GLen), 0.008f, C("f4f0e4"), 1); }
+                EnvArt.Obj("BackdropWall", led, root, new Vector3(X0 + 0.02f, 0, GZ), 0, false);
+                Solid(new Vector3(X0 + 0.14f, 1.2f, GZ), new Vector3(0.26f, 2.4f, GLen));
+                var backs = new List<ItemDef>(); foreach (var d in ItemDB.All) if (d.backdrop > 0) backs.Add(d);
+                for (int i = 0; i < backs.Count; i++)
+                    ShopItem(root, info, StoreFish, backs[i].id, new Vector3(X0 + 0.15f, 0.44f + (2 - i / 8) * 0.7f, GZ + (3.5f - i % 8) * 0.92f), 90, new Vector3(0.72f, 0.5f, 0.17f), 0.106f);
+                Label(root, "BACKDROPS", new Vector3(X0 + 0.12f, 2.72f, GZ), 90, 0.34f, H("1a6a7a"));
+                StoreLamp(root, new Vector3(X0 + 1.7f, 2.7f, GZ), H("fff0d8"), 6f, 0.9f);
             }
             // counter by the door, the assistant behind it
             var counter = new MB(); TownArt.CounterTill(counter, 3.2f, C("1a8a9a"), C("f4f0e4"));
@@ -653,8 +670,7 @@ namespace TF
                 lines = new[] { "Welcome to Reef & Ripple!", "Bags are free. Fish are not.", "Please don't tap the glass.", "Fresh stock every morning!", "Hold a bag and buy more of the same: same bag!" } });
             Label(root, "Buy fish right out of the tanks. Same fish again? Same bag!", new Vector3(X0 + 0.12f, 2.3f, 1.2f), 90, 0.16f, H("1a5a6a"));
             // decoration: posters, plants, bubble columns, a rug
-            EnvArt.Obj("Poster", EnvArt.FishPoster(new Vector2(1.0f, 1.3f), C("2fb8e0"), C("ffd040")), root, new Vector3(X0 + 0.08f, 1.9f, -5.5f), 90, false);
-            EnvArt.Obj("Poster", EnvArt.FishPoster(new Vector2(1.0f, 1.3f), C("ff6a3a"), C("40d0ff")), root, new Vector3(X0 + 0.08f, 1.9f, -2.2f), 90, false);
+            EnvArt.Obj("Poster", EnvArt.FishPoster(new Vector2(1.0f, 1.3f), C("2fb8e0"), C("ffd040")), root, new Vector3(X0 + 0.08f, 1.5f, 3.2f), 90, false);
             EnvArt.Obj("Plant", EnvArt.PottedPlant(rng, 1.3f), root, new Vector3(X1 - 0.8f, 0, Z1 - 0.8f), 0);
             EnvArt.Obj("Plant", EnvArt.PottedPlant(rng, 1.1f), root, new Vector3(X1 - 2.6f, 0, Z1 - 0.7f), 0);
             EnvArt.Obj("Rug", EnvArt.Rug(new Vector2(2.6f, 1.6f), C("1a8a9a"), C("ffd040")), root, new Vector3(CX, 0, Z1 - 1.2f), 0, false);
@@ -810,8 +826,8 @@ namespace TF
             pgo.transform.localPosition = pc;
             // showroom tanks with fish
             var r = new System.Random(rng.Next());
-            var t1 = TankView.Build(root, Spec(new Vector3(2.2f, 0.7f, 0.6f), 1, 1, 0.65f, 5, 4, Water.Fresh, r), new Vector3(106f, 0, Z0 + 0.75f), 0, 650);
-            var t2 = TankView.Build(root, Spec(new Vector3(1.6f, 0.9f, 0.7f), 5, 4, 0.5f, 4, 3, Water.Salt, r), new Vector3(111.5f, 0, Z0 + 0.85f), 0, 651);
+            var t1 = TankView.Build(root, Spec(new Vector3(2.2f, 0.7f, 0.6f), 1, 1, 0.65f, FloorArt.Grass, BackArt.Plants, Water.Fresh, r), new Vector3(106f, 0, Z0 + 0.75f), 0, 650);
+            var t2 = TankView.Build(root, Spec(new Vector3(1.6f, 0.9f, 0.7f), 5, 4, 0.5f, FloorArt.Coral, BackArt.Reef, Water.Salt, r), new Vector3(111.5f, 0, Z0 + 0.85f), 0, 651);
             foreach (var (tv, w) in new[] { (t1, Water.Fresh), (t2, Water.Salt) })
             {
                 tv.SetWater(0.95f, 0f, w);

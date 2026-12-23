@@ -75,6 +75,10 @@ namespace TF
                 case "care": yield return TestBot.CareTest(); break;
                 case "toollook": yield return TestBot.ToolLook(); break;
                 case "looks": yield return TestBot.LooksTest(); break;
+                case "backs": yield return TestBot.Backs(world); break;
+                case "putup": yield return TestBot.PutUp(); break;
+                case "backhost": yield return TestBot.BackHost(); break;
+                case "backjoin": yield return TestBot.BackJoin(); break;
                 case "tanklife": yield return TestBot.TankLife(); break;
                 case "putback": yield return TestBot.PutBack(); break;
                 case "arms": yield return TestBot.Arms(); break;

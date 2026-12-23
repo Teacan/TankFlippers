@@ -37,7 +37,13 @@ namespace TF
         ShelfBoxSmall, ShelfBoxTall, ShelfBoxFish, ShelfSmall, ShelfTall, ShelfFish,
         // fish care, sold by the piece from a display tray (see CareArt)
         CareFlakes, CarePellets, CareWafers, CareGummies, CareConditioner, CareBites, CareSponges, CareBacteria,
-        CareTest, CarePlant, CareShrimp, CareStones, CareTonic, CareSalt, CareVitamins
+        CareTest, CarePlant, CareShrimp, CareStones, CareTonic, CareSalt, CareVitamins,
+        // more tank floors (substrate 6..23, same order as FloorArt.All): sacks, rolled mats, crates
+        FloorCoral, FloorCobbles, FloorRedSand, FloorLava, FloorLitter, FloorMoss, FloorGrass, FloorClover, FloorShells, FloorSlate, FloorBark, FloorMarbles,
+        FloorSeagrass, FloorTiles, FloorZen, FloorGlacier, FloorGold, FloorPlanks,
+        // backdrops (TankSpec.background 0..24, same order as BackArt.All): a framed panel each
+        BackClear, BackOcean, BackRocks, BackMidnight, BackJungle, BackSpace, BackSlate, BackBasalt, BackCanyon, BackLava, BackRoots, BackForest, BackBranches,
+        BackBamboo, BackMoss, BackPlants, BackGrass, BackWaterfall, BackSandFall, BackReef, BackKelp, BackMangrove, BackTemple, BackWreck, BackIce
     }
 
     /// <summary>What a piece from a care tray does when you use it on a tank of your own.</summary>
@@ -61,6 +67,7 @@ namespace TF
         public string icon = "◆";
         public bool hidden;     // not in shop
         public int substrate = -1; // gravel bag: which substrate it pours (TankSpec.substrate)
+        public int backdrop = -1;  // backdrop panel: which one it puts up (TankSpec.background)
         public bool pond;       // outdoor pond gear: fits garden ponds only (and ponds take nothing else)
         public int units;       // care tray: pieces in a full one (price = the whole tray)
         public float markup;    // care tray: what a customer pays for a piece, times what it cost you
@@ -291,8 +298,28 @@ namespace TF
             Cr("Dr. Gill's Tonic", PM.CareTonic, 66, 4, 1.65f, CareUse.Heal, 0.7f, "Cures the sniffles, the wobbles and most kinds of Monday.");
             Cr("Healing Salt", PM.CareSalt, 42, 4, 1.65f, CareUse.Heal, 0.4f, "A spa day for fish with an itch.");
             Cr("Vita-Fin Drops", PM.CareVitamins, 60, 5, 1.65f, CareUse.Heal, 0.55f, "Shinier scales in two weeks or your fish back.");
+            // more floors for the bottom of a tank, and the backdrops (see FloorArt and BackArt, docs/BACKDROPS.md)
+            for (int i = 0; i < 6; i++) floorItem[i] = GravelFirst + i;
+            for (int i = 6; i < FloorArt.Count; i++)
+            {
+                var fd = FloorArt.Get(i);
+                var g = Add(fd.name, ItemCat.Tank, (PM)((int)PM.FloorCoral + i - 6), fd.price, fd.level, 0, fd.desc);
+                g.substrate = i; floorItem[i] = g.id;
+            }
+            for (int i = 0; i < BackArt.Count; i++)
+            {
+                var bd = BackArt.Get(i);
+                var g = i == 0 ? Add("Bare Glass Kit", ItemCat.Tank, PM.BackClear, 5, 0, 0, "Takes the old backdrop down. Just glass, very modern.")
+                    : Add(bd.name, ItemCat.Tank, (PM)((int)PM.BackClear + i), bd.price, bd.level, 0, bd.desc);
+                g.backdrop = i; backItem[i] = g.id;
+            }
             SaltMix = ByModel(PM.SaltBag).id; SpareParts = ByModel(PM.NewPart).id;
         }
+
+        static readonly int[] floorItem = new int[FloorArt.Count], backItem = new int[BackArt.Count];
+        /// <summary>The sack, mat or crate that holds floor `sub`, and the panel that puts up backdrop `bg`.</summary>
+        public static int FloorItem(int sub) => floorItem[Mathf.Clamp(sub, 0, floorItem.Length - 1)];
+        public static int BackItem(int bg) => backItem[Mathf.Clamp(bg, 0, backItem.Length - 1)];
 
         public static int TankNano, TankStd, TankBig, TankReef, Bucket, Package, FishBag, Boot, Can, Sock, SaltMix, SpareParts, GravelFirst, TableCase, CleanTable, Creation, CustomTank, RetiredScraper;
 
@@ -302,23 +329,36 @@ namespace TF
         public const float CustomWMin = 0.3f, CustomWMax = 6.0f, CustomHMin = 0.25f, CustomHMax = 2.5f, CustomDMin = 0.25f, CustomDMax = 3.0f;
         public static readonly string[] FrameNames = { "Matte Black", "Oak Wood", "Chrome", "Gold Ornate", "Industrial", "Neon Sci-Fi", "White Modern" };
         public static readonly string[] StandNames = { "No Stand", "Wood Cabinet", "Metal Stand", "Ornate Stand", "Concrete Plinth" };
-        public static readonly string[] BackgroundNames = { "Clear", "Ocean Blue", "Rock Wall", "Midnight", "Jungle", "Deep Space" };
+        // the packed format counts 5 cm steps from the smallest size, then frame, stand, shape and backdrop
+        const uint PackW = 115, PackH = 46, PackD = 56, PackF = 7, PackS = 5, PackShapes = 8, PackB = 25;
 
-        /// <summary>Custom tank options packed into one int. Bit 30 marks this format: bits 0-6 width, 7-12 height,
-        /// 13-18 depth (5 cm steps from 20 cm), 19-21 frame, 22-26 stand*6+backdrop, 27-29 shape (TankShape).
-        /// Values without bit 30 are the first format (fixed size steps, no shape) and still unpack.</summary>
+        /// <summary>Custom tank options packed into one int (the `content` of a tank box; -1 = none). Bit 31 marks this format: a mixed
+        /// number of width, height, depth (5 cm steps from the smallest size), frame, stand, shape and backdrop, 2.07 of the 2.14
+        /// billion values used (a 26th backdrop or a 9th shape needs a new way). It is NEGATIVE: compare with -1, never with 0.
+        /// Bit 30 marks the second format (six backdrops), values without both the first one: both still unpack.</summary>
         public static int PackSpec(float w, float h, float d, int frame, int stand, int bg, int shape)
         {
-            int wi = Mathf.Clamp(Mathf.RoundToInt((w - CustomBase) / CustomStep), 0, 127);
-            int hi = Mathf.Clamp(Mathf.RoundToInt((h - CustomBase) / CustomStep), 0, 63);
-            int di = Mathf.Clamp(Mathf.RoundToInt((d - CustomBase) / CustomStep), 0, 63);
-            int sb = Mathf.Clamp(stand, 0, 4) * 6 + Mathf.Clamp(bg, 0, 5);
-            return wi | hi << 7 | di << 13 | Mathf.Clamp(frame, 0, 6) << 19 | sb << 22 | Mathf.Clamp(shape, 0, TankShape.Count - 1) << 27 | 1 << 30;
+            uint St(float v, float min, uint n) => (uint)Mathf.Clamp(Mathf.RoundToInt((v - min) / CustomStep), 0, (int)n - 1);
+            uint v3 = (uint)Mathf.Clamp(bg, 0, (int)PackB - 1);
+            v3 = v3 * PackShapes + (uint)Mathf.Clamp(shape, 0, TankShape.Count - 1);
+            v3 = v3 * PackS + (uint)Mathf.Clamp(stand, 0, 4);
+            v3 = v3 * PackF + (uint)Mathf.Clamp(frame, 0, 6);
+            v3 = v3 * PackD + St(d, CustomDMin, PackD);
+            v3 = v3 * PackH + St(h, CustomHMin, PackH);
+            v3 = v3 * PackW + St(w, CustomWMin, PackW);
+            return unchecked((int)(v3 | 0x80000000u));
         }
 
         public static void UnpackSpec(int packed, out float w, out float h, out float d, out int frame, out int stand, out int bg, out int shape)
         {
-            if ((packed & 1 << 30) != 0)
+            if (packed < 0)
+            {
+                uint v3 = unchecked((uint)packed) & 0x7fffffffu;
+                uint Next(uint n) { uint r = v3 % n; v3 /= n; return r; }
+                w = CustomWMin + Next(PackW) * CustomStep; h = CustomHMin + Next(PackH) * CustomStep; d = CustomDMin + Next(PackD) * CustomStep;
+                frame = (int)Next(PackF); stand = (int)Next(PackS); shape = Mathf.Min((int)Next(PackShapes), TankShape.Count - 1); bg = Mathf.Min((int)v3, BackArt.Count - 1);
+            }
+            else if ((packed & 1 << 30) != 0)
             {
                 w = CustomBase + (packed & 127) * CustomStep; h = CustomBase + (packed >> 7 & 63) * CustomStep; d = CustomBase + (packed >> 13 & 63) * CustomStep;
                 frame = Mathf.Clamp(packed >> 19 & 7, 0, 6);
@@ -360,7 +400,7 @@ namespace TF
             int[] sp = { 0, 40, 30, 140, 90 };
             var ext = TankShape.Extents(s.shape, s.size);
             float standScale = Mathf.Max(1f, ext.x * ext.y * 4f / 0.5f);  // big footprints need big stands
-            p = p * fm[s.frame] * TankShape.PriceMul[s.shape] + sp[s.stand] * Mathf.Sqrt(standScale) + (s.background > 0 ? 25 : 0);
+            p = p * fm[s.frame] * TankShape.PriceMul[s.shape] + sp[s.stand] * Mathf.Sqrt(standScale) + BackArt.Get(s.background).price;
             return Mathf.Max(50, Mathf.RoundToInt(p / 5f) * 5);
         }
 

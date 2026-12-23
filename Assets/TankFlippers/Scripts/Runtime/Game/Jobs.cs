@@ -50,6 +50,8 @@ namespace TF
                 if (t == (int)Task.Refill) return "Fill it with " + (j.water == Water.Salt ? "saltwater" : "freshwater");
                 if (t == (int)Task.Rearrange) return "Decorate (" + j.decorWanted + " pieces)";
                 if (t == (int)Task.GlassOut) return "Wipe off the fingerprints";
+                if (t == (int)Task.Install) return "Put up the backdrop, install the gear";
+                if (t == (int)Task.Pour) return "Pour in the new floor";
             }
             return TaskName(t, j != null ? j.loc : 0);
         }
@@ -161,7 +163,7 @@ namespace TF
             j.pay = Mathf.RoundToInt((60 + def.level * 58 + nt * 18 + area * 38) * (0.85f + (float)rng.NextDouble() * 0.3f) * (venue ? 1.5f : 1f));
             j.stars = Mathf.Clamp(def.level / 2 + 1, 1, 5);
             if (loc == 11) { j.pay = 6000; j.stars = 5; j.story = true; j.title = "THE LEVIATHAN TANK"; }
-            j.blurb = Blurb(loc, rng) + (j.Has(Task.GravelSwap) ? " They want new gravel: the bag is in the van." : "") + (j.broken > 0 ? " Something in there is broken, too." : "") + (j.junk > 0 ? " There is... stuff in the tank." : "") + (j.decorWanted > 0 ? " They ordered new decorations - they're in the van." : "");
+            j.blurb = Blurb(loc, rng) + (j.Has(Task.GravelSwap) ? " They want a new floor in the tank: it came with the van." : "") + (j.broken > 0 ? " Something in there is broken, too." : "") + (j.junk > 0 ? " There is... stuff in the tank." : "") + (j.decorWanted > 0 ? " They ordered new decorations - they're in the van." : "");
             if (massive) ParkText(j);
             return j;
         }

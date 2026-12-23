@@ -12,7 +12,7 @@ namespace TF
             PropSpawn = 7, PropPlace = 8, PropHold = 9, PropRemove = 10, PropBroken = 11, PropThrow = 12,
             FishSpawn = 13, FishMove = 14, FishRemove = 15, Strokes = 16, DirtSnap = 17, Fx = 18, Toast = 19,
             Chat = 20, Meta = 21, NpcSpawn = 22, NpcGoal = 23, NpcRemove = 24, NpcSay = 25, PropContent = 26,
-            Sound = 27, Popup = 28, DirtClear = 29, Caught = 30, Hose = 31, NpcReact = 32, Air = 33, Lights = 34, Gravel = 35, PropParts = 36, Night = 37, Van = 38, Bench = 39, Tiny = 40, Growth = 41, TankMove = 42, Puddle = 43, Ride = 44, Lift = 45, Feed = 46;
+            Sound = 27, Popup = 28, DirtClear = 29, Caught = 30, Hose = 31, NpcReact = 32, Air = 33, Lights = 34, Gravel = 35, PropParts = 36, Night = 37, Van = 38, Bench = 39, Tiny = 40, Growth = 41, TankMove = 42, Puddle = 43, Ride = 44, Lift = 45, Feed = 46, Backdrop = 47;
     }
 
     public class TankRt
@@ -214,6 +214,12 @@ namespace TF
                     {
                         int id = r.I(); int sub = r.B(); float outK = r.B() / 255f;
                         if (tanks.TryGetValue(id, out var t)) { t.gravelOut = outK; if (t.v != null) t.v.SetGravel(sub, outK); }
+                        break;
+                    }
+                case Op.Backdrop:
+                    {
+                        int id = r.I(); int type = r.B();
+                        if (tanks.TryGetValue(id, out var t) && t.v != null) PutBackdrop(t, type);
                         break;
                     }
                 case Op.Night: ApplyNight(r); break;
@@ -503,6 +509,12 @@ namespace TF
                 tv.panes[i].owner = t;
                 tv.panes[i].Register(PaneId(id, i));
             }
+            if (tv.backDirt != null)
+            {
+                if (amt > 0) tv.backDirt.Generate(ds * 7 + 5, amt, DirtKind.Algae);
+                tv.backDirt.owner = t;
+                tv.backDirt.Register(PaneId(id, 5));
+            }
             if (tv.gravel != null)
             {
                 if (amt > 0) tv.gravel.Generate(ds * 3 + 1, amt, DirtKind.Debris);
@@ -516,7 +528,20 @@ namespace TF
 
         void UnregisterTankDirt(TankRt t)
         {
-            for (int i = 0; i < 5; i++) DirtSurface.Registry.Remove(PaneId(t.id, i));
+            for (int i = 0; i < Surfaces; i++) DirtSurface.Registry.Remove(PaneId(t.id, i));
+        }
+
+        /// <summary>Things of a tank that get dirty, by pane number: 0-3 the glass, 4 the floor, 5 a sculpted back wall.</summary>
+        public const int Surfaces = 6;
+
+        /// <summary>Another backdrop goes up (every peer): the new wall is clean, and the algae on the glass behind it is gone.</summary>
+        void PutBackdrop(TankRt t, int type)
+        {
+            DirtSurface.Registry.Remove(PaneId(t.id, 5));
+            t.v.SetBackdrop(type, true);
+            if (t.v.backDirt == null) return;
+            t.v.backDirt.owner = t; t.v.backDirt.Register(PaneId(t.id, 5));
+            t.v.panes[1].ClearLayer(0);
         }
 
         // ------------------------------------------------------------------ props

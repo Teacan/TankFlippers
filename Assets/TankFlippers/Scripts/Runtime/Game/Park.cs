@@ -330,7 +330,7 @@ namespace TF
                 Octopus(root, new Vector3(18.5f, Hh + 2.4f, -1.5f));
 
                 float deck = 0.028f * 12 + 11f - DeckDown;
-                ParkTank(root, info, rng, "The Big Blue", 12, new Vector3(3f, 11f / 12f, 1.15f), 0, new Vector3(0, 0, tz), 0, 2, 4, 9, 26, "Spotted Eagle Ray", "Yellow Tang", "Blue Tang", "Green Chromis", "Emperor Angelfish", "Blue Damselfish", "Green Chromis", "Moorish Idol", "Bamboo Shark", "Yellow Tang", "Green Chromis", "Blue Tang", "Blue Damselfish");
+                ParkTank(root, info, rng, "The Big Blue", 12, new Vector3(3f, 11f / 12f, 1.15f), 0, new Vector3(0, 0, tz), 0, BackArt.Reef, FloorArt.Coral, 9, 26, "Spotted Eagle Ray", "Yellow Tang", "Blue Tang", "Green Chromis", "Emperor Angelfish", "Blue Damselfish", "Green Chromis", "Moorish Idol", "Bamboo Shark", "Yellow Tang", "Green Chromis", "Blue Tang", "Blue Damselfish");
                 pv.BigBlue(new Vector3(0, 0, tz));
                 // the machine room behind the rock wall, its roof is the back gallery
                 var mr = new MB(); mr.Box(new Vector3(0, (deck - 0.3f) * 0.5f, -37.4f), new Vector3(37.2f, deck - 0.3f, 2.1f), C("12364e"));
@@ -365,10 +365,10 @@ namespace TF
                 // the lobby: jelly columns from the floor to the ceiling, four small tanks, a whale overhead
                 foreach (var jp in new[] { new Vector3(-22.6f, 0, -12.2f), new Vector3(-22.6f, 0, -8.2f), new Vector3(-22.6f, 0, -0.6f), new Vector3(22.8f, 0, -7.4f), new Vector3(22.8f, 0, -0.6f) })
                     pv.JellyColumn(jp, 1.35f, Hh, glass, r);
-                ParkTank(root, info, rng, "Seahorse Nursery", 0, new Vector3(1.2f, 1.9f, 1.2f), 2, new Vector3(-12f, 0, -5.4f), 0, 0, 3, 3, 4, "Seahorse", "Leafy Seadragon");
-                ParkTank(root, info, rng, "Clownfish Corner", 0, new Vector3(2.6f, 1.2f, 1.0f), 1, new Vector3(12f, 0, -5.4f), 0, 1, 1, 7, 6, "Clownfish", "Blue Damselfish", "Clownfish");
-                ParkTank(root, info, rng, "Eel Grotto", 0, new Vector3(2.4f, 1.1f, 1.0f), 0, new Vector3(12f, 0, -11.2f), 0, 2, 2, 6, 3, "Snowflake Moray", "Blue Ribbon Eel");
-                ParkTank(root, info, rng, "Touch Pool", 0, new Vector3(2.6f, 0.45f, 1.4f), 0, new Vector3(-12f, 0, -11.2f), 0, 0, 1, 4, 3, "Picasso Triggerfish", "Blue Damselfish");
+                ParkTank(root, info, rng, "Seahorse Nursery", 0, new Vector3(1.2f, 1.9f, 1.2f), 2, new Vector3(-12f, 0, -5.4f), 0, 0, FloorArt.Seagrass, 3, 4, "Seahorse", "Leafy Seadragon");
+                ParkTank(root, info, rng, "Clownfish Corner", 0, new Vector3(2.6f, 1.2f, 1.0f), 1, new Vector3(12f, 0, -5.4f), 0, BackArt.Reef, FloorArt.White, 7, 6, "Clownfish", "Blue Damselfish", "Clownfish");
+                ParkTank(root, info, rng, "Eel Grotto", 0, new Vector3(2.4f, 1.1f, 1.0f), 0, new Vector3(12f, 0, -11.2f), 0, BackArt.Wreck, FloorArt.Planks, 6, 3, "Snowflake Moray", "Blue Ribbon Eel");
+                ParkTank(root, info, rng, "Touch Pool", 0, new Vector3(2.6f, 0.45f, 1.4f), 0, new Vector3(-12f, 0, -11.2f), 0, 0, FloorArt.Shells, 4, 3, "Picasso Triggerfish", "Blue Damselfish");
                 Whale(root, new Vector3(0, 14.4f, -7.5f), 1.25f);
                 foreach (var bx in new[] { -6.5f, 0f, 6.5f }) EnvArt.Obj("Bench", HouseArt.Bench(C("2a5a78")), root, new Vector3(bx, 0, -12.6f), 180);
                 var fl = new MB();
@@ -399,8 +399,8 @@ namespace TF
                 Shell(root, "Link", ln);
 
                 float deck = 0.028f * 9 + 7f - DeckDown;
-                ParkTank(root, info, rng, "Shark Tunnel West", 9, new Vector3(24f / 9f, 7f / 9f, 7f / 9f), 0, new Vector3(-47.9f, 0, tz), 90, 2, 1, 6, 9, "Bamboo Shark", "Picasso Triggerfish", "Emperor Angelfish", "Bamboo Shark", "Lionfish", "Yellow Tang");
-                ParkTank(root, info, rng, "Shark Tunnel East", 9, new Vector3(24f / 9f, 7f / 9f, 7f / 9f), 0, new Vector3(-36.1f, 0, tz), 270, 2, 2, 6, 9, "Bamboo Shark", "Goblin Shark", "Blue Tang", "Moorish Idol", "Bamboo Shark", "Blue Damselfish");
+                ParkTank(root, info, rng, "Shark Tunnel West", 9, new Vector3(24f / 9f, 7f / 9f, 7f / 9f), 0, new Vector3(-47.9f, 0, tz), 90, BackArt.Wreck, FloorArt.Sand, 6, 9, "Bamboo Shark", "Picasso Triggerfish", "Emperor Angelfish", "Bamboo Shark", "Lionfish", "Yellow Tang");
+                ParkTank(root, info, rng, "Shark Tunnel East", 9, new Vector3(24f / 9f, 7f / 9f, 7f / 9f), 0, new Vector3(-36.1f, 0, tz), 270, BackArt.Basalt, FloorArt.Black, 6, 9, "Bamboo Shark", "Goblin Shark", "Blue Tang", "Moorish Idol", "Bamboo Shark", "Blue Damselfish");
                 pv.TankSharks(new Vector3(-47.7f, 0, tz), 1); pv.TankSharks(new Vector3(-36.3f, 0, tz), 2);
                 // the vault: glass over the corridor, sharks in the band of sea between it and the deck
                 var va = new List<Vector3>(); var vb = new List<Vector3>(); var vc = new List<Color32>();
@@ -440,7 +440,7 @@ namespace TF
             // ================================================== 3 KELP CATHEDRAL
             {
                 var c = new Vector3(43f, 0, -1.6f); float deck = 0.028f * 10 + 12f - DeckDown; const float A0 = 100f, A1 = 440f, Ring = 8.6f;
-                ParkTank(root, info, rng, "Kelp Cathedral", 10, new Vector3(0.72f, 1.2f, 0.72f), 2, c, 0, 0, 0, 4, 12, "Green Chromis", "Copperband Butterfly", "Green Chromis", "Yellow Tang", "Moorish Idol");
+                ParkTank(root, info, rng, "Kelp Cathedral", 10, new Vector3(0.72f, 1.2f, 0.72f), 2, c, 0, 0, FloorArt.Cobbles, 4, 12, "Green Chromis", "Copperband Butterfly", "Green Chromis", "Yellow Tang", "Moorish Idol");
                 var bas = new MB(); bas.Cylinder(c, 0.05f, 9.6f, 9.6f, 48, C("2c5a50")); bas.Cylinder(c, 0.07f, 9.2f, 9.2f, 48, C("3c7a66"));
                 EnvArt.Obj("KelpFloor", bas, root, Vector3.zero, 0, false);
                 ArcDeck(root, "KelpRamp", c, 5.75f, 8.15f, A0, A1, 0.02f, deck, 84, 0.26f, C("b88a58"), C("5a3e28"));

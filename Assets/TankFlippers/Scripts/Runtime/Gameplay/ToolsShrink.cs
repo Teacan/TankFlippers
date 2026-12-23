@@ -363,6 +363,7 @@ namespace TF
             var pr = World.I.PropAt(hit.collider);
             if (hit.collider.gameObject.layer == Layers.Glass) { ds = hit.collider.GetComponent<DirtSurface>(); layer = ds != null && ds.layered ? 0 : -1; targetName = "Glass (inside)"; ok = ts.glass; }
             else if (pr != null && pr.v != null && pr.v.dirt != null) { ds = pr.v.dirt; targetName = pr.def.name; ok = ts.decor; }
+            else if (tank.v.backDirt != null && hit.collider.gameObject == tank.v.backDirt.gameObject) { ds = tank.v.backDirt; targetName = "Back wall"; ok = ts.glass; }
             else if (tank.v.gravel != null && hit.collider.GetComponent<DirtSurface>() == tank.v.gravel) { ds = tank.v.gravel; targetName = "Gravel"; ok = ts.gravel; }
             if (ds == null) return false;
             aimPoint = hit.point;
