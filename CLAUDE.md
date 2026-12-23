@@ -81,6 +81,7 @@ Tools/run.sh -tf_test looks            # every wallpaper and floor, shop and bac
 Tools/run.sh -tf_test toollook -tf_what hand # every hand tool in every tier (th_*); -tf_what use = sponge, brush, vac, net at work (tu_*); water = siphon, washer, hose, mop (tw_*): TOOLLOOK OK / FAIL
 TF_MODE=tool Tools/lan.sh              # two players: the client uses every tool, the host watches (tc_*): TOOLHOST OK, identical "sums"
 Tools/run.sh -tf_test zfight           # lists faces that share a plane (z-fighting), biggest overlap first (-tf_what props = every model on its own; -tf_loc N = one location)
+Tools/radio.sh                         # the radio in seven parts side by side (~75 s): every song audible, rotation, knobs, day / night / chase, pictures, two players in sync: RADIO OK per part, RADIO SYNC OK
 Tools/run.sh -tf_test title            # title screen screenshot
 Tools/run.sh -tf_test showcase|fish    # tank showcase / fish gallery (-tf_page N)
 Tools/run.sh -tf_test chars            # every player and NPC look: front, side, three-quarter, close-up, walking (ch0..ch6)
@@ -109,6 +110,14 @@ Tools/run.sh -tf_test netui            # host addresses (pause, Crew app) + join
   (meshes, materials, textures, UI, audio, net prefabs' visuals) is created in code at runtime.
 * **Boot:** `GameRoot.Awake` → `Options.Load`, `Boot.SetupRendering` (camera, sun, post, outline),
   `Options.ApplyDisplay`, `UIKit.EnsureEventSystem`, `Sfx.Init`, `Menus.Create`. `Start` shows the title or runs a TestBot mode.
+* **Radio** (`Core/Radio.cs`, `RadioDB.cs`): all music. `Music.Play(kind)` only says what kind of place this is (`Radio.Area`: 6 =
+  night job, 7 = title, anything else = day: the song simply goes on). The host is the DJ (`Direct`: shuffled bag per station,
+  jingles, night and chase songs) and sends a `Cue` (`Op.Radio` 60: station, song, seconds) that every peer plays from the same
+  second (each cue carries the host's clock, guests keep the largest lead of the last ten: a cue read late after a hang moves nothing); guests turn knobs with `Cmd.Radio` (90). On / off (`Radio.On`, PlayerPrefs) and volume are personal. The song files are
+  in `Resources/Music` (streamed, import settings by `Editor/TFMusicImport`), their FL Studio projects and scores in `Tools/music`
+  (README there: how to change or add a song). The old synthesized loops (`Music.Loop`) are the hold-music station.
+  `Radio.Beats / Pulse / Bar(i, n)` = beat clock and spectrum for anything that should move to the music (boombox
+  `Gameplay/RadioProp.cs`, the dance emote, `EqBars`). UI: `UI/RadioCard.cs` (now playing), `UI/PhoneRadio.cs`, sleeves in `UI/CoverArt.cs`.
 * **Session** (`Core/Session.cs`): host / join / leave, save slots (`persistentDataPath/slotN.tfsave`), autosave.
   Solo play = a host bound to localhost.
 * **Networking** (`Net/`): `NetBoot` owns the NetworkManager and Unity Transport (game port **47770**,
@@ -285,7 +294,7 @@ Tools/run.sh -tf_test netui            # host addresses (pause, Crew app) + join
   a pole), `ToolArt` (viewmodels), `GearArt` (world tools, water trailer, nozzles), `TankView`, `Fx` (particles).
   `MB.Clear()` + `MB.Fill(mesh)` rebuild a mesh in place (the hose tube is rebuilt every frame).
 * **UI** (`UI/`): `UIKit` (code-built uGUI, palette, fonts, `Panel`, `Text`, `Button`, `At`, `Size`),
-  `HUD`, `IconPainter` (SDF-drawn icons, squircles, soft shadows), `Phone` (apps enum: Home, Jobs, AquaMart, FishMart, Dex, Messages, Bank, Shop, Crew, Perks, FishBay, Night), `Menus`
+  `HUD`, `IconPainter` (SDF-drawn icons, squircles, soft shadows), `Phone` (apps enum: Home, Jobs, AquaMart, FishMart, Dex, Messages, Bank, Shop, Crew, Perks, FishBay, Night, Trophies, Radio = a widget on the home screen), `Menus`
   (title, slots, character select, join, options, pause), `Icons` (3D → RenderTexture icons).
   Canvas reference resolution 1920×1080 (`ScaleWithScreenSize`, match 0.5) scaled by `Options.UiScale`.
 
@@ -370,6 +379,9 @@ Tools/run.sh -tf_test netui            # host addresses (pause, Crew app) + join
 * A location load builds the whole town (~1.4 s): tests wait ≥ 2.5 s after a travel / arrival.
 * Builders place everything with `localPosition` / `localRotation`, never world `position`: rooms are built under
   offset, rotated roots (job houses stand all over the town). World-space window panes once piled up in the shop.
+* Only one FL Studio runs at a time, and a second start hangs on a dialog: `Tools/music/make.py` renders one song after the other, and
+  FL Studio must be closed before. A project must be in song mode, or only its first pattern is rendered.
+* Music that has to keep time uses `Radio.Pos` (real time), never `Time.time`: loading a town stops the frames, not the song.
 * Sfx loops: 0 scrub, 1 hose, 2 washer, 3 vac, 4 net swish, 5 engine, 6 siren, 7 toy motor (rides). A new loop goes at the
   end of `loopClips` in `Sfx.Init`.
 * A Float vehicle's `count` means "afloat", a chest's `count` its lid: don't reuse `count` for anything else on decor.

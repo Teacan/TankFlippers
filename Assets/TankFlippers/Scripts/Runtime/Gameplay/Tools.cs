@@ -506,7 +506,7 @@ namespace TF
                         prompt2 = VanDrive.I.EnterPrompt();
                         if (In.Down(Key.F)) VanDrive.I.RequestSeat();
                     }
-                    else if (aimStation.kind == IK.StoreItem || aimStation.kind == IK.StoreFish || aimStation.kind == IK.TankCounter || aimStation.kind == IK.RepairDesk)
+                    else if (aimStation.kind == IK.StoreItem || aimStation.kind == IK.StoreFish || aimStation.kind == IK.TankCounter || aimStation.kind == IK.RepairDesk || aimStation.kind == IK.Radio)
                         prompt2 = StoreInfo(aimStation, null);
                     if (aimNpc != null && Vector3.Distance(origin(), aimNpc.transform.position) < 2.4f)
                     {
@@ -612,7 +612,7 @@ namespace TF
             {
                 prompt = "[E] " + StationPrompt(aimStation, held);
                 if (In.Down(Key.E)) UseStation(aimStation, held);
-                if (aimStation.kind == IK.StoreItem || aimStation.kind == IK.StoreFish || aimStation.kind == IK.RepairDesk) prompt2 = StoreInfo(aimStation, held);
+                if (aimStation.kind == IK.StoreItem || aimStation.kind == IK.StoreFish || aimStation.kind == IK.RepairDesk || aimStation.kind == IK.Radio) prompt2 = StoreInfo(aimStation, held);
             }
             else if (aimTank != null && held.def.cat == ItemCat.Equipment)
             {
@@ -753,6 +753,7 @@ namespace TF
                 case IK.RepairDesk: return "Buy a Spare Parts Kit ($" + World.KitPrice + ")";
                 case IK.TankCounter: return Meta.I.orderSpec >= 0 ? "Check on your custom tank" : "Design a custom tank";
                 case IK.Customer: return "Talk";
+                case IK.Radio: return !Radio.On ? "Switch the radio on" : "Next song";
                 case IK.Bed: return "Sleep (next day)";
                 case IK.LightSwitch: return world.lightsOff ? "Switch the lights on" : "Switch the lights off (show off the tank LEDs)";
                 case IK.Boat:
@@ -798,6 +799,7 @@ namespace TF
             {
                 case IK.StoreItem:
                 case IK.StoreFish: return TownView.BuyInfo(st.kind, st.id);
+                case IK.Radio: return Radio.HasSong ? "On air: " + Radio.Song.title + " by " + Radio.Song.artist + " · stations on your phone, [M] = off" : "";
                 case IK.RepairDesk: return "You have " + Meta.I.supplies[1] + ". Fix broken gear yourself at your shop's repair bench";
                 case IK.TankCounter:
                     if (Meta.I.orderSpec >= 0) return "Building: " + ItemDB.CustomName(Meta.I.orderSpec) + " (" + Mathf.CeilToInt(World.I.OrderLeftNow) + " s left)";
@@ -811,6 +813,7 @@ namespace TF
             switch (st.kind)
             {
                 case IK.Lift: { byte li = (byte)(st.id >> 2), lu = ParkView.LiftWant(st.id); Cmd(w => w.B(TF.Cmd.Lift).B(li).B(lu)); Sfx.Play(SfxId.Click, 0.6f); return; }
+                case IK.Radio: if (!Radio.On) Radio.On = true; else Radio.Send(Radio.CmdNext); if (vm) vm.Kick(0.3f); return;
                 case IK.Computer: Phone.Open(); return;
                 case IK.StoreItem:
                 case IK.StoreFish: { int sid = st.id; Cmd(w => w.B(TF.Cmd.StoreBuy).I(sid)); if (vm) vm.Grab(); return; }

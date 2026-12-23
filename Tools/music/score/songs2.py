@@ -1,0 +1,81 @@
+from songs1 import *
+def disco():
+    s=Arr('Bubble Disco',120,'Nu Disco',seed=4); master(s)
+    s.smp('Kick','Drums/Kicks/909 Kick.wav',.86); s.smp('Clap',MA+'Claps/HouseGen Clap 03.wv',.62,rev=.2); s.kit('Drums',FUNK,.84,rev=.05); s.inst('Bass','Electric Finger Bass',-18); s.inst('Guitar','Electric Funk Guitar',-27,pan=30); s.inst('Strings','Strings 1',-24,rev=.35)
+    s.inst('Bubble','Synpluck Bubble',-23,pack='Mobile Synth Pluck',ref=-20,rev=.35,pan=-10); s.inst('Piano','Piano Bright',-26,pan=-18,rev=.15); s.inst('Brass','Synth Brass 2',-25,rev=.2,pan=12); s.inst('Lead','Solo Vox',-20,rev=.35); s.inst('Sparkle','Glockenspiel' if 'Glockenspiel' in LEVEL else 'Glockenspeil',-29,rev=.4,pan=24)
+    V=chords('Dm9 | G13 | Em7 | Am9 | Dm9 | G13 | Em7 | Am9'); C=chords('Fmaj9 | G6 | Em7 | Am9 | Fmaj9 | G6 | Cmaj9 | E7#9')
+    pl=mel('r:.5 a4:.5 c5:.5 d5!:.5 f5:.5 e5:.5 d5:.5 c5:.5 | b4:1 d5:.5 e5!:1.5 r:1 | r:.5 b4:.5 d5:.5 e5!:.5 g5:.5 e5:.5 d5:.5 b4:.5 | c5:1 b4:.5 a4:1.5 r:1 | r:.5 a4:.5 c5:.5 d5!:.5 a5:.5 g5:.5 f5:.5 e5:.5 | d5:1 e5:.5 b4!:1.5 r:1 | g4:.5 b4:.5 d5:.5 g5!:1 e5:.5 d5:.5 b4:.5 | a4:2 r:2',gate=.8)
+    ho=mel('c5!:.75 d5:.75 e5:1 g5:.5 e5:.5 d5:.5 | d5!:.75 e5:.75 b4:1.5 r:1 | b4!:.75 d5:.75 e5:1 g5:.5 e5:.5 d5:.5 | e5!:.75 d5:.75 c5:1.5 r:1 | c5!:.75 d5:.75 e5:1 g5:.5 a5:.5 b5:.5 | b5!:.75 a5:.75 g5:1 e5:.5 d5:1 | e5!:1.5 g5:.5 b5:1 g5:1 | g#5!:1 e5:.5 d5:.5 b4:1 r:1')
+    check('disco V',pl,V); check('disco C',ho,C)
+    ob="R!':.5 8:.5 R':.5 8:.5 R':.5 8:.5 5':.5 8:.5"; ob2="R!':.5 8:.25 8:.25 R':.5 8:.5 R':.5 8:.25 R:.25 5':.5 a:.5"
+    k4=[(b,.4,60,112) for b in range(4)]; cl=[(1,.4,60,104),(3,.4,60,106)]; hats=drums({'c':(42,'xo.oxo.oxo.oxo.o'),'o':(46,'..x...x...x...x.')}); hats2=drums({'c':(42,'xo.oxo.oxo.oxo.o'),'o':(46,'..x...x...x...x.'),'s':(38,'....x..g....x.gg')})
+    fill=drums({'s':(38,'....x..g..xxXxXx'),'c':(42,'xo.oxo.o........'),'o':(46,'..x...x.........'),'t':(47,'............x...'),'u':(43,'..............x.')})
+    gt=lambda c:comp(c,'..xo..xx..xo..x.',86,.006,lo=60,hi=77,n=3,gate=.5); pn=lambda c:comp(c,'x..x..x.....x.x.',88,0,lo=55,hi=74,gate=.8)
+    st=lambda c:pad(c,62,81,86,3); run=mel('r:4 | r:4 | r:4 | r:2 a5:.25 b5:.25 c6:.25 d6:.25 e6:1 | r:4 | r:4 | r:2 g5:.25 a5:.25 b5:.25 d6:.25 e6:1 | r:4')
+    # 0-8 intro, 8 verse, 16 chorus, 24 verse, 32 chorus, 40 break, 48 chorus, 56 chorus, 64 out
+    s.put('Kick','Four on the floor',k4,1,*range(0,40),*range(46,67)); s.put('Clap','2 and 4',cl,1,*range(4,40),*range(48,67)); s.put('Drums','Hats',hats,1,*range(2,15),*range(24,31),46); s.put('Drums','Hats + snare',hats2,1,*range(16,23),*range(32,39),*range(48,55),*range(56,63),64,65); s.put('Drums','Fill',fill,1,15,23,31,39,47,55,63); s.put('Drums','Crash',drums({'c':(49,'X...............')}),1,8,16,24,32,40,48,56,64,67)
+    s.put('Bass','Verse',bassline(V,ob,28,43),8,8,24); s.put('Bass','Chorus',bassline(C,ob2,28,43),8,16,32,48,56); s.put('Bass','Intro',bassline(V,ob,28,43),4,4); s.put('Bass','Outro',bassline(C,ob,28,43),3,64); s.put('Bass','Last',mel('a2!:1 r:3'),1,67)
+    s.put('Guitar','Verse',gt(V),8,8,24); s.put('Guitar','Chorus',gt(C),8,16,32,48,56); s.put('Guitar','Intro',gt(V),4,0,4)
+    s.put('Bubble','Verse',pl,8,8,24); s.put('Bubble','Chorus arp',arp(C,'0.2.1.3.2.3.1.2.',.25,67,86,84,4),8,32,48,56); s.put('Bubble','Break',pl,8,40)
+    s.put('Piano','Chorus',pn(C),8,16,32,48,56); s.put('Piano','Break',comp(V,'x-------x---x---',80,.01,lo=55,hi=74,gate=.97),8,40)
+    s.put('Strings','Chorus',st(C),8,16,32); s.put('Strings','Hook',ho+tr(ho,-12,.9),8,48,56); s.put('Strings','Runs',run,8,24); s.put('Strings','Break',pad(V,62,81,80,3),8,40)
+    s.put('Lead','Hook',ho,8,16,32,56); s.put('Brass','Verse stabs',[n for n in comp(V,'..............x.  ................ ..............x. x..x............'.replace(' ',''),100,0,lo=60,hi=77,gate=.8)],8,24); s.put('Brass','Chorus',under(ho,scale('c'),2,.9),8,32,56); s.put('Brass','Ending',[(0,.9,k,112) for k in(60,64,67,71,76)],1,67)
+    s.inst('Bubbles','Sine Wave',-26,rev=.35,pan=-24); s.put('Bubbles','Blub',bubbles(8,16,2),8,0,40); s.put('Bubbles','Blub 2',bubbles(8,8,12),8,8,24)
+    s.put('Sparkle','Chorus',[(t,l,k+12,v) for t,l,k,v in ho],8,56); s.put('Sparkle','Break',arp(V,'..3...2...3...1.',.25,67,86,84,4),8,40)
+    return s
+def sneaky():
+    s=Arr('Night Shift Shrimp',118,'Sneaky Jazz',swing8=.655,seed=13); master(s)
+    s.kit('Drums',JAZZ,.95,rev=.18); s.inst('Bass','Acoustic Bass 1',-17.5); s.inst('Pizz','Pizzcato Strings',-22,rev=.3,pan=-14); s.inst('Clarinet','Clarinet 2',-24,rev=.3,pan=16); s.inst('Trumpet','Muted Trumpet',-26,rev=.4); s.inst('Vibes','Vibraphone',-24.5,rev=.4,pan=-24); s.inst('Xylo','Xylophone',-27,rev=.3,pan=26); s.smp('Snap',MA+'Percussion/Attack Snap 02.wv',.6,rev=.3,pan=6); s.inst('Bassoon','Bassoon',-25,rev=.25,pan=20); s.inst('Piano','Piano Dark',-28,rev=.2,pan=22)
+    A=chords('Cm6 | Cm6 | Ab7 | G7b9 | Cm6 | Cm6 | Ab7 G7b9 | Cm6'); B=chords('Fm9 | Bb13 | Ebmaj9 | Abmaj7 | Dm7b5 | G7b9 | Cm6 | C7b9')
+    a=mel("r:.5 g4!':.5 r:.5 g4':.5 f#4:.5 g4:.5 eb5!:1 | r:.5 d5:.5 c5:.5 a4:.5 c5':1 r:1 | r:.5 c5!':.5 r:.5 c5':.5 b4:.5 c5:.5 gb5!:1 | r:.5 f5:.5 d5:.5 b4:.5 ab4:1 g4':1 | r:.5 g4!':.5 r:.5 g4':.5 f#4:.5 g4:.5 g5!:1 | r:.5 f5:.5 eb5:.5 d5:.5 c5:.5 a4:.5 f#4:.5 g4:.5 | ab4:.5 c5:.5 eb5:.5 gb5!:.5 f5:.5 d5:.5 b4:.5 ab4:.5 | c5!':1 r:1 g4?':.5 f#4?':.5 g4?':1")
+    b=mel('c5!:1.5 ab4:.5 g4:.5 ab4:.5 c5:.5 eb5:.5 | d5!:1.5 c5:.5 bb4:1 g4:1 | bb4!:1.5 g4:.5 f4:.5 g4:.5 bb4:.5 d5:.5 | c5:2.5 r:1.5 | ab4!:1 c5:.5 d5:.5 f5:1 d5:1 | f5:.5 ab5!:.5 g5:.5 f5:.5 d5:1 b4:1 | c5!:1.5 eb5:.5 a4:2 | g4:.5 bb4:.5 db5:.5 c5:.5 r:2')
+    so=mel('r:.5 ab4:.5 c5:.5 eb5:.5 g5!:.5 f5:.5 eb5:.5 c5:.5 | d5:.5 f5:.5 g5:.5 bb5:.5 ab5:.5 g5:.5 f5:.5 d5:.5 | eb5:1 r:.5 g5:.5 bb5!:.5 d6:.5 bb5:.5 g5:.5 | f5:.5 eb5:.5 c5:.5 ab4:.5 c5:2 | r:.5 d5:.5 f5:.5 ab5:.5 c6!:1 ab5:1 | b5:.5 ab5:.5 f5:.5 d5:.5 b4:.5 d5:.5 f5:.5 g5:.5 | eb5:.5 d5:.5 c5:.5 a4:.5 g4:1 c5:1 | bb4:.5 db5:.5 e5:.5 g5:.5 bb5!:1 g5:1')
+    for n,m,c in(('sneaky A',a,A),('sneaky B',b,B),('sneaky solo',so,B)): check(n,m,c)
+    vamp=mel('c2!:1 eb2:1 f2:1 f#2:1 | g2!:1 f#2:1 f2:1 eb2:1 | ab2!:1 gb2:1 eb2:1 ab2:1 | g2!:1 f2:1 d2:1 b1:1 | c2!:1 eb2:1 f2:1 f#2:1 | g2!:1 f#2:1 f2:1 eb2:1 | ab2!:1 eb2:1 g2:1 b1:1 | c2!:1 g2:1 c2:1 r:1',gate=.88); wB=walk(B,29,46,98,7)
+    snap=[(1,.3,60,100),(3,.3,60,104)]; ride=drums({'r':(51,'x.xxx.xx'),'p':(44,'..x...x.'),'k':(36,'o.......')},step=.5); ride=[(0,.4,51,96),(1,.4,51,100),(1.5,.3,51,78),(2,.4,51,96),(3,.4,51,100),(3.5,.3,51,78),(1,.2,44,92),(3,.2,44,92),(0,.3,36,60)]
+    br=[(0,.4,42,78),(1,.3,44,90),(2,.4,42,78),(2.5,.2,42,60),(3,.3,44,92),(3.5,.2,38,44)]; ghost=[(1.5,.2,38,52),(2.5,.2,38,46),(3.5,.2,36,62)]; fill=[(0,.3,51,100),(1,.2,44,90),(1,.2,38,60),(1.5,.2,38,70),(2,.2,45,88),(2.5,.2,45,78),(3,.2,43,96),(3.5,.2,38,92)]
+    # 0-4 intro, 4 A, 12 A, 20 B, 28 A, 36 solo, 44 A, 52 coda
+    s.put('Bass','Creep',vamp,8,4,12,28,44); s.put('Bass','Creep intro',vamp,4,0); s.put('Bass','Walk',wB,8,20,36); s.put('Bass','Coda',mel("c2!:1 eb2:1 f2:1 f#2:1 | g2!':1 r:1 g1':1 r:1 | c2!:1.5 r:2.5"),3,52)
+    s.put('Snap','2 and 4',snap,1,*range(2,20),*range(28,36),*range(44,54)); s.put('Drums','Brushes',br,1,*range(4,19),*range(28,35),*range(44,51)); s.put('Drums','Ride',ride+ghost[:2],1,*range(20,27),*range(36,43)); s.put('Drums','Fill',fill,1,19,27,35,43,51); s.put('Drums','Splash',[(0,1,55,96)],1,20,36,54)
+    s.put('Pizz','Theme',a,8,4,12,44); s.put('Clarinet','Theme low',tr(a,-12),8,12,44); s.put('Bassoon','Theme lower',tr(a,-12),8,28); s.put('Xylo','Theme',tr(a,0,1),8,28); s.put('Xylo','Theme high',tr(a,12,.9),8,44)
+    s.put('Trumpet','Bridge',b,8,20); s.put('Trumpet','Answers',mel("r:4 | r:2 ~g5!':.5 r:.5 ~g5':1 | r:4 | r:3 ~d5':1 | r:4 | r:4 | r:4 | r:1 ~eb5!:.5 d5:.5 c5:1 r:1"),8,28,44); s.put('Vibes','Solo',so,8,36); s.put('Vibes','Shimmer',comp(A,'x-------........',80,.03,step=.5,lo=60,hi=79,gate=.98),8,12,28); s.put('Vibes','Bridge',comp(B,'...x..x.',78,.01,step=.5,lo=58,hi=77,gate=.8),8,20)
+    s.put('Piano','Comp',comp(B,'...x..x.',86,.01,step=.5,lo=55,hi=74,gate=.5),8,36); s.put('Pizz','Bridge',arp(B,'0.2.1.2.',.5,55,74,84,3,3),8,20)
+    s.put('Pizz','Coda',mel("r:.5 g4!':.5 r:.5 g4':.5 f#4:.5 g4:.5 eb5!:1 | d5':1 r:1 b4':1 r:1 | c5!':1 r:3"),3,52); s.put('Trumpet','Coda',mel("r:4 | r:4 | r:1.5 ~g5?':.5 r:.5 ~c6?:1.5"),3,52); s.put('Vibes','Coda',[(8,3,k,84) for k in(60,63,67,69,74)],3,52)
+    return s
+def polka():
+    s=Arr("Captain Flipper's Polka",132,'Polka',seed=17); master(s)
+    s.kit('Drums',JAZZ,.98,rev=.12); s.inst('Tuba','Tuba',-18.5,rev=.1); s.inst('Accordion','Accordion 1',-22.5,rev=.15,pan=-10); s.inst('Chords','Accordion 2',-29,pan=26,rev=.1); s.inst('Banjo','Banjo',-29,pan=-30); s.inst('Clarinet','Clarinet 1',-23,rev=.25,pan=16); s.inst('Glock','Glockenspeil',-28,rev=.3,pan=-24); s.inst('Whistle','Whistle',-23.5,rev=.35); s.inst('Trombone','Trombone',-25,rev=.2,pan=22); s.inst('Piccolo','Piccolo',-25,rev=.3,pan=10)
+    A=chords('G | G | G | D7 | D7 | D7 | D7 | G | G | G | G7 | C | C C#dim7 | G/D | D7 | G'); B=chords('C | C | G7 | G7 | G7 | G7 | C | C7 | F | Fm6 | C | A7 | D7 | G7 | C | C')
+    a=mel("b4!:.5 a#4:.5 b4:.5 d5:.5 g5!:1 d5:1 | b4!:.5 a#4:.5 b4:.5 d5:.5 g5!':1 r:1 | g5:.5 f#5:.5 e5:.5 d5:.5 b4:.5 d5:.5 g4:.5 b4:.5 | a4!:2 r:2 | a4!:.5 g#4:.5 a4:.5 c5:.5 f#5!:1 c5:1 | a4!:.5 g#4:.5 a4:.5 c5:.5 f#5!':1 r:1 | f#5:.5 e5:.5 d5:.5 c5:.5 a4:.5 c5:.5 f#4:.5 a4:.5 | g4!':1 d5':.5 d5':.5 g5!':1 r:1 |"
+          "b4!:.5 a#4:.5 b4:.5 d5:.5 g5!:1 d5:1 | b4!:.5 a#4:.5 b4:.5 d5:.5 g5!':1 r:1 | g5:.5 f#5:.5 f5:.5 d5:.5 b4:.5 d5:.5 g5:.5 f5:.5 | e5!:2 r:1 e5:.5 d#5:.5 | e5:.5 g5:.5 e5:.5 c5:.5 bb4:.5 c#5:.5 e5:.5 g5:.5 | d5!:.5 c#5:.5 d5:.5 g5:.5 b5!:1 g5:1 | a5:.5 f#5:.5 e5:.5 c5:.5 a4:.5 b4:.5 c5:.5 f#5:.5 | g5!':1 d5':.5 b4':.5 g4!':1 r:1",gate=.85)
+    b=mel("g4!:1.5 a4:.5 g4:1 e4:1 | c5!:3 r:1 | f4!:1.5 g4:.5 f4:1 d4:1 | b4!:3 r:1 | d5!:1.5 c5:.5 b4:1 a4:1 | g4:1 a4:1 b4:1 d5:1 | e5!:2 c5:1 g4:1 | bb4:2 g4:1 e4:1 | a4!:1.5 bb4:.5 a4:1 f4:1 | ab4:2 d5:2 | g4!:1 c5:1 e5:1.5 c5:.5 | c#5:2 a4:1 g4:1 | f#4!:1 a4:1 c5:1.5 a4:.5 | b4:1 d5:1 f5:1.5 d5:.5 | c5!:2 r:.5 g4':.5 g4':.5 g4':.5 | c5!':1 r:3")
+    check('polka A',a,A); check('polka B',b,B)
+    um=lambda c:bassline(c,"R!':1 r:1 5':1 r:1",31,48); pa=lambda c:comp(c,'..x...x.',92,0,step=.5,lo=55,hi=72,n=3,gate=.5); bj=lambda c:arp(c,'0212 0213'.replace(' ',''),.5,59,76,88,.9,3)
+    beat=[(0,.3,36,104),(2,.3,36,104),(1,.2,38,84),(3,.2,38,88),(1.5,.2,38,46),(3.5,.2,38,50),(1,.2,44,88),(3,.2,44,88)]; roll=drums({'s':(38,'x.g.x.gggxgxoxXx'.replace('g','o')),'k':(36,'x.......x.......')})
+    # 0 intro, 4 A, 20 A, 36 trio, 52 trio, 68 A, 84 tag
+    s.put('Tuba','Oom',um(A),16,4,20,68); s.put('Tuba','Trio',um(B),16,36,52); s.put('Tuba','Intro',um(chords('G | D7 | G | D7')),4,0); s.put('Chords','Pah',pa(A),16,4,20,68); s.put('Chords','Trio',pa(B),16,36,52); s.put('Chords','Intro',pa(chords('G | D7 | G | D7')),4,0)
+    s.put('Accordion','Polka',a,16,4,20,68); s.put('Accordion','Intro',mel("d5!:.5 c#5:.5 d5:.5 b4:.5 g4:1 r:1 | d5!:.5 c#5:.5 d5:.5 c5:.5 a4:1 r:1 | d5:.5 e5:.5 f#5:.5 g5:.5 a5:.5 b5:.5 c6:.5 b5:.5 | a5!:1 d5':1 r:2",gate=.85),4,0); s.put('Accordion','Trio 2',tr(b,12,.95)+tr(under(b,scale('c'),2,.85),12),16,52)
+    s.put('Clarinet','Trio',b,16,36); s.put('Clarinet','Under',under(a,scale('g'),2,.9),16,20,68); s.put('Whistle','Trio',tr(b,0),16,52); s.put('Banjo','Pick',bj(A),16,20,68); s.put('Banjo','Pick trio',bj(B),16,52)
+    s.put('Glock','Tune',tr(a,0),16,20,68); s.put('Piccolo','Chirps',mel("r:4 | r:3 d6':.5 d6':.5 | r:4 | r:2 d6':.5 c6':.5 a5':.5 f#5':.5 | r:4 | r:3 d6':.5 d6':.5 | r:4 | r:4 | r:4 | r:3 d6':.5 d6':.5 | r:4 | r:2 g5':.5 c6':.5 e6':1 | r:4 | r:4 | r:4 | r:4"),16,68)
+    s.put('Trombone','Slides',mel("r:4 | r:2 e3:.25 f3:.25 f#3:.25 g3:.25 r:1 | r:4 | r:2 f3:.25 f#3:.25 g3:.25 g#3:.25 r:1 | r:4 | r:4 | r:2 c4:1 b3:1 | bb3:2 r:2 | a3:3 r:1 | ab3:3 r:1 | g3:2 r:2 | a3:1 b3:.5 c#4:.5 r:2 | r:4 | g3:.5 a3:.5 b3:.5 d4:.5 f4:1 r:1 | e4:1 r:3 | r:4"),16,36,52)
+    s.put('Drums','Oompah',beat,1,*range(1,19),*range(20,35),*range(36,51),*range(52,67),*range(68,83)); s.put('Drums','Roll',roll,1,0,19,35,51,67,83); s.put('Drums','Crash',[(0,1,49,96)],1,4,20,36,52,68,84,85)
+    s.put('Accordion','Shave and a haircut',mel("g5!':1 d5':.5 d5':.5 e5!':1 d5':1 | r:1 f#5!':1 g5!':1 r:1"),2,84); s.put('Tuba','Tag',mel("g2!':1 r:1 r:2 | r:1 d2!':1 g1!':1 r:1"),2,84); s.put('Clarinet','Tag',mel("b4!':1 b4':.5 b4':.5 c5!':1 b4':1 | r:1 c5!':1 b4!':1 r:1"),2,84); s.put('Drums','Tag',[(5,.3,38,110),(6,.3,36,116),(5,.3,36,110),(6,.6,49,100)],2,84)
+    return s
+def waltz():
+    s=Arr('Moonjelly Waltz',92,'Dreamy Waltz',beats=3,seed=9); master(s)
+    s.inst('Music box','Music Box',-19.5,rev=.55,pan=6); s.inst('Harp','Harp',-24,rev=.45,pan=-20); s.inst('Pad','Warm Pad',-37,rev=.4); s.inst('Voices','Voice Oohs',-33.5,rev=.5,pan=10); s.inst('Bass','Acoustic Bass 1',-20,rev=.1); s.inst('Celesta','Celeste',-26,rev=.5,pan=24); s.inst('Strings','Strings 2',-32,rev=.45,pan=-10); s.inst('Kalimba','Kalimba',-25,rev=.45,pan=-28); s.kit('Drums',JAZZ,.7,rev=.35); s.inst('Flute','Pan Flute',-24,rev=.5)
+    A=chords('Ebmaj9 | Ebmaj9 | Cm9 | Cm9 | Abmaj9 | Abmaj9 | Bb13sus | Bb7b9 | Gm7 | Gm7 | C7b9 | C7b9 | Fm9 | Bb13 | Ebmaj9 | Bb13sus',3); B=chords('Abmaj9 | Abmaj9 | Gm7 | Gm7 | Fm9 | Bb13 | Ebmaj9 | Eb7 | Abmaj9 | Db9#11 | Ebmaj9 | Cm9 | F9 | F9 | Bb13sus | Bb7b9',3)
+    a=mel('g5!:2 f5:1 | d5:1.5 eb5:.5 bb4:1 | c5:1 eb5:1 g5!:1 | f5:2 eb5:.5 d5:.5 | c5:2 eb5:1 | g5!:1.5 f5:.5 c5:1 | eb5:2 c5:1 | d5:1 f5:1 ab5:1 | bb5!:2 f5:1 | d5:1.5 f5:.5 d5:1 | e5!:2 g5:1 | bb5:1 g5:1 e5:1 | ab5!:1.5 g5:.5 f5:1 | g5:1.5 f5:.5 d5:1 | eb5:3 | r:3',3,gate=1.1)
+    b=mel('c6!:2 bb5:.5 ab5:.5 | g5:1.5 f5:.5 eb5:1 | bb5!:2 g5:1 | d5:2 r:1 | ab5!:1.5 g5:.5 f5:.5 eb5:.5 | d5:1 g5:1 f5:1 | eb5:2 g5:1 | bb5:2 db6:1 | c6!:2 bb5:.5 ab5:.5 | g5:1.5 f5:.5 eb5:1 | d5!:1 eb5:1 g5:1 | bb5:1.5 g5:.5 eb5:1 | a5!:2 g5:1 | c5:1 eb5:1 a5:1 | ab5:2 g5:1 | f5:1 d5:1 cb5:1'.replace('cb5','b4'),3,gate=1.05)
+    check('waltz A',a,A,3); check('waltz B',b,B,3)
+    hp=lambda c,o=0:arp(c,'0121+2 1'.replace(' ','').replace('1+','3'),.5,58,77,84,1.8); wb=lambda c:bassline(c,'R!:2 5?:1',27,43,beats=3); ch=lambda c:comp(c,'..x.x.',74,.01,step=.5,lo=60,hi=77,n=3,gate=.8)
+    dr=[(0,.5,36,72),(1,.3,42,58),(2,.3,42,64),(2.5,.2,42,44)]; dr2=[(0,.5,36,80),(1,.3,37,56),(2,.3,37,62),(0,.4,51,72),(1,.3,51,60),(2,.3,51,66)]
+    # 0 intro 8, 8 A, 24 A, 40 B, 56 A, 72 outro 8
+    s.put('Harp','Arpeggio',hp(A),16,8,24,56); s.put('Harp','Bridge',hp(B),16,40); s.put('Harp','Intro',hp(A),8,0); s.put('Harp','Outro',hp(chords('Ebmaj9 | Cm9 | Abmaj9 | Bb13sus | Ebmaj9 | Abmaj9 | Ebmaj9 | Ebmaj9',3)),7,72); s.put('Harp','Glissando',[(i*.16,2.5,k,72+i*2) for i,k in enumerate((51,55,58,62,63,67,70,74,75,79,82,86,87))],1,7,39,79)
+    s.put('Pad','Verse',pad(A,53,72,96),16,24,56); s.put('Pad','Bridge',pad(B,53,72,96),16,40); s.put('Pad','Intro',pad(A,53,72,90),8,0); s.put('Pad','Outro',pad(chords('Ebmaj9 | Cm9 | Abmaj9 | Bb13sus | Ebmaj9 | Abmaj9 | Ebmaj9 | Ebmaj9',3),53,72,90),8,72)
+    s.put('Music box','Tune',a,16,8,24,56); s.put('Celesta','Tune high',tr(a,12,.9),16,56); s.put('Music box','Outro',mel('g5:2 f5:1 | d5:1.5 eb5:.5 bb4:1 | c5:1 eb5:1 g5:1 | f5:3 | g5:2 bb5:1 | c6:1 g5:2 | eb6:3 | r:3',3,gate=1.1),8,72)
+    s.put('Flute','Bridge',b,16,40); s.put('Celesta','Bridge sparkle',arp(B,'..3.2.',.5,70,89,80,1.5),16,40); s.put('Voices','Verse',pad(A,58,75,88,3),16,56); s.put('Voices','Bridge',pad(B,58,75,88,3),16,40); s.put('Strings','Under',under(a,scale('eb'),5,.95),16,24,56)
+    s.put('Bass','Verse',wb(A),16,8,24,56); s.put('Bass','Bridge',wb(B),16,40); s.put('Bass','Outro',bassline(chords('Ebmaj9 | Cm9 | Abmaj9 | Bb13sus | Ebmaj9 | Abmaj9 | Ebmaj9 | Ebmaj9',3),'R!:3',27,43,beats=3),7,72)
+    s.inst('Sea','Seashore',-39); s.put('Sea','Waves',[(0,23,60,100)],8,0,72); s.inst('Bubbles','Sine Wave',-31,rev=.6,pan=-16); s.put('Bubbles','Blub',bubbles(16,9,4,3),16,8,24,56); s.put('Bubbles','Blub intro',bubbles(8,8,14,3),8,0,72)
+    s.put('Kalimba','Offbeats',ch(A),16,24,56); s.put('Drums','Soft',dr,1,*range(24,40)); s.put('Drums','Ride',dr2,1,*range(40,72)); s.put('Drums','Swell',[(0,2,55,70)],1,24,40,56,72)
+    return s

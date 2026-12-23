@@ -48,10 +48,11 @@ Up to **4 players** over LAN or direct IP (Netcode for GameObjects).
 | **Progression** | XP levels 1 to 13 unlock locations, gear and tools. 18 job locations from easy freshwater flats to saltwater mega tanks. Story told through phone messages: pay off the $25,000 AquaCorp debt, then beat the Splashtopia finale (level 9, 3+ stars) to win the shop for good. |
 | **Menus** | Title, save slots (3), character select, LAN browser, options (video / audio / controls; 1080p default, 1440p and 4K presets, UI scale), how to play, pause, credits. UI fits any aspect ratio. |
 | **Multiplayer** | Host/join over LAN (auto-discovery) or IP. Event-sourced world replication with late-join snapshots, client-predicted cleaning with periodic checksum repair. 12 goofy characters to choose from (a surfer, a punk diver, a sea dog, a fish-piloted butler robot, an axolotl, a "shark", a runaway tank ornament, an octopus cleaning lady, a street urchin, a jellyfish, a rubber duck in a tracksuit and a deep-sea detective). Fish slaps, hose fights, shoving, emotes, high fives, chat. Tested with 4 players including late join and leave/rejoin mid-job. |
-| **Presentation** | Modern cartoony, artsy look: custom toon/glass/water shaders, a screen-space outline, synthesized audio (no audio files), a title screen with a live 3D aquarium, and full options (resolution 1080p / 1440p / 4K, display mode, quality, FOV, sensitivity, UI scale, volumes). |
+| **Radio** | Flipper FM 98.7: ten original songs made in FL Studio (funk, lo-fi, bossa nova, surf rock, disco, sneaky jazz, polka, waltz, dub reggae, synthwave) in a shuffled rotation with jingles and DJ Clam's announcements. Four stations, a Radio app on the phone, a boombox on the shop counter that pumps to the beat, sneaky songs on night jobs and a chase song when the police are coming. The whole crew hears the same song at the same moment, and dancing hops on the beat. |
+| **Presentation** | Modern cartoony, artsy look: custom toon/glass/water shaders, a screen-space outline, synthesized sound effects, a title screen with a live 3D aquarium, and full options (resolution 1080p / 1440p / 4K, display mode, quality, FOV, sensitivity, UI scale, volumes). |
 
-Everything visual (meshes, textures, fish, characters, props, UI icons) and every sound is **generated
-in code at runtime**. The repo contains almost no binary assets.
+Everything visual (meshes, textures, fish, characters, props, UI icons) and every sound effect is **generated
+in code at runtime**. The only big binary assets are the ten songs in `Resources/Music` (their FL Studio projects are in `Tools/music`).
 
 ---
 
@@ -91,6 +92,7 @@ in code at runtime**. The repo contains almost no binary assets.
 | TAB | Phone (apps include Trophies: 21 crew trophies with bronze / silver / gold tiers, and career stats) |
 | T | Chat |
 | Z / X / H | Wave / dance / high five (with a nearby player) |
+| N / M | Radio: next song / on and off (just for you). Stations, songs and volume: Radio app on the phone. E at the boombox on the shop counter: next song |
 | ESC | Pause menu / close windows |
 
 **Gamepad** (Xbox names; any pad the Input System knows works): left stick move, right stick look, RT = LMB, LT = RMB,
@@ -130,10 +132,11 @@ Assets/
   TankFlippers/
     Resources/Shaders/              TF_Toon, TF_Glass, TF_Water, TF_Outline, TF_Particle, TF_Sky
     Resources/Fonts/                Changa One (+ local Segoe copies, git-ignored)
+    Resources/Music/                the radio's songs and jingles (made in FL Studio, see Tools/music)
     Resources/NetPrefabs/           TF_Game, TF_Player (created by TFSetup)
     Scripts/Editor/                 TFSetup (setup + build), NetPrefabs
     Scripts/Runtime/
-      Core/       GameRoot, Boot, Session, Options, Audio, Layers, Showcase, TestBot
+      Core/       GameRoot, Boot, Session, Options, Audio, Radio (+RadioDB), Layers, Showcase, TestBot
       Net/        NetBoot (transport, LAN discovery), NetGame, NetPlayer, Wire
       Game/       World (+Server, +Net), Meta, Jobs (+Story), Locations
       Gameplay/   Player, Tools, WorldTool, Hoses, DirtSurface, FishSim, FishView, PropView, Npc
@@ -141,6 +144,7 @@ Assets/
       Art/        MB (mesh builder), Mats, Tex, FishArt, PropArt, EnvArt, CharArt, BodyArt, ToolArt, GearArt, TankView, Fx
       UI/         UIKit, HUD, Phone, Menus, Icons
 Tools/            build.sh, run.sh, lan.sh (automated build and screenshot tests, Git Bash)
+Tools/music/      FL Studio projects and scores of the radio's songs, make.py renders them into the game
 CLAUDE.md         working guide for AI agents / contributors
 GAMESTATE.md      feature status, roadmap, known issues
 ```

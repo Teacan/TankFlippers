@@ -58,3 +58,7 @@ crashlytics-build.properties
 # OS
 .DS_Store
 Thumbs.db
+
+# Radio songs: rendered intermediates (Tools/music/make.py)
+/Tools/music/out/
+__pycache__/

@@ -371,7 +371,7 @@ namespace TF
         {
             if (mySeat == 0)
             {
-                prompt2 = "[W]/[S] drive · [A]/[D] steer · [Shift] boost · [Space] handbrake · [LMB] honk";
+                prompt2 = "[W]/[S] drive · [A]/[D] steer · [Shift] boost · [Space] handbrake · [LMB] honk · [N] next song";
                 prompt = Mathf.Abs(spd) < 2f ? "[F] Get out" : Mathf.RoundToInt(Mathf.Abs(spd) * 3.6f) + " km/h";
                 if (w.vanCargoCount > 0) prompt2 = "Cargo: " + w.vanCargoCount + " (park at the shop to unload) · " + prompt2;
                 if (In.GDown(Key.F) && Mathf.Abs(spd) < 2f) { HopOut(); return; }
@@ -380,7 +380,7 @@ namespace TF
             {
                 var dn = NetPlayer.Get(w.vanSeat[0]);
                 prompt = Mathf.Abs(visSpd) < 4f ? "[F] Get out" : "Riding along";
-                prompt2 = (dn != null ? dn.PlayerName + " is driving" : "Nobody is driving") + " · " + SeatNames[mySeat] + " · [LMB] honk";
+                prompt2 = (dn != null ? dn.PlayerName + " is driving" : "Nobody is driving") + " · " + SeatNames[mySeat] + " · [LMB] honk · [N] next song";
                 if (In.GDown(Key.F) && Mathf.Abs(visSpd) < 4f) { HopOut(); return; }
             }
             if (In.LMBDown && honkCd <= 0) { honkCd = 0.5f; NetGame.I.Cmd(new W().B(TF.Cmd.VanHonk).ToArray()); }

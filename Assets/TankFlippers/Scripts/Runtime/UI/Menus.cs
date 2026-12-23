@@ -43,7 +43,7 @@ namespace TF
         // ================================================================== static API
         /// <summary>Test hook: show a menu screen by index (1 Title, 2 Slots, 3 Chars, 4 Join, 5 Options, 6 Pause, 9 Help, 10 Credits).</summary>
         public static void ShowScreenPublic(int s) { Create(); if (I.backdrop == null) I.BuildBackdrop(); I.Show((Screen_)s); }
-        public static void ShowTitle() { Create(); I.BuildBackdrop(); I.Show(Screen_.Title); Music.Play(6); }
+        public static void ShowTitle() { Create(); I.BuildBackdrop(); I.Show(Screen_.Title); Music.Play(7); }
         public static void Hide() { if (I == null) return; I.Show(Screen_.None); I.ClearBackdrop(); }
         /// <summary>For tests: which menu screen is showing ("None" in game) and the last error text.</summary>
         public static string ScreenName => I != null ? I.cur.ToString() : "";
@@ -53,6 +53,8 @@ namespace TF
         public static void TogglePause() { Create(); if (I.cur == Screen_.Pause || I.cur == Screen_.Options || I.cur == Screen_.Help) I.Show(Screen_.None); else I.Show(Screen_.Pause); }
         string errorMsg = "", connectIp = "";
 
+        /// <summary>options on a given tab: 0 video, 1 audio, 2 controls (tests)</summary>
+        public static void ShowOptions(int tab) { I.optTab = tab; I.Show(Screen_.Options); }
         void Show(Screen_ s)
         {
             cur = s;
@@ -543,7 +545,8 @@ namespace TF
                 "<b>F</b> pocket fish / open package · <b>G</b> drop\n" +
                 "<b>Q / R</b> rotate held item · <b>R</b> hose water type\n" +
                 "<b>TAB</b> phone · <b>T</b> chat · <b>Esc</b> pause\n" +
-                "<b>Z</b> wave · <b>X</b> dance · <b>H</b> high five\n\n" +
+                "<b>Z</b> wave · <b>X</b> dance · <b>H</b> high five\n" +
+                "<b>N</b> next song · <b>M</b> radio on / off (stations: phone)\n\n" +
                 "<color=#ffd23f><b>YOUR SHOP</b></color>\n" +
                 "Keep display tanks clean and pretty: shoppers buy fish.\n" +
                 "Fix broken gear on the <b>repair bench</b> to resell it.\n" +
@@ -567,7 +570,8 @@ namespace TF
                 "<size=130%><color=#2ee6d6><b>TANK FLIPPERS</b></color></size>\n" +
                 "A co-op aquarium cleaning, fixing and flipping sim.\n\n" +
                 "<color=#ffd23f><b>DESIGN & DIRECTION</b></color>\nTeacan\n\n" +
-                "<color=#ffd23f><b>CODE, ART & AUDIO</b></color>\nBuilt with Claude (Anthropic). Every model, texture, fish, song and\nsound effect is generated in code at runtime.\n\n" +
+                "<color=#ffd23f><b>CODE, ART & AUDIO</b></color>\nBuilt with Claude (Anthropic). Every model, texture, fish and\nsound effect is generated in code at runtime.\n\n" +
+                "<color=#ffd23f><b>MUSIC</b></color>\nTen original songs, produced in FL Studio for Flipper FM 98.7\n\n" +
                 "<color=#ffd23f><b>TECH</b></color>\nUnity 6 · Universal Render Pipeline · Netcode for GameObjects\n\n" +
                 "<color=#ffd23f><b>FONTS</b></color>\nChanga One by Eduardo Tunni (SIL Open Font License)\nSegoe UI by Microsoft (loaded from your Windows install)\n\n" +
                 "<color=#ff5a5f><b>SPECIAL THANKS</b></color>\nEvery goldfish that ever lived in a bowl that was too small.";
@@ -605,6 +609,7 @@ namespace TF
                 case 1:
                     Row(body, "Master volume", r => Slider(r, 0, 1, Options.MasterVol, v => Options.MasterVol = v, v => Mathf.RoundToInt(v * 100) + "%"));
                     Row(body, "Music", r => Slider(r, 0, 1, Options.MusicVol, v => Options.MusicVol = v, v => Mathf.RoundToInt(v * 100) + "%"));
+                    Row(body, "Radio", r => Selector.Make(r, new[] { "Off", "On" }, Radio.On ? 1 : 0, v => Radio.On = v == 1));
                     Row(body, "Sound effects", r => Slider(r, 0, 1, Options.SfxVol, v => Options.SfxVol = v, v => Mathf.RoundToInt(v * 100) + "%"));
                     break;
                 case 2:
@@ -612,7 +617,7 @@ namespace TF
                     Row(body, "Invert Y", r => Selector.Make(r, new[] { "Off", "On" }, Options.InvertY ? 1 : 0, v => Options.InvertY = v == 1));
                     Row(body, "Head bob", r => Slider(r, 0, 1, Options.Bob, v => Options.Bob = v, v => Mathf.RoundToInt(v * 100) + "%"));
                     Row(body, "Camera shake", r => Slider(r, 0, 1, Options.Shake, v => Options.Shake = v, v => Mathf.RoundToInt(v * 100) + "%"));
-                    var keys = UIKit.Text(body, "WASD move · Space jump · Shift sprint · Ctrl crouch · LMB/RMB use · 1-8 tools · E interact · F pocket/open · G drop · Q/R rotate · Tab phone · T chat · Z/X/H emotes", 20, new Color(1, 1, 1, 0.7f), UIKit.Body, TextAlignmentOptions.TopLeft);
+                    var keys = UIKit.Text(body, "WASD move · Space jump · Shift sprint · Ctrl crouch · LMB/RMB use · 1-8 tools · E interact · F pocket/open · G drop · Q/R rotate · Tab phone · T chat · Z/X/H emotes · N next song · M radio", 20, new Color(1, 1, 1, 0.7f), UIKit.Body, TextAlignmentOptions.TopLeft);
                     UIKit.Size(keys, 90);
                     break;
             }

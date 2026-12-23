@@ -498,45 +498,21 @@ namespace TF
         }
     }
 
-    /// <summary>Procedurally composed, seamlessly looping background tracks per area.</summary>
-    public class Music : MonoBehaviour
+    /// <summary>Where the music comes from: <see cref="Play"/> tells the <see cref="Radio"/> what kind of place this is.
+    /// The first soundtrack (synthesized loops, one per kind of place) lives on as the radio's hold music.</summary>
+    public static class Music
     {
-        static Music inst;
-        AudioSource a, b;
-        int cur = -1;
-        float fade = 1;
-        readonly Dictionary<int, AudioClip> cache = new Dictionary<int, AudioClip>();
+        /// <summary>0 shop, 1 homes, 2 apartments, 3 restaurant / hotel, 4 facility, 5 park, 6 night jobs, 7 title.</summary>
+        public static void Play(int track) => Radio.Area(track);
+
+        static readonly Dictionary<int, AudioClip> cache = new Dictionary<int, AudioClip>();
         const int SR = 32000;
 
-        public static void Play(int track)
+        /// <summary>One of the old loops, composed on first use.</summary>
+        public static AudioClip Loop(int track)
         {
-            if (inst == null)
-            {
-                var g = new GameObject("Music");
-                DontDestroyOnLoad(g);
-                inst = g.AddComponent<Music>();
-                inst.a = g.AddComponent<AudioSource>(); inst.b = g.AddComponent<AudioSource>();
-                foreach (var s in new[] { inst.a, inst.b }) { s.loop = true; s.playOnAwake = false; s.spatialBlend = 0; s.volume = 0; }
-            }
-            inst.Switch(track);
-        }
-
-        void Switch(int track)
-        {
-            if (track == cur) return;
-            cur = track;
-            if (!cache.TryGetValue(track, out var clip)) { clip = Compose(track); cache[track] = clip; }
-            var t = a; a = b; b = t; // a = new, b = old
-            a.clip = clip; a.volume = 0; a.Play();
-            fade = 0;
-        }
-
-        void Update()
-        {
-            float target = Options.MasterVol * Options.MusicVol * 0.45f;
-            fade = Mathf.Min(1, fade + Time.unscaledDeltaTime / 1.5f);
-            if (a) a.volume = target * fade;
-            if (b) { b.volume = target * (1 - fade); if (fade >= 1 && b.isPlaying) b.Stop(); }
+            if (!cache.TryGetValue(track, out var clip) || clip == null) { clip = Compose(track); cache[track] = clip; }
+            return clip;
         }
 
         // ------------------------------------------------------------------ composition
