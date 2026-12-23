@@ -115,6 +115,9 @@ namespace TF
                 case "right": return p => Poly(p, new[] { V(0.76f, 0.5f), V(0.34f, 0.78f), V(0.34f, 0.22f) }) - 0.05f;
                 case "box": return p => Sub(Box(p, V(0.5f, 0.46f), V(0.36f, 0.32f), 0.05f), U(Box(p, V(0.5f, 0.6f), V(0.4f, 0.02f), 0), Box(p, V(0.5f, 0.68f), V(0.07f, 0.12f), 0.01f)));
                 case "tank": return p => Sub(Box(p, V(0.5f, 0.46f), V(0.4f, 0.32f), 0.05f), Sub(Box(p, V(0.5f, 0.44f), V(0.33f, 0.24f), 0.03f), U(FishAt(p, V(0.5f, 0.46f), 0.42f), Box(p, V(0.5f, 0.25f), V(0.3f, 0.03f), 0.02f))));
+                case "lizard": return p => U(Circle(p, V(0.655f, 0.815f), 0.095f), Path(p, 0.08f, V(0.62f, 0.75f), V(0.53f, 0.6f), V(0.475f, 0.44f)), Path(p, 0.05f, V(0.475f, 0.44f), V(0.46f, 0.28f), V(0.54f, 0.17f)), Path(p, 0.032f, V(0.54f, 0.17f), V(0.68f, 0.12f), V(0.8f, 0.18f)),
+                    Path(p, 0.038f, V(0.6f, 0.66f), V(0.77f, 0.6f), V(0.86f, 0.7f)), Path(p, 0.038f, V(0.55f, 0.68f), V(0.4f, 0.76f), V(0.4f, 0.9f)), Path(p, 0.038f, V(0.5f, 0.45f), V(0.68f, 0.41f), V(0.72f, 0.29f)), Path(p, 0.038f, V(0.46f, 0.47f), V(0.29f, 0.46f), V(0.21f, 0.35f)));
+                case "thermo": return p => U(Sub(U(Box(p, V(0.42f, 0.6f), V(0.115f, 0.3f), 0.115f), Circle(p, V(0.42f, 0.26f), 0.19f)), Box(p, V(0.42f, 0.7f), V(0.045f, 0.14f), 0.045f)), Box(p, V(0.68f, 0.8f), V(0.08f, 0.028f), 0.02f), Box(p, V(0.66f, 0.64f), V(0.06f, 0.028f), 0.02f), Box(p, V(0.68f, 0.48f), V(0.08f, 0.028f), 0.02f));
                 case "wrench": return p => { var q = Rot(p, V(0.5f, 0.5f), -45); return U(Box(q, V(0.5f, 0.42f), V(0.07f, 0.32f), 0.06f), Sub(Circle(q, V(0.5f, 0.76f), 0.18f), Box(q, V(0.5f, 0.88f), V(0.07f, 0.14f), 0.02f))); };
                 case "food": return p => Sub(U(Box(p, V(0.5f, 0.4f), V(0.24f, 0.28f), 0.05f), Box(p, V(0.5f, 0.76f), V(0.27f, 0.07f), 0.03f)), FishAt(p, V(0.51f, 0.4f), 0.44f));
                 case "light": return p => { float s = U(Mathf.Max(Circle(p, V(0.5f, 0.6f), 0.25f), 0.42f - p.y), Box(p, V(0.5f, 0.4f), V(0.13f, 0.08f), 0.02f), Box(p, V(0.5f, 0.25f), V(0.12f, 0.03f), 0.02f), Box(p, V(0.5f, 0.16f), V(0.08f, 0.03f), 0.02f)); return s; };
@@ -147,6 +150,7 @@ namespace TF
                 case Task.Poach: return "net";
                 case Task.Heist: return "mask";
                 case Task.Getaway: return "van";
+                case Task.Climate: return "thermo";
             }
             return "check";
         }

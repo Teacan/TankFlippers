@@ -5,7 +5,8 @@ namespace TF
 {
     /// <summary>One feeding: a food tin is shaken over the tank, the flakes flutter onto the water, float, sink, and the fish
     /// come up and nibble them away. Started on every peer by Op.Feed; the flakes themselves are local (the fish are steered
-    /// by the server, see World.FeedFish).</summary>
+    /// by the server, see World.FeedFish). In a terrarium it is live food, greens and berries instead: they land on the floor, crickets hop
+    /// about, and frogs and chameleons shoot their tongues.</summary>
     public class Feeding : MonoBehaviour
     {
         /// <summary>How long the tin is shaken, and how long the fish go for the food (seconds).</summary>
@@ -13,14 +14,14 @@ namespace TF
         static readonly float[] Shakes = { 0.42f, 0.7f, 0.98f, 1.24f };
         const int PerShake = 11;
 
-        class Flake { public Transform t; public Vector3 p, v; public float age, wait, spin, ph, size; public byte st; } // 0 air, 1 floating, 2 sinking, 3 lying on the gravel, 4 being eaten
+        class Flake { public Transform t; public Vector3 p, v; public float age, wait, spin, ph, size; public byte st, kind; public float hop; public FishRt by; } // 0 air, 1 floating, 2 sinking, 3 lying on the gravel, 4 being eaten
         class Heart { public Transform t; public Vector3 p; public float age; }
 
         TankRt tank; ulong who; Vector3 pour; float t0; int shaken; Transform tin;
         readonly List<Flake> flakes = new List<Flake>();
         readonly List<Heart> hearts = new List<Heart>();
         readonly Dictionary<int, int> bites = new Dictionary<int, int>();
-        float nomCd;
+        float nomCd; bool land; byte food = 255; readonly List<byte> menu = new List<byte>(); Transform tongue; FishRt licker; float lickT; Vector3 lickAt;
         static Mesh[] flakeMesh; static Mesh heartMesh;
 
         /// <summary>The feeding going on in a tank right now (null: none).</summary>
@@ -31,22 +32,29 @@ namespace TF
         /// <summary>The tin is still being shaken.</summary>
         public bool Shaking => Time.time - t0 < ShakeTime;
 
-        public static void Begin(TankRt tank, Vector3 pourLocal, ulong who)
+        public static void Begin(TankRt tank, Vector3 pourLocal, ulong who, byte food = 255)
         {
             if (tank == null || tank.v == null) return;
             var go = new GameObject("Feeding"); go.transform.SetParent(tank.v.transform, false);
             var f = go.AddComponent<Feeding>();
-            f.tank = tank; f.who = who; f.pour = pourLocal; f.t0 = Time.time;
+            f.tank = tank; f.who = who; f.pour = pourLocal; f.t0 = Time.time; f.land = tank.Land; f.food = food; if (f.land) f.Menu();
             All.Add(f);
             if (PlayerTools.I != null && who == NetBoot.LocalId) PlayerTools.I.FeedAnim(f);
             else
             {
                 // another player's tin: in their outstretched hand
-                var mb = new MB(); GearArt.FoodTin(mb);
+                var mb = new MB(); if (f.land) BlendArt.Put(mb, TubOf(food), Vector3.zero, Quaternion.identity, 1f); else GearArt.FoodTin(mb);
                 f.tin = Mats.MakeObj("FoodTin", mb.ToMesh("food_tin"), Mats.Vertex, tank.v.transform.parent).transform;
                 f.PoseTin();
             }
         }
+
+        /// <summary>The tub this food comes in (255 = the mix).</summary>
+        public static string TubOf(byte food) => food == (byte)Diet.Worms ? "TFoodWorms" : food == (byte)Diet.Salad ? "TFoodSalad" : food == (byte)Diet.Mice ? "TFoodMice" : food == (byte)Diet.Nectar ? "TFoodNectar" : "TFoodCrickets";
+        static readonly string[] Bits = { "TCricket", "TWorm", "TGreens", "TMouseCookie", "TBerry" };
+        public bool InLand => land;
+        /// <summary>The mix holds something for everybody who lives here.</summary>
+        void Menu() { if (food != 255) { menu.Add(food); return; } var w = World.I; if (w != null) foreach (var fr in w.fish.Values) if (fr.c == FC.Tank && fr.cid == tank.id && fr.a.sp.critter != null) menu.Add((byte)fr.a.sp.critter.diet); if (menu.Count == 0) menu.Add(0); }
 
         void OnDestroy() { All.Remove(this); if (tin != null) Destroy(tin.gameObject); }
 
@@ -87,6 +95,17 @@ namespace TF
             else mouth = PlayerTools.I != null && who == NetBoot.LocalId ? PlayerTools.I.FeedMouth(PourPoint + Vector3.up * 0.14f) : PourPoint + Vector3.up * 0.14f;
             var tv = tank.v.transform; var m = tv.InverseTransformPoint(mouth);
             float drop = Mathf.Max(0.02f, m.y - tank.v.WaterTopLocal), fall = Mathf.Sqrt(2f * drop / 3.2f);
+            if (land)
+            {
+                int per = Mathf.Clamp(2 + menu.Count / 2, 2, 5); fall = Mathf.Sqrt(2f * Mathf.Max(0.05f, m.y - tank.v.BedY(pour.x, pour.z)) / 6f);
+                for (int i = 0; i < per; i++)
+                {
+                    byte k = menu[Random.Range(0, menu.Count)]; var g = Mats.MakeObj("Food", BlendArt.Mesh(Bits[k]), Mats.Vertex, tv, false);
+                    var f = new Flake { t = g.transform, kind = k, p = m + Random.insideUnitSphere * 0.012f, ph = Random.value * 10f, spin = Random.Range(-300f, 300f), size = Random.Range(0.85f, 1.15f), hop = Random.Range(0.5f, 1.4f) };
+                    var land = pour + new Vector3(Random.Range(-1f, 1f), 0, Random.Range(-0.8f, 1f)) * 0.13f; f.v = new Vector3((land.x - m.x) / fall, -0.1f, (land.z - m.z) / fall); f.t.localPosition = f.p; f.t.localRotation = Random.rotation; flakes.Add(f);
+                }
+                Sfx.At(SfxId.Gravel, mouth, 0.3f, 2.3f + Random.value * 0.3f); return;
+            }
             for (int i = 0; i < PerShake; i++)
             {
                 if (flakeMesh == null) MakeMeshes();
@@ -109,8 +128,8 @@ namespace TF
             while (shaken < Shakes.Length && t >= Shakes[shaken]) { shaken++; Shake(); }
             nomCd -= dt;
             var tv = tank.v; float top = tv.WaterTopLocal; var inner = tv.Inner; float hx = inner.x * 0.5f - 0.012f, hz = inner.z * 0.5f - 0.012f;
-            bool rippled = false;
-            for (int i = flakes.Count - 1; i >= 0; i--)
+            bool rippled = false; if (land) { LandFood(dt, tv, hx, hz); Lick(dt); }
+            else for (int i = flakes.Count - 1; i >= 0; i--)
             {
                 var f = flakes[i]; f.age += dt;
                 float bed = tv.BedY(f.p.x, f.p.z) + 0.006f, sc = 1f;
@@ -158,6 +177,60 @@ namespace TF
                 var cam = PlayerController.Cam; if (cam != null) h.t.rotation = Quaternion.LookRotation(h.t.position - cam.transform.position);
             }
             if (t > ShakeTime && flakes.Count == 0 && hearts.Count == 0 || t > 30f) Destroy(gameObject);
+        }
+
+        /// <summary>What lies (or hops, or crawls) on the terrarium floor.</summary>
+        void LandFood(float dt, TankView tv, float hx, float hz)
+        {
+            for (int i = flakes.Count - 1; i >= 0; i--)
+            {
+                var f = flakes[i]; f.age += dt; float bed = tv.BedY(f.p.x, f.p.z), sc = 1f;
+                if (f.st == 0)
+                {
+                    f.v.y -= 6f * dt; f.p += f.v * dt; if (f.v.sqrMagnitude > 0.01f && f.hop < 90f) f.t.localRotation = Quaternion.Euler(f.spin * dt, f.spin * 0.7f * dt, 0) * f.t.localRotation;
+                    if (f.p.y <= bed) { f.p.y = bed; f.st = 3; f.t.localRotation = Quaternion.Euler(0, f.hop > 90f ? Mathf.Atan2(f.v.x, f.v.z) * Mathf.Rad2Deg : f.ph * 57f, 0); f.v = Vector3.zero; f.hop = Random.Range(0.5f, 1.8f); }
+                }
+                else if (f.st == 3)
+                {
+                    f.p.y = bed; sc = 1f - Mathf.InverseLerp(15f, 17f, f.age); if (f.age > 17f) f.size = 0; // (the leftovers dig themselves in)
+                    if (f.kind == 0) { f.hop -= dt; if (f.hop <= 0) { float a = Random.value * 6.28f, sp = Random.Range(0.12f, 0.24f); f.v = new Vector3(Mathf.Sin(a) * sp, Random.Range(0.5f, 0.85f), Mathf.Cos(a) * sp); f.t.localRotation = Quaternion.Euler(0, a * Mathf.Rad2Deg, 0); f.st = 0; f.hop = 99f; } }
+                    else if (f.kind == 1) { float q = f.age * 1.7f + f.ph; f.p += f.t.localRotation * Vector3.forward * 0.006f * dt; f.t.localRotation = Quaternion.Euler(0, f.ph * 57f + Mathf.Sin(q) * 40f, 0); sc *= 1f + 0.12f * Mathf.Sin(q * 5f); }
+                }
+                f.p.x = Mathf.Clamp(f.p.x, -hx, hx); f.p.z = Mathf.Clamp(f.p.z, -hz, hz);
+                if (f.st != 4) { f.t.localPosition = f.p; f.t.localScale = Vector3.one * Mathf.Max(0.001f, f.size * sc); }
+                if (f.st == 3 && f.age > 0.4f) Munch(f);
+                if (f.size <= 0) { Destroy(f.t.gameObject); flakes.RemoveAt(i); }
+            }
+        }
+
+        /// <summary>A mouth close by takes it; frogs and chameleons don't even get up.</summary>
+        void Munch(Flake f)
+        {
+            var w = World.I; if (w == null) return;
+            foreach (var fr in w.fish.Values)
+            {
+                if (fr.c != FC.Tank || fr.cid != tank.id || fr.v == null || fr.v.dead || fr.a.sp.critter == null) continue; var c = fr.a.sp.critter; if (food == 255 && (byte)c.diet != f.kind) continue;
+                var ft = fr.v.transform; float len = fr.a.sp.length; bool lick = c.kind == CritKind.Frog || c.kind == CritKind.Chameleon; float head = c.kind == CritKind.Snake ? 0.3f : c.kind == CritKind.Lizard || c.kind == CritKind.Rex ? 0.36f : 0.42f;
+                var mouth = tank.v.transform.InverseTransformPoint(ft.position + ft.forward * len * head + ft.up * len * 0.08f); var d = f.p - mouth; float reach = c.kind == CritKind.Chameleon ? len * 1.1f : c.kind == CritKind.Frog ? 0.09f + len * 0.6f : 0.028f + len * 0.1f;
+                if (d.magnitude > reach || Vector3.Dot(tank.v.transform.TransformDirection(d), ft.forward) < (lick ? 0.35f * d.magnitude : -0.02f)) continue;
+                if (lick) { if (licker != null) continue; licker = fr; lickT = 0; lickAt = f.p; f.st = 4; f.by = fr; fr.v.Nom(); Sfx.At(SfxId.Pop, ft.position, 0.35f, 0.8f); return; }
+                Gulp(f, fr, ft, len); return;
+            }
+        }
+        void Gulp(Flake f, FishRt fr, Transform ft, float len)
+        {
+            f.size = 0; Eaten++; fr.v.Nom(); bites.TryGetValue(fr.a.uid, out int n); bites[fr.a.uid] = ++n; Fx.Scale = 0.35f; Fx.Dust(tank.v.transform.TransformPoint(f.p), Vector3.up, f.kind == 2 ? Mats.C32("6fae3a") : Mats.C32("b58a52"), 2); Fx.Scale = 1f;
+            if (nomCd <= 0) { nomCd = 0.12f; Sfx.At(SfxId.Pop, ft.position, 0.28f, Random.Range(1.1f, 1.5f)); } if (n == 1 || n % 3 == 0) AddHeart(ft.position + Vector3.up * (0.05f + len * 0.3f));
+        }
+        void Lick(float dt)
+        {
+            if (licker == null) return; Flake f = null; foreach (var x in flakes) if (x.st == 4) f = x;
+            if (licker.v == null || licker.c != FC.Tank || f == null) { if (f != null) { f.st = 3; f.by = null; } licker = null; if (tongue != null) tongue.gameObject.SetActive(false); return; }
+            if (tongue == null) { var mb = new MB(); mb.Tube(new[] { Vector3.zero, Vector3.forward * 0.5f, Vector3.forward }, new[] { 0.0034f, 0.0026f, 0.0028f }, 8, Mats.C32("ff7d96")); mb.Sphere(Vector3.forward, new Vector3(0.0062f, 0.0062f, 0.03f), Mats.C32("ff5f80"), 6, 8); tongue = Mats.MakeObj("Tongue", mb.ToMesh("tongue"), Mats.NoInk, tank.v.transform, false).transform; }
+            lickT += dt / 0.26f; var ft = licker.v.transform; float len = licker.a.sp.length, k = lickT < 0.4f ? lickT / 0.4f : 1f - (lickT - 0.4f) / 0.6f;
+            var m = tank.v.transform.InverseTransformPoint(ft.position + ft.forward * len * 0.4f + ft.up * len * 0.1f); var tip = Vector3.Lerp(m, lickAt + Vector3.up * 0.006f, Mathf.Clamp01(k)); var d = tip - m;
+            tongue.gameObject.SetActive(d.magnitude > 0.004f); if (d.sqrMagnitude > 1e-6f) { tongue.localPosition = m; tongue.localRotation = Quaternion.LookRotation(d); tongue.localScale = new Vector3(1, 1, d.magnitude); }
+            if (lickT > 0.4f) { f.p = tip; f.t.localPosition = tip; } if (lickT >= 1f) { Gulp(f, licker, ft, len); licker = null; tongue.gameObject.SetActive(false); }
         }
 
         /// <summary>A fish mouth close by sucks the flake in.</summary>

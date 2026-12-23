@@ -17,6 +17,8 @@ namespace TF
         public bool owned = true;          // belongs to customer (vs. shop stock)
         public byte flags;
         public bool eager;                 // food in the water: it hurries
+        /// <summary>Land animals: what they cling to (0 the ground, 1 back wall, 2 left, 3 right, 4 front glass; CritterSim) and what they are up to.</summary>
+        public byte surf; public CritterMind mind; public float sentSick;
     }
 
     /// <summary>Lightweight deterministic-free fish steering. Runs on the server (or locally for menus).</summary>
@@ -155,6 +157,6 @@ namespace TF
                 Mathf.Lerp(b.min.z, b.max.z, (float)rng.NextDouble()));
         }
 
-        public static Quaternion Rot(FishAgent f) => Quaternion.Euler(f.pitch, f.yaw, 0);
+        public static Quaternion Rot(FishAgent f) => f.sp != null && f.sp.critter != null ? CritterSim.Rot(f) : Quaternion.Euler(f.pitch, f.yaw, 0);
     }
 }

@@ -16,15 +16,39 @@ namespace TF
         {
             for (int i = 0; i < count; i++)
             {
-                var a = new FishAgent { uid = fish.Count, sp = s, pos = FishSim.RandomIn(tank.SwimBoundsLocal, rng) };
+                var a = new FishAgent { uid = fish.Count, sp = s, pos = FishSim.RandomIn(tank.SwimBoundsLocal, rng), yaw = rng.Next(360) };
+                if (tank.Land) { a.pos.x *= 0.7f; a.pos.z *= 0.6f; a.pos.y = tank.BedY(a.pos.x, a.pos.z); }
                 fish.Add(a);
                 var v = FishView.Create(s, tank.fishRoot);
                 views.Add(v);
             }
         }
 
+        /// <summary>A display terrarium: its own little world for the animals (what stands in it, where the lamp is).</summary>
+        TankRt rt; static int ids;
+        TankRt Rt { get { if (rt == null) rt = new TankRt { id = -9000 - ids++, v = tank, type = Water.Land, temp = 27f, hum = 60f, local = new List<PropRt>() }; return rt; } }
+        public PropView AddDecor(PM m, Vector3 at, float yaw)
+        {
+            var pv = PropView.Create(m, tank.decorRoot, false, false); at.y = tank.BedY(at.x, at.z) - 0.004f; pv.transform.localPosition = at; pv.transform.localRotation = Quaternion.Euler(0, yaw, 0);
+            Rt.local.Add(new PropRt { id = Rt.local.Count + 1, def = ItemDB.ByModel(m), v = pv, tank = rt.id }); return pv;
+        }
+        public void AddGear(EquipType e, PM m)
+        {
+            var pv = PropView.Create(m, tank.slots[(int)e], false, false); Rt.local.Add(new PropRt { id = Rt.local.Count + 1, def = ItemDB.ByModel(m), v = pv, tank = rt.id, slot = (int)e });
+        }
+
         void Update()
         {
+            if (tank.Land)
+            {
+                float dt = Mathf.Min(0.05f, Time.deltaTime); CritterSim.Step(World.I, Rt, fish, dt, null, rng);
+                for (int i = 0; i < fish.Count; i++)
+                {
+                    var v = views[i]; v.transform.localPosition = fish[i].pos; v.transform.localRotation = Quaternion.Slerp(v.transform.localRotation, FishSim.Rot(fish[i]), 1f - Mathf.Exp(-9f * dt));
+                    v.swimSpeed01 = fish[i].speed01; v.puff = fish[i].puff;
+                }
+                return;
+            }
             FishSim.Step(fish, tank.SwimBoundsLocal, Time.deltaTime, null, false, rng);
             for (int i = 0; i < fish.Count; i++)
             {

@@ -155,7 +155,7 @@ Shader "TF/Toon"
                 float3 dirtAt = i.positionOS;
                 if (_DirtEnabled > 0.5)
                 {
-                    if (_DirtEnabled > 1.5) dirtAt = float3(i.uv.x, i.positionOS.y * 0.25, i.uv.y); // gravel: the middle of this stone
+                    if (_DirtEnabled > 1.5) { float2 at = (i.uv - _BaseMap_ST.zw) / _BaseMap_ST.xy; dirtAt = float3(at.x, i.positionOS.y * 0.25, at.y); } // gravel: the middle of this stone
                     float3 uvw = (dirtAt - _DirtMin.xyz) / max(_DirtSize.xyz, 0.0001);
                     dirtVal = max(dirtVal, SAMPLE_TEXTURE3D(_DirtVol, sampler_DirtVol, saturate(uvw)).r);
                     // near-done outline: a soft ring just outside whatever dirt is left

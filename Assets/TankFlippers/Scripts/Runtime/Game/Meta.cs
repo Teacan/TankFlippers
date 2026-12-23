@@ -4,7 +4,7 @@ using UnityEngine;
 
 namespace TF
 {
-    public enum Task : byte { Catch, Drain, GlassIn, GlassOut, Gravel, Decor, Equip, Refill, Return, Junk, Rearrange, GravelSwap, Pour, Install, Stock, Poach, Heist, Getaway, Count }
+    public enum Task : byte { Catch, Drain, GlassIn, GlassOut, Gravel, Decor, Equip, Refill, Return, Junk, Rearrange, GravelSwap, Pour, Install, Stock, Poach, Heist, Getaway, Climate, Count }
 
     public class JobOffer
     {
@@ -154,6 +154,8 @@ namespace TF
         }
 
         public int DexCount(int lvl) { int n = 0; for (int i = 0; i < FishDB.Count; i++) if (dex[i] >= lvl) n++; return n; }
+        /// <summary>The same for the terrarium animals only.</summary>
+        public int DexLand(int lvl) { int n = 0; for (int i = 0; i < FishDB.Count; i++) if (dex[i] >= lvl && FishDB.Get(i).critter != null) n++; return n; }
 
         public void Write(W w)
         {

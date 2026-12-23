@@ -8,8 +8,8 @@ mega-corporation **AquaCorp**. Drive your van to clients (a grandma's flat, a do
 bar, a mad scientist's lab, a fish farm, a city aquarium, a haunted lighthouse, and finally a theme
 park's mega tank; later a marble manor, the rainforest house in the middle of Wildwood Zoo (elephants, giraffes, lions, penguins, pandas and more) and the Sea Life Bay ocean park with its 36 m indoor sea). Save the fish, drain and scrub the tank, fix or replace broken equipment, redecorate,
 refill with the *right* water, and put the fish back. Earn money and XP, unlock tools, grow your own
-shop, and fill the **Fishdex** with 97 species, from guppies to a car-sized Leviathan Guppy and a
-fish made of pure void.
+shop, and fill the **Fishdex** with 97 fish, from guppies to a car-sized Leviathan Guppy and a
+fish made of pure void, and 68 terrarium animals, from leopard geckos to a very small T. rex.
 
 Up to **4 players** over LAN or direct IP (Netcode for GameObjects).
 
@@ -17,9 +17,11 @@ Up to **4 players** over LAN or direct IP (Netcode for GameObjects).
 
 | | |
 |---|---|
-| ![Shop](docs/img/p03_shop_wide.jpg) | ![Phone jobs](docs/img/p05_phone_jobs.jpg) |
-| ![Netting fish](docs/img/p12_net_full.jpg) | ![Scrubbing the glass](docs/img/p13_scrape.jpg) |
-| ![Payout](docs/img/p18_payout.jpg) | ![LAN co-op](docs/img/h01_host_sees_client.jpg) |
+| ![Shop](docs/img/p03_shop_wide.jpg) | ![Town](docs/img/town.jpg) |
+| ![Phone jobs](docs/img/p05_phone_jobs.jpg) | ![Netting fish](docs/img/p12_net_full.jpg) |
+| ![Scrubbing the glass](docs/img/p13_scrape.jpg) | ![Payout](docs/img/p18_payout.jpg) |
+| ![Terrariums](docs/img/terrariums.jpg) | ![Terrarium animals](docs/img/terrarium_animals.jpg) |
+| ![Scales & Tails, the terrarium store](docs/img/terrarium_store.jpg) | ![LAN co-op](docs/img/h01_host_sees_client.jpg) |
 
 > **For AI agents / new contributors:** read [`CLAUDE.md`](CLAUDE.md) for how to build, test and extend
 > the project, and [`GAMESTATE.md`](GAMESTATE.md) for what's done, in progress and planned.
@@ -40,6 +42,7 @@ Up to **4 players** over LAN or direct IP (Netcode for GameObjects).
 | **Shelves and fish care** | Buy flat-packed shelves (one is shaped like a fish), put them up anywhere on the shop floor and stock them with fish food, water conditioner, vitamins and more. Customers pick pieces off them, and you can use every article on your own tanks. |
 | **Interior** | 20 wallpapers and 19 floors, from bubbles and grumpy puffers to a koi pond and a floor of doubloons, with a set of their own for the back room and workshop. |
 | **Backdrops and floors** | 24 tank backdrops (slate, basalt, canyon, lava vents, roots, a flooded forest, bamboo, moss, plants, a real waterfall, falling sand, coral reef, kelp, temple, shipwreck, ice and posters) and 24 tank floors (sands, cobbles, moss, grass, clover, seagrass, leaf litter, shells, marbles, tiles, zen sand, pirate gold …), all modelled after real aquariums ([docs/BACKDROPS.md](docs/BACKDROPS.md)). Buy them on the phone or in the fish store, put them up yourself, scrub the algae off the rocks. |
+| **Terrariums** | Glass boxes without water: leopard geckos, bearded dragons, chameleons, pythons, tortoises, dart frogs, tarantulas and more. Keep them warm (heat lamps), damp (spray bottle, rain systems), fed (crickets, worms, salad, nectar) and clean (droppings, shed skins). 36 plants and decorations, 13 walls, 10 floors, a store of their own (Scales & Tails) and jobs at clients who keep them. |
 | **Repair** | Broken filters, heaters and pumps can be fixed at the repair bench (timing minigame plus a Spare Parts Kit), then installed or sold. |
 | **Stealing** | Pocket a client's fish (F with the net). If the customer is watching you get fined on the spot; otherwise they might notice at payout. |
 | **Town and land** | The town climbs a mountainside in terraces: the harbour and Coast Road by the sea, Main Street in the middle, the Hillcrest plateaus 64 m above the beach, snow-capped mountains all round. North of the town the Wildwood Trail climbs a forest hill to the Harbour View lookout over the rooftops. |
@@ -52,8 +55,9 @@ Up to **4 players** over LAN or direct IP (Netcode for GameObjects).
 | **Radio** | Flipper FM 98.7: ten original songs made in FL Studio (funk, lo-fi, bossa nova, surf rock, disco, sneaky jazz, polka, waltz, dub reggae, synthwave) in a shuffled rotation with jingles and DJ Clam's announcements. Four stations, a Radio app on the phone, a boombox on the shop counter that pumps to the beat, sneaky songs on night jobs and a chase song when the police are coming. The whole crew hears the same song at the same moment, and dancing hops on the beat. |
 | **Presentation** | Modern cartoony, artsy look: custom toon/glass/water shaders, a screen-space outline, synthesized sound effects, a title screen with a live 3D aquarium, and full options (resolution 1080p / 1440p / 4K, display mode, quality, FOV, sensitivity, UI scale, volumes). |
 
-Everything visual (meshes, textures, fish, characters, props, UI icons) and every sound effect is **generated
-in code at runtime**. The only big binary assets are the ten songs in `Resources/Music` (their FL Studio projects are in `Tools/music`).
+Nearly everything visual (meshes, textures, fish, characters, props, UI icons) and every sound effect is **generated
+in code at runtime**. The exceptions: the ten songs in `Resources/Music` (their FL Studio projects are in `Tools/music`) and the terrarium animals, plants and decor,
+modelled in Blender (`Resources/Terra`, sources in `Tools/blender`).
 
 ---
 
@@ -75,6 +79,8 @@ in code at runtime**. The only big binary assets are the ten songs in `Resources
 | Holding decor or a plant at a tank | Decorate view: the camera zooms in, the glass fades and the piece stands on the gravel. Q / R or the mouse wheel turn it in 15° steps, LMB sets it down |
 | Hold F at a display tank (shop) | Move it: the ghost snaps to the 25 cm grid, Q / R turn it, LMB sets it down with everything inside |
 | E / F with the fish bucket | E at a tank: scoop water in (it starts empty). F: pour it into the tank or tip it out |
+| E / F with the critter carrier (terrariums) | E at the carrier with a full net: put the animals in. E at a terrarium with the carrier in your hand: let them out |
+| Spray Bottle (appears when there is a terrarium) | Hold LMB at a terrarium: more damp. On people: well |
 | Mop (appears when water is on the floor) | Hold LMB and wipe the puddle up |
 | E (tap / hold) | Interact: release fish from the net into bucket/tank, place items, use stations, open packages, install equipment. Hold E on installed equipment to remove it |
 | F | Net: pocket the fish (steal 🤫). At a treasure chest: open / close the lid. In a jet boat: hop out at the dock |
@@ -92,7 +98,7 @@ in code at runtime**. The only big binary assets are the ten songs in `Resources
 | Tiny: WASD + mouse, Space / Ctrl | Swim in the tank, up / down. Hold LMB: scrub the glass from inside, pull snails, chip lime crust. E at the surface: climb out. Hold R on the floor: grow back |
 | Tiny: E at a decor car / sub / UFO / boat / duck / bathtub | Get in and drive it: W/S, A/D (flyers: Space / Ctrl up / down), Shift boost, LMB honk, mouse orbits the camera, E get out. E at a chest: open / close it |
 | Tiny: 1 – 5, mouse wheel | Tools you take into the tank: Hands, Sponge (glass, decor), Gravel Vac (gravel, snails), Brush (all-rounder) |
-| TAB | Phone (apps include Trophies: 21 crew trophies with bronze / silver / gold tiers, and career stats) |
+| TAB | Phone (apps include Trophies: 24 crew trophies with bronze / silver / gold tiers, and career stats) |
 | T | Chat |
 | Z / X / H | Wave / dance / high five (with a nearby player) |
 | N / M | Radio: next song / on and off (just for you). Stations, songs and volume: Radio app on the phone. E at the boombox on the shop counter: next song |

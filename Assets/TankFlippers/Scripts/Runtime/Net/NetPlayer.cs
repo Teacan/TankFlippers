@@ -454,9 +454,18 @@ namespace TF
         }
 
         Jet jet; float jetHeld, ringT;
+        float squirtT;
         void UpdateRemoteFx(float dt)
         {
             if (!usingTool) jetHeld = 0f;
+            else if (tool == (int)ToolId.Mister && World.I != null)
+            {
+                squirtT -= dt; if (squirtT <= 0)
+                {
+                    squirtT = 0.32f; var nz = handTool != null ? handTool.transform.Find("Nozzle") : null; PlayerTools.Squirt(nz != null ? nz.position : EyePos + Aim * 0.45f, Aim);
+                    foreach (var t in World.I.tanks.Values) if (t.v != null && t.Land && t.v.DistTo(AimPoint) < 0.1f) { var c = t.v.WorldToLocal(AimPoint); PlayerTools.MistInside(t.v, new Vector3(c.x * 0.8f, t.v.baseY + t.v.Inner.y * 0.55f, c.z * 0.5f)); break; }
+                }
+            }
             bool spray = usingTool && (tool == 20 || tool == 21 || tool == (int)ToolId.Washer);
             if (spray)
             {

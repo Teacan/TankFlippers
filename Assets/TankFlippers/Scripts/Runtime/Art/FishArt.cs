@@ -15,6 +15,7 @@ namespace TF
             public Material body;
             public Material parts;
             public float swimAmp, swimFreq, flap;
+            public Material[] Mats => mesh != null && mesh.subMeshCount < 2 ? new[] { body } : new[] { body, parts };
         }
 
         static readonly Dictionary<int, FishVisual> cache = new Dictionary<int, FishVisual>();
@@ -22,7 +23,7 @@ namespace TF
         public static FishVisual Get(FishSpecies s)
         {
             if (cache.TryGetValue(s.id, out var v)) return v;
-            v = Build(s);
+            v = s.critter != null ? new FishVisual { mesh = CritterArt.Still(s.critter), body = CritterArt.Mat(s.critter), parts = CritterArt.Mat(s.critter) } : Build(s);
             cache[s.id] = v;
             return v;
         }

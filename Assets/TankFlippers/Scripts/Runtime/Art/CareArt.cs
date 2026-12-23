@@ -31,11 +31,33 @@ namespace TF
                 case PM.CareStones: return L("3a6fd8", "e6f4ff", "a6cdff", Sym.Bubbles);
                 case PM.CareTonic: return L("e4e9ee", "e23d48", "ff9a9a", Sym.Cross);
                 case PM.CareSalt: return L("4a8fb8", "ffffff", "cfeaf5", Sym.Salt);
+                case PM.CareCrickets: return L("6a8f3a", "f2efc8", "c8dc7a", Sym.Bug);
+                case PM.CareWorms: return L("b8693a", "f8e2c0", "f0b878", Sym.Bug);
+                case PM.CareSalad: return L("3f9a4c", "f4fae0", "b4e08a", Sym.Leaf);
+                case PM.CareMice: return L("8a7a8e", "f6ecd8", "d8c8dc", Sym.Star);
+                case PM.CareNectar: return L("e8743a", "fff2cf", "ffc27a", Sym.Drop);
+                case PM.CareCalcium: return L("5a84b8", "ffffff", "c4dcf2", Sym.Star);
+                case PM.CareRepti: return L("4a9a8a", "ffffff", "b4e6d8", Sym.Cross);
                 default: return L("ff9a1f", "fff6d8", "ffd66b", Sym.Star);
             }
         }
 
-        public static bool Is(PM m) => m >= PM.CareFlakes && m <= PM.CareVitamins;
+        public static bool Is(PM m) => m >= PM.CareFlakes && m <= PM.CareVitamins || m >= PM.CareCrickets && m <= PM.CareRepti;
+        /// <summary>The terrarium trays: the tub on them and the picture on the card are Blender models.</summary>
+        static bool Land(PM m, out string tub, out string pic, out float s)
+        {
+            switch (m)
+            {
+                case PM.CareCrickets: tub = "TFoodCrickets"; pic = "TCricket"; s = 1.25f; return true;
+                case PM.CareWorms: tub = "TFoodWorms"; pic = "TWorm"; s = 2f; return true;
+                case PM.CareSalad: tub = "TFoodSalad"; pic = "TGreens"; s = 1.7f; return true;
+                case PM.CareMice: tub = "TFoodMice"; pic = "TMouseCookie"; s = 0.95f; return true;
+                case PM.CareNectar: tub = "TFoodNectar"; pic = "TBerry"; s = 2.4f; return true;
+                case PM.CareCalcium: tub = "TCalcium"; pic = null; s = 1; return true;
+                case PM.CareRepti: tub = "TReptiTonic"; pic = null; s = 1; return true;
+            }
+            tub = pic = null; s = 1; return false;
+        }
 
         public const float W = 0.27f, D = 0.19f, H = 0.225f;
         static readonly Dictionary<int, Mesh> cache = new Dictionary<int, Mesh>();
@@ -78,7 +100,8 @@ namespace TF
             ShelfArt.Slab(mb, o, new Vector2(0, 0.11f), -D * 0.5f, -D * 0.5f + t, l.card, rim);
             float cz = -D * 0.5f + t;
             mb.Sphere(new Vector3(0, 0.172f, cz), new Vector3(0.044f, 0.044f, 0.003f), l.accent, 6, 24);
-            Symbol(mb, l.sym, new Vector3(0, 0.172f, cz + 0.004f), 0.03f, l.sym == Sym.Cross ? l.accent : l.brand, l.sym == Sym.Cross ? C("e23d48") : l.card);
+            if (Land(m, out _, out var pic, out float ps) && pic != null) { var pb = BlendArt.Mesh(pic).bounds; mb.Push(new Vector3(0, 0.172f, cz + 0.004f), Quaternion.Euler(0, 0, 28f) * Quaternion.Euler(90, 0, 0) * Quaternion.Euler(0, 90f, 0)); BlendArt.Put(mb, pic, -new Vector3(pb.center.x, pb.min.y, pb.center.z) * ps, Quaternion.identity, ps); mb.Pop(); }
+            else Symbol(mb, l.sym, new Vector3(0, 0.172f, cz + 0.004f), 0.03f, l.sym == Sym.Cross ? l.accent : l.brand, l.sym == Sym.Cross ? C("e23d48") : l.card);
             for (int i = 0; i < n; i++)
             {
                 mb.Push(new Vector3((i % 3 - 1) * 0.083f, 0.012f, i < 3 ? -0.044f : 0.04f), Quaternion.Euler(0, ((i * 37) % 13 - 6) * 1.2f, 0));
@@ -137,6 +160,7 @@ namespace TF
 
         static void Unit(MB mb, PM m, Look l, int i)
         {
+            if (Land(m, out var tub, out _, out _)) { BlendArt.Put(mb, tub, Vector3.zero, Quaternion.Euler(0, (i * 37 % 5 - 2) * 4f, 0), 0.98f); return; }
             Color32 white = C("ffffff");
             void Can(float h, float r, Color32 body, Color32 lid)
             {

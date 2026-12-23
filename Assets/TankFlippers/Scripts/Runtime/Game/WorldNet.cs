@@ -23,14 +23,10 @@ namespace TF
                 E(Op.PropPlace).I(held.id).V(pos).Q(Quaternion.Euler(0, held.T.eulerAngles.y, 0)).I(-1).I(-1);
                 Commit();
             }
-            PropRt bucket = null; foreach (var p in props.Values) if (p.def.model == PM.Bucket) bucket = p;
             foreach (var f in new List<FishRt>(fish.Values))
             {
                 if ((f.c == FC.Net || f.c == FC.Pocket) && f.cid == (int)id)
-                {
-                    if (bucket != null) { BucketWaterFor(bucket); S_MoveFish(f, FC.Bucket, bucket.id, Vector3.zero); }
-                    else S_RemoveFish(f);
-                }
+                    ToBox(f, true);
             }
             VanPlayerLeft(id);
             S_Toast("A crew member left.", ToastKind.Info);
@@ -49,10 +45,10 @@ namespace TF
             {
                 int uid = r.I();
                 var pos = new Vector3(r.S() / 2000f, r.S() / 2000f, r.S() / 2000f);
-                float yaw = r.B() / 255f * 360f, pitch = r.B() / 255f * 120f - 60f, spd = r.B() / 255f, puff = r.B() / 255f;
+                float yaw = r.B() / 255f * 360f, pitch = r.B() / 255f * 120f - 60f, spd = r.B() / 255f, puff = r.B() / 255f; byte surf = r.B();
                 if (fish.TryGetValue(uid, out var f) && f.c == FC.Tank)
                 {
-                    if (!f.hasNet) { f.a.pos = pos; f.a.yaw = yaw; }
+                    f.a.surf = surf; if (!f.hasNet) { f.a.pos = pos; f.a.yaw = yaw; }
                     f.netPos = pos; f.netYaw = yaw; f.netPitch = pitch; f.hasNet = true;
                     f.a.speed01 = spd; f.a.puff = puff;
                 }

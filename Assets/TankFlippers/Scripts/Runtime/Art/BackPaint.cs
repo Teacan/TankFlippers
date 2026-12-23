@@ -98,12 +98,13 @@ namespace TF
         static Texture2D Poster(int type)
         {
             if (posters.TryGetValue(type, out var t) && t != null) return t;
+            if (All[type].tile != null) return posters[type] = BlendArt.Tex(All[type].tile);
             var s = Paint(type);
             t = new Texture2D(s.W, s.H, TextureFormat.RGBA32, true) { name = "poster" + type, wrapModeU = TextureWrapMode.Repeat, wrapModeV = TextureWrapMode.Clamp, filterMode = FilterMode.Trilinear, anisoLevel = 4 };
             t.SetPixels(s.px); t.Apply(true, true); posters[type] = t;
             return t;
         }
-        static Color[] PosterPixels(int type, out int w, out int h) { var s = Paint(type); w = s.W; h = s.H; return s.px; }
+        static Color[] PosterPixels(int type, out int w, out int h) { if (All[type].tile != null) { var t = BlendArt.Tile(All[type].tile); w = t.w; h = t.h; var c = new Color[t.C.Length]; for (int i = 0; i < c.Length; i++) c[i] = t.C[i]; return c; } var s = Paint(type); w = s.W; h = s.H; return s.px; }
 
         static Sheet Paint(int type)
         {

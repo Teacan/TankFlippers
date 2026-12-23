@@ -12,14 +12,14 @@ namespace TF
     {
         public static TankBuilderUI I;
         // the last design (kept between visits)
-        static float dw = 1.2f, dh = 0.55f, dd = 0.45f; static int frame = 1, stand = 1, bg = 1, shape = 0;
+        static float dw = 1.2f, dh = 0.55f, dd = 0.45f; static int frame = 1, stand = 1, bg = 1, shape = 0, landBg = BackArt.Cork; static bool land;
 
         Canvas canvas;
         TextMeshProUGUI stats, priceText, status;
         Button orderBtn;
         float refreshT;
 
-        public static int Packed => ItemDB.PackSpec(dw, dh, dd, frame, stand, bg, shape);
+        public static int Packed => ItemDB.PackSpec(dw, dh, dd, frame, stand, land ? landBg : bg, shape, land);
         float previewT = -1;
 
         public static void Open()
@@ -53,15 +53,16 @@ namespace TF
         void Build()
         {
             canvas = UIKit.MakeCanvas("TankBuilderCanvas", 70);
-            var inner = Skin.Window(canvas.transform, 690, 950, "GLASS ACT", UIKit.Sky, out var win, "tank");
+            var inner = Skin.Window(canvas.transform, 690, 1006, "GLASS ACT", UIKit.Sky, out var win, "tank");
             Canvas.ForceUpdateCanvases(); // (a big UI scale leaves less than the window's height: it shrinks to fit)
-            win.localScale = Vector3.one * Mathf.Min(1f, ((RectTransform)canvas.transform).rect.height * 0.98f / 974f);
+            win.localScale = Vector3.one * Mathf.Min(1f, ((RectTransform)canvas.transform).rect.height * 0.98f / 1030f);
             win.anchorMin = win.anchorMax = win.pivot = new Vector2(1, 0.5f); win.anchoredPosition = new Vector2(-56, 0);
             var panel = UIKit.Node(inner, "Body"); panel.Fill();
             var v = panel.gameObject.AddComponent<VerticalLayoutGroup>();
             v.padding = new RectOffset(34, 34, 16, 26); v.spacing = 9; v.childControlHeight = true; v.childControlWidth = true; v.childForceExpandHeight = false;
             var sub = UIKit.Text(panel, "Any size, any shape. Built while you wait!", 21, new Color(0.9f, 0.98f, 1f, 0.95f), UIKit.Bold, TextAlignmentOptions.Center); UIKit.Size(sub, 28);
 
+            Row(panel, "Kind", new[] { "Aquarium", "Terrarium" }, land ? 1 : 0, i => { land = i == 1; if (land) { dw = Mathf.Max(0.3f, Mathf.Round(dw * 10f) / 10f); dh = Mathf.Max(0.3f, Mathf.Round(dh * 10f) / 10f); dd = Mathf.Max(0.3f, Mathf.Round(dd * 10f) / 10f); } rebuild = true; });
             Row(panel, "Shape", TankShape.Names, shape, i => shape = i);
             SizeRow(panel, "Width", ItemDB.CustomWMin, ItemDB.CustomWMax, dw, x => dw = x);
             SizeRow(panel, "Height", ItemDB.CustomHMin, ItemDB.CustomHMax, dh, x => dh = x);
@@ -69,9 +70,9 @@ namespace TF
             Row(panel, "Frame", ItemDB.FrameNames, frame, i => frame = i);
             Row(panel, "Stand", ItemDB.StandNames, stand, i => stand = i);
             // (only what your level can buy)
-            var backs = new System.Collections.Generic.List<int>(); for (int i = 0; i < BackArt.Count; i++) if (BackArt.Get(i).level <= Meta.I.Level) backs.Add(i);
-            if (!backs.Contains(bg)) bg = 1;
-            Row(panel, "Backdrop", backs.ConvertAll(i => BackArt.Get(i).name).ToArray(), backs.IndexOf(bg), i => bg = backs[i]);
+            var backs = new System.Collections.Generic.List<int>(); for (int i = 0; i < BackArt.Count; i++) if (BackArt.Get(i).level <= Meta.I.Level && (i == 0 || i >= BackArt.Land == land)) backs.Add(i);
+            if (!backs.Contains(bg) && !land) bg = 1; if (!backs.Contains(landBg)) landBg = backs.Count > 1 && land ? backs[1] : BackArt.Cork;
+            Row(panel, land ? "Back wall" : "Backdrop", backs.ConvertAll(i => BackArt.Get(i).name).ToArray(), backs.IndexOf(land ? landBg : bg), i => { if (land) landBg = backs[i]; else bg = backs[i]; });
 
             var box = Skin.PaperCard(panel, 18, "Slip"); UIKit.Size(box, 122);
             stats = UIKit.Text(box, "", 22, UIKit.Ink, UIKit.Body, TextAlignmentOptions.TopLeft);
@@ -103,18 +104,21 @@ namespace TF
             row.childControlWidth = true; row.childForceExpandWidth = false;
             var l = UIKit.Text(row.transform, label, 25, Color.white, UIKit.Bold, TextAlignmentOptions.MidlineLeft); UIKit.Size(l, 54, 142);
             var holder = UIKit.Node(row.transform, "Slider"); UIKit.Size(holder, 54, -1, 1);
-            float lo = Mathf.Round(min / ItemDB.CustomStep), hi = Mathf.Round(max / ItemDB.CustomStep); // whole steps of 5 cm
-            WaterSlider.Make(holder, lo, hi, Mathf.Round(val / ItemDB.CustomStep), x =>
+            float step = land ? ItemDB.LandStep : ItemDB.CustomStep; if (land) min = Mathf.Max(min, ItemDB.LandMin);
+            float lo = Mathf.Round(min / step), hi = Mathf.Round(max / step); // whole steps of 5 cm (terrariums: 10 cm)
+            WaterSlider.Make(holder, lo, hi, Mathf.Round(val / step), x =>
             {
-                set(x * ItemDB.CustomStep);
+                set(x * step);
                 if (Time.unscaledTime - lastTick > 0.05f) { lastTick = Time.unscaledTime; Sfx.Play(SfxId.Click, 0.18f, 0.9f + (x - lo) / Mathf.Max(1f, hi - lo) * 0.6f); }
                 previewT = 0.18f; Refresh();
-            }, x => Cm(x * ItemDB.CustomStep), true, 108, 25);
+            }, x => Cm(x * step), true, 108, 25);
         }
         static float lastTick;
 
+        bool rebuild;
         void Changed()
         {
+            if (rebuild) { rebuild = false; Close_Rebuild(); }
             Sfx.Play(SfxId.Click, 0.4f, 1.1f);
             if (TownView.I != null) { TownView.I.ShowPreview(Packed); TownView.I.ViewOn(); }
             Refresh();
@@ -130,7 +134,12 @@ namespace TF
             float litres = ItemDB.Litres(s);
             var ext = TankShape.Extents(s.shape, s.size);
             string fun = litres < 40 ? "Desk buddy" : litres < 150 ? "Living-room classic" : litres < 500 ? "Show tank" : litres < 1500 ? "Monster tank" : litres < 4000 ? "Public-aquarium vibes" : "Is that a swimming pool?";
-            stats.text = "<b>" + Mathf.RoundToInt(litres).ToString("N0") + " litres</b>  <color=#c8480a>" + fun + "</color>\n" +
+            if (land)
+            {
+                string who = s.size.x >= 1.5f ? "Room for an iguana" : s.size.y > s.size.x * 1.15f ? "Tree frogs love it tall" : s.size.x >= 1f ? "Dragon-sized" : s.size.x >= 0.6f ? "Gecko flat" : "Studio for one frog";
+                stats.text = "<b>" + Cm(s.size.x) + " x " + Cm(s.size.z) + " of land</b>  <color=#c8480a>" + who + "</color>\nFootprint " + Cm(ext.x * 2f) + " x " + Cm(ext.y * 2f) + ", floor and wall included\nBuilt in about " + Mathf.RoundToInt(secs) + " s";
+            }
+            else stats.text = "<b>" + Mathf.RoundToInt(litres).ToString("N0") + " litres</b>  <color=#c8480a>" + fun + "</color>\n" +
                          "Footprint " + Cm(ext.x * 2f) + " x " + Cm(ext.y * 2f) + "\n" + "Built in about " + Mathf.RoundToInt(secs) + " s";
             priceText.text = UIKit.Money(price);
             bool busy = m.orderSpec != -1;
@@ -162,9 +171,10 @@ namespace TF
         }
 
         /// <summary>Test hook: set a design without clicking.</summary>
-        public static void TestSet(float w_, float h_, float d_, int f_, int s_, int b_, int shape_ = 0)
+        public static void TestSet(float w_, float h_, float d_, int f_, int s_, int b_, int shape_ = 0, bool land_ = false)
         {
-            dw = w_; dh = h_; dd = d_; frame = f_; stand = s_; bg = b_; shape = shape_;
+            land = land_; if (land_) landBg = b_;
+            dw = w_; dh = h_; dd = d_; frame = f_; stand = s_; if (!land_) bg = b_; shape = shape_;
             if (I != null) { I.Changed(); I.Close_Rebuild(); }
         }
 

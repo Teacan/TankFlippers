@@ -6,7 +6,7 @@ namespace TF
     public class FishView : MonoBehaviour
     {
         public FishSpecies species;
-        public MeshRenderer rend;
+        public Renderer rend;
         public float size = 1f;
         public float swimSpeed01 = 0.3f;   // 0 idle .. 1 dashing
         public bool flopping;              // out of water
@@ -15,6 +15,9 @@ namespace TF
         public float highlight;
         public float puff;                 // puffer inflate 0..1
         public bool viewModel;             // drawn on top (local player's net)
+        /// <summary>A land animal in a net, a carrier or a box: it doesn't walk, a snake lies coiled up.</summary>
+        public bool held;
+        CritterView crit;
         MaterialPropertyBlock mpb;
         FishArt.FishVisual vis;
         float phase, flopT, curSpeed;
@@ -42,9 +45,15 @@ namespace TF
             model = m.transform;
             size = s.length * sizeMul;
             model.localScale = Vector3.one * size;
+            if (s.critter != null)
+            {
+                crit = CritterView.Attach(this, s, size); rend = crit.smr; mpb = new MaterialPropertyBlock();
+                var cb = m.AddComponent<SphereCollider>(); cb.isTrigger = true; float ex = 1f / model.localScale.x; cb.radius = Mathf.Clamp(size * 0.35f, 0.03f, 0.12f) * ex; cb.center = new Vector3(0, crit.Tall * 0.5f * ex, 0);
+                return;
+            }
             m.AddComponent<MeshFilter>().sharedMesh = vis.mesh;
             rend = m.AddComponent<MeshRenderer>();
-            rend.sharedMaterials = new[] { vis.body, vis.parts };
+            rend.sharedMaterials = vis.Mats;
             rend.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.On;
             var col = m.AddComponent<SphereCollider>();
             col.radius = 0.35f;
@@ -55,12 +64,18 @@ namespace TF
 
         float nomT;
         /// <summary>Just swallowed a bite: a little lunge and a full-cheeks pulse.</summary>
-        public void Nom() { nomT = 1f; }
+        public void Nom() { nomT = 1f; if (crit != null) crit.Nom(); }
 
         void Update()
         {
             if (rend == null) return;
             float dt = Time.deltaTime;
+            if (crit != null)
+            {
+                crit.Tick(dt); rend.GetPropertyBlock(mpb); mpb.SetFloat(Mats._Pale, dead ? 1f : pale); mpb.SetFloat(Mats._Highlight, highlight); mpb.SetFloat(Mats._ViewModel, viewModel ? 1f : 0f); rend.SetPropertyBlock(mpb);
+                model.localRotation = Quaternion.Slerp(model.localRotation, dead ? Quaternion.Euler(0, 0, 180f) : Quaternion.identity, dt * 4f); model.localPosition = Vector3.Lerp(model.localPosition, dead ? Vector3.up * crit.Tall * 0.9f : Vector3.zero, dt * 4f);
+                return;
+            }
             curSpeed = Mathf.Lerp(curSpeed, swimSpeed01, dt * 4f);
             float amp = vis.swimAmp * (dead ? 0f : flopping ? 2.2f : Mathf.Lerp(0.6f, 1.5f, curSpeed));
             float spd = flopping ? 22f : Mathf.Lerp(5f, 16f, curSpeed) * rate;

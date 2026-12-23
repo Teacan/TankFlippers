@@ -123,7 +123,7 @@ namespace TF
                 var sp = FishDB.Get(s.fish);
                 if (!World.StoreFishOk(sp)) return sp.name + " (needs level " + World.StoreFishLevel(sp) + ")";
                 int p = World.StorePrice(sp.price);
-                if (held != null && held.def.model == PM.FishBag && held.content == sp.id) return "Add a " + sp.name + " to your bag (" + Money(p) + ")";
+                if (held != null && ItemDB.IsBag(held.def.model) && held.content == sp.id) return "Add a " + sp.name + (sp.critter != null ? " to your box" : " to your bag") + " (" + Money(p) + ")";
                 return "Buy a " + sp.name + " (" + Money(p) + ")";
             }
             var d = ItemDB.Get(s.item);
@@ -141,6 +141,7 @@ namespace TF
             if (s.fish >= 0)
             {
                 var sp = FishDB.Get(s.fish);
+                if (sp.critter != null) return sp.rarity + " · wants " + sp.critter.Climate + " · comes in a box you carry · 15% cheaper than FishMart";
                 string water = sp.water == Water.Salt ? "saltwater" : sp.water == Water.Brackish ? "brackish" : "freshwater";
                 return sp.rarity + " " + water + " fish · comes in a bag you carry · 15% cheaper than FishMart";
             }
@@ -160,7 +161,7 @@ namespace TF
                 if (tt == null) continue;
                 var lt = tt.GetComponent<LocalTank>();
                 if (lt == null) continue;
-                bool near = (tt.position - cp).sqrMagnitude < 50f * 50f;
+                bool near = (tt.position - cp).sqrMagnitude < (lt.tank != null && lt.tank.Land ? 28f * 28f : 50f * 50f);
                 if (lt.enabled != near) { lt.enabled = near; if (lt.tank != null && lt.tank.fishRoot != null) lt.tank.fishRoot.gameObject.SetActive(near); }
             }
         }
@@ -730,7 +731,7 @@ namespace TF
                 {
                     var s = ItemDB.CustomSpec(spec, 77); s.stand = 0; s.standHeight = 0;
                     building = TankView.Build(root, s, info.buildBay + new Vector3(0, 0.2f, 0), 0, 701);
-                    building.SetWater(0, 0, Water.Fresh);
+                    building.SetWater(0, 0, s.water);
                     bayScale = ModelScale(s, 3.3f, 1.9f, 2.6f);
                 }
             }
@@ -760,7 +761,7 @@ namespace TF
             if (spec == -1) return;
             var s = ItemDB.CustomSpec(spec, 31);
             preview = TankView.Build(root, s, info.glassPreview + new Vector3(0, 0.15f, 0), 0, 702);
-            preview.SetWater(0.92f, 0, Water.Fresh);
+            bool land = s.water == Water.Land; preview.SetWater(land ? 0f : 0.92f, 0, s.water);
             previewScale = ModelScale(s, 3.6f, 2.4f, 2.5f);
             preview.transform.localScale = Vector3.one * previewScale;
             if (previewTag == null)
@@ -769,6 +770,11 @@ namespace TF
             }
             int ratio = Mathf.RoundToInt(1f / previewScale);
             previewTag.text = previewScale < 0.97f ? "SCALE MODEL " + (ratio >= 2 ? "1:" + ratio : "1:" + (1f / previewScale).ToString("0.0")) : "";
+            if (land)
+            {
+                var r = new System.Random((int)((uint)spec % 9973u)); var bio = TerraSets.OfFloor(s.substrate); var who = TerraSets.Pick(r, bio, 1, 0, 1, Mathf.Max(0.12f, s.size.x * 0.6f));
+                Locations.TerraDisplay(preview, bio, r, who.Count > 0 ? who[0] : null, s.size.x > 1.2f ? 2 : 1, Mathf.Clamp(Mathf.RoundToInt(s.size.x * 2f), 1, 6)); return;
+            }
             var lt = preview.gameObject.AddComponent<LocalTank>(); lt.tank = preview;
             var pool = FishDB.Pool(Water.Fresh, 1, FishCat.Normal, false);
             if (pool.Count > 0) lt.AddFish(pool[(int)((uint)(spec * 7 + 3) % (uint)pool.Count)], Mathf.Clamp(Mathf.RoundToInt(ItemDB.Litres(s) / 60f), 2, 9));

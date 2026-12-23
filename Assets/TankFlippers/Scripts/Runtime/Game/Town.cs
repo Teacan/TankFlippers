@@ -22,8 +22,8 @@ namespace TF
         /// <summary>Public stairways between the terraces: x, from z, to z.</summary>
         static readonly Vector3[] StairTab = { new Vector3(0f, 50f, NorthZ + Bend(0f) - RoadNet.Clear), new Vector3(-9.5f, NorthZ + Bend(-9.5f) + RoadNet.Clear, UpZ - RoadNet.Clear), new Vector3(130f, NorthZ + RoadNet.Clear, UpZ - RoadNet.Clear),
             new Vector3(23.5f, HarbourZ + RoadNet.Clear, SouthZ - RoadNet.Clear), new Vector3(-12f, CoastZ + RoadNet.Clear, HarbourZ - RoadNet.Clear) };
-        public const int StoreFish = 0, StoreElectro = 1, StoreGlass = 2;
-        public static readonly string[] StoreNames = { "Reef & Ripple", "Sparky's Spares", "Glass Act" };
+        public const int StoreFish = 0, StoreElectro = 1, StoreGlass = 2, StoreScales = 3;
+        public static readonly string[] StoreNames = { "Reef & Ripple", "Sparky's Spares", "Glass Act", "Scales & Tails" };
 
         static Dictionary<int, MB> townChunks;
         static Transform townSolids;
@@ -156,7 +156,7 @@ namespace TF
             }
             ShopLot(root, info, rng); LoadProf.Mark("coast+lot");
             Park(root, rng); LoadProf.Mark("park");
-            yield return null; yield return FishStore(root, info, rng); LoadProf.Mark("fishstore"); yield return null;
+            yield return null; yield return FishStore(root, info, rng); LoadProf.Mark("fishstore"); yield return null; yield return ScalesStore(root, info, rng); LoadProf.Mark("scales"); yield return null;
             OnTerrace(root, info, SparkyOff, t => ElectroStore(t, info, rng)); info.repairDesk += SparkyOff; yield return null;
             OnTerrace(root, info, GlassOff, t => GlassStore(t, info, rng));
             info.glassPreview += GlassOff; info.tankCounter += GlassOff; info.buildBay += GlassOff; info.glassBay += GlassOff; LoadProf.Mark("sparky+glass");
@@ -353,9 +353,10 @@ namespace TF
             // car parks: fish store front, Mega Mart, Glass Act yard, Sparky's
             mb.Box(new Vector3(46f, 0.004f, 7.9f), new Vector3(19f, 0.02f, 6.4f), C("6a6a72"));
             TownArt.ParkingBays(mb, 37.5f, 54.4f, 10.4f, 4.8f);
-            mb.Box(new Vector3(47f, 0.004f, 34.0f), new Vector3(34f, 0.02f, 21f), C("6a6a72"));
+            mb.Box(new Vector3(39.8f, 0.004f, 34.0f), new Vector3(19.6f, 0.02f, 21f), C("6a6a72")); // (Scales & Tails stands on the corner)
+            mb.Box(new Vector3(56.8f, 0.004f, 41.45f), new Vector3(14.4f, 0.02f, 6.1f), C("6a6a72")); mb.Box(new Vector3(56.8f, 0.004f, 23.95f), new Vector3(14.4f, 0.02f, 0.9f), C("b8b4ac"));
             for (int row = 0; row < 2; row++)
-                for (float x = 31.5f; x <= 62.6f; x += 2.7f) mb.Box(new Vector3(x, 0.016f, row == 0 ? 29.0f : 37.6f), new Vector3(0.1f, 0.01f, 4.8f), line);
+                for (float x = 31.5f; x <= 49f; x += 2.7f) mb.Box(new Vector3(x, 0.016f, row == 0 ? 29.0f : 37.6f), new Vector3(0.1f, 0.01f, 4.8f), line);
             mb.Box(new Vector3(115f, 0.004f, 8.0f) + GlassOff, new Vector3(24f, 0.02f, 6.2f), C("8a8a90"));
             for (float x = 104f; x < 127f; x += 1.2f) mb.Box(new Vector3(x, 0.016f, 5.2f) + GlassOff, new Vector3(0.6f, 0.01f, 0.25f), yellow);
             mb.Box(new Vector3(-56f, 0.004f, 24.4f) + SparkyOff, new Vector3(20f, 0.02f, 4.6f), C("6a6a72"));
@@ -528,17 +529,21 @@ namespace TF
         }
 
         /// <summary>A display tank with live fish of one species (local visuals) you can buy from (IK.StoreFish).</summary>
-        static void FishTank(Transform root, LocInfo info, FishSpecies sp, TankSpec spec, Vector3 pos, float yaw, int count, bool feature = false)
+        static void FishTank(Transform root, LocInfo info, FishSpecies sp, TankSpec spec, Vector3 pos, float yaw, int count, bool feature = false, Biome biome = Biome.Desert, int props = 0)
         {
             int idx = info.storeSlots.Count;
-            var slot = new StoreSlot { store = StoreFish, fish = sp.id, pos = pos, yaw = yaw };
+            var slot = new StoreSlot { store = sp.critter != null ? StoreScales : StoreFish, fish = sp.id, pos = pos, yaw = yaw };
             info.storeSlots.Add(slot);
             var tv = TankView.Build(root, spec, pos, yaw, 600 + info.storeTanks.Count);
             info.storeTanks.Add(tv.transform);
-            tv.SetWater(0.95f, 0f, spec.water);
-            var lt = tv.gameObject.AddComponent<LocalTank>();
-            lt.tank = tv;
-            lt.AddFish(sp, count);
+            if (sp.critter != null) TerraDisplay(tv, biome, new System.Random(spec.seed), sp, count, props);
+            else
+            {
+                tv.SetWater(0.95f, 0f, spec.water);
+                var lt = tv.gameObject.AddComponent<LocalTank>();
+                lt.tank = tv;
+                lt.AddFish(sp, count);
+            }
             var it = tv.gameObject.AddComponent<Interact>(); it.kind = IK.StoreFish; it.id = idx;
             // a price card on the stand
             float y = Mathf.Max(0.25f, spec.standHeight * 0.55f), z = spec.size.z * 0.5f + 0.09f;
@@ -622,9 +627,9 @@ namespace TF
             }
             LoadProf.Mark("salt+rare"); yield return null;
             var items = new List<int>();
-            foreach (var d in ItemDB.All) if (!d.hidden && d.cat == ItemCat.Plant) items.Add(d.id);
-            foreach (var d in ItemDB.All) if (!d.hidden && d.cat == ItemCat.Decor) items.Add(d.id);
-            var beds = new List<int>(); foreach (var d in ItemDB.All) if (!d.hidden && d.substrate >= 0) beds.Add(d.id);
+            foreach (var d in ItemDB.All) if (!d.hidden && !d.land && d.cat == ItemCat.Plant) items.Add(d.id);
+            foreach (var d in ItemDB.All) if (!d.hidden && !d.land && d.cat == ItemCat.Decor) items.Add(d.id);
+            var beds = new List<int>(); foreach (var d in ItemDB.All) if (!d.hidden && !d.land && d.substrate >= 0) beds.Add(d.id);
             beds.Add(ItemDB.SaltMix);
             var food = ItemDB.All.Find(d => d.cat == ItemCat.Supply && d.model == PM.None);
             if (food != null) beds.Add(food.id);
@@ -656,7 +661,7 @@ namespace TF
                 for (int row = 0; row < 3; row++) { float y = 0.42f + row * 0.7f; led.RoundBox(new Vector3(0.14f, y, 0), new Vector3(0.2f, 0.035f, GLen), 0.01f, C("1a8a9a"), 1); led.RoundBox(new Vector3(0.24f, y - 0.012f, 0), new Vector3(0.02f, 0.075f, GLen), 0.008f, C("f4f0e4"), 1); }
                 EnvArt.Obj("BackdropWall", led, root, new Vector3(X0 + 0.02f, 0, GZ), 0, false);
                 Solid(new Vector3(X0 + 0.14f, 1.2f, GZ), new Vector3(0.26f, 2.4f, GLen));
-                var backs = new List<ItemDef>(); foreach (var d in ItemDB.All) if (d.backdrop > 0) backs.Add(d);
+                var backs = new List<ItemDef>(); foreach (var d in ItemDB.All) if (d.backdrop > 0 && !d.land) backs.Add(d);
                 for (int i = 0; i < backs.Count; i++)
                 {
                     ShopItem(root, info, StoreFish, backs[i].id, new Vector3(X0 + 0.15f, 0.44f + (2 - i / 8) * 0.7f, GZ + (3.5f - i % 8) * 0.92f), 90, new Vector3(0.72f, 0.5f, 0.17f), 0.106f); yield return null;
@@ -724,7 +729,7 @@ namespace TF
             for (int i = 0; i < 4; i++) EnvArt.Obj("CeilLamp", EnvArt.CeilingLamp(C("e8e8e0")), root, new Vector3(-62.5f + i * 4.6f, 3.6f, 34f), 0, false);
             // back wall: equipment + spare parts
             var equip = new List<int>();
-            foreach (var d in ItemDB.All) if (!d.hidden && d.cat == ItemCat.Equipment) equip.Add(d.id);
+            foreach (var d in ItemDB.All) if (!d.hidden && !d.land && d.cat == ItemCat.Equipment) equip.Add(d.id);
             equip.Insert(0, ItemDB.SpareParts); // first: the shelf has only so many places
             {
                 const float W = 8.4f, Hh = 2.1f, D = 0.55f; const int L = 3, Per = 6;
@@ -805,7 +810,7 @@ namespace TF
                 new List<Vector4> { new Vector4(0, -7f, 2.2f, 2.7f) },
                 new List<Vector4> { new Vector4(0, -2f, 4f, 2.0f), new Vector4(0, -11f, 1.6f, 1.6f) });
             SignBoard(root, "GLASS ACT", new Vector3(X0 + 6f, 3.6f, Z1 + 0.25f), 0, new Vector2(5.0f, 1.0f), C("2a6ab0"), C("bfe6f0"), H("ffffff"), 0.66f);
-            SignBoard(root, "custom aquariums · any size · any style", new Vector3(X0 + 6f, 2.95f, Z1 + 0.24f), 0, new Vector2(4.4f, 0.34f), C("ffffff"), C("2a6ab0"), H("2a5a8a"), 0.18f);
+            SignBoard(root, "custom aquariums and terrariums · any size", new Vector3(X0 + 6f, 2.95f, Z1 + 0.24f), 0, new Vector2(4.4f, 0.34f), C("ffffff"), C("2a6ab0"), H("2a5a8a"), 0.18f);
             // a (closed) roll-up workshop door on the front
             var roll = new MB();
             roll.Box(new Vector3(0, 1.7f, 0), new Vector3(4.2f, 3.4f, 0.06f), C("a8b0bc"));
@@ -891,7 +896,7 @@ namespace TF
             ("THE BUBBLE TEA HOUSE", "f0d8c8", "ff8ab8"), ("SPIN CYCLE LAUNDROMAT", "cfe0ec", "3a8ae0"), ("OLD TOM'S BAIT & TACKLE", "e8d0a0", "3a7a4a"),
             ("LOAF STORY BAKERY", "f4e8d0", "e8503a"), ("POST & PARCELS", "f4f2ec", "2a5aa0"), ("THE SALTY SPOON DINER", "c8e8e0", "e84a4a"),
             ("CLIP JOINT BARBERS", "f0d0c8", "3a3a44"), ("BOOKWORM BOOKS", "d8e8c8", "5a3a8a"), ("PIZZA PLAICE", "f4e0c8", "e8403a"),
-            ("SCALES & TALES PETS", "e0f0e8", "2fb8a0"), ("GILLY BEAN COFFEE", "e8d8c8", "8a5a3a"), ("KELP YOURSELF HEALTH FOOD", "d8ecd0", "4a9a3a"),
+            ("PAWS & WHISKERS PETS", "e0f0e8", "2fb8a0"), ("GILLY BEAN COFFEE", "e8d8c8", "8a5a3a"), ("KELP YOURSELF HEALTH FOOD", "d8ecd0", "4a9a3a"),
             ("FIN-TASTIC FITNESS", "e0e4f0", "3a5ae0"), ("THE CODFATHER CHIPPY", "f0ecd8", "2a4a8a"), ("SHELL SHOCK RECORDS", "e8d0e0", "a03a8a"),
             ("SOLE SEARCHING SHOES", "f0e4d8", "c0603a"), ("WHALE OF A TOY SHOP", "f8ecc8", "ffb030"), ("CURRENT AFFAIRS NEWS", "ececec", "3a3a44"),
             ("TIDE & SEEK HARDWARE", "e4dccc", "d08a20"), ("THE REEL DEAL PAWN", "e8e0c8", "6a5a3a"), ("O'FISHAL PHARMACY", "f0f4f4", "2fa860"),
@@ -938,6 +943,7 @@ namespace TF
                 for (int i = 0; i < 11; i++)
                 {
                     if (rng.NextDouble() < 0.4) continue;
+                    if (32.85f + i * 2.7f > ScalesLot.xMin - 2f) { rng.Next(); rng.Next(); continue; } // (Scales & Tails; the same random numbers as ever)
                     ParkedCar(new Vector3(32.85f + i * 2.7f, 0, row == 0 ? 29.0f : 37.6f), row == 0 ? 180 : 0, rng);
                 }
         }

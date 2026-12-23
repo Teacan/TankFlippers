@@ -387,7 +387,7 @@ namespace TF
                 jobTitle.text = shop ? meta.shopName : world.info != null ? world.info.name : ""; jobSub.text = shop ? "Your shop" : "On the road"; jobBaseH = 86;
                 return;
             }
-            jobTitle.text = j.title; jobSub.text = j.client + " · " + (night ? "Night job" : salt ? "Saltwater" : "Freshwater");
+            jobTitle.text = j.title; jobSub.text = j.client + " · " + (night ? "Night job" : j.water == Water.Land ? "Terrarium" : salt ? "Saltwater" : "Freshwater");
             float yy = -88;
             foreach (int t in Jobs.Order(j))
             {
@@ -545,32 +545,44 @@ namespace TF
             if (cardShown == null || cardIn <= 0) return;
             var tk = cardShown; var v = tk.v; bool pond = v.spec.Pond;
             // header: kind, colour by water, volume
-            cardTitle.text = v.title.Length > 0 ? v.title : tk.shop ? "Display tank" : pond ? "Pond" : "Tank";
-            Color wc = tk.type == Water.Salt ? UIKit.Sky : tk.type == Water.Brackish ? Skin.H("d0b070") : UIKit.Aqua;
+            cardTitle.text = v.title.Length > 0 ? v.title : tk.Land ? "Terrarium" : tk.shop ? "Display tank" : pond ? "Pond" : "Tank";
+            Color wc = tk.Land ? Skin.H("e8a24a") : tk.type == Water.Salt ? UIKit.Sky : tk.type == Water.Brackish ? Skin.H("d0b070") : UIKit.Aqua;
             cardBand.color = Color.Lerp(cardBand.color, wc, 1 - Mathf.Exp(-10 * dt));
             var sz = v.spec.size; int litres = Mathf.RoundToInt(sz.x * sz.y * sz.z * v.K * v.K * v.K * 1000f / 10f) * 10;
-            string wt = tk.type == Water.Salt ? "Salt" : tk.type == Water.Brackish ? "Brackish" : "Fresh";
+            string wt = tk.Land ? "Dry" : tk.type == Water.Salt ? "Salt" : tk.type == Water.Brackish ? "Brackish" : "Fresh";
             cardTitle.rectTransform.Fill(43, 3, v.title.Length > 0 ? 88 : 136, 0);
             cardSize.text = (v.title.Length > 0 ? "" : wt + " · ") + (litres >= 1000 ? (litres >= 100000 ? (litres / 1000).ToString("N0") : (litres / 1000f).ToString("0.#")) + " m³" : litres + " L");
-            // rows: water, glass / walls, gravel / bottom
-            SetRow(0, "drop", "Water", tk.level, wc, tk.level < 0.02f ? "empty" : Mathf.RoundToInt(tk.level * 100) + "%");
+            // rows: water, glass / walls, gravel / bottom; terrariums: heat, damp, glass, floor
+            string wants = "";
+            if (tk.Land)
+            {
+                bool any = World.I.ClimateWant(tk, out _, out _, out float t0, out float t1, out float h0, out float h1);
+                Color Fit(float x, float a, float b, float slack, Color low, Color high) => x < a - slack ? low : x > b + slack ? high : Skin.H("6df03c");
+                SetRow(0, "thermo", "Heat", Mathf.InverseLerp(14f, 40f, tk.temp), Fit(tk.temp, t0, t1, 0.6f, UIKit.Sky, UIKit.Coral), Mathf.RoundToInt(tk.temp) + " °C");
+                SetRow(1, "drop", "Damp", tk.hum / 100f, Fit(tk.hum, h0, h1, 1.5f, UIKit.Coral, UIKit.Sky), Mathf.RoundToInt(tk.hum) + "%");
+                if (any) wants = "<color=#ffd9a0>Wants " + (Mathf.RoundToInt(t1) > Mathf.RoundToInt(t0) ? Mathf.RoundToInt(t0) + "–" + Mathf.RoundToInt(t1) : Mathf.RoundToInt(t0).ToString()) + " °C, " + Mathf.RoundToInt(h0) + (h1 - h0 > 1f ? "–" + Mathf.RoundToInt(h1) : "") + "%</color>";
+            }
+            else SetRow(0, "drop", "Water", tk.level, wc, tk.level < 0.02f ? "empty" : Mathf.RoundToInt(tk.level * 100) + "%");
             float glass = pond ? v.AvgGlassAbsClean(0) : (v.AvgGlassAbsClean(0) + v.AvgGlassAbsClean(1)) * 0.5f;
-            SetRow(1, "sponge", pond ? "Walls" : "Glass", glass, Clean(glass), Mathf.FloorToInt(glass * 100) + "%");
+            int rg = tk.Land ? 2 : 1, rf = rg + 1;
+            SetRow(rg, "sponge", pond ? "Walls" : "Glass", glass, Clean(glass), Mathf.FloorToInt(glass * 100) + "%");
             float grav = v.gravel != null ? v.gravel.Clean01 : 1f;
-            if (tk.gravelOut > 0.97f && !pond) SetRow(2, "gravel", "Floor", 0, UIKit.Coral, "none");
-            else if (tk.gravelOut > 0.01f && !pond) SetRow(2, "gravel", "Floor", 1 - tk.gravelOut, UIKit.Sun, Mathf.RoundToInt((1 - tk.gravelOut) * 100) + "% bed");
-            else SetRow(2, "gravel", pond ? "Bottom" : "Floor", grav, Clean(grav), Mathf.FloorToInt(grav * 100) + "%");
+            if (tk.gravelOut > 0.97f && !pond) SetRow(rf, "gravel", "Floor", 0, UIKit.Coral, "none");
+            else if (tk.gravelOut > 0.01f && !pond) SetRow(rf, "gravel", "Floor", 1 - tk.gravelOut, UIKit.Sun, Mathf.RoundToInt((1 - tk.gravelOut) * 100) + "% bed");
+            else SetRow(rf, "gravel", pond ? "Bottom" : "Floor", grav, Clean(grav), Mathf.FloorToInt(grav * 100) + "%");
             // air: only while a pump is unplugged (or the air is still coming back)
             bool air = tk.airOut || tk.oxygen < 0.995f;
-            if (cardRows[3].rt.gameObject.activeSelf != air) cardRows[3].rt.gameObject.SetActive(air);
-            string plants = v.title.Length > 0 ? "" : Plants.Summary(Plants.In(World.I, tk.id)); // (the ocean park's plants are scenery)
+            if (tk.Land) air = false; bool four = air || tk.Land;
+            if (cardRows[3].rt.gameObject.activeSelf != four) cardRows[3].rt.gameObject.SetActive(four);
+            string plants = v.title.Length > 0 ? "" : Plants.Summary(Plants.In(World.I, tk.id), tk.Land, 2); // (the ocean park's plants are scenery)
             int sn = World.I.GrowthCount(tk.id, World.Snail), cr = World.I.GrowthCount(tk.id, World.Crust);
             string grow = sn + cr > 0 ? "<color=#ffb060>" + (sn > 0 ? sn + " snail" + (sn > 1 ? "s" : "") : "") + (sn > 0 && cr > 0 ? " · " : "") + (cr > 0 ? cr + " crust" : "") + "</color> <color=#ffffffa0>inside (" + (v.Giant ? "dive in!" : "shrink ray!") + ")</color>" : "";
-            string pl = (plants.Length > 0 ? "<color=#8cff5a>✿</color> " + plants : "") + (plants.Length > 0 && grow.Length > 0 ? "\n" : "") + grow;
+            if (wants.Length > 0) { plants = plants.Length > 0 ? plants + "\n" + wants : wants; }
+            string pl = (plants.Length > 0 ? (plants == wants ? "" : "<color=#8cff5a>✿</color> ") + plants : "") + (plants.Length > 0 && grow.Length > 0 ? "\n" : "") + grow;
             if (cardPlants.text != pl) cardPlants.text = pl;
-            int plLines = (plants.Length > 0 ? 1 : 0) + (grow.Length > 0 ? 1 : 0);
+            int plLines = (plants.Length > 0 ? plants != wants && wants.Length > 0 ? 2 : 1 : 0) + (grow.Length > 0 ? 1 : 0);
             cardPlants.rectTransform.sizeDelta = new Vector2(CardW - 34, Mathf.Max(24, plLines * 24));
-            float ch = 194 + (air ? 32 : 0) + plLines * 25;
+            float ch = 194 + (four ? 32 : 0) + plLines * 25;
             if (Mathf.Abs(card.sizeDelta.y - ch) > 0.5f) card.sizeDelta = new Vector2(CardW, ch);
             if (air)
             {
@@ -583,14 +595,16 @@ namespace TF
             // footer: fish, health, murk
             int n = 0, sick = 0, dead = 0;
             foreach (var f in World.I.fish.Values) if (f.c == FC.Tank && f.cid == tk.id) { n++; if (f.a.state == FishState.Dead) dead++; else if (f.a.sick > 0.3f) sick++; }
-            string foot = "<b>" + n + "</b> fish";
+            string foot = "<b>" + n + "</b>" + (tk.Land ? n == 1 ? " animal" : " animals" : " fish"); int mess = tk.Land ? World.I.Mess(tk.id) : 0;
             if (dead > 0) foot += "  <color=#ff7a7f>" + dead + " dead</color>";
             if (sick > 0) foot += "  <color=#ffd23f>" + sick + " sick</color>";
             if (tk.murk > 0.15f) foot += "  <color=#d8c890>cloudy</color>";
             int strandedN = 0; foreach (var f in World.I.fish.Values) if (f.c == FC.Tank && f.cid == tk.id && f.a.state != FishState.Dead && World.Stranded(tk, f.a.sp, true)) strandedN++;
             if (strandedN > 0) foot += "  <color=#ff7a7f>" + strandedN + " stranded!</color>";
             else if (tk.airOut && tk.oxygen > 0) foot += "  <color=#7cc8ff>pump unplugged</color>";
-            if (n == 0 && dead == 0) foot = "<color=#ffffffaa>no fish</color>" + (tk.murk > 0.15f ? "  <color=#d8c890>cloudy</color>" : "");
+            if (mess > 0) foot += "  <color=#d8b070>" + mess + (mess == 1 ? " dropping" : " droppings") + "</color>";
+            if (n == 0 && dead == 0 && tk.Land) foot = "<color=#ffffffaa>nobody home</color>" + (mess > 0 ? "  <color=#d8b070>" + mess + " to pick up</color>" : "");
+            else if (n == 0 && dead == 0) foot = "<color=#ffffffaa>no fish</color>" + (tk.murk > 0.15f ? "  <color=#d8c890>cloudy</color>" : "");
             cardFoot.text = foot;
         }
 
@@ -910,6 +924,7 @@ namespace TF
                 case ToolId.Shrink: return "✺";
                 case ToolId.Pickaxe: return "⚒";
                 case ToolId.Mop: return "≋";
+                case ToolId.Mister: return "☂";
             }
             return "?";
         }

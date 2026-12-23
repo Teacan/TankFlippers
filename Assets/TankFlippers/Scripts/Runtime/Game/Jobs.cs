@@ -19,19 +19,20 @@ namespace TF
             "Vacuum the gravel", "Scrub decor & plants", "Replace broken equipment", "Refill with the right water",
             "Put the fish back", "Remove junk from the tank", "Add the new decorations", "Swap the gravel (scoop out, pour new)",
             "Pour in the gravel", "Install the new equipment", "Add the client's fish",
-            "Poach fish from the lake", "Steal the prize fish", "Get back to the van and drive off"
+            "Poach fish from the lake", "Steal the prize fish", "Get back to the van and drive off", "Get the climate right"
         };
-        public static readonly string[] TaskShort = { "Catch fish", "Drain", "Glass inside", "Glass outside", "Gravel", "Decor", "Equipment", "Refill", "Return fish", "Junk", "Decorate", "New gravel", "Pour gravel", "Install gear", "Add fish", "Poach", "Heist", "Getaway" };
+        public static readonly string[] TaskShort = { "Catch fish", "Drain", "Glass inside", "Glass outside", "Gravel", "Decor", "Equipment", "Refill", "Return fish", "Junk", "Decorate", "New gravel", "Pour gravel", "Install gear", "Add fish", "Poach", "Heist", "Getaway", "Climate" };
 
         /// <summary>Short task label for job cards (ponds have walls and a bottom, not glass and gravel).</summary>
-        public static string TaskShortName(int t, int loc)
+        public static string TaskShortName(int t, int loc, Water w = Water.Fresh)
         {
+            if (w == Water.Land && TerraJobs.Short((Task)t) is string s) return s;
             if (Locations.IsPond(loc) && t == (int)Task.GlassIn) return "Pond walls";
             if (Locations.IsPond(loc) && t == (int)Task.Gravel) return "Pond bottom";
             return TaskShort[t];
         }
 
-        static readonly int[] SetupOrder = { (int)Task.Pour, (int)Task.Rearrange, (int)Task.Install, (int)Task.Refill, (int)Task.Stock, (int)Task.GlassOut };
+        static readonly int[] SetupOrder = { (int)Task.Pour, (int)Task.Rearrange, (int)Task.Install, (int)Task.Refill, (int)Task.Climate, (int)Task.Stock, (int)Task.GlassOut };
 
         /// <summary>The job's tasks in the order they are best done (setup jobs: gravel before water before fish).</summary>
         public static List<int> Order(JobOffer j)
@@ -45,6 +46,7 @@ namespace TF
         /// <summary>Task label for this job (setup jobs fill a new tank, ponds have walls, not glass).</summary>
         public static string TaskName(int t, JobOffer j)
         {
+            if (j != null && j.water == Water.Land) return TerraJobs.Name((Task)t, j) ?? TaskNames[t];
             if (j != null && j.Setup)
             {
                 if (t == (int)Task.Refill) return "Fill it with " + (j.water == Water.Salt ? "saltwater" : "freshwater");
@@ -93,6 +95,8 @@ namespace TF
 
         /// <summary>Rough tank area by location (sets fish count and pay). 16-18 are the big venues.</summary>
         static readonly float[] AreaBy = { 0, 0.9f, 0.6f, 1.6f, 1.9f, 2.0f, 3.2f, 2.6f, 6.6f, 6.4f, 1.4f, 9f, 1.5f, 2.6f, 0, 0, 12f, 16f, 38f };
+
+        public static float Area(int loc) => AreaBy[Mathf.Clamp(loc, 0, AreaBy.Length - 1)];
 
         // ------------------------------------------------------------------ Sea Life Bay: today's tanks
         /// <summary>The park's tanks in slot order (Locations.SeaLife): 0-4 the giants, then the small ones.</summary>
@@ -276,13 +280,21 @@ namespace TF
             {
                 // bias towards the newest unlocks
                 int idx = unlocked.Count - 1 - Mathf.Min(unlocked.Count - 1, (int)(System.Math.Pow(rng.NextDouble(), 1.6) * unlocked.Count));
-                m.board.Add(Make(unlocked[Mathf.Clamp(idx, 0, unlocked.Count - 1)], rng, level));
+                int at = unlocked[Mathf.Clamp(idx, 0, unlocked.Count - 1)];
+                m.board.Add(level >= 2 && TerraJobs.Can(at) && rng.NextDouble() < 0.35 ? TerraJobs.Make(at, rng, level) : Make(at, rng, level));
+            }
+            // somebody always keeps something with legs
+            var dry = level >= 2 ? unlocked.FindAll(TerraJobs.Can) : new List<int>();
+            if (dry.Count > 0)
+            {
+                if (!m.board.Exists(b => b.water == Water.Land && b != m.job)) m.board.Insert(Mathf.Min(1, m.board.Count), TerraJobs.Make(dry[Mathf.Max(0, dry.Count - 1 - rng.Next(3))], rng, level));
+                Story.Scales(m);
             }
             // now and then a client wants a brand-new tank set up from scratch
             if (level >= 2 && rng.NextDouble() < 0.5)
             {
                 var setupLocs = unlocked.FindAll(l => !Locations.IsPond(l) && l != 11 && !Locations.Massive(l));
-                if (setupLocs.Count > 0) m.board.Insert(Mathf.Min(1, m.board.Count), MakeSetup(setupLocs[rng.Next(setupLocs.Count)], rng, level));
+                if (setupLocs.Count > 0) { int at = setupLocs[rng.Next(setupLocs.Count)]; m.board.Insert(Mathf.Min(1, m.board.Count), TerraJobs.Can(at) && rng.NextDouble() < 0.4 ? TerraJobs.MakeSetup(at, rng, level) : MakeSetup(at, rng, level)); }
             }
             if (m.debt <= 0 && m.ended == 0) m.board.Insert(0, Make(11, rng, level));
         }
@@ -298,6 +310,13 @@ namespace TF
             m.AddMsg("Great-Uncle Barnaby", "P.S. The little tank's filter conked out. It's by the delivery door. Carry it to the REPAIR BENCH in the back (E), fix it, then look at the tank and press E to install it. There's a Spare Parts Kit in stock.");
             m.AddMsg("Great-Uncle Barnaby", "P.P.S. The van has a water trailer hitched on the back: GREEN hose = fresh water, BLUE hose = salt. Grab one off its reel (E) and drag it to the tank. And put some elbow into the scrubbing - a sponge only cleans if YOU move it!");
             m.story = 1;
+        }
+
+        /// <summary>The terrarium shop says hello, once, as soon as the first terrarium jobs turn up.</summary>
+        public static void Scales(Meta m)
+        {
+            if ((m.story & 256) != 0) return; m.story |= 256;
+            m.AddMsg("Juno (Scales & Tails)", "Hi neighbour! I run Scales & Tails, the new shop on the corner of the Mega Mart car park: terrariums, lizards, snakes, tortoises, frogs. My customers need cleaners, so I gave them your number. Three things to know: no water (put the animals into the CARRIER, not the bucket), warm them with a HEAT LAMP, and keep the damp right with your new SPRAY BOTTLE or a rain system. Every animal tells you what it wants in the Fishdex. And pick up the droppings, please.");
         }
 
         public static void OnNewDay()
@@ -347,6 +366,7 @@ namespace TF
 
         public static string CustomerLine(JobOffer j, System.Random rng)
         {
+            if (j.water == Water.Land) return TerraJobs.Line(j, rng);
             string[][] lines =
             {
                 new[] { "" },

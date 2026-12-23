@@ -10,7 +10,9 @@ namespace TF
         public string name, desc; public int price, level;
         /// <summary>A sculpted wall inside the tank (otherwise a painted poster behind the glass).</summary>
         public bool wall;
-        public BackDef(string n, int price, int level, bool wall, string d) { name = n; this.price = price; this.level = level; this.wall = wall; desc = d; }
+        /// <summary>Made in Blender for terrariums: the repeating relief (or the picture) in Resources/Terra. Null = an aquarium's.</summary>
+        public string tile;
+        public BackDef(string n, int price, int level, bool wall, string d, string tile = null) { name = n; this.price = price; this.level = level; this.wall = wall; desc = d; this.tile = tile; }
     }
 
     /// <summary>The tank backdrops: painted posters that hang behind the glass and sculpted walls that stand in the tank (rock,
@@ -20,7 +22,9 @@ namespace TF
     {
         public const int None = 0, Ocean = 1, Rocks = 2, Midnight = 3, Jungle = 4, Space = 5, Slate = 6, Basalt = 7, Canyon = 8, Lava = 9, Roots = 10,
             Forest = 11, Branches = 12, Bamboo = 13, Moss = 14, Plants = 15, Grass = 16, Waterfall = 17, SandFall = 18, Reef = 19, Kelp = 20,
-            Mangrove = 21, Temple = 22, Wreck = 23, Ice = 24;
+            Mangrove = 21, Temple = 22, Wreck = 23, Ice = 24,
+            // terrariums only (from `Land` on)
+            Land = 25, Cork = 25, TreeFern = 26, Burrow = 27, Ledges = 28, Fig = 29, JungleWall = 30, Coconut = 31, LostCity = 32, Termite = 33, Pueblo = 34, DesertPic = 35, RainPic = 36, SavannaPic = 37;
 
         public static readonly BackDef[] All =
         {
@@ -49,10 +53,23 @@ namespace TF
             new BackDef("Sunken Temple", 200, 7, true, "Lost city, found fish god. He has been waiting. He looks surprised."),
             new BackDef("Shipwreck Hull", 190, 6, true, "Half a ship. The other half is somebody else's backdrop."),
             new BackDef("Ice Cave", 160, 6, true, "Blue ice, icicles, and one fish who didn't leave in time."),
+            new BackDef("Cork Bark Wall", 55, 0, true, "Slabs of real cork, pressed on by hand. Holds geckos of every weight class.", "TWCork"),
+            new BackDef("Tree Fern Wall", 65, 1, true, "Shaggy fibre that drinks every drop. Orchids move in by themselves.", "TWTreeFern"),
+            new BackDef("Clay Burrows", 80, 2, true, "A cross-section of the underground: tunnels, chambers and somebody's snack store.", "TWBurrow"),
+            new BackDef("Sandstone Ledges", 75, 1, true, "Shelf after shelf of warm rock. Seats are taken by seniority.", "TWLedges"),
+            new BackDef("Creeping Fig", 95, 3, true, "A green curtain that grew over the wall while nobody was looking.", "TWFig"),
+            new BackDef("Jungle Wall", 130, 5, true, "Rock, roots and moss with things growing out of every crack.", "TWJungle"),
+            new BackDef("Coconut Mat", 30, 0, true, "Smells of holidays. The cheapest wall a lizard can hang on to.", "TWCoco"),
+            new BackDef("Lost City Wall", 190, 7, true, "Carved blocks with gecko faces. Archaeologists are upset, geckos are flattered.", "TWLost"),
+            new BackDef("Termite Wall", 110, 4, true, "Red earth, a thousand little windows. Guided tours at night.", "TWTermite"),
+            new BackDef("Pueblo Wall", 160, 6, true, "Tiny houses in a cliff, with ladders. The rent is reasonable.", "TWPueblo"),
+            new BackDef("Desert Poster", 22, 0, false, "Dunes at sundown, with a very small caravan of beetles.", "TPDesert"),
+            new BackDef("Rainforest Poster", 24, 0, false, "Mist, giant trees and a toucan who refused to pose.", "TPRainforest"),
+            new BackDef("Savanna Poster", 22, 1, false, "One tree, one sun, a lot of grass. That's the savanna, that's the poster.", "TPSavanna"),
         };
         public static int Count => All.Length;
         /// <summary>Does it suit fresh / salt water? (roots, moss and meadows belong to rivers, reefs and wrecks to the sea)</summary>
-        public static bool Fits(int i, Water w) => w == Water.Salt ? i <= Space && i != Jungle || i == Slate || i == Basalt || i == Lava || i >= SandFall && i != Mangrove : i != Ocean && i != Reef && i != Kelp && i != Wreck && i != SandFall;
+        public static bool Fits(int i, Water w) => w == Water.Land || i >= Land ? w == Water.Land && i >= Land : w == Water.Salt ? i <= Space && i != Jungle || i == Slate || i == Basalt || i == Lava || i >= SandFall && i != Mangrove : i != Ocean && i != Reef && i != Kelp && i != Wreck && i != SandFall;
         public static BackDef Get(int i) => i >= 0 && i < All.Length ? All[i] : All[0];
         public static string[] Names { get { if (names == null) { names = new string[All.Length]; for (int i = 0; i < names.Length; i++) names[i] = All[i].name; } return names; } }
         static string[] names;
@@ -86,13 +103,14 @@ namespace TF
                     int e = mb.Vert(new Vector3(p1.x + o.x, y0 + height, p1.y + o.y), n, new Vector2((u + len) * k, 1), white), f = mb.Vert(new Vector3(p0.x + o.x, y0 + height, p0.y + o.y), n, new Vector2(u * k, 1), white);
                     mb.Quad(a, c, e, f); u += len;
                 }
-                Mats.MakeObj("Poster", mb.ToMesh("poster"), Mats.Lamplit(Mats.Toon(Color.white, tex, true, 0f, 0f, "poster"), 1.05f), b.root.transform, false);
+                if (All[type].wall && All[type].tile != null) { } // (a terrarium's wall covers the glass from edge to edge)
+                else Mats.MakeObj("Poster", mb.ToMesh("poster"), Mats.Lamplit(Mats.Toon(Color.white, tex, true, 0f, 0f, "poster"), 1.05f), b.root.transform, false);
             }
             if (!All[type].wall) return b;
             var w = new BackWall(line, y0, height, tankDepth, seed); b.w = w;
             Sculpt(w, type);
             var skins = new List<Renderer>();
-            b.wall = Mats.MakeObj("BackWall", w.solid.ToMesh("backwall"), Mats.Lamplit(Mats.Toon(Color.white, null, false, 0.05f, 0f, "backwall"), 1.05f), b.root.transform, true);
+            b.wall = Mats.MakeObj("BackWall", w.solid.ToMesh("backwall"), Mats.Lamplit(Mats.Toon(Color.white, w.skin, false, 0.05f, 0f, "backwall"), 1.05f), b.root.transform, true);
             b.wall.layer = Layers.Prop;
             skins.Add(b.wall.GetComponent<Renderer>());
             b.wall.AddComponent<MeshCollider>().sharedMesh = w.Hull();
@@ -125,7 +143,7 @@ namespace TF
             }
             // the poster, painted on with vertex colours (a model has no texture)
             var px = PosterPixels(type, out int tw, out int th);
-            const int nx = 40, ny = 26; int st = mb.VertCount;
+            const int nx = 64, ny = 40; int st = mb.VertCount;
             for (int j = 0; j <= ny; j++)
                 for (int i = 0; i <= nx; i++)
                 {
@@ -160,6 +178,8 @@ namespace TF
         /// <summary>Glowing spots where warm water rises (lava vents): u, y, depth.</summary>
         public readonly List<Vector3> vents = new List<Vector3>();
         public float swayAmp = 0.012f, reach = 0.75f;
+        /// <summary>The picture on a wall made in Blender (its vertices are white then).</summary>
+        public Texture skin;
         public bool sample;
         readonly Vector2[] ln; readonly float[] cum;
         // the sculpted surface
@@ -300,6 +320,33 @@ namespace TF
                 float u0 = L * i / nu, u1 = L * (i + 1) / nu;
                 Quad(solid, P(u0, 0, -0.003f), P(u1, 0, -0.003f), P(u1, top[i + 1], -0.003f), P(u0, top[i], -0.003f), -In((u0 + u1) * 0.5f), back);
             }
+        }
+
+        /// <summary>A wall made in Blender: the repeating relief `t` with its own picture, `sc` = how many times life size.</summary>
+        public void Tiled(Tile t, float sc)
+        {
+            float cell = (sample ? 0.0055f : 0.0062f) * Mathf.Max(0.7f, sc), size = t.size * sc, deep = Mathf.Min(maxD, t.depth * sc); if (!sample) skin = BlendArt.Tex(t.name); reach = 0.8f * deep / maxD;
+            nu = Mathf.Clamp(Mathf.RoundToInt(L / cell), 12, 330); nv = Mathf.Clamp(Mathf.RoundToInt(H / cell), 8, 170); D = new float[nu + 1, nv + 1]; top = new float[nu + 1]; var V = new Vector3[nu + 1, nv + 1]; float off = (seed % 7) * 0.13f * size;
+            for (int i = 0; i <= nu; i++) { top[i] = H - 0.003f; for (int j = 0; j <= nv; j++) { float u = L * i / nu, y = top[i] * j / nv; D[i, j] = deep * (0.05f + 0.95f * t.At((u + off) / sc, y / sc)); V[i, j] = P(u, y, D[i, j]); } }
+            int st = solid.VertCount; var white = new Color32(255, 255, 255, 255);
+            for (int i = 0; i <= nu; i++)
+                for (int j = 0; j <= nv; j++)
+                {
+                    var n = Vector3.Cross(V[Mathf.Min(nu, i + 1), j] - V[Mathf.Max(0, i - 1), j], V[i, Mathf.Min(nv, j + 1)] - V[i, Mathf.Max(0, j - 1)]).normalized; float u = L * i / nu + off, y = V[i, j].y - y0;
+                    solid.Vert(V[i, j], n, new Vector2(u / size, y / size), sample ? t.Col(u / sc, y / sc) : white);
+                }
+            for (int i = 0; i < nu; i++) for (int j = 0; j < nv; j++) { int a = st + i * (nv + 1) + j, b = a + nv + 1; solid.Quad(a, b, b + 1, a + 1); }
+            // the cut edges: at both ends, along the top, and the back
+            Color32 back = Flora.Shade(t.Col(0.1f, 0.1f), sample ? 0.6f : 1f); if (!sample) back = new Color32(150, 150, 150, 255);
+            for (int e = 0; e < 2; e++) { int i = e == 0 ? 0 : nu; float u = e == 0 ? 0 : L; var n = Along(u) * (e == 0 ? -1f : 1f); for (int j = 0; j < nv; j++) Quad(solid, P(u, V[i, j].y - y0, -0.004f), V[i, j], V[i, j + 1], P(u, V[i, j + 1].y - y0, -0.004f), n, back); }
+            for (int i = 0; i < nu; i++) { float u0 = L * i / nu, u1 = L * (i + 1) / nu; Quad(solid, V[i, nv], V[i + 1, nv], P(u1, top[i + 1], -0.004f), P(u0, top[i], -0.004f), Vector3.up, back); Quad(solid, P(u0, 0, -0.004f), P(u1, 0, -0.004f), P(u1, top[i + 1], -0.004f), P(u0, top[i], -0.004f), -In((u0 + u1) * 0.5f), back); }
+        }
+
+        /// <summary>A Blender model growing on (`lie` = lying flat against) the wall at (u, y). Goes into the leaf mesh: no ink, and with a full alpha it keeps still.</summary>
+        public void Put(string model, float u, float y, float s, float turn, float lie = 1f, float lift = 0f)
+        {
+            var n = Nrm(u, y); var flat = Quaternion.LookRotation(Vector3.Cross(Along(u), n), n) * Quaternion.Euler(0, turn, 0); var up = Quaternion.LookRotation(n, Vector3.up) * Quaternion.Euler(0, turn, 0);
+            leaf.Append(BlendArt.Mesh(model), Matrix4x4.TRS(On(u, y, lift), Quaternion.Slerp(up, flat, lie), Vector3.one * s), new Color32(255, 255, 255, 255));
         }
 
         /// <summary>A one-sided quad facing `n`.</summary>

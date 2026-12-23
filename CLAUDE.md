@@ -24,7 +24,8 @@ Read this first, then [`GAMESTATE.md`](GAMESTATE.md) (status, next steps, known 
   Project: this repo root. If the editor has the project open, batch builds fail: use a second clone for the batch loop.
 * Packages: URP 17.7, Input System 6.7, uGUI + TMP 2.7, Netcode for GameObjects 2.14, Unity Transport.
 * Shell: the `Tools/*.sh` scripts are for **Git Bash** on Windows. Blender is at
-  `E:/SteamLibrary/steamapps/common/Blender/blender.exe` but unused (all art is procedural).
+  `E:/SteamLibrary/steamapps/common/Blender/blender.exe`: the terrarium animals, plants, decor, walls and floors are modelled in it, headless, through the
+  Blender MCP (scripts, how-to and the `.blend` in [`Tools/blender`](Tools/blender/README.md)). Everything else is procedural.
 
 ## Build and test loop (the fast path)
 ```bash
@@ -92,6 +93,10 @@ Tools/run.sh -tf_test putup            # tank backdrops: buy, put up, swap, scru
 Tools/run.sh -tf_test backs            # every backdrop in a home tank (bk_*, bc_*); -tf_what floors = the floors (fl_*), items = sacks / panels, sizes = all of them in 16 tank sizes and shapes: SIZES OK (-tf_from -tf_to -tf_shape -tf_w/-tf_h/-tf_d cm -tf_dirty 1)
 Tools/run.sh -tf_test tour -tf_clean 1 # every tank of every place wiped clean, one picture each (tk_LL_N)
 TF_MODE=back Tools/lan.sh              # two players: the client puts a backdrop up and scrubs it: BACKHOST OK, BACKJOIN OK, identical "sums"
+Tools/run.sh -tf_test terra            # a terrarium from the box to the first night: gear, decor, animals, climate, food, spray bottle, net, carrier, droppings, save, phone, designer (te*): TERRA OK (shop) / FAIL
+                                       # -tf_what job | setup (-tf_loc N -tf_biome 0..2: a whole terrarium job, tj*), store (Scales & Tails, st*), animals (an_NN, -tf_from -tf_to), sets (every wall and floor), items, sizes,
+                                       # old (-tf_slot N: does a copy of an older save still load)
+TF_MODE=terra Tools/lan.sh             # two players: the client lets animals in, sprays, feeds, wipes: TERRAHOST OK, TERRAJOIN OK, identical "sums"
 Tools/run.sh -tf_test looks            # every wallpaper and floor, shop and back room, + the Interior tab (lk_*; -tf_from / -tf_to): LOOKS OK / FAIL
 Tools/run.sh -tf_test toollook -tf_what hand # every hand tool in every tier (th_*); -tf_what use = sponge, brush, vac, net at work (tu_*); water = siphon, washer, hose, mop (tw_*): TOOLLOOK OK / FAIL
 TF_MODE=tool Tools/lan.sh              # two players: the client uses every tool, the host watches (tc_*): TOOLHOST OK, identical "sums"
@@ -234,6 +239,12 @@ Tools/run.sh -tf_test netui            # host addresses (pause, Crew app) + join
   wall is surface 5 of its tank (`TankView.backDirt`, algae only) and counts as the inside of the back pane. `TankView.BackZ` = how far it sticks out: decor,
   fish, divers and the siphon stay in front of it. Setup jobs start with bare glass and bring the backdrop as a panel. Materials: `Mats.Lamplit`
   (walls) and `Mats.Bed` (floors) cap the light (`_LightMax`), or the tank lamp burns them white.
+* **Terrariums** ([`docs/TERRARIUMS.md`](docs/TERRARIUMS.md)): a terrarium is an ordinary tank with `Water.Land` (`TankRt.Land`, level 0): same glass, dirt, floor, backdrop, decor, shop and
+  save code. `Data/CritterDB.cs` = the animals (`FishSpecies.critter` != null; appended to `FishDB`), `Gameplay/CritterSim.cs` = how they move (server; `TerraMap` = where
+  one can walk, climb, hide), `CritterView` / `Art/CritterArt.cs` = rigs and gaits, `Art/TerraView.cs` = doors, mesh lid, lamp, `Game/WorldTerra.cs` = climate (`Op.Climate` 48, `Cmd.Mist` 73),
+  carrier (the bucket for animals: `World.BoxFor`), droppings, `Game/JobsTerra.cs` = jobs (`JobOffer.water == Land`, `Task.Climate`), `Game/TownTerra.cs` = the store Scales & Tails and `TerraSets`
+  (which floors, walls and decor go with which `Biome`). Gear slots: Heater = heat lamp, Light = UV, Filter = rain (`ItemDB.LandEquip`). Items for terrariums carry `.Ld()` (`ItemDef.land`): filter
+  them out of every pool meant for aquariums. Models: `BlendArt.Mesh(name)` / `BlendArt.Put(mb, name, …)` from `Resources/Terra`. New tool: `ToolId.Mister`.
 * **The town is kept between trips** (`Game/TownKeep.cs`): `BuildTown` (Town.cs, in small steps with `yield return`) runs once, behind the title
   screen (`Locations.Warm`) or on the first load, under its own root "Town". `Town(root, info)` then only moves it under the new location, hides
   the active job's lot, and switches stations and lights off at a job (`Interact.enabled`, so check that when you look for an `Interact`).
@@ -397,7 +408,8 @@ Tools/run.sh -tf_test netui            # host addresses (pause, Crew app) + join
 * Town colliders: the van's box test hits everything on Default / Glass / Interact / PlayerBlock. Keep the driveway in
   front of the shop (x −14…8, z 8…13) free of solids, or the van can't swing out (a sign and a lamp there blocked it).
 * A packed custom tank (`ItemDB.PackSpec` v3) is a NEGATIVE number: test it with `!= -1`, never with `>= 0`. The format is full: a 26th backdrop or a
-  9th shape needs a new one.
+  9th shape needs a new one. Terrariums have a format of their own (v4: positive, bit 29 set, bit 30 clear; `ItemDB.IsLandSpec`), sizes in 10 cm steps.
+* `spec.substrate & 63` = the floor, bit 64 = the floor is out. A display tank in a store that isn't part of the world has its own `TankRt` with `local` props (`LocalTank`).
 * A model with thousands of faces (a floor or backdrop sample) needs `mb.keepFlush = true`, or `NoFights` compares them all for minutes. A `while` loop
   that walks along a wall must step past an edge (`+ 0.001f`), not onto it: float rounding once hung the game in the temple wall.
 * Older specs (`ItemDB.PackSpec`) use bit 30 as the v2 flag: index arrays with an unsigned modulo

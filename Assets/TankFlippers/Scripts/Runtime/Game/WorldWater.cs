@@ -206,13 +206,15 @@ namespace TF
         {
             byte sub = r.B(); int bid = r.I(), target = r.I();
             var np = NetPlayer.Get(from);
-            if (np == null || !props.TryGetValue(bid, out var b) || b.def.model != PM.Bucket) return;
+            if (np == null || !props.TryGetValue(bid, out var b)) return;
+            if (b.def.model == PM.TCarrier) { CarrierCmd(from, np, b, sub, target); return; }
+            if (b.def.model != PM.Bucket) return;
             int pct = BucketPct(b);
             switch (sub)
             {
                 case 0: // scoop water out of a tank
                     {
-                        if (b.holder != from || !tanks.TryGetValue(target, out var t) || !NearTank(np, t)) return;
+                        if (b.holder != from || !tanks.TryGetValue(target, out var t) || !NearTank(np, t) || t.Land) return;
                         if (pct >= 100) { S_Toast("The bucket is already full.", ToastKind.Info, from); return; }
                         if (t.level < 0.08f) { S_Toast("Not enough water in there to scoop.", ToastKind.Info, from); return; }
                         float tl = TankLitres(t);
@@ -231,6 +233,7 @@ namespace TF
                 case 1: // pour the bucket into a tank: the water and any fish in it go in
                     {
                         if (b.holder != from || !tanks.TryGetValue(target, out var t) || !NearTank(np, t)) return;
+                        if (t.Land) { S_Toast("That's a terrarium! Don't flood the poor things.", ToastKind.Warn, from); return; }
                         var inB = FishIn(FC.Bucket, b.id);
                         float litres = pct / 100f * BucketLitres;
                         if (litres < 0.2f && inB.Count == 0) { S_Toast("The bucket is empty.", ToastKind.Info, from); return; }
@@ -278,7 +281,7 @@ namespace TF
         void QueueSpill(PropRt p, Vector3 at, bool person)
         {
             if (!IsServer || p == null) return;
-            if (p.def.model != PM.Bucket && p.def.model != PM.FishBag) return;
+            if (!ItemDB.IsBucket(p.def.model) && !ItemDB.IsBag(p.def.model)) return;
             foreach (var s in spills) if (s.p == p) return;
             spills.Add((p, at, person));
         }
@@ -302,6 +305,7 @@ namespace TF
         void S_Spill(PropRt p, Vector3 at, bool person)
         {
             if (p == null || !props.ContainsKey(p.id) || root == null) return;
+            if (p.def.model == PM.TCarrier || p.def.model == PM.CritterBox) { SpillCritters(p, at); return; }
             var tank = WaterTankAt(at);
             int nFish;
             if (p.def.model == PM.Bucket)
@@ -351,6 +355,7 @@ namespace TF
         /// <summary>Fish in a bucket without water dry out like fish on the floor (a little slower).</summary>
         void BucketFishTick(FishRt f, float dt)
         {
+            if (f.a.sp.critter != null) { f.a.dryTime = 0; return; } // (dry and comfortable in the carrier)
             if (!props.TryGetValue(f.cid, out var b) || BucketPct(b) >= BucketLow) { f.a.dryTime = 0; return; }
             f.a.dryTime += dt * Meta.I.HardyMul * 0.75f;
             if (f.a.dryTime > 4f && Time.time - bucketWarnAt > 15f)

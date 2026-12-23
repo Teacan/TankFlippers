@@ -10,7 +10,7 @@ namespace TF
         public void FeedAnim(Feeding f) { feed = f; }
 
         /// <summary>Where the flakes leave the local player's tin (world).</summary>
-        public Vector3 FeedMouth(Vector3 fallback) => wt != null && wt.tool == WorldTool.FoodTinId && wt.gameObject.activeSelf ? wt.model.TransformPoint(0, 0.06f, 0) : fallback;
+        public Vector3 FeedMouth(Vector3 fallback) => wt != null && (wt.tool == WorldTool.FoodTinId || wt.tool == WorldTool.FoodTubId) && wt.gameObject.activeSelf ? wt.model.TransformPoint(0, 0.06f, 0) : fallback;
 
         /// <summary>Asks the server for a meal, poured in on the side of the tank the player stands at.</summary>
         void FeedTank(TankRt t)
@@ -26,8 +26,8 @@ namespace TF
         void FeedUpdate(Transform cam)
         {
             if (feed == null) return;
-            if (!feed.Shaking || tool != ToolId.Hands || Held != null || Carrying >= 0 || engaged) { feed = null; return; }
-            EnsureWorldTool(WorldTool.FoodTinId);
+            if (!feed.Shaking || tool != ToolId.Hands || Held != null && Held.def.cat != ItemCat.Care || Carrying >= 0 || engaged) { feed = null; return; }
+            EnsureWorldTool(feed.InLand ? WorldTool.FoodTubId : WorldTool.FoodTinId);
             wt.Show(true);
             var sh = Shoulder(cam);
             feed.TinPose(sh, 1.05f, out var p, out var q);

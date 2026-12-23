@@ -15,6 +15,11 @@ namespace TF
         public bool coarse; public float pr, density; public Color32[] cols;
         /// <summary>The three colours of the bag and the dust.</summary>
         public Color a, b, c;
+        /// <summary>Made in Blender for terrariums: the repeating relief in Resources/Terra. Null = an aquarium's.</summary>
+        public string tile;
+        /// <summary>Clay balls for drainage show through the glass under this one (rainforest floors are built in layers).</summary>
+        public bool wet;
+        public FloorDef Tile(string t, bool wet = false) { tile = t; this.wet = wet; return this; }
         public FloorDef(string n, int price, int level, int pack, bool coarse, float pr, float density, string cols, string d)
         {
             name = n; this.price = price; this.level = level; this.pack = pack; this.coarse = coarse; this.pr = pr; this.density = density; desc = d;
@@ -28,7 +33,9 @@ namespace TF
     public static class FloorArt
     {
         public const int Mix = 0, Sand = 1, Black = 2, Neon = 3, White = 4, Soil = 5, Coral = 6, Cobbles = 7, RedSand = 8, Lava = 9, Litter = 10, Moss = 11, Grass = 12,
-            Clover = 13, Shells = 14, Slate = 15, Bark = 16, Marbles = 17, Seagrass = 18, Tiles = 19, Zen = 20, Glacier = 21, Gold = 22, Planks = 23;
+            Clover = 13, Shells = 14, Slate = 15, Bark = 16, Marbles = 17, Seagrass = 18, Tiles = 19, Zen = 20, Glacier = 21, Gold = 22, Planks = 23,
+            // terrariums only (from `Land` on)
+            Land = 24, Coco = 24, Desert = 25, Sphagnum = 26, Forest = 27, CorkChips = 28, Mud = 29, Beech = 30, Carpet = 31, Paper = 32, Leca = 33;
 
         public static readonly FloorDef[] All =
         {
@@ -56,6 +63,16 @@ namespace TF
             new FloorDef("Glacier Gravel", 44, 5, 0, true, 0.0115f, 1f, "cfeaf6 a8d6ee f2fbff 8cc0e2 dcdff2", "Clear blue pebbles and shards of ice that will not melt."),
             new FloorDef("Pirate Gold", 95, 7, 0, false, 0.005f, 0.24f, "e8b850 cc922c f6d078 b07820", "Coins, gems and one crown. All of it chocolate, legally speaking."),
             new FloorDef("Ship Deck", 52, 5, 2, false, 0.005f, 0.2f, "d8c090 c4a874 ecd8ac", "Old planks with sand blowing over them. Mind the hole."),
+            new FloorDef("Coconut Fibre", 10, 0, 0, false, 0.004f, 0f, "6a4426 53341c 86603a", "Ground coconut husk. Keeps moisture, smells of holidays, gets everywhere.").Tile("TFCoco"),
+            new FloorDef("Desert Mix", 12, 0, 0, false, 0.004f, 0f, "d29a5c b87a40 e8bd84", "Sand and clay, baked hard with a few cracks. Dig here.").Tile("TFDesert"),
+            new FloorDef("Sphagnum Moss", 22, 2, 1, false, 0.004f, 0f, "7a9a3c 5c7a2a a2b858", "A soft, wet green mattress. Frogs file it under 'luxury'.").Tile("TFSphagnum", true),
+            new FloorDef("Forest Floor", 24, 2, 0, false, 0.004f, 0f, "5a3c24 3c2818 8a5a30", "Soil, leaves, twigs and a cleaning crew of springtails. It cleans itself. Well, half.").Tile("TFForest", true),
+            new FloorDef("Cork Chips", 14, 0, 0, false, 0.004f, 0f, "b07c50 8a5c38 d0a478", "Coarse bark chips. Snakes swim through them, sort of.").Tile("TFCork"),
+            new FloorDef("Jungle Mud", 18, 2, 0, false, 0.004f, 0f, "4e3a2a 382818 6e5238", "Squelches. Comes with footprints already in it.").Tile("TFMud", true),
+            new FloorDef("Beech Chips", 12, 0, 0, false, 0.004f, 0f, "dcb888 c49a68 f0d8b0", "Pale, dry and tidy. The floor of people who iron their socks.").Tile("TFBeech"),
+            new FloorDef("Terrarium Carpet", 16, 1, 1, false, 0.004f, 0f, "4a8a4a 38703a 6aa85e", "Green, flat, washable. Your lizard's idea of golf.").Tile("TFCarpet"),
+            new FloorDef("Paper Towels", 4, 0, 1, false, 0.004f, 0f, "f0ede4 d8d4c8 ffffff", "For quarantine and for people who gave up. Printed with little geckos.").Tile("TFPaper"),
+            new FloorDef("Clay Balls", 16, 1, 0, false, 0.004f, 0f, "b06a44 8a4c2e cc8a62", "Drainage you can see. Rolls under the sofa, lives there now.").Tile("TFLeca"),
         };
         public static int Count => All.Length;
         public static FloorDef Get(int i) => i >= 0 && i < All.Length ? All[i] : All[0];
@@ -63,7 +80,7 @@ namespace TF
         public static readonly int[] Homely = { 0, 1, 2, 3, 4, 5, 0, 1, 4, 5, Coral, Cobbles, RedSand, Litter, Shells, Slate, Bark };
 
         /// <summary>Does this floor suit fresh / salt water? (moss, soil and leaves don't grow in the sea, coral and seagrass only there)</summary>
-        public static bool Fits(int i, Water w) => w == Water.Salt ? !(i == Soil || i == Litter || i == Moss || i == Grass || i == Clover || i == Bark) : !(i == Coral || i == Seagrass);
+        public static bool Fits(int i, Water w) => w == Water.Land || i >= Land ? w == Water.Land && i >= Land : w == Water.Salt ? !(i == Soil || i == Litter || i == Moss || i == Grass || i == Clover || i == Bark) : !(i == Coral || i == Seagrass);
 
         static Color32 C(string h) => Mats.C32(h);
         static Color32 Sh(Color32 c, float k) => Flora.Shade(c, k);
@@ -100,7 +117,7 @@ namespace TF
         /// in it too, so it is one solid mesh.</summary>
         public static Mesh Sample(int type, float sx, float sz)
         {
-            type = Mathf.Clamp(type, 0, Count - 1); string key = type + "_" + Mathf.RoundToInt(sx * 1000) + "_" + Mathf.RoundToInt(sz * 1000); if (samples.TryGetValue(key, out var done) && done != null) return done;
+            type = Mathf.Clamp(type, 0, Count - 1); if (All[type].tile != null) return TerraFloor.Sample(type, sx, sz); string key = type + "_" + Mathf.RoundToInt(sx * 1000) + "_" + Mathf.RoundToInt(sz * 1000); if (samples.TryGetValue(key, out var done) && done != null) return done;
             var def = Get(type); var mb = new MB { keepFlush = true }; var r = new System.Random(type * 7 + 11); float R() => (float)r.NextDouble();
             var cols = def.cols; const float q = 0.7f; var relief = Relief(type, sx, sz, 5, q, out float gs); Color32 deep = Color32.Lerp(cols[1], new Color32(24, 20, 22, 255), type == Neon ? 0.72f : 0.55f);
             float Hf(float x, float z) => (def.coarse ? -0.004f : 0f) + (relief != null ? relief(x, z) : 0.004f * Mathf.Sin(x * 31f + type) * Mathf.Cos(z * 27f));

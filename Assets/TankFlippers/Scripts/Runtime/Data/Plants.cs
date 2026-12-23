@@ -4,7 +4,7 @@ using UnityEngine;
 namespace TF
 {
     /// <summary>What a live plant does for the tank it grows in.</summary>
-    public enum PlantFx : byte { None, LessAlgae, MoreAir, ClearWater, Healing, SellsMore, Popular, CleanGravel, Glow, Mystery, Fake, Count }
+    public enum PlantFx : byte { None, LessAlgae, MoreAir, ClearWater, Healing, SellsMore, Popular, CleanGravel, Glow, Mystery, Fake, Damp, Count }
 
     /// <summary>
     /// Plant effects. Every intact plant placed in a tank counts; two of a kind help more than one, after that it
@@ -27,31 +27,49 @@ namespace TF
                 case PM.MushroomCoral: return PlantFx.Glow;
                 case PM.CactusPlant: return PlantFx.Mystery;
                 case PM.PlasticPlant: return PlantFx.Fake;
+                // terrariums
+                case PM.TFern: case PM.TMoss: return PlantFx.Damp;
+                case PM.TPothos: case PM.TAirPlant: return PlantFx.LessAlgae;
+                case PM.TAloe: case PM.TSnakePlant: return PlantFx.Healing;
+                case PM.TBromeliad: case PM.TJade: case PM.TBarrelCactus: return PlantFx.Popular;
+                case PM.TMonstera: case PM.TOrchid: case PM.TPricklyPear: return PlantFx.SellsMore;
+                case PM.TPitcher: case PM.TFlytrap: case PM.TSavannaGrass: return PlantFx.CleanGravel;
                 default: return PlantFx.None;
             }
         }
 
-        public static string Short(PlantFx f)
+        public static string Short(PlantFx f, bool land = false)
         {
+            if (land && f == PlantFx.LessAlgae) return "cleaner glass";
             switch (f)
             {
                 case PlantFx.LessAlgae: return "less algae";
                 case PlantFx.MoreAir: return "more air";
                 case PlantFx.ClearWater: return "clearer water";
                 case PlantFx.Healing: return "healing";
-                case PlantFx.SellsMore: return "fish sell higher";
+                case PlantFx.SellsMore: return "sells higher";
                 case PlantFx.Popular: return "more buyers";
-                case PlantFx.CleanGravel: return "cleaner gravel";
+                case PlantFx.CleanGravel: return "cleaner floor";
                 case PlantFx.Glow: return "glows";
                 case PlantFx.Mystery: return "???";
                 case PlantFx.Fake: return "fake (fish can tell)";
+                case PlantFx.Damp: return "holds the damp";
                 default: return "";
             }
         }
 
         /// <summary>The AquaMart line under a plant.</summary>
-        public static string Desc(PlantFx f)
+        public static string Desc(PlantFx f, bool land = false)
         {
+            if (land) switch (f)
+            {
+                case PlantFx.LessAlgae: return "Drinks up the splashes: the glass gets grimy slower.";
+                case PlantFx.Healing: return "Poorly animals recover much faster.";
+                case PlantFx.SellsMore: return "Everybody looks their best on it: animals sell for more.";
+                case PlantFx.Popular: return "Customers stop and stare: animals sell more often.";
+                case PlantFx.CleanGravel: return "Eats flies or holds the soil: the floor gets dirty slower.";
+                case PlantFx.Damp: return "Holds the damp: the humidity drops much slower.";
+            }
             switch (f)
             {
                 case PlantFx.LessAlgae: return "Algae grows a lot slower on the glass.";
@@ -89,16 +107,18 @@ namespace TF
         /// <summary>1 for one plant of a kind, 1.6 for two, 1.9 for three or more: diminishing.</summary>
         public static float Stack(int count) => count <= 0 ? 0 : count == 1 ? 1f : count == 2 ? 1.6f : 1.9f;
 
-        /// <summary>"less algae · more air" for the tank card (empty if there are no effects).</summary>
-        public static string Summary(int[] n)
+        /// <summary>"less algae · more air" for the tank card (empty if there are no effects); at most `max` of them, then "+2".</summary>
+        public static string Summary(int[] n, bool land = false, int max = 99)
         {
-            var sb = new StringBuilder();
+            var sb = new StringBuilder(); int shown = 0, more = 0;
             for (int i = 1; i < n.Length; i++)
             {
                 if (n[i] <= 0 || (PlantFx)i == PlantFx.Mystery) continue;
-                if (sb.Length > 0) sb.Append(" · ");
-                sb.Append(Short((PlantFx)i));
+                if (shown >= max) { more++; continue; }
+                if (shown++ > 0) sb.Append(" · ");
+                sb.Append(Short((PlantFx)i, land));
             }
+            if (more > 0) sb.Append(" · +").Append(more);
             return sb.ToString();
         }
     }

@@ -19,7 +19,7 @@ namespace TF
 
         /// <summary>Objects that can be cleaned in the hands.</summary>
         public static bool CanInspect(PropRt p) => p != null && p.v != null && p.v.dirt != null && p.v.mf != null &&
-            p.def.model != PM.Package && p.def.model != PM.TankBox && p.def.model != PM.FishBag && p.def.model != PM.Bucket &&
+            p.def.model != PM.Package && p.def.model != PM.TankBox && !ItemDB.IsBag(p.def.model) && !ItemDB.IsBucket(p.def.model) &&
             p.def.model != PM.TableCase && p.def.model != PM.CleanTable;
 
         /// <summary>Test hook: start in-hand cleaning of the held object.</summary>

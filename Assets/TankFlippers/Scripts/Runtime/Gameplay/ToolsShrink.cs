@@ -136,7 +136,7 @@ namespace TF
             if (aimTank != null && aimTank.v != null)
             {
                 targetName = "Tank";
-                if (aimTank.level < 0.15f) prompt = "No water to swim in!";
+                if (aimTank.Land) prompt = "In there they'd be a snack!"; else if (aimTank.level < 0.15f) prompt = "No water to swim in!";
                 else
                 {
                     prompt = "[E] Drop " + nm + " into the tank";

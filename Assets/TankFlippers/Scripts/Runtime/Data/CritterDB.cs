@@ -1,0 +1,146 @@
+using System.Collections.Generic;
+using UnityEngine;
+
+namespace TF
+{
+    /// <summary>How an animal is built and moves (CritterView draws it, CritterSim decides where it goes).</summary>
+    public enum CritKind : byte { Lizard, Chameleon, Snake, Frog, Tortoise, Spider, Scorpion, Mantis, Snail, Rex }
+    public enum Biome : byte { Desert, Woodland, Rainforest }
+    public enum Diet : byte { Insects, Worms, Salad, Mice, Nectar }
+
+    /// <summary>What makes a land animal: its Blender model and coat, how it moves, and the climate it wants. Temperatures in °C (cool side to
+    /// warm side; `bask` = the hot spot under the lamp, 0 = needs none), humidity in percent. Sources: docs/TERRARIUMS.md.</summary>
+    public class Critter
+    {
+        public string model, skin; public CritKind kind; public Biome biome; public Diet diet;
+        public bool climbs, night; public float tMin, tMax, bask, hMin, hMax;
+        public float Temp => (tMin + tMax) * 0.5f;
+        public float Hum => (hMin + hMax) * 0.5f;
+        public string TexName => string.IsNullOrEmpty(skin) ? model : model + "_" + skin;
+        public string Climate => Mathf.RoundToInt(tMin) + "–" + Mathf.RoundToInt(tMax) + " °C, " + Mathf.RoundToInt(hMin) + "–" + Mathf.RoundToInt(hMax) + "% humidity";
+        public string DietName => diet == Diet.Insects ? "Insects" : diet == Diet.Worms ? "Worms" : diet == Diet.Salad ? "Salad" : diet == Diet.Mice ? "Mouse cookies" : "Fruit nectar";
+        public string BiomeName => biome == Biome.Desert ? "Desert" : biome == Biome.Woodland ? "Woodland" : "Rainforest";
+    }
+
+    /// <summary>The land animals, at the END of FishDB (saves store species by position: new ones go to the end of this list). Every colour
+    /// morph is a species of its own, rarer than the wild one.</summary>
+    public static class CritterDB
+    {
+        const Rarity C = Rarity.Common, U = Rarity.Uncommon, R = Rarity.Rare, E = Rarity.Epic, L = Rarity.Legendary;
+        const FishCat Nm = FishCat.Normal, Go = FishCat.Goofy, Ab = FishCat.Absurd;
+        const Biome De = Biome.Desert, Wo = Biome.Woodland, Ra = Biome.Rainforest;
+        static Critter last; static FishSpecies lastSp;
+
+        /// <summary>A new kind of animal. len = metres from nose to tail (a touch bigger than life: you want to see it).</summary>
+        static FishSpecies A(string name, string latin, Rarity r, FishCat cat, string model, CritKind kind, Biome biome, Diet diet, float len, float speed, Behave b, float t0, float t1, float bask, float h0, float h1, bool climbs, bool night, string desc)
+        {
+            var s = FishDB.N(name, latin, Water.Land, r, cat, desc);
+            s.length = len; s.behave = b; s.speed = speed; s.tempC = (t0 + t1) * 0.5f;
+            s.critter = last = new Critter { model = model, skin = "", kind = kind, biome = biome, diet = diet, climbs = climbs, night = night, tMin = t0, tMax = t1, bask = bask, hMin = h0, hMax = h1 };
+            lastSp = s; return s;
+        }
+        /// <summary>A colour morph of the animal before it.</summary>
+        static FishSpecies M(string skin, string name, Rarity r, string desc)
+        {
+            var p = lastSp; var s = FishDB.N(name, p.latin, Water.Land, r, p.cat, desc);
+            s.length = p.length; s.behave = p.behave; s.speed = p.speed; s.tempC = p.tempC;
+            var c = p.critter; s.critter = new Critter { model = c.model, skin = skin, kind = c.kind, biome = c.biome, diet = c.diet, climbs = c.climbs, night = c.night, tMin = c.tMin, tMax = c.tMax, bask = c.bask, hMin = c.hMin, hMax = c.hMax };
+            return s;
+        }
+
+        internal static void AddAll()
+        {
+            const CritKind Li = CritKind.Lizard, Sn = CritKind.Snake, Fr = CritKind.Frog, To = CritKind.Tortoise, Ch = CritKind.Chameleon;
+            const Behave No = Behave.Normal, Sk = Behave.Skittish, La = Behave.Lazy, Bi = Behave.Biter;
+            const Diet In = Diet.Insects, Wm = Diet.Worms, Sa = Diet.Salad, Mi = Diet.Mice, Ne = Diet.Nectar;
+
+            // ---------------------------------------------------------------- desert and steppe
+            A("Leopard Gecko", "Eublepharis macularius", C, Nm, "LeopardGecko", Li, De, In, 0.24f, 0.9f, No, 24, 32, 32, 30, 40, false, true, "Stores fat in its tail and has eyelids, which most geckos can only dream of. Smiles at nothing.");
+            M("albino", "Albino Leopard Gecko", U, "Same gecko, less ink. Squints at bright lamps and at your prices.");
+            M("blizzard", "Blizzard Leopard Gecko", R, "Not a single spot. A leopard that forgot to be a leopard.");
+            A("Bearded Dragon", "Pogona vitticeps", C, Nm, "BeardedDragon", Li, De, In, 0.36f, 0.8f, La, 21, 29, 39, 30, 50, false, false, "Waves with one arm to say 'you're the boss'. Does it to everyone, including the lamp.");
+            M("citrus", "Citrus Bearded Dragon", U, "Bright as a lemonade stand. Contains no lemon. We checked.");
+            M("zero", "Zero Bearded Dragon", R, "No pattern, no colour, no comment. Silver from nose to tail.");
+            A("Armadillo Lizard", "Ouroborus cataphractus", R, Nm, "ArmadilloLizard", Li, De, In, 0.19f, 0.8f, Sk, 22, 30, 36, 25, 40, false, false, "Bites its own tail and becomes a spiky doughnut. Legally still a lizard.");
+            A("Hognose Snake", "Heterodon nasicus", U, Nm, "HognoseSnake", Sn, De, Mi, 0.52f, 0.8f, No, 24, 32, 32, 40, 50, false, false, "Upturned nose, tiny ego. When threatened it plays dead, badly, with its tongue out.");
+            M("lavender", "Lavender Hognose", R, "Faints in pastel. An opera singer in snake form.");
+            A("Hermann's Tortoise", "Testudo hermanni", C, Nm, "HermannsTortoise", To, De, Sa, 0.2f, 0.6f, La, 24, 29, 36, 25, 60, false, false, "Will outlive you, your lease and this company. Runs surprisingly fast towards strawberries.");
+            M("ivory", "Ivory Hermann's Tortoise", E, "Pale as fresh plaster. The other tortoises pretend not to stare.");
+            A("Pancake Tortoise", "Malacochersus tornieri", R, Go, "PancakeTortoise", To, De, Sa, 0.18f, 0.9f, No, 24, 30, 35, 30, 50, false, false, "Flat, soft and served with butter. The syrup is a natural secretion, please don't ask.");
+            A("Desert Hairy Scorpion", "Hadrurus arizonensis", U, Nm, "EmperorScorpion", CritKind.Scorpion, De, In, 0.17f, 0.9f, Bi, 24, 32, 0, 20, 40, false, true, "Hairy, sandy and permanently offended.");
+            last.skin = "desert";
+
+            // ---------------------------------------------------------------- woodland and savanna
+            A("Blue-tongued Skink", "Tiliqua scincoides", U, Nm, "BlueTongueSkink", Li, Wo, Sa, 0.36f, 0.6f, La, 24, 29, 35, 35, 50, false, false, "A sausage with legs. Shows its blue tongue to scare you. Works on nobody.");
+            A("Frilled Dragon", "Chlamydosaurus kingii", R, Nm, "FrilledDragon", Li, Wo, In, 0.42f, 1.2f, Sk, 25, 30, 38, 50, 70, true, false, "Opens an umbrella when it's upset. It is upset a lot.");
+            A("Ball Python", "Python regius", C, Nm, "BallPython", Sn, Wo, Mi, 0.74f, 0.5f, La, 25, 32, 32, 50, 60, false, true, "Rolls up into a ball whenever life gets complicated. Relatable.");
+            M("banana", "Banana Ball Python", U, "Yellow with brown spots. Do not peel.");
+            M("pied", "Piebald Ball Python", R, "Half painted. The artist was paid by the hour.");
+            A("Corn Snake", "Pantherophis guttatus", C, Nm, "CornSnake", Sn, Wo, Mi, 0.82f, 0.9f, No, 24, 31, 30, 40, 50, false, true, "The golden retriever of snakes. Escapes through gaps that don't exist.");
+            M("snow", "Snow Corn Snake", U, "White, pink and full of mouse cookies.");
+            M("ghost", "Ghost Corn Snake", R, "Boo. Hisses it under its breath.");
+            A("Red-footed Tortoise", "Chelonoidis carbonarius", U, Nm, "RedFootedTortoise", To, Wo, Sa, 0.27f, 0.6f, La, 22, 33, 34, 50, 80, false, false, "Wears red socks to every occasion. Never takes them off, not even in the bath.");
+            A("Fire Salamander", "Salamandra salamandra", U, Nm, "FireSalamander", Li, Wo, Wm, 0.2f, 0.5f, La, 12, 20, 0, 70, 95, false, true, "Looks like a warning sign, feels like a wet glove. Only comes out when the weather is awful.");
+            M("orange", "Orange Fire Salamander", R, "Traffic-cone edition. Has never been in a fire and would like to keep it that way.");
+            M("leucistic", "Leucistic Salamander", E, "Moonlight on four very slow legs.");
+            A("Redknee Tarantula", "Brachypelma hamorii", U, Nm, "RedkneeTarantula", CritKind.Spider, Wo, In, 0.16f, 0.8f, No, 21, 27, 0, 50, 70, false, true, "Eight knees, all of them fabulous. More afraid of you than you are of... no, it's even.");
+            M("cobalt", "Cobalt Blue Tarantula", R, "Electric blue and always in a mood. Admire from a distance.");
+            M("greenbottle", "Greenbottle Blue Tarantula", R, "Orange bottom, blue legs, green back. Got dressed in the dark, nailed it.");
+
+            // ---------------------------------------------------------------- rainforest
+            A("Crested Gecko", "Correlophus ciliatus", C, Nm, "CrestedGecko", Li, Ra, Ne, 0.21f, 1.2f, Sk, 20, 24, 0, 50, 80, true, true, "Eyelashes to die for, no eyelids to go with them. Licks its own eyeballs clean.");
+            M("harlequin", "Harlequin Crested Gecko", U, "Patterned like a court jester. Jumps before it thinks.");
+            M("lilly", "Lilly White Crested Gecko", E, "Cream on top, gecko underneath. Costs more than your van.");
+            A("Giant Day Gecko", "Phelsuma grandis", U, Nm, "DayGecko", Li, Ra, Ne, 0.21f, 1.4f, Sk, 22, 33, 34, 60, 80, true, false, "Highlighter green. Walks on glass as if it paid rent there.");
+            M("azure", "Azure Day Gecko", R, "Somebody turned the hue slider. We are not complaining.");
+            A("Green Iguana", "Iguana iguana", U, Nm, "GreenIguana", Li, Ra, Sa, 0.56f, 0.8f, No, 26, 33, 38, 60, 80, true, false, "Starts as a cute green stick, ends as a two-metre flatmate who eats all the salad.");
+            M("axanthic", "Blue Axanthic Iguana", E, "The blue one. Knows it's the blue one.");
+            A("Tokay Gecko", "Gekko gecko", U, Nm, "TokayGecko", Li, Ra, In, 0.27f, 1.3f, Bi, 25, 29, 0, 60, 80, true, true, "Yells its own name at three in the morning. Bites first, asks for insects later.");
+            M("powder", "Powder Blue Tokay", R, "Same temper, softer colours. Don't fall for it.");
+            A("Leaf-tailed Gecko", "Uroplatus phantasticus", R, Nm, "LeafTailedGecko", Li, Ra, In, 0.2f, 1f, Sk, 20, 25, 0, 75, 95, true, true, "Pretends to be a dead leaf. If your terrarium looks empty, count the leaves.");
+            M("autumn", "Autumn Leaf-tailed Gecko", E, "Goes with every season as long as it's October.");
+            A("Veiled Chameleon", "Chamaeleo calyptratus", U, Nm, "VeiledChameleon", Ch, Ra, In, 0.3f, 0.4f, La, 21, 32, 33, 50, 80, true, false, "Walks like it's buffering. One eye on you, one eye on the cricket.");
+            M("turquoise", "Turquoise Veiled Chameleon", R, "In a good mood, apparently for ever.");
+            A("Panther Chameleon", "Furcifer pardalis", R, Nm, "PantherChameleon", Ch, Ra, In, 0.29f, 0.4f, La, 22, 31, 32, 60, 90, true, false, "Every colour the printer had left. Its tongue is longer than its patience.");
+            M("sunset", "Sunset Panther Chameleon", E, "Looks like a postcard, stares like a landlord.");
+            A("Disco Chameleon", "Chamaeleo saturdaynightus", E, Go, "DiscoChameleon", Ch, Ra, In, 0.29f, 0.7f, No, 22, 31, 32, 60, 90, true, false, "Camouflage only works on a dance floor. Hates slow songs.");
+            A("Blue Poison Dart Frog", "Dendrobates tinctorius", R, Nm, "DartFrog", Fr, Ra, In, 0.075f, 1.1f, No, 21, 26, 0, 80, 100, false, false, "Small, blue and full of confidence. Harmless in captivity, but don't tell it that.");
+            M("golden", "Golden Dart Frog", R, "Nature's 'do not touch' sign in 24 carat.");
+            M("strawberry", "Strawberry Dart Frog", E, "Red body, blue jeans. Carries its tadpoles piggyback to a private pool.");
+            A("Red-eyed Tree Frog", "Agalychnis callidryas", U, Nm, "RedEyedTreeFrog", Fr, Ra, In, 0.09f, 1.1f, Sk, 23, 29, 0, 60, 90, true, true, "Sleeps on a leaf all day, opens its eyes, scares everybody, goes back to sleep.");
+            M("moonlight", "Moonlight Tree Frog", R, "Glows a little. Refuses to explain.");
+            A("White's Tree Frog", "Ranoidea caerulea", C, Nm, "WhitesTreeFrog", Fr, Ra, In, 0.11f, 0.7f, La, 23, 29, 0, 50, 70, true, true, "Dumpy, waxy, delighted. Sits on your lid and judges your cleaning.");
+            M("snowflake", "Snowflake Tree Frog", R, "Freckled with snow in the middle of the tropics.");
+            A("Pacman Frog", "Ceratophrys ornata", C, Nm, "PacmanFrog", Fr, Ra, Wm, 0.13f, 0.5f, La, 24, 29, 0, 60, 80, false, true, "A mouth with a frog attached. Has never met a finger it didn't want to try.");
+            M("strawberry", "Strawberry Pacman Frog", U, "Looks like dessert, thinks the same about you.");
+            M("samurai", "Samurai Blue Pacman Frog", R, "Honour, discipline, worms.");
+            A("Frog Prince", "Rana nobilissima", E, Go, "FrogPrince", Fr, Ra, In, 0.13f, 0.8f, No, 22, 28, 0, 60, 90, false, false, "Still waiting for the kiss. Accepts crickets and a small castle in the meantime.");
+            A("Green Tree Python", "Morelia viridis", R, Nm, "GreenTreePython", Sn, Ra, Mi, 0.76f, 0.5f, La, 24, 31, 31, 50, 75, true, true, "Drapes itself over a branch like expensive washing and stays there until Thursday.");
+            M("canary", "Canary Tree Python", R, "Born yellow, turns green when it grows up. This one refuses to grow up.");
+            M("blue", "Blue Tree Python", E, "Collectors whisper when it moves. It hasn't moved yet.");
+            A("Orchid Mantis", "Hymenopus coronatus", R, Nm, "OrchidMantis", CritKind.Mantis, Ra, In, 0.1f, 0.6f, No, 24, 30, 0, 60, 80, true, false, "A flower that prays. Mostly for you to come closer.");
+            M("leafgreen", "Giant Leaf Mantis", U, "Wears leaf green, folds its hands, plots.");
+            A("Emperor Scorpion", "Pandinus imperator", U, Nm, "EmperorScorpion", CritKind.Scorpion, Ra, In, 0.19f, 0.7f, No, 24, 30, 0, 70, 85, false, true, "Huge claws, gentle soul. Rules a kingdom of one flowerpot.");
+            M("uv", "Blacklight Scorpion", E, "All scorpions glow under ultraviolet light. This one brings its own.");
+            A("Giant African Snail", "Lissachatina fulica", C, Nm, "GiantSnail", CritKind.Snail, Ra, Sa, 0.15f, 0.5f, La, 22, 28, 0, 70, 90, true, true, "The size of your fist and twice as hungry. The only snail you're paid to keep in.");
+            M("jade", "Jade Giant Snail", R, "Shell like a museum piece, table manners like a lawnmower.");
+
+            // ---------------------------------------------------------------- not in any book
+            A("Business Gecko", "Gekko corporatus", E, Go, "BusinessGecko", Li, Wo, In, 0.24f, 1.2f, No, 20, 26, 0, 40, 60, true, false, "Has a suitcase, a tie and a nine o'clock. Wants to talk to you about your extended warranty.");
+            A("Baguette Python", "Python boulangerensis", E, Ab, "BaguettePython", Sn, Wo, Mi, 0.7f, 0.6f, La, 24, 32, 34, 20, 45, false, false, "Crunchy outside, soft inside. Goes stale when it's humid. The ducks at the lake have been asking about it.");
+            A("Tiny T. Rex", "Tyrannosaurus minimus", L, Ab, "TinyTRex", CritKind.Rex, Ra, Mi, 0.26f, 1.5f, Behave.Aggressive, 24, 32, 34, 50, 80, false, false, "Sixty-six million years late and furious about it. Cannot clap. Please don't laugh.");
+            M("magma", "Magma T. Rex", L, "The same dinosaur, now with lava. Do not keep on a paper floor.");
+            lastSp = null; last = null;
+        }
+
+        /// <summary>The climate an enclosure should have for the animals in it: where their ranges meet (or the middle, if they never do).</summary>
+        public static bool Want(IEnumerable<FishSpecies> who, out float t, out float h, out float t0, out float t1, out float h0, out float h1)
+        {
+            t0 = h0 = -999; t1 = h1 = 999; int n = 0; float ts = 0, hs = 0;
+            foreach (var s in who) { var c = s.critter; if (c == null) continue; n++; t0 = Mathf.Max(t0, c.tMin); t1 = Mathf.Min(t1, c.tMax); h0 = Mathf.Max(h0, c.hMin); h1 = Mathf.Min(h1, c.hMax); ts += c.Temp; hs += c.Hum; }
+            t = 26; h = 55; if (n == 0) { t0 = 22; t1 = 30; h0 = 40; h1 = 70; return false; }
+            if (t0 > t1) t0 = t1 = ts / n; if (h0 > h1) h0 = h1 = hs / n;
+            t = (t0 + t1) * 0.5f; h = (h0 + h1) * 0.5f; return true;
+        }
+    }
+}

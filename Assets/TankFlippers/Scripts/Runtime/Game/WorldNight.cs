@@ -153,7 +153,7 @@ namespace TF
                         if (ed != null) S_SpawnProp(ed.id, Vector3.zero, Quaternion.identity, false, t.id, (int)et, rng.Next(), 20);
                     }
                     var decor = new List<ItemDef>();
-                    foreach (var d in ItemDB.All) if ((d.cat == ItemCat.Decor || d.cat == ItemCat.Plant) && !d.hidden && d.water != Water.Salt && d.price >= 25) decor.Add(d);
+                    foreach (var d in ItemDB.All) if ((d.cat == ItemCat.Decor || d.cat == ItemCat.Plant) && !d.hidden && !d.land && d.water != Water.Salt && d.price >= 25) decor.Add(d);
                     int nd = Mathf.RoundToInt(spec.size.x * 3f);
                     for (int k = 0; k < nd && decor.Count > 0; k++)
                     {

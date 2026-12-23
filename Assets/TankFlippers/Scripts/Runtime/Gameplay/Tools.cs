@@ -132,11 +132,14 @@ namespace TF
                 if (ts == World.TinyTank && !TinyToolOk(t)) continue; // tiny in a tank: the cleaning tools come along
                 if (t == ToolId.Pickaxe && ts != World.TinyTank) continue; // the diver's own pickaxe / drill only exists at tiny size
                 if (t == ToolId.Mop && (World.I == null || World.I.puddles.Count == 0)) continue; // the mop comes out when there's water on the floor
+                if (t == ToolId.Mister && !AnyTerra()) continue; // the spray bottle only where somebody needs rain
                 if (ts != 0 && ts != World.TinyTank && t != ToolId.Hands) continue;
                 l.Add(t);
             }
             return l;
         }
+
+        static bool AnyTerra() { if (World.I != null) foreach (var t in World.I.tanks.Values) if (t.Land) return true; return false; }
 
         PropRt Held => World.I != null ? World.I.HeldBy(NetBoot.LocalId) : null;
         /// <summary>Index of the trailer hose the local player carries (0 fresh, 1 salt) or -1.</summary>
@@ -332,6 +335,7 @@ namespace TF
                     case ToolId.Hose: using_ = SiphonUpdate(origin, dt, out alt); break;
                     case ToolId.Shrink: using_ = ShrinkUpdate(origin, dir, dt); break;
                     case ToolId.Mop: using_ = MopUpdate(origin, dir, dt); break;
+                    case ToolId.Mister: using_ = MistUpdate(origin, dir, dt); break;
                 }
             }
             if (reelHandled) { prompt = reelPrompt; prompt2 = reelPrompt2; targetName = reelName; }
@@ -479,9 +483,10 @@ namespace TF
                             int bp = World.BucketPct(aimProp), bf = world.CountFish(FC.Bucket, aimProp.id);
                             prompt2 = (bp < 2 ? "Empty: scoop water from a tank or spray it with a trailer hose" : bp + "% " + World.BucketType(aimProp).ToString().ToLower() + " water") + (bf > 0 ? ", " + bf + " fish inside" : "");
                         }
+                        if (aimProp.def.model == PM.TCarrier) prompt2 = CarrierText(aimProp);
                         if (aimProp.def.id == ItemDB.CustomTank) prompt2 = "Contains: " + ItemDB.CustomName(aimProp.content);
                         else if (aimProp.def.model == PM.Package || aimProp.def.model == PM.TankBox) { var c = ItemDB.Get(aimProp.content); if (c != null) prompt2 = "Contains: " + c.name; }
-                        if (aimProp.def.model == PM.FishBag) prompt2 = Mathf.Max(1, aimProp.count) + "x " + FishDB.Get(aimProp.content).name;
+                        if (ItemDB.IsBag(aimProp.def.model)) prompt2 = Mathf.Max(1, aimProp.count) + "x " + FishDB.Get(aimProp.content).name;
                         if (World.IsChest(aimProp))
                         {
                             prompt2 = World.ChestOpen(aimProp) ? "[F] Close the lid" : "[F] Open the lid";
@@ -524,7 +529,7 @@ namespace TF
                 }
                 if (aimTank != null && GravelScoopable(aimTank))
                 {
-                    targetName = aimTank.shop ? "Display tank" : "Tank";
+                    targetName = TankWord(aimTank);
                     prompt = "[Hold E] Scoop out the " + (aimTank.v.gravel != null ? aimTank.v.gravel.label.ToLowerInvariant() : "gravel") + " (" + Mathf.RoundToInt(aimTank.gravelOut * 100) + "% out)";
                     prompt2 = TankInfo(aimTank);
                     if (In.Key(Key.E))
@@ -548,14 +553,15 @@ namespace TF
                 }
                 if (aimTank != null)
                 {
-                    targetName = aimTank.shop ? "Display tank" : aimTank.v.spec.Pond ? "Pond" : "Tank";
+                    targetName = TankWord(aimTank);
                     bool anyFish = world.CountAlive(aimTank.id) > 0;
-                    prompt = anyFish ? "[E] Feed fish (food: " + Meta.I.supplies[2] + ")"
+                    prompt = anyFish ? aimTank.Land ? "[E] Feed the animals (critter mix: " + Meta.I.supplies[3] + ")" : "[E] Feed fish (food: " + Meta.I.supplies[2] + ")"
+                           : aimTank.Land ? aimTank.gravelOut > 0.97f ? "Bare glass: pour in soil or sand first (hold a sack, [E])" : "Nobody home: hold a critter box and press [E]"
                            : aimTank.gravelOut > 0.97f && !aimTank.v.spec.Pond ? "Empty tank: pour gravel in first (hold a bag, [E])"
                            : aimTank.level < 0.4f ? "Fill it with the hose, then add fish" : "No fish yet: hold a fish bag and press [E]";
                     prompt2 = TankInfo(aimTank);
                     var meal = anyFish ? Feeding.At(aimTank.id) : null;
-                    if (meal != null) prompt = meal.Eaten > 2 ? "Nom nom nom..." : "Din-dins!";
+                    if (meal != null) prompt = meal.Eaten > 2 ? aimTank.Land ? "Crunch, crunch..." : "Nom nom nom..." : "Din-dins!";
                     else if (anyFish && In.Down(Key.E)) FeedTank(aimTank);
                     MoveOffer(aimTank, dt);
                 }
@@ -578,6 +584,11 @@ namespace TF
             {
                 targetName = "Fish bucket: " + (bucketPct < 2 ? "empty" : bucketPct + "% " + World.BucketType(held).ToString().ToLower() + " water") + (bucketFish > 0 ? ", " + bucketFish + " fish" : "");
                 if (aimTank == null && (bucketPct >= 2 || bucketFish > 0)) extra = "[F] Tip it out   ";
+            }
+            if (held.def.model == PM.TCarrier)
+            {
+                int inC = world.CountFish(FC.Bucket, held.id); targetName = "Critter carrier: " + (inC == 0 ? "empty" : inC == 1 ? world.FishIn(FC.Bucket, held.id)[0].a.sp.name : inC + " animals");
+                if (aimTank == null && inC > 0) { extra = "[F] Let them out on the floor   "; if (aimStation == null && In.Down(Key.F)) { int id = held.id; Cmd(w => w.B(TF.Cmd.Bucket).B(3).I(id).I(-1)); if (vm) vm.Kick(0.6f); } }
             }
             if (CanInspect(held))
             {
@@ -618,12 +629,14 @@ namespace TF
             {
                 bool pondT = aimTank.v.spec.Pond;
                 prompt = held.def.pond != pondT ? (pondT ? "Ponds need pond gear (Pond Box Filter, Pond Aerator)" : held.def.name + " is for garden ponds")
-                    : "[E] Install " + held.def.name + (pondT ? " at the pond" : " in tank");
+                    : held.def.land != aimTank.Land ? (aimTank.Land ? "Terrariums need heat lamps, UV lights and misting systems" : held.def.name + " is for terrariums")
+                    : "[E] Install " + held.def.name + (aimTank.Land ? held.def.equip == EquipType.Filter ? " behind the terrarium" : " on the lid" : pondT ? " at the pond" : " in tank");
                 if (In.Down(Key.E)) { int id = held.id, tid = aimTank.id; Cmd(w => w.B(TF.Cmd.Install).I(id).I(tid)); }
             }
             else if (aimTank != null && held.def.substrate >= 0 && !aimTank.v.spec.Pond)
             {
-                if (aimTank.gravelOut >= 0.99f)
+                if (held.def.substrate >= FloorArt.Land != aimTank.Land) prompt = aimTank.Land ? "Aquarium gravel: a terrarium wants soil, sand or moss" : held.def.name + " is for terrariums";
+                else if (aimTank.gravelOut >= 0.99f)
                 {
                     prompt = "[E] Pour in the " + held.def.name;
                     if (In.Down(Key.E)) { int id = held.id, tid = aimTank.id; Cmd(w => w.B(TF.Cmd.Pour).I(id).I(tid)); if (vm) vm.Kick(0.4f); }
@@ -634,21 +647,24 @@ namespace TF
             {
                 bool mine = world.locId == 0 && aimTank.shop, order = Meta.I.job != null && Meta.I.job.Setup;
                 int has = aimTank.v.spec.background;
-                prompt = !mine && !order ? "Backdrops go into your own tanks" : has == held.def.backdrop ? (has == 0 ? "This tank has no backdrop" : "This tank has that backdrop already")
+                if (held.def.backdrop > 0 && held.def.backdrop >= BackArt.Land != aimTank.Land) prompt = held.def.name + (aimTank.Land ? " is for aquariums" : " is for terrariums");
+                else prompt = !mine && !order ? "Backdrops go into your own tanks" : has == held.def.backdrop ? (has == 0 ? "This tank has no backdrop" : "This tank has that backdrop already")
                     : held.def.backdrop == 0 ? "[E] Take down the " + BackArt.Get(has).name : "[E] Put up the " + held.def.name;
                 if (mine && has > 0 && has != held.def.backdrop) extra = "Up now: " + BackArt.Get(has).name + " (you get it back)\n";
                 if ((mine || order) && has != held.def.backdrop && In.Down(Key.E)) { int id = held.id, tid = aimTank.id; Cmd(w => w.B(TF.Cmd.Backdrop).I(id).I(tid)); if (vm) vm.Kick(0.5f); }
             }
-            else if (aimTank != null && held.def.model == PM.FishBag)
+            else if (aimTank != null && held.def.model == PM.TCarrier) CarrierAtTank(held);
+            else if (aimTank != null && ItemDB.IsBag(held.def.model))
             {
-                prompt = "[E] Release fish into tank";
+                bool crit = held.def.model == PM.CritterBox; prompt = crit ? aimTank.Land || aimTank.level < 0.05f ? "[E] Let them out in here" : "They can't swim! Take them to a terrarium" : aimTank.Land ? "No water in there: fish go into an aquarium" : "[E] Release fish into tank";
                 if (In.Down(Key.E)) { int id = held.id, tid = aimTank.id; Cmd(w => w.B(TF.Cmd.BagRelease).I(id).I(tid)); }
             }
             else if (aimTank != null && held.def.model == PM.Bucket)
             {
                 // the bucket at a tank: scoop water out of it, or pour the bucket (water and fish) in
                 bool canScoop = bucketPct < 100 && aimTank.level >= 0.08f, canPour = bucketPct >= 2 || bucketFish > 0;
-                prompt = canScoop && canPour ? "[E] Scoop water   [F] Pour it in" : canScoop ? "[E] Scoop water into the bucket" : canPour ? "[F] Pour the bucket in" : "The tank is empty: fill it with the hose";
+                if (aimTank.Land) { canScoop = canPour = false; prompt = "A terrarium: no water in, no water out"; }
+                else prompt = canScoop && canPour ? "[E] Scoop water   [F] Pour it in" : canScoop ? "[E] Scoop water into the bucket" : canPour ? "[F] Pour the bucket in" : "The tank is empty: fill it with the hose";
                 if (canPour && bucketFish > 0) prompt += " (with the " + bucketFish + " fish)";
                 int id = held.id, tid = aimTank.id;
                 if (canScoop && In.Down(Key.E)) { Cmd(w => w.B(TF.Cmd.Bucket).B(0).I(id).I(tid)); if (vm) vm.Kick(0.4f); }
@@ -798,7 +814,7 @@ namespace TF
             if (held.def.cat == ItemCat.Decor || held.def.cat == ItemCat.Plant) return Workshop.Value(held) / 2;
             if (held.def.model == PM.TableCase || Shelves.IsBox(held.def.model)) return held.def.price / 2;
             if (held.def.cat == ItemCat.Care) return Mathf.Max(1, Workshop.Value(held) / 2);
-            if (held.def.model == PM.FishBag) return FishDB.Get(held.content).price * Mathf.Max(1, held.count) / 2;
+            if (ItemDB.IsBag(held.def.model)) return FishDB.Get(held.content).price * Mathf.Max(1, held.count) / 2;
             return 1;
         }
 
@@ -884,19 +900,19 @@ namespace TF
             int cap = World.NetCapacity();
             prompt2 = "Net: " + inNet + "/" + cap + "   Pocket: " + pocket + "   [F] Pocket   [G] Drop";
             if (reelHandled) return false;
-            bool aimBucket = aimProp != null && aimProp.def.model == PM.Bucket;
+            bool aimBucket = aimProp != null && ItemDB.IsBucket(aimProp.def.model);
             bool aimSell = aimStation != null && aimStation.kind == IK.SellBin;
-            bool canDip = aimTank != null && aimTank.level > 0.12f && Mathf.Min(Vector3.Distance(origin, aimTank.v.transform.position), aimTank.v.DistTo(origin) + 1.2f) < 3.4f;
+            bool canDip = aimTank != null && (aimTank.Land || aimTank.level > 0.12f) && Mathf.Min(Vector3.Distance(origin, aimTank.v.transform.position), aimTank.v.DistTo(origin) + 1.2f) < 3.4f;
 
             // ---- the net is in the water: chase fish with the mouse
             if (netIn)
             {
-                if (!In.LMB || netTank == null || netTank.v == null || netTank.level < 0.08f || Mathf.Min(Vector3.Distance(origin, netTank.v.transform.position), netTank.v.DistTo(origin) + 1.2f) > 4.6f) LiftNet();
+                if (!In.LMB || netTank == null || netTank.v == null || !netTank.Land && netTank.level < 0.08f || Mathf.Min(Vector3.Distance(origin, netTank.v.transform.position), netTank.v.DistTo(origin) + 1.2f) > 4.6f) LiftNet();
                 else
                 {
                     NetDrive(origin, dt);
-                    targetName = netTank.shop ? "Display tank" : netTank.v.spec.Pond ? "Pond" : "Tank";
-                    prompt = inNet >= cap ? "Net is full! Release LMB to lift it out" : "Move the mouse to sweep the net through the fish   [Scroll] depth";
+                    targetName = TankWord(netTank);
+                    prompt = inNet >= cap ? "Net is full! Release LMB to lift it out" : netTank.Land ? "Move the mouse to sweep the net over them   [Scroll] depth" : "Move the mouse to sweep the net through the fish   [Scroll] depth";
                     prompt2 = Lines(TankInfo(netTank), prompt2);
                     return true;
                 }
@@ -904,9 +920,13 @@ namespace TF
 
             if (aimTank != null)
             {
-                targetName = aimTank.shop ? "Display tank" : aimTank.v.spec.Pond ? "Pond" : "Tank";
-                prompt = (canDip ? "[Hold LMB] Dip the net in" : aimTank.level <= 0.12f ? "No water to fish in" : "Step closer to the tank") + (inNet > 0 ? "   [E] Release into tank" : "");
+                targetName = TankWord(aimTank);
+                prompt = (canDip ? aimTank.Land ? "[Hold LMB] Reach in with the net" : "[Hold LMB] Dip the net in" : aimTank.Land ? "Step closer to the terrarium" : aimTank.level <= 0.12f ? "No water to fish in" : "Step closer to the tank") + (inNet > 0 ? aimTank.Land ? "   [E] Let them out in here" : "   [E] Release into tank" : "");
                 prompt2 = Lines(TankInfo(aimTank), prompt2);
+            }
+            else if (aimBucket && aimProp.def.model == PM.TCarrier)
+            {
+                targetName = "Critter carrier (" + world.CountFish(FC.Bucket, aimProp.id) + ")"; prompt = (inNet > 0 ? "[E] Put them in the carrier   " : "") + "[RMB] Scoop one out"; prompt2 = Lines(CarrierText(aimProp), prompt2);
             }
             else if (aimBucket)
             {
@@ -921,7 +941,7 @@ namespace TF
             {
                 // floor fish?
                 foreach (var f in world.fish.Values)
-                    if (f.c == FC.Floor && Vector3.Distance(f.v.transform.position, aimPoint) < 0.5f) { targetName = f.a.sp.name + " (on the floor!)"; prompt = "[LMB] Catch"; break; }
+                    if (f.c == FC.Floor && Vector3.Distance(f.v.transform.position, aimPoint) < 0.5f) { targetName = f.a.sp.name + (f.a.sp.critter != null ? " (on the run!)" : " (on the floor!)"); prompt = "[LMB] Catch"; break; }
                 if (prompt == "" && pocket > 0) prompt = "[RMB] Take fish out of pocket";
             }
             if (In.LMBDown && canDip) { DipNet(aimTank, origin, dir); return true; }
@@ -993,6 +1013,20 @@ namespace TF
             return tv.LocalToWorld(b.ClosestPoint(t));
         }
 
+        /// <summary>A terrarium: its animals sit on the floor, a branch or a pane, so the hoop goes to the depth of the one you aim at.</summary>
+        Vector3 NetOver(TankRt t, Vector3 origin, Vector3 dir)
+        {
+            float best = 0.16f; Vector3 at = Vector3.zero; bool any = false; dir.Normalize();
+            foreach (var f in World.I.fish.Values)
+            {
+                if (f.c != FC.Tank || f.cid != t.id || f.v == null) continue;
+                var p = f.v.transform.position; float along = Vector3.Dot(p - origin, dir); if (along < 0.1f) continue;
+                float off = Vector3.Distance(p, origin + dir * along); if (off >= best) continue;
+                best = off; any = true; at = origin + dir * along;
+            }
+            return any ? t.v.LocalToWorld(NetBounds(t.v).ClosestPoint(t.v.WorldToLocal(at))) : NetTarget(t.v, origin, dir);
+        }
+
         void DipNet(TankRt t, Vector3 origin, Vector3 dir)
         {
             netIn = true; netTank = t; netDepth = 0.8f; // follows the aim down to what you look at (gravel, back glass)
@@ -1003,6 +1037,7 @@ namespace TF
             hoopVel = Vector3.down * 0.5f;
             var toTank = t.v.transform.position - origin; toTank.y = 0;
             sweepDir = toTank.sqrMagnitude > 1e-4f ? toTank.normalized : Vector3.forward;
+            if (t.Land) { hoopVel = Vector3.down * 0.3f; catchCd.Clear(); return; } // (the lid flips up by itself)
             { var top = new Vector3(hoopPos.x, t.v.WaterTopWorld, hoopPos.z); Fx.Splash(top, Vector3.up, 12); Fx.Ring(top, 0.45f); Fx.Ring(top, 0.28f); Fx.Bubbles(hoopPos, 8); }
             Sfx.At(SfxId.Splash, hoopPos, 0.45f, 1.2f);
             catchCd.Clear();
@@ -1012,7 +1047,7 @@ namespace TF
         {
             if (!netIn) return;
             netIn = false;
-            if (netTank != null && netTank.v != null)
+            if (netTank != null && netTank.v != null && !netTank.Land)
             {
                 var top = new Vector3(hoopPos.x, netTank.v.WaterTopWorld, hoopPos.z);
                 Fx.Splash(top, Vector3.up, 14); Fx.Ring(top, 0.55f); Fx.Ring(top, 0.34f);
@@ -1043,7 +1078,7 @@ namespace TF
             var sc = In.Scroll;
             if (sc > 0.1f) netDepth = Mathf.Clamp(netDepth - 0.1f, 0.05f, 1f);
             else if (sc < -0.1f) netDepth = Mathf.Clamp(netDepth + 0.1f, 0.05f, 1f);
-            var target = NetTarget(tv, origin, HandDir(cam));
+            var target = netTank.Land ? NetOver(netTank, origin, HandDir(cam)) : NetTarget(tv, origin, HandDir(cam));
             int tier = Meta.I.ToolTier(ToolId.Net);
             float maxV = tier >= 2 ? 3.3f : 2.4f;
             var want = (target - hoopPos) * 12f;
@@ -1059,14 +1094,14 @@ namespace TF
             wt.PosePole(hoopPos, Vector3.up, pd, sweepDir, len);
             wt.PoseArm(Shoulder(cam), pd);
             np.AimPoint = hoopPos; // fish flee from the net (server side threat)
-            if (Random.value < dt * spd * 25f) Fx.Bubbles(hoopPos + Random.insideUnitSphere * 0.06f, 1);
+            if (!netTank.Land && Random.value < dt * spd * 25f) Fx.Bubbles(hoopPos + Random.insideUnitSphere * 0.06f, 1);
             // the pole draws rings on the water
             ringT -= dt;
             float upTo = tv.WaterTopWorld - hoopPos.y;
-            if (ringT <= 0f && spd > 0.15f && pd.y > 0.05f && upTo > 0f) { ringT = 0.15f; Fx.Ring(hoopPos + pd * (upTo / pd.y), 0.13f + 0.07f * Mathf.Min(2.5f, spd)); }
+            if (!netTank.Land && ringT <= 0f && spd > 0.15f && pd.y > 0.05f && upTo > 0f) { ringT = 0.15f; Fx.Ring(hoopPos + pd * (upTo / pd.y), 0.13f + 0.07f * Mathf.Min(2.5f, spd)); }
             scrubIntensity = Mathf.Clamp01(spd / 2.5f);
             // anything inside the hoop while it moves gets scooped up
-            if (spd < 0.18f) return;
+            if (spd < 0.18f && !netTank.Land) return; // (a gecko under the net is a gecko in the net)
             var world = World.I;
             float now = Time.time;
             foreach (var f in world.fish.Values)
@@ -1092,10 +1127,11 @@ namespace TF
             primeT -= dt;
             if (aimTank != null)
             {
-                targetName = aimTank.shop ? "Display tank" : aimTank.v.spec.Pond ? "Pond" : "Tank";
+                targetName = TankWord(aimTank);
                 prompt2 = Lines(TankInfo(aimTank), prompt2);
                 bool close = Vector3.Distance(origin, aimTank.v.transform.position) < 3.2f;
-                if (aimTank.level <= 0.001f) prompt = "Tank is empty";
+                if (aimTank.Land) prompt = "A terrarium: nothing to drain in there";
+                else if (aimTank.level <= 0.001f) prompt = "Tank is empty";
                 else if (!close) prompt = "Step closer to the tank";
                 else if (siphonFlow && siphonTank == aimTank) prompt = "Draining...   release LMB to pinch the hose";
                 else prompt = "[LMB] Pump the bulb to start the siphon (" + Mathf.Min(pumps, 3) + "/3)";
@@ -1171,10 +1207,11 @@ namespace TF
             prompt2 = wn + " hose   " + Mathf.RoundToInt(len) + " / " + Mathf.RoundToInt(max) + " m   [G] Hang it back";
             if (aimTank != null)
             {
-                targetName = aimTank.shop ? "Display tank" : aimTank.v.spec.Pond ? "Pond" : "Tank";
+                targetName = TankWord(aimTank);
                 bool full = aimTank.level >= 0.999f && !aimTank.v.spec.Pond;
                 prompt = full ? "<color=#ff9a40>It's full! [LMB] would run it over the rim.</color>" : "[LMB] Fill with " + wn + " water";
                 prompt2 = Lines(TankInfo(aimTank), prompt2);
+                if (aimTank.Land) { prompt = "A terrarium wants a drizzle, not a lake: take the spray bottle"; if (In.LMB) { SprayFx(7f); return true; } return false; }
                 if (waterTank != aimTank.id && waterTank >= 0) { waterAcc = 0; murkAcc = 0; }
                 waterTank = aimTank.id;
                 if (In.LMB)
@@ -1463,8 +1500,8 @@ namespace TF
             if (tool != ToolId.Washer) washTank = null;
             if (washTank != null && surf == null)
             {
-                targetName = washTank.shop ? "Display tank" : washTank.v.spec.Pond ? "Pond" : "Tank";
-                prompt = washTank.level >= 0.999f ? "It's full" : "[Hold LMB] Spray tap water in (slow, FRESH)";
+                targetName = TankWord(washTank);
+                prompt = washTank.Land ? "[Hold LMB] Rain (from a safe distance)" : washTank.level >= 0.999f ? "It's full" : "[Hold LMB] Spray tap water in (slow, FRESH)";
                 prompt2 = Lines(TankInfo(washTank), washTank.type == Water.Salt && washTank.level > 0.06f ? "<color=#ff9a40>Fresh water into a SALT tank makes it brackish!</color>" : "");
             }
             bool active = In.LMB && !(tool == ToolId.Sponge && wringing);
@@ -1476,8 +1513,9 @@ namespace TF
                 waterTank = washTank.id; washFill = true;
                 waterAcc += dt * (tier >= 2 ? 0.009f : 0.006f) * Meta.I.HoseMul;
                 var wsurf = washTank.v.LocalToWorld(new Vector3(0, washTank.v.WaterTopLocal, 0)); wsurf.x = washAt.x; wsurf.z = washAt.z;
-                if (Random.value < dt * 14) Fx.Splash(wsurf + Random.insideUnitSphere * 0.06f, Vector3.up, 2);
-                if (Random.value < dt * 6) Fx.Bubbles(wsurf + Vector3.down * 0.08f, 2);
+                if (washTank.Land) { if (Random.value < dt * 9) MistInside(washTank.v, washTank.v.WorldToLocal(wsurf)); }
+                else if (Random.value < dt * 14) Fx.Splash(wsurf + Random.insideUnitSphere * 0.06f, Vector3.up, 2);
+                if (!washTank.Land && Random.value < dt * 6) Fx.Bubbles(wsurf + Vector3.down * 0.08f, 2);
             }
 
             // ---- the tool is in the world, touching the surface
@@ -1861,6 +1899,7 @@ namespace TF
                 case ToolId.Hose: return new Vector3(0.2f, -0.24f, 0.36f);
                 case ToolId.Washer: return new Vector3(0.19f, -0.205f, 0.37f);
                 case ToolId.Shrink: return new Vector3(0.19f, -0.2f, 0.36f);
+                case ToolId.Mister: return new Vector3(0.18f, -0.17f, 0.38f);
                 case ToolId.Mop: return new Vector3(0.21f, -0.25f, 0.2f);
                 case ToolId.Pickaxe: return Meta.I.ToolTier(ToolId.Pickaxe) >= 2 ? new Vector3(0.19f, -0.2f, 0.36f) : new Vector3(0.22f, -0.3f, 0.4f);
             }

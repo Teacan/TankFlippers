@@ -66,6 +66,7 @@ namespace TF
                     break;
                 case HandBrushId: GearArt.HandBrush(mb, w.accent); w.mf.sharedMesh = mb.ToMesh("hand_brush"); g.localPosition = GearArt.HandBrushGrip; break;
                 case FoodTinId: GearArt.FoodTin(mb); w.mf.sharedMesh = mb.ToMesh("food_tin"); g.localPosition = new Vector3(0, -0.008f, 0); break;
+                case FoodTubId: BlendArt.Put(mb, "TFoodCrickets", new Vector3(0, -0.03f, 0), Quaternion.identity, 1f); w.mf.sharedMesh = mb.ToMesh("food_tub"); g.localPosition = new Vector3(0, -0.008f, 0); break;
                 case ToolId.GravelVac:
                     {
                         var cb = new MB(); GearArt.VacTube(mb, cb, tier, w.accent); w.mf.sharedMesh = mb.ToMesh("vac_world"); w.SetClear(cb);
@@ -102,7 +103,7 @@ namespace TF
                 {
                     case HandBrushId: w.arm.SetHand(0.9f, 0.75f); break;
                     case ToolId.Sponge: w.arm.SetHand(0.34f, 0.3f); break;
-                    case FoodTinId: w.arm.SetHand(0.62f, 0.55f); break;
+                    case FoodTubId: case FoodTinId: w.arm.SetHand(0.62f, 0.55f); break;
                     default: w.arm.SetHand(0.86f, 0.72f); break;
                 }
                 w.arm.SnapHand();
@@ -114,7 +115,7 @@ namespace TF
         /// <summary>The small scrub brush used for cleaning objects in the hands (not a selectable tool).</summary>
         public const ToolId HandBrushId = (ToolId)30;
         /// <summary>The fish food tin shaken over a tank (not a selectable tool either).</summary>
-        public const ToolId FoodTinId = (ToolId)31;
+        public const ToolId FoodTinId = (ToolId)31, FoodTubId = (ToolId)33;
 
         static readonly Mesh[] pebbles = new Mesh[4];
         static Mesh Pebble(int i) { if (pebbles[i] == null) { var b = new MB(); GearArt.VacPebble(b, i); pebbles[i] = b.ToMesh("vac_pebble"); } return pebbles[i]; }

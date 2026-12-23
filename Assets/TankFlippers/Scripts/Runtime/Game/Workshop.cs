@@ -184,8 +184,8 @@ namespace TF
         public static int ShelfSlotOf(PropRt p) => p.slot <= -100 ? -100 - p.slot : -1;
 
         /// <summary>Things that go on a shelf (not boxes, buckets, bags of fish or tables).</summary>
-        public static bool Shelvable(PropRt p) => p.def.model != PM.Package && p.def.model != PM.TankBox && p.def.model != PM.Bucket &&
-            p.def.model != PM.FishBag && p.def.model != PM.CleanTable && p.def.model != PM.TableCase && !Shelves.IsBox(p.def.model) && !Shelves.IsShelf(p.def.model);
+        public static bool Shelvable(PropRt p) => p.def.model != PM.Package && p.def.model != PM.TankBox && !ItemDB.IsBucket(p.def.model) &&
+            !ItemDB.IsBag(p.def.model) && p.def.model != PM.CleanTable && p.def.model != PM.TableCase && !Shelves.IsBox(p.def.model) && !Shelves.IsShelf(p.def.model);
 
         /// <summary>What a shopper pays for it on a sales shelf: a sparkling item a little over list price, a grubby one about half.
         /// Care trays: the price of one piece. 0 = not for sale.</summary>

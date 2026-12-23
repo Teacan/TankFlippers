@@ -1,0 +1,220 @@
+using System.Collections.Generic;
+using UnityEngine;
+
+namespace TF
+{
+    /// <summary>Terrarium jobs: the same clients as ever keep lizards, snakes, tortoises and frogs too. One climate per job (all its
+    /// tanks), no water to drain; instead the climate has to be right again and somebody has to pick up the droppings.</summary>
+    public static class TerraJobs
+    {
+        /// <summary>Places whose tanks can be terrariums (no ponds, no sushi bar, no show tanks as big as a bus: a gecko gets lost in there).</summary>
+        public static readonly int[] Places = { 1, 2, 3, 4, 6, 7 };
+        public static bool Can(int loc) => System.Array.IndexOf(Places, loc) >= 0;
+        public static Biome BiomeOf(JobOffer j)
+        {
+            var r = new System.Random(j.seed * 13 + 5);
+            if (j.loc == 1) return Biome.Woodland; // (Edna has a tortoise, not a dragon)
+            return (Biome)r.Next(3);
+        }
+        static string Zone(Biome b) => b == Biome.Desert ? "a desert" : b == Biome.Woodland ? "a woodland" : "a rainforest";
+
+        static readonly Dictionary<int, string[]> Titles = new Dictionary<int, string[]>
+        {
+            { 1, new[] { "Older Than Edna", "The Tortoise at Number One", "Speedy Needs a Bath" } },
+            { 2, new[] { "There's Something in the Dorm", "No Pets Allowed (Shh)", "Roommate with Scales" } },
+            { 3, new[] { "Open Wide, Little Dragon", "Scale and Polish", "Tooth, Claw and Glass" } },
+            { 4, new[] { "Mum, He's Out Again!", "Who Fed Him Pizza?", "Show and Tell Emergency" } },
+            { 6, new[] { "Dragons for Lady Goldfinch", "Cold Blood, Old Money", "The Orangery Wing" } },
+            { 7, new[] { "Cold-Blooded Research", "Specimen 12 Is Shedding", "Do Not Lick the Specimens" } },
+        };
+        static readonly Dictionary<int, string[]> Blurbs = new Dictionary<int, string[]>
+        {
+            { 1, new[] { "Edna's tortoise has outlived three husbands and two carpets. He deserves a clean home.", "Edna inherited a terrarium from the lady next door. She thought it was a very quiet aquarium." } },
+            { 2, new[] { "Kevin swears it's a plant. The plant has eyes, and its glass is filthy.", "Kevin's roommate has four legs and never does the dishes. The housing inspector comes tomorrow." } },
+            { 3, new[] { "Dr. Molar swapped the fish for something with teeth. The patients are staring at the smears on the glass.", "A pet that sheds in the waiting room calms nobody. Please tidy up its home." } },
+            { 4, new[] { "The kids promised to look after it. That was in spring.", "Mrs. Pemberton found out where the smell comes from. She would like it gone before dinner." } },
+            { 6, new[] { "Lady Goldfinch's terrariums came from an expedition. So did the dirt, it seems.", "Jenkins refuses to go near the glass. Something in there winked at him." } },
+            { 7, new[] { "Dr. Kraken now studies animals that breathe air. Mostly. Wear gloves.", "One of them glows, one of them hums and the glass is opaque. The doctor blames the budget." } },
+        };
+        static readonly string[] SetupTitles = { "A Desert in the Living Room", "Some Rain Required", "Home, Sweet Habitat", "Bare Glass, Big Plans", "Jungle in a Box" };
+        static readonly string[] SetupBlurbs =
+        {
+            "{0} bought an empty terrarium and wants {1} in it. Floor, wall, lamps, decor and animals are all in the van.",
+            "{0} would like {1} behind glass, ready to live in: floor first, then the wall, decor and lamps. Get the climate right, and let the animals in last.",
+        };
+
+        public static string Text(JobOffer j, Dictionary<int, string[]> from, System.Random r) { var a = from.TryGetValue(j.loc, out var x) ? x : from[4]; return a[r.Next(a.Length)]; }
+
+        public static JobOffer Make(int loc, System.Random rng, int level)
+        {
+            var def = Locations.Def(loc); var j = new JobOffer { loc = loc, seed = rng.Next(1, 1000000), client = def.client, water = Water.Land }; var biome = BiomeOf(j);
+            j.title = Text(j, Titles, rng); int t = 0; void Add(Task x) { t |= 1 << (int)x; }
+            j.dirt = Mathf.Clamp(105 + def.level * 11 + rng.Next(-20, 35), 60, 220);
+            Add(Task.GlassIn); Add(Task.GlassOut); Add(Task.Climate); bool deep = rng.NextDouble() < 0.6;
+            if (deep) { Add(Task.Catch); Add(Task.Return); }
+            Add(Task.Junk); j.junk = 2 + rng.Next(0, 3);
+            if (rng.NextDouble() < 0.6) Add(Task.Decor);
+            // a desert is cold without its lamp; the forests are mostly just dried out
+            if (biome == Biome.Desert || rng.NextDouble() < 0.4) { Add(Task.Equip); j.broken = 1 + (rng.NextDouble() < 0.25 + def.level * 0.04 ? 1 : 0); }
+            if (rng.NextDouble() < 0.3) { Add(Task.Rearrange); j.decorWanted = 1 + rng.Next(0, 3); }
+            if (level >= 3 && deep && rng.NextDouble() < 0.35) Add(Task.GravelSwap); else if (j.dirt > 100 || rng.NextDouble() < 0.5) Add(Task.Gravel);
+            j.tasks = t; int nt = 0; for (int i = 0; i < (int)Task.Count; i++) if (j.Has((Task)i)) nt++;
+            float area = Jobs.Area(loc); bool venue = Locations.IsVenue(loc);
+            j.fish = Mathf.Clamp(Mathf.RoundToInt(area * (venue ? 0.6f : 1.3f) + rng.Next(0, 3)), 1, venue ? 12 : 7);
+            j.pay = Mathf.RoundToInt((75 + def.level * 60 + nt * 20 + area * 42) * (0.9f + (float)rng.NextDouble() * 0.3f) * (venue ? 1.4f : 1f));
+            j.stars = Mathf.Clamp(def.level / 2 + 1, 1, 5);
+            j.blurb = Text(j, Blurbs, rng) + " It's " + Zone(biome) + " in there: " + Need(biome) + (j.broken > 0 ? " The lamp gave up, a new one is by the van." : "") + (j.Has(Task.GravelSwap) ? " They want a new floor, too: it came with the van." : "") + (j.decorWanted > 0 ? " New decorations are packed." : "");
+            return j;
+        }
+        static string Need(Biome b) => b == Biome.Desert ? "warm and dry." : b == Biome.Woodland ? "mild, not too dry." : "warm and dripping wet. Bring the spray bottle.";
+
+        /// <summary>A bare terrarium to furnish from scratch.</summary>
+        public static JobOffer MakeSetup(int loc, System.Random rng, int level)
+        {
+            var def = Locations.Def(loc); var j = new JobOffer { loc = loc, seed = rng.Next(1, 1000000), client = def.client, water = Water.Land }; var biome = BiomeOf(j);
+            j.title = SetupTitles[biome == Biome.Desert ? rng.Next(2) * 2 : biome == Biome.Rainforest ? new[] { 1, 4 }[rng.Next(2)] : 2 + rng.Next(2)];
+            j.blurb = string.Format(SetupBlurbs[rng.Next(SetupBlurbs.Length)], def.client, Zone(biome));
+            foreach (var x in new[] { Task.Pour, Task.Rearrange, Task.Install, Task.Stock, Task.GlassOut, Task.Climate }) j.tasks |= 1 << (int)x;
+            j.dirt = 70; j.decorWanted = 3 + rng.Next(0, 3); float area = Jobs.Area(loc);
+            j.fish = Mathf.Clamp(Mathf.RoundToInt(area * (Locations.IsVenue(loc) ? 0.5f : 1.1f) + rng.Next(1, 3)), 1, Locations.IsVenue(loc) ? 10 : 6);
+            j.pay = Mathf.RoundToInt((140 + def.level * 82 + 6 * 26 + area * 58) * (0.9f + (float)rng.NextDouble() * 0.25f)); j.stars = Mathf.Clamp(def.level / 2 + 1, 1, 5);
+            return j;
+        }
+
+        public static string Name(Task t, JobOffer j)
+        {
+            switch (t)
+            {
+                case Task.Catch: return "Net the animals (into the carrier)";
+                case Task.GlassIn: return "Brush the glass inside";
+                case Task.Gravel: return "Sift the floor clean (vacuum)";
+                case Task.Decor: return "Scrub decor & plants";
+                case Task.Equip: return "Replace the broken lamp or gear";
+                case Task.Return: return "Let the animals back in";
+                case Task.Junk: return "Pick up what they left behind";
+                case Task.GravelSwap: return "New floor (scoop out, pour in)";
+                case Task.Climate: return "Get the climate right";
+                case Task.Pour: return "Pour in the new floor";
+                case Task.Rearrange: return j.Setup ? "Decorate (" + j.decorWanted + " pieces)" : null;
+                case Task.Install: return "Put up the wall, install the lamps";
+                case Task.Stock: return "Let the animals move in";
+                case Task.GlassOut: return j.Setup ? "Wipe off the fingerprints" : null;
+            }
+            return null;
+        }
+        public static string Short(Task t)
+        {
+            switch (t)
+            {
+                case Task.Catch: return "Catch animals"; case Task.Return: return "Return animals"; case Task.Gravel: return "Floor"; case Task.GravelSwap: return "New floor"; case Task.Pour: return "Pour floor";
+                case Task.Junk: return "Droppings"; case Task.Stock: return "Move in"; case Task.Equip: return "Lamps"; case Task.Install: return "Install lamps";
+            }
+            return null;
+        }
+
+        static readonly Dictionary<int, string[]> Lines = new Dictionary<int, string[]>
+        {
+            { 1, new[] { "He's a hundred and four, dear. He likes the radio.", "He ate my slippers. Both of them.", "Mind his shell, I just polished it." } },
+            { 2, new[] { "If anyone asks, that's a houseplant.", "He pays no rent, but he eats the spiders.", "Dude, he licked his own eye. Did you see that?" } },
+            { 3, new[] { "It has never needed a filling. Remarkable.", "Patients love it. From over there.", "Please close the lid. PLEASE close the lid." } },
+            { 4, new[] { "Kids! That is NOT a hat!", "Was that its tail? Is it supposed to do that?", "Last week it sat in the bread bin." } },
+            { 6, new[] { "They dine better than most of my guests.", "Jenkins, stop hiding behind the curtain.", "It matches the curtains. That's why I bought it." } },
+            { 7, new[] { "Do not lick the specimens. I will not say it again.", "That one has learned to open doors. Hm.", "It sheds every Tuesday. We don't know why." } },
+        };
+        public static string Line(JobOffer j, System.Random r) => Text(j, Lines, r);
+    }
+
+    public partial class World
+    {
+        static int TerraFloorPick(System.Random rng, Biome b, int level, int not)
+        {
+            var pool = new List<int>(); foreach (int f in TerraSets.Floors[(int)b]) if (f != not && FloorArt.Get(f).level <= level + 2 && !pool.Contains(f)) pool.Add(f);
+            if (pool.Count == 0) foreach (int f in TerraSets.Floors[(int)b]) if (f != not) pool.Add(f); return pool[rng.Next(pool.Count)];
+        }
+        static int TerraWallPick(System.Random rng, Biome b, int level)
+        {
+            var pool = new List<int>(); foreach (int w in TerraSets.Walls[(int)b]) if (BackArt.Get(w).level <= level + 2) pool.Add(w); if (pool.Count == 0) pool.AddRange(TerraSets.Walls[(int)b]); return pool[rng.Next(pool.Count)];
+        }
+        static int TerraTier(int level) => Mathf.Clamp(1 + level / 4, 1, 3);
+        static List<EquipType> TerraGear(System.Random rng, Biome b, bool all)
+        {
+            var l = new List<EquipType> { EquipType.Heater, EquipType.Light }; if (b == Biome.Rainforest && (all || rng.NextDouble() < 0.45)) l.Add(EquipType.Filter); return l;
+        }
+        /// <summary>Which animals live in this tank: one kind (two in a big one), none longer than half of it.</summary>
+        List<FishSpecies> TerraFolk(System.Random rng, Biome b, Vector3 size, int n, int maxR)
+        {
+            if (Meta.I.job != null && Meta.I.job.loc == 1 && FishDB.ByName("Red-footed Tortoise") is FishSpecies old) return new List<FishSpecies> { old }; // (Edna's has outlived three husbands)
+            var l = TerraSets.Pick(rng, b, size.x > 1.5f && n > 2 ? 2 : 1, 0, Mathf.Max(1, maxR), Mathf.Max(0.16f, size.x * 0.55f)); if (l.Count == 0) l = TerraSets.Pick(rng, b, 1, 0, 4, 0.4f);
+            if (l.Count > 1 && !(Mathf.Max(l[0].critter.tMin, l[1].critter.tMin) <= Mathf.Min(l[0].critter.tMax, l[1].critter.tMax) && Mathf.Max(l[0].critter.hMin, l[1].critter.hMin) <= Mathf.Min(l[0].critter.hMax, l[1].critter.hMax))) l.RemoveAt(1); // (a salamander and a python can't agree on the thermostat)
+            return l;
+        }
+
+        /// <summary>Where the pieces of a terrarium go: the big one to one side, the bowl in front, plants along the wall.</summary>
+        static Vector3 TerraSpot(System.Random rng, TankView v, int k, int n)
+        {
+            var s = v.spec.size; float R() => (float)rng.NextDouble() - 0.5f;
+            if (k == 0) return new Vector3(-s.x * 0.22f + R() * 0.08f * s.x, 0, -s.z * 0.06f); if (k == 1) return new Vector3(s.x * (0.3f + R() * 0.08f), 0, s.z * 0.22f);
+            float u = n <= 3 ? 0.55f : (k - 2f) / Mathf.Max(1f, n - 3f); return new Vector3(Mathf.Lerp(-0.42f, 0.43f, u) * s.x + R() * 0.05f * s.x, 0, (k % 2 == 0 ? -0.28f : -0.1f + 0.2f * (k % 3 - 1)) * s.z);
+        }
+
+        public void TestPut(PropRt p, Vector3 at) { E(Op.PropPlace).I(p.id).V(at).Q(Quaternion.identity).I(-1).I(-1); Commit(); }
+        public static Vector3 TestTerraSpot(System.Random rng, TankView v, int k, int n) => TerraSpot(rng, v, k, n);
+        void PopulateTerra(JobOffer j)
+        {
+            var rng = new System.Random(j.seed); var def = Locations.Def(j.loc); var biome = TerraJobs.BiomeOf(j); int maxR = Mathf.Clamp(def.level / 2, 0, 3), left = j.fish, broken = j.broken, junk = j.junk, slots = info.tankSlots.Count;
+            for (int ti = 0; ti < slots; ti++)
+            {
+                var slot = info.tankSlots[ti]; var spec = slot.spec; spec.water = Water.Land; spec.background = TerraWallPick(rng, biome, def.level); spec.substrate = (spec.substrate & ~127) | TerraFloorPick(rng, biome, def.level, -1);
+                var t = S_SpawnTank(spec, slot.pos, slot.yaw, 0f, 0f, Water.Land, rng.Next(1, 99999), (byte)j.dirt, false);
+                // lamps, and in a rainforest maybe rain
+                var gear = TerraGear(rng, biome, false); bool lampOut = false;
+                foreach (var et in gear)
+                {
+                    var ed = ItemDB.LandEquip(et, TerraTier(def.level)); if (ed == null) continue; bool bad = broken > 0 && (et == EquipType.Heater || rng.NextDouble() < 0.35); if (bad) { broken--; if (et == EquipType.Heater) lampOut = true; }
+                    var p = S_SpawnProp(ed.id, Vector3.zero, Quaternion.identity, bad, t.id, (int)et, rng.Next(), (byte)(j.dirt * 0.8f)); jobSlotOrig[t.id * 8 + (int)et] = ed.id; jobEquipIds.Add(p.id);
+                    if (bad) { jobSlotsNeeded[t.id * 8 + (int)et] = 1; S_SpawnProp(ItemDB.Package, LoadSpot(loadNext++), LoadRot, false, -1, -1, 0, 0, ed.id, 1); }
+                }
+                int nd = Mathf.Clamp(Mathf.RoundToInt(spec.size.x * 3.2f + 2 + rng.Next(0, 2)), 3, 14);
+                for (int k = 0; k < nd; k++)
+                {
+                    var pm = k == 0 ? TerraSets.BigOne(biome, rng) : k == 1 ? PM.TWaterBowl : k % 5 == 4 && spec.size.x > 1.5f ? TerraSets.BigOne(biome, rng) : TerraSets.SmallOne(biome, rng); var d = ItemDB.ByModel(pm); if (d == null) continue;
+                    var lp = TerraSpot(rng, t.v, k, nd); lp.y = t.v.baseY - 0.01f; lp = InFront(t.v, d, lp);
+                    var dp = S_SpawnProp(d.id, t.v.LocalToWorld(lp), t.v.transform.rotation * Quaternion.Euler(0, k == 0 ? rng.Next(-25, 26) : rng.Next(360), 0), false, t.id, -1, rng.Next(), (byte)Mathf.Clamp(j.dirt + 20, 0, 255)); jobDecorOrig[dp.id] = d.id;
+                }
+                int nf = ti == slots - 1 ? left : Mathf.Min(left, Mathf.Max(1, Mathf.RoundToInt(j.fish * spec.size.x / TotalWidth()))); left -= nf; var folk = TerraFolk(rng, biome, spec.size, nf, maxR);
+                for (int k = 0; k < nf; k++) { var f = S_SpawnFish(folk[k % folk.Count].id, FC.Tank, t.id, DropSpot(t, folk[k % folk.Count], new Vector3(((float)rng.NextDouble() - 0.5f) * spec.size.x * 0.8f, 0, (float)rng.NextDouble() * spec.size.z * 0.4f)), 0, false, true); jobFish.Add(f.a.uid); jobHome[f.a.uid] = t.id; }
+                int nj = ti == slots - 1 ? junk : Mathf.Min(junk, Mathf.CeilToInt(j.junk / (float)slots)); junk -= nj; for (int k = 0; k < nj; k++) jobJunk.Add(SpawnMess(t, rng).id);
+                // cold if the lamp is out, dried out if nobody sprayed
+                ClimateWant(t, out float wt, out float wh, out _, out _, out _, out _); t.temp = lampOut ? RoomTemp : wt; t.hum = biome == Biome.Desert ? Mathf.Min(wh, RoomHum) : Mathf.Min(wh - 14f, RoomHum + 6f); S_Climate(t);
+            }
+            jobFishTotal = jobFish.Count; S_SpawnProp(ItemDB.Carrier, BucketSpot(), Quaternion.identity);
+            if (j.Has(Task.GravelSwap)) foreach (var t in tanks.Values) { int now = t.v.spec.substrate & 63; jobGravelOrig[t.id] = now; S_SpawnProp(ItemDB.FloorItem(TerraFloorPick(rng, biome, def.level, now)), LoadSpot(loadNext++), LoadRot); }
+            for (int k = 0; k < j.decorWanted; k++) S_SpawnProp(ItemDB.Package, LoadSpot(loadNext++), LoadRot, false, -1, -1, 0, 0, ItemDB.ByModel(TerraSets.SmallOne(biome, rng)).id, 1);
+            JobPeople(j);
+        }
+
+        void PopulateTerraSetup(JobOffer j)
+        {
+            var rng = new System.Random(j.seed); var def = Locations.Def(j.loc); var biome = TerraJobs.BiomeOf(j); int maxR = Mathf.Clamp(def.level / 2, 0, 3), left = j.fish, slots = info.tankSlots.Count;
+            Vector3 Next() => LoadSpot(loadNext++);
+            for (int ti = 0; ti < slots; ti++)
+            {
+                var slot = info.tankSlots[ti]; var spec = slot.spec; spec.water = Water.Land; spec.background = 0; int sub = TerraFloorPick(rng, biome, def.level, -1), wall = TerraWallPick(rng, biome, def.level); spec.substrate = (spec.substrate & ~127) | sub | 64;
+                var t = S_SpawnTank(spec, slot.pos, slot.yaw, 0f, 0f, Water.Land, rng.Next(1, 99999), (byte)j.dirt, false); t.temp = RoomTemp; t.hum = RoomHum; S_Climate(t);
+                S_SpawnProp(ItemDB.FloorItem(sub), Next(), LoadRot); jobBack[t.id] = wall; S_SpawnProp(ItemDB.BackItem(wall), Next(), LoadRot);
+                foreach (var et in TerraGear(rng, biome, true)) { var ed = ItemDB.LandEquip(et, TerraTier(def.level)); if (ed == null) continue; jobSlotsNeeded[t.id * 8 + (int)et] = 1; S_SpawnProp(ItemDB.Package, Next(), LoadRot, false, -1, -1, 0, 0, ed.id, 1); }
+                int nf = ti == slots - 1 ? left : Mathf.Min(left, Mathf.Max(1, Mathf.RoundToInt(j.fish * spec.size.x / TotalWidth()))); left -= nf; if (nf <= 0) continue; var folk = TerraFolk(rng, biome, spec.size, nf, maxR);
+                for (int k = 0; k < folk.Count; k++) { int c = k == folk.Count - 1 ? nf : Mathf.Max(1, nf / 2); nf -= c; if (c <= 0) continue; S_SpawnProp(ItemDB.CritterBox, Next(), LoadRot, false, -1, -1, 0, 0, folk[k].id, c); jobStockTotal += c; }
+            }
+            for (int k = 0; k < j.decorWanted; k++) S_SpawnProp(ItemDB.Package, Next(), LoadRot, false, -1, -1, 0, 0, ItemDB.ByModel(k == 0 ? TerraSets.BigOne(biome, rng) : k == 1 ? PM.TWaterBowl : TerraSets.SmallOne(biome, rng)).id, 1);
+            jobFishTotal = 0; JobPeople(j);
+        }
+
+        /// <summary>The client, and visitors if the place has any.</summary>
+        void JobPeople(JobOffer j)
+        {
+            customerNpc = nextNpcId++; Physics.SyncTransforms(); NavGrid.Invalidate(); var at = CustomerSpot(info.customerPos);
+            E(Op.NpcSpawn).I(customerNpc).I(0).V(at).F(info.customerYaw).I(info.customerLook).Str(j.client); E(Op.NpcGoal).I(customerNpc).V(at).B(0); Commit(); customerStateT = 6f; customerWatching = false; SpawnVisitors();
+        }
+    }
+}

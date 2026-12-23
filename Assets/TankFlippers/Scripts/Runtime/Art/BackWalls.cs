@@ -9,6 +9,7 @@ namespace TF
     {
         static void Sculpt(BackWall w, int type)
         {
+            if (All[type].tile != null) { TerraWall(w, type); return; }
             switch (type)
             {
                 case Rocks: RockWall(w); break;

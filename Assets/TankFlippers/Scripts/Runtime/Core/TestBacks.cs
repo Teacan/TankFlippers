@@ -16,7 +16,7 @@ namespace TF
             var st = new RoomStyle { wallA = Mats.Hex("cfe3d8"), wallB = Mats.Hex("b8d4c6"), wallPattern = 1, floorA = Mats.Hex("b07c52"), floorB = Mats.Hex("6e4a2e") };
             EnvArt.Room(world, new Vector3(-4f, 0, -3.5f), new Vector3(4f, 0, 4.5f), st, null, new List<Vector4> { new Vector4(2, 0.5f, 1.6f, 1.2f), new Vector4(3, -1f, 1.4f, 1.2f) });
             float A(string n, float d) => float.TryParse(Boot.Arg(n) ?? "", out float v) ? v : d;
-            string what = Boot.Arg("what") ?? "backs"; bool floors = what == "floors"; int from = (int)A("from", floors ? 0 : 1), to = Mathf.Min((int)A("to", 99), (floors ? FloorArt.Count : BackArt.Count) - 1);
+            string what = Boot.Arg("what") ?? "backs"; bool floors = what == "floors"; int from = (int)A("from", floors ? 0 : 1), to = Mathf.Min((int)A("to", 99), (floors ? FloorArt.Land : BackArt.Land) - 1);
             if (what == "items") { yield return BackItems(world); yield break; }
             if (what == "sizes") { yield return BackSizes(world); yield break; }
             var size = new Vector3(A("w", 120), A("h", 55), A("d", 50)) * 0.01f; bool dirty = Boot.HasArg("dirty"); string tag = Boot.Arg("shotname") ?? "";
@@ -90,9 +90,9 @@ namespace TF
             for (int k = 0; k < sizes.Length + TankShape.Count - 1; k++)
             {
                 var sz = k < sizes.Length ? sizes[k] : new Vector3(1.2f, 0.7f, 0.8f); int shape = k < sizes.Length ? 0 : k - sizes.Length + 1;
-                for (int i = 0; i < Mathf.Max(BackArt.Count, FloorArt.Count); i++)
+                for (int i = 0; i < Mathf.Max(BackArt.Land, FloorArt.Land); i++)
                 {
-                    var spec = new TankSpec { size = sz, stand = 1, standHeight = 0.7f, background = i % BackArt.Count, substrate = (i * 5 + k) % FloorArt.Count, seed = 31 * k + i, shape = shape };
+                    var spec = new TankSpec { size = sz, stand = 1, standHeight = 0.7f, background = i % BackArt.Land, substrate = (i * 5 + k) % FloorArt.Land, seed = 31 * k + i, shape = shape };
                     sw.Restart(); var tv = TankView.Build(world, spec, new Vector3(0, 0, -3f), 0, 0); float ms = (float)sw.Elapsed.TotalMilliseconds; n++; total += ms;
                     string id = BackArt.Get(spec.background).name + " + " + FloorArt.Get(spec.substrate).name + " in " + sz + " shape " + shape; if (ms > worst) { worst = ms; wn = id; }
                     if (tv.backDirt != null) { float r = Reach(tv); if (r < 0.985f) { off++; Log("  only " + (r * 100).ToString("0.0") + "% of the wall can be scrubbed: " + id + "  REACH FAIL"); } }
@@ -135,10 +135,10 @@ namespace TF
             var w = World.I; var me = NetBoot.LocalId; Meta.I.tutorialDone = true; Meta.I.xp = 20000; Meta.I.money = 5000; w.S_Meta(); HUD.CloseAllPopups();
             var t = FirstTank(); int tid = t.id; int money = Meta.I.money;
             // 1. the old save's number formats
-            int p3 = ItemDB.PackSpec(5.95f, 2.45f, 2.95f, 6, 4, BackArt.Count - 1, TankShape.Count - 1); var s3 = ItemDB.CustomSpec(p3, 1);
+            int p3 = ItemDB.PackSpec(5.95f, 2.45f, 2.95f, 6, 4, BackArt.Land - 1, TankShape.Count - 1); var s3 = ItemDB.CustomSpec(p3, 1);
             var s2 = ItemDB.CustomSpec(23 | 13 << 7 | 7 << 13 | 2 << 19 | (1 * 6 + 5) << 22 | 3 << 27 | 1 << 30, 1);
             Bk("packed specs: v3 " + s3.size.ToString("0.00") + " back " + s3.background + " stand " + s3.stand + " shape " + s3.shape + ", v2 " + s2.size.ToString("0.00") + " back " + s2.background,
-                p3 != -1 && s3.background == BackArt.Count - 1 && s3.stand == 4 && s3.frame == 6 && s3.shape == TankShape.Count - 1 && Mathf.Abs(s3.size.x - 5.95f) < 0.01f && Mathf.Abs(s3.size.y - 2.45f) < 0.01f && Mathf.Abs(s3.size.z - 2.95f) < 0.01f
+                p3 != -1 && s3.background == BackArt.Land - 1 && s3.stand == 4 && s3.frame == 6 && s3.shape == TankShape.Count - 1 && Mathf.Abs(s3.size.x - 5.95f) < 0.01f && Mathf.Abs(s3.size.y - 2.45f) < 0.01f && Mathf.Abs(s3.size.z - 2.95f) < 0.01f
                 && s2.background == 5 && s2.stand == 1 && s2.frame == 2 && s2.shape == 3 && Mathf.Abs(s2.size.x - 1.35f) < 0.01f);
             // 2. buy one and put it up
             int item = ItemDB.BackItem(BackArt.Rocks);

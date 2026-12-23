@@ -83,6 +83,9 @@ namespace TF
                 case "toollook": yield return TestBot.ToolLook(); break;
                 case "looks": yield return TestBot.LooksTest(); break;
                 case "backs": yield return TestBot.Backs(world); break;
+                case "terra": yield return TestBot.Terra(transform); break;
+                case "terrahost": yield return TestBot.TerraHost(); break;
+                case "terrajoin": yield return TestBot.TerraJoin(); break;
                 case "putup": yield return TestBot.PutUp(); break;
                 case "lakehost": yield return TestBot.LakeHost(); break;
                 case "lakejoin": yield return TestBot.LakeJoin(); break;

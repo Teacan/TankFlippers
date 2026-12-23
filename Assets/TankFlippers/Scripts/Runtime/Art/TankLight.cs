@@ -20,6 +20,9 @@ namespace TF
             {
                 case PM.LightReef: return (new Color(0.62f, 0.78f, 1f), 1.5f);
                 case PM.LightSpectrum: return (new Color(1f, 0.86f, 0.95f), 1.3f);
+                case PM.TUVStrip: return (new Color(0.93f, 0.95f, 1f), 0.95f);
+                case PM.TUVTwin: return (new Color(0.95f, 0.96f, 1f), 1.15f);
+                case PM.TSunDeck: return (new Color(1f, 0.95f, 0.82f), 1.35f);
                 default: return (new Color(1f, 0.96f, 0.88f), 1.0f);
             }
         }

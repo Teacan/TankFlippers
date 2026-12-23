@@ -4,7 +4,7 @@ using UnityEngine;
 
 namespace TF
 {
-    public enum Water : byte { None, Fresh, Salt, Brackish }
+    public enum Water : byte { None, Fresh, Salt, Brackish, /* a terrarium: no water at all */ Land }
     public enum Rarity : byte { Common, Uncommon, Rare, Epic, Legendary }
     public enum FishCat : byte { Normal, Goofy, Absurd, Horror }
     public enum Body : byte { Fish, Eel, Ray, Round, Seahorse, Box, Blob, Shark, Disc, Rock, Bread, Axolotl, Banana }
@@ -46,6 +46,8 @@ namespace TF
         public float speed = 1f;
         public int price;
         public float tempC = 25f;
+        /// <summary>A land animal (terrariums, CritterDB); null for a fish.</summary>
+        public Critter critter;
 
         public bool Has(Feat f) => (feats & f) != 0;
 
@@ -67,7 +69,7 @@ namespace TF
         public FishSpecies Pr(int p) { price = p; return this; }
 
         public string RarityName => rarity.ToString().ToUpper();
-        public string WaterName => water == Water.Fresh ? "Freshwater" : water == Water.Salt ? "Saltwater" : water == Water.Brackish ? "Brackish" : "Any";
+        public string WaterName => water == Water.Fresh ? "Freshwater" : water == Water.Salt ? "Saltwater" : water == Water.Brackish ? "Brackish" : water == Water.Land ? "Terrarium" : "Any";
     }
 
     public static class FishDB
@@ -90,7 +92,7 @@ namespace TF
             }
         }
 
-        static FishSpecies N(string name, string latin, Water w, Rarity r, FishCat cat, string desc)
+        internal static FishSpecies N(string name, string latin, Water w, Rarity r, FishCat cat, string desc)
         {
             var s = new FishSpecies { id = All.Count, name = name, latin = latin, water = w, rarity = r, cat = cat, desc = desc };
             s.price = r == Rarity.Common ? 12 : r == Rarity.Uncommon ? 45 : r == Rarity.Rare ? 220 : r == Rarity.Epic ? 1100 : 6000;
@@ -313,6 +315,9 @@ namespace TF
                 .Shape(Body.Fish, 0.32f, 0.27f, 0.21f, 0.45f, 0.6f).T(Tail.Veil, 1.8f).D(Dorsal.Long, 0.8f, 1.8f).Col("#F4F0E6", "#1E1E1E", "#F2A21F", "#FFFFFF").P(Pattern.Patches, 1.2f).F(Feat.Whiskers).B(Behave.Lazy, 0.8f).Pr(380);
             N("Lawn Gnomefish", "Gnomus hortensis", Fr, E, Ab, "Wears a pointy red hat. Nobody has ever seen it move. It is always somewhere else when you look back.")
                 .Shape(Body.Round, 0.12f, 0.5f, 0.36f, 0.5f, 0.7f).T(Tail.Round, 0.8f).D(Dorsal.None).Col("#3A6AD0", "#F4F0E6", "#D82A2A", "#FFE0C8", "#3A6AD0").P(Pattern.Plain).F(Feat.PartyHat | Feat.Mustache).E(1.2f).B(Behave.Still, 0.3f).Pr(1400);
+
+            // ================================================================ LAND (terrariums; keep last, new ones go to the end of CritterDB)
+            CritterDB.AddAll();
         }
 
         /// <summary>Fish that live in garden ponds (pond jobs roll from these).</summary>

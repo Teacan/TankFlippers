@@ -62,3 +62,6 @@ Thumbs.db
 # Radio songs: rendered intermediates (Tools/music/make.py)
 /Tools/music/out/
 __pycache__/
+
+# Blender backups
+*.blend1

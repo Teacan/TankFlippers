@@ -12,7 +12,7 @@ namespace TF
             PropSpawn = 7, PropPlace = 8, PropHold = 9, PropRemove = 10, PropBroken = 11, PropThrow = 12,
             FishSpawn = 13, FishMove = 14, FishRemove = 15, Strokes = 16, DirtSnap = 17, Fx = 18, Toast = 19,
             Chat = 20, Meta = 21, NpcSpawn = 22, NpcGoal = 23, NpcRemove = 24, NpcSay = 25, PropContent = 26,
-            Sound = 27, Popup = 28, DirtClear = 29, Caught = 30, Hose = 31, NpcReact = 32, Air = 33, Lights = 34, Gravel = 35, PropParts = 36, Night = 37, Van = 38, Bench = 39, Tiny = 40, Growth = 41, TankMove = 42, Puddle = 43, Ride = 44, Lift = 45, Feed = 46, Backdrop = 47, Radio = 60;
+            Sound = 27, Popup = 28, DirtClear = 29, Caught = 30, Hose = 31, NpcReact = 32, Air = 33, Lights = 34, Gravel = 35, PropParts = 36, Night = 37, Van = 38, Bench = 39, Tiny = 40, Growth = 41, TankMove = 42, Puddle = 43, Ride = 44, Lift = 45, Feed = 46, Backdrop = 47, Climate = 48, Radio = 60;
     }
 
     public class TankRt
@@ -40,6 +40,9 @@ namespace TF
         public float gravelOut; public bool pouring; public float sentGravel;
         /// <summary>Server: food in the water: seconds the fish still go for it, and where it was poured in (tank-local).</summary>
         public float feedT; public Vector3 feedAt;
+        /// <summary>A terrarium: no water, but a climate (WorldTerra).</summary>
+        public bool Land => type == Water.Land;
+        public float temp = 24f, hum = 45f, sentTemp = -99, sentHum = -99; public TerraMap map; public List<PropRt> local /* a display terrarium in a store, not part of the world */; public float climWarnAt = -99; public byte foodKind = 255; // 255 = the mix, else a Diet
     }
 
     public class PropRt
@@ -226,10 +229,11 @@ namespace TF
                 case Op.Lift: ApplyLift(r); break;
                 case Op.Feed:
                     {
-                        int tid = r.I(); var at = r.V(); ulong who = r.U();
-                        if (synced && tanks.TryGetValue(tid, out var ft)) Feeding.Begin(ft, at, who);
+                        int tid = r.I(); var at = r.V(); ulong who = r.U(); byte food = r.B();
+                        if (synced && tanks.TryGetValue(tid, out var ft)) Feeding.Begin(ft, at, who, food);
                         break;
                     }
+                case Op.Climate: ApplyClimate(r); break;
                 case Op.Radio: TF.Radio.Get().Apply(Cue.Read(r)); break;
                 case Op.Lights:
                     {
@@ -613,7 +617,7 @@ namespace TF
         /// <summary>The water in <paramref name="t"/> is too shallow for a fish of this size to swim in.</summary>
         public static bool Stranded(TankRt t, FishSpecies sp, bool shown)
         {
-            var v = t.v; if (v == null) return false;
+            var v = t.v; if (v == null || sp.critter != null) return false; // (land animals stand on their own feet)
             float top = shown ? v.WaterTopLocal : v.glassBottom + v.spec.size.y * 0.92f * t.level;
             return top - v.baseY < Mathf.Max(0.025f, sp.length * 0.3f);
         }
@@ -645,7 +649,8 @@ namespace TF
 
         void DoMoveFish(FishRt f, FC c, int cid, Vector3 pos, float sick, bool dead, bool stolen, bool hot)
         {
-            f.c = c; f.cid = cid; f.a.sick = sick; f.stolen = stolen; f.hot = hot;
+            if (f.c != c || f.cid != cid) { f.a.mind = null; f.a.surf = 0; } // (a new home: start thinking afresh, on the ground)
+            f.a.sentSick = sick; f.c = c; f.cid = cid; f.a.sick = sick; f.stolen = stolen; f.hot = hot;
             f.a.state = dead ? FishState.Dead : c == FC.Tank ? FishState.Swim : c == FC.Floor ? FishState.Floor : c == FC.Bucket ? FishState.Bucket : c == FC.Pocket ? FishState.Pocket : FishState.Netted;
             f.a.pos = pos; f.netPos = pos; f.hasNet = false;
             f.a.dryTime = 0;
@@ -659,6 +664,7 @@ namespace TF
             f.v.transform.localPosition = pos;
             f.v.dead = dead;
             f.v.pale = sick;
+            f.v.held = c == FC.Net || c == FC.Bucket || c == FC.Bag;
             f.v.flopping = c == FC.Floor && !dead;
             f.v.viewModel = c == FC.Net && (ulong)cid == NetBoot.LocalId;
             bool visible = c == FC.Tank || c == FC.Floor || c == FC.Net || c == FC.Bucket;
@@ -711,11 +717,11 @@ namespace TF
         void UpdateAir()
         {
             if (glowMpb == null) glowMpb = new MaterialPropertyBlock();
-            foreach (var t in tanks.Values) if (t.v != null) { t.v.airRate = 3f; ledTmp[t.id] = null; }
+            foreach (var t in tanks.Values) if (t.v != null) { t.v.airRate = t.Land ? 0f : 3f; ledTmp[t.id] = null; if (t.Land) { t.v.SetHeat(0, false); t.v.SetMister(0); } }
             foreach (var p in props.Values)
             {
                 // an LED only shines while it's plugged into a tank
-                if (p.def != null && p.def.equip == EquipType.Light && p.v != null && p.v.rend != null)
+                if (p.def != null && (p.def.equip == EquipType.Light || p.def.land && p.def.equip == EquipType.Heater) && p.v != null && p.v.rend != null)
                 {
                     bool shine = p.tank >= 0 && p.slot >= 0 && !p.broken;
                     p.v.rend.GetPropertyBlock(glowMpb);
@@ -723,7 +729,13 @@ namespace TF
                     p.v.rend.SetPropertyBlock(glowMpb);
                 }
                 if (p.tank < 0 || p.slot < 0 || p.broken || p.def == null || !tanks.TryGetValue(p.tank, out var t) || t.v == null) continue;
-                if (p.def.equip == EquipType.AirPump) t.v.airRate += 26f;
+                if (t.Land)
+                {
+                    if (p.def.equip == EquipType.Heater) t.v.SetHeat(p.def.tier, p.def.model != PM.TCeramicHeater);
+                    else if (p.def.equip == EquipType.Filter) t.v.SetMister(p.def.tier);
+                    else if (p.def.equip == EquipType.Light) ledTmp[t.id] = p.def;
+                }
+                else if (p.def.equip == EquipType.AirPump) t.v.airRate += 26f;
                 else if (p.def.equip == EquipType.Filter) t.v.airRate += 9f;
                 else if (p.def.equip == EquipType.Light) ledTmp[t.id] = p.def;
             }
@@ -777,7 +789,8 @@ namespace TF
                         a.pitch = Mathf.LerpAngle(a.pitch, f.netPitch, k);
                     }
                     f.v.transform.localPosition = a.pos;
-                    f.v.transform.localRotation = a.state == FishState.Dead ? Quaternion.Euler(0, a.yaw, 0) : FishSim.Rot(a);
+                    var want = a.state == FishState.Dead ? Quaternion.Euler(0, a.yaw, 0) : FishSim.Rot(a);
+                    f.v.transform.localRotation = a.sp.critter != null ? Quaternion.Slerp(f.v.transform.localRotation, want, 1f - Mathf.Exp(-9f * dt)) : want; // (up a wall in one smooth move)
                     f.v.swimSpeed01 = a.speed01;
                     // too little water to swim in: lying on its side on the gravel, flopping
                     bool stranded = a.state != FishState.Dead && tanks.TryGetValue(f.cid, out var st) && Stranded(st, a.sp, true);
@@ -802,14 +815,15 @@ namespace TF
                         var wig = wet ? new Vector3(Mathf.Sin(Time.time * 3.1f + idx) * 0.03f, Mathf.Sin(Time.time * 2.3f + idx * 2) * 0.02f, 0) : Vector3.zero;
                         f.v.transform.position = hp.pos + hp.rot * (new Vector3((idx - 1) * 0.04f, 0, 0) + wig);
                         f.v.transform.rotation = hp.rot * Quaternion.Euler(0, 90 + (wet ? Mathf.Sin(Time.time * 4f + idx) * 30f : 0), 0);
-                        f.v.flopping = !wet;
+                        f.v.flopping = !wet || a.sp.critter != null && Mathf.Sin(Time.time * 0.9f + a.uid) > -0.3f;
                         if (wet) f.v.swimSpeed01 = 1f;
                         f.v.viewModel = np.IsOwner && !wet;
                     }
                 }
                 else if (f.c == FC.Bucket)
                 {
-                    if (props.TryGetValue(f.cid, out var b))
+                    if (props.TryGetValue(f.cid, out var b) && a.sp.critter != null) { InCarrier(f, b); continue; }
+                    if (props.TryGetValue(f.cid, out b))
                     {
                         int pct = BucketPct(b);
                         if (pct < BucketLow)
@@ -834,6 +848,7 @@ namespace TF
                 }
                 else if (f.c == FC.Floor)
                 {
+                    if (a.sp.critter != null) { Scurry(f, dt); continue; }
                     // flop around on the floor
                     if (a.state != FishState.Dead)
                     {

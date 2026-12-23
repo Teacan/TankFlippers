@@ -3266,6 +3266,8 @@ namespace TF
                 Phone.I.GoPublic(a); yield return new WaitForSeconds(1.2f);
                 yield return Boot.Shot(pre + "phone" + a + "_" + names[a]);
             }
+            Phone.I.ScrollTo(0);
+            yield return new WaitForSeconds(0.6f); yield return Boot.Shot(pre + "phone12b_trophies"); // (the end of the list)
             Phone.I.TrophyTab(1); yield return new WaitForSeconds(1.0f);
             yield return Boot.Shot(pre + "phone" + names.Length + "_stats");
             // a tier-up during play toasts on this peer (the counters above arrived silently with the session's first seconds)
@@ -4466,7 +4468,7 @@ namespace TF
                 int shape = sh % TankShape.Count;
                 int k = (sh - 1) % 4; float z = sh <= 4 ? -2.6f : 1.2f;
                 var spec = ItemDB.CustomSpec(ItemDB.PackSpec(1.05f, 0.55f, 0.42f, (sh * 3) % 7, 1 + sh % 4, 1 + sh % 5, shape), 10 + sh);
-                spec.substrate = sh * 3 % FloorArt.Count;
+                spec.substrate = sh * 3 % FloorArt.Land;
                 made.Add(w.S_SpawnTank(spec, new Vector3(xs[k], 0, z), 0, 0.9f, 0.05f, Water.Fresh, 40 + sh, 150, true));
             }
             yield return new WaitForSeconds(1.2f);

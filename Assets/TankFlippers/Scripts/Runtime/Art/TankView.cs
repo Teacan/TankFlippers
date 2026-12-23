@@ -30,7 +30,7 @@ namespace TF
     }
 
     /// <summary>Visual + physical representation of an aquarium. Built locally and identically on every peer.</summary>
-    public class TankView : MonoBehaviour
+    public partial class TankView : MonoBehaviour
     {
         public TankSpec spec;
         public int index;
@@ -83,7 +83,8 @@ namespace TF
         public bool RockWall => rockWall != null;
         /// <summary>The sculpted back wall as it is drawn (null: glass or a poster).</summary>
         public MeshFilter WallFilter => rockWall != null ? rockWall.GetComponent<MeshFilter>() : null;
-        public float WaterTopLocal => glassBottom + spec.size.y * 0.92f * Mathf.Clamp01(shownLevel < 0 ? level : shownLevel);
+        /// <summary>The water's surface (tank space). A terrarium has none: there it is the height of its lid, where nets and food come in.</summary>
+        public float WaterTopLocal => Land ? glassBottom + spec.size.y * 0.93f : glassBottom + spec.size.y * 0.92f * Mathf.Clamp01(shownLevel < 0 ? level : shownLevel);
         public float WaterTopWorld => transform.TransformPoint(new Vector3(0, WaterTopLocal, 0)).y;
 
         public Bounds SwimBoundsLocal
@@ -208,7 +209,7 @@ namespace TF
                     return baseH * (0.75f + back * 0.6f) + (n - 0.5f) * baseH * 0.35f;
                 };
                 substrateType = spec.substrate & 63; substrateH = baseH;
-                var g = Mats.MakeObj("Substrate", SubstrateMesh(substrateType, out var growth, out float sway), Mats.Bed, transform, false);
+                var g = Mats.MakeObj("Substrate", SubstrateMesh(substrateType, out var growth, out float sway), BedMat(substrateType), transform, false);
                 substrateObj = g;
                 g.GetComponent<MeshRenderer>().receiveShadows = true;
                 baseY = glassBottom + baseH * 0.9f;
@@ -283,6 +284,7 @@ namespace TF
                 float t = 0.012f;
                 var glassMat = Mats.Glass();
                 glassMat.renderQueue = 3000;
+                if (spec.water == Water.Land) { glassMat.SetColor("_AlgaeColor", Mats.Hex("d9d0b4")); glassMat.SetColor("_AlgaeColor2", Mats.Hex("a08a62")); } // (dry glass: limescale and dust, no algae)
                 if (!pond) glassFadeMat = glassMat;
                 if (pond)
                 {
@@ -377,9 +379,10 @@ namespace TF
             // bubbles inside the tank (driven by air pump state)
             var bubbleAt = pond ? new Vector3(slots[(int)EquipType.AirPump].localPosition.x, baseY + 0.02f, -s.z * 0.5f + 0.2f) // under the aerator's air lines
                                 : new Vector3(s.x * 0.5f - 0.1f, baseY + 0.02f, -s.z * 0.5f + 0.06f);
-            bubbles = Fx.MakeBubbles(transform, bubbleAt, s.y * 0.9f);
-            if (Giant) { var bm = bubbles.main; bm.scalingMode = ParticleSystemScalingMode.Hierarchy; }
+            if (!Land) bubbles = Fx.MakeBubbles(transform, bubbleAt, s.y * 0.9f); // (dry in a terrarium)
+            if (Giant && bubbles != null) { var bm = bubbles.main; bm.scalingMode = ParticleSystemScalingMode.Hierarchy; }
             if (pond) BuildLilies(s, rng);
+            if (Land) { TerraSlots(); BuildTerra(); }
             PlaceBackGear();
 
             SetWater(level, murk, waterType);
@@ -447,7 +450,7 @@ namespace TF
                 /// <summary>Heater, skimmer and the air stone stand at the back: in front of whatever wall is there.</summary>
         void PlaceBackGear()
         {
-            if (spec.Pond) return;
+            if (spec.Pond || Land) return;
             var s = spec.size; float top = glassBottom + s.y;
             void Put(EquipType t, float z, float half) { var sl = slots[(int)t]; var p = sl.localPosition; float w = BackZ(p.x, half, p.y, Mathf.Min(top, p.y + 0.4f)); sl.localPosition = new Vector3(p.x, p.y, Mathf.Max(z, w + z + s.z * 0.5f - 0.015f)); }
             Put(EquipType.Heater, -s.z * 0.5f + 0.035f, 0.03f); Put(EquipType.Skimmer, -s.z * 0.5f + 0.07f, 0.07f);
@@ -817,6 +820,7 @@ namespace TF
         Mesh SubstrateMesh(int type, out Mesh growth, out float sway)
         {
             var s = spec.size; var hf = subHf; var def = FloorArt.Get(type);
+            if (def.tile != null) return TerraFloor.Build(type, s.x, s.z, glassBottom, hf, spec.seed, out growth, out sway);
             bool coarse = def.coarse, pond = spec.Pond;
             bool sides = coarse && def.density > 0 && !shaped && !pond;
             float qf = Mathf.Clamp(Mathf.Min(s.x, s.z) / 0.45f, 0.7f, 2.2f);
@@ -928,6 +932,8 @@ namespace TF
             return mb.ToMesh("substrate");
         }
 
+        Material BedMat(int type) => FloorArt.Get(type).tile != null ? TerraFloor.Mat(type, spec.size.x, spec.size.z) : Mats.Bed;
+
         GameObject growthObj;
         /// <summary>What grows (or lies loose) on the floor: a second mesh whose tips sway. It wears the floor's dirt.</summary>
         void Growth(Mesh m, float sway)
@@ -998,7 +1004,7 @@ namespace TF
                 substrateType = type;
                 var mf = substrateObj.GetComponent<MeshFilter>();
                 gravel.label = FloorArt.Get(type).name;
-                if (mf != null) { var old = mf.sharedMesh; mf.sharedMesh = SubstrateMesh(type, out var growth, out float sway); if (old != null) Destroy(old); Growth(growth, sway); }
+                if (mf != null) { var old = mf.sharedMesh; mf.sharedMesh = SubstrateMesh(type, out var growth, out float sway); if (old != null) Destroy(old); substrateObj.GetComponent<MeshRenderer>().sharedMaterial = BedMat(type); Growth(growth, sway); }
             }
             ApplyGravelOut(out01);
         }
@@ -1019,12 +1025,13 @@ namespace TF
 
         public void SetWater(float lvl, float murkiness, Water type)
         {
-            level = Mathf.Clamp01(lvl); murk = Mathf.Clamp01(murkiness); waterType = type;
+            level = Land ? 0 : Mathf.Clamp01(lvl); murk = Land ? 0 : Mathf.Clamp01(murkiness); waterType = Land ? Water.Land : type;
         }
 
         void Update()
         {
             if (waterTf == null) return;
+            if (Land) { if (waterRenderer.enabled) waterRenderer.enabled = false; UpdateLed(); UpdateTerra(); return; }
             if (shownLevel < 0) shownLevel = level;
             shownLevel = Mathf.MoveTowards(shownLevel, level, Time.deltaTime * 0.5f);
             float h = spec.size.y * 0.92f * shownLevel;

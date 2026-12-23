@@ -49,11 +49,11 @@ namespace TF
                 go.transform.SetParent(root, false);
                 go.AddComponent<MeshFilter>().sharedMesh = vis.mesh;
                 var r = go.AddComponent<MeshRenderer>();
-                r.sharedMaterials = new[] { vis.body, vis.parts };
+                r.sharedMaterials = vis.Mats;
                 var mpb = new MaterialPropertyBlock();
                 mpb.SetFloat(Mats._SwimAmp, 0); mpb.SetFloat(Mats._FlapAmp, 0);
                 r.SetPropertyBlock(mpb);
-            }, new Vector3(-1, 0.12f, 0.25f));
+            }, s.critter == null ? new Vector3(-1, 0.12f, 0.25f) : s.critter.kind == CritKind.Snake ? new Vector3(-0.5f, -0.9f, -0.75f) : new Vector3(-1f, -0.55f, -0.62f));
         }
 
         public static Texture Item(ItemDef d, int w = 128, int h = 128)
@@ -124,6 +124,7 @@ namespace TF
                 case ToolId.Net: return Quaternion.Euler(0, 0, 45) * side * Quaternion.Euler(0, 0, 70); // hoop turned to the viewer
                 case ToolId.Mop: return Quaternion.Euler(0, 0, 45) * side * Quaternion.Euler(0, 0, 80); // the yarn fanned out, seen from above
                 case ToolId.Sponge: return Quaternion.Euler(0, 0, 20) * side * Quaternion.Euler(-25, 0, 0);
+                case ToolId.Mister:
                 case ToolId.Shrink:
                 case ToolId.Washer: return Quaternion.Euler(0, 0, 12) * side;
                 case ToolId.Pickaxe: return tier >= 2 ? Quaternion.Euler(0, 0, 10) * side : Quaternion.Euler(0, 0, -28) * side;

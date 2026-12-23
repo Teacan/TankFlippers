@@ -25,7 +25,7 @@ namespace TF
         int fishFilter;
         ScrollRect scroll;
         float rebuildCd;
-        int dexSel = -1;
+        int dexSel = -1, dexFilter;
 
         static readonly (App app, string label, string glyph, string col)[] Apps =
         {
@@ -256,7 +256,7 @@ namespace TF
                 case App.Jobs: return m.board.Count + "|" + m.active + "|" + (m.job != null ? m.job.seed : 0) + "|" + m.Level + "|" + (w != null ? w.locId : -1) + "|" + m.day;
                 case App.AquaMart: return m.money / 1 + "|" + m.Level + "|" + m.upgrades.Count + "|" + martCat + "|" + string.Join(",", m.supplies) + "|" + lookPart + string.Join(",", m.look) + "|" + string.Join(",", m.lookOwned);
                 case App.FishMart: return m.money + "|" + m.Level + "|" + fishFilter + "|" + m.DexCount(1);
-                case App.Dex: return m.DexCount(1) + "|" + m.DexCount(2) + "|" + m.DexCount(3) + "|" + dexSel;
+                case App.Dex: return m.DexCount(1) + "|" + m.DexCount(2) + "|" + m.DexCount(3) + "|" + dexSel + "|" + dexFilter;
                 case App.Messages: return m.inbox.Count + "|" + m.Unread;
                 case App.Bank: return m.money + "|" + m.debt + "|" + m.jobsDone;
                 case App.Shop: return m.shopName + "|" + (w != null ? w.tanks.Count + "|" + w.locId : "") + "|" + m.day;
@@ -493,7 +493,7 @@ namespace TF
                 var col = j.story ? Mats.Hex("ffd23f") : locked ? Mats.Hex("3a3f5c") : Mats.Hex("f4f1ea");
                 var card = Card(list, col, 300);
                 Color ink = locked ? new Color(1, 1, 1, 0.7f) : UIKit.Ink;
-                T(card.transform, (j.story ? "★ STORY · " : j.Setup ? "<color=#1f9a5a>✚ NEW TANK SETUP</color> · " : "") + ld.name.ToUpper(), 18, j.story ? UIKit.Coral : UIKit.Navy3, 20, 14, 400, 28, UIKit.Title);
+                T(card.transform, (j.story ? "★ STORY · " : j.Setup ? (j.water == Water.Land ? "<color=#b0642a>✚ NEW TERRARIUM</color> · " : "<color=#1f9a5a>✚ NEW TANK SETUP</color> · ") : "") + ld.name.ToUpper(), 18, j.story ? UIKit.Coral : UIKit.Navy3, 20, 14, 400, 28, UIKit.Title);
                 T(card.transform, new string('★', j.stars) + "<color=#00000033>" + new string('★', Mathf.Max(0, 5 - j.stars)) + "</color>", 22, UIKit.Coral, 20, 14, 200, 28, UIKit.Bold, TextAlignmentOptions.TopRight).rectTransform.anchoredPosition = new Vector2(300, -14);
                 float y = 40;
                 var tt = T(card.transform, j.title, 28, ink, 20, y, 490, 40, UIKit.Title);
@@ -502,11 +502,11 @@ namespace TF
                 y += Fit(bt, 490) + 8;
                 // what there is to do, as pictures first
                 float ix = 20;
-                foreach (int t in Jobs.Order(j)) { Bub(card.transform, IconPainter.TaskGlyph((Task)t), locked ? Skin.H("59617f") : j.water == Water.Salt ? Skin.H("3f7fd8") : Skin.H("1fae8a"), ix, y, 38); ix += 44; }
+                foreach (int t in Jobs.Order(j)) { Bub(card.transform, IconPainter.TaskGlyph((Task)t), locked ? Skin.H("59617f") : j.water == Water.Land ? Skin.H("c07a2a") : j.water == Water.Salt ? Skin.H("3f7fd8") : Skin.H("1fae8a"), ix, y, 38); ix += 44; }
                 y += 46;
                 string tasks = "";
-                foreach (int t in Jobs.Order(j)) tasks += (tasks.Length > 0 ? " · " : "") + Jobs.TaskShortName(t, j.loc);
-                var tk = T(card.transform, "<b>" + (j.water == Water.Salt ? "<color=#1e7fd8>SALTWATER</color>" : "<color=#1f9a5a>FRESHWATER</color>") + "</b> · " + j.fish + " fish · " + tasks, 17, ink, 20, y, 490, 40);
+                foreach (int t in Jobs.Order(j)) tasks += (tasks.Length > 0 ? " · " : "") + Jobs.TaskShortName(t, j.loc, j.water);
+                var tk = T(card.transform, "<b>" + (j.water == Water.Land ? "<color=#b0642a>TERRARIUM</color>" : j.water == Water.Salt ? "<color=#1e7fd8>SALTWATER</color>" : "<color=#1f9a5a>FRESHWATER</color>") + "</b> · " + j.fish + (j.water == Water.Land ? " animals · " : " fish · ") + tasks, 17, ink, 20, y, 490, 40);
                 y += Fit(tk, 490) + 10;
                 T(card.transform, UIKit.Money(j.pay), 40, locked ? Color.white : Mats.Hex("1f9a5a"), 20, y, 220, 56, UIKit.Title);
                 UIKit.Size(card, y + 76);
@@ -520,7 +520,7 @@ namespace TF
         static readonly string[] CatNames = { "Tools", "Gear", "Decor", "Plants", "Supplies", "Setup", "Care", "Interior" };
         static readonly string[] CatGlyphs = { "sponge", "cog", "castle", "weed", "sack", "tank", "food", "wall" }, SetupGlyphs = { "tank", "gravel", "wall" };
         static readonly ItemCat[] CatOf = { ItemCat.Tool, ItemCat.Equipment, ItemCat.Decor, ItemCat.Plant, ItemCat.Supply, ItemCat.Tank, ItemCat.Care, ItemCat.Tank };
-        const int InteriorTab = 7, SetupTab = 5; int lookPart, setupPart;
+        const int InteriorTab = 7, SetupTab = 5; int lookPart, setupPart; bool martLand;
         static readonly string[] SetupNames = { "Tanks & more", "Floors", "Backdrops" };
 
         void BuildMart()
@@ -538,41 +538,48 @@ namespace TF
             else
             {
                 // what is left on the supply shelf
-                var chips = new[] { Chip.Make(page, 34, 17, "sack", UIKit.Sky, null, 260, 0.6f), Chip.Make(page, 34, 17, "cog", UIKit.Sun, null, 260, 0.6f), Chip.Make(page, 34, 17, "food", Skin.Orange, null, 260, 0.6f) };
-                string[] what = { "Salt mix", "Spare parts", "Food" }; float tw = 16;
-                for (int i = 0; i < 3; i++) { chips[i].Set(what[i] + " <color=#ffd23f>" + m.supplies[i] + "</color>"); tw += chips[i].Width; }
+                var chips = new[] { Chip.Make(page, 34, 17, "sack", UIKit.Sky, null, 260, 0.6f), Chip.Make(page, 34, 17, "cog", UIKit.Sun, null, 260, 0.6f), Chip.Make(page, 34, 17, "food", Skin.Orange, null, 260, 0.6f), Chip.Make(page, 34, 17, "lizard", Skin.H("c98a3a"), null, 260, 0.6f) };
+                string[] what = { "Salt", "Parts", "Fish food", "Critter mix" }; float tw = 24;
+                for (int i = 0; i < 4; i++) { chips[i].Set(what[i] + " <color=#ffd23f>" + m.supplies[i] + "</color>"); tw += chips[i].Width; }
                 float cx = -tw * 0.5f;
-                for (int i = 0; i < 3; i++) { chips[i].rt.At(0.5f, 1, new Vector2(cx, -89), chips[i].rt.sizeDelta); chips[i].rt.pivot = new Vector2(0, 1); cx += chips[i].Width + 8; }
+                for (int i = 0; i < 4; i++) { chips[i].rt.At(0.5f, 1, new Vector2(cx, -89), chips[i].rt.sizeDelta); chips[i].rt.pivot = new Vector2(0, 1); cx += chips[i].Width + 8; }
             }
-            var list = List(setup ? 138 : 128);
-            var cat = CatOf[martCat];
+            var cat = CatOf[martCat]; bool split = cat != ItemCat.Tool && cat != ItemCat.Supply; float listAt = setup ? 138 : 128;
+            if (split)
+            {
+                // for the wet ones or for the dry ones
+                var kind = TabRow(listAt, 42); Tab(kind, "Aquarium", "fish", !martLand, UIKit.Sky, () => { martLand = false; Rebuild(false); }, 19); Tab(kind, "Terrarium", "lizard", martLand, Skin.H("e0a24a"), () => { martLand = true; Rebuild(false); }, 19); listAt += 48;
+            }
+            var list = List(listAt);
             var items = ItemDB.All.Where(d => d.cat == cat && !d.hidden).OrderBy(d => d.rep).ThenBy(d => d.price).ToList();
             if (setup) items = items.Where(d => (d.backdrop >= 0 ? 2 : d.substrate >= 0 ? 1 : 0) == setupPart).ToList();
+            if (split) items = items.Where(d => d.land == martLand || setup && setupPart == 0 && d.cat == ItemCat.Tank && d.model != PM.TankBox).OrderBy(d => martLand && !d.land).ToList(); // (shelves and tables are for both)
             if (cat == ItemCat.Tool) items = items.Where(d => d.tier > 1 || d.tool == ToolId.Washer).ToList();
             foreach (var d in items)
             {
                 bool owned = cat == ItemCat.Tool && m.upgrades.Contains(d.id);
                 bool locked = d.rep > m.Level;
+                var fx = d.cat == ItemCat.Plant ? Plants.Fx(d.model) : PlantFx.None; float dn;
                 var card = Card(list, locked ? Mats.Hex("3a3f5c") : Mats.Hex("f4f1ea"), 150);
                 var iconBg = Tile(card.transform, 13, 13, 124, 124, locked ? Skin.H("6a7398") : (Color?)null);
                 var ri = UIKit.Node(iconBg, "Icon").gameObject.AddComponent<RawImage>();
                 ri.rectTransform.Fill(5, 5, 5, 5); ri.texture = Icons.Item(d); ri.raycastTarget = false;
                 if (locked) ri.color = new Color(0, 0, 0, 0.6f);
                 Color ink = locked ? Color.white : UIKit.Ink;
-                string extra = d.cat == ItemCat.Equipment ? " <color=#1e7fd8>(" + d.equip + " · Mk" + d.tier + ")</color>" : d.water == Water.Salt ? " <color=#1e7fd8>(salt)</color>" : d.water == Water.Fresh ? " <color=#1f9a5a>(fresh)</color>" : "";
+                string extra = d.cat == ItemCat.Equipment ? " <color=#1e7fd8>(" + ItemDB.EquipName(d) + " · Mk" + d.tier + ")</color>" : d.water == Water.Salt ? " <color=#1e7fd8>(salt)</color>" : d.water == Water.Fresh ? " <color=#1f9a5a>(fresh)</color>" : "";
                 T(card.transform, d.name + extra, 22, ink, 150, 12, 360, 34, UIKit.Title);
                 string pdesc = d.desc ?? "";
-                if (d.cat == ItemCat.Plant && Plants.Fx(d.model) != PlantFx.None) pdesc += "\n<color=#" + (locked ? "8cff5a" : "1f8a4a") + "><b>" + Plants.Desc(Plants.Fx(d.model)) + "</b></color>";
-                T(card.transform, pdesc, 16, ink * new Color(1, 1, 1, 0.8f), 150, 44, 360, 60);
+                if (fx != PlantFx.None) pdesc += "\n<color=#" + (locked ? "8cff5a" : "1f8a4a") + "><b>" + Plants.Desc(fx, d.land) + "</b></color>";
+                dn = Mathf.Max(0, Mathf.Ceil(Fit(T(card.transform, pdesc, 16, ink * new Color(1, 1, 1, 0.8f), 150, 44, 360, 60), 360)) - 54); if (dn > 0) UIKit.Size(card, 150 + dn); // (a long text makes a taller card)
                 int price = m.Price(d.price);
                 string priceTxt = owned ? "<color=#1f9a5a>OWNED</color>" : locked ? "<color=#ff5a5f>LVL " + d.rep + "</color>" : UIKit.Money(price) + (price < d.price ? " <size=60%><color=#8890b0><s>" + UIKit.Money(d.price) + "</s></color></size>" : "");
-                T(card.transform, priceTxt, 28, locked ? Color.white : Mats.Hex("1f9a5a"), 150, 102, 180, 40, UIKit.Title);
+                T(card.transform, priceTxt, 28, locked ? Color.white : Mats.Hex("1f9a5a"), 150, 102 + dn, 180, 40, UIKit.Title);
                 if (!owned && !locked)
                 {
                     int id = d.id;
                     bool afford = m.money >= price;
-                    B(card.transform, "BUY", () => Cmd(x => x.B(TF.Cmd.Buy).I(id).I(1)), afford ? UIKit.Coral : new Color(0.5f, 0.5f, 0.55f), 14, 92, 116, 48, 24, true);
-                    if (cat == ItemCat.Supply && m.money >= price * 5) B(card.transform, "x5", () => Cmd(x => x.B(TF.Cmd.Buy).I(id).I(5)), UIKit.Navy3, 138, 92, 70, 48, 22, true);
+                    B(card.transform, "BUY", () => Cmd(x => x.B(TF.Cmd.Buy).I(id).I(1)), afford ? UIKit.Coral : new Color(0.5f, 0.5f, 0.55f), 14, 92 + dn, 116, 48, 24, true);
+                    if (cat == ItemCat.Supply && m.money >= price * 5) B(card.transform, "x5", () => Cmd(x => x.B(TF.Cmd.Buy).I(id).I(5)), UIKit.Navy3, 138, 92 + dn, 70, 48, 22, true);
                 }
             }
             var note = Card(list, new Color(0, 0, 0, 0.25f), 80);
@@ -580,7 +587,9 @@ namespace TF
         }
 
         /// <summary>For tests: open AquaMart at a tab.</summary>
-        public void TestMart(int cat, int part = 0) { martCat = cat; if (cat == SetupTab) setupPart = part; else lookPart = part; GoPublic((int)App.AquaMart); }
+        public void TestFishMart(int filter) { fishFilter = filter; GoPublic((int)App.FishMart); }
+        public void TestDex(int sel, int filter = 0) { dexSel = sel; dexFilter = filter; GoPublic((int)App.Dex); dexSel = sel; Rebuild(false); }
+        public void TestMart(int cat, int part = 0, bool land = false) { martCat = cat; martLand = land; if (cat == SetupTab) setupPart = part; else lookPart = part; GoPublic((int)App.AquaMart); }
 
         RectTransform TabRow(float y, float h = 44, float gap = 6)
         {
@@ -625,9 +634,9 @@ namespace TF
         {
             var m = Meta.I;
             var tabs = TabRow(8, 50);
-            string[] f = { "Freshwater", "Saltwater", "Oddities" }, fg = { "drop", "coral", "skull" };
-            for (int i = 0; i < f.Length; i++) { int c = i; Tab(tabs, f[i], fg[i], fishFilter == i, UIKit.Sky, () => { fishFilter = c; Rebuild(false); }, 19); }
-            K(page, "Fish arrive in a bag at the shop. Hold it, look at a tank and press [E].", 16.5f, new Color(1, 1, 1, 0.9f), 12, 64, 540, 34, TextAlignmentOptions.Center);
+            string[] f = { "Fresh", "Salt", "Terrarium", "Oddities" }, fg = { "drop", "coral", "lizard", "skull" }; int[] fi = { 0, 1, 3, 2 };
+            for (int i = 0; i < f.Length; i++) { int c = fi[i]; Tab(tabs, f[i], fg[i], fishFilter == c, c == 3 ? Skin.H("e0a24a") : UIKit.Sky, () => { fishFilter = c; Rebuild(false); }, 15.5f); }
+            K(page, fishFilter == 3 ? "They arrive in a box at the shop. Hold it at a terrarium: [E]." : "Fish arrive in a bag at the shop. Hold it, look at a tank and press [E].", 16.5f, new Color(1, 1, 1, 0.9f), 12, 64, 540, 34, TextAlignmentOptions.Center);
             var list = List(98);
             int lvl = m.Level;
             int maxR = lvl >= 8 ? 3 : lvl >= 5 ? 2 : lvl >= 3 ? 1 : 0;
@@ -635,23 +644,25 @@ namespace TF
             {
                 bool odd = s.cat != FishCat.Normal;
                 if (fishFilter == 2) { if (!odd) return false; }
-                else { if (odd) return false; if (fishFilter == 0 && s.water == Water.Salt) return false; if (fishFilter == 1 && s.water != Water.Salt) return false; }
+                else { if (odd || s.critter != null != (fishFilter == 3)) return false; if (fishFilter == 0 && s.water == Water.Salt) return false; if (fishFilter == 1 && s.water != Water.Salt) return false; }
                 if (s.rarity == Rarity.Legendary) return false;
                 return (int)s.rarity <= maxR || m.dex[s.id] >= 2;
             }).OrderBy(s => s.rarity).ThenBy(s => s.price).ToList();
             if (all.Count == 0) { var c = Card(list, new Color(0, 0, 0, 0.3f), 100); T(c.transform, "Nothing in stock yet. Catch odd fish on jobs to unlock them here!", 20, Color.white, 16, 16, 500, 80); }
             foreach (var s in all)
             {
-                var card = Card(list, Mats.Hex("f4f1ea"), 130);
-                var iconBg = Tile(card.transform, 13, 13, 154, 104, UIKit.RarityColor(s.rarity));
+                float dn = s.critter != null ? 18 : 0; // (one line more: the climate and the menu)
+                var card = Card(list, Mats.Hex("f4f1ea"), 130 + dn);
+                var iconBg = Tile(card.transform, 13, 13 + dn * 0.5f, 154, 104, UIKit.RarityColor(s.rarity));
                 var ri = UIKit.Node(iconBg, "Icon").gameObject.AddComponent<RawImage>(); ri.rectTransform.Fill(5, 5, 5, 5); ri.texture = Icons.Fish(s); ri.raycastTarget = false;
                 T(card.transform, s.name, 23, UIKit.Ink, 180, 10, 330, 34, UIKit.Title);
-                T(card.transform, "<color=#" + UIKit.Hex(UIKit.RarityColor(s.rarity) * 0.75f) + "><b>" + s.rarity + "</b></color> · " + (s.water == Water.Salt ? "Salt" : s.water == Water.Brackish ? "Brackish" : "Fresh") + (s.cat != FishCat.Normal ? " · " + s.cat : ""), 17, UIKit.Ink, 180, 42, 330, 26);
+                T(card.transform, "<color=#" + UIKit.Hex(UIKit.RarityColor(s.rarity) * 0.75f) + "><b>" + s.rarity + "</b></color> · " + (s.critter != null ? s.critter.BiomeName : s.water == Water.Salt ? "Salt" : s.water == Water.Brackish ? "Brackish" : "Fresh") + (s.cat != FishCat.Normal ? " · " + s.cat : ""), 17, UIKit.Ink, 180, 42, 330, 26);
+                if (s.critter != null) T(card.transform, s.critter.Climate + " · " + s.critter.DietName.ToLowerInvariant(), 14, UIKit.Navy3, 180, 65, 340, 22);
                 int sprice = m.Price(s.price);
-                T(card.transform, UIKit.Money(sprice), 28, Mats.Hex("1f9a5a"), 180, 76, 160, 40, UIKit.Title);
+                T(card.transform, UIKit.Money(sprice), 28, Mats.Hex("1f9a5a"), 180, 76 + dn, 160, 40, UIKit.Title);
                 int id = s.id;
-                B(card.transform, "BUY", () => Cmd(x => x.B(TF.Cmd.BuyFish).I(id).I(1)), m.money >= sprice ? UIKit.Coral : new Color(0.5f, 0.5f, 0.55f), 14, 70, 104, 48, 23, true);
-                if (m.money >= sprice * 3) B(card.transform, "x3", () => Cmd(x => x.B(TF.Cmd.BuyFish).I(id).I(3)), UIKit.Navy3, 126, 70, 66, 48, 22, true);
+                B(card.transform, "BUY", () => Cmd(x => x.B(TF.Cmd.BuyFish).I(id).I(1)), m.money >= sprice ? UIKit.Coral : new Color(0.5f, 0.5f, 0.55f), 14, 70 + dn, 104, 48, 23, true);
+                if (m.money >= sprice * 3) B(card.transform, "x3", () => Cmd(x => x.B(TF.Cmd.BuyFish).I(id).I(3)), UIKit.Navy3, 126, 70 + dn, 66, 48, 22, true);
             }
         }
 
@@ -673,24 +684,27 @@ namespace TF
                 var ri = UIKit.Node(iconBg, "Icon").gameObject.AddComponent<RawImage>(); ri.rectTransform.Fill(8, 8, 8, 8); ri.texture = Icons.Fish(s, 480, 300); ri.raycastTarget = false;
                 T(card.transform, s.name, 34, UIKit.Ink, 24, 326, 480, 46, UIKit.Title);
                 T(card.transform, "<i>" + s.latin + "</i>", 19, UIKit.Navy3, 24, 370, 480, 30);
-                T(card.transform, "<color=#" + UIKit.Hex(UIKit.RarityColor(s.rarity) * 0.75f) + "><b>" + s.rarity.ToString().ToUpper() + "</b></color>  ·  " + (s.water == Water.Salt ? "Saltwater" : s.water == Water.Brackish ? "Brackish" : "Freshwater") + "  ·  " + s.cat + "  ·  ~" + Mathf.RoundToInt(s.length * 100) + " cm  ·  " + UIKit.Money(s.price), 19, UIKit.Ink, 24, 402, 480, 56, UIKit.Bold);
+                T(card.transform, "<color=#" + UIKit.Hex(UIKit.RarityColor(s.rarity) * 0.75f) + "><b>" + s.rarity.ToString().ToUpper() + "</b></color>  ·  " + (s.critter != null ? s.critter.BiomeName : s.water == Water.Salt ? "Saltwater" : s.water == Water.Brackish ? "Brackish" : "Freshwater") + "  ·  " + s.cat + "  ·  ~" + Mathf.RoundToInt(s.length * 100) + " cm  ·  " + UIKit.Money(s.price), 19, UIKit.Ink, 24, 402, 480, 56, UIKit.Bold);
                 int dst = m.dex[s.id];
                 string status = dst >= 3 ? "<color=#1f8a4a><b>COLLECTED</b></color> - it has lived in your shop."
-                    : dst == 2 ? "<color=#c07a10><b>CAUGHT</b></color> on a job. Keep one in a shop tank to collect it."
+                    : dst == 2 ? "<color=#c07a10><b>CAUGHT</b></color> on a job. Keep one in your shop to collect it."
                     : "<color=#5a6478><b>SEEN</b></color> only. Catch one and bring it home.";
-                T(card.transform, status, 19, UIKit.Ink, 24, 458, 480, 30);
-                T(card.transform, s.desc, 20, UIKit.Ink, 24, 492, 480, 200);
+                T(card.transform, status, 18, UIKit.Ink, 24, 458, 490, 30);
+                T(card.transform, s.desc + (s.critter == null ? "" : "\n\n<color=#b0642a><b>Home</b></color>  " + s.critter.Climate + (s.critter.bask > 0 ? ", " + Mathf.RoundToInt(s.critter.bask) + " °C under the lamp" : "") + "\n<color=#b0642a><b>Food</b></color>  " + s.critter.DietName + (s.critter.climbs ? "   <color=#b0642a><b>Likes</b></color>  to climb" : "")), 20, UIKit.Ink, 24, 492, 480, 240);
                 B(card.transform, "BACK", () => { dexSel = -1; Rebuild(true); }, UIKit.Navy3, 20, 0, 150, 50, 24, false, "left").transform.GetComponent<RectTransform>().At(0.5f, 0, new Vector2(0, 20), new Vector2(190, 58));
                 return;
             }
+            var dt = TabRow(42, 42); string[] dn = { "Everyone", "Aquarium", "Terrarium" }, dg = { "dex", "fish", "lizard" };
+            for (int i = 0; i < 3; i++) { int k = i; Tab(dt, dn[i], dg[i], dexFilter == i, i == 2 ? Skin.H("e0a24a") : UIKit.Sky, () => { dexFilter = k; Rebuild(false); }, 18); }
             var c = UIKit.ScrollList(page, out scroll, 10, 12);
-            ((RectTransform)scroll.transform).Fill(0, 0, 0, 44);
+            ((RectTransform)scroll.transform).Fill(0, 0, 0, 90);
             var gridGo = UIKit.Node(c, "Grid");
             var gl = gridGo.gameObject.AddComponent<GridLayoutGroup>();
             gl.cellSize = new Vector2(166, 150); gl.spacing = new Vector2(8, 8); gl.constraint = GridLayoutGroup.Constraint.FixedColumnCount; gl.constraintCount = 3; gl.childAlignment = TextAnchor.UpperCenter;
             var fit = gridGo.gameObject.AddComponent<ContentSizeFitter>(); fit.verticalFit = ContentSizeFitter.FitMode.PreferredSize;
             foreach (var s in FishDB.All)
             {
+                if (dexFilter != 0 && s.critter != null != (dexFilter == 2)) continue;
                 int st = m.dex[s.id];
                 var cell = UIKit.Panel(gridGo, st == 0 ? new Color(0, 0, 0, 0.35f) : UIKit.RarityColor(s.rarity) * new Color(1, 1, 1, st >= 3 ? 0.9f : st == 2 ? 0.6f : 0.4f), 16, "Cell");
                 Dress(cell, 16, st == 0);
@@ -744,6 +758,7 @@ namespace TF
         {
             if (from.Contains("AquaCorp")) return ("bank", "d8364a");
             if (from.Contains("Barnaby")) return ("heart", "ff9a1a");
+            if (from.Contains("Scales")) return ("lizard", "5a8a3a");
             if (from.Contains("Haddock")) return ("bang", "3a5ad8");
             if (from.Contains("AquaMart")) return ("mart", "1fc9bb");
             if (from.Contains("Glass Act")) return ("tank", "3a9cff");
@@ -815,19 +830,21 @@ namespace TF
                     int n = w.CountFish(FC.Tank, t.id);
                     var tc = Card(list, Mats.Hex("f4f1ea"), 130);
                     T(tc.transform, TankLabel(t.v.spec) + " #" + (t.id + 1), 22, UIKit.Ink, 20, 12, 400, 32, UIKit.Title);
-                    T(tc.transform, n + " fish · " + (t.type == Water.Salt ? "Salt" : t.type == Water.Brackish ? "Brackish" : "Fresh") + " · Glass " + Mathf.RoundToInt((t.v.AvgGlassAbsClean(0) + t.v.AvgGlassAbsClean(1)) * 50) + "% clean · Water " + Mathf.RoundToInt(t.level * 100) + "%", 17, UIKit.Navy3, 20, 46, 490, 50);
+                    if (t.Land) T(tc.transform, n + (n == 1 ? " animal · " : " animals · ") + Mathf.RoundToInt(t.temp) + " °C, " + Mathf.RoundToInt(t.hum) + "% damp · Glass " + Mathf.RoundToInt((t.v.AvgGlassAbsClean(0) + t.v.AvgGlassAbsClean(1)) * 50) + "% clean" + (w.Mess(t.id) > 0 ? " · " + w.Mess(t.id) + " to pick up" : ""), 17, UIKit.Navy3, 20, 46, 490, 50);
+                    else T(tc.transform, n + " fish · " + (t.type == Water.Salt ? "Salt" : t.type == Water.Brackish ? "Brackish" : "Fresh") + " · Glass " + Mathf.RoundToInt((t.v.AvgGlassAbsClean(0) + t.v.AvgGlassAbsClean(1)) * 50) + "% clean · Water " + Mathf.RoundToInt(t.level * 100) + "%", 17, UIKit.Navy3, 20, 46, 490, 50);
                     int tid = t.id;
                     B(tc.transform, "Sell tank", () => Cmd(x => x.B(TF.Cmd.SellTank).I(tid)), UIKit.Coral, 14, 74, 170, 46, 20, true, "coin");
                 }
             }
             var help = Card(list, new Color(0, 0, 0, 0.3f), 230);
             T(help.transform, "HOW THE SHOP WORKS", 20, UIKit.Sun, 20, 14, 400, 30, UIKit.Title);
-            T(help.transform, "• Shoppers buy fish from clean, pretty tanks with clear water.\n• Dirty glass or murky water = angry reviews.\n• Fix broken gear on the <b>repair bench</b> in the back and resell or install it.\n• Buy new tanks in AquaMart > Tanks.", 18, Color.white, 20, 46, 490, 180);
+            T(help.transform, "• Shoppers buy fish from clean, pretty tanks with clear water.\n• Dirty glass or murky water = angry reviews.\n• Fix broken gear on the <b>repair bench</b> in the back and resell or install it.\n• Buy new tanks in AquaMart > Setup.\n• Terrariums need a lamp, the right damp and someone who picks up the droppings.", 18, Color.white, 20, 46, 490, 180);
         }
 
         static string TankLabel(TankSpec s)
         {
             float l = s.size.x * s.size.y * s.size.z * 1000f;
+            if (s.water == Water.Land) return "Terrarium · " + Mathf.RoundToInt(s.size.x * 100) + "x" + Mathf.RoundToInt(s.size.y * 100) + "x" + Mathf.RoundToInt(s.size.z * 100) + " cm";
             string kind = s.water == Water.Salt ? "Reef tank" : "Tank";
             return kind + " · " + Mathf.RoundToInt(l) + " L";
         }
@@ -947,7 +964,7 @@ namespace TF
                 ("Debt left", UIKit.Money(m.debt)) });
             StatCard(list, "FISH", Mats.Hex("3a9cff"), new[] {
                 ("Fish netted", m.Get(Stat.Netted).ToString("#,0")), ("Fish rescued", m.fishSaved.ToString("#,0")),
-                ("Species caught", m.DexCount(2) + " / " + FishDB.Count), ("Species seen", m.DexCount(1) + " / " + FishDB.Count),
+                ("Species caught", m.DexCount(2) + " / " + FishDB.Count), ("Species seen", m.DexCount(1) + " / " + FishDB.Count), ("Terrarium jobs", m.Get(Stat.LandJobs).ToString("#,0")),
                 ("Fish lost", m.fishDied.ToString("#,0")), ("Fish squashed", m.Get(Stat.Squashed).ToString("#,0")) });
             StatCard(list, "SHOP AND MONEY", Mats.Hex("3cc85a"), new[] {
                 ("Money earned", UIKit.Money(m.Get(Stat.Earned))), ("Money spent", UIKit.Money(m.Get(Stat.Spent))),

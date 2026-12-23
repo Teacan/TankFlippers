@@ -5,7 +5,7 @@ namespace TF
 {
     public enum ItemCat : byte { Tool, Equipment, Decor, Plant, Supply, Tank, Part, Care }
     public enum EquipType : byte { None, Filter, Heater, Light, AirPump, Skimmer }
-    public enum ToolId : byte { Hands, Net, Sponge, GravelVac, Brush, Hose, Washer, Shrink, Pickaxe, Mop, Count }
+    public enum ToolId : byte { Hands, Net, Sponge, GravelVac, Brush, Hose, Washer, Shrink, Pickaxe, Mop, Mister, Count }
 
     /// <summary>Prop models built procedurally by PropArt.</summary>
     public enum PM : ushort
@@ -43,7 +43,19 @@ namespace TF
         FloorSeagrass, FloorTiles, FloorZen, FloorGlacier, FloorGold, FloorPlanks,
         // backdrops (TankSpec.background 0..24, same order as BackArt.All): a framed panel each
         BackClear, BackOcean, BackRocks, BackMidnight, BackJungle, BackSpace, BackSlate, BackBasalt, BackCanyon, BackLava, BackRoots, BackForest, BackBranches,
-        BackBamboo, BackMoss, BackPlants, BackGrass, BackWaterfall, BackSandFall, BackReef, BackKelp, BackMangrove, BackTemple, BackWreck, BackIce
+        BackBamboo, BackMoss, BackPlants, BackGrass, BackWaterfall, BackSandFall, BackReef, BackKelp, BackMangrove, BackTemple, BackWreck, BackIce,
+        // terrariums (docs/TERRARIUMS.md): every model from here on is made in Blender and has the enum's name in Resources/Terra
+        TCorkTunnel, TClimbBranch, TMopani, TBaskRocks, TSlateCave, TWaterBowl, THammock, TCoconutHide, TSandArch, TCowSkull, TJungleRuin, TBamboo, TLiana, TMushrooms, TTermiteMound, TLeafPile,
+        TBeachChair, TCampfire, TTent, TPyramid, THotTub,
+        TBromeliad, TPothos, TFern, TSnakePlant, TAloe, TBarrelCactus, TPricklyPear, TAirPlant, TMonstera, TOrchid, TMoss, TPitcher, TFlytrap, TJade, TSavannaGrass,
+        THeatLamp, TCeramicHeater, TSolarFlood, TUVStrip, TUVTwin, TSunDeck, TDripper, TMistSystem, TRainMaker,
+        TCarrier, TSprayBottle, TDroppings, TShedSkin,
+        CritterBox, // (a carrier with bought animals in it)
+        CareCrickets, CareWorms, CareSalad, CareMice, CareNectar, CareCalcium, CareRepti,
+        // their floors (FloorArt 24..33), walls (BackArt 25..34) and posters (35..37), same order as there
+        TFCoco, TFDesert, TFSphagnum, TFForest, TFCork, TFMud, TFBeech, TFCarpet, TFPaper, TFLeca,
+        TWCork, TWTreeFern, TWBurrow, TWLedges, TWFig, TWJungle, TWCoco, TWLost, TWTermite, TWPueblo, TPDesert, TPRainforest, TPSavanna,
+        TCritterMix
     }
 
     /// <summary>What a piece from a care tray does when you use it on a tank of your own.</summary>
@@ -73,7 +85,12 @@ namespace TF
         public float markup;    // care tray: what a customer pays for a piece, times what it cost you
         public CareUse use; public float strength; // care tray: a piece used on your own tank
 
+        public bool land;       // made for terrariums (equipment: fits nothing else)
+        public Diet diet;       // terrarium food: what kind of eater loves it
+
         public ItemDef W(Water w) { water = w; return this; }
+        public ItemDef Ld() { land = true; return this; }
+        public ItemDef Dt(Diet d) { diet = d; land = true; return this; }
         public ItemDef Th(string t) { theme = t; return this; }
         public ItemDef Sc(float s) { scale = s; return this; }
         public ItemDef Hide() { hidden = true; return this; }
@@ -300,13 +317,13 @@ namespace TF
             Cr("Vita-Fin Drops", PM.CareVitamins, 60, 5, 1.65f, CareUse.Heal, 0.55f, "Shinier scales in two weeks or your fish back.");
             // more floors for the bottom of a tank, and the backdrops (see FloorArt and BackArt, docs/BACKDROPS.md)
             for (int i = 0; i < 6; i++) floorItem[i] = GravelFirst + i;
-            for (int i = 6; i < FloorArt.Count; i++)
+            for (int i = 6; i < FloorArt.Land; i++)
             {
                 var fd = FloorArt.Get(i);
                 var g = Add(fd.name, ItemCat.Tank, (PM)((int)PM.FloorCoral + i - 6), fd.price, fd.level, 0, fd.desc);
                 g.substrate = i; floorItem[i] = g.id;
             }
-            for (int i = 0; i < BackArt.Count; i++)
+            for (int i = 0; i < BackArt.Land; i++)
             {
                 var bd = BackArt.Get(i);
                 var g = i == 0 ? Add("Bare Glass Kit", ItemCat.Tank, PM.BackClear, 5, 0, 0, "Takes the old backdrop down. Just glass, very modern.")
@@ -314,7 +331,92 @@ namespace TF
                 g.backdrop = i; backItem[i] = g.id;
             }
             SaltMix = ByModel(PM.SaltBag).id; SpareParts = ByModel(PM.NewPart).id;
+            Terra();
         }
+
+        /// <summary>Everything for terrariums (docs/TERRARIUMS.md). New things go to the end of this list: it is the end of the catalogue.</summary>
+        static void Terra()
+        {
+            const Water L = Water.Land; const ItemCat D = ItemCat.Decor, P = ItemCat.Plant;
+            // ---------------- heat from above, ultraviolet light, rain
+            Eq("Heat Lamp", EquipType.Heater, 1, PM.THeatLamp, 40, 0, "A warm spot to lie under. Lizards call it 'the office'.").W(L).Ld();
+            Eq("Ceramic Heater", EquipType.Heater, 2, PM.TCeramicHeater, 130, 2, "All the heat, none of the light. For people whose gecko likes to sleep in.").W(L).Ld();
+            Eq("Solar Flood 9000", EquipType.Heater, 3, PM.TSolarFlood, 360, 5, "A slice of the Sahara with a thermostat. Do not tan under it.").W(L).Ld();
+            Eq("UV Strip", EquipType.Light, 1, PM.TUVStrip, 50, 0, "Ultraviolet light, so bones stay bones. Goes across the lid.").W(L).Ld();
+            Eq("UV Twin Tube", EquipType.Light, 2, PM.TUVTwin, 160, 2, "Two tubes: one for the lizard, one for the plants.").W(L).Ld();
+            Eq("Sun Deck Pro", EquipType.Light, 3, PM.TSunDeck, 460, 5, "Sunrise, noon and sunset at the push of a button. Birdsong costs extra.").W(L).Ld();
+            Eq("Drip Bottle", EquipType.Filter, 1, PM.TDripper, 45, 0, "Drip. Drip. Drip. Chameleons only drink from leaves, and this one is very patient.").W(L).Ld();
+            Eq("Misting System", EquipType.Filter, 2, PM.TMistSystem, 190, 2, "Two nozzles, one timer, no more spraying at six in the morning.").W(L).Ld();
+            Eq("Rainmaker", EquipType.Filter, 3, PM.TRainMaker, 540, 5, "Fog on the ground, rain from above. The rainforest, only without the bus ride.").W(L).Ld();
+            // ---------------- plants
+            Add("Bromeliad", P, PM.TBromeliad, 18, 0, 5, "A pink rosette with its own swimming pool in the middle. Dart frogs book months ahead.").W(L).Th("tropic").Ld();
+            Add("Golden Pothos", P, PM.TPothos, 12, 0, 3, "Grows out of every pot, over every rock and, given time, into your car.").W(L).Th("tropic").Ld();
+            Add("Boston Fern", P, PM.TFern, 14, 0, 4, "Soft, green and constantly thirsty.").W(L).Th("tropic").Ld();
+            Add("Snake Plant", P, PM.TSnakePlant, 16, 0, 4, "Contains no snake. Unless yours is behind it.").W(L).Th("savanna").Ld();
+            Add("Aloe", P, PM.TAloe, 14, 0, 4, "Pointy, but good for sunburn. The bearded dragon has no comment.").W(L).Th("desert").Ld();
+            Add("Barrel Cactus", P, PM.TBarrelCactus, 18, 0, 4, "The only plant here that defends itself.").W(L).Th("desert").Ld();
+            Add("Prickly Pear", P, PM.TPricklyPear, 22, 1, 5, "Tortoises eat it with the spines on. Respect.").W(L).Th("desert").Ld();
+            Add("Air Plant", P, PM.TAirPlant, 12, 1, 3, "Needs no soil and no attention, just a branch and some compliments.").W(L).Th("tropic").Ld();
+            Add("Monstera", P, PM.TMonstera, 28, 1, 5, "Big leaves with holes in them. That's how it comes, please don't return it.").W(L).Th("tropic").Ld();
+            Add("Moth Orchid", P, PM.TOrchid, 34, 2, 6, "Elegant for eleven months, a stick for one.").W(L).Th("tropic").Ld();
+            Add("Moss Cushion", P, PM.TMoss, 10, 0, 3, "Holds water like a sponge. Named Kevin the Second.").W(L).Th("tropic").Ld();
+            Add("Pitcher Plant", P, PM.TPitcher, 40, 3, 6, "A jug of digestive juice with a lid. Serves flies.").W(L).Th("tropic").Ld();
+            Add("Venus Flytrap", P, PM.TFlytrap, 26, 2, 5, "Snaps at crickets. Your gecko considers this unfair competition.").W(L).Th("tropic").Ld();
+            Add("Jade Tree", P, PM.TJade, 24, 1, 5, "A tree for people without room for a tree.").W(L).Th("desert").Ld();
+            Add("Savanna Grass", P, PM.TSavannaGrass, 10, 0, 3, "Dry on purpose. Rustles dramatically when a python walks through. Slides. Whatever.").W(L).Th("savanna").Ld();
+            // ---------------- caves, branches, rocks, ornaments
+            Add("Cork Tunnel", D, PM.TCorkTunnel, 18, 0, 4, "Half a cork oak, hollow. The hottest address in the terrarium.").Th("savanna").Ld();
+            Add("Climbing Branch", D, PM.TClimbBranch, 22, 0, 4, "A forked branch with moss on it. Chameleons cross it in under an hour.").Th("tropic").Ld();
+            Add("Mopani Root", D, PM.TMopani, 28, 1, 5, "Two-coloured desert wood, sandblasted by actual wind.").Th("savanna").Ld();
+            Add("Basking Rocks", D, PM.TBaskRocks, 20, 0, 4, "Flat stones that hold the heat. Put them under the lamp and watch the fight for the top one.").Th("desert").Ld();
+            Add("Slate Cave", D, PM.TSlateCave, 24, 0, 4, "Three slabs and a roof. Rent: one cricket.").Th("desert").Ld();
+            Add("Water Bowl", D, PM.TWaterBowl, 12, 0, 3, "Looks like rock, holds water. Gets used as a bath, a drink and a toilet, in that order.").Th("savanna").Ld();
+            Add("Gecko Hammock", D, PM.THammock, 18, 1, 4, "Hangs between two suction cups. The lizard will never move again.").Th("goofy").Ld();
+            Add("Coconut Hide", D, PM.TCoconutHide, 14, 0, 4, "Half a coconut with a door. The other half was the cocktail.").Th("tropic").Ld();
+            Add("Sandstone Arch", D, PM.TSandArch, 36, 2, 5, "Carved by wind, sand and a man called Uwe.").Th("desert").Ld();
+            Add("Cow Skull", D, PM.TCowSkull, 26, 1, 4, "Every desert needs one. Nobody knows who delivers them.").Th("desert").Ld();
+            Add("Jungle Ruin", D, PM.TJungleRuin, 70, 3, 7, "A temple to an ancient gecko. The current gecko agrees with the design.").Th("tropic").Ld();
+            Add("Bamboo Poles", D, PM.TBamboo, 16, 0, 4, "For tree frogs who like to sit on something thin and stare.").Th("tropic").Ld();
+            Add("Liana", D, PM.TLiana, 18, 1, 4, "A vine to swing on. So far everybody just hangs.").Th("tropic").Ld();
+            Add("Glow Mushrooms", D, PM.TMushrooms, 38, 3, 6, "A night light that grew by itself. Not for the salad.").Th("tropic").Ld();
+            Add("Termite Mound", D, PM.TTermiteMound, 44, 2, 5, "Air-conditioned tower block. The former tenants moved out. Mostly.").Th("savanna").Ld();
+            Add("Leaf Pile", D, PM.TLeafPile, 8, 0, 2, "Somebody is in there. Somebody is always in there.").Th("savanna").Ld();
+            Add("Lizard Lounger", D, PM.TBeachChair, 24, 1, 4, "A deck chair with a parasol. Goes under the heat lamp, obviously.").Th("goofy").Ld();
+            Add("Campfire", D, PM.TCampfire, 32, 2, 5, "Flickers all night and burns nobody. Ghost stories not included.").Th("goofy").Ld();
+            Add("Tiny Tent", D, PM.TTent, 28, 1, 5, "For a gecko who needs a weekend away from the other gecko.").Th("goofy").Ld();
+            Add("Pyramid", D, PM.TPyramid, 58, 3, 6, "Built in two hours by a very bored employee. Has a chamber, and a curse on refunds.").Th("desert").Ld();
+            Add("Hot Tub", D, PM.THotTub, 90, 4, 8, "Bubbles, a towel and a cocktail. The frog says thank you.").Th("luxury").Ld();
+            // ---------------- the carrier, the box of animals from the store, what lies about in there
+            Carrier = Add("Critter Carrier", ItemCat.Part, PM.TCarrier, 0, 0, 0, "A dry box with air holes for animals with legs (or none). Press E with a full net to put them in.").Hide().Ld().id;
+            CritterBox = Add("Critter Box", ItemCat.Part, PM.CritterBox, 0, 0, 0, "Animals to go. Hold it and press E on a terrarium to let them out.").Hide().Ld().id;
+            Droppings = Add("Droppings", ItemCat.Part, PM.TDroppings, 0, 0, 0, "A small present. Throw it in the trash.").Hide().id;
+            ShedSkin = Add("Shed Skin", ItemCat.Part, PM.TShedSkin, 0, 0, 0, "Somebody grew out of this. Throw it in the trash.").Hide().id;
+            // ---------------- food and care by the tray
+            Cr("Live Crickets", PM.CareCrickets, 24, 0, 1.65f, CareUse.Feed, 0.35f, "Six tubs of chirping. Do not open in the car.").Dt(Diet.Insects);
+            Cr("Wiggly Worms", PM.CareWorms, 21, 0, 1.65f, CareUse.Feed, 0.35f, "Mealworms in bran. Protein with a personality.").Dt(Diet.Worms);
+            Cr("Tortoise Salad", PM.CareSalad, 18, 0, 1.7f, CareUse.Feed, 0.3f, "Dandelion, clover and a strawberry for the good ones.").Dt(Diet.Salad);
+            Cr("Mouse Cookies", PM.CareMice, 36, 1, 1.6f, CareUse.Feed, 0.45f, "Shaped like mice, baked from chicken. Everybody sleeps better this way.").Dt(Diet.Mice);
+            Cr("Gecko Nectar", PM.CareNectar, 30, 1, 1.65f, CareUse.Feed, 0.35f, "Mango and passion fruit in little cups. Yes, you may try it. No, not again.").Dt(Diet.Nectar);
+            Cr("Calcium Dust", PM.CareCalcium, 36, 2, 1.65f, CareUse.Heal, 0.4f, "Shake the cricket in it. Strong bones, very startled cricket.").Ld();
+            Cr("Repti-Tonic", PM.CareRepti, 66, 4, 1.65f, CareUse.Heal, 0.7f, "For stuck sheds, runny noses and general reptile gloom.").Ld();
+            // ---------------- enclosures
+            TankTerra = Add("Starter Terrarium", ItemCat.Tank, PM.TankBox, 130, 0, 0, "60 cm of dry land with sliding doors and a mesh lid. No water, no problem.").Ld().id;
+            TankDesert = Add("Desert Terrarium", ItemCat.Tank, PM.TankBox, 320, 2, 0, "Wide, warm and sandy. Comes with sandstone ledges and room for a very long sunbath.").Ld().id;
+            TankRain = Add("Rainforest Tower", ItemCat.Tank, PM.TankBox, 460, 3, 0, "Taller than wide, because tree frogs think in floors.").Ld().id;
+            TankPalace = Add("Vivarium Palace", ItemCat.Tank, PM.TankBox, 1400, 6, 0, "Almost two metres of jungle behind glass. Neighbours will talk.").Ld().id;
+            // ---------------- floors, walls and posters (FloorArt / BackArt)
+            for (int i = FloorArt.Land; i < FloorArt.Count; i++) { var fd = FloorArt.Get(i); var g = Add(fd.name, ItemCat.Tank, (PM)((int)PM.TFCoco + i - FloorArt.Land), fd.price, fd.level, 0, fd.desc).Ld(); g.substrate = i; floorItem[i] = g.id; }
+            for (int i = BackArt.Land; i < BackArt.Count; i++) { var bd = BackArt.Get(i); var g = Add(bd.name, ItemCat.Tank, (PM)((int)PM.TWCork + i - BackArt.Land), bd.price, bd.level, 0, bd.desc).Ld(); g.backdrop = i; backItem[i] = g.id; }
+            CritterMix = Add("Critter Mix", ItemCat.Supply, PM.TCritterMix, 18, 0, 0, "Crickets, worms, greens and cookies: one shake and everybody finds something. For terrariums. Do not store next to the biscuits.").Ld().id;
+        }
+        /// <summary>Which counter of Meta.supplies a supply fills: salt, parts, fish food, critter food.</summary>
+        public static int SupplyIdx(int id) => id == SaltMix ? 0 : id == SpareParts ? 1 : id == CritterMix ? 3 : 2;
+        public static int CritterMix, Carrier, CritterBox, Droppings, ShedSkin, TankTerra, TankDesert, TankRain, TankPalace;
+        /// <summary>What animals travel in: water for fish, a dry carrier for everything with lungs. (One you carry, one you buy.)</summary>
+        public static bool IsBucket(PM m) => m == PM.Bucket || m == PM.TCarrier;
+        public static bool IsBag(PM m) => m == PM.FishBag || m == PM.CritterBox;
+        public static int BagFor(FishSpecies s) => s != null && s.critter != null ? CritterBox : FishBag;
+        public static bool IsTerraTank(int id) => id == TankTerra || id == TankDesert || id == TankRain || id == TankPalace;
 
         static readonly int[] floorItem = new int[FloorArt.Count], backItem = new int[BackArt.Count];
         /// <summary>The sack, mat or crate that holds floor `sub`, and the panel that puts up backdrop `bg`.</summary>
@@ -336,8 +438,16 @@ namespace TF
         /// number of width, height, depth (5 cm steps from the smallest size), frame, stand, shape and backdrop, 2.07 of the 2.14
         /// billion values used (a 26th backdrop or a 9th shape needs a new way). It is NEGATIVE: compare with -1, never with 0.
         /// Bit 30 marks the second format (six backdrops), values without both the first one: both still unpack.</summary>
-        public static int PackSpec(float w, float h, float d, int frame, int stand, int bg, int shape)
+        public static int PackSpec(float w, float h, float d, int frame, int stand, int bg, int shape, bool land = false)
         {
+            if (land)
+            {
+                uint S2(float v, uint n) => (uint)Mathf.Clamp(Mathf.RoundToInt((v - LandMin) / LandStep), 0, (int)n - 1);
+                uint v4 = bg < BackArt.Land ? 0u : (uint)Mathf.Clamp(bg - BackArt.Land + 1, 0, (int)LandB - 1);
+                v4 = v4 * PackShapes + (uint)Mathf.Clamp(shape, 0, TankShape.Count - 1); v4 = v4 * PackS + (uint)Mathf.Clamp(stand, 0, 4); v4 = v4 * PackF + (uint)Mathf.Clamp(frame, 0, 6);
+                v4 = v4 * LandD + S2(d, LandD); v4 = v4 * LandH + S2(h, LandH); v4 = v4 * LandW + S2(w, LandW);
+                return (int)(v4 | 1u << 29);
+            }
             uint St(float v, float min, uint n) => (uint)Mathf.Clamp(Mathf.RoundToInt((v - min) / CustomStep), 0, (int)n - 1);
             uint v3 = (uint)Mathf.Clamp(bg, 0, (int)PackB - 1);
             v3 = v3 * PackShapes + (uint)Mathf.Clamp(shape, 0, TankShape.Count - 1);
@@ -349,6 +459,10 @@ namespace TF
             return unchecked((int)(v3 | 0x80000000u));
         }
 
+        // terrariums: 10 cm steps from 30 cm, bare glass or one of the land walls (room for 47 of them). Bit 29 without bit 30 and 31 marks them.
+        public const float LandMin = 0.3f, LandStep = 0.1f; const uint LandW = 58, LandH = 23, LandD = 28, LandB = 48;
+        public static bool IsLandSpec(int packed) => packed > 0 && (packed & 1 << 30) == 0 && (packed & 1 << 29) != 0;
+
         public static void UnpackSpec(int packed, out float w, out float h, out float d, out int frame, out int stand, out int bg, out int shape)
         {
             if (packed < 0)
@@ -357,6 +471,12 @@ namespace TF
                 uint Next(uint n) { uint r = v3 % n; v3 /= n; return r; }
                 w = CustomWMin + Next(PackW) * CustomStep; h = CustomHMin + Next(PackH) * CustomStep; d = CustomDMin + Next(PackD) * CustomStep;
                 frame = (int)Next(PackF); stand = (int)Next(PackS); shape = Mathf.Min((int)Next(PackShapes), TankShape.Count - 1); bg = Mathf.Min((int)v3, BackArt.Count - 1);
+            }
+            else if (IsLandSpec(packed))
+            {
+                uint v4 = (uint)packed & 0x1fffffffu; uint Nx(uint n) { uint r = v4 % n; v4 /= n; return r; }
+                w = LandMin + Nx(LandW) * LandStep; h = LandMin + Nx(LandH) * LandStep; d = LandMin + Nx(LandD) * LandStep;
+                frame = (int)Nx(PackF); stand = (int)Nx(PackS); shape = Mathf.Min((int)Nx(PackShapes), TankShape.Count - 1); bg = v4 == 0 ? 0 : Mathf.Min(BackArt.Land - 1 + (int)v4, BackArt.Count - 1);
             }
             else if ((packed & 1 << 30) != 0)
             {
@@ -383,6 +503,7 @@ namespace TF
             float sh = stand == 0 ? 0f : stand == 4 ? 0.5f : stand == 3 ? 0.62f : 0.72f;
             s.standHeight = stand == 0 ? 0f : Mathf.Clamp(3.25f - h - 0.06f, 0.25f, sh); // tall tanks get a lower stand: the shop ceiling is 3.4 m
             s.water = Water.Fresh; s.substrate = 0;
+            if (IsLandSpec(packed)) { s.water = Water.Land; s.substrate = TerraSets.FloorFor(bg); }
             return s;
         }
 
@@ -411,15 +532,19 @@ namespace TF
         {
             var s = CustomSpec(packed, 1);
             string shape = s.shape == 0 ? "" : TankShape.Names[s.shape] + " ";
-            return Mathf.RoundToInt(s.size.x * 100) + "x" + Mathf.RoundToInt(s.size.y * 100) + "x" + Mathf.RoundToInt(s.size.z * 100) + " cm " + shape + FrameNames[s.frame] + " tank";
+            return Mathf.RoundToInt(s.size.x * 100) + "x" + Mathf.RoundToInt(s.size.y * 100) + "x" + Mathf.RoundToInt(s.size.z * 100) + " cm " + shape + FrameNames[s.frame] + (s.water == Water.Land ? " terrarium" : " tank");
         }
-        public static bool IsJunk(int id) => id == Boot || id == Can || id == Sock;
+        public static bool IsJunk(int id) => id == Boot || id == Can || id == Sock || id == Droppings || id == ShedSkin;
 
         public static TankSpec TankSpecFor(int item, int seed)
         {
             var s = new TankSpec { seed = seed };
             if (item == TankNano) { s.size = new Vector3(0.6f, 0.45f, 0.4f); s.frame = 6; s.stand = 2; s.standHeight = 0.8f; s.substrate = 1; s.background = 1; }
             else if (item == TankBig) { s.size = new Vector3(1.8f, 0.7f, 0.6f); s.frame = 2; s.stand = 1; s.standHeight = 0.6f; s.substrate = 0; s.background = 2; }
+            else if (item == TankTerra) { s.size = new Vector3(0.6f, 0.45f, 0.45f); s.frame = 0; s.stand = 2; s.standHeight = 0.8f; s.substrate = FloorArt.Coco; s.background = BackArt.Cork; s.water = Water.Land; }
+            else if (item == TankDesert) { s.size = new Vector3(1.2f, 0.5f, 0.55f); s.frame = 1; s.stand = 1; s.standHeight = 0.7f; s.substrate = FloorArt.Desert; s.background = BackArt.Ledges; s.water = Water.Land; }
+            else if (item == TankRain) { s.size = new Vector3(0.7f, 1.0f, 0.55f); s.frame = 0; s.stand = 1; s.standHeight = 0.6f; s.substrate = FloorArt.Forest; s.background = BackArt.JungleWall; s.water = Water.Land; }
+            else if (item == TankPalace) { s.size = new Vector3(1.8f, 0.95f, 0.7f); s.frame = 1; s.stand = 1; s.standHeight = 0.55f; s.substrate = FloorArt.Sphagnum; s.background = BackArt.LostCity; s.water = Water.Land; }
             else if (item == TankReef) { s.size = new Vector3(2.0f, 0.8f, 0.7f); s.frame = 5; s.stand = 3; s.standHeight = 0.55f; s.substrate = 4; s.background = 3; s.water = Water.Salt; }
             else { s.size = new Vector3(1.1f, 0.55f, 0.45f); s.frame = 0; s.stand = 1; s.standHeight = 0.72f; s.substrate = 0; s.background = 1; }
             return s;
@@ -432,9 +557,18 @@ namespace TF
 
         public static ItemDef Equip(EquipType t, int tier)
         {
-            foreach (var d in All) if (d.cat == ItemCat.Equipment && d.equip == t && d.tier == tier && !d.pond) return d;
-            foreach (var d in All) if (d.cat == ItemCat.Equipment && d.equip == t && !d.pond) return d;
+            foreach (var d in All) if (d.cat == ItemCat.Equipment && d.equip == t && d.tier == tier && !d.pond && !d.land) return d;
+            foreach (var d in All) if (d.cat == ItemCat.Equipment && d.equip == t && !d.pond && !d.land) return d;
             return null;
+        }
+
+        /// <summary>What a device is called in a list: terrarium gear has its own words.</summary>
+        public static string EquipName(ItemDef d) => !d.land ? d.equip.ToString() : d.equip == EquipType.Heater ? "Heat" : d.equip == EquipType.Light ? "UV light" : "Rain";
+        /// <summary>Terrarium gear: heat (Heater), ultraviolet light (Light), rain and fog (Filter).</summary>
+        public static ItemDef LandEquip(EquipType t, int tier)
+        {
+            ItemDef any = null; foreach (var d in All) if (d.cat == ItemCat.Equipment && d.equip == t && d.land) { if (d.tier == tier) return d; if (any == null) any = d; }
+            return any;
         }
 
         /// <summary>Outdoor gear for a garden pond: the best pond model up to that tier (ponds only take Filter / AirPump).</summary>
@@ -450,7 +584,7 @@ namespace TF
             return best;
         }
 
-        public static readonly string[] ToolNames = { "Hands", "Fish Net", "Sponge", "Gravel Vac", "Algae Brush", "Siphon Hose", "Pressure Washer", "Shrink Ray", "Tiny Pickaxe", "Mop" };
+        public static readonly string[] ToolNames = { "Hands", "Fish Net", "Sponge", "Gravel Vac", "Algae Brush", "Siphon Hose", "Pressure Washer", "Shrink Ray", "Tiny Pickaxe", "Mop", "Spray Bottle" };
         public static readonly string[] ToolHints =
         {
             // (keys in [brackets] so In.Prompt can rename them for a gamepad)
@@ -464,7 +598,8 @@ namespace TF
             "[LMB] BLAST dirt off anything (stronger up close). Do not point at friends. (Point at friends.)",
             "[LMB] zap a friend down to pocket size (zap again to undo). [E] picks them up, [E] at a tank drops them in to clean it from the inside.   Alone: [RMB] at a tank shrinks YOU and dives in.",
             "Tiny divers only: [Hold LMB] at lime crust to hack chunks off until it's gone.",
-            "Spilled water? [Hold LMB] on a puddle and wipe it up with the mouse. Only shows up while there's water on the floor."
+            "Spilled water? [Hold LMB] on a puddle and wipe it up with the mouse. Only shows up while there's water on the floor.",
+            "[Hold LMB] at a terrarium: a bit of rain for everyone who likes it damp. Watch the humidity on the card."
         };
     }
 }

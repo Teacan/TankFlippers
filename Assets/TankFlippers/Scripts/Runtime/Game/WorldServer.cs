@@ -12,7 +12,7 @@ namespace TF
             RenameShop = 27, SellTank = 28, Travel = 29, NetSlap = 30, Abandon = 31, PlaceTank = 32, BuyFish = 33, HighFive = 34, Emote = 35, DirtReq = 36,
             NetCatch = 39, HoseGrab = 40, HoseDrop = 41, NpcGag = 42, Stomp = 43, Perk = 44, Scoop = 45, Pour = 46, Unfold = 47, Fold = 48, TableTurn = 49, Shelve = 50, BayBuy = 51, Night = 52, Unboard = 53, Poach = 54,
             VanSeat = 55, VanLeave = 56, VanPose = 57, VanHonk = 58, StoreBuy = 59, CustomOrder = 60, Bench = 61, Tiny = 62,
-            Bucket = 63, Mop = 64, Chest = 65, Heist = 66, Lift = 67, SetShelf = 68, PackShelf = 69, CareUse = 70, Look = 71, Backdrop = 72, FishLine = 91, Radio = 90;
+            Bucket = 63, Mop = 64, Chest = 65, Heist = 66, Lift = 67, SetShelf = 68, PackShelf = 69, CareUse = 70, Look = 71, Backdrop = 72, Mist = 73, FishLine = 91, Radio = 90;
     }
 
     public partial class World
@@ -93,7 +93,7 @@ namespace TF
             Commit();
             jobFish.Clear(); jobDecorNew.Clear(); jobJunk.Clear(); jobSlotsNeeded.Clear(); jobDecorOrig.Clear(); jobSlotOrig.Clear(); jobEquipIds.Clear(); jobSlotTouched.Clear(); jobOut = "";
             latchedDrain = latchedRefill = allCaughtOnce = false; jobFishCaught.Clear(); tanksDrained.Clear(); tanksRefilled.Clear(); customerNpc = -1; shoppers.Clear(); visitors.Clear(); shopperTimer = 8f;
-            jobGravelOrig.Clear(); jobGravelPoured.Clear(); jobBack.Clear(); jobStockTotal = 0;
+            jobGravelOrig.Clear(); jobGravelPoured.Clear(); jobBack.Clear(); jobClimate.Clear(); jobHome.Clear(); jobStockTotal = 0;
             jobBrought.Clear(); loadNext = 0;
             ResetNightServer();
             nextPropId = 10000; nextFishId = 1; nextTankId = 0; nextNpcId = 1;
@@ -208,6 +208,7 @@ namespace TF
                 t.plantHeal = 1f + 1.5f * Plants.Stack(lfx[(int)PlantFx.Healing]);
                 var list = new List<FishAgent>();
                 foreach (var f in fish.Values) if (f.c == FC.Tank && f.cid == t.id) list.Add(f.a);
+                if (t.Land) { LandTick(t, list, dt); continue; }
                 bool shallow = t.level < 0.3f;
                 UpdateOxygen(t, filterOk, dt);
                 // threat: nearest player net
@@ -230,7 +231,10 @@ namespace TF
                     foreach (var a in list)
                         if (a.state == FishState.Swim && a.target.y < b.max.y - 0.04f) { a.target = new Vector3(a.target.x, b.max.y - 0.01f, a.target.z); a.retarget = Mathf.Max(a.retarget, 1.5f); }
                 FeedFish(t, list, b, dt);
+                var lost = list.FindAll(a => a.sp.critter != null); // land animals in an aquarium (somebody filled it with them inside)
+                if (lost.Count > 0) { list.RemoveAll(a => a.sp.critter != null); CritterSim.Step(this, t, lost, dt, threat, rng); }
                 FishSim.Step(list, b, t.v.Giant ? dt * 1.25f / Mathf.Sqrt(t.v.K) : dt, threat, shallow, rng); // (the giants cruise)
+                list.AddRange(lost);
                 int strandedN = 0;
                 foreach (var a in list)
                 {
@@ -253,6 +257,7 @@ namespace TF
                             a.yaw += ((float)rng.NextDouble() - 0.5f) * 120f;
                         }
                     }
+                    else if (a.sp.critter != null) a.dryTime = 0;
                     else if (shallow) a.dryTime = Mathf.Min(a.dryTime + dt * 0.3f, 40f);
                     else a.dryTime = Mathf.Max(0, a.dryTime - dt);
                     float oldSick = a.sick;
@@ -265,7 +270,7 @@ namespace TF
                     if (a.sick > 0 && !wrongWater && a.dryTime <= 0 && !noAir) a.sick = Mathf.Max(0, a.sick - dt / 120f * t.plantHeal);
                     if (Mathf.Abs(a.sick - oldSick) > 0.05f || (a.sick >= 1f))
                     {
-                        if (a.sick >= 1f) KillFish(f, wrongWater ? "wrong water" : stranded ? "stranded without water" : noAir ? "no air" : "no water");
+                        if (a.sick >= 1f) KillFish(f, wrongWater ? (a.sp.critter != null ? "it can't swim" : "wrong water") : stranded ? "stranded without water" : noAir ? "no air" : "no water");
                         else S_MoveFish(f, f.c, f.cid, a.pos);
                     }
                 }
@@ -281,12 +286,14 @@ namespace TF
                 if (f.a.state == FishState.Dead) continue;
                 if (f.c == FC.Floor)
                 {
+                    if (f.a.sp.critter != null) { f.a.dryTime = 0; continue; } // (it's having the time of its life)
                     f.a.dryTime += dt * Meta.I.HardyMul;
                     if (f.a.dryTime > 22f) KillFish(f, "flopped too long");
                 }
                 else if (f.c == FC.Bucket) BucketFishTick(f, dt);
                 else if (f.c == FC.Net)
                 {
+                    if (f.a.sp.critter != null) { f.a.dryTime = 0; continue; }
                     f.a.dryTime += dt;
                     if (f.a.dryTime > 30f && (int)(f.a.dryTime * 2) % 10 == 0) { f.a.sick = Mathf.Min(1, f.a.sick + 0.1f); S_MoveFish(f, f.c, f.cid, f.a.pos); if (f.a.sick >= 1) KillFish(f, "kept in the net too long"); else S_Toast("A fish in your net needs water!", ToastKind.Warn, (ulong)f.cid); }
                 }
@@ -312,7 +319,7 @@ namespace TF
                     for (int k = start; k < start + n; k++)
                     {
                         var a = list[k].a;
-                        w.I(a.uid).S((short)Mathf.Clamp(a.pos.x * 2000, -32000, 32000)).S((short)Mathf.Clamp(a.pos.y * 2000, -32000, 32000)).S((short)Mathf.Clamp(a.pos.z * 2000, -32000, 32000)).B((byte)(Mathf.Repeat(a.yaw, 360) / 360f * 255)).B((byte)((Mathf.Clamp(a.pitch, -60, 60) + 60) / 120f * 255)).B((byte)(Mathf.Clamp01(a.speed01) * 255)).B((byte)(Mathf.Clamp01(a.puff) * 255));
+                        w.I(a.uid).S((short)Mathf.Clamp(a.pos.x * 2000, -32000, 32000)).S((short)Mathf.Clamp(a.pos.y * 2000, -32000, 32000)).S((short)Mathf.Clamp(a.pos.z * 2000, -32000, 32000)).B((byte)(Mathf.Repeat(a.yaw, 360) / 360f * 255)).B((byte)((Mathf.Clamp(a.pitch, -60, 60) + 60) / 120f * 255)).B((byte)(Mathf.Clamp01(a.speed01) * 255)).B((byte)(Mathf.Clamp01(a.puff) * 255)).B(a.surf);
                     }
                     NetGame.I.SendFish(w.ToArray());
                 }
@@ -473,12 +480,14 @@ namespace TF
             bool mine = locId == 0 && t.shop, ordered = jobBack.TryGetValue(tid, out int want);
             if (!mine && !ordered) { S_Toast("The client likes the wall they have. Yours goes into your own tanks.", ToastKind.Warn, from); return; }
             if (!mine && want != type) { S_Toast("The client ordered the " + BackArt.Get(want).name + " for this one.", ToastKind.Warn, from); return; }
+            if (type > 0 && type >= BackArt.Land != t.Land) { S_Toast(t.Land ? "That one is made for aquariums. Terrariums get cork, clay and jungle (AquaMart > Setup)." : "That wall is made for terrariums. It would fall apart in water.", ToastKind.Warn, from); return; }
             if (old == type) { S_Toast(type == 0 ? "There's nothing behind this tank already." : "That's the one it already has.", ToastKind.Info, from); return; }
             foreach (var d in tiny.Values) if (d.tank == tid && d.state == 3) { S_Toast("There's a diver in there! Out first.", ToastKind.Warn, from); return; }
             S_RemoveProp(p);
             E(Op.Backdrop).I(tid).B((byte)type); Commit();
             Physics.SyncTransforms();
             ClearOfWall(t);
+            t.map = null; // (new ledges to climb)
             S_Sound(SfxId.Place, t.v.transform.position + Vector3.up); S_Sound(SfxId.Thud, t.v.transform.position + Vector3.up);
             if (BackArt.Get(type).wall && t.level > 0.2f) { t.murk = Mathf.Clamp01(t.murk + 0.08f); S_Water(t); }
             S_Toast(type == 0 ? "Bare glass. Very modern." : "The " + BackArt.Get(type).name + " is up!", ToastKind.Good, from);
@@ -522,7 +531,7 @@ namespace TF
             if (!allowed) return "The client didn't ask for new gravel. Leave it in!";
             if (Vector3.Distance(np.transform.position, t.v.transform.position) > Mathf.Max(t.v.spec.size.x, t.v.spec.size.z) * 0.5f + 2.2f) return "";
             if (t.level > 0.08f) return "Drain the tank first: you can't scoop gravel out of a full tank.";
-            if (CountAlive(t.id) > 0) return "Catch the fish first!";
+            if (CountAlive(t.id) > 0) return t.Land ? "Catch the animals first!" : "Catch the fish first!";
             foreach (var p in props.Values)
                 if (p.tank == t.id && p.slot < 0 && p.holder == NoOne && (p.def.cat == ItemCat.Decor || p.def.cat == ItemCat.Plant))
                     return "Take the decorations and plants out first (" + p.def.name + ").";
@@ -566,6 +575,7 @@ namespace TF
                 if (t.gravelOut > 0) w.B(Op.Gravel).I(t.id).B((byte)t.v.spec.substrate).B((byte)Mathf.RoundToInt(t.gravelOut * 255));
             foreach (var t in tanks.Values)
                 if (t.oxygen < 1f || t.airOut) w.B(Op.Air).I(t.id).B((byte)Mathf.RoundToInt(t.oxygen * 255)).Bo(t.airOut).U16((ushort)(t.airSecondsLeft < 0 ? 65535 : Mathf.Clamp(Mathf.RoundToInt(t.airSecondsLeft), 0, 65534)));
+            foreach (var t in tanks.Values) if (t.Land) WriteClimate(w.B(Op.Climate), t);
             foreach (var kv in DirtSurface.Registry)
             {
                 var d = kv.Value;
@@ -699,6 +709,7 @@ namespace TF
                         break;
                     }
                 case Cmd.Bucket: BucketCmd(from, r); break;
+                case Cmd.Mist: { int tid = r.I(); var at = r.V(); MistCmd(from, np, tid, at); break; }
                 case Cmd.Mop: MopCmd(from, r); break;
                 case Cmd.Chest: ChestCmd(from, r); break;
                 case Cmd.NetRelease:
@@ -770,6 +781,13 @@ namespace TF
                         bool wash = (tb & 0x80) != 0; var type = (Water)(tb & 0x7f); // bit 7: spray from the pressure washer
                         NightNoise(3f, from);
                         if (!tanks.TryGetValue(tid, out var t)) break;
+                        if (t.Land)
+                        {
+                            if (delta <= 0) break;
+                            if (wash) { MistCmd(from, np, tid, t.v.LocalToWorld(Vector3.up * t.v.WaterTopLocal), 0.7f); break; }
+                            if (Time.time - t.climWarnAt > 6f) { t.climWarnAt = Time.time; S_Toast("That's a terrarium! It wants a drizzle, not a lake. Take the spray bottle.", ToastKind.Warn, from); }
+                            break;
+                        }
                         delta = Mathf.Clamp(delta, -0.2f, 0.2f);
                         if (delta > 0)
                         {
@@ -813,7 +831,7 @@ namespace TF
                 case Cmd.Murk:
                     {
                         int tid = r.I(); float delta = r.F();
-                        if (!tanks.TryGetValue(tid, out var t)) break;
+                        if (!tanks.TryGetValue(tid, out var t) || t.Land) break;
                         t.murk = Mathf.Clamp01(t.murk + Mathf.Clamp(delta, -0.1f, 0.1f));
                         break;
                     }
@@ -846,7 +864,9 @@ namespace TF
                         int slot = (int)p.def.equip;
                         if (p.def.pond && !t.v.spec.Pond) { S_Toast(p.def.name + " is outdoor gear for garden ponds: it doesn't fit a tank.", ToastKind.Warn, from); break; }
                         if (!p.def.pond && t.v.spec.Pond) { S_Toast("That's aquarium gear: a pond needs weatherproof pond gear (Pond Box Filter, Pond Aerator).", ToastKind.Warn, from); break; }
-                        if (EquipIn(t, p.def.equip) != null) { S_Toast("There is already a " + p.def.equip + " installed. Hold E on it to remove it.", ToastKind.Warn, from); break; }
+                        if (p.def.land && !t.Land) { S_Toast(p.def.name + " is terrarium gear. In water it would be a very short, very bright idea.", ToastKind.Warn, from); break; }
+                        if (!p.def.land && t.Land) { S_Toast("That's aquarium gear: a terrarium needs a heat lamp, a UV light and a misting system.", ToastKind.Warn, from); break; }
+                        if (EquipIn(t, p.def.equip) != null) { S_Toast("There is already a " + (t.Land ? LandGear(p.def.equip) : p.def.equip.ToString()) + " installed. Hold E on it to remove it.", ToastKind.Warn, from); break; }
                         if (p.def.water != Water.None && p.def.water != t.type && t.level > 0.1f) { S_Toast(p.def.name + " only works in " + p.def.water + "water.", ToastKind.Warn, from); break; }
                         E(Op.PropPlace).I(id).V(Vector3.zero).Q(Quaternion.identity).I(tid).I(slot); Commit();
                         S_Sound(SfxId.Screw, t.v.transform.position);
@@ -920,6 +940,7 @@ namespace TF
                         if (!tanks.TryGetValue(tid, out var t) || t.v == null || t.v.spec.Pond) break;
                         var pnp = NetPlayer.Get(from);
                         if (pnp == null || Vector3.Distance(pnp.transform.position, t.v.transform.position) > Mathf.Max(t.v.spec.size.x, t.v.spec.size.z) * 0.5f + 2.5f) break;
+                        if (p.def.substrate >= FloorArt.Land != t.Land) { S_Toast(t.Land ? "That's aquarium gravel. A terrarium wants soil, sand or moss (AquaMart > Setup)." : "That's a terrarium floor. In water it turns into soup.", ToastKind.Warn, from); break; }
                         if (t.gravelOut < 0.99f) { S_Toast("Scoop the old gravel out first: drain the tank, then hold E on the gravel with empty hands.", ToastKind.Warn, from); break; }
                         S_RemoveProp(p);
                         t.pouring = true; jobGravelPoured.Add(t.id);
@@ -1114,8 +1135,16 @@ namespace TF
                 case Cmd.BagRelease:
                     {
                         int id = r.I(), tid = r.I();
-                        if (!props.TryGetValue(id, out var p) || p.holder != from || p.def.model != PM.FishBag) break;
+                        if (!props.TryGetValue(id, out var p) || p.holder != from || !ItemDB.IsBag(p.def.model)) break;
                         if (!tanks.TryGetValue(tid, out var t)) break;
+                        if (FishDB.Get(p.content).critter != null)
+                        {
+                            var cs = FishDB.Get(p.content); string no = Refuses(cs, t); if (no != null) { S_Toast(no, ToastKind.Warn, from); break; }
+                            var near = np != null ? t.v.WorldToLocal(np.AimPoint) : Vector3.zero; int cn = Mathf.Max(1, p.count); S_RemoveProp(p);
+                            for (int i = 0; i < cn; i++) MarkSetupFish(S_SpawnFish(cs.id, FC.Tank, tid, DropSpot(t, cs, near), 0, false, false));
+                            S_SplashIn(t); S_Sound(SfxId.Clack, t.v.transform.position); ClimateHint(t, cs, from); break;
+                        }
+                        if (t.Land) { S_Toast(Refuses(FishDB.Get(p.content), t), ToastKind.Warn, from); break; }
                         if (t.level < 0.4f) { S_Toast("Fill the tank with water first!", ToastKind.Warn, from); break; }
                         var sp = FishDB.Get(p.content);
                         for (int i = 0; i < Mathf.Max(1, p.count); i++)
@@ -1134,6 +1163,11 @@ namespace TF
                         if (!tanks.TryGetValue(tid, out var t)) break;
                         var at = r.V();
                         if (!CanFeed(t)) break; // still busy with the last tin
+                        if (t.Land)
+                        {
+                            if (Meta.I.supplies[3] <= 0) { S_Toast("No critter food. Order Critter Mix in AquaMart (Supplies).", ToastKind.Info, from); break; }
+                            Meta.I.supplies[3]--; S_Meta(); Meal(t, at, from, 0.3f); S_Toast("Dinner is served. Some of it is still walking.", ToastKind.Good, from); break;
+                        }
                         if (Meta.I.supplies[2] <= 0) { S_Toast("No fish food. Order Fish Food Deluxe in AquaMart.", ToastKind.Info, from); break; }
                         Meta.I.supplies[2]--; S_Meta();
                         Meal(t, at, from, 0.3f);
@@ -1262,7 +1296,7 @@ namespace TF
             if (best.a.sp.behave == Behave.Skittish && srng.NextDouble() < 0.35) { S_Toast(best.a.sp.name + " dodged!", ToastKind.Info, from); best.a.retarget = 0; return; }
             best.a.dryTime = 0;
             S_MoveFish(best, FC.Net, (int)from, Vector3.zero);
-            S_Fx(0, t.v.LocalToWorld(best.a.pos), Vector3.up);
+            S_Fx((byte)(t.Land ? 1 : 0), t.v.LocalToWorld(best.a.pos), Vector3.up);
             Dex(best.a.sp.id, 2);
             if (best.a.sp.cat == FishCat.Horror) S_Toast("You caught... " + best.a.sp.name + ". It's staring at you.", ToastKind.Info, from);
         }
@@ -1296,7 +1330,7 @@ namespace TF
             }
             f.a.dryTime = 0; f.a.stress = 0;
             S_MoveFish(f, FC.Net, (int)from, Vector3.zero);
-            S_Fx(0, wp, Vector3.up);
+            S_Fx((byte)(t.Land ? 1 : 0), wp, Vector3.up);
             S_Sound(SfxId.Catch, wp);
             S_Stat(Stat.Netted);
             Dex(f.a.sp.id, 2);
@@ -1310,7 +1344,16 @@ namespace TF
             if (net.Count == 0) return;
             if (kind == 0) // bucket
             {
-                if (!props.TryGetValue(target, out var b) || b.def.model != PM.Bucket) return;
+                if (!props.TryGetValue(target, out var b) || !ItemDB.IsBucket(b.def.model)) return;
+                bool dry = b.def.model == PM.TCarrier; var no = net.FindAll(f => f.a.sp.critter != null != dry); net.RemoveAll(f => f.a.sp.critter != null != dry);
+                if (no.Count > 0) S_Toast(dry ? "The carrier is dry inside. The " + no[0].a.sp.name + " goes into the bucket." : "The " + no[0].a.sp.name + " can't swim! Animals with lungs go into the critter carrier.", ToastKind.Warn, from);
+                if (net.Count == 0) return;
+                if (dry)
+                {
+                    if (CountFish(FC.Bucket, b.id) + net.Count > 24) { S_Toast("The carrier is packed. Let some of them out first.", ToastKind.Warn, from); return; }
+                    foreach (var f in net) { f.a.dryTime = 0; S_MoveFish(f, FC.Bucket, b.id, Vector3.zero); if (f.a.owned) Meta.I.fishSaved++; }
+                    S_Sound(SfxId.Clack, b.T.position); S_Fx(1, b.T.position + Vector3.up * 0.2f, Vector3.up); S_Meta(); return;
+                }
                 if (BucketPct(b) < BucketLow) { S_Toast("The bucket is empty! Fill it with water first: hold it at a tank and press [E], or spray it with a trailer hose.", ToastKind.Warn, from); return; }
                 foreach (var f in net) { f.a.dryTime = 0; S_MoveFish(f, FC.Bucket, b.id, Vector3.zero); if (f.a.owned && !f.hot) Meta.I.fishSaved++; } // loot isn't "saved"
                 S_Fx(0, b.T.position + Vector3.up * 0.3f, Vector3.up);
@@ -1319,6 +1362,13 @@ namespace TF
             else if (kind == 1) // tank
             {
                 if (!tanks.TryGetValue(target, out var t)) return;
+                {
+                    var no = net.Find(f => Refuses(f.a.sp, t) != null); if (no != null) S_Toast(Refuses(no.a.sp, t), ToastKind.Warn, from);
+                    net.RemoveAll(f => Refuses(f.a.sp, t) != null); var near = t.v.WorldToLocal(at); bool any = false;
+                    foreach (var f in net) if (f.a.sp.critter != null) { CritterToTank(f, t, near); any = true; if (f == net[0]) ClimateHint(t, f.a.sp, from); }
+                    net.RemoveAll(f => f.a.sp.critter != null); if (any) { S_SplashIn(t); S_Sound(SfxId.Pop, t.v.LocalToWorld(near)); }
+                    if (net.Count == 0) return;
+                }
                 if (t.level < 0.35f) { S_Toast("Not enough water in this tank! Fill it from the water trailer first.", ToastKind.Warn, from); return; }
                 foreach (var f in net)
                 {
@@ -1367,13 +1417,8 @@ namespace TF
             int fine = Mathf.Max(50, f.a.sp.price * 2);
             Meta.I.money -= fine;
             Meta.I.xp = Mathf.Max(0, Meta.I.xp - 20);
-            // return all net fish to the bucket
-            PropRt bucket = null; foreach (var p in props.Values) if (p.def.model == PM.Bucket) bucket = p;
-            foreach (var nf in FishIn(FC.Net, (int)who))
-            {
-                if (bucket != null) { BucketWaterFor(bucket); S_MoveFish(nf, FC.Bucket, bucket.id, Vector3.zero); }
-                else S_MoveFish(nf, FC.Tank, 0, tanks.ContainsKey(0) ? tanks[0].v.SwimBoundsLocal.center : Vector3.zero);
-            }
+            // everything in the net goes back into its bucket / carrier
+            foreach (var nf in FishIn(FC.Net, (int)who)) ToBox(nf);
             E(Op.Caught).U(who).I(customerNpc);
             if (npcs.TryGetValue(customerNpc, out var n)) { E(Op.NpcGoal).I(n.id).V(n.goal).B(3); }
             S_Toast("Fined $" + fine + " for attempted fish theft!", ToastKind.Bad);
@@ -1425,7 +1470,8 @@ namespace TF
                 var nt = S_SpawnTank(spec, ToLocalRoot(pos), snapYaw, 0f, 0f, spec.water, 0, 0, true);
                 nt.gravelOut = 1f;
                 S_Fx(5, pos + Vector3.up * 0.5f, Vector3.up);
-                S_Toast("New tank set up! It's bare: pour in a bag of gravel (AquaMart > Setup > Floors), put up a backdrop if you like, add decor, fill it with a hose, then add fish.", ToastKind.Good, from);
+                if (spec.water == Water.Land) S_Toast("New terrarium set up! It's bare: pour in a bag of soil or sand, put up a wall, add plants and a cave, then a heat lamp, a UV light and (for the jungle) a misting system. The animals come last.", ToastKind.Good, from);
+                else S_Toast("New tank set up! It's bare: pour in a bag of gravel (AquaMart > Setup > Floors), put up a backdrop if you like, add decor, fill it with a hose, then add fish.", ToastKind.Good, from);
             }
         }
 
@@ -1449,7 +1495,7 @@ namespace TF
             Meta.I.money -= cost; S_Stat(Stat.Spent, cost);
             if (d.cat == ItemCat.Supply)
             {
-                int idx = d.id == ItemDB.SaltMix ? 0 : d.id == ItemDB.SpareParts ? 1 : 2;
+                int idx = ItemDB.SupplyIdx(d.id);
                 Meta.I.supplies[idx] += count;
                 S_Toast("Bought " + count + "x " + d.name + " (in stock: " + Meta.I.supplies[idx] + ")", ToastKind.Money, from);
             }
@@ -1476,8 +1522,8 @@ namespace TF
             int cost = Meta.I.Price(s.price) * count;
             if (Meta.I.money < cost) { S_Toast("Not enough money!", ToastKind.Bad, from); return; }
             Meta.I.money -= cost; S_Stat(Stat.Spent, cost);
-            if (locId == 0) S_SpawnProp(ItemDB.FishBag, DeliveryPoint(), Quaternion.identity, false, -1, -1, 0, 0, sp, count);
-            else pendingDeliveries.Add((ItemDB.FishBag, sp, count));
+            if (locId == 0) S_SpawnProp(ItemDB.BagFor(s), DeliveryPoint(), Quaternion.identity, false, -1, -1, 0, 0, sp, count);
+            else pendingDeliveries.Add((ItemDB.BagFor(s), sp, count));
             Dex(sp, 1);
             S_Toast("Bought " + count + "x " + s.name + ".", ToastKind.Money, from);
             S_Meta();
@@ -1555,7 +1601,7 @@ namespace TF
                         int price;
                         if (held.def.cat == ItemCat.Equipment) price = held.broken ? Mathf.Max(5, held.def.price / 10) : held.def.price * 6 / 10;
                         else if (held.def.cat == ItemCat.Decor || held.def.cat == ItemCat.Plant) price = Workshop.Value(held) / 2;
-                        else if (held.def.model == PM.FishBag) { var s = FishDB.Get(held.content); price = s.price * Mathf.Max(1, held.count) / 2; }
+                        else if (ItemDB.IsBag(held.def.model)) { var s = FishDB.Get(held.content); price = s.price * Mathf.Max(1, held.count) / 2; }
                         else if (held.def.model == PM.TableCase || Shelves.IsBox(held.def.model)) price = held.def.price / 2;
                         else if (held.def.cat == ItemCat.Care) price = Mathf.Max(1, Workshop.Value(held) / 2);
                         else price = 1;
@@ -1625,7 +1671,7 @@ namespace TF
             // anything still in someone's hands stays in the shop, set down where they stood (it used to vanish)
             foreach (var p in new List<PropRt>(props.Values))
             {
-                if (p.holder == NoOne || p.def.model == PM.FishBag) continue;
+                if (p.holder == NoOne || ItemDB.IsBag(p.def.model)) continue;
                 var hnp = NetPlayer.Get(p.holder);
                 var at = hnp != null ? hnp.transform.position + hnp.transform.forward * 0.5f : p.T.position;
                 at = SafeGround(at, hnp != null ? hnp.transform.position + Vector3.up * 1.2f : at + Vector3.up);
@@ -1647,6 +1693,7 @@ namespace TF
 
         void PopulateJob(JobOffer j)
         {
+            if (j.water == Water.Land) { if (j.Setup) PopulateTerraSetup(j); else PopulateTerra(j); return; }
             if (j.Setup) { PopulateSetup(j); return; }
             if (j.Night) { PopulateNight(j); return; }
             var rng = new System.Random(j.seed);
@@ -1659,7 +1706,7 @@ namespace TF
             bool pond = Locations.IsPond(j.loc);
             // ponds get stones, wood and hardy plants (plus the odd gnome), not castles and shipwrecks
             string[] pondDecor = { "River Stones", "Slate Stack", "Lava Rock", "Driftwood", "Moss Ball", "Vallisneria", "Java Fern", "Anubias", "Garden Gnome", "Stone Head" };
-            foreach (var d in ItemDB.All) if ((d.cat == ItemCat.Decor || d.cat == ItemCat.Plant) && (d.water == Water.None || d.water == j.water) && !d.hidden && (!pond || System.Array.IndexOf(pondDecor, d.name) >= 0)) decorPool.Add(d);
+            foreach (var d in ItemDB.All) if ((d.cat == ItemCat.Decor || d.cat == ItemCat.Plant) && (d.water == Water.None || d.water == j.water) && !d.hidden && !d.land && (!pond || System.Array.IndexOf(pondDecor, d.name) >= 0)) decorPool.Add(d);
             if (decorPool.Count == 0) foreach (var d in ItemDB.All) if (d.cat == ItemCat.Decor && !d.hidden) decorPool.Add(d);
             // the ocean park: only today's tanks are dirty, the others are clean show tanks (stocked, but not part of the job)
             bool park = Locations.Massive(j.loc); int todayA = -1, todayB = -1;
@@ -1753,15 +1800,7 @@ namespace TF
                 var d = decorPool[rng.Next(decorPool.Count)];
                 S_SpawnProp(ItemDB.Package, LoadSpot(loadNext++), LoadRot, false, -1, -1, 0, 0, d.id, 1);
             }
-            // customer
-            customerNpc = nextNpcId++;
-            Physics.SyncTransforms(); NavGrid.Invalidate();
-            var custAt = CustomerSpot(info.customerPos);
-            E(Op.NpcSpawn).I(customerNpc).I(0).V(custAt).F(info.customerYaw).I(info.customerLook).Str(j.client);
-            E(Op.NpcGoal).I(customerNpc).V(custAt).B(0);
-            Commit();
-            customerStateT = 6f; customerWatching = false;
-            SpawnVisitors();
+            JobPeople(j);
             // the neglected tanks have snails and lime crust inside: a job for a shrunk diver (paid per critter)
             foreach (var t in new List<TankRt>(tanks.Values))
                 if (!t.shop && !t.show && t.level > 0.3f && !t.v.spec.Pond)
@@ -1802,7 +1841,7 @@ namespace TF
             Vector3 Next() => LoadSpot(loadNext++);
             int fishLeft = j.fish;
             var decorPool = new List<ItemDef>();
-            foreach (var d in ItemDB.All) if ((d.cat == ItemCat.Decor || d.cat == ItemCat.Plant) && (d.water == Water.None || d.water == j.water) && !d.hidden && d.price >= 12) decorPool.Add(d);
+            foreach (var d in ItemDB.All) if ((d.cat == ItemCat.Decor || d.cat == ItemCat.Plant) && (d.water == Water.None || d.water == j.water) && !d.hidden && !d.land && d.price >= 12) decorPool.Add(d);
             for (int ti = 0; ti < info.tankSlots.Count; ti++)
             {
                 var slot = info.tankSlots[ti];
@@ -1844,15 +1883,7 @@ namespace TF
                 var d = decorPool[rng.Next(decorPool.Count)];
                 S_SpawnProp(ItemDB.Package, Next(), vr, false, -1, -1, 0, 0, d.id, 1);
             }
-            jobFishTotal = 0;
-            customerNpc = nextNpcId++;
-            Physics.SyncTransforms(); NavGrid.Invalidate();
-            var custAt = CustomerSpot(info.customerPos);
-            E(Op.NpcSpawn).I(customerNpc).I(0).V(custAt).F(info.customerYaw).I(info.customerLook).Str(j.client);
-            E(Op.NpcGoal).I(customerNpc).V(custAt).B(0);
-            Commit();
-            customerStateT = 6f; customerWatching = false;
-            SpawnVisitors();
+            jobFishTotal = 0; JobPeople(j);
         }
 
         void EvaluateTasks()
@@ -1879,7 +1910,7 @@ namespace TF
                 if (!jobFishCaught.Contains(uid)) continue;
                 caught++;
                 // returned: caught, then put back into a tank that has water in it again
-                if (f.c == FC.Tank && tanks.TryGetValue(f.cid, out var ft) && ft.level >= 0.6f) back++;
+                if (f.c == FC.Tank && tanks.TryGetValue(f.cid, out var ft) && (ft.Land ? f.a.sp.critter != null : ft.level >= 0.6f)) back++;
             }
             int caughtAll = 0; foreach (var uid in jobFish) if (jobFishCaught.Contains(uid) && fish.TryGetValue(uid, out var f) && f.a.state != FishState.Dead) caughtAll++;
             if (alive == 0 || caughtAll >= alive) allCaughtOnce = true;
@@ -1922,8 +1953,9 @@ namespace TF
             pr[(int)Task.Pour] = Avg(t => 1f - t.gravelOut);
             pr[(int)Task.Install] = pr[(int)Task.Equip];
             int stocked = 0;
-            foreach (var uid in jobFish) if (fish.TryGetValue(uid, out var sf) && sf.a.state != FishState.Dead && sf.c == FC.Tank && tanks.TryGetValue(sf.cid, out var st) && st.level >= 0.6f && st.type == sf.a.sp.water) stocked++;
+            foreach (var uid in jobFish) if (fish.TryGetValue(uid, out var sf) && sf.a.state != FishState.Dead && sf.c == FC.Tank && tanks.TryGetValue(sf.cid, out var st) && (st.Land || st.level >= 0.6f) && st.type == sf.a.sp.water) stocked++;
             pr[(int)Task.Stock] = jobStockTotal <= 0 ? 1 : Mathf.Clamp01(stocked / (float)jobStockTotal);
+            if (j.Has(Task.Climate)) pr[(int)Task.Climate] = Avg(ClimateProgress);
             if (j.Night) NightProgress(j);
             var outNow = OutOfTankList();
             if (outNow != jobOut) jobOut = outNow;
@@ -2018,9 +2050,9 @@ namespace TF
             int spotlessBonus = spotless ? Mathf.RoundToInt(j.pay * 0.25f * Meta.I.PayMul) : 0;
             if (spotless) sb.Append("<color=#7ff0ff>Spotless! Every surface sparkles: +$" + spotlessBonus + "</color>\n");
             int deathPenalty = dead * Mathf.Max(20, j.pay / 10);
-            if (dead > 0) sb.Append("Dead fish (" + dead + "): -$" + deathPenalty + "\n");
+            if (dead > 0) sb.Append((j.water == Water.Land ? "Dead animals (" : "Dead fish (") + dead + "): -$" + deathPenalty + "\n");
             int missPenalty = missing * Mathf.Max(15, j.pay / 15);
-            if (missing > 0) sb.Append("Fish left in bucket/floor (" + missing + "): -$" + missPenalty + "\n");
+            if (missing > 0) sb.Append((j.water == Water.Land ? "Animals left in the carrier / on the floor (" : "Fish left in bucket/floor (") + missing + "): -$" + missPenalty + "\n");
             int stealPenalty = 0;
             if (stolen > 0)
             {
@@ -2028,10 +2060,10 @@ namespace TF
                 if (srng.NextDouble() < chance)
                 {
                     stealPenalty = stolenValue * 2 + 50;
-                    sb.Append("<color=#ff6060>" + j.client + " noticed " + stolen + " missing fish! -$" + stealPenalty + "</color>\n");
+                    sb.Append("<color=#ff6060>" + j.client + " noticed " + stolen + (j.water == Water.Land ? " missing animals! -$" : " missing fish! -$") + stealPenalty + "</color>\n");
                     Meta.I.timesCaught++;
                 }
-                else sb.Append("<color=#a0a0ff>Nobody noticed the " + stolen + " fish in your pockets...</color>\n");
+                else sb.Append("<color=#a0a0ff>Nobody noticed the " + stolen + (j.water == Water.Land ? " animals" : " fish") + " in your pockets...</color>\n");
             }
             int lost = LostClientItems(out int lostValue), lostPenalty = 0;
             if (lost > 0) { lostPenalty = Mathf.RoundToInt(lostValue * 1.5f) + 10 * lost; sb.Append("<color=#ff9a40>Client's items lost (" + lost + "): -$" + lostPenalty + "</color>\n"); }
@@ -2044,7 +2076,7 @@ namespace TF
             sb.Append(new string('★', stars) + new string('☆', 5 - stars) + "   +" + xp + " XP" + (spotless ? " <color=#7ff0ff>(spotless +35%)</color>" : ""));
             int oldLevel = Meta.I.Level;
             Meta.I.money += total; Meta.I.xp += xp; Meta.I.jobsDone++;
-            S_Stat(Stat.Earned, total); if (stars >= 5) S_Stat(Stat.PerfectJobs);
+            S_Stat(Stat.Earned, total); if (stars >= 5) S_Stat(Stat.PerfectJobs); if (j.water == Water.Land) S_Stat(Stat.LandJobs);
             if (Meta.I.Level > oldLevel) sb.Append("\n\n<color=#ffd040>LEVEL UP! You are now level " + Meta.I.Level + "!</color>");
             S_Popup("JOB COMPLETE: " + j.title, sb.ToString());
             Story.OnJobDone(j, stars);
@@ -2069,7 +2101,7 @@ namespace TF
             RestoreCarry();
             foreach (var d in pendingDeliveries)
             {
-                if (d.item == ItemDB.FishBag) S_SpawnProp(ItemDB.FishBag, DeliveryPoint(), Quaternion.identity, false, -1, -1, 0, 0, d.content, d.count);
+                if (d.item == ItemDB.FishBag || d.item == ItemDB.CritterBox) S_SpawnProp(d.item, DeliveryPoint(), Quaternion.identity, false, -1, -1, 0, 0, d.content, d.count);
                 else if (d.item == -2) S_SpawnProp(d.content, DeliveryPoint(), Quaternion.identity, d.count == 1);
                 else if (d.item == -1) S_SpawnProp(d.content, DeliveryPoint(), Quaternion.identity, false, -1, -1, 0, 0, d.content, 1);
                 else if (d.item == -3) S_SpawnProp(ItemDB.CustomTank, DeliveryPoint(), Quaternion.identity, false, -1, -1, 0, 0, d.content, 1);
@@ -2110,8 +2142,8 @@ namespace TF
             // passive shop sales while away
             if (locId == 0)
             {
-                int sold = 0, income = 0;
-                foreach (var t in tanks.Values)
+                int sold = 0, income = 0, soldLand = 0;
+                foreach (var t in new List<TankRt>(tanks.Values))
                 {
                     if (!t.shop) continue;
                     float clean = Mathf.Clamp01((t.v.AvgGlassAbsClean(0) + t.v.AvgGlassAbsClean(1)) * 0.5f);
@@ -2119,26 +2151,29 @@ namespace TF
                     var pfx = Plants.In(this, t.id);
                     float chance = Mathf.Clamp(0.15f + 0.35f * clean + decor * 0.01f + 0.08f * Plants.Stack(pfx[(int)PlantFx.Popular]) - 0.04f * pfx[(int)PlantFx.Fake], 0.05f, 0.8f);
                     float priceMul = 1f + 0.12f * Plants.Stack(pfx[(int)PlantFx.SellsMore]);
+                    if (t.Land) chance = Mathf.Clamp(chance - 0.05f * Mess(t.id) - (ClimateOk(t) ? 0 : 0.1f), 0.05f, 0.8f);
+                    int lived = t.Land ? CountAlive(t.id) : 0; // (whoever moves out in the evening leaves something behind too)
                     foreach (var f in FishIn(FC.Tank, t.id))
                     {
                         if (f.a.state == FishState.Dead) { S_RemoveFish(f); continue; }
                         if (srng.NextDouble() < chance)
                         {
                             int price = Mathf.RoundToInt(f.a.sp.price * (0.9f + 0.5f * clean) * (f.a.sick > 0.3f ? 0.5f : 1f) * priceMul);
-                            income += price; sold++;
+                            income += price; sold++; if (f.a.sp.critter != null) soldLand++;
                             if (f.hot) hotOvernight.Add(f);
                             S_RemoveFish(f);
                         }
                     }
                     // cloudiness creeps in overnight: a running filter and water-clearing plants hold it back
                     bool filt = EquipIn(t, EquipType.Filter) is PropRt fp && !fp.broken;
+                    if (t.Land) { NightMess(t, lived); continue; }
                     t.murk = Mathf.Clamp01(t.murk + 0.08f * (filt ? 0.4f : 1f) * (1f - 0.4f * Plants.Stack(pfx[(int)PlantFx.ClearWater]) / 1.9f));
                 }
                 OvernightCare(out int bits, out int careIncome);
                 if (sold > 0 || bits > 0)
                 {
                     Meta.I.money += income + careIncome; Meta.I.fishSold += sold; S_Stat(Stat.Earned, income + careIncome);
-                    string what = (sold > 0 ? "<b>" + sold + " fish</b> from your display tanks" : "") + (sold > 0 && bits > 0 ? " and " : "") + (bits > 0 ? "<b>" + bits + (bits == 1 ? " piece" : " pieces") + " of fish care</b> from your shelves" : "");
+                    string what = (sold > 0 ? "<b>" + (soldLand == 0 ? sold + " fish" : soldLand == sold ? sold + (sold == 1 ? " animal" : " animals") : (sold - soldLand) + " fish and " + soldLand + (soldLand == 1 ? " animal" : " animals")) + "</b> from your display tanks" : "") + (sold > 0 && bits > 0 ? " and " : "") + (bits > 0 ? "<b>" + bits + (bits == 1 ? " piece" : " pieces") + " of fish care</b> from your shelves" : "");
                     S_Popup("Shop report - Day " + Meta.I.day, "While you were away, customers bought " + what + ".\nIncome: <b>$" + (income + careIncome) + "</b>\n\nTip: clean tanks with lots of decor sell better" + (bits > 0 ? ", and full shelves do too!" : "!"));
                 }
                 else if (slept) S_Toast("Day " + Meta.I.day + ". Rise and shine!", ToastKind.Info);
@@ -2203,6 +2238,7 @@ namespace TF
                 w.I(t.id); WriteSpec(w, t.v.spec); w.V(t.v.transform.localPosition).F(t.v.transform.localEulerAngles.y).F(t.level).F(t.murk).B((byte)t.type);
                 float clean = (t.v.AvgGlassAbsClean(0) + t.v.AvgGlassAbsClean(1)) * 0.5f;
                 w.B((byte)Mathf.Clamp((1 - clean) * 255, 0, 255));
+                w.B((byte)Mathf.Clamp(Mathf.RoundToInt(t.temp * 5f), 0, 255)).B((byte)Mathf.Clamp(Mathf.RoundToInt(t.hum * 2f), 0, 255)); // v8: the climate
                 // v2: the exact dirt volumes (4 panes, gravel, v7: the back wall), RLE like the network snapshots
                 for (int i = 0; i < Surfaces; i++)
                 {
@@ -2222,11 +2258,12 @@ namespace TF
                 w.B((byte)(p.parts?.Count ?? 0));
                 if (p.parts != null) foreach (var pt in p.parts) w.I(pt.item).V(pt.pos).Q(pt.rot);
             }
-            int nf = 0; foreach (var f in fish.Values) if (f.c == FC.Tank || f.c == FC.Bucket) nf++;
+            bool Keep(FishRt f) => f.c == FC.Tank || f.c == FC.Bucket || f.c == FC.Floor && f.a.sp.critter != null; // (runaways are back in the carrier in the morning)
+            int nf = 0; foreach (var f in fish.Values) if (Keep(f)) nf++;
             w.I(nf);
             foreach (var f in fish.Values)
             {
-                if (f.c != FC.Tank && f.c != FC.Bucket) continue;
+                if (!Keep(f)) continue;
                 int tank = f.c == FC.Tank ? f.cid : -2; // -2 = in the bucket
                 w.I(f.a.sp.id).I(tank).V(f.a.pos).F(f.a.sick).Bo(f.a.state == FishState.Dead).Bo(f.hot);
             }
@@ -2254,11 +2291,11 @@ namespace TF
             bool exactDirt = false;
             for (int i = 0; i < nt; i++)
             {
-                int oldId = r.I(); var spec = ReadSpec(r); var pos = r.V(); float yaw = r.F(); float lvl = r.F(), murk = r.F(); var type = (Water)r.B(); byte dirt = r.B();
+                int oldId = r.I(); var spec = ReadSpec(r); var pos = r.V(); float yaw = r.F(); float lvl = r.F(), murk = r.F(); var type = (Water)r.B(); byte dirt = r.B(); float temp = 24f, hum = 45f; if (ver >= 8) { temp = r.B() / 5f; hum = r.B() / 2f; }
                 var clear = info.ClearOfDoors(pos, Mathf.Max(spec.size.x, spec.size.z) * 0.5f + 0.15f); // old saves: never wall off a door
                 if (clear != pos) shift[oldId] = clear - pos;
                 var t = S_SpawnTank(spec, clear, yaw, lvl, murk, type, Meta.I.day * 7 + i, dirt, true);
-                map[oldId] = t.id;
+                map[oldId] = t.id; t.temp = temp; t.hum = hum; if (t.Land) S_Climate(t);
                 if (ver >= 2)
                     for (int k = 0; k < (ver >= 7 ? 6 : 5); k++)
                     {
@@ -2273,7 +2310,7 @@ namespace TF
                     }
             }
             int np = r.I();
-            PropRt bucket = null;
+            PropRt bucket = null, carrier = null;
             for (int i = 0; i < np; i++)
             {
                 int item = r.I(); var pos = r.V(); var rot = r.Q(); bool broken = r.Bo(); int tank = r.I(), slot = r.I(), content = r.I(), count = r.I();
@@ -2281,21 +2318,22 @@ namespace TF
                 if (ver >= 3) { int n = r.B(); if (n > 0) { parts = new List<Part>(n); for (int k = 0; k < n; k++) parts.Add(new Part { item = r.I(), pos = r.V(), rot = r.Q() }); } }
                 if (tank >= 0 && shift.TryGetValue(tank, out var sh)) pos += sh;
                 if (tank >= 0 && !map.TryGetValue(tank, out tank)) tank = -1;
-                if (item == ItemDB.Bucket && bucket != null) continue; // old saves could hold duplicates
+                if (item == ItemDB.Bucket && bucket != null || item == ItemDB.Carrier && carrier != null) continue; // old saves could hold duplicates
                 int keepSlot = tank >= 0 ? slot : slot <= -100 && (-100 - slot < info.shelfSlots.Count || -100 - slot >= Shelves.First) ? slot : -1; // shelf spots survive too
                 var p = S_SpawnProp(item, root.TransformPoint(pos), root.rotation * rot, broken, tank, keepSlot, 0, 0, content, count);
                 if (parts != null) S_Parts(p, parts);
-                if (item == ItemDB.Bucket) bucket = p;
+                if (item == ItemDB.Bucket) bucket = p; else if (item == ItemDB.Carrier) carrier = p;
             }
             LostWares();
             ShopExtras();
-            if (bucket == null) foreach (var p in props.Values) if (p.def.model == PM.Bucket) bucket = p;
+            foreach (var p in props.Values) if (p.def.model == PM.Bucket) bucket = p; else if (p.def.model == PM.TCarrier) carrier = p;
             int nf = r.I();
             for (int i = 0; i < nf; i++)
             {
                 int sp = r.I(), tank = r.I(); var pos = r.V(); float sick = r.F(); bool dead = r.Bo();
                 bool hot = ver >= 4 && r.Bo();
                 if (tank >= 0 && map.TryGetValue(tank, out var nt2)) S_SpawnFish(sp, FC.Tank, nt2, pos, sick, dead, false, false, hot);
+                else if (tank == -2 && FishDB.Get(sp).critter != null) { if (carrier != null) S_SpawnFish(sp, FC.Bucket, carrier.id, Vector3.zero, sick, dead, false, false, hot); }
                 else if (tank == -2 && bucket != null) { BucketWaterFor(bucket); S_SpawnFish(sp, FC.Bucket, bucket.id, Vector3.zero, sick, dead, false, false, hot); }
             }
             if (ver >= 5)
@@ -2318,8 +2356,9 @@ namespace TF
             if (exactDirt) ResendShopDirt();
         }
 
-        /// <summary>v6 = v5 plus the air pump hand-out for older shops (same layout), v7 = a sixth surface: the back wall.</summary>
-        const int ShopFormat = 7;
+        /// <summary>v6 = v5 plus the air pump hand-out for older shops (same layout), v7 = a sixth surface: the back wall,
+        /// v8 = temperature and humidity of every tank.</summary>
+        const int ShopFormat = 8;
 
         static DirtSurface TankSurface(TankRt t, int i) => i < 4 ? t.v.panes[i] : i == 4 ? t.v.gravel : t.v.backDirt;
 
@@ -2345,14 +2384,15 @@ namespace TF
             for (int i = 0; i < 4; i++) S_SpawnFish(FishDB.ByName("Guppy").id, FC.Tank, t1.id, FishSim.RandomIn(t1.v.SwimBoundsLocal, rng), 0, false, false);
             for (int i = 0; i < 2; i++) S_SpawnFish(FishDB.ByName("Zebra Danio").id, FC.Tank, t2.id, FishSim.RandomIn(t2.v.SwimBoundsLocal, rng), 0, false, false);
             S_SpawnProp(ItemDB.Package, DeliveryPoint(), Quaternion.identity, false, -1, -1, 0, 0, ItemDB.ByModel(PM.Castle).id, 1);
-            Meta.I.supplies[0] = 1; Meta.I.supplies[1] = 1; Meta.I.supplies[2] = 3;
+            Meta.I.supplies[0] = 1; Meta.I.supplies[1] = 1; Meta.I.supplies[2] = 3; Meta.I.supplies[3] = 2;
             ShopExtras();
         }
 
         void ShopExtras()
         {
-            foreach (var p in props.Values) if (p.def.model == PM.Bucket) return;
-            S_SpawnProp(ItemDB.Bucket, BucketSpot(), Quaternion.identity);
+            bool bucket = false, carrier = false; foreach (var p in props.Values) { bucket |= p.def.model == PM.Bucket; carrier |= p.def.model == PM.TCarrier; }
+            if (!bucket) S_SpawnProp(ItemDB.Bucket, BucketSpot(), Quaternion.identity);
+            if (!carrier) S_SpawnProp(ItemDB.Carrier, CarrierSpotByVan(), Quaternion.Euler(0, vanYaw + 90f, 0));
         }
 
         /// <summary>Where the fish bucket waits: on the ground beside the van, on the side without the hose reels

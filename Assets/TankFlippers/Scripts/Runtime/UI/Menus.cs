@@ -574,6 +574,7 @@ namespace TF
             Line(job, "cog", Skin.Orange, "<b>Replace</b> broken gear: [Hold E] unmounts it, [F] opens the delivery box, [E] installs.", ref jy, 54);
             Line(job, "refill", Skin.H("8a4aff"), "<b>Refill</b> from the trailer hoses: green is fresh water, blue is salt.", ref jy, 40);
             Line(job, "van", UIKit.Pink, "Fish <b>back in</b>, decor in place, then drive home with the van.", ref jy, 40);
+            Line(job, "lizard", Skin.H("d98a2b"), "<b>Terrariums</b> are dry: animals go in the <b>carrier</b>, a lamp and the <b>spray bottle</b> make the climate.", ref jy, 54);
             var watch = Sheet(0, -510, 190, "WATCH OUT", Skin.H("f0445a"), "bang"); float wy = -62;
             Line(watch, "skull", Skin.H("6a6f8a"), "Fish dry out on land, and the wrong water makes them sick.", ref wy, 44);
             Line(watch, "mask", Skin.H("6a4ab8"), "Pocketing a client's fish [F] is tempting... but the client has eyes.", ref wy, 48);
@@ -608,7 +609,7 @@ namespace TF
             string txt =
                 "A co-op aquarium cleaning, fixing and flipping sim.\n\n" +
                 Cap("DESIGN & DIRECTION") + "Teacan\n\n" +
-                Cap("CODE, ART & AUDIO") + "Built with Claude (Anthropic). Every model, texture, fish and\nsound effect is generated in code at runtime.\n\n" +
+                Cap("CODE, ART & AUDIO") + "Built with Claude (Anthropic). Models, textures, fish and sound effects\nare made in code at runtime, the terrariums and their animals in Blender.\n\n" +
                 Cap("MUSIC") + "Ten original songs, produced in FL Studio for Flipper FM 98.7\n\n" +
                 Cap("TECH") + "Unity 6 · Universal Render Pipeline · Netcode for GameObjects\n\n" +
                 Cap("FONTS") + "Changa One by Eduardo Tunni (SIL Open Font License)\nSegoe UI by Microsoft (loaded from your Windows install)\n\n" +

@@ -54,9 +54,9 @@ namespace TF
             }
             if (m == PM.Bucket && water == null) water = BucketWater(transform);
             if (m == PM.CleanTable && GetComponent<CleanTableView>() == null) CleanTableView.Attach(this);
-            if (m == PM.FishBag) BagView.Attach(this);
+            if (m == PM.FishBag) BagView.Attach(this); if (m == PM.CritterBox) BoxView.Attach(this);
             if (PropArt.HasLid(m)) ChestView.Attach(this, m, brk);
-            swayAmp = IsPlant(m) ? 2.5f : 0f;
+            swayAmp = IsPlant(m) && !Stiff(m) ? 2.5f : 0f;
             sway = Random.value * 10f;
         }
 
@@ -145,7 +145,8 @@ namespace TF
             water.localScale = new Vector3(r, 1, r);
         }
 
-        public static bool IsPlant(PM m) => m >= PM.JavaFern && m <= PM.CactusPlant || m == PM.PlasticPlant;
+        public static bool IsPlant(PM m) => m >= PM.JavaFern && m <= PM.CactusPlant || m == PM.PlasticPlant || m >= PM.TBromeliad && m <= PM.TSavannaGrass;
+        static bool Stiff(PM m) => m == PM.TBarrelCactus || m == PM.TPricklyPear || m == PM.TJade || m == PM.TAloe || m == PM.TSnakePlant || m == PM.TMoss;
 
         void Update()
         {

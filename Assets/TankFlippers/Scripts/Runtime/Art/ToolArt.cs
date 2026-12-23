@@ -216,6 +216,14 @@ namespace TF
                         Nozzle(root, new Vector3(0, 0.015f, 0.2f));
                         break;
                     }
+                case ToolId.Mister:
+                    {
+                        // the spray bottle, held by its neck
+                        BlendArt.Put(mb, "TSprayBottle", new Vector3(0, -0.118f, 0), Quaternion.identity, 1f);
+                        Grip(mb, viewModel, new Vector3(0, -0.018f, 0f), new Vector3(0, -1f, 0.12f), new Vector3(0.3f, -0.3f, -0.9f));
+                        Nozzle(root, new Vector3(0, 0.039f, 0.06f));
+                        break;
+                    }
                 case ToolId.Pickaxe:
                     {
                         if (tier < 2)
