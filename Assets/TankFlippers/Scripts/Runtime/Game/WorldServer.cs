@@ -12,7 +12,7 @@ namespace TF
             RenameShop = 27, SellTank = 28, Travel = 29, NetSlap = 30, Abandon = 31, PlaceTank = 32, BuyFish = 33, HighFive = 34, Emote = 35, DirtReq = 36,
             NetCatch = 39, HoseGrab = 40, HoseDrop = 41, NpcGag = 42, Stomp = 43, Perk = 44, Scoop = 45, Pour = 46, Unfold = 47, Fold = 48, TableTurn = 49, Shelve = 50, BayBuy = 51, Night = 52, Unboard = 53, Poach = 54,
             VanSeat = 55, VanLeave = 56, VanPose = 57, VanHonk = 58, StoreBuy = 59, CustomOrder = 60, Bench = 61, Tiny = 62,
-            Bucket = 63, Mop = 64, Chest = 65, Heist = 66, Lift = 67, SetShelf = 68, PackShelf = 69, CareUse = 70, Look = 71, Backdrop = 72, Radio = 90;
+            Bucket = 63, Mop = 64, Chest = 65, Heist = 66, Lift = 67, SetShelf = 68, PackShelf = 69, CareUse = 70, Look = 71, Backdrop = 72, FishLine = 91, Radio = 90;
     }
 
     public partial class World
@@ -978,12 +978,13 @@ namespace TF
                         if (locId != 0 || Meta.I.job != null || Meta.I.Level < 3 || kind < 1 || kind > 2) break;
                         Meta.I.job = Jobs.MakeNight(kind, Meta.I.day); Meta.I.active = -1;
                         S_Meta();
-                        GoToJob();
+                        BeginTrip();
                         break;
                     }
                 case Cmd.Heist: HeistCmd(from, r); break;
                 case Cmd.Unboard: { var pos = r.V(); float yaw = r.F(); UnboardBoat(from, pos, yaw); break; }
-                case Cmd.Poach: { int spot = r.I(); Poach(from, spot); break; }
+                case Cmd.Poach: { int spot = r.I(); byte tier = r.B(), good = r.B(); Poach(from, spot, tier, good); break; }
+                case Cmd.FishLine: { byte st = r.B(); var bp = r.V(); if (locId == Jobs.LakeLoc && night.BoatOf(from) >= 0 || st == 0) { E(Op.Night).B(6).U(from).B(st).V(bp); Commit(); } break; }
                 case Cmd.VanSeat: { int seat = r.B(); VanBoard(from, seat); break; }
                 case Cmd.VanLeave: { var pos = r.V(); float yaw = r.F(), tyaw = r.F(); VanLeave(from, pos, yaw, tyaw); break; }
                 case Cmd.VanPose: { var pos = r.V(); float yaw = r.F(), tyaw = r.F(); VanPose(from, pos, yaw, tyaw); break; }
@@ -1078,8 +1079,8 @@ namespace TF
                 case Cmd.Travel:
                     {
                         int where = r.I();
-                        if (where == 0 && locId != 0 && Meta.I.job != null) { if (MayLeaveJob(from)) FinishJob(); break; }
-                        if (where == 1 && locId == 0 && Meta.I.job != null) { GoToJob(); break; }
+                        if (where == 0 && locId != 0 && Meta.I.job != null) { if (MayLeaveJob(from)) BeginTrip(); break; }
+                        if (where == 1 && locId == 0 && Meta.I.job != null) { BeginTrip(); break; }
                         break;
                     }
                 case Cmd.Abandon:
@@ -1507,7 +1508,7 @@ namespace TF
                     {
                         if (held != null) { VanStash(from, held); return; }
                         if (vanSeat[0] != NoOne) { S_Toast("Someone's driving the van! Wait until it's parked.", ToastKind.Info, from); return; }
-                        if (Meta.I.job != null) GoToJob();
+                        if (Meta.I.job != null) BeginTrip();
                         else if (!UnloadByHand()) S_Toast("No job accepted. Open your phone (TAB) > Jobs.", ToastKind.Info, from);
                     }
                     else
@@ -1518,6 +1519,7 @@ namespace TF
                             return;
                         }
                         if (held != null && held.def.model == PM.CleanTable) { S_Toast("Fold the table up first (hold [F]).", ToastKind.Info, from); return; }
+                        if (held != null && held.def.model == PM.Bucket && Meta.I.job != null && Meta.I.job.Night) { RackBucket(from, held); return; }
                         if (held != null)
                         {
                             int bk = BroughtKey(held);
@@ -1541,7 +1543,7 @@ namespace TF
                             S_Toast("Stashed in the van. It will be at your shop.", ToastKind.Info, from);
                             return;
                         }
-                        if (MayLeaveJob(from)) FinishJob();
+                        if (MayLeaveJob(from)) { if (Meta.I.job != null) BeginTrip(); else FinishJob(); }
                     }
                     break;
                 case IK.DecoTable:

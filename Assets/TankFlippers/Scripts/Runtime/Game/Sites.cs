@@ -164,8 +164,8 @@ namespace TF
 
         static void StripInteract(Transform t)
         {
-            foreach (var it in t.GetComponentsInChildren<Interact>(true)) Object.DestroyImmediate(it);
-            foreach (var l in t.GetComponentsInChildren<Light>(true)) if (l.type != LightType.Directional && l.name == "PointLight") Object.DestroyImmediate(l.gameObject);
+            foreach (var it in t.GetComponentsInChildren<Interact>(true)) if (keep == null || !it.transform.IsChildOf(keep) || t.IsChildOf(keep)) Object.DestroyImmediate(it); // (the kept town's are only switched off)
+            foreach (var l in t.GetComponentsInChildren<Light>(true)) if (l.type != LightType.Directional && l.name == "PointLight" && (keep == null || !l.transform.IsChildOf(keep) || t.IsChildOf(keep))) Object.DestroyImmediate(l.gameObject);
         }
 
         /// <summary>Every job site's lot in town coordinates (reserved before the town fills its streets).</summary>
@@ -191,7 +191,7 @@ namespace TF
             try { BuildSite(loc, new System.Random(31 + loc), t, dummy); }
             catch (System.Exception e) { Debug.LogException(e); }
             finally { scenery--; lotClip = prevClip; roomRects.Clear(); roomRects.AddRange(rects); lastMin = lm; lastMax = lM; treeKeepOut.Clear(); treeKeepOut.AddRange(keep); }
-            StripInteract(t);
+            StripInteract(t); keepSites[loc] = t.gameObject;
             siteVan[loc] = (p + Quaternion.Euler(0, y, 0) * dummy.van, y + dummy.vanYaw);
         }
 
@@ -209,7 +209,7 @@ namespace TF
             scenery++;
             try { Shop(frame, tinfo, new System.Random(1 * 31 + 0)); }
             finally { scenery--; activeSite = 0; }
-            StripInteract(frame);
+            LoadProf.Mark("shop rest"); StripInteract(frame); LoadProf.Mark("strip");
             roomRects.Clear(); treeKeepOut.Clear();
             // the town's data, moved into this location's frame
             Vector3 P(Vector3 v) => frame.localPosition + frame.localRotation * v;

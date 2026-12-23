@@ -349,14 +349,14 @@ namespace TF
             slots[(int)EquipType.AirPump].localPosition = new Vector3(s.x * 0.5f - 0.1f, spec.stand == 0 ? 0 : spec.standHeight, -s.z * 0.5f - 0.08f);
             if (spec.stand != 0) slots[(int)EquipType.AirPump].localPosition = new Vector3(s.x * 0.5f + 0.16f, 0f, -s.z * 0.5f + 0.05f);
             slots[(int)EquipType.Skimmer].localPosition = new Vector3(-s.x * 0.5f + 0.08f, baseY + 0.02f, -s.z * 0.5f + 0.07f);
-            slots[(int)EquipType.Light].localScale = new Vector3(s.x + 0.04f, 1, Mathf.Clamp(s.z / 0.45f, 0.8f, 2.5f));
+            slots[(int)EquipType.Light].localScale = LightScale(s, null);
             if (shaped)
             {
                 // gear hangs on the real (bulged) back glass, the hood covers the whole footprint
                 var ext = TankShape.Extents(spec.shape, s);
                 float fx = slots[(int)EquipType.Filter].localPosition.x;
                 slots[(int)EquipType.Filter].localPosition = new Vector3(fx, topY - 0.12f, TankShape.BackZ(outline, fx) - 0.06f);
-                slots[(int)EquipType.Light].localScale = new Vector3(ext.x * 2f + 0.04f, 1, Mathf.Clamp(ext.y * 2f / 0.45f, 0.8f, 3.5f));
+                slots[(int)EquipType.Light].localScale = LightScale(s, outline);
                 if (spec.stand != 0) slots[(int)EquipType.AirPump].localPosition = new Vector3(ext.x + 0.16f, 0f, -s.z * 0.5f + 0.05f);
                 else { float ax = s.x * 0.5f - 0.1f; slots[(int)EquipType.AirPump].localPosition = new Vector3(ax, 0, TankShape.BackZ(outline, ax) - 0.08f); }
             }
@@ -714,6 +714,15 @@ namespace TF
 
         // ------------------------------------------------------------------ runtime state
         // ------------------------------------------------------------------ LED hood light
+        /// <summary>The light bar (a model one metre long) lies across the rim from side to side: exactly as long as the tank is
+        /// wide where it lies, never over the edge. `o` = the outline of an unusual shape.</summary>
+        static Vector3 LightScale(Vector3 s, List<Vector2> o)
+        {
+            float d = Mathf.Clamp(s.z / 0.45f, 0.6f, 2.5f), half = s.x * 0.5f;
+            if (o != null) { float e = 0.08f * d; half = Mathf.Min(TankShape.HalfWidth(o, -e), Mathf.Min(TankShape.HalfWidth(o, 0), TankShape.HalfWidth(o, e))); }
+            return new Vector3(half * 2f + 0.03f, 1, d);
+        }
+
         Light led; Texture2D[] ledCookies;
         bool ledOn, ledKnown; Color ledCol = Color.white; float ledK = 1f, ledShown = -1f, ledFlick;
         static readonly int _Lit = Shader.PropertyToID("_Lit"), _LedColor = Shader.PropertyToID("_LedColor");

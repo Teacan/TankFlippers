@@ -33,7 +33,7 @@ namespace TF
             ui.playOnAwake = false; ui.spatialBlend = 0;
             clips = new AudioClip[(int)SfxId.Count];
             for (int i = 0; i < clips.Length; i++) clips[i] = Make((SfxId)i);
-            loopClips = new[] { MakeScrub(), MakeHose(), MakeWasher(), MakeVac(), MakeSwish(), MakeEngine(), MakeSiren(), MakeToyMotor() };
+            loopClips = new[] { MakeScrub(), MakeHose(), MakeWasher(), MakeVac(), MakeSwish(), MakeEngine(), MakeSiren(), MakeToyMotor(), MakeRev() };
             loops = new AudioSource[loopClips.Length];
             for (int i = 0; i < loops.Length; i++)
             {
@@ -450,6 +450,21 @@ namespace TF
                 return lp2 * 3f * (0.6f + 0.4f * Mathf.Sin(t * 2 * Mathf.PI * 1.1f)) + bub;
             });
         }
+        /// <summary>The van's engine howling in neutral: four lumpy cylinders, a rasping exhaust and the whine of the belts.</summary>
+        static AudioClip MakeRev()
+        {
+            float lp = 0, lp2 = 0;
+            return LoopClip("rev", 1f, (t, i) =>
+            {
+                float w = 2 * Mathf.PI * t, v = 0;
+                for (int k = 0; k < 4; k++) { float f = Mathf.Repeat(t * 24f + k * 0.25f + (k == 2 ? 0.02f : 0), 1f); v += Mathf.Exp(-f * 11f) * (k == 1 ? 0.8f : 1f); }
+                v = v * 0.75f - 0.42f + Saw(w * 96f) * 0.28f + Saw(w * 192f) * 0.12f + Rnd() * 0.16f;
+                v = (float)System.Math.Tanh(v * 1.8f);
+                lp += (v - lp) * 0.3f; lp2 += (lp - lp2) * 0.55f;
+                return lp2 * 0.7f + Mathf.Sin(w * 768f) * 0.018f;
+            });
+        }
+
         static AudioClip MakeEngine()
         {
             float lp = 0, lp2 = 0;

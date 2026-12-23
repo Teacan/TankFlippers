@@ -12,7 +12,11 @@ namespace TF
         float crawlA, crawlSpeed;
         Vector3 tangent, bitangent;
         Vector3 fallVel, spin;
-        byte removeHow;
+        byte removeHow; float bornT;
+        // the crust's lump as modelled on a flat pane, and the surfaces around it that it grows on to
+        Vector3[] flatV, flatN, wrapV, wrapN; Mesh wrapMesh; float wrapS = -1f;
+        struct Side { public Vector3 p, n; } // in this object's own frame
+        readonly System.Collections.Generic.List<Side> sides = new System.Collections.Generic.List<Side>();
 
         static Color32 H(string h) => Mats.C32(h);
 
@@ -25,10 +29,11 @@ namespace TF
             var rnd = new System.Random(g.id * 7919 + g.tank);
             go.transform.localRotation = Quaternion.FromToRotation(Vector3.up, n) * Quaternion.Euler(0, (float)rnd.NextDouble() * 360f, 0);
             var v = go.AddComponent<GrowthView>();
-            v.g = g; v.size = g.size; v.shownSize = g.size;
+            v.bornT = Time.time; v.g = g; v.size = g.size; v.shownSize = g.size;
             var mesh = g.kind == World.Snail ? SnailMesh(rnd) : CrustMesh(rnd);
             var m = Mats.MakeObj("Mesh", mesh, Mats.Vertex, go.transform, true);
             v.body = m.transform;
+            if (g.kind == World.Crust) { v.wrapMesh = mesh; v.flatV = mesh.vertices; v.flatN = mesh.normals; v.wrapV = new Vector3[v.flatV.Length]; v.wrapN = new Vector3[v.flatV.Length]; }
             v.spawnK = animate ? 0f : 1f;
             v.SetAxes(n);
             v.crawlA = (float)rnd.NextDouble() * 6.28f;
@@ -197,7 +202,79 @@ namespace TF
             float stretch = 1f + pull * 0.6f;
             var j = pull > 0.01f ? Random.insideUnitSphere * 0.08f * pull : Vector3.zero;
             float jolt = 1f + chipK * 0.15f;
+            if (g.kind == World.Crust)
+            {
+                if (!traced && !falling && World.I != null && Time.time > bornT + 0.15f) FindSides();
+                body.localScale = Vector3.one; Wrap(Mathf.Max(0.02f, s * jolt * k));
+                return;
+            }
             body.localScale = new Vector3((s * jolt + j.x) / Mathf.Sqrt(stretch), s * stretch * jolt, (s * jolt + j.z) / Mathf.Sqrt(stretch)) * k;
+        }
+
+        void OnDestroy() { if (wrapMesh != null) Destroy(wrapMesh); }
+
+        public int SideCount => sides.Count;
+
+        /// <summary>What the crust sits next to: the panes, the bed and the rocks within its reach (into a corner), and edges it
+        /// could grow over. Feelers go out in eight directions just above the surface.</summary>
+        void FindSides()
+        {
+            traced = true; sides.Clear(); wrapS = -1f;
+            var par = transform.parent; var w = World.I;
+            if (par == null || w == null || !w.tanks.TryGetValue(g.tank, out var t) || t.v == null) return;
+            float K = t.v.K; const float reach = 0.062f, up = 0.009f;
+            void Add(Vector3 wp, Vector3 wn)
+            {
+                var s = new Side { p = transform.InverseTransformPoint(wp), n = transform.InverseTransformDirection(wn).normalized };
+                if (s.n.y > 0.8f || s.n.y < -0.5f || sides.Count >= 4) return; // (bumps of the surface it sits on)
+                foreach (var o in sides) if (Vector3.Dot(o.n, s.n) > 0.8f) return;
+                sides.Add(s);
+            }
+            for (int i = 0; i < 8; i++)
+            {
+                float a = i * Mathf.PI / 4f + 0.2f; var d = new Vector3(Mathf.Cos(a), 0, Mathf.Sin(a));
+                var o = transform.TransformPoint(new Vector3(0, up, 0)); var wd = transform.TransformDirection(d);
+                if (w.TankRay(t, o, wd, reach * K, out var p, out var n))
+                {
+                    // the gravel's pebbles point every which way: the bed as a whole is level
+                    if (par.InverseTransformDirection(n).y > 0.35f) n = par.up;
+                    if (Vector3.Dot(n, wd) < 0) Add(p, n);
+                }
+                else if (!w.TankRay(t, transform.TransformPoint(d * 0.034f + new Vector3(0, up, 0)), -transform.up, 0.03f * K, out _, out _)
+                    && w.TankRay(t, transform.TransformPoint(d * 0.034f - new Vector3(0, up, 0)), -wd, 0.034f * K, out p, out n) && Vector3.Dot(n, wd) > 0.5f) Add(p, n); // nothing below: over the edge
+            }
+        }
+
+        /// <summary>Bends the lump along the surfaces around it: a vertex walks from the middle outwards on the pane, and where the
+        /// next pane (or an edge) comes, it walks on along that one. Nothing sticks through the glass.</summary>
+        void Wrap(float s)
+        {
+            if (wrapMesh == null || Mathf.Abs(s - wrapS) < 0.002f) return;
+            wrapS = s;
+            for (int i = 0; i < flatV.Length; i++)
+            {
+                var v = flatV[i] * s; var n = flatN[i];
+                var to = new Vector3(v.x, 0, v.z); float left = to.magnitude, h = Mathf.Max(0.0004f, v.y);
+                var pos = Vector3.zero; var dir = left > 1e-6f ? to / left : Vector3.right; var up = Vector3.up; int skip = -1;
+                for (int fold = 0; fold < 3 && left > 1e-6f; fold++)
+                {
+                    int hit = -1; float best = left;
+                    for (int k = 0; k < sides.Count; k++)
+                    {
+                        if (k == skip) continue;
+                        float dn = Vector3.Dot(dir, sides[k].n);
+                        if (Mathf.Abs(dn) < 0.05f) continue;
+                        float at = Vector3.Dot(sides[k].p - pos, sides[k].n) / dn;
+                        if (at >= -1e-5f && at < best) { best = Mathf.Max(0, at); hit = k; }
+                    }
+                    pos += dir * best; left -= best;
+                    if (hit < 0) break;
+                    var q = Quaternion.FromToRotation(up, sides[hit].n);
+                    dir = q * dir; up = sides[hit].n; n = q * n; skip = hit;
+                }
+                wrapV[i] = pos + up * h; wrapN[i] = n;
+            }
+            wrapMesh.SetVertices(wrapV); wrapMesh.SetNormals(wrapN); wrapMesh.RecalculateBounds();
         }
 
         static float Ease(float t) { t = Mathf.Clamp01(t); return 1f - (1f - t) * (1f - t) * (1f - t) * (1f - 2.2f * t * (1f - t)); }

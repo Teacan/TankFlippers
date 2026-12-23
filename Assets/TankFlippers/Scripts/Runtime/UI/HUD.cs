@@ -114,7 +114,7 @@ namespace TF
 
         // ================================================================== crosshair, name aimTag, prompts
         Image dot, dotBack, ring, holdRing, holdBack;
-        RectTransform aimTag, ask; CanvasGroup tagCg, askCg; float tagA, askA, askW = 200, inspShift;
+        RectTransform aimTag, ask; CanvasGroup tagCg, askCg; float tagA, askA, askW = 200, inspShift, fishShift;
         TextMeshProUGUI targetName, targetPct; LiquidBar targetBar; string tagKey = "";
         KeyText prompt, prompt2; string askKey = "";
 
@@ -150,7 +150,9 @@ namespace TF
             // while an object is held up close, the name + bar move to the top and the prompts to the bottom
             inspShift = Mathf.MoveTowards(inspShift, pt != null && pt.Inspecting ? 1f : 0f, dt * 5f);
             float s = inspShift * inspShift * (3 - 2 * inspShift);
-            aimTag.anchoredPosition = new Vector2(0, 40 + 330 * s); ask.anchoredPosition = new Vector2(0, -44 - 260 * s);
+            // with a line in the water they stand above the crosshair: the float is what you watch
+            fishShift = Mathf.MoveTowards(fishShift, NightView.I != null && NightView.I.Angling ? 1f : 0f, dt * 5f); float fs = fishShift * fishShift * (3 - 2 * fishShift);
+            aimTag.anchoredPosition = new Vector2(0, 40 + 330 * s); ask.anchoredPosition = new Vector2(0, Mathf.Lerp(-44 - 260 * s, NightView.GaugeY + 26 + ask.sizeDelta.y, fs));
 
             string name = on ? pt.targetName ?? "" : ""; bool hasPct = on && pt.targetClean >= 0, tagOn = name.Length > 0 || hasPct;
             if (tagOn)

@@ -48,6 +48,11 @@ Tools/run.sh -tf_test workshop         # gift, cleaning table unfold/clamp/scrub
 Tools/run.sh -tf_test fishbay          # FishBay app: buy every listing, check conditions / scams / deliveries (b01..b04)
 Tools/run.sh -tf_test setup            # setup job: bare tank → gravel, gear, decor, water, fish, payout (n01..n06; -tf_loc N)
 Tools/run.sh -tf_test night            # night jobs: lock, lake poach + getaway, busted, heist + owner, raid, cool-off (q00..q14); LOOT BUCKET + LOOT HOME
+Tools/run.sh -tf_test angling          # the lake: size, islands, spots, four boats; three casts with the rod, a fish that gets away, range check, the beam (g01..g12): ANGLING OK / FAIL
+TF_MODE=lake TF_TIMEOUT=170 Tools/lan.sh  # two players: the guest watches the host fish (rod, line, leaping fish), then both stow a bucket at the villa: LAKELAN HOST OK, LAKELAN JOIN OK
+Tools/run.sh -tf_test rack             # heist: three buckets on the van's loot shelf, one down again, all fish come home (h01..h03): RACK OK / FAIL
+Tools/run.sh -tf_test feedback         # sponge from inside, crust in corners, light bars, eye heights, price cards, revving (f01..f07): FEEDBACK OK / FAIL
+Tools/run.sh -tf_test loadtime         # title warm-up, start of a game, 8 trips: ms frozen, meshes and MB after each ("[TF] Load" lines = where the time went)
 Tools/run.sh -tf_test tour             # visit every day job + venue (-tf_from 1 -tf_to 18, night worlds skipped), 2 shots each; -tf_ext 1 = street/corner/across/van shots
 Tools/run.sh -tf_test houses           # back wings (kitchen, bathroom, bedroom) of Edna, Dorm, Pembertons, Villa; residents roam, never in furniture (hs..): HOUSES OK / FAIL
 Tools/run.sh -tf_test heist            # villa break-in: locked doors, doorbell lure, pick the garden door, kick the front door (hz01..): HEIST OK / FAIL
@@ -229,6 +234,13 @@ Tools/run.sh -tf_test netui            # host addresses (pause, Crew app) + join
   wall is surface 5 of its tank (`TankView.backDirt`, algae only) and counts as the inside of the back pane. `TankView.BackZ` = how far it sticks out: decor,
   fish, divers and the siphon stay in front of it. Setup jobs start with bare glass and bring the backdrop as a panel. Materials: `Mats.Lamplit`
   (walls) and `Mats.Bed` (floors) cap the light (`_LightMax`), or the tank lamp burns them white.
+* **The town is kept between trips** (`Game/TownKeep.cs`): `BuildTown` (Town.cs, in small steps with `yield return`) runs once, behind the title
+  screen (`Locations.Warm`) or on the first load, under its own root "Town". `Town(root, info)` then only moves it under the new location, hides
+  the active job's lot, and switches stations and lights off at a job (`Interact.enabled`, so check that when you look for an `Interact`).
+  Anything in the town that depends on the save game must be set there (like the sign with the shop's name), and nothing may
+  change or destroy its objects during play. `Folk` keeps the walkers and shopkeepers. After a trip `World.Tidy` frees unused meshes.
+* **Night fishing** (`Gameplay/Fishing.cs`, a part of `NightView`): the minigame runs on the angler's screen; `Cmd.FishLine` 91 → `Op.Night` 6 shows
+  the line to the others, `Cmd.Poach` {spot, tier, quality} asks for the catch → `Op.Night` 7 (the leap). `World.OnLake` keeps boats off shore and islands.
 * **Shop looks** (`Game/ShopLook.cs` catalogue, `Art/LookTex.cs` patterns, `Meta.look / lookOwned`, `Cmd.Look` 71): four parts
   (shop wall, shop floor, back wall, back floor); `ShopLooks.Refresh` repaints the built rooms on every peer. New looks go at the
   END of their part's list (saved by position).
@@ -409,13 +421,13 @@ Tools/run.sh -tf_test netui            # host addresses (pause, Crew app) + join
 * Job builders run twice per load in town mode (scenery and live): anything with a global side effect (lighting,
   statics, `info` fields of the live location) must be skipped while `Scenic`; builders get a dummy `LocInfo` then.
   New outdoor extras of a job (beyond its lot) need a `lotClip` check, or they land in the street / the neighbours.
-* A location load builds the whole town (~1.4 s): tests wait ≥ 2.5 s after a travel / arrival.
+* A trip fades the screen for 0.6 s before the world is swapped (`World.BeginTrip`, also from the phone and the van's [E]): tests wait ≥ 2.5 s after a travel / arrival.
 * Builders place everything with `localPosition` / `localRotation`, never world `position`: rooms are built under
   offset, rotated roots (job houses stand all over the town). World-space window panes once piled up in the shop.
 * Only one FL Studio runs at a time, and a second start hangs on a dialog: `Tools/music/make.py` renders one song after the other, and
   FL Studio must be closed before. A project must be in song mode, or only its first pattern is rendered.
 * Music that has to keep time uses `Radio.Pos` (real time), never `Time.time`: loading a town stops the frames, not the song.
-* Sfx loops: 0 scrub, 1 hose, 2 washer, 3 vac, 4 net swish, 5 engine, 6 siren, 7 toy motor (rides). A new loop goes at the
+* Sfx loops: 0 scrub, 1 hose, 2 washer, 3 vac, 4 net swish, 5 engine, 6 siren, 7 toy motor (rides), 8 the van's engine howling (revving). A new loop goes at the
   end of `loopClips` in `Sfx.Init`.
 * A Float vehicle's `count` means "afloat", a chest's `count` its lid: don't reuse `count` for anything else on decor.
 * **New items go at the END of `ItemDB`'s constructor** (and new `PM` values at the end of the enum): saves store

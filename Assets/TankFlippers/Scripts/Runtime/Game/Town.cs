@@ -123,18 +123,19 @@ namespace TF
         static float YawOf(Vector3 d) => Mathf.Atan2(d.x, d.z) * Mathf.Rad2Deg;
 
         // ================================================================== the town
-        static void Town(Transform root, LocInfo info, System.Random rng)
+        /// <summary>In small steps (TownKeep.cs runs them: over many frames behind the title screen, or all at once).</summary>
+        static System.Collections.IEnumerator BuildTown(Transform root, LocInfo info, System.Random rng)
         {
             info.town = true;
             townChunks = new Dictionary<int, MB>();
             taken = new List<Rect>(); keepFree = new List<Rect>();
-            Plan(); LandMats(); LandPrep(); lotOff = Vector3.zero;
+            Plan(); yield return null; LandMats(); yield return null; LandPrep(); lotOff = Vector3.zero; LoadProf.Mark("land");
             townSolids = new GameObject("TownSolids").transform;
-            townSolids.SetParent(root, false);
+            townSolids.SetParent(root, false); yield return null;
             Color grassA = H("6fc05a"), grassB = H("58a848");
             // the job sites' lots (Harbour Heights, south of the ring road): their own lawns fill the holes
             var lots = SiteLots();
-            TownGround(root, lots);
+            yield return TownGround(root, lots); LoadProf.Mark("ground");
             info.driveArea = Rect.MinMaxRect(HillX0 + 3f, TownJobs ? CoastZ - 4.5f : -75f, HillX1 - 3f, HillZ0 - 1f);
             // invisible town limits (behind the tree line, across the forest hill in the north; the sea wall closes the
             // south). Tall, so they hold on the hill too.
@@ -147,37 +148,38 @@ namespace TF
             lotRects.Clear(); lotRects.AddRange(taken.GetRange(0, nl)); // (the lots, not the roads)
             var net = info.roads = Plan();
             Streets(root, info, net, rng);
-            StreetCollider(root, net);
+            yield return null; StreetCollider(root, net); LoadProf.Mark("streets"); yield return null;
             if (TownJobs)
             {
                 var shore = new GameObject("Shore").transform; shore.SetParent(root, false); shore.localPosition = new Vector3(0, HCoast, 0);
                 Coast(shore, new System.Random(rng.Next()));
             }
-            ShopLot(root, info, rng);
-            Park(root, rng);
-            FishStore(root, info, rng);
-            OnTerrace(root, info, SparkyOff, t => ElectroStore(t, info, rng)); info.repairDesk += SparkyOff;
+            ShopLot(root, info, rng); LoadProf.Mark("coast+lot");
+            Park(root, rng); LoadProf.Mark("park");
+            yield return null; yield return FishStore(root, info, rng); LoadProf.Mark("fishstore"); yield return null;
+            OnTerrace(root, info, SparkyOff, t => ElectroStore(t, info, rng)); info.repairDesk += SparkyOff; yield return null;
             OnTerrace(root, info, GlassOff, t => GlassStore(t, info, rng));
-            info.glassPreview += GlassOff; info.tankCounter += GlassOff; info.buildBay += GlassOff; info.glassBay += GlassOff;
-            MegaMart(root, rng);
-            OnTerrace(root, info, GasOff, t => GasStation(t, rng));
-            Buildings(root, new System.Random(rng.Next()));
-            StreetFurniture(root, info, net, rng);
+            info.glassPreview += GlassOff; info.tankCounter += GlassOff; info.buildBay += GlassOff; info.glassBay += GlassOff; LoadProf.Mark("sparky+glass");
+            yield return null; MegaMart(root, rng); LoadProf.Mark("mart");
+            OnTerrace(root, info, GasOff, t => GasStation(t, rng)); LoadProf.Mark("gas");
+            yield return null; yield return Buildings(root, new System.Random(rng.Next())); LoadProf.Mark("buildings");
+            yield return null; StreetFurniture(root, info, net, rng); LoadProf.Mark("furniture");
             foreach (var st in StairTab) if (TownJobs || st.y > SouthZ - 20f) Stairway(st.x, st.y, st.z);
-            StreetEdges(net);
-            Forest(root, rng);
+            StreetEdges(net); LoadProf.Mark("edges");
+            yield return null; yield return Forest(root, rng); LoadProf.Mark("forest");
 
             foreach (var kv in townChunks)
-                if (kv.Value.VertCount > 0) EnvArt.Obj("Town" + kv.Key, kv.Value, root, Vector3.zero, 0, false);
-            townChunks = null;
+                if (kv.Value.VertCount > 0) { EnvArt.Obj("Town" + kv.Key, kv.Value, root, Vector3.zero, 0, false); yield return null; }
+            townChunks = null; LoadProf.Mark("chunks");
             // the job sites on their lots (the live one, at a job, is built by the job itself)
-            if (TownJobs) foreach (int sl in SiteLocs()) if (sl != activeSite) BuildScenerySite(root, sl);
+            if (TownJobs) foreach (int sl in SiteLocs()) if (sl != activeSite) { BuildScenerySite(root, sl); LoadProf.Mark("site" + sl); yield return null; }
 
             // grass on the lawns (pack clumps, or unlit procedural tufts like the job yards)
             Color32 tb = Mats.Shade((Color32)grassB, 1.05f), tt = Mats.Shade((Color32)grassA, 1.38f);
             Tufts(root, "ParkTufts", rng, Rect.MinMaxRect(-16f, 23f, 16f, 47f), 700, tb, tt, (x, z) => Mathf.Abs(x) > 1.4f && Mathf.Abs(z - 34f) > 1.4f && new Vector2(x, z - 34f).magnitude > 4.2f
                 && !(x < -5.5f && x > -12.5f && z > 39f) && !(Mathf.Abs(z - 34f) < 1.6f));
             Tufts(root, "ShopTufts", rng, Rect.MinMaxRect(-14f, 5.6f, 12f, 11f), 300, tb, tt, (x, z) => Mathf.Abs(x) > 0.9f && !(x < -2f && z < 11.2f && z > 7.8f));
+            LoadProf.Mark("tufts");
         }
 
         // ------------------------------------------------------------------ the street network
@@ -421,7 +423,7 @@ namespace TF
             EnvArt.Obj("Bench", HouseArt.Bench(C("b08050")), root, new Vector3(4.4f, 0, front + 1.75f), 180);
             Put(HouseArt.Mailbox(C("2a4a8a")), new Vector3(7.4f, 0, walk0 - 0.4f));
             // a sign by the street pointing at the shop
-            SignBoard(root, Meta.I.shopName.ToUpper(), new Vector3(9.6f, 1.6f, walk0 - 0.3f), 0, new Vector2(2.6f, 0.7f), C("2f8fb0"), C("ffd040"), H("fff8e0"), 0.32f);
+            SignBoard(root, "OUR SHOP", new Vector3(9.6f, 1.6f, walk0 - 0.3f), 0, new Vector2(2.6f, 0.7f), C("2f8fb0"), C("ffd040"), H("fff8e0"), 0.32f); keepSign = root.GetChild(root.childCount - 1).GetComponentInChildren<TMPro.TextMeshPro>(true); // (its name comes with the save game)
             var post = new MB(); foreach (var x in new[] { -1.1f, 1.1f }) post.Box(new Vector3(x, 0.65f, 0), new Vector3(0.1f, 1.3f, 0.1f), C("5a5e66"));
             Put(post, new Vector3(9.6f, 0, walk0 - 0.35f));
             Solid(new Vector3(9.6f, 1f, walk0 - 0.32f), new Vector3(2.7f, 2f, 0.2f));
@@ -521,10 +523,7 @@ namespace TF
             // price tag on the shelf edge below the item
             // (on a shelf the card clips onto the front lip; on a plinth it stands just in front of the item)
             float ty = front > 0 ? -0.04f : -0.035f; if (front <= 0) front = room.z * 0.5f + 0.02f;
-            var card = new MB(); card.Box(Vector3.zero, new Vector3(Mathf.Min(room.x, 0.5f), 0.066f, 0.006f), C("ffe36a"));
-            var cg = EnvArt.Obj("Tag", card, go.transform, new Vector3(0, ty, front), 0, false);
-            slot.tag = Label(go.transform, "", new Vector3(0, ty, front + 0.005f), 0, 0.055f, H("1e3a4a"));
-            slot.tag.rectTransform.sizeDelta = new Vector2(0.6f, 0.12f);
+            slot.card = PriceCard.Make(go.transform, new Vector3(0, ty, front), Mathf.Clamp(room.x * 0.8f, 0.17f, 0.24f), 0.092f);
             slot.label = d.name;
         }
 
@@ -545,8 +544,8 @@ namespace TF
             float y = Mathf.Max(0.25f, spec.standHeight * 0.55f), z = spec.size.z * 0.5f + 0.09f;
             var card = new MB(); card.RoundBox(Vector3.zero, new Vector3(0.62f, 0.26f, 0.012f), 0.02f, feature ? C("ffe9a8") : C("fffaf0"), 1);
             EnvArt.Obj("Card", card, tv.transform, new Vector3(0, y, z - 0.01f), 0, false);
-            slot.tag = Label(tv.transform, "", new Vector3(0, y, z), 0, 0.07f, H("1e3a4a"));
-            slot.tag.rectTransform.sizeDelta = new Vector2(0.7f, 0.3f);
+            slot.tag = Label(tv.transform, "", new Vector3(0, y, z), 0, 0.085f, H("16303e"));
+            slot.tag.rectTransform.sizeDelta = new Vector2(0.58f, 0.25f); slot.tag.enableAutoSizing = true; slot.tag.fontSizeMin = 0.4f; slot.tag.fontSizeMax = 0.92f;
             slot.label = sp.name;
         }
 
@@ -573,7 +572,7 @@ namespace TF
         }
 
         // ------------------------------------------------------------------ Reef & Ripple: fish, decor, plants, gravel
-        static void FishStore(Transform root, LocInfo info, System.Random rng)
+        static System.Collections.IEnumerator FishStore(Transform root, LocInfo info, System.Random rng)
         {
             const float X0 = 36f, X1 = 56f, Z0 = -10f, Z1 = 4f, CX = 46f;
             var ext = new ExtStyle { wall = 2, wallC = H("e8f6f4"), trim = H("1a8a9a"), roof = 1, awning = H("1a8a9a"), canopy = true, door = H("1a8a9a"), plinth = H("6a7a80") };
@@ -597,15 +596,15 @@ namespace TF
                 // every display tank shows off another floor and backdrop you can buy here
                 int[] fs = { FloorArt.Moss, FloorArt.Cobbles, FloorArt.Litter, FloorArt.Black, FloorArt.Grass, FloorArt.Slate }, bs = { BackArt.Roots, BackArt.Slate, BackArt.Branches, BackArt.Midnight, BackArt.Bamboo, BackArt.Plants };
                 r.Next(6); var spec = Spec(new Vector3(1.2f, 0.55f, 0.45f), i % 2 == 0 ? 0 : 6, 2, 0.8f, fs[i % 6], bs[i % 6], Water.Fresh, r);
-                FishTank(root, info, fresh[i], spec, new Vector3(38.6f + i * 3.0f, 0, Z0 + 0.62f), 0, 4 + r.Next(4));
+                FishTank(root, info, fresh[i], spec, new Vector3(38.6f + i * 3.0f, 0, Z0 + 0.62f), 0, 4 + r.Next(4)); yield return null;
             }
             Label(root, "FRESHWATER", new Vector3(CX, 2.75f, Z0 + 0.12f), 0, 0.36f, H("1a6a7a"));
             // saltwater wall on the right, under a blue light
-            var salt = StoreFishList(r, Water.Salt, 3, 2);
+            LoadProf.Mark("fresh"); var salt = StoreFishList(r, Water.Salt, 3, 2);
             for (int i = 0; i < salt.Count; i++)
             {
                 var spec = Spec(new Vector3(1.4f, 0.6f, 0.5f), 5, 2, 0.75f, i == 0 ? FloorArt.Coral : i == 1 ? FloorArt.Seagrass : FloorArt.White, i == 0 ? BackArt.Reef : i == 1 ? BackArt.Kelp : BackArt.Midnight, Water.Salt, r);
-                FishTank(root, info, salt[i], spec, new Vector3(X1 - 0.65f, 0, -6.8f + i * 3.0f), -90, 3 + r.Next(3));
+                FishTank(root, info, salt[i], spec, new Vector3(X1 - 0.65f, 0, -6.8f + i * 3.0f), -90, 3 + r.Next(3)); yield return null;
             }
             Label(root, "SALTWATER", new Vector3(X1 - 0.12f, 2.75f, -3.8f), -90, 0.36f, H("2a5aa0"));
             StoreLamp(root, new Vector3(X1 - 1.5f, 2.6f, -3.8f), H("7ab8ff"), 7f, 1.0f);
@@ -621,7 +620,7 @@ namespace TF
                 FishTank(root, info, rare[0], spec, new Vector3(51.0f, 0, -6.4f), 0, 2, true);
                 Label(root, "FISH OF THE WEEK", new Vector3(51.0f, 2.25f, -6.4f), 0, 0.28f, H("ff8a2a"));
             }
-            // decor, plants, gravel and supplies on two gondolas
+            LoadProf.Mark("salt+rare"); yield return null;
             var items = new List<int>();
             foreach (var d in ItemDB.All) if (!d.hidden && d.cat == ItemCat.Plant) items.Add(d.id);
             foreach (var d in ItemDB.All) if (!d.hidden && d.cat == ItemCat.Decor) items.Add(d.id);
@@ -647,7 +646,7 @@ namespace TF
                         {
                             float x = gc.x + (k - (PerRow - 1) * 0.5f) * (GW - 0.3f) / PerRow;
                             var p = new Vector3(x, TownArt.ShelfY(GH, GL, lv), gc.z + face * GD * 0.25f);
-                            ShopItem(root, info, StoreFish, stock[next++], p, face > 0 ? 0 : 180, new Vector3(floors ? 0.9f : 0.74f, (GH - 0.2f) / GL - 0.1f, GD * 0.42f), GD * 0.25f + 0.014f);
+                            ShopItem(root, info, StoreFish, stock[next++], p, face > 0 ? 0 : 180, new Vector3(floors ? 0.9f : 0.74f, (GH - 0.2f) / GL - 0.1f, GD * 0.42f), GD * 0.25f + 0.014f); yield return null;
                         }
             }
             // the backdrop gallery on the left wall: a framed sample of every one, on three ledges
@@ -659,11 +658,13 @@ namespace TF
                 Solid(new Vector3(X0 + 0.14f, 1.2f, GZ), new Vector3(0.26f, 2.4f, GLen));
                 var backs = new List<ItemDef>(); foreach (var d in ItemDB.All) if (d.backdrop > 0) backs.Add(d);
                 for (int i = 0; i < backs.Count; i++)
-                    ShopItem(root, info, StoreFish, backs[i].id, new Vector3(X0 + 0.15f, 0.44f + (2 - i / 8) * 0.7f, GZ + (3.5f - i % 8) * 0.92f), 90, new Vector3(0.72f, 0.5f, 0.17f), 0.106f);
+                {
+                    ShopItem(root, info, StoreFish, backs[i].id, new Vector3(X0 + 0.15f, 0.44f + (2 - i / 8) * 0.7f, GZ + (3.5f - i % 8) * 0.92f), 90, new Vector3(0.72f, 0.5f, 0.17f), 0.106f); yield return null;
+                }
                 Label(root, "BACKDROPS", new Vector3(X0 + 0.12f, 2.72f, GZ), 90, 0.34f, H("1a6a7a"));
                 StoreLamp(root, new Vector3(X0 + 1.7f, 2.7f, GZ), H("fff0d8"), 6f, 0.9f);
             }
-            // counter by the door, the assistant behind it
+            LoadProf.Mark("racks");
             var counter = new MB(); TownArt.CounterTill(counter, 3.2f, C("1a8a9a"), C("f4f0e4"));
             EnvArt.Obj("Counter", counter, root, new Vector3(X0 + 2.7f, 0, 1.2f), 90);
             info.keepers.Add(new Keeper { pos = new Vector3(X0 + 1.5f, 0, 1.2f), yaw = 90, look = 3, store = StoreFish,
@@ -1176,7 +1177,7 @@ namespace TF
             }
         }
 
-        static void Forest(Transform root, System.Random rng)
+        static System.Collections.IEnumerator Forest(Transform root, System.Random rng)
         {
             treeSpots.Clear();
             // trees in the back gardens and the gaps between lots (inside the town: with trunks you bump into)
@@ -1191,7 +1192,7 @@ namespace TF
                 Solid(p + Vector3.up, new Vector3(0.35f, 2f, 0.35f));
                 taken.Add(MM(x - 0.9f, z - 0.9f, x + 0.9f, z + 0.9f));
                 treeSpots.Add(p);
-                placed++;
+                placed++; if (placed % 60 == 0) yield return null;
             }
             // a dense belt round the town limits
             for (int i = 0; i < (TownJobs ? 520 : 320); i++)
@@ -1202,6 +1203,7 @@ namespace TF
                 else if (band == 0) { x = HillX0 - 23f + (float)rng.NextDouble() * 410f; z = HillZ0 + 4f + (float)rng.NextDouble() * 24f; }
                 else if (band == 1 || band == 2) { x = HillX0 - 2f - (float)rng.NextDouble() * 24f; z = BeltLo + (float)rng.NextDouble() * (HillZ0 + 28f - BeltLo); }
                 else { x = HillX1 + 2f + (float)rng.NextDouble() * 24f; z = BeltLo + (float)rng.NextDouble() * (HillZ0 + 28f - BeltLo); }
+                if (i % 60 == 0) yield return null;
                 var tree = BeltTree(rng); float yaw = (float)rng.NextDouble() * 360f;
                 // the meadow below the lookout and the trail stay open; on the hill the trees stand on the slope and
                 // (inside the town limits) have trunks you bump into
@@ -1211,7 +1213,7 @@ namespace TF
                 if (z > HillZ0) beltSpots.Add(new Vector2(x, z));
                 if (z > HillZ0 && x > HillX0 + 0.5f && x < HillX1 - 0.5f) Solid(p + Vector3.up * 1.1f, new Vector3(0.4f, 2.2f, 0.4f));
             }
-            Undergrowth(new System.Random(rng.Next()));
+            yield return null; Undergrowth(new System.Random(rng.Next())); yield return null;
             // the land beyond: the forest hill, foothills and mountains (they replaced the old horizon hills)
             Land(root);
         }

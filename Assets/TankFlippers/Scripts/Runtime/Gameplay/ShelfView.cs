@@ -8,7 +8,7 @@ namespace TF
     public class ShelfView : MonoBehaviour
     {
         PropView pv; PM model;
-        TextMeshPro[] tags;
+        PriceCard[] tags;
         Transform vis;
         float anim = 1f, tagT;
         const float BuildTime = 0.75f;
@@ -22,12 +22,11 @@ namespace TF
             var solids = ShelfArt.Solids(m);
             pv.col.center = solids[0].center; pv.col.size = solids[0].size;
             for (int i = 1; i < solids.Count; i++) { var b = v.vis.gameObject.AddComponent<BoxCollider>(); b.center = solids[i].center; b.size = solids[i].size; }
-            v.tags = new TextMeshPro[Shelves.Spots(m)];
+            v.tags = new PriceCard[Shelves.Spots(m)];
             for (int k = 0; k < v.tags.Length; k++)
             {
                 var s = Shelves.Spot(m, k);
-                var t = Locations.Label(v.vis, "", new Vector3(s.x, s.y - 0.024f, Shelves.RailZ(m) + 0.003f), 0, 0.05f, Mats.Hex("1e3a4a"));
-                v.tags[k] = t;
+                v.tags[k] = PriceCard.Make(v.vis, new Vector3(s.x, s.y - 0.03f, Shelves.RailZ(m) + 0.006f), 0.2f, 0.082f);
             }
             if (m == PM.ShelfTall) Locations.Label(v.vis, "FISH CARE", new Vector3(0, 1.655f, Shelves.Size(m).z * 0.5f - 0.002f), 0, 0.075f, Mats.Hex("fff6d8"));
             if (World.I != null && World.I.JustAppeared) { v.anim = 0f; v.Pose(0f); Sfx.At(SfxId.Open, pv.transform.position, 0.8f, 1.2f); }
@@ -64,13 +63,7 @@ namespace TF
             for (int k = 0; k < tags.Length; k++)
             {
                 var p = Workshop.OnShelf(w, Shelves.SlotNo(me, k));
-                string txt = "";
-                if (p != null && sells)
-                {
-                    int price = Workshop.ShelfPrice(p);
-                    txt = price > 0 ? "$" + price : p.broken ? "<color=#d04030>BROKEN</color>" : "<color=#8a8a8a>n/a</color>";
-                }
-                if (tags[k].text != txt) tags[k].text = txt;
+                tags[k].Show(sells ? PriceCard.For(p) : "");
             }
         }
     }

@@ -48,15 +48,17 @@ Shader "TF/Sky"
                 half3 col = d.y > 0 ? lerp(_HorizonColor.rgb, _TopColor.rgb, pow(saturate(d.y), 0.6)) : lerp(_HorizonColor.rgb, _BottomColor.rgb, pow(saturate(-d.y), 0.5));
                 Light l = GetMainLight();
                 half sd = dot(d, l.direction);
-                col += _SunColor.rgb * smoothstep(1.0 - _SunSize, 1.0 - _SunSize * 0.8, sd);
-                col += _SunColor.rgb * pow(saturate(sd), 12.0) * 0.25;
+                // by day the sun with a wide glow, by night a small moon with a few grey seas and a tight halo
+                half night = saturate(_Stars), disc = smoothstep(1.0 - _SunSize, 1.0 - _SunSize * lerp(0.8, 0.93, night), sd);
+                col += _SunColor.rgb * disc * (1.0 - night * 0.22 * smoothstep(0.46, 0.6, Noise(d * 34.0)));
+                col += _SunColor.rgb * lerp(pow(saturate(sd), 12.0) * 0.25, pow(saturate(sd), 160.0) * 0.2, night);
                 if (d.y > 0.0)
                 {
                     float2 cp = d.xz / (d.y + 0.25) * 1.6 + _Time.y * 0.01;
                     float n = Noise(float3(cp * 1.5, 1.0)) * 0.6 + Noise(float3(cp * 3.7, 2.0)) * 0.3 + Noise(float3(cp * 8.0, 3.0)) * 0.1;
                     half c = smoothstep(1.0 - _CloudAmount * 0.75, 1.05 - _CloudAmount * 0.75, n) * smoothstep(0.0, 0.15, d.y);
-                    col = lerp(col, _CloudColor.rgb, c * 0.9);
-                    float s = step(0.996, Hash(floor(d * 300.0)));
+                    col = lerp(col, lerp(_CloudColor.rgb, _HorizonColor.rgb * 1.7 + _CloudColor.rgb * 0.06, night), c * lerp(0.9, 0.75, night)); // (white by day, moonlit wisps by night)
+                    float s = step(0.996, Hash(floor(d * 300.0))) * (1.0 - disc);
                     col += s * _Stars * smoothstep(0.1, 0.4, d.y);
                 }
                 return half4(col, 1);

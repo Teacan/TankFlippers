@@ -27,7 +27,7 @@ namespace TF
         float dongT = -1, ringCd, rings;
         int frontOpenedBy = -1; // the resident who unlocked the front door to answer the bell (locks it again)
 
-        void ResetHeistServer() { heistBlind = false; residents.Clear(); dongT = -1; ringCd = 0; rings = 0; frontOpenedBy = -1; noisePos = Vector3.zero; }
+        void ResetHeistServer() { rackedBy.Clear(); heistBlind = false; residents.Clear(); dongT = -1; ringCd = 0; rings = 0; frontOpenedBy = -1; noisePos = Vector3.zero; }
 
         static Vector3 FlatV(Vector3 v) { v.y = 0; return v; }
         Npc NpcOf(Resident r) => npcs.TryGetValue(r.npc, out var n) && n != null ? n : null;
@@ -59,7 +59,7 @@ namespace TF
                 var at = SafeGround(sp + fwd * 1.2f + right * 0.5f, sp + Vector3.up * 1.2f);
                 S_SpawnProp(ItemDB.Bucket, at, Quaternion.Euler(0, (float)rng.NextDouble() * 360f, 0), false, -1, -1, 0, 0, (int)Water.Fresh, 100);
             }
-            S_Toast(crew > 1 ? "Buckets of water at your feet: carry one [E] and drop the fish in, they keep alive in it." : "A bucket of water at your feet: carry it [E] and drop the fish in, they keep alive in it.", ToastKind.Sneaky);
+            S_Toast(crew > 1 ? "Buckets of water at your feet: carry one [E] and drop the fish in, they keep alive in it. Full hands? Stow it on the van [E]." : "A bucket of water at your feet: carry it [E] and drop the fish in, they keep alive in it. [E] at the van stows it.", ToastKind.Sneaky);
             Commit();
         }
 

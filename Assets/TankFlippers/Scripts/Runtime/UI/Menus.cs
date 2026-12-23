@@ -106,6 +106,7 @@ namespace TF
                 g.transform.localPosition = CrewSpot[i];
                 g.transform.localRotation = Quaternion.Euler(0, CrewYaw(CrewSpot[i]), 0);
                 var rig = CharArt.Build(g.transform, CharArt.PlayerLook(i), Layers.Default);
+                rig.Fit(true); // (the class photo is composed for the plain figures)
                 chars.Add(rig);
             }
             camT = 0;

@@ -234,7 +234,7 @@ namespace TF
                 aimPoint = main.point;
                 aimTank = world.TankOf(main.collider);
                 aimProp = world.PropAt(main.collider);
-                aimStation = main.collider.GetComponentInParent<Interact>();
+                aimStation = main.collider.GetComponentInParent<Interact>(); if (aimStation != null && !aimStation.enabled) aimStation = null; // (a closed store round a job)
                 aimPlayer = main.collider.GetComponentInParent<NetPlayer>();
                 aimNpc = main.collider.GetComponentInParent<Npc>();
                 if (aimTank == null && hitN) aimTank = world.TankOf(hn.collider);
@@ -740,11 +740,12 @@ namespace TF
                         : world.vanCargoCount > 0 ? "Unload the van (" + world.vanCargoCount + ")" : "Van (accept a job on your phone first)";
                     if (Meta.I.job != null && Meta.I.job.Night)
                     {
+                        if (held != null && held.def.model == PM.Bucket) { int nb = world.CountFish(FC.Bucket, held.id); return "Stow the bucket on the van" + (nb > 0 ? " (" + nb + " fish)" : ""); }
                         int loot = 0; foreach (var f in world.fish.Values) if (World.IsLoot(f)) loot++;
                         return loot > 0 ? "Drive off into the night with the loot (" + loot + " fish)" : "Drive off (empty-handed)";
                     }
                     if (held != null && held.def.model == PM.CleanTable) return "Fold the table up first (hold [F])";
-                    if (held != null) return "Put the " + Workshop.Name(held) + " in the van";
+                    if (held != null && held.def.model != PM.Bucket) return "Put the " + Workshop.Name(held) + " in the van";
                     if (!string.IsNullOrEmpty(world.jobOut)) return "Put back first: " + world.jobOut;
                     return "Finish job & drive home (" + Mathf.RoundToInt(world.JobCompletion() * 100) + "% done)";
                 case IK.SellBin:
@@ -767,7 +768,7 @@ namespace TF
                 case IK.LightSwitch: return world.lightsOff ? "Switch the lights on" : "Switch the lights off (show off the tank LEDs)";
                 case IK.Boat:
                     {
-                        ulong d = world.night.boatDriver[Mathf.Clamp(st.id, 0, 1)];
+                        ulong d = world.night.boatDriver[Mathf.Clamp(st.id, 0, NightState.Boats - 1)];
                         if (d != World.NoOne) return "Someone's driving this one";
                         return held != null ? "Put down the " + held.def.name + " first" : "Hop in the jet boat";
                     }
@@ -1273,12 +1274,15 @@ namespace TF
         const float PondReach = 2.0f; // hand tools on pond walls: the walls are below your waist, you bend down
         static bool ContactTool(ToolId t) => t == ToolId.Sponge || t == ToolId.Brush || t == ToolId.GravelVac;
 
+        /// <summary>The ray meets this pane from inside the tank (over the rim, or standing in it).</summary>
+        static bool FromInside(DirtSurface ds, Vector3 p, Vector3 dir) => Vector3.Dot(TankView.GlassOutward(ds, p), dir) > 0.02f;
+
         bool CleanUpdate(bool hitG, RaycastHit hg, bool hitN, RaycastHit hn, float dt, Vector3 origin, Vector3 dir)
         {
             int tier = Meta.I.ToolTier(tool);
             float tierMul = Meta.TierPower(tier) * Meta.I.CleanMul;
             DirtSurface surf = null; int layer = -1; Vector3 point = aimPoint, normal = -dir; float radius = 0.07f; int strength = 24;
-            float maxDist = 2.6f; bool tooFar = false; TankRt tank = aimTank;
+            float maxDist = 2.6f; bool tooFar = false, wrongSide = false; TankRt tank = aimTank;
             switch (tool)
             {
                 case ToolId.Sponge:
@@ -1288,7 +1292,13 @@ namespace TF
                         var ds = hg.collider.GetComponent<DirtSurface>();
                         var pr = World.I.PropAt(hg.collider);
                         bool ok = false;
-                        if (ds != null && ds.layered) { surf = ds; var st = World.I.TankOf(hg.collider); bool pw = st != null && st.v.spec.Pond; layer = pw ? 0 : 1; if (pw) maxDist = PondReach; ok = true; }
+                        if (ds != null && ds.layered)
+                        {
+                            var st = World.I.TankOf(hg.collider); bool pw = st != null && st.v.spec.Pond;
+                            // (over the rim you look at a pane's inside: the smudges are on the other side of the glass)
+                            if (!pw && FromInside(ds, hg.point, dir)) wrongSide = true;
+                            else { surf = ds; layer = pw ? 0 : 1; if (pw) maxDist = PondReach; ok = true; }
+                        }
                         else if (pr != null && pr.v.dirt != null && (pr.tank < 0 || pr.slot >= 0)) { surf = pr.v.dirt; strength = Mathf.RoundToInt(strength * 0.8f); ok = true; }
                         if (ok && hg.distance > maxDist) { surf = null; layer = -1; tooFar = true; }
                         if (surf != null) { point = hg.point; normal = hg.normal; }
@@ -1364,6 +1374,7 @@ namespace TF
                             surf = ds; point = hg.point; layer = 1;
                             var t = World.I.TankOf(hg.collider);
                             if (t != null && (t.v.spec.Pond || t.level < 0.15f && ds.SampleAt(ds.ToLocal(point), 1) < 10)) layer = 0;
+                            else if (FromInside(ds, point, dir)) { if (t != null && t.level < 0.15f) layer = 0; else { surf = null; layer = -1; } }
                         }
                     }
                     if (surf != null)
@@ -1438,7 +1449,8 @@ namespace TF
             {
                 if (highlighted) { highlighted.SetHighlight(0); highlighted = null; }
                 // the how-to text lives above the hotbar (HUD.toolHint); here only what matters right now
-                prompt = tooFar ? "Step closer, you can't reach from here" : "";
+                prompt = tooFar ? "Step closer, you can't reach from here" : wrongSide ? "The sponge is for the outside: walk round the tank" : "";
+                if (wrongSide) targetName = "Glass (inside)";
                 if (aimTank != null) prompt2 = TankInfo(aimTank);
             }
             if (tool == ToolId.Sponge)

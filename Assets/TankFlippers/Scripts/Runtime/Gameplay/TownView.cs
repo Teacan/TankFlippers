@@ -19,11 +19,11 @@ namespace TF
         {
             w = world; info = world.info; root = world.root; I = this;
             rng = new System.Random(world.locSeed * 7 + 3);
-            BuildKeepers();
-            BuildPeds();
-            BuildCars();
+            LoadProf.Mark("van"); BuildKeepers();
+            BuildPeds(); LoadProf.Mark("people");
+            BuildCars(); LoadProf.Mark("cars");
             BuildLights();
-            RefreshTags();
+            RefreshTags(); LoadProf.Mark("signals");
         }
 
         void OnDestroy() { if (I == this) I = null; ViewOff(); }
@@ -91,8 +91,8 @@ namespace TF
             var m = Meta.I;
             foreach (var s in info.storeSlots)
             {
-                if (s.tag == null) continue;
-                string txt; Color c = Mats.Hex("1e3a4a");
+                if (s.tag == null && s.card == null) continue;
+                string txt; Color c = Mats.Hex("16303e");
                 if (s.fish >= 0)
                 {
                     var sp = FishDB.Get(s.fish);
@@ -107,6 +107,7 @@ namespace TF
                     else if (d.rep > m.Level) { txt = "Lv " + d.rep; c = Mats.Hex("a04a3a"); }
                     else txt = Money(World.StorePrice(d.price));
                 }
+                if (s.card != null) { s.card.Show(txt, c); continue; }
                 if (s.tag.text != txt) s.tag.text = txt;
                 s.tag.color = c;
             }
@@ -210,6 +211,10 @@ namespace TF
         class KeeperRt { public Keeper k; public CharRig rig; public float greetT = -99, waveT; public bool wasNear; }
         readonly List<KeeperRt> keepers = new List<KeeperRt>();
 
+        public const int Walkers = 26;
+        public static CharRig Walker(int i, Transform parent) => Folk.Get("walker" + i, parent, tf => CharArt.Build(tf, CharArt.NpcLook(0, 300 + i * 13), Layers.Default));
+        public static CharRig ShopKeeper(int i, int look, Transform parent) => Folk.Get("keeper" + i + "/" + look, parent, tf => CharArt.Build(tf, CharArt.NpcLook(look, 900 + i * 17), Layers.Default));
+
         void BuildKeepers()
         {
             int i = 0;
@@ -218,7 +223,7 @@ namespace TF
                 var go = new GameObject("Keeper" + i);
                 go.transform.SetParent(root, false);
                 go.transform.localPosition = k.pos; go.transform.localRotation = Quaternion.Euler(0, k.yaw, 0);
-                var rig = CharArt.Build(go.transform, CharArt.NpcLook(k.look, 900 + i * 17), Layers.Default);
+                var rig = ShopKeeper(i, k.look, go.transform);
                 keepers.Add(new KeeperRt { k = k, rig = rig });
                 i++;
             }
@@ -267,12 +272,12 @@ namespace TF
             var near = new List<int>();
             for (int i = 0; i < info.walkLanes.Count; i++) near.Add(i);
             near.Sort((x, y) => LaneDist(x).CompareTo(LaneDist(y)));
-            for (int i = 0; i < 26; i++)
+            for (int i = 0; i < Walkers; i++)
             {
                 int lane = i % 3 == 0 ? near[rng.Next(Mathf.Min(8, near.Count))] : rng.Next(info.walkLanes.Count);
                 var go = new GameObject("Walker" + i);
                 go.transform.SetParent(root, false);
-                var rig = CharArt.Build(go.transform, CharArt.NpcLook(0, 300 + i * 13), Layers.Default);
+                var rig = Walker(i, go.transform);
                 var p = new Ped { rig = rig, lane = lane, s = (float)rng.NextDouble(), dir = rng.Next(2) == 0 ? -1 : 1, spd = 1.1f + (float)rng.NextDouble() * 0.5f, lat = ((float)rng.NextDouble() - 0.5f) * 0.6f, chatT = 4f + (float)rng.NextDouble() * 20f };
                 peds.Add(p);
             }

@@ -380,6 +380,15 @@ namespace TF
             return growths.TryGetValue(id, out var g) ? g : null;
         }
 
+        public void TestRemoveTank(int id) { E(Op.TankRemove).I(id); Commit(); }
+
+        /// <summary>Tests: a lump of lime (or a snail) exactly here (tank-local spot and surface normal).</summary>
+        public GrowthRt TestGrowth(TankRt t, byte kind, Vector3 lp, Vector3 ln, float size)
+        {
+            int id = nextGrowthId++; E(Op.Growth).B(0).I(id).I(t.id).B(kind).V(lp).V(ln).F(size); Commit();
+            return growths.TryGetValue(id, out var g) ? g : null;
+        }
+
         /// <summary>Tests: take a snail or a lump of lime away, no fuss.</summary>
         public void TestRemoveGrowth(int id) { E(Op.Growth).B(2).I(id).B(0); Commit(); }
 

@@ -31,6 +31,7 @@ namespace TF
         Vector3 pos, axle; float yaw, spd, steer;
         // what everybody sees
         Vector3 visPos, visAxle; float visYaw, visTYaw, visSpd, visSteer, lastVisYaw, seatYaw;
+        float rearSpin, rpm, revT, limitT, revSmokeT, squat, charge; bool revHeld;
         float wheelSpin, poseSendT, crashCd, bumpCd, honkCd, smokeT, tilt, pitchK;
         float camYaw, camPitch = 14f, camRecenter, camDist = 8f, chaseYaw;
         readonly Collider[] hits = new Collider[24];
@@ -68,7 +69,8 @@ namespace TF
         {
             if (I == this) I = null;
             if (mySeat >= 0) { PlayerController.InBoat = false; PlayerController.CamOverride = false; }
-            Sfx.Loop(5, false, 0, 1);
+            Sfx.Loop(5, false, 0, 1); Sfx.Loop(8, false, 0, 1);
+            if (NetPlayer.Local != null) NetPlayer.Local.revving = false;
         }
 
         static Vector3 Hitch(Vector3 p, float y) => p + Quaternion.Euler(0, y, 0) * new Vector3(0, 0, HitchZ);
@@ -127,7 +129,9 @@ namespace TF
             if (seat != mySeat) { if (seat >= 0) Board(seat); else Unseat(true); }
             crashCd -= dt; bumpCd -= dt; honkCd -= dt;
             if (mySeat == 0) Drive(dt);
+            else { revHeld = false; charge = 0; if (NetPlayer.Local != null) NetPlayer.Local.revving = false; }
             Place(dt);
+            Rev(dt);
             Apply();
             if (mySeat >= 0) SitAndCamera(dt);
             BumpLocalPlayer();
@@ -144,7 +148,7 @@ namespace TF
             if (wasOut && Time.time - bornT > 2f) // (not when the crew drove in and stays seated through the location change)
             {
                 Sfx.Play(SfxId.Door, 0.7f);
-                HUD.Toast(seat == 0 ? "Behind the wheel! [W]/[S] drive · [A]/[D] steer · [Shift] boost · [Space] handbrake · [LMB] honk · [F] get out"
+                HUD.Toast(seat == 0 ? "Behind the wheel! [W]/[S] drive · [A]/[D] steer · [Shift] boost · [Space] handbrake · [W]+[Space] rev it up · [LMB] honk · [F] get out"
                                     : "Riding along! [LMB] honk · [F] get out", ToastKind.Info);
             }
         }
@@ -163,6 +167,21 @@ namespace TF
             var mv = In.Blocked ? Vector2.zero : In.Move;
             bool brake = In.G(Key.Space), boost = In.G(Key.LeftShift);
             float thr = mv.y;
+            // gas and brake together ([W] + [S], or [W] + [Space]): she stands still and howls; let go of the brake to launch
+            bool gas = thr > 0.05f || In.G(Key.W) || In.G(Key.UpArrow), foot = brake || gas && (In.G(Key.S) || In.G(Key.DownArrow));
+            bool rev = gas && foot;
+            if (rev) { charge = Mathf.Min(1f, charge + dt / 1.3f); brake = true; }
+            else
+            {
+                if (revHeld && gas && charge > 0.25f && Mathf.Abs(spd) < 1.5f)
+                {
+                    spd = Mathf.Lerp(3f, 9.5f, charge); CamShake.Add(0.2f + 0.3f * charge);
+                    Sfx.At(SfxId.Squeak, visPos, 0.8f, 0.55f);
+                }
+                charge = 0;
+            }
+            revHeld = rev;
+            if (NetPlayer.Local != null) NetPlayer.Local.revving = rev;
             if (brake) spd = Mathf.MoveTowards(spd, 0, 15f * dt);
             else if (thr > 0.05f)
             {
@@ -316,14 +335,15 @@ namespace TF
             float yawRate = Mathf.DeltaAngle(lastVisYaw, visYaw) / dt;
             tilt = Mathf.Lerp(tilt, Mathf.Clamp(-yawRate * Mathf.Abs(visSpd) * 0.0035f, -3.5f, 3.5f), 1 - Mathf.Exp(-6 * dt));
             lastVisYaw = visYaw;
-            wheelSpin += visSpd * dt / VanArt.WheelR * Mathf.Rad2Deg;
+            wheelSpin += visSpd * dt / VanArt.WheelR * Mathf.Rad2Deg; rearSpin += visSpd * dt / VanArt.WheelR * Mathf.Rad2Deg;
         }
 
         void Apply()
         {
-            van.SetPositionAndRotation(visPos, visRot * Quaternion.Euler(0, 0, tilt));
+            // (howling on the spot she squats on her back wheels and trembles)
+            float tr = squat * rpm; van.SetPositionAndRotation(visPos, visRot * Quaternion.Euler(-squat * 1.5f + Mathf.Sin(Time.time * 71f) * 0.16f * tr, 0, tilt + Mathf.Sin(Time.time * 93f) * 0.42f * tr));
             for (int i = 0; i < 4; i++)
-                if (wheels[i] != null) wheels[i].localRotation = Quaternion.Euler(wheelSpin, i < 2 ? visSteer : 0f, 0);
+                if (wheels[i] != null) wheels[i].localRotation = Quaternion.Euler(i < 2 ? wheelSpin : rearSpin, i < 2 ? visSteer : 0f, 0);
             if (trailer != null)
             {
                 StandTrailer(visPos, visRot, visTYaw, out var tpos, out var trot);
@@ -371,8 +391,9 @@ namespace TF
         {
             if (mySeat == 0)
             {
-                prompt2 = "[W]/[S] drive · [A]/[D] steer · [Shift] boost · [Space] handbrake · [LMB] honk · [N] next song";
+                prompt2 = "[W]/[S] drive · [A]/[D] steer · [Shift] boost · [Space] handbrake (with [W]: rev) · [LMB] honk · [N] next song";
                 prompt = Mathf.Abs(spd) < 2f ? "[F] Get out" : Mathf.RoundToInt(Mathf.Abs(spd) * 3.6f) + " km/h";
+                if (revHeld) prompt = charge > 0.95f ? "Let go of the brake!" : "Revving up...";
                 if (w.vanCargoCount > 0) prompt2 = "Cargo: " + w.vanCargoCount + " (park at the shop to unload) · " + prompt2;
                 if (In.GDown(Key.F) && Mathf.Abs(spd) < 2f) { HopOut(); return; }
             }
@@ -457,19 +478,62 @@ namespace TF
             else if (sp > 0.3f && bumpCd <= 0) { bumpCd = 0.15f; pc.Knock(side * 2.2f); }
         }
 
+        /// <summary>Everyone's screen: the engine's speed. Gas and brake together let it howl up into the limiter, with smoke from the
+        /// pipe and, after a second, from the back tyres; when it is let go she backfires.</summary>
+        void Rev(float dt)
+        {
+            ulong d = w.vanSeat[0]; var dn = d != World.NoOne ? NetPlayer.Get(d) : null;
+            bool on = dn != null && dn.revving;
+            float roll = Mathf.Clamp01(Mathf.Abs(visSpd) / MaxFwd) * 0.5f;
+            squat = Mathf.MoveTowards(squat, on ? 1f : 0f, dt * (on ? 2.5f : 5f));
+            revSmokeT -= dt;
+            if (on)
+            {
+                revT += dt;
+                if (limitT > 0) { limitT -= dt; rpm = Mathf.MoveTowards(rpm, 0.8f, dt * 3.4f); }
+                else { rpm += (1.15f - rpm) * (1f - Mathf.Exp(-3.2f * dt)); if (rpm >= 1f) { rpm = 1f; limitT = 0.06f; if (revT > 1.5f && Random.value < 0.09f) Backfire(0.5f); } }
+                bool burn = revT > 0.9f; if (burn) rearSpin += 2300f * dt;
+                if (revSmokeT <= 0)
+                {
+                    revSmokeT = 0.07f;
+                    Fx.Smoke(van.TransformPoint(VanArt.Pipe), 1);
+                    if (burn) Fx.Smoke(van.TransformPoint(new Vector3(Random.value < 0.5f ? -0.9f : 0.9f, 0.1f, VanArt.WheelZR - 0.2f)), 1);
+                }
+                if (mySeat >= 0 && Random.value < dt * 8f) CamShake.Add(0.05f * rpm);
+            }
+            else
+            {
+                if (revT > 0.6f) Backfire(1f);
+                revT = 0; limitT = 0;
+                rpm = Mathf.MoveTowards(rpm, roll, dt * 1.5f);
+            }
+        }
+
+        void Backfire(float k)
+        {
+            var p = van.TransformPoint(VanArt.Pipe); var dir = van.TransformDirection(new Vector3(-1f, 0.1f, -0.5f));
+            Fx.Dust(p, dir, new Color(1f, 0.62f, 0.18f), Mathf.RoundToInt(5 + 5 * k)); Fx.Smoke(p, 2);
+            Sfx.At(SfxId.Pop, p, 0.9f * k, 0.5f); Sfx.At(SfxId.Thud, p, 0.7f * k, 1.5f);
+        }
+
+        /// <summary>How high the engine turns right now, 0..1 (tests).</summary>
+        public float Rpm => rpm;
+
         void Engine()
         {
             var cam = PlayerController.Cam;
             float sp = Mathf.Abs(Speed);
             bool running = w.vanSeat[0] != World.NoOne;
-            float vol = 0;
+            float vol = 0, howl = 0;
             if (running)
             {
                 float dist = cam != null ? Vector3.Distance(cam.transform.position, visPos) : 99f;
                 float near = mySeat >= 0 ? 1f : Mathf.Clamp01(1f - (dist - 6f) / 30f);
                 vol = (0.12f + 0.3f * Mathf.Clamp01(sp / MaxFwd)) * near;
+                howl = Mathf.Clamp01(rpm * 1.4f - sp / MaxFwd) * near * 0.62f * Mathf.Clamp01(squat + revT * 2f);
             }
-            Sfx.Loop(5, vol > 0.01f, vol, 0.45f + sp / 13f);
+            Sfx.Loop(5, vol > 0.01f, vol, 0.45f + Mathf.Max(sp / 13f, rpm * squat * 0.9f));
+            Sfx.Loop(8, howl > 0.01f, howl, 0.55f + rpm * 1.55f);
         }
 
         // ------------------------------------------------------------------ test hooks

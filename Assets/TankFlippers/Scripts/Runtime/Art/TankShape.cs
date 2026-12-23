@@ -161,6 +161,20 @@ namespace TF
             return any ? best : 0;
         }
 
+        /// <summary>How far the outline reaches to both sides at depth z (the shorter side counts).</summary>
+        public static float HalfWidth(List<Vector2> o, float z)
+        {
+            float l = 0, r = 0;
+            for (int i = 0; i < o.Count; i++)
+            {
+                var p = o[i]; var q = o[(i + 1) % o.Count];
+                if ((p.y - z) * (q.y - z) > 0 || Mathf.Abs(p.y - q.y) < 1e-5f) continue;
+                float x = Mathf.Lerp(p.x, q.x, (z - p.y) / (q.y - p.y));
+                l = Mathf.Max(l, -x); r = Mathf.Max(r, x);
+            }
+            return Mathf.Min(l, r);
+        }
+
         // ------------------------------------------------------------------ mesh helpers
         /// <summary>A solid prism of a convex outline between y0 and y1 (top, bottom and sides).</summary>
         public static void Prism(MB mb, List<Vector2> o, float y0, float y1, Color32 side, Color32 top, bool bottom = true)

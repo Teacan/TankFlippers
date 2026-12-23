@@ -683,6 +683,7 @@ namespace TF
             var c = new Ctx { rig = root.AddComponent<CharRig>(), root = root.transform, layer = layer, l = l };
             c.rig.hero = true; c.rig.bounce = 1f;
             c.jig = root.AddComponent<CharJiggle>();
+            c.root = c.rig.size = Node(c, "Size", root.transform, Vector3.zero);
             c.body = c.rig.body = Node(c, "Body", c.root, Vector3.zero);
             switch (l.hero)
             {
@@ -701,6 +702,11 @@ namespace TF
             }
             Mesh(c, "Torso", c.torso, c.body);
             Mesh(c, "HeadMesh", c.skull, c.head);
+            // eyes near the camera's height
+            float eye = c.head.localPosition.y + 0.2f;
+            if (c.rig.eyes != null && c.rig.eyes.childCount > 0) { float y = 0; for (int i = 0; i < c.rig.eyes.childCount; i++) y += c.root.InverseTransformPoint(c.rig.eyes.GetChild(i).position).y; eye = y / c.rig.eyes.childCount; }
+            c.rig.EyeY = eye; c.rig.sizeK = Mathf.Clamp(Mathf.Lerp(eye, NetPlayer.EyeH, 0.65f) / eye, 1f, 1.32f);
+            c.rig.Fit(false);
             c.rig.rends = root.GetComponentsInChildren<Renderer>(true);
             return c.rig;
         }

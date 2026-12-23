@@ -1056,7 +1056,7 @@ namespace TF
                 y += Fit(tt, 490) + 6;
                 var bt = K(card.transform, j.blurb, 17, new Color(1, 1, 1, 0.86f), 20, y, 490, 40); bt.t.lineSpacing = 12;
                 float bh = bt.Preferred(490).y; bt.Rt.sizeDelta = new Vector2(490, bh + 4); y += bh + 10;
-                string info = kind == 1 ? "Loot: about " + j.fish + " lake fish · two jet boats · one ranger" : "Prize: <b>" + FishDB.Get(j.fish).name + "</b> ($" + FishDB.Get(j.fish).price + ") · plus her other fish";
+                string info = kind == 1 ? "Loot: about " + j.fish + " lake fish · four jet boats · one ranger" : "Prize: <b>" + FishDB.Get(j.fish).name + "</b> ($" + FishDB.Get(j.fish).price + ") · plus her other fish";
                 var it = T(card.transform, info, 17, UIKit.Sun, 20, y, 490, 30, UIKit.Bold);
                 y += Fit(it, 490) + 12;
                 UIKit.Size(card, y + 70);

@@ -14,6 +14,17 @@ namespace TF
         public Quaternion armTargetL = Quaternion.identity;
         public Transform palmR, palmL, fistR, fistL; // markers on each hand: the palm's centre, the middle of the fist
         public float height = 1.75f;
+        /// <summary>The playable characters are chibi: big heads on short legs, eyes at 1.0 to 1.4 m, while their players looked
+        /// out from 1.62 m. `size` scales the whole figure up towards the camera's height (sizeK); where they have to fit into
+        /// something built for the plain figure (a van seat, a ride, the menu's class photo) it goes back to 1.</summary>
+        public Transform size; public float sizeK = 1f;
+        public float EyeY; // height of the eyes, scaled
+        public void Fit(bool snug)
+        {
+            if (size == null) return;
+            float k = snug ? 1f : sizeK;
+            if (Mathf.Abs(size.localScale.x - k) > 1e-4f) { height *= k / size.localScale.x; EyeY *= k / size.localScale.x; size.localScale = Vector3.one * k; }
+        }
         public Renderer[] rends;
         // animation state
         public float speed;            // m/s horizontal

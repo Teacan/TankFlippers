@@ -207,7 +207,7 @@ namespace TF
             {
                 j.loc = LakeLoc; j.client = "Ranger Rick"; j.stars = 2;
                 j.title = new[] { "Moonlit Poaching", "Night Fishing (Illegal)", "The Ranger Never Sleeps", "Something Fishy at the Lake" }[rng.Next(4)];
-                j.blurb = "Moon Lake is a protected nature reserve, full of fish nobody is allowed to catch. Take the jet boat out, stop at the bubbling spots and haul in the net. A ranger patrols with a searchlight: stay out of the beam. If he spots you, he calls the police: get back to the van fast.";
+                j.blurb = "Moon Lake is a protected nature reserve, full of fish nobody is allowed to catch. Take a jet boat out, stop near bubbling water, cast your line and play the fish: the harder it fights, the rarer it is. A ranger patrols with a searchlight: stay out of the beam, or behind an island. If he spots you, he calls the police: get back to the van fast.";
                 j.fish = 8 + rng.Next(0, 5);
                 j.tasks = (1 << (int)Task.Poach) | (1 << (int)Task.Getaway);
             }

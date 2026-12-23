@@ -232,7 +232,7 @@ namespace TF
         /// sites bring their own lawns, coloured by slope, a few centimetres lower under the streets (they have their own
         /// surface). The same mesh is the collider.</summary>
         const float GroundCell = 1.5f;
-        static void TownGround(Transform root, List<Rect> holes)
+        static System.Collections.IEnumerator TownGround(Transform root, List<Rect> holes)
         {
             var xs = new List<float>(); var zs = new List<float>();
             void Lines(List<float> l, float a, float b, params float[] off) { foreach (var o in off) { l.Add(a - o); l.Add(b + o); } }
@@ -292,7 +292,7 @@ namespace TF
                     col[i, j] = LandColor(x, z, hs[i, j] - BaseAt(x, z), Mathf.Sqrt(sx * sx + sz * sz), out rock[i, j]);
                 }
             });
-            const int CH = 40;
+            const int CH = 40; yield return null;
             for (int ci = 0; ci < nx - 1; ci += CH)
                 for (int cj = 0; cj < nz - 1; cj += CH)
                 {
@@ -328,7 +328,7 @@ namespace TF
                     var mesh = mb.ToMesh("townground");
                     var go = Mats.MakeObj("LandTown" + ci + "_" + cj, mesh, mesh.subMeshCount > 1 ? new[] { landTex, landFlat } : new[] { landTex }, root, false);
                     go.AddComponent<MeshCollider>().sharedMesh = mesh;
-                    go.AddComponent<GroundMark>();
+                    go.AddComponent<GroundMark>(); yield return null;
                 }
         }
 

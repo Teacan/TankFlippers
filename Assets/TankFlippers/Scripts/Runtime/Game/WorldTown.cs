@@ -155,11 +155,19 @@ namespace TF
             if (locId != 0 && !MayLeaveJob(driver)) { arriveLock = Time.time + 4f; return; }
             arriveLock = Time.time + 4f;
             // fade everyone's screen out first, then swap the world while it's dark; the crew stays in its seats
-            travelKind = locId == 0 ? 1 : 2; travelAt = Time.time + 0.6f;
-            E(Op.Van).B(5).Str(locId == 0 ? Locations.Def(j.loc).name : "the shop"); Commit();
+            BeginTrip(true);
         }
 
-        int travelKind; float travelAt;
+        /// <summary>Sets off: from the shop to the job, or from the job home. Everyone's screen fades first (the world is swapped
+        /// while it's covered); the phone and the van's [E] go this way too.</summary>
+        void BeginTrip(bool drove = false)
+        {
+            if (travelKind != 0 && Time.time < travelAt + 1f || Meta.I.job == null) return;
+            travelKind = locId == 0 ? 1 : 2; travelDrove = drove; travelAt = Time.time + 0.6f;
+            E(Op.Van).B(5).Str(locId == 0 ? Locations.Def(Meta.I.job.loc).name : "the shop"); Commit();
+        }
+
+        int travelKind; float travelAt; bool travelDrove;
         /// <summary>The swap a drive-in started (see <see cref="Arrive"/>), once the screens are dark.</summary>
         void TickTravel()
         {
@@ -167,8 +175,8 @@ namespace TF
             int kind = travelKind; travelKind = 0;
             var seats = (ulong[])vanSeat.Clone();
             int ep = epoch;
-            if (kind == 1) { var j = Meta.I.job; if (j == null) return; S_Toast("Arrived at " + Locations.Def(j.loc).name + "!", ToastKind.Good); GoToJob(); }
-            else FinishJob();
+            if (kind == 1) { var j = Meta.I.job; if (j == null || locId != 0) return; if (travelDrove) S_Toast("Arrived at " + Locations.Def(j.loc).name + "!", ToastKind.Good); GoToJob(); }
+            else { if (locId == 0) return; FinishJob(); }
             if (epoch == ep || !InTown) return;
             // still sitting in the van, now parked in the new driveway
             bool any = false;

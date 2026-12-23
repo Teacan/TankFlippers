@@ -178,7 +178,7 @@ namespace TF
         NetPlayer np;
         Transform camPivot;
         Vector3 vel;
-        float yaw, pitch, stunT, bobT, stepDist, eye = 1.62f, fov;
+        float yaw, pitch, stunT, bobT, stepDist, eye = NetPlayer.EyeH, fov;
         bool crouching;
         public bool Grounded => cc != null && cc.isGrounded;
         public float Speed { get; private set; }
@@ -381,7 +381,7 @@ namespace TF
                 if (!fellIn && !big) { yaw = tv.transform.eulerAngles.y; pitch = 10f; }
                 swimVel = big ? Vector3.down * 2.2f : Vector3.down * 0.25f; vel = Vector3.zero;
                 Sfx.Play(SfxId.Splash, big ? 1f : 0.7f, big ? 0.8f : 1.6f);
-                tinyS = big ? 1f : World.TinyScale; eye = 1.62f * tinyS;
+                tinyS = big ? 1f : World.TinyScale; eye = NetPlayer.EyeH * tinyS;
                 if (big) { Fx.Scale = 1.6f; Fx.Bubbles(transform.position + Vector3.up, 26); Fx.Scale = 1f; CamShake.Add(0.25f); }
                 if (big) HUD.Toast("You're in! [Hold LMB] scrubs. To get out, swim up to the rim and press [E].", ToastKind.Good);
                 else HUD.Toast("Tiny diver! Swim with [W/S] [A/D] and the mouse, [Space] up, [Ctrl] down. [Hold LMB] scrubs, pulls snails, chips crust.", ToastKind.Good);
@@ -395,7 +395,7 @@ namespace TF
                 vel = Vector3.zero;
                 if (lastTank != null && lastTank.v != null)
                 {
-                    var d = lastTank.v.transform.TransformPoint(new Vector3(0, lastTank.v.WaterTopLocal - 0.15f, 0)) - (best + Vector3.up * 1.62f);
+                    var d = lastTank.v.transform.TransformPoint(new Vector3(0, lastTank.v.WaterTopLocal - 0.15f, 0)) - (best + Vector3.up * NetPlayer.EyeH);
                     yaw = Mathf.Atan2(d.x, d.z) * Mathf.Rad2Deg; pitch = -Mathf.Atan2(d.y, new Vector2(d.x, d.z).magnitude) * Mathf.Rad2Deg;
                 }
                 Sfx.Play(leftBig ? SfxId.Splash : SfxId.Pop, 0.8f, 0.9f);
@@ -487,7 +487,7 @@ namespace TF
             var lp = tv.transform.InverseTransformPoint(p);
             var half = tv.spec.size * 0.5f;
             float m = 0.03f * L;
-            float eyeW = 1.62f * tinyS, eyeL = eyeW / tv.K;
+            float eyeW = NetPlayer.EyeH * tinyS, eyeL = eyeW / tv.K;
             var sb = tv.SwimBoundsLocal;
             float top = tv.WaterTopLocal - eyeL + 0.004f * L;
             float bottom = Mathf.Min(sb.min.y - 0.01f * L, top);
@@ -626,7 +626,7 @@ namespace TF
             if (transform.position.y < -75f) Respawn(); // (the coast lies far below the shop)
             }
             // camera
-            eye = Mathf.Lerp(eye, (crouching ? 1.1f : 1.62f) * S, 1 - Mathf.Exp(-(S < 0.999f ? 30f : 10f) * dt));
+            eye = Mathf.Lerp(eye, (crouching ? NetPlayer.CrouchH : NetPlayer.EyeH) * S, 1 - Mathf.Exp(-(S < 0.999f ? 30f : 10f) * dt));
             float bobAmt = grounded && !InBoat ? Mathf.Clamp01(Speed / (5f * Mathf.Lerp(0.22f, 1f, Mathf.InverseLerp(World.TinyScale, 1f, S)))) * S : 0;
             bobT += dt * (6f + Speed * 1.5f) * (bobAmt > 0.05f ? 1 : 0);
             var bob = new Vector3(Mathf.Cos(bobT) * 0.025f, Mathf.Abs(Mathf.Sin(bobT)) * 0.045f - 0.02f, 0) * bobAmt * Options.Bob;

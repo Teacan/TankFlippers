@@ -64,6 +64,9 @@ namespace TF
 
         public const float WheelX = 0.9f, WheelR = 0.38f, WheelZF = 1.65f, WheelZR = -1.5f;
 
+        /// <summary>The end of the tailpipe: low on the driver's side, behind the back wheel.</summary>
+        public static readonly Vector3 Pipe = new Vector3(-1.05f, 0.27f, -2.06f);
+
         /// <summary>One wheel centred on the origin, axle along x (sd = which side: +1 right, -1 left).</summary>
         public static void Wheel(MB mb, int sd)
         {
@@ -130,6 +133,10 @@ namespace TF
                     if (Vector3.Dot(Vector3.Cross(pa, pb), new Vector3(sd, 0, 0)) > 0) mb.Tri(st, a, b); else mb.Tri(st, b, a);
                 }
             }
+
+            // ---- the tailpipe, a proper chrome one
+            mb.Tube(new List<Vector3> { new Vector3(-0.5f, 0.3f, -1.9f), new Vector3(-0.8f, 0.28f, -1.96f), new Vector3(-0.94f, 0.27f, -2.01f), Pipe }, new[] { 0.045f, 0.045f, 0.052f, 0.062f }, 10, chrome);
+            mb.Sphere(Pipe + new Vector3(0.012f, 0, 0.005f), new Vector3(0.012f, 0.046f, 0.046f), dark, 5, 10);
 
             // ---- windshield and side glass
             Vector2 wA = Profile[2], wB = Profile[3];

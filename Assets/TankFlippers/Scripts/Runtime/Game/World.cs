@@ -95,14 +95,7 @@ namespace TF
             {
                 var tag = info.shelfTags[i];
                 if (tag == null) continue;
-                var p = Workshop.OnShelf(this, i);
-                string txt = "";
-                if (p != null)
-                {
-                    int price = Workshop.ShelfPrice(p);
-                    txt = price > 0 ? "$" + price : p.broken ? "<color=#d04030>BROKEN</color>" : "<color=#8a8a8a>n/a</color>";
-                }
-                if (tag.text != txt) tag.text = txt;
+                tag.Show(PriceCard.For(Workshop.OnShelf(this, i)));
             }
         }
 
@@ -454,14 +447,14 @@ namespace TF
         // ------------------------------------------------------------------ location
         void DoLoadLocation(int ep, int loc, int seed)
         {
-            ClearWorld();
+            LoadProf.Begin(); ClearWorld(false); LoadProf.Mark("clear");
             epoch = ep; locId = loc; locSeed = seed;
             synced = true;
             root = new GameObject("Location_" + loc).transform;
             lightsOff = Locations.StartsDark(loc);
             night = new NightState();
             PlayerController.InBoat = false; PlayerController.CamOverride = false;
-            info = Locations.Build(loc, seed, root);
+            info = Locations.Build(loc, seed, root); LoadProf.Mark("rest");
             Locations.SetRoomLights(!lightsOff, true);
             if (Locations.IsNight(loc)) NightView.Attach(this);
             ResetTown();
@@ -469,10 +462,18 @@ namespace TF
             Hoses.Build(root, info);
             Debug.Log("[TF] Loaded location " + loc + " seed " + seed + " epoch " + ep);
             OnLocationLoaded?.Invoke();
+            LoadProf.Mark("after"); LoadProf.End("" + loc);
+            tidyIn = 3;
         }
 
-        public void ClearWorld()
+        int tidyIn;
+        /// <summary>A few frames after a trip, still under the fade: frees the meshes and textures of the place we left (nothing
+        /// else did: every trip used to cost another few hundred MB).</summary>
+        void Tidy() { if (tidyIn > 0 && --tidyIn == 0) Resources.UnloadUnusedAssets(); }
+
+        public void ClearWorld(bool leaving = true)
         {
+            Locations.ReleaseTown(leaving);
             ResetBench();
             ClearRides();
             ClearTiny();
@@ -584,9 +585,7 @@ namespace TF
             p.T.SetParent(parent, false);
             if (slot >= 0) { p.T.localPosition = Vector3.zero; p.T.localRotation = Quaternion.identity; }
             else { p.T.position = pos; p.T.rotation = rot; }
-            if (p.def.model == PM.LightBar && slot >= 0 && tanks.TryGetValue(tank, out var tt))
-                p.T.localScale = new Vector3(tt.v.spec.size.x * 0.9f, 1, 1);
-            else p.T.localScale = Vector3.one * p.def.scale;
+            p.T.localScale = Vector3.one * p.def.scale;
             SetPropColliders(p, true);
         }
 
@@ -743,7 +742,7 @@ namespace TF
         void Update()
         {
             float dt = Time.deltaTime;
-            Locations.TickLights(dt);
+            Locations.TickLights(dt); Tidy();
             TickShelfTags(dt);
             airT -= dt;
             if (airT <= 0) { airT = 0.5f; UpdateAir(); }

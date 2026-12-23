@@ -38,7 +38,9 @@ namespace TF
         public Transform worldNetBag;     // the net's bag while it is dipped into a tank
         WorldTool remoteWt;
         Vector3 lastAim, aimVel;
-        public float eyeHeight = 1.62f;
+        public bool revving; // at the wheel of the van with gas and brake down together
+        /// <summary>Height of everybody's camera above their feet, standing and crouched (metres, full size).</summary>
+        public const float EyeH = 1.5f, CrouchH = 1.0f;
         /// <summary>Body scale on every peer: 1 normally, World.TinyScale when shrunk (animated in between).</summary>
         public float scale = 1f;
         CapsuleCollider capsule;
@@ -171,7 +173,7 @@ namespace TF
                 if (sendT >= 0.05f && World.I != null && World.I.synced && World.I.info != null) // (nothing to tell before the level stands)
                 {
                     sendT = 0;
-                    byte flags = (byte)((grounded ? 1 : 0) | (crouch ? 2 : 0) | (usingTool ? 4 : 0) | (altUse ? 8 : 0) | (toolEngaged ? 16 : 0));
+                    byte flags = (byte)((grounded ? 1 : 0) | (crouch ? 2 : 0) | (usingTool ? 4 : 0) | (altUse ? 8 : 0) | (toolEngaged ? 16 : 0) | (revving ? 32 : 0));
                     StateRpc(transform.position, yaw, pitch, holdYaw, (byte)tool, (byte)emote, flags, AimPoint, speed);
                 }
             }
@@ -257,7 +259,7 @@ namespace TF
                     if (handTool) Mats.SetLayerRecursive(handTool, Layers.Player);
                 }
                 bool worldTool = !IsOwner && seat < 0 && !riding && UpdateRemoteWorldTool(Time.deltaTime);
-                bool showHand = !worldTool && seat < 0 && !riding;
+                bool showHand = !worldTool && seat < 0 && !riding && !(NightView.I != null && NightView.I.RodUp(OwnerClientId, out _));
                 if (handTool && handTool.activeSelf != showHand) handTool.SetActive(showHand);
                 rig.gripping = handTool != null && handTool.activeSelf || worldTool;
                 rig.armOverrideL = false; rig.grippingL = false;
@@ -269,6 +271,10 @@ namespace TF
                     rig.armTarget = Carry.ArmRot(rig.armR, ct.fistR ? rig.fistR : rig.palmR, ct.dirR, ct.palmR, true); rig.armOverride = true;
                     rig.gripping = ct.fistR;
                     if (ct.left) { rig.armTargetL = Carry.ArmRot(rig.armL, rig.palmL, ct.dirL, ct.palmL, false); rig.armOverrideL = true; }
+                }
+                else if (!IsOwner && NightView.I != null && NightView.I.RodUp(OwnerClientId, out var rodDir))
+                {
+                    var dl = rig.armR.parent.InverseTransformDirection(rodDir); rig.armTarget = Quaternion.FromToRotation(Vector3.down, dl); rig.armOverride = true; rig.gripping = true;
                 }
                 else if (!IsOwner && em == 0 && Time.time < feedHandT)
                 {
@@ -424,7 +430,7 @@ namespace TF
             buf.Add(new Snap { t = Time.time, pos = pos, yaw = y, pitch = p });
             if (buf.Count > 20) buf.RemoveAt(0);
             holdYaw = hy; tool = tl; emote = em; AimPoint = aim; speed = spd;
-            grounded = (flags & 1) != 0; crouch = (flags & 2) != 0; usingTool = (flags & 4) != 0; altUse = (flags & 8) != 0; toolEngaged = (flags & 16) != 0;
+            grounded = (flags & 1) != 0; crouch = (flags & 2) != 0; usingTool = (flags & 4) != 0; altUse = (flags & 8) != 0; toolEngaged = (flags & 16) != 0; revving = (flags & 32) != 0;
         }
 
         void Interpolate()
@@ -466,7 +472,7 @@ namespace TF
         }
 
         // ------------------------------------------------------------------ geometry helpers
-        public Vector3 EyePos => transform.position + Vector3.up * ((crouch ? 1.1f : eyeHeight) * scale);
+        public Vector3 EyePos => transform.position + Vector3.up * ((crouch ? CrouchH : EyeH) * scale);
 
         float swimK;
         /// <summary>Shrinks / grows the body towards what the world says (log-space, about half a second).</summary>
@@ -479,6 +485,7 @@ namespace TF
                 scale = Mathf.Exp(l);
                 if (Mathf.Abs(scale - want) < 1e-3f) scale = want;
             }
+            if (rig != null) rig.Fit(VanSeat >= 0 || (World.I != null && World.I.RideOf(OwnerClientId) >= 0));
             if (rig != null && Mathf.Abs(rig.transform.localScale.x - scale) > 1e-5f) rig.transform.localScale = Vector3.one * scale;
             // shrunk players have no collider: they are picked by PlayerOnRay, and must not block aiming at the tank
             // they sit in (or the one their carrier looks at)

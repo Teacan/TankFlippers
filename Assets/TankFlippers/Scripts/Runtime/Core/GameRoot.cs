@@ -49,6 +49,10 @@ namespace TF
                 case "fish": yield return RunFishGallery(); break;
                 case "decor": yield return TestBot.DecorTest(); break;
                 case "jobtown": yield return TestBot.JobTown(); break;
+                case "loadtime": yield return TestBot.LoadTime(); break;
+                case "feedback": yield return TestBot.Feedback(); break;
+                case "angling": yield return TestBot.Angling(); break;
+                case "rack": yield return TestBot.RackTest(); break;
                 case "carry": yield return TestBot.CarryTest(); break;
                 case "windows": yield return TestBot.WindowsTest(); break;
                 case "packs": yield return TestBot.PacksTest(); break;
@@ -80,6 +84,8 @@ namespace TF
                 case "looks": yield return TestBot.LooksTest(); break;
                 case "backs": yield return TestBot.Backs(world); break;
                 case "putup": yield return TestBot.PutUp(); break;
+                case "lakehost": yield return TestBot.LakeHost(); break;
+                case "lakejoin": yield return TestBot.LakeJoin(); break;
                 case "backhost": yield return TestBot.BackHost(); break;
                 case "backjoin": yield return TestBot.BackJoin(); break;
                 case "tanklife": yield return TestBot.TankLife(); break;
@@ -125,7 +131,11 @@ namespace TF
                 case "shrinkjoin": yield return TestBot.ShrinkJoin(); break;
                 case "mp4host": yield return TestBot.Mp4Host(); break;
                 case "mp4client": yield return TestBot.Mp4Client(); break;
-                default: Menus.ShowTitle(); break;
+                default:
+                    Menus.ShowTitle(); yield return new WaitForSecondsRealtime(1.2f);
+                    // while the menu is open: get the town ready in small bites, so starting a game doesn't have to
+                    while (!Session.InGame && Locations.Warm(5f)) yield return null;
+                    break;
             }
         }
 

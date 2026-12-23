@@ -139,7 +139,7 @@ namespace TF
                 {
                     // swing it: a quick turn of the view, the bucket lags behind and swings, then settles
                     float maxTilt = 0;
-                    float pitch0 = -Mathf.Atan2(1.25f - 1.62f, 3f) * Mathf.Rad2Deg;
+                    float pitch0 = -Mathf.Atan2(1.25f - NetPlayer.EyeH, 3f) * Mathf.Rad2Deg;
                     bool shot = false;
                     for (float t = 0; t < 1.2f; t += Time.deltaTime)
                     {
@@ -187,7 +187,7 @@ namespace TF
 
         static IEnumerator LookFrom(Vector3 pos, Vector3 target)
         {
-            var d = target - (pos + Vector3.up * 1.62f);
+            var d = target - (pos + Vector3.up * NetPlayer.EyeH);
             float yaw = Mathf.Atan2(d.x, d.z) * Mathf.Rad2Deg;
             float pitch = -Mathf.Atan2(d.y, new Vector2(d.x, d.z).magnitude) * Mathf.Rad2Deg;
             PlayerController.I.Teleport(pos, yaw, pitch);
@@ -2784,7 +2784,7 @@ namespace TF
             if (!picsOnly) views.RemoveRange(1, views.Count - 1);
             foreach (var v in views)
             {
-                pc.Teleport(v.from + Vector3.down * 1.62f, 0, 0); // (so the mood lighting, which follows the camera, and sounds fit)
+                pc.Teleport(v.from + Vector3.down * NetPlayer.EyeH, 0, 0); // (so the mood lighting, which follows the camera, and sounds fit)
                 PlayerController.ViewPos = v.from; PlayerController.ViewRot = Quaternion.LookRotation(v.to - v.from); PlayerController.ViewOn = true;
                 yield return new WaitForSeconds(1.1f);
                 yield return Boot.Shot(S(v.n));
@@ -3133,7 +3133,7 @@ namespace TF
             yield return Boot.Shot("tr05_trailhead");
             // walk up the meadow: the slope holds you and you climb
             var start = G(5f, 202f);
-            yield return LookFrom(start + Vector3.up * 0.05f, start + new Vector3(0, 1.62f, 10f));
+            yield return LookFrom(start + Vector3.up * 0.05f, start + new Vector3(0, NetPlayer.EyeH, 10f));
             yield return new WaitForSeconds(0.3f);
             float y0 = pc.transform.position.y;
             In.FakeMove = new Vector2(0, 1);
@@ -3161,7 +3161,7 @@ namespace TF
             else { Log("FAIL: no lookout deck"); ok = false; }
             // the town limit on the hill holds you; past it the mountains
             var lim = G(-8f, 245f);
-            yield return LookFrom(lim + Vector3.up * 0.05f, lim + new Vector3(0, 1.62f, 10f));
+            yield return LookFrom(lim + Vector3.up * 0.05f, lim + new Vector3(0, NetPlayer.EyeH, 10f));
             In.FakeMove = new Vector2(0, 1);
             yield return new WaitForSeconds(2.0f);
             In.FakeMove = Vector2.zero;
@@ -3493,7 +3493,7 @@ namespace TF
             yield return FaceTank(t, 0.55f, -tv.spec.size.y * 0.5f + 0.03f);
             yield return Boot.Shot("dc01_gravel_front");
             var top = tv.transform.TransformPoint(new Vector3(0, tv.glassBottom + tv.spec.size.y + 0.35f, tv.spec.size.z * 0.5f + 0.35f));
-            yield return LookFrom(top - Vector3.up * 1.62f, tv.transform.TransformPoint(new Vector3(0, tv.baseY, -tv.spec.size.z * 0.1f)));
+            yield return LookFrom(top - Vector3.up * NetPlayer.EyeH, tv.transform.TransformPoint(new Vector3(0, tv.baseY, -tv.spec.size.z * 0.1f)));
             yield return Boot.Shot("dc02_gravel_top");
             // a swap to sand rebuilds the bed (a few grains instead of a pebble bed), and back
             tv.SetGravel(1, 0); yield return new WaitForSeconds(0.3f);
@@ -3775,7 +3775,7 @@ namespace TF
             var d = target - eye;
             float yaw = Mathf.Atan2(d.x, d.z) * Mathf.Rad2Deg;
             float pitch = -Mathf.Atan2(d.y, new Vector2(d.x, d.z).magnitude) * Mathf.Rad2Deg;
-            PlayerController.I.Teleport(eye - Vector3.up * 1.62f * PlayerController.I.TinyS, yaw, pitch);
+            PlayerController.I.Teleport(eye - Vector3.up * NetPlayer.EyeH * PlayerController.I.TinyS, yaw, pitch);
             yield return new WaitForSeconds(0.25f);
         }
 
@@ -5435,7 +5435,7 @@ namespace TF
             yield return new WaitForSeconds(0.4f);
             yield return Boot.Shot("q04_spot");
             int s0 = best;
-            for (int k = 0; k < 3; k++) { Cmd(x => x.B(TF.Cmd.Poach).I(s0)); yield return new WaitForSeconds(0.35f); }
+            for (int k = 0; k < 3; k++) { Cmd(x => x.B(TF.Cmd.Poach).I(s0).B(1).B(60)); yield return new WaitForSeconds(1.2f); }
             int caught = HotOnMe();
             Log("poached " + caught + " fish (spot left " + w.night.spotLeft[best] + ") alarm " + w.night.alarm);
             // into the ranger's searchlight
@@ -5486,7 +5486,7 @@ namespace TF
             {
                 int bs = -1; float bdd = 1e9f; for (int i = 0; i < n.spots.Count; i++) { float d = Vector3.Distance(n.spots[i], PlayerController.BoatSeat); if (n.spotLeft[i] > 0 && d < bdd) { bdd = d; bs = i; } }
                 NightView.I.TestPlaceBoat(n.spots[bs] + Vector3.right * 1.2f, 0); yield return new WaitForSeconds(0.3f);
-                Cmd(x => x.B(TF.Cmd.Poach).I(bs)); yield return new WaitForSeconds(0.3f);
+                Cmd(x => x.B(TF.Cmd.Poach).I(bs).B(1).B(60)); yield return new WaitForSeconds(1.2f);
             }
             int before = HotOnMe() - home;
             for (int k = 0; k < 120 && w.locId == Jobs.LakeLoc; k++)

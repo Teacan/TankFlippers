@@ -127,6 +127,7 @@ namespace TF
             SkyMat.SetColor("_BottomColor", bottom);
             SkyMat.SetFloat("_CloudAmount", clouds);
             SkyMat.SetFloat("_Stars", stars);
+            SkyMat.SetFloat("_SunSize", stars > 0.5f ? 0.0016f : 0.035f); // (at night the disc is the moon: always as far away as the stars)
             RenderSettings.skybox = SkyMat;
             Cam.clearFlags = CameraClearFlags.Skybox;
         }

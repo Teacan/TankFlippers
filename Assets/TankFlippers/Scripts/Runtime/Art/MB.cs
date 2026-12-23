@@ -139,7 +139,7 @@ namespace TF
                 zNext[i] = zHead[h]; zHead[h] = i;
             }
             foreach (var h in zUsed) zHead[h] = -1;
-            LiftMs += (Time.realtimeSinceStartupAsDouble - t0) * 1000.0;
+            double ms = (Time.realtimeSinceStartupAsDouble - t0) * 1000.0; LiftMs += ms; LoadProf.fightMs += ms;
         }
 
         void CopyFaces(MB o, int baseV) { foreach (var f in o.faces) faces.Add(new Face { v = f.v + baseV, row = f.row, sub = sub, disc = f.disc }); }
@@ -670,7 +670,7 @@ namespace TF
 
         public Mesh ToMesh(string name = "mesh")
         {
-            NoFights();
+            NoFights(); double t0 = LoadProf.Now;
             var mesh = new Mesh { name = name };
             if (V.Count > 65000) mesh.indexFormat = IndexFormat.UInt32;
             mesh.SetVertices(V);
@@ -682,6 +682,7 @@ namespace TF
             mesh.subMeshCount = used;
             for (int i = 0; i < used; i++) mesh.SetTriangles(subs[i], i, false);
             mesh.RecalculateBounds();
+            LoadProf.meshMs += LoadProf.Now - t0; LoadProf.meshes++; LoadProf.verts += V.Count;
             return mesh;
         }
 

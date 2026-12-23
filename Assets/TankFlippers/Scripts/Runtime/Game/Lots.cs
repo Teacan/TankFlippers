@@ -199,7 +199,7 @@ namespace TF
         }
 
         // ------------------------------------------------------------------ building them
-        static void Buildings(Transform root, System.Random rng)
+        static System.Collections.IEnumerator Buildings(Transform root, System.Random rng)
         {
             int nameAt = rng.Next(ShopNames.Length), named = 0;
             Color32 pave = C("c9c5bd"), paveD = C("a9a59d");
@@ -208,7 +208,7 @@ namespace TF
                 var r = new System.Random(l.seed ^ 0x51f3);
                 float Rf() => (float)r.NextDouble();
                 var q = Quaternion.Euler(0, l.yaw, 0); var at = l.at;
-                taken.Add(l.foot); lotRects.Add(l.foot);
+                taken.Add(l.foot); lotRects.Add(l.foot); yield return null;
                 if (l.kind == 2)
                 {
                     Put(l.house, at, l.yaw);
