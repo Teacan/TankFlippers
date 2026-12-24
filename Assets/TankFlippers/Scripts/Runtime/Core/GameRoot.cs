@@ -118,6 +118,7 @@ namespace TF
                 case "toolhost": yield return TestBot.ToolHost(); break;
                 case "fivehost": yield return TestBot.FiveHost(); break;
                 case "fivejoin": yield return TestBot.FiveJoin(); break;
+                case "print": yield return TestBot.Print(); break;
                 case "fivecharshost": TestBot.FiveChars(); yield return TestBot.FiveHost(); break;
                 case "fivecharsjoin": TestBot.FiveChars(); yield return TestBot.FiveJoin(); break;
                 case "tooljoin": yield return TestBot.ToolJoin(); break;

@@ -294,12 +294,11 @@ namespace TF
             float s = Mathf.Sign(f);
             float a = Mathf.Abs(f);
             float edge = (float)seg / res * 2f; // portion used by rounding
-            float t = a;
             if (a > 1f - edge) return f; // edge segments evenly spaced
             return s * Mathf.Lerp(0, 1f - edge, a / Mathf.Max(0.0001f, 1f - edge));
         }
 
-        public void Cylinder(Vector3 baseC, float height, float rBottom, float rTop, int seg, Color32 c, bool caps = true, bool smooth = true, int rings = 1)
+        public void Cylinder(Vector3 baseC, float height, float rBottom, float rTop, int seg, Color32 c, bool caps = true, int rings = 1)
         {
             int start = V.Count;
             float slope = (rBottom - rTop) / Mathf.Max(0.0001f, height);
@@ -699,7 +698,5 @@ namespace TF
                 }
             return new List<MB>(cells.Values);
         }
-
-        public bool HasSub(int i) => i < subs.Count && subs[i].Count > 0;
     }
 }

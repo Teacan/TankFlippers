@@ -17,7 +17,7 @@ namespace TF
 
         class Resident
         {
-            public int npc; public bool butler; public string name;
+            public int npc; public bool butler;
             public byte mode; public float t, seeT, lineT, dwell, stay = -1, whackT, chaseT;
             public Vector3 goal; public int spot = -1;
         }
@@ -65,7 +65,7 @@ namespace TF
 
         void AddResident(string name, int look, bool butler, System.Random rng)
         {
-            var r = new Resident { npc = nextNpcId++, butler = butler, name = name };
+            var r = new Resident { npc = nextNpcId++, butler = butler };
             r.spot = info.roam.Count > 0 ? rng.Next(info.roam.Count) : -1;
             var p = r.spot >= 0 ? Spot(info.roam[r.spot]) : root.TransformPoint(info.frontInside);
             r.goal = p; r.dwell = 2f + (float)rng.NextDouble() * 6f;

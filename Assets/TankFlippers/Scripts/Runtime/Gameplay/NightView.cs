@@ -95,7 +95,7 @@ namespace TF
         }
 
         // ================================================================== heist: doors that lock, the doorbell
-        class DoorVis { public HeistDoor d; public Transform[] vis, col; public float[] sign; public float ang, target; public byte shown = 255; }
+        class DoorVis { public Transform[] vis, col; public float[] sign; public float ang, target; public byte shown = 255; }
         readonly List<DoorVis> doors = new List<DoorVis>();
 
         void BuildDoors()
@@ -105,7 +105,7 @@ namespace TF
             for (int i = 0; i < info.heistDoors.Count; i++)
             {
                 var d = info.heistDoors[i];
-                var dv = new DoorVis { d = d };
+                var dv = new DoorVis();
                 var frame = new GameObject("HeistDoor" + i).transform;
                 frame.SetParent(w.root, false);
                 frame.localPosition = d.pos; frame.localRotation = Quaternion.Euler(0, d.yaw, 0);
@@ -226,7 +226,7 @@ namespace TF
             foreach (var sx in new[] { -0.71f, 0.71f }) mb.Box(new Vector3(sx, 1.1f, -0.5f), new Vector3(0.03f, 0.4f, 1.0f), glass);
             mb.Box(new Vector3(0, 1.43f, -0.5f), new Vector3(1.5f, 0.06f, 1.5f), green);
             mb.Cylinder(new Vector3(0, 1.45f, -0.2f), 0.5f, 0.04f, 0.04f, 6, dark); // searchlight post
-            var hm = Mats.MakeObj("RangerHull", mb.ToMesh("rangerboat"), Mats.Vertex, root);
+            Mats.MakeObj("RangerHull", mb.ToMesh("rangerboat"), Mats.Vertex, root);
             // siren lights on the roof
             var rm = new MB(); rm.RoundBox(new Vector3(-0.3f, 1.52f, -0.75f), new Vector3(0.36f, 0.12f, 0.16f), 0.04f, Mats.Glow(C("ff2020")), 1);
             sirenRed = Mats.MakeObj("SirenRed", rm.ToMesh("sirenR"), Mats.Vertex, root, false).GetComponent<Renderer>();

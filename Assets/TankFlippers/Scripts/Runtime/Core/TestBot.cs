@@ -306,8 +306,6 @@ namespace TF
                 PlayerTools.I.SetTool(ToolId.Brush);
                 yield return new WaitForSeconds(0.5f);
                 In.FakeLMB = true;
-                float yaw0 = PlayerController.I.transform.eulerAngles.y;
-                var basePos = PlayerController.I.transform.position;
                 for (float t = 0; t < 2.4f; t += Time.deltaTime)
                 {
                     var tgt = jt.v.transform.TransformPoint(new Vector3(Mathf.Sin(t * 2.5f) * jt.v.spec.size.x * 0.35f - 0.15f, jt.v.glassBottom + jt.v.spec.size.y * (0.3f + 0.25f * Mathf.Sin(t * 1.3f)), jt.v.spec.size.z * 0.5f));
@@ -869,12 +867,12 @@ namespace TF
             }
             Object.Destroy(holder.gameObject);
             {
-                int nanFish = 0, fishWithNan = 0;
+                int fishWithNan = 0;
                 for (int i = 0; i < FishDB.All.Count; i++)
                 {
                     var fm = FishArt.Get(FishDB.All[i]).mesh; int c = 0;
                     foreach (var vv in fm.vertices) if (float.IsNaN(vv.x) || float.IsNaN(vv.y) || float.IsNaN(vv.z)) c++;
-                    if (c > 0) { fishWithNan++; nanFish += c; if (fishWithNan <= 5) Log("NaN verts in fish " + FishDB.All[i].name + ": " + c + " of " + fm.vertexCount); }
+                    if (c > 0) { fishWithNan++; if (fishWithNan <= 5) Log("NaN verts in fish " + FishDB.All[i].name + ": " + c + " of " + fm.vertexCount); }
                 }
                 Log("fish meshes with NaN vertices: " + fishWithNan + (fishWithNan == 0 ? "  FISHMESH OK" : "  FISHMESH FAIL"));
             }
@@ -1051,7 +1049,7 @@ namespace TF
                 foreach (var f in new System.Collections.Generic.List<FishRt>(World.I.fish.Values)) if (f.c == FC.Tank && f.cid == jt.id) World.I.S_RemoveFish(f);
                 foreach (var p in new System.Collections.Generic.List<PropRt>(World.I.props.Values))
                     if (p.tank == jt.id && p.slot < 0 && (p.def.cat == ItemCat.Decor || p.def.cat == ItemCat.Plant)) World.I.S_RemoveProp(p);
-                jt.level = 0; jt.targetLevel = 0; jt.v.SetWater(0, jt.murk, jt.type);
+                jt.level = 0; jt.v.SetWater(0, jt.murk, jt.type);
             }
             yield return new WaitForSeconds(0.5f);
             float prog0 = Meta.I.prog[(int)Task.GravelSwap];
@@ -1163,7 +1161,7 @@ namespace TF
             var lava = ItemDB.All.Find(d => d.model == PM.LavaRock); var stones = ItemDB.All.Find(d => d.model == PM.RiverStone); var duck = ItemDB.All.Find(d => d.model == PM.RubberDuck);
             float top = Workshop.DecoTop;
             var dirty = w.S_SpawnProp(lava.id, st.TransformPoint(new Vector3(-0.2f, top, 0.05f)), st.rotation, false, -1, -1, 5, 255);
-            var cas2 = w.S_SpawnProp(castleDef.id, st.TransformPoint(new Vector3(0.15f, top, 0.05f)), st.rotation * Quaternion.Euler(0, 180, 0));
+            w.S_SpawnProp(castleDef.id, st.TransformPoint(new Vector3(0.15f, top, 0.05f)), st.rotation * Quaternion.Euler(0, 180, 0));
             yield return new WaitForSeconds(0.3f);
             Cmd(x => x.B(TF.Cmd.Interact).B((byte)IK.DecoTable).I(0)); yield return new WaitForSeconds(0.4f);
             bool refused = Find(PM.Creation) == null && w.props.ContainsKey(dirty.id);
@@ -1253,7 +1251,7 @@ namespace TF
             int setups = 0; for (int d = 0; d < 40; d++) { Jobs.GenerateBoard(Meta.I, new System.Random(d * 13)); foreach (var o in Meta.I.board) if (o.Setup) setups++; }
             Log("setup jobs on 40 boards: " + setups + (setups >= 8 && setups <= 32 ? "  BOARD OK" : "  BOARD FAIL"));
             int loc = int.Parse(Boot.Arg("loc", "4"));
-            var j = Jobs.MakeSetup(loc, new System.Random(5), Meta.I.Level);
+            var j = Jobs.MakeSetup(loc, new System.Random(5));
             Meta.I.board.Insert(0, j); w.S_Meta();
             HUD.CloseAllPopups();
             Phone.Open(); yield return new WaitForSeconds(0.3f); Phone.I.GoPublic(1); yield return new WaitForSeconds(0.7f);
@@ -1263,7 +1261,6 @@ namespace TF
             Cmd(x => x.B(TF.Cmd.Travel).I(1)); yield return new WaitForSeconds(2.5f);
             HUD.CloseAllPopups();
             var info = w.info; var vr = Quaternion.Euler(0, info.vanYaw, 0);
-            var vanW = w.root.TransformPoint(info.van);
             yield return LookFrom(w.root.TransformPoint(info.van + vr * new Vector3(-4.2f, 0, 2.6f)), w.root.TransformPoint(info.van + vr * new Vector3(-2.0f, 0, -0.3f)));
             yield return Boot.Shot("n02_van");
             var tanks = new System.Collections.Generic.List<TankRt>(w.tanks.Values);
@@ -1388,7 +1385,7 @@ namespace TF
             Phone.I.GoPublic(10); yield return new WaitForSeconds(0.9f);
             yield return Boot.Shot("b02_fishbay");
             var today = FishBay.Today(Meta.I.day);
-            int before = w.props.Count, money0 = Meta.I.money, bought = 0, spent = 0, delivered = 0; bool brokenOk = true, dirtyOk = true;
+            int money0 = Meta.I.money, bought = 0, spent = 0, delivered = 0; bool brokenOk = true, dirtyOk = true;
             var seen = new System.Collections.Generic.HashSet<int>(w.props.Keys);
             for (int i = 0; i < today.Count; i++)
             {
@@ -1724,7 +1721,6 @@ namespace TF
                 if (len > free) { free = len; a = spot - d * len; b = spot + d * len; }
             }
             World.I.TestHoldNpc = true;
-            var side = Vector3.Cross(Vector3.up, (b - a).normalized);
             yield return LookFrom(spot, a);
             cust.transform.position = a; cust.goal = b;
             var stood = PlayerController.I.transform.position; float push = 0, close = 99f, took = 0;
@@ -2699,7 +2695,7 @@ namespace TF
             }
             Check("ways into a pen: " + leaks, leaks == 0);
             // ---- the paths lead from the gate to every spot
-            int lost = 0; var way = new List<Vector3>(); foreach (var p in info.visitSpots) { var a = NavGrid.FreeSpot(W(0, 0, 31f)); var q = NavGrid.FreeSpot(rt.TransformPoint(p)); if (NavGrid.Stuck(q)) { lost++; Log("  no room at " + p); continue; } yield return null; }
+            int lost = 0; foreach (var p in info.visitSpots) { var q = NavGrid.FreeSpot(rt.TransformPoint(p)); if (NavGrid.Stuck(q)) { lost++; Log("  no room at " + p); continue; } yield return null; }
             Check("visit spots without room: " + lost, lost == 0);
             yield return LookFrom(W(-19.2f, 0, -4f), W(-24f, 0.8f, -6f)); yield return new WaitForSeconds(0.5f); yield return Boot.Shot("zo05_penguins");
             yield return LookFrom(W(-14f, 0, 15.6f), W(-17f, 1.6f, 24f)); yield return new WaitForSeconds(14f); yield return Boot.Shot("zo06_elephants_come");
@@ -2750,7 +2746,6 @@ namespace TF
             Log("job: " + j.title + " | " + j.blurb);
             Meta.I.board.Insert(0, j);
             Cmd(w => w.B(TF.Cmd.AcceptJob).I(0)); yield return new WaitForSeconds(0.3f);
-            var sw = System.Diagnostics.Stopwatch.StartNew();
             Cmd(w => w.B(TF.Cmd.Travel).I(1)); yield return new WaitForSeconds(4.0f);
             HUD.CloseAllPopups();
             var rt = World.I.root; var info = World.I.info; var pc = PlayerController.I;
@@ -4699,7 +4694,7 @@ namespace TF
             repairOk = broken != null && broken.broken && Meta.I.money == mr - World.KitPrice && Meta.I.supplies[1] == kr + 1;
             Log("electro store: tool " + toolOk + " parts " + partsOk + " kit counter " + repairOk + " (money " + mr + " -> " + Meta.I.money + ")");
             yield return Boot.Shot("t09_repair_desk");
-            if (broken != null) { int bid = broken.id; Cmd(x => x.B(TF.Cmd.DropAll)); yield return new WaitForSeconds(0.3f); }
+            if (broken != null) { Cmd(x => x.B(TF.Cmd.DropAll)); yield return new WaitForSeconds(0.3f); }
 
             // ---- Glass Act: design and order a custom tank
             var counter = root.TransformPoint(info.tankCounter);
@@ -5015,10 +5010,9 @@ namespace TF
             Check(bagId >= 0 && !World.I.props.ContainsKey(bagId) && World.I.CountFish(FC.Floor, 0) - floor1 == 2, "fish bag burst: " + (World.I.CountFish(FC.Floor, 0) - floor1) + " more fish on the floor");
 
             // ---- 5. overfill the tank with the trailer hose: it runs over onto the floor
-            var wt0 = jt.type;
             int idx = jt.type == Water.Salt ? 1 : 0;
             yield return GrabHose(idx);
-            int puddles0 = World.I.puddles.Count; float wet0 = World.I.WetLitres();
+            float wet0 = World.I.WetLitres();
             for (int i = 0; i < 14; i++) { Cmd(w => w.B(TF.Cmd.Water).I(tid).F(0.2f).B((byte)(idx == 1 ? Water.Salt : Water.Fresh))); yield return new WaitForSeconds(0.1f); }
             yield return new WaitForSeconds(0.4f);
             Check(jt.level >= 0.999f && World.I.WetLitres() > wet0 + 1f, "overfilled tank: level " + jt.level.ToString("0.00") + ", wet floor " + wet0.ToString("0.0") + " -> " + World.I.WetLitres().ToString("0.0") + " L");
@@ -5528,7 +5522,6 @@ namespace TF
                 FishRt target = null;
                 foreach (var f in w.fish.Values) if (f.c == FC.Tank && f.cid == jt.id && f.a.sp.id == job.fish) { target = f; break; }
                 if (target == null) break;
-                var cam = PlayerController.Cam.transform;
                 var hp = target.v.transform.position; int tid = jt.id, uid = target.a.uid;
                 Cmd(x => x.B(TF.Cmd.NetCatch).I(uid).I(tid).V(hp));
                 yield return new WaitForSeconds(0.3f);
@@ -5593,7 +5586,7 @@ namespace TF
             if (shopT != null)
             {
                 foreach (var f in new System.Collections.Generic.List<FishRt>(w.fish.Values))
-                    if (f.c == FC.Pocket && f.hot) { int uid = f.a.uid; w.S_MoveFish(f, FC.Net, (int)NetBoot.LocalId, Vector3.zero); break; }
+                    if (f.c == FC.Pocket && f.hot) { w.S_MoveFish(f, FC.Net, (int)NetBoot.LocalId, Vector3.zero); break; }
                 int sid = shopT.id;
                 Cmd(x => x.B(TF.Cmd.NetRelease).B(1).I(sid).V(shopT.v.transform.position)); yield return new WaitForSeconds(0.4f);
             }

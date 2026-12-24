@@ -17,13 +17,6 @@ namespace TF
 
         static Color32 H(string h) => Mats.C32(h);
 
-        static void LocalColors(out Color32 skin, out Color32 sleeve)
-        {
-            var l = CharArt.PlayerLook(NetPlayer.Local != null ? NetPlayer.Local.CharId : Options.Char);
-            skin = l.HandC;
-            sleeve = (Color32)l.shirt;
-        }
-
         static Transform buildRoot;
 
         /// <summary>Set while an icon is built (Icons.Tool): long handles and trailing hoses are cut short so the
@@ -32,7 +25,7 @@ namespace TF
 
         /// <summary>First-person hand closed around a handle (view models only): a "Wrist" marker the animated arm
         /// (ArmRig, driven by ViewModel) reaches to. The thumb points along +axis, the forearm leaves along `forearm`.</summary>
-        static void Grip(MB mb, bool viewModel, Vector3 at, Vector3 axis, Vector3 forearm, float curl = 0.85f)
+        static void Grip(bool viewModel, Vector3 at, Vector3 axis, Vector3 forearm, float curl = 0.85f)
         {
             if (!viewModel || buildRoot == null) return;
             var f = -forearm.normalized;
@@ -76,7 +69,7 @@ namespace TF
                         mb.Push(new Vector3(0, 0, 1.05f), Quaternion.LookRotation(Vector3.up, Vector3.back)); clear.Push(new Vector3(0, 0, 1.05f), Quaternion.LookRotation(Vector3.up, Vector3.back));
                         GearArt.Net(mb, clear, tier, accent, pole, hoop);
                         mb.Pop(); clear.Pop();
-                        Grip(mb, viewModel, new Vector3(0, 0, 0.17f), Vector3.forward, Forearm);
+                        Grip(viewModel, new Vector3(0, 0, 0.17f), Vector3.forward, Forearm);
                         var anchor = new GameObject("Bag").transform; anchor.SetParent(root.transform, false); anchor.localPosition = new Vector3(0, -0.08f, 1.05f);
                         break;
                     }
@@ -91,7 +84,7 @@ namespace TF
                             mb.Push(new Vector3(0, 0, 0.175f)); GearArt.SpongeMagnetCap(mb, accent); mb.Pop();
                             mb.Push(new Vector3(0, 0.058f, 0.125f), Quaternion.Euler(90, 0, 0)); GearArt.SpongeInner(mb, accent); mb.Pop();
                         }
-                        Grip(mb, viewModel, new Vector3(0.0f, -0.02f, tier >= 3 ? 0.03f : 0.045f), Vector3.right, new Vector3(0.35f, -0.6f, -0.7f), 0.55f);
+                        Grip(viewModel, new Vector3(0.0f, -0.02f, tier >= 3 ? 0.03f : 0.045f), Vector3.right, new Vector3(0.35f, -0.6f, -0.7f), 0.55f);
                         Head(root, new Vector3(0, 0, 0.19f));
                         break;
                     }
@@ -106,7 +99,7 @@ namespace TF
                         var hp = IconMode ? new System.Collections.Generic.List<Vector3> { new Vector3(0, 0, -0.085f), new Vector3(0, -0.01f, -0.13f), new Vector3(0, -0.05f, -0.17f) }
                             : new System.Collections.Generic.List<Vector3> { new Vector3(0, 0, 0.035f), new Vector3(0, -0.02f, -0.06f), new Vector3(0.03f, -0.16f, -0.14f), new Vector3(0.08f, -0.5f, -0.2f) };
                         mb.Tube(hp, IconMode ? new[] { 0.02f, 0.02f, 0.02f } : new[] { 0.021f, 0.021f, 0.021f, 0.021f }, 9, tier >= 3 ? H("5a48c8") : H("3fae6a"));
-                        Grip(mb, viewModel, new Vector3(0, 0, 0.135f), Vector3.forward, Forearm);
+                        Grip(viewModel, new Vector3(0, 0, 0.135f), Vector3.forward, Forearm);
                         Head(root, new Vector3(0, 0, 0.72f));
                         break;
                     }
@@ -116,7 +109,7 @@ namespace TF
                         mb.Push(new Vector3(0, -0.045f, 0.66f), Quaternion.LookRotation(Vector3.down, Vector3.back));
                         GearArt.Brush(mb, tier, accent, IconMode ? 0.5f : 0.8f);
                         mb.Pop();
-                        Grip(mb, viewModel, new Vector3(0, 0.02f, 0.15f), Vector3.forward, Forearm);
+                        Grip(viewModel, new Vector3(0, 0.02f, 0.15f), Vector3.forward, Forearm);
                         Head(root, new Vector3(0, -0.04f, 0.66f));
                         break;
                     }
@@ -127,7 +120,7 @@ namespace TF
                         mb.Push(new Vector3(0, -0.03f, IconMode ? 0.9f : 0.92f), Quaternion.Euler(IconMode ? 0f : -70f, 0, 0)); // (icon: seen from above)
                         GearArt.MopHead(mb, 0.35f);
                         mb.Pop();
-                        Grip(mb, viewModel, new Vector3(0, 0, 0.13f), Vector3.forward, Forearm);
+                        Grip(viewModel, new Vector3(0, 0, 0.13f), Vector3.forward, Forearm);
                         Head(root, new Vector3(0, -0.04f, 0.9f));
                         break;
                     }
@@ -165,7 +158,7 @@ namespace TF
                         var back = IconMode ? new System.Collections.Generic.List<Vector3> { new Vector3(0, 0, -0.1f), new Vector3(0, -0.02f, -0.16f), new Vector3(0.02f, -0.08f, -0.22f), new Vector3(0.04f, -0.16f, -0.26f) }
                             : new System.Collections.Generic.List<Vector3> { new Vector3(0, 0, -0.1f), new Vector3(0, -0.05f, -0.2f), new Vector3(0.05f, -0.4f, -0.25f), new Vector3(0.1f, -1.0f, -0.3f) };
                         mb.Tube(back, new[] { 0.016f, 0.016f, 0.016f, 0.016f }, 8, hose);
-                        Grip(mb, viewModel, Vector3.zero, Vector3.forward, Forearm, 0.72f);
+                        Grip(viewModel, Vector3.zero, Vector3.forward, Forearm, 0.72f);
                         Nozzle(root, new Vector3(0, 0, 0.3f));
                         break;
                     }
@@ -175,7 +168,7 @@ namespace TF
                         // trailer hose spray nozzle (green fresh / blue salt)
                         Color32 hc = (Color32)GearArt.HoseColors[(int)t - 20];
                         GearArt.NozzleGun(mb, hc);
-                        Grip(mb, viewModel, new Vector3(0, -0.045f, -0.01f), new Vector3(0, -1f, 0.2f), new Vector3(0.3f, -0.3f, -0.9f));
+                        Grip(viewModel, new Vector3(0, -0.045f, -0.01f), new Vector3(0, -1f, 0.2f), new Vector3(0.3f, -0.3f, -0.9f));
                         Nozzle(root, GearArt.NozzleTip);
                         var hi = new GameObject("HoseIn").transform; hi.SetParent(root.transform, false); hi.localPosition = GearArt.NozzleHoseIn;
                         break;
@@ -212,7 +205,7 @@ namespace TF
                         mb.Cylinder(new Vector3(0, 0.04f, 0), 0.01f, 0.017f, 0.017f, 12, chrome);
                         mb.Pop();
                         mb.Box(new Vector3(0, 0.036f, -0.02f), new Vector3(0.012f, 0.014f, 0.07f), chrome);
-                        Grip(mb, viewModel, new Vector3(0, -0.06f, -0.03f), new Vector3(0, -1f, 0.25f), new Vector3(0.3f, -0.3f, -0.9f));
+                        Grip(viewModel, new Vector3(0, -0.06f, -0.03f), new Vector3(0, -1f, 0.25f), new Vector3(0.3f, -0.3f, -0.9f));
                         Nozzle(root, new Vector3(0, 0.015f, 0.2f));
                         break;
                     }
@@ -220,7 +213,7 @@ namespace TF
                     {
                         // the spray bottle, held by its neck
                         BlendArt.Put(mb, "TSprayBottle", new Vector3(0, -0.118f, 0), Quaternion.identity, 1f);
-                        Grip(mb, viewModel, new Vector3(0, -0.018f, 0f), new Vector3(0, -1f, 0.12f), new Vector3(0.3f, -0.3f, -0.9f));
+                        Grip(viewModel, new Vector3(0, -0.018f, 0f), new Vector3(0, -1f, 0.12f), new Vector3(0.3f, -0.3f, -0.9f));
                         Nozzle(root, new Vector3(0, 0.039f, 0.06f));
                         break;
                     }
@@ -235,7 +228,7 @@ namespace TF
                             mb.RoundBox(new Vector3(0, 0.235f, 0), new Vector3(0.03f, 0.034f, 0.034f), 0.006f, steel2);
                             var path = new System.Collections.Generic.List<Vector3> { new Vector3(0, 0.205f, -0.12f), new Vector3(0, 0.232f, -0.05f), new Vector3(0, 0.24f, 0f), new Vector3(0, 0.232f, 0.06f), new Vector3(0, 0.21f, 0.12f), new Vector3(0, 0.18f, 0.16f) };
                             mb.Tube(path, new[] { 0.003f, 0.011f, 0.015f, 0.012f, 0.007f, 0.002f }, 8, steel);
-                            Grip(mb, viewModel, new Vector3(0, 0f, 0), new Vector3(0, 1f, 0.05f), Forearm);
+                            Grip(viewModel, new Vector3(0, 0f, 0), new Vector3(0, 1f, 0.05f), Forearm);
                             Head(root, new Vector3(0, 0.18f, 0.16f));
                         }
                         else
@@ -259,7 +252,7 @@ namespace TF
                             bit.Pop();
                             var bg = Mats.MakeObj("Bit", bit.ToMesh("drill_bit"), mat, root.transform, !viewModel);
                             bg.transform.localPosition = new Vector3(0, 0.02f, 0.115f);
-                            Grip(mb, viewModel, new Vector3(0, -0.06f, -0.01f), new Vector3(0, 0.2f, 1f), Forearm);
+                            Grip(viewModel, new Vector3(0, -0.06f, -0.01f), new Vector3(0, 0.2f, 1f), Forearm);
                             Head(root, new Vector3(0, 0.02f, 0.2f));
                         }
                         break;
@@ -297,7 +290,7 @@ namespace TF
                         // lance: brass coupling, a ribbed heat sleeve, steel pipe(s), a flared nozzle in the tier's colour
                         float reach = IconMode ? 0.24f : 0.55f;
                         mb.Push(new Vector3(0, 0.012f, 0.13f), Quaternion.Euler(90, 0, 0));
-                        mb.Cylinder(new Vector3(0, -0.004f, 0), 0.034f, 0.0245f, 0.0245f, 6, ToolKit.Brass, true, false);
+                        mb.Cylinder(new Vector3(0, -0.004f, 0), 0.034f, 0.0245f, 0.0245f, 6, ToolKit.Brass, true);
                         ToolKit.Handle(mb, 0.036f, 0.13f, 0.0185f, accent, false);
                         if (tier >= 2) foreach (var s in new[] { -1f, 1f }) mb.Cylinder(new Vector3(s * 0.0125f, 0.17f, 0), reach - 0.17f, 0.0095f, 0.0095f, 10, ToolKit.Steel);
                         else mb.Cylinder(new Vector3(0, 0.17f, 0), reach - 0.17f, 0.0115f, 0.0115f, 10, ToolKit.Steel);
@@ -307,8 +300,8 @@ namespace TF
                         var path = IconMode ? new System.Collections.Generic.List<Vector3> { new Vector3(0, -0.155f, -0.062f), new Vector3(0, -0.2f, -0.08f), new Vector3(0.01f, -0.25f, -0.13f), new Vector3(0.02f, -0.27f, -0.2f) }
                             : new System.Collections.Generic.List<Vector3> { new Vector3(0, -0.155f, -0.062f), new Vector3(0, -0.35f, -0.1f), new Vector3(0.05f, -0.7f, -0.2f), new Vector3(0.1f, -1.1f, -0.35f) };
                         mb.Tube(path, new[] { 0.016f, 0.016f, 0.016f, 0.016f }, 8, rubberD);
-                        mb.Push(new Vector3(0, -0.165f, -0.063f), Quaternion.Euler(-12, 0, 0)); mb.Cylinder(new Vector3(0, -0.02f, 0), 0.026f, 0.021f, 0.021f, 6, ToolKit.Brass, true, false); mb.Pop();
-                        Grip(mb, viewModel, new Vector3(0, -0.08f, -0.04f), new Vector3(0, -1f, 0.15f), new Vector3(0.3f, -0.3f, -0.9f));
+                        mb.Push(new Vector3(0, -0.165f, -0.063f), Quaternion.Euler(-12, 0, 0)); mb.Cylinder(new Vector3(0, -0.02f, 0), 0.026f, 0.021f, 0.021f, 6, ToolKit.Brass, true); mb.Pop();
+                        Grip(viewModel, new Vector3(0, -0.08f, -0.04f), new Vector3(0, -1f, 0.15f), new Vector3(0.3f, -0.3f, -0.9f));
                         Nozzle(root, new Vector3(0, 0.012f, 0.75f));
                         break;
                     }

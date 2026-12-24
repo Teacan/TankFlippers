@@ -6,7 +6,6 @@ namespace TF
     /// to its size when water is added, shrinks while it is mopped up or dries, and makes a running player slip.</summary>
     public class PuddleView : MonoBehaviour
     {
-        public int id;
         float radius, shown;
         bool drying;
         static float slipCd; static int slipFrame;
@@ -40,7 +39,6 @@ namespace TF
             go.layer = Layers.Water;
             go.GetComponent<MeshRenderer>().shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
             var pv = go.AddComponent<PuddleView>();
-            pv.id = id;
             go.transform.localRotation = Quaternion.Euler(0, rng.Next(360), 0);
             go.transform.localScale = new Vector3(0.001f, 1, 0.001f);
             return pv;

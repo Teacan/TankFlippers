@@ -93,7 +93,7 @@ namespace TF
         }
 
         /// <summary>A bare terrarium to furnish from scratch.</summary>
-        public static JobOffer MakeSetup(int loc, System.Random rng, int level)
+        public static JobOffer MakeSetup(int loc, System.Random rng)
         {
             var def = Locations.Def(loc); var j = new JobOffer { loc = loc, seed = rng.Next(1, 1000000), client = def.client, water = Water.Land }; var biome = BiomeOf(j);
             j.title = SetupTitles[biome == Biome.Desert ? rng.Next(2) * 2 : biome == Biome.Rainforest ? new[] { 1, 4 }[rng.Next(2)] : 2 + rng.Next(2)];
@@ -232,7 +232,7 @@ namespace TF
                 // cold if the lamp is out, dried out if nobody sprayed
                 ClimateWant(t, out float wt, out float wh, out _, out _, out _, out _); t.temp = lampOut ? RoomTemp : wt; t.hum = biome == Biome.Desert ? Mathf.Min(wh, RoomHum) : Mathf.Min(wh - 14f, RoomHum + 6f); S_Climate(t);
             }
-            jobFishTotal = jobFish.Count; if (j.Viv) { S_SpawnProp(ItemDB.Bucket, BucketSpot(), Quaternion.identity); S_SpawnProp(ItemDB.Carrier, CarrierSpotByVan(), Quaternion.Euler(0, vanYaw + 90f, 0)); } else S_SpawnProp(ItemDB.Carrier, BucketSpot(), Quaternion.identity);
+            if (j.Viv) { S_SpawnProp(ItemDB.Bucket, BucketSpot(), Quaternion.identity); S_SpawnProp(ItemDB.Carrier, CarrierSpotByVan(), Quaternion.Euler(0, vanYaw + 90f, 0)); } else S_SpawnProp(ItemDB.Carrier, BucketSpot(), Quaternion.identity);
             if (j.Has(Task.GravelSwap)) foreach (var t in tanks.Values) { int now = t.v.spec.substrate & 63; jobGravelOrig[t.id] = now; S_SpawnProp(ItemDB.FloorItem(TerraFloorPick(rng, biome, def.level, now)), LoadSpot(loadNext++), LoadRot); }
             for (int k = 0; k < j.decorWanted; k++) S_SpawnProp(ItemDB.Package, LoadSpot(loadNext++), LoadRot, false, -1, -1, 0, 0, ItemDB.ByModel(TerraSets.SmallOne(biome, rng)).id, 1);
             JobPeople(j);
@@ -264,7 +264,7 @@ namespace TF
             // (the pieces that make it what it is come first, then what grows between them)
             var order = new List<PM>(); if (plan != null) { order.AddRange(plan.set); foreach (var p in plan.parts) if (System.Array.IndexOf(plan.set, p.m) < 0 && !order.Contains(p.m)) order.Add(p.m); while (order.Count < j.decorWanted) order.Add(PM.S_PebbleShore); }
             for (int k = 0; k < j.decorWanted; k++) if (plan != null) S_SpawnProp(ItemDB.Package, Next(), LoadRot, false, -1, -1, 0, 0, ItemDB.ByModel(order[k]).id, 1); else S_SpawnProp(ItemDB.Package, Next(), LoadRot, false, -1, -1, 0, 0, ItemDB.ByModel(k == 0 ? TerraSets.BigOne(biome, rng) : k == 1 ? PM.TWaterBowl : TerraSets.SmallOne(biome, rng)).id, 1);
-            jobFishTotal = 0; JobPeople(j);
+            JobPeople(j);
         }
 
         /// <summary>The client, and visitors if the place has any.</summary>

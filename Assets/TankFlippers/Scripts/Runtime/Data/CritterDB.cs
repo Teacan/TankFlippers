@@ -20,7 +20,6 @@ namespace TF
         public Water pool = Water.None;
         // table manners and moods, for the community rules (Community): the longest land animal and the longest fish it takes for dinner, metres
         public float bite, fishBite; public bool toxic, amph, loner;
-        public bool Swims => water == 2;
         float aspect; /// <summary>Its height, in body lengths.</summary>
         public float Tall { get { if (aspect <= 0) { var b = BlendArt.Mesh(model).bounds.size; aspect = Mathf.Clamp(b.y / Mathf.Max(0.01f, b.z), 0.08f, 0.6f); } return aspect; } }
         public string PoolName => pool == Water.Brackish ? "brackish pool" : pool == Water.Fresh ? "freshwater pool" : "";
@@ -147,7 +146,7 @@ namespace TF
         /// <summary>Who lives where land and water meet (vivariums, docs/VIVARIUMS.md). `w` = what water is to it, `pool` = the pool it needs.</summary>
         static void Shore()
         {
-            const CritKind Li = CritKind.Lizard, Fr = CritKind.Frog, Cr = CritKind.Crab, Tu = CritKind.Turtle; const Behave No = Behave.Normal, Sk = Behave.Skittish, La = Behave.Lazy; const Diet In = Diet.Insects, Wm = Diet.Worms, Sa = Diet.Salad, Mi = Diet.Mice, Ne = Diet.Nectar; const Water Fw = Water.Fresh, Bw = Water.Brackish, None = Water.None;
+            const CritKind Li = CritKind.Lizard, Fr = CritKind.Frog, Cr = CritKind.Crab, Tu = CritKind.Turtle; const Behave No = Behave.Normal, Sk = Behave.Skittish, La = Behave.Lazy; const Diet In = Diet.Insects, Wm = Diet.Worms, Sa = Diet.Salad, Mi = Diet.Mice, Ne = Diet.Nectar; const Water Fw = Water.Fresh, Bw = Water.Brackish;
             void W(byte water, Water pool) { last.water = water; last.pool = pool; }
 
             A("Vampire Crab", "Geosesarma dennerle", U, Nm, "VampireCrab", Cr, Ra, Wm, 0.085f, 1.1f, Sk, 21, 28, 0, 75, 95, false, true, "Purple claws, yellow eyes, no interest in blood. Tomato juice at most."); W(1, Fw);

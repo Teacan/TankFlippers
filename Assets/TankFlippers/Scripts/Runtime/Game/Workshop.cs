@@ -14,7 +14,6 @@ namespace TF
     public static class Workshop
     {
         // ------------------------------------------------------------------ cleaning table
-        public const float TableTop = 0.86f;
         /// <summary>Top centre of the velvet turntable, in the table's local space.</summary>
         public static readonly Vector3 Turntable = new Vector3(0, 0.895f, 0.04f);
 

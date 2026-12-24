@@ -258,29 +258,6 @@ namespace TF
             mb.Tube(pts, rad, seg, c0, true, col);
         }
 
-        /// <summary>A gnarled branch that forks: wanders along `dir`, held within `keep` (e.g. close to a wall).</summary>
-        public static void Branch(MB mb, System.Random r, Vector3 from, Vector3 dir, float len, float rad, Color32 c0, Color32 c1, int forks, System.Func<Vector3, Vector3> keep = null, List<Vector3> tips = null, float wild = 0.35f)
-        {
-            int n = Mathf.Max(3, Mathf.RoundToInt(4 + forks));
-            var pts = new List<Vector3> { from }; var d = dir.normalized; var p = from;
-            for (int i = 0; i < n; i++)
-            {
-                d = (d + new Vector3(R(r, -wild, wild), R(r, -wild, wild), R(r, -wild, wild) * 0.6f)).normalized;
-                p += d * (len / n); if (keep != null) p = keep(p);
-                pts.Add(p);
-            }
-            Limb(mb, pts, rad, rad * 0.45f, c0, c1, rad > 0.012f ? 7 : 5, 0.12f, r);
-            tips?.Add(p);
-            if (forks <= 0) return;
-            int kids = 2 + r.Next(2);
-            for (int k = 0; k < kids; k++)
-            {
-                int at = 1 + r.Next(n - 1);
-                var side = Vector3.Cross(d, new Vector3(R(r, -1f, 1f), R(r, -1f, 1f), R(r, -1f, 1f))).normalized;
-                Branch(mb, r, pts[at], (pts[Mathf.Min(n, at + 1)] - pts[at]).normalized * 0.7f + side * R(r, 0.6f, 1f), len * R(r, 0.45f, 0.68f), rad * R(r, 0.45f, 0.6f), Mix(c0, c1, at / (float)n), c1, forks - 1, keep, tips, wild);
-            }
-        }
-
         public static void Mushroom(MB mb, Vector3 at, Vector3 n, float h, Color32 stem, Color32 cap, Color32 dots, System.Random r)
         {
             mb.Push(at, Quaternion.FromToRotation(Vector3.up, n.normalized));

@@ -86,10 +86,10 @@ namespace TF
                     }
                 case 2:
                     {
-                        int id = r.I(); byte how = r.B();
+                        int id = r.I(); r.B(); // (the byte says how it went: nobody shows that)
                         if (growths.TryGetValue(id, out var g))
                         {
-                            if (g.v != null) g.v.Remove(how);
+                            if (g.v != null) g.v.Remove();
                             growths.Remove(id);
                         }
                         break;
@@ -221,7 +221,7 @@ namespace TF
                     }
                 case 9: TinyBoard(from, np, me, a); return;
                 case 10: TinyUnboard(from, r); return;
-                case 11: TinyHonk(from, np); return;
+                case 11: TinyHonk(from); return;
                 case 5: // climb out of the tank, grow back
                     {
                         if (me == null || me.state != TinyTank) return;

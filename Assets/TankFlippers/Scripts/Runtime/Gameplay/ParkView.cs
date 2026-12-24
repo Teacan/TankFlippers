@@ -13,22 +13,20 @@ namespace TF
         LocInfo info; Transform root; bool live;
         float t, lodT; bool near = true;
 
-        class Swimmer { public Transform tf; public Vector3 c; public float rx, rz, yAmp, w, ph, bank; public bool eight; public Quaternion rot = Quaternion.identity; }
+        class Swimmer { public Transform tf; public Vector3 c; public float rx, rz, yAmp, w, ph, bank; public bool eight; }
         class Jelly { public Transform tf; public Vector3 c; public float r, h, spd, ph, size; }
         class Spinner { public Transform tf; public Vector3 axis; public float spd; }
-        class Dolphin { public Transform tf; public float ph, z, dir; public bool air; }
-        class FlagV { public Transform tf; public float ph; }
+        class Dolphin { public Transform tf; public float ph, z; public bool air; }
         readonly List<Swimmer> swim = new List<Swimmer>();
         readonly List<Jelly> jellies = new List<Jelly>();
         readonly List<Spinner> spin = new List<Spinner>();
         readonly List<Dolphin> dolphins = new List<Dolphin>();
-        readonly List<FlagV> flags = new List<FlagV>();
         readonly List<(Transform tf, float ph, float amp)> kelp = new List<(Transform, float, float)>();
         readonly List<(Transform tf, float ph)> horses = new List<(Transform, float)>();
         readonly List<(Transform tf, float ang)> gondolas = new List<(Transform, float)>();
         readonly List<Transform> crowd = new List<Transform>(), jets = new List<Transform>();
         Vector3 wheelC; float wheelR, wheelA; Transform wheelTf;
-        Vector3 arenaC; float arenaX, arenaZ, cheer = -9f;
+        Vector3 arenaC; float arenaX, cheer = -9f;
         float[] liftY; bool[] liftUp;
 
         static Color32 C(string h) => Mats.C32(h);
@@ -258,9 +256,9 @@ namespace TF
         // ------------------------------------------------------------------ the dolphin show and its audience
         public void Arena(Vector3 surface, float rx, float rz, float standZ, float rowDepth, float rowRise, System.Random rng)
         {
-            arenaC = surface; arenaX = rx; arenaZ = rz;
+            arenaC = surface; arenaX = rx;
             var mesh = Shark(2.7f, 3).ToMesh("dolphin");
-            for (int i = 0; i < 3; i++) { var go = Mats.MakeObj("Dolphin", mesh, Mats.Vertex, root); Undulate(go, 2.7f, 0.02f, 1f, 5f); dolphins.Add(new Dolphin { tf = go.transform, ph = i * 0.17f, z = (i - 1) * rz * 0.75f, dir = 1f }); }
+            for (int i = 0; i < 3; i++) { var go = Mats.MakeObj("Dolphin", mesh, Mats.Vertex, root); Undulate(go, 2.7f, 0.02f, 1f, 5f); dolphins.Add(new Dolphin { tf = go.transform, ph = i * 0.17f, z = (i - 1) * rz * 0.75f }); }
             // three blocks of spectators that jump up when a dolphin leaps
             Color32[] shirt = { C("e0563a"), C("ffd23f"), C("2f94bc"), C("58b878"), C("f07a9a"), C("f2f6f8"), C("8a6ad0") }, skin = { C("f2c8a0"), C("c89068"), C("8a5a3c"), C("ffdcc0") }, hair = { C("3a2a20"), C("8a5a2a"), C("e8c060"), C("20202a"), C("b8b8b8") };
             for (int b = 0; b < 3; b++)
@@ -297,7 +295,7 @@ namespace TF
         }
 
         // ------------------------------------------------------------------ rides
-        public void Carousel(Vector3 at, System.Random rng)
+        public void Carousel(Vector3 at)
         {
             Color32 white = C("f6f2ea"), red = C("e0563a"), gold = C("ffd23f"), teal = C("2f94bc");
             var b = new MB(); b.Cylinder(Vector3.zero, 0.36f, 5.4f, 5.3f, 40, teal); b.Cylinder(new Vector3(0, 0.36f, 0), 0.05f, 5.35f, 5.35f, 40, gold); var bo = Obj("CarouselBase", b, at);
@@ -443,8 +441,6 @@ namespace TF
             return (byte)(k == 0 ? 0 : k == 1 ? 1 : up ? 0 : 1);
         }
         bool Moving(int i) => Mathf.Abs(liftY[i] - (liftUp[i] ? info.lifts[i].rise : 0f)) > 0.01f;
-        /// <summary>Cabin height above the ground floor (tests).</summary>
-        public float LiftHeight(int i) => liftY != null && i < liftY.Length ? liftY[i] : 0f;
 
         void UpdateLifts(float dt)
         {

@@ -6,11 +6,10 @@ namespace TF
     /// <summary>Terrarium hands: the spray bottle (in the hotbar only where there is a terrarium) and the dry critter carrier.</summary>
     public partial class PlayerTools
     {
-        float mistCd; int mistSent = -1;
+        float mistCd;
 
         /// <summary>What the prompts call this tank.</summary>
         public static string TankWord(TankRt t) => t.Viv ? "Vivarium" : t.Land ? "Terrarium" : t.shop ? "Display tank" : t.v.spec.Pond ? "Pond" : "Tank";
-        static string Climate(TankRt t) => Mathf.RoundToInt(t.temp) + " °C, " + Mathf.RoundToInt(t.hum) + "%";
 
         /// <summary>[Hold LMB] squirts about three times a second: every squirt is a bit of rain.</summary>
         bool MistUpdate(Vector3 origin, Vector3 dir, float dt)

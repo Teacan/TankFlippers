@@ -34,7 +34,6 @@ namespace TF
         // per-client info collected during approval
         public static readonly Dictionary<ulong, (string name, int ch)> Pending = new Dictionary<ulong, (string, int)>();
 
-        public static bool Online => NM != null && (NM.IsServer || NM.IsConnectedClient);
         public static bool IsServer => NM != null && NM.IsServer;
         public static ulong LocalId => NM != null ? NM.LocalClientId : 0;
 

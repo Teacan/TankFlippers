@@ -668,7 +668,7 @@ namespace TF
             {
                 var p = at + new Vector3(((float)rng.NextDouble() - 0.5f) * len, 0, ((float)rng.NextDouble() - 0.5f) * depth);
                 float h = 0.14f + (float)rng.NextDouble() * 0.16f;
-                mb.Cylinder(p, h, 0.008f, 0.006f, 3, C("3a7a2a"), false, false);
+                mb.Cylinder(p, h, 0.008f, 0.006f, 3, C("3a7a2a"), false);
                 mb.Sphere(p + Vector3.up * h, 0.035f + (float)rng.NextDouble() * 0.015f, fl[rng.Next(fl.Length)], 3, 5);
                 if (i % 2 == 0) mb.Sphere(p + Vector3.up * 0.05f, new Vector3(0.07f, 0.05f, 0.07f), C("4a9a3a"), 3, 5);
             }
@@ -812,7 +812,7 @@ namespace TF
             mb.Box(new Vector3(doorX, 0.04f, 0.4f), new Vector3(1.5f, 0.08f, 0.8f), C("b8b2a8"));
             mb.Box(new Vector3(doorX + 0.8f, 1.95f, 0.08f), new Vector3(0.12f, 0.18f, 0.12f), night ? G("ffe2a0") : C("2a2a30"));
             // gable roof along x
-            float o = 0.4f, pitch = 32f, tp = Mathf.Tan(pitch * Mathf.Deg2Rad), half = d * 0.5f + o, rise = half * tp;
+            float o = 0.4f, pitch = 32f, tp = Mathf.Tan(pitch * Mathf.Deg2Rad), half = d * 0.5f + o;
             float slab = half / Mathf.Cos(pitch * Mathf.Deg2Rad);
             for (int k = -1; k <= 1; k += 2)
             {

@@ -1,4 +1,3 @@
-using System.Collections.Generic;
 using UnityEngine;
 
 namespace TF
@@ -97,7 +96,7 @@ namespace TF
         /// <summary>Gravel (sand where the sea comes in) under the water and a ragged edge of it up the beach, with pebbles washed ashore.</summary>
         void BuildPoolBed()
         {
-            var s = spec.size; int type = spec.brack ? FloorArt.AquaSand : FloorArt.Brook; var def = FloorArt.Get(type); var hf = subHf; float line = vivLine; var white = new Color32(255, 255, 255, 255);
+            var s = spec.size; int type = spec.brack ? FloorArt.AquaSand : FloorArt.Brook; var def = FloorArt.Get(type); var hf = subHf; float line = vivLine;
             float bw = s.x - 0.003f, bd = s.z - 0.003f; int nx = Mathf.Clamp(Mathf.RoundToInt(s.x / 0.012f), 20, 190), nz = Mathf.Clamp(Mathf.RoundToInt(s.z / 0.012f), 16, 120); var mb = new MB { keepFlush = true };
             float Edge(float x, float z) => 0.007f + 0.014f * Tex.Fbm(x * 13f + 5f, z * 13f, spec.seed + 21, 3);
             float Y(float x, float z) { float h = hf(x, z), e = line + Edge(x, z); return glassBottom + h + Mathf.Lerp(0.004f, -0.014f, Mathf.InverseLerp(e - 0.004f, e + 0.004f, h)); }

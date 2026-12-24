@@ -30,7 +30,7 @@ namespace TF
                 int loc = trips[i];
                 float freeze = 0, t0 = Time.realtimeSinceStartup; var after = new List<float>();
                 if (loc != 0) { Meta.I.job = Jobs.Make(loc, new System.Random(5), Meta.I.Level); World.I.GoToJob(); }
-                else { Meta.I.job = null; World.I.TravelHome(null); }
+                else { Meta.I.job = null; World.I.TravelHome(); }
                 float call = Time.realtimeSinceStartup - t0;
                 yield return null; freeze = Time.realtimeSinceStartup - t0; HUD.CloseAllPopups();
                 for (float t = Time.realtimeSinceStartup; Time.realtimeSinceStartup - t < 3f;) { yield return null; after.Add(Time.unscaledDeltaTime * 1000f); }
@@ -203,7 +203,7 @@ namespace TF
             // the server doesn't take a catch from across the lake
             { int far = -1; float fd = 0; for (int i = 0; i < n.spots.Count; i++) { float d = (n.spots[i] - PlayerController.BoatSeat).magnitude; if (n.spotLeft[i] > 0 && d > fd) { fd = d; far = i; } } int hot = HotOnMe(); int fs = far; Cmd(x => x.B(TF.Cmd.Poach).I(fs).B(2).B(100)); yield return new WaitForSeconds(0.5f); Log("a catch claimed from " + fd.ToString("F0") + " m away: " + (HotOnMe() - hot) + " fish" + Ok(HotOnMe() == hot, "RANGE")); }
             // the ranger: sees you, chases, loses you behind an island
-            w.TestNoRanger = false; float before = Time.time; for (int k = 0; k < 60 && n.alarm != NightState.Alarm; k++) { var bd2 = Quaternion.Euler(0, n.lightYaw, 0) * Vector3.forward; nv.TestPlaceBoat(n.patrolPos + bd2 * 12f, n.lightYaw + 180); yield return new WaitForSeconds(0.1f); }
+            w.TestNoRanger = false; for (int k = 0; k < 60 && n.alarm != NightState.Alarm; k++) { var bd2 = Quaternion.Euler(0, n.lightYaw, 0) * Vector3.forward; nv.TestPlaceBoat(n.patrolPos + bd2 * 12f, n.lightYaw + 180); yield return new WaitForSeconds(0.1f); }
             bool alarm = n.alarm == NightState.Alarm; PlayerController.I.Teleport(PlayerController.BoatSeat, n.lightYaw + 180, 2f); yield return new WaitForSeconds(0.3f); yield return Boot.Shot("g12_ranger");
             Log("in the beam at 12 m: alarm " + alarm + Ok(alarm, "BEAM"));
             yield return Finish(fbFail == 0 ? "ANGLING OK" : "ANGLING FAIL (" + fbFail + ")");

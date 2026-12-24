@@ -9,14 +9,6 @@ namespace TF
     {
         string RadioKey() => Radio.Version + "|" + Radio.On + "|" + Mathf.RoundToInt(Options.MusicVol * 10) + "|" + Radio.Talking;
 
-        Image Glyph(Transform p, string g, Color c, float x, float y, float s)
-        {
-            var i = UIKit.Node(p, "G_" + g).gameObject.AddComponent<Image>();
-            i.sprite = IconPainter.Glyph(g); i.color = c; i.raycastTarget = false;
-            i.rectTransform.At(0, 1, new Vector2(x, -y), new Vector2(s, s));
-            return i;
-        }
-
         /// <summary>A round button with a glyph; (x, y) = its centre from the parent's top left.</summary>
         Button Round(Transform p, string g, float x, float y, float s, Color bg, Color fg, System.Action act)
         {
@@ -77,7 +69,7 @@ namespace TF
             var fill = UIKit.Panel(bar.transform, Color.Lerp(ca, Color.white, 0.2f), 4, "Fill"); fill.raycastTarget = false; fill.rectTransform.At(0, 0.5f, Vector2.zero, new Vector2(8, 8));
             var dot = UIKit.Node(bar.transform, "Dot").gameObject.AddComponent<Image>(); dot.sprite = Tex.CircleSprite; dot.raycastTarget = false; dot.rectTransform.At(0, 0.5f, Vector2.zero, new Vector2(16, 16)); dot.rectTransform.pivot = new Vector2(0.5f, 0.5f);
             var t0 = T(np.transform, "0:00", 15, new Color(1, 1, 1, 0.75f), 20, 196, 90, 22, UIKit.Bold);
-            var t1 = T(np.transform, s != null ? Clock(s.len) : "", 15, new Color(1, 1, 1, 0.75f), W - 110, 196, 90, 22, UIKit.Bold, TextAlignmentOptions.TopRight);
+            T(np.transform, s != null ? Clock(s.len) : "", 15, new Color(1, 1, 1, 0.75f), W - 110, 196, 90, 22, UIKit.Bold, TextAlignmentOptions.TopRight);
             np.gameObject.AddComponent<UiTick>().tick = () =>
             {
                 float len = Radio.HasSong ? Radio.Song.len : 1, k = Mathf.Clamp01(Radio.Pos / len);

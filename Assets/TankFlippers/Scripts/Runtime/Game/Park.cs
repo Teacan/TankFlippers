@@ -93,7 +93,7 @@ namespace TF
             Rect arrival = default;
             for (int f = 0; f < flights; f++)
             {
-                bool back = (f & 1) == 1; float x = back ? w * 1.5f + 0.15f : w * 0.5f, y = o.y + f * fr, z0 = back ? run : 0, z1 = back ? 0 : run;
+                bool back = (f & 1) == 1; float x = back ? w * 1.5f + 0.15f : w * 0.5f, z0 = back ? run : 0, z1 = back ? 0 : run;
                 Flight(root, name + "F" + f, P(x, f * fr, z0), yaw + (back ? 180 : 0), w, fr, n, treadLen, tread, steel);
                 foreach (var sx in new[] { -1f, 1f }) RailPath(root, name + "R", chrome, null, P(x + sx * (w * 0.5f - 0.05f), f * fr, z0), P(x + sx * (w * 0.5f - 0.05f), (f + 1) * fr, z1));
                 float top = (f + 1) * fr;
@@ -546,7 +546,7 @@ namespace TF
                         sl.Grid(new Vector3(sx, 11.2f, -17.2f), new Vector2(7.6f, 11f), 10, 12, white, (x, z) => 0.05f * x * x - 0.035f * z * z + 0.12f * z, (x, z) => Mathf.Abs(x) > 3.3f ? C("ffd23f") : Mathf.Abs(Mathf.Repeat(x + 3.8f, 2.5f) - 1.25f) < 0.62f ? C("f6fafb") : C("7ad0e4"));
                     }
                     foreach (var mx in new[] { 31.7f, 39.25f, 46.75f, 54.3f }) { mast.Cylinder(new Vector3(mx, deck, zb - 0.25f), 7.2f, 0.13f, 0.09f, 8, chrome); mast.Tube(new[] { new Vector3(mx, deck + 7.1f, zb - 0.25f), new Vector3(mx, 11.1f, -22.6f) }, new[] { 0.05f, 0.05f }, 6, chrome); }
-                    var sgo = Mats.MakeObj("Sails", sl.ToMesh("sails"), Mats.VertexCullOff, root);
+                    Mats.MakeObj("Sails", sl.ToMesh("sails"), Mats.VertexCullOff, root);
                     EnvArt.Obj("Masts", mast, root, Vector3.zero, 0, false);
                 }
                 // the stage: a scoreboard, a hoop, a ball on a string
@@ -564,7 +564,7 @@ namespace TF
             }
 
             // ================================================== the plaza
-            Gate(root, new Vector3(0, 0, 28.2f), steel);
+            Gate(root, new Vector3(0, 0, 28.2f));
             {
                 var fence = new MB(); var fg = new GameObject("FenceCol"); fg.transform.SetParent(root, false);
                 foreach (var sg in new[] { -1f, 1f })
@@ -587,7 +587,7 @@ namespace TF
                 var fo = EnvArt.Obj("WhaleFountain", f, root, fc, 20, false); var bc = fo.AddComponent<CapsuleCollider>(); bc.radius = 4.45f; bc.height = 9f; bc.center = new Vector3(0, 0.2f, 0);
                 pv.Fountain(fc + Vector3.up * 0.65f, 3.4f);
             }
-            pv.Carousel(new Vector3(-43f, 0, 17.5f), r);
+            pv.Carousel(new Vector3(-43f, 0, 17.5f));
             pv.Wheel(new Vector3(40f, 0, 21.5f), 9.2f);
             Kiosk(root, "FISH & CHIPS", new Vector3(-20f, 0, 21.5f), 160, C("2f94bc"), C("e8743a"), 0);
             Kiosk(root, "ICE SCREAM", new Vector3(-26.5f, 0, 21.8f), 175, C("f0a0b8"), C("f07a9a"), 1);
@@ -628,7 +628,6 @@ namespace TF
             info.van = new Vector3(-17f, 0, 36.4f); info.vanYaw = 90; treeKeepOut.Add(Rect.MinMaxRect(-30f, 31f, -10f, 42f));
             Van(root, info.van, info.vanYaw);
             Spawns(info, new Vector3(0, 0.08f, 31.4f), 180);
-            info.bucketPos = new Vector3(3.2f, 0, 30.4f);
             info.trashPos = new Vector3(-9.6f, 0, 31.4f); Station(root, IK.Trash, TrashBin(C("3a7a4a")), info.trashPos, 0, "TRASH", H("c8ffc8"));
             info.customerPos = new Vector3(12.6f, 0, 23.1f); info.customerYaw = 0; info.customerLook = 19;
             info.driveArea = Rect.MinMaxRect(-56f, 30f, 56f, 53f);
@@ -646,7 +645,7 @@ namespace TF
             sh.Box(at + new Vector3(0, topY + 0.1f, 0), new Vector3(S + 0.3f, 0.3f, S + 0.3f), steel); sh.Box(at + new Vector3(0, 0.02f, 0), new Vector3(S, 0.04f, S), steel);
             EnvArt.Obj("LiftShaft", sh, root, Vector3.zero, 0, false);
             var gl = new MB(); var cols = new GameObject("LiftCol") { layer = Layers.PlayerBlock }; cols.transform.SetParent(root, false);
-            var spot = new LiftSpot { pos = at, rise = rise, yaw = yawDown };
+            var spot = new LiftSpot { pos = at, rise = rise };
             foreach (var yw in new[] { 0f, 90f, 180f, 270f })
             {
                 var o = Quaternion.Euler(0, yw, 0) * Vector3.forward; var sd = new Vector3(o.z, 0, -o.x) * H2;
@@ -684,7 +683,7 @@ namespace TF
         }
 
         /// <summary>The park gate: two towers in stripes, a shell between them, turnstiles.</summary>
-        static void Gate(Transform root, Vector3 at, Color32 steel)
+        static void Gate(Transform root, Vector3 at)
         {
             var mb = new MB(); Color32 white = C("f2f6f8"), teal = C("2f94bc"), gold = C("ffd23f");
             var go = new GameObject("GateCol"); go.transform.SetParent(root, false); go.transform.localPosition = at;

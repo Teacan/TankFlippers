@@ -92,7 +92,6 @@ namespace TF
         public string theme;    // "pirate", "zen", "reef", "spooky", "goofy", "nature", "luxury", "scifi"
         public int beauty;      // decor score
         public ToolId tool;     // for tool upgrades
-        public string icon = "◆";
         public bool hidden;     // not in shop
         public int substrate = -1; // gravel bag: which substrate it pours (TankSpec.substrate)
         public int backdrop = -1;  // backdrop panel: which one it puts up (TankSpec.background)
@@ -109,7 +108,6 @@ namespace TF
         public ItemDef Ld() { land = true; return this; }
         public ItemDef Dt(Diet d) { diet = d; land = true; return this; }
         public ItemDef Th(string t) { theme = t; return this; }
-        public ItemDef Sc(float s) { scale = s; return this; }
         public ItemDef Hide() { hidden = true; return this; }
         public ItemDef Pd() { pond = true; return this; }
     }
@@ -134,7 +132,7 @@ namespace TF
         static ItemDef Eq(string name, EquipType t, int tier, PM model, int price, int rep, string desc)
         {
             var d = Add(name, ItemCat.Equipment, model, price, rep, 0, desc);
-            d.equip = t; d.tier = tier; d.icon = t == EquipType.Filter ? "⟳" : t == EquipType.Heater ? "♨" : t == EquipType.Light ? "☀" : t == EquipType.AirPump ? "∘" : "⚗";
+            d.equip = t; d.tier = tier;
             return d;
         }
 
@@ -149,7 +147,7 @@ namespace TF
         static ItemDef Tl(string name, ToolId t, int tier, int price, int rep, string desc)
         {
             var d = Add(name, ItemCat.Tool, PM.None, price, rep, 0, desc);
-            d.tool = t; d.tier = tier; d.icon = "✦";
+            d.tool = t; d.tier = tier;
             return d;
         }
 
@@ -363,8 +361,6 @@ namespace TF
             TankShores = Add("Riverbank Vivarium", ItemCat.Tank, PM.TankBox, 1650, 6, 0, "Two metres of rainforest with a river through it. Ask your floor first.").Ld().id; Get(TankShores).viv = true;
         }
         public static int TankBrook, TankSwamp, TankShores;
-        /// <summary>A stock tank with land and water in it.</summary>
-        public static bool IsVivTank(int id) => id == TankBrook || id == TankSwamp || id == TankShores;
 
         /// <summary>The aquascapes: their pieces, floors and backdrops (docs/AQUASCAPES.md).</summary>
         static void Scapes()
@@ -459,7 +455,6 @@ namespace TF
         public static bool IsBucket(PM m) => m == PM.Bucket || m == PM.TCarrier;
         public static bool IsBag(PM m) => m == PM.FishBag || m == PM.CritterBox;
         public static int BagFor(FishSpecies s) => s != null && s.critter != null ? CritterBox : FishBag;
-        public static bool IsTerraTank(int id) => IsVivTank(id) || id == TankTerra || id == TankDesert || id == TankRain || id == TankPalace;
 
         static readonly int[] floorItem = new int[FloorArt.Count], backItem = new int[BackArt.Count];
         /// <summary>The sack, mat or crate that holds floor `sub`, and the panel that puts up backdrop `bg`.</summary>

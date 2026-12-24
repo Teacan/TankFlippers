@@ -157,7 +157,7 @@ namespace TF
             }
             if (what == "tank")
             {
-                yield return Shop(); yield return PerfRun(r); float none = r.all; long t0 = r.tris; Log("view   empty shop            " + PerfText(r));
+                yield return Shop(); yield return PerfRun(r); Log("view   empty shop            " + PerfText(r));
                 for (int i = 0; i < Scapes.All.Length; i++) { var t = PerfTank(w.root, i, new Vector3(0, 0, 0.9f), 0); yield return new WaitForSeconds(0.3f); yield return LookFrom(S(0, 0, 3.0f), S(0, 1.0f, 0)); yield return PerfRun(r, 0.25f); Log("tank   " + (i + " " + Scapes.All[i].name).PadRight(22) + PerfText(r) + ", model " + Tris(t) / 1000 + "k"); Object.Destroy(t.gameObject); yield return null; }
                 Log("PERF OK"); Session.Leave(false); yield return new WaitForSeconds(0.3f); Application.Quit(); yield break;
             }
@@ -170,7 +170,7 @@ namespace TF
             Boot.Cam.targetTexture = null; Offscreen.Aim(false); yield return Boot.Shot("pf_shop8"); Boot.Cam.targetTexture = perfRt;
             IEnumerator Parts(string name)
             {
-                var full = new PerfRow(); yield return PerfRun(full); Log("parts  " + name + ", everything on: " + PerfText(full)); var cd = Boot.Cam.GetComponent<UniversalAdditionalCameraData>(); var urp = Urp; float sd = urp.shadowDistance; int ms = urp.msaaSampleCount, sc = urp.shadowCascadeCount; var sun = Boot.Sun.shadows; var aa = cd.antialiasing; float far = Boot.Cam.farClipPlane;
+                var full = new PerfRow(); yield return PerfRun(full); Log("parts  " + name + ", everything on: " + PerfText(full)); var cd = Boot.Cam.GetComponent<UniversalAdditionalCameraData>(); var urp = Urp; int ms = urp.msaaSampleCount, sc = urp.shadowCascadeCount; var sun = Boot.Sun.shadows; var aa = cd.antialiasing; float far = Boot.Cam.farClipPlane;
                 var feats = PerfFeats();
                 IEnumerator Without(string part, System.Action off, System.Action on) { off(); yield return PerfRun(r, 0.3f); on(); Log("parts  - " + part.PadRight(26) + PerfText(r) + "   saves " + (full.all - r.all).ToString("0.00") + " ms (" + Mathf.RoundToInt((full.all - r.all) / full.all * 100) + "%)"); }
                 yield return Without("no sun shadows", () => Boot.Sun.shadows = LightShadows.None, () => Boot.Sun.shadows = sun);

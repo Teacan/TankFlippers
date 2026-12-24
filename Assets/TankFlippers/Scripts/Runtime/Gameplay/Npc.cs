@@ -91,9 +91,7 @@ namespace TF
 
         // ------------------------------------------------------------------ reactions (hit by a tool / thrown prop)
         public Face face;
-        public NpcHit reactKind;
         public float reactT;
-        Vector3 reactDir;
 
         public float wet;              // 0..1: darker and shinier after a soaking, dries over ~25 s
         float wetShown = -1, dripT, spitT;
@@ -103,7 +101,7 @@ namespace TF
 
         public void React(NpcHit kind, Vector3 dir, Face f, string line)
         {
-            reactKind = kind; reactDir = dir; face = f; reactT = 2.2f;
+            face = f; reactT = 2.2f;
             if (!string.IsNullOrEmpty(line)) Say(line);
             if (f == Face.Angry || f == Face.Dizzy) mood = 3;
             if (kind == NpcHit.Spray || kind == NpcHit.Wash) { wet = Mathf.Min(1f, wet + (kind == NpcHit.Wash ? 0.7f : 0.45f)); dripT = 0; }

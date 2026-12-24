@@ -7,9 +7,9 @@ namespace TF
     public static class Cmd
     {
         public const byte Hold = 1, Place = 2, Throw = 3, Open = 4, NetSwing = 5, NetRelease = 6, NetPocket = 7, NetFromPocket = 8,
-            NetScoop = 9, Water = 10, Murk = 11, Unmount = 12, Install = 13, Repaired = 14, Interact = 15, Buy = 16, AcceptJob = 17,
+            NetScoop = 9, Water = 10, Murk = 11, Unmount = 12, Install = 13, Interact = 15, Buy = 16, AcceptJob = 17,
             PayDebt = 18, Spray = 37, Shove = 38, Chat = 19, BagRelease = 20, Feed = 21, Strokes = 22, DropAll = 23, NetDrop = 24, ReadMsg = 25, Sleep = 26,
-            RenameShop = 27, SellTank = 28, Travel = 29, NetSlap = 30, Abandon = 31, PlaceTank = 32, BuyFish = 33, HighFive = 34, Emote = 35, DirtReq = 36,
+            RenameShop = 27, SellTank = 28, Travel = 29, NetSlap = 30, Abandon = 31, PlaceTank = 32, BuyFish = 33, HighFive = 34,
             NetCatch = 39, HoseGrab = 40, HoseDrop = 41, NpcGag = 42, Stomp = 43, Perk = 44, Scoop = 45, Pour = 46, Unfold = 47, Fold = 48, TableTurn = 49, Shelve = 50, BayBuy = 51, Night = 52, Unboard = 53, Poach = 54,
             VanSeat = 55, VanLeave = 56, VanPose = 57, VanHonk = 58, StoreBuy = 59, CustomOrder = 60, Bench = 61, Tiny = 62,
             Bucket = 63, Mop = 64, Chest = 65, Heist = 66, Lift = 67, SetShelf = 68, PackShelf = 69, CareUse = 70, Look = 71, Backdrop = 72, Mist = 73, FishLine = 91, Radio = 90;
@@ -17,8 +17,7 @@ namespace TF
 
     public partial class World
     {
-        // per-location server state
-        public int jobFishTotal; public readonly HashSet<int> jobFish = new HashSet<int>();
+        public readonly HashSet<int> jobFish = new HashSet<int>();
         int jobStockTotal; // setup jobs: fish delivered in bags
         public readonly HashSet<int> jobDecorNew = new HashSet<int>();
         public readonly HashSet<int> jobJunk = new HashSet<int>();
@@ -30,11 +29,11 @@ namespace TF
         bool IsClientEquipment(PropRt p) => p != null && jobEquipIds.Contains(p.id);
         /// <summary>Replicated (network tail of Op.Meta): what still has to go back in, for the HUD and the van.</summary>
         public string jobOut = "";
-        bool latchedDrain, latchedRefill, allCaughtOnce;
+        bool allCaughtOnce;
         /// <summary>Per fish / per tank job state, so a crew can do one tank after the other: fish that have been out of
         /// their tank at least once, tanks that were drained, tanks that were drained and then refilled.</summary>
         readonly HashSet<int> jobFishCaught = new HashSet<int>(), tanksDrained = new HashSet<int>(), tanksRefilled = new HashSet<int>();
-        float taskTimer, fishStreamTimer, checksumTimer, waterSendTimer, npcTimer, shopperTimer;
+        float taskTimer, fishStreamTimer, checksumTimer, waterSendTimer, shopperTimer;
         int customerNpc = -1;
         float customerStateT; bool customerWatching;
         public readonly List<(int item, int content, int count)> pendingDeliveries = new List<(int, int, int)>();
@@ -92,7 +91,7 @@ namespace TF
             E(Op.LoadLoc).I(epoch + 1).I(loc).I(seed);
             Commit();
             jobFish.Clear(); jobDecorNew.Clear(); jobJunk.Clear(); jobSlotsNeeded.Clear(); jobDecorOrig.Clear(); jobSlotOrig.Clear(); jobEquipIds.Clear(); jobSlotTouched.Clear(); jobOut = "";
-            latchedDrain = latchedRefill = allCaughtOnce = false; jobFishCaught.Clear(); tanksDrained.Clear(); tanksRefilled.Clear(); customerNpc = -1; shoppers.Clear(); visitors.Clear(); shopperTimer = 8f;
+            allCaughtOnce = false; jobFishCaught.Clear(); tanksDrained.Clear(); tanksRefilled.Clear(); customerNpc = -1; shoppers.Clear(); visitors.Clear(); shopperTimer = 8f;
             jobGravelOrig.Clear(); jobGravelPoured.Clear(); jobBack.Clear(); jobClimate.Clear(); jobHome.Clear(); jobPool.Clear(); jobStockTotal = 0;
             jobBrought.Clear(); loadNext = 0;
             ResetNightServer();
@@ -153,7 +152,6 @@ namespace TF
             if (sp < 0 || sp >= Meta.I.dex.Length) return;
             if (Meta.I.dex[sp] < lvl)
             {
-                bool isNew = Meta.I.dex[sp] == 0;
                 Meta.I.dex[sp] = lvl;
                 if (!dexQuiet)
                 {
@@ -679,7 +677,7 @@ namespace TF
                         else tank = -1;
                         E(Op.PropPlace).I(id).V(pos).Q(rot).I(tank).I(slot); Commit();
                         S_Sound(SfxId.Place, pos);
-                        if (tank >= 0) { S_Fx(6, pos, Vector3.up); ScapePlaced(p, from); }
+                        if (tank >= 0) { S_Fx(6, pos, Vector3.up); ScapePlaced(p); }
                         break;
                     }
                 case Cmd.Throw:
@@ -705,12 +703,13 @@ namespace TF
                     }
                 case Cmd.NetSwing:
                     {
-                        var origin = r.V(); var dir = r.V(); int tankId = r.I(); var hit = r.V();
-                        NetSwing(from, origin, dir, tankId, hit);
+                        r.V(); r.V(); // where the swing started and its direction: only the hit counts
+                        int tankId = r.I(); var hit = r.V();
+                        NetSwing(from, tankId, hit);
                         break;
                     }
                 case Cmd.Bucket: BucketCmd(from, r); break;
-                case Cmd.Mist: { int tid = r.I(); var at = r.V(); MistCmd(from, np, tid, at); break; }
+                case Cmd.Mist: { int tid = r.I(); var at = r.V(); MistCmd(np, tid, at); break; }
                 case Cmd.Mop: MopCmd(from, r); break;
                 case Cmd.Chest: ChestCmd(from, r); break;
                 case Cmd.NetRelease:
@@ -785,7 +784,7 @@ namespace TF
                         if (t.Dry || t.Land && wash)
                         {
                             if (delta <= 0) break;
-                            if (wash) { MistCmd(from, np, tid, t.v.LocalToWorld(Vector3.up * t.v.WaterTopLocal), 0.7f); break; }
+                            if (wash) { MistCmd(np, tid, t.v.LocalToWorld(Vector3.up * t.v.WaterTopLocal), 0.7f); break; }
                             if (Time.time - t.climWarnAt > 6f) { t.climWarnAt = Time.time; S_Toast("That's a terrarium! It wants a drizzle, not a lake. Take the spray bottle.", ToastKind.Warn, from); }
                             break;
                         }
@@ -975,7 +974,7 @@ namespace TF
                         if (Workshop.TableItem(this, p) != null) { S_Toast("Take the " + Workshop.Name(Workshop.TableItem(this, p)) + " off the table first.", ToastKind.Warn, from); break; }
                         var at = p.T.position; var rot = p.T.rotation;
                         S_RemoveProp(p);
-                        var c = S_SpawnProp(ItemDB.TableCase, at, rot);
+                        S_SpawnProp(ItemDB.TableCase, at, rot);
                         S_Sound(SfxId.Close, at);
                         S_Fx(5, at + Vector3.up * 0.3f, Vector3.up);
                         break;
@@ -1111,7 +1110,7 @@ namespace TF
                         Meta.I.AddMsg("Dispatch", "Job cancelled. The client is not thrilled.");
                         S_Toast("Job cancelled.", ToastKind.Warn);
                         S_Meta();
-                        if (locId != 0) TravelHome(null);
+                        if (locId != 0) TravelHome();
                         break;
                     }
                 case Cmd.PayDebt:
@@ -1266,7 +1265,7 @@ namespace TF
         Vector3 ToLocalRoot(Vector3 world) => root.InverseTransformPoint(world);
 
         // ------------------------------------------------------------------ net
-        void NetSwing(ulong from, Vector3 origin, Vector3 dir, int tankId, Vector3 hit)
+        void NetSwing(ulong from, int tankId, Vector3 hit)
         {
             NightNoise(4f, from); // splashing about in someone's tank at night
             int cap = NetCapacity();
@@ -1785,7 +1784,6 @@ namespace TF
                     jobFish.Add(f.a.uid);
                 }
             }
-            jobFishTotal = jobFish.Count;
             // the fish bucket waits by the van
             S_SpawnProp(ItemDB.Bucket, BucketSpot(), Quaternion.identity);
             // new gravel for a gravel swap: one bag per tank, a different kind than what's in there now
@@ -1889,7 +1887,7 @@ namespace TF
                 var d = decorPool[rng.Next(decorPool.Count)];
                 S_SpawnProp(ItemDB.Package, Next(), vr, false, -1, -1, 0, 0, d.id, 1);
             }
-            jobFishTotal = 0; JobPeople(j);
+            JobPeople(j);
         }
 
         void EvaluateTasks()
@@ -1927,7 +1925,6 @@ namespace TF
                 if (t.Dry) continue; wetN++; bool was = tanksDrained.Contains(t.id); if (was) outN++; if (tanksRefilled.Contains(t.id)) inN++;
                 drainSum += was ? 1 : Mathf.Clamp01((1 - t.level) / 0.85f); refillSum += tanksRefilled.Contains(t.id) ? 1 : was ? Mathf.Clamp01(t.level / 0.9f) * (RightWater(t, j) ? 1 : 0.5f) : 0;
             }
-            latchedDrain = wetN > 0 && outN >= wetN;
             pr[(int)Task.Drain] = wetN == 0 ? 1 : drainSum / wetN;
             pr[(int)Task.GlassIn] = Avg(t => t.v.AvgGlassClean(0));
             pr[(int)Task.GlassOut] = Avg(t => t.v.AvgGlassClean(1));
@@ -1943,7 +1940,6 @@ namespace TF
             }
             foreach (var kv in jobBack) { need++; if (tanks.TryGetValue(kv.Key, out var bt) && bt.v.spec.background == kv.Value) ok++; } // (setup jobs: the backdrop counts like a piece of gear)
             pr[(int)Task.Equip] = need == 0 ? 1 : ok / (float)need;
-            latchedRefill = wetN > 0 && inN >= wetN;
             pr[(int)Task.Refill] = wetN == 0 ? 1 : refillSum / wetN;
             // return: of the fish that are not stolen, how many went out and came back (none out yet = nothing returned)
             int returnable = alive - stolen;
@@ -2038,7 +2034,7 @@ namespace TF
         public void FinishJob()
         {
             var j = Meta.I.job;
-            if (j == null) { TravelHome(null); return; }
+            if (j == null) { TravelHome(); return; }
             if (j.Night) { FinishNight(false, null); return; }
             EvaluateTasks();
             float comp = JobCompletion();
@@ -2097,11 +2093,11 @@ namespace TF
             Meta.I.active = -1; Meta.I.job = null;
             if (!Meta.I.tutorialDone) Meta.I.tutorialDone = true;
             S_Meta();
-            TravelHome(null);
+            TravelHome();
             NewDay(false);
         }
 
-        public void TravelHome(string why)
+        public void TravelHome()
         {
             CarryFish();
             var usedUp = BroughtUsedUp();

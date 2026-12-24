@@ -114,7 +114,7 @@ namespace TF
         }
 
         /// <summary>"[E] ..." line for a store shelf item / display tank.</summary>
-        public static string BuyPrompt(IK kind, int slot, PropRt held)
+        public static string BuyPrompt(int slot, PropRt held)
         {
             var wl = World.I; if (wl == null || wl.info == null || slot < 0 || slot >= wl.info.storeSlots.Count) return "Buy";
             var s = wl.info.storeSlots[slot];
@@ -134,7 +134,7 @@ namespace TF
         }
 
         /// <summary>The second prompt line: what it is, and what happens when you buy it.</summary>
-        public static string BuyInfo(IK kind, int slot)
+        public static string BuyInfo(int slot)
         {
             var wl = World.I; if (wl == null || wl.info == null || slot < 0 || slot >= wl.info.storeSlots.Count) return "";
             var s = wl.info.storeSlots[slot];
@@ -253,7 +253,6 @@ namespace TF
                 // the Glass Act workshop guy works on your order
                 bool worker = kr.k.store == Locations.StoreGlass && kr.k.yaw < 0;
                 kr.rig.emote = kr.waveT > 0 ? 1 : worker && building ? 4 : 0;
-                kr.rig.scrub = worker && building ? 0.5f + 0.5f * Mathf.Sin(t * 7f) : 0;
                 kr.rig.speed = 0;
             }
         }

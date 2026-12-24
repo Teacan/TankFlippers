@@ -181,8 +181,6 @@ namespace TF
             return n * k;
         }
 
-        public static List<Vector3> Reverse(List<Vector3> l) { var r = new List<Vector3>(l); r.Reverse(); return r; }
-
         // ------------------------------------------------------------------ junctions
         /// <summary>Where the road art of an edge stops at a node (the junction patch takes over).</summary>
         public float DrawClear(int node)
@@ -199,7 +197,6 @@ namespace TF
         }
 
         public int EndNode(int e, bool fwd) => fwd ? edges[e].b : edges[e].a;
-        public int StartNode(int e, bool fwd) => fwd ? edges[e].a : edges[e].b;
 
         /// <summary>The unit direction from a node into one of its roads.</summary>
         public Vector3 ArmDir(int node, int e)

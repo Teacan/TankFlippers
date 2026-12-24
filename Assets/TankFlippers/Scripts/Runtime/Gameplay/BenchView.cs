@@ -15,7 +15,7 @@ namespace TF
             public GameObject go; public Transform t; public MeshRenderer mr; public MaterialPropertyBlock mpb;
             public MeshFilter grimeMf; public GameObject dmg; public Transform pad;
             public PieceKind kind; public byte state = 255; public int grimeLevel = -1;
-            public Vector3 from, to; public Quaternion rfrom, rto; public float flyT = 1f, flyDur = 0.5f, arc, spin;
+            public Vector3 from; public Quaternion rfrom; public float flyT = 1f, flyDur = 0.5f, arc, spin;
             public float pred = 2f, predT, fxT;
             public bool landSound;
             public Bounds bounds;
@@ -82,7 +82,7 @@ namespace TF
                 propId = b.prop;
                 eq = w.props.TryGetValue(b.prop, out var pr) ? pr.def.equip : EquipType.Filter;
                 fails = b.fails;
-                for (int i = 0; i < b.pieces.Count; i++) list.Add(Make(b.pieces[i].kind, i));
+                for (int i = 0; i < b.pieces.Count; i++) list.Add(Make(b.pieces[i].kind));
             }
             if (b.fails != fails)
             {
@@ -107,7 +107,7 @@ namespace TF
             }
         }
 
-        PV Make(PieceKind k, int i)
+        PV Make(PieceKind k)
         {
             var p = new PV { kind = k, mpb = new MaterialPropertyBlock() };
             var mesh = BenchArt.Piece(k);
@@ -299,6 +299,5 @@ namespace TF
 
         /// <summary>World centre of piece <paramref name="i"/> (for effects and tests).</summary>
         public Vector3 PieceCentre(int i) => i >= 0 && i < list.Count ? list[i].t.TransformPoint(list[i].bounds.center) : transform.position;
-        public bool Flying(int i) => i >= 0 && i < list.Count && list[i].flyT < 1f;
     }
 }

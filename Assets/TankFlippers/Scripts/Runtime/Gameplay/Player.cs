@@ -16,7 +16,6 @@ namespace TF
         /// <summary>Tests: a key press in exactly one frame.</summary>
         public static UnityEngine.InputSystem.Key FakeKey = UnityEngine.InputSystem.Key.None; public static int FakeKeyFrame = -1;
         public static bool Down(Key k) => (FakeKeyFrame == Time.frameCount && FakeKey == k) || (K != null && K[k].wasPressedThisFrame) || PadDown(k);
-        public static bool Up(Key k) => (K != null && K[k].wasReleasedThisFrame) || PadUp(k);
         public static bool G(Key k) => !Blocked && Key(k);
         public static bool GDown(Key k) => !Blocked && Down(k);
         /// <summary>Test automation can hold the mouse buttons.</summary>
@@ -25,7 +24,6 @@ namespace TF
         public static bool LMBDown => FakeLMBFrame == Time.frameCount || (!Blocked && ((M != null && M.leftButton.wasPressedThisFrame) || (P != null && P.rightTrigger.wasPressedThisFrame)));
         public static bool RMB => FakeRMB || (!Blocked && ((M != null && M.rightButton.isPressed) || (P != null && P.leftTrigger.isPressed)));
         public static bool RMBDown => FakeRMBFrame == Time.frameCount || (!Blocked && ((M != null && M.rightButton.wasPressedThisFrame) || (P != null && P.leftTrigger.wasPressedThisFrame)));
-        public static bool AnyLMBDown => (M != null && M.leftButton.wasPressedThisFrame) || (P != null && P.rightTrigger.wasPressedThisFrame);
         public static Vector2 Look => (Blocked ? Vector2.zero : (M != null ? M.delta.ReadValue() : Vector2.zero) + PadLook) + FakeLook;
         /// <summary>Test automation can move the mouse (pixels per frame).</summary>
         public static Vector2 FakeLook;
@@ -96,7 +94,6 @@ namespace TF
             var b = Pad(k); return b != null && b.isPressed;
         }
         static bool PadDown(Key k) { var b = Pad(k); return b != null && b.wasPressedThisFrame; }
-        static bool PadUp(Key k) { var b = Pad(k); return b != null && b.wasReleasedThisFrame; }
         static bool SprintLatched()
         {
             if (P == null) return false;
@@ -359,8 +356,6 @@ namespace TF
         /// <summary>How much bigger than a shrunk diver the local body is (1 tiny, 14.3 at full size in a giant tank).</summary>
         float SwimU => tinyS / World.TinyScale;
         bool wasBig;
-        /// <summary>Diving at full size (a giant tank).</summary>
-        public bool BigDive => lastTs == World.TinyTank && wasBig;
 
         void TinyChanged(byte from, byte to)
         {

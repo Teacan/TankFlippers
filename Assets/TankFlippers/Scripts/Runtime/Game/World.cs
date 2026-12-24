@@ -19,14 +19,13 @@ namespace TF
     {
         public int id;
         public TankView v;
-        public float level, murk, targetLevel;
+        public float level, murk;
         public Water type;
         public float sentLevel = -1, sentMurk = -1;
         public bool shop; // belongs to player's shop (persisted)
         /// <summary>Server: one of the park's clean show tanks, not part of today's job.</summary>
         public bool show;
-        public int dirtSeed; public byte dirtAmt;
-        public float wrongWaterTime;
+        public int dirtSeed;
         /// <summary>Air left in the water (1 = fine). Drains while <see cref="airOut"/> (its working air pump was
         /// unplugged) and fish breathe it; at 0 they suffocate. Server-driven, replicated via Op.Air.</summary>
         public float oxygen = 1f; public bool airOut;
@@ -206,7 +205,7 @@ namespace TF
                             p.v.BuildCreation(list, id);
                             if (!had && p.v.dirt != null)
                             {
-                                p.v.dirt.owner = p; p.v.dirt.kind = DirtKind.Algae;
+                                p.v.dirt.kind = DirtKind.Algae;
                                 p.v.dirt.Register(PropDirtId(id));
                             }
                             p.v.name = "Prop_" + id + "_" + Workshop.CreationName(list);
@@ -464,7 +463,7 @@ namespace TF
             epoch = ep; locId = loc; locSeed = seed;
             synced = true;
             root = new GameObject("Location_" + loc).transform;
-            lightsOff = Locations.StartsDark(loc);
+            lightsOff = false;
             night = new NightState();
             PlayerController.InBoat = false; PlayerController.CamOverride = false;
             info = Locations.Build(loc, seed, root); LoadProf.Mark("rest");
@@ -509,7 +508,7 @@ namespace TF
         {
             if (tanks.TryGetValue(id, out var old)) { UnregisterTankDirt(old); Destroy(old.v.gameObject); }
             var tv = TankView.Build(root, spec, pos, yaw, id); Sight.Add(tv);
-            var t = new TankRt { id = id, v = tv, level = lvl, murk = murk, type = type, targetLevel = lvl, shop = shop, dirtSeed = ds, dirtAmt = da, gravelOut = (spec.substrate & 64) != 0 ? 1f : 0f };
+            var t = new TankRt { id = id, v = tv, level = lvl, murk = murk, type = type, shop = shop, dirtSeed = ds, gravelOut = (spec.substrate & 64) != 0 ? 1f : 0f };
             tv.level = lvl; tv.murk = murk; tv.waterType = type;
             if (info != null) foreach (var sl in info.tankSlots) if (sl.title.Length > 0 && (sl.pos - pos).sqrMagnitude < 0.01f) tv.title = sl.title;
             tv.SetWater(lvl, murk, type);
@@ -521,19 +520,16 @@ namespace TF
                     if (!(i == 1 && tv.RockWall)) tv.panes[i].Generate(ds * 7 + i, amt, DirtKind.Algae, 0); // the rocks hide the back glass inside
                     if (i != 1 && !spec.Pond) tv.panes[i].Generate(ds * 13 + i, Mathf.Clamp01(amt * 1.1f), DirtKind.Smudge, 1); // back outside faces the wall; ponds have no outside
                 }
-                tv.panes[i].owner = t;
                 tv.panes[i].Register(PaneId(id, i));
             }
             if (tv.backDirt != null)
             {
                 if (amt > 0) tv.backDirt.Generate(ds * 7 + 5, amt, DirtKind.Algae);
-                tv.backDirt.owner = t;
                 tv.backDirt.Register(PaneId(id, 5));
             }
             if (tv.gravel != null)
             {
                 if (amt > 0) tv.gravel.Generate(ds * 3 + 1, amt, DirtKind.Debris);
-                tv.gravel.owner = t;
                 tv.gravel.Register(PaneId(id, 4));
             }
             tanks[id] = t;
@@ -555,7 +551,7 @@ namespace TF
             DirtSurface.Registry.Remove(PaneId(t.id, 5));
             t.v.SetBackdrop(type, true);
             if (t.v.backDirt == null) return;
-            t.v.backDirt.owner = t; t.v.backDirt.Register(PaneId(t.id, 5));
+            t.v.backDirt.Register(PaneId(t.id, 5));
             t.v.panes[1].ClearLayer(0);
         }
 
@@ -575,7 +571,6 @@ namespace TF
             props[id] = p;
             if (pv.dirt != null)
             {
-                pv.dirt.owner = p;
                 pv.dirt.kind = def.cat == ItemCat.Equipment ? DirtKind.Grime : DirtKind.Algae;
                 if (da > 0) pv.dirt.Generate(ds, da / 255f, pv.dirt.kind);
                 pv.dirt.Register(PropDirtId(id));

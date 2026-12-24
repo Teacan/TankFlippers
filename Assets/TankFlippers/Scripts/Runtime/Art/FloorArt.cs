@@ -88,8 +88,6 @@ namespace TF
         };
         public static int Count => All.Length;
         public static FloorDef Get(int i) => i >= 0 && i < All.Length ? All[i] : All[0];
-        /// <summary>The floors a client may already have in the tank (nothing that only makes sense in a show tank).</summary>
-        public static readonly int[] Homely = { 0, 1, 2, 3, 4, 5, 0, 1, 4, 5, Coral, Cobbles, RedSand, Litter, Shells, Slate, Bark };
 
         /// <summary>Does this floor suit fresh / salt water? (moss, soil and leaves don't grow in the sea, coral and seagrass only there)</summary>
         public static bool Fits(int i, Water w) => w == Water.Land || IsLand(i) ? w == Water.Land && IsLand(i) : w == Water.Salt ? !(i == Soil || i == AquaSoil || i == Brook || i == Litter || i == Moss || i == Grass || i == Clover || i == Bark) : !(i == Coral || i == Seagrass);
@@ -282,18 +280,18 @@ namespace TF
                     });
                     b.Scatter(0.15f, 0.4f, 0.03f, 40, (x, z, k) => { var d = Quaternion.Euler(0, b.R(0, 360), 0) * Vector3.forward; if (b.R() < 0.5f) Flora.Scallop(s, b.At(x, z, 0.003f * k), Vector3.up + d * 0.2f, d, 0.024f * k, C("ffd8c8"), C("e08a88")); else Flora.Starfish(s, b.At(x, z, 0.003f * k), Vector3.up, 0.02f * k, C("ff8a3a"), b.R(0, 3)); });
                     break;
-                case Tiles: TempleFloor(b, seed); break;
+                case Tiles: TempleFloor(b); break;
                 case Zen:
                     foreach (var p in ZenStones(b.sx, b.sz, seed, b.q)) { int s0 = s.VertCount, l0 = l.VertCount; float a = p.z; Flora.Rock(s, r, b.At(p.x, p.y, a * 0.45f), new Vector3(a * 1.12f, a * b.R(0.9f, 1.5f), a), b.R(0, 360), C("7e8288"), C("33363c"), 9, 0.16f); Flora.Cushion(s, r, b.At(p.x + a * 0.8f, p.y + a * 0.5f, 0), Vector3.up, a * 0.62f, a * 0.3f, C("74c43c"), C("1f5a24")); b.Own(s0, l0, p.x, p.y); }
                     break;
                 case Glacier:
                     b.Scatter(0.115f, 0.6f, 0.045f, 80, (x, z, k) =>
                     {
-                        for (int i = 0; i < 5; i++) { float h = b.R(0.028f, 0.056f) * k * (i == 0 ? 1.3f : 0.75f), a = h * b.R(0.15f, 0.2f); s.Push(b.At(x, z, -0.004f), Quaternion.Euler(b.R(-34, 34), b.R(0, 360), b.R(-34, 34))); var c = Mats.Glow(C(i == 1 ? "a8ecff" : "5ac8ff")); c.a = 225; s.Cylinder(Vector3.zero, h, a * 0.86f, a, 6, c, false, false); s.Cone(new Vector3(0, h, 0), a * 1.7f, a, 6, Flora.Mix(c, C("ffffff"), 0.5f), false); s.Pop(); }
+                        for (int i = 0; i < 5; i++) { float h = b.R(0.028f, 0.056f) * k * (i == 0 ? 1.3f : 0.75f), a = h * b.R(0.15f, 0.2f); s.Push(b.At(x, z, -0.004f), Quaternion.Euler(b.R(-34, 34), b.R(0, 360), b.R(-34, 34))); var c = Mats.Glow(C(i == 1 ? "a8ecff" : "5ac8ff")); c.a = 225; s.Cylinder(Vector3.zero, h, a * 0.86f, a, 6, c, false); s.Cone(new Vector3(0, h, 0), a * 1.7f, a, 6, Flora.Mix(c, C("ffffff"), 0.5f), false); s.Pop(); }
                     });
                     break;
                 case Gold: Treasure(b); break;
-                case Planks: Deck(b, seed); break;
+                case Planks: Deck(b); break;
             }
         }
 
@@ -370,7 +368,7 @@ namespace TF
             for (int side = 0; side < 4; side++) { float len = (side < 2 ? mx : mz) * 2f; int m = Mathf.Max(1, Mathf.RoundToInt(len / (2f * a))); for (int i = 0; i <= m; i++) { float al = -len * 0.5f + len * i / m, x = side < 2 ? al : side == 2 ? -mx : mx, z = side == 0 ? mz : side == 1 ? -mz : al, h = b.hf(x, z); for (float y = h - a * 2f; y > a * 0.5f; y -= a * 1.86f) One(new Vector3(x, b.y0 + Mathf.Max(a, y), z), a * 0.98f); } }
         }
 
-        static void TempleFloor(Bed b, int seed)
+        static void TempleFloor(Bed b)
         {
             var s = b.solid; var r = b.r; float t = 0.082f * b.q; if (b.sx * b.sz / (t * t) > 420) t *= Mathf.Sqrt(b.sx * b.sz / (t * t) / 420f); int nx = Mathf.Max(3, Mathf.RoundToInt(b.sx / t)), nz = Mathf.Max(2, Mathf.RoundToInt(b.sz / t)); if ((nx & 1) == 0) nx++; float tx = b.sx / nx, tz = b.sz / nz;
             Color32[] stone = { C("dcc89a"), C("cbb584"), C("e8d8b0"), C("bba878"), C("a9ac84") }; float mr = Mathf.Min(b.sx, b.sz) * 0.3f; float mz = b.sz * 0.06f;
@@ -403,14 +401,14 @@ namespace TF
             b.Scatter(0.1f, 0.7f, 0.025f, 80, (x, z, k) =>
             {
                 float a = b.R(0.011f, 0.017f) * k; if (b.R() < 0.25f) { for (int i = 0; i < 5; i++) s.Sphere(b.At(x + b.R(-0.02f, 0.02f) * k, z + b.R(-0.012f, 0.012f) * k, 0.01f * k), 0.0062f * k, C("fff6ee"), 6, 8); return; }
-                var c = Mats.Glow(Flora.Pick(r, C("f01840"), C("1490f0"), C("10b850"), C("8a30f0"))); c.a = 236; s.Push(b.At(x, z, a * 0.75f), Quaternion.Euler(b.R(-28, 28), b.R(0, 360), b.R(-28, 28))); s.Cylinder(new Vector3(0, 0, 0), a * 0.5f, a, a * 0.62f, 8, Flora.Mix(c, C("ffffff"), 0.25f), true, false); s.Push(Vector3.zero, Quaternion.Euler(180, 0, 0)); s.Cone(Vector3.zero, a * 1.1f, a, 8, c, false); s.Pop(); s.Pop();
+                var c = Mats.Glow(Flora.Pick(r, C("f01840"), C("1490f0"), C("10b850"), C("8a30f0"))); c.a = 236; s.Push(b.At(x, z, a * 0.75f), Quaternion.Euler(b.R(-28, 28), b.R(0, 360), b.R(-28, 28))); s.Cylinder(new Vector3(0, 0, 0), a * 0.5f, a, a * 0.62f, 8, Flora.Mix(c, C("ffffff"), 0.25f), true); s.Push(Vector3.zero, Quaternion.Euler(180, 0, 0)); s.Cone(Vector3.zero, a * 1.1f, a, 8, c, false); s.Pop(); s.Pop();
             });
             // stacks, and somebody's crown
             b.Scatter(0.26f, 0.6f, 0.03f, 16, (x, z, k) => { int n = 3 + r.Next(6); for (int i = 0; i < n; i++) Coin(b.At(x + b.R(-0.0015f, 0.0015f) * k, z + b.R(-0.0015f, 0.0015f) * k, (0.008f + i * 0.0034f) * k), 0.0135f * k, Quaternion.Euler(0, b.R(0, 360), 0)); });
             { float x = b.sx * b.R(-0.28f, 0.28f), z = b.sz * b.R(0.05f, 0.22f), k = b.q; int s0 = s.VertCount; s.Push(b.At(x, z, 0.012f * k), Quaternion.Euler(16, b.R(0, 360), -12)); float a = 0.034f * k; s.Cylinder(Vector3.zero, a * 0.6f, a, a * 1.06f, 18, g, false); s.Cylinder(Vector3.zero, a * 0.6f, a * 0.92f, a * 0.98f, 18, C("a8283a"), true); s.Torus(new Vector3(0, a * 0.06f, 0), a * 1.02f, a * 0.1f, 20, 6, g3); s.Torus(new Vector3(0, a * 0.6f, 0), a * 1.05f, a * 0.08f, 20, 6, g3); for (int i = 0; i < 7; i++) { float an = i * 0.8976f; var p = new Vector3(Mathf.Cos(an), 0, Mathf.Sin(an)) * a * 1.04f; s.Cone(p + Vector3.up * (a * 0.58f), a * 0.72f, a * 0.27f, 7, g, false); s.Sphere(p + Vector3.up * (a * 1.32f), a * 0.12f, C(i % 2 == 0 ? "ff3a5a" : "38c0ff"), 6, 8); } s.Pop(); b.Own(s0, b.leaf.VertCount, x, z); }
         }
 
-        static void Deck(Bed b, int seed)
+        static void Deck(Bed b)
         {
             var s = b.solid; var r = b.r; float t = 0.066f * b.q; if (b.sz / t > 26) t = b.sz / 26f; int nz = Mathf.Max(3, Mathf.RoundToInt(b.sz / t)); t = b.sz / nz; Color32[] pal = { C("a8784a"), C("8f6238"), C("bd8c5a"), C("7c5532"), C("94805a") }; float hx = b.sx * b.R(0.12f, 0.28f), hz = b.sz * 0.12f, hr = Mathf.Min(0.11f * b.q, b.sz * 0.2f);
             for (int j = 0; j < nz; j++)

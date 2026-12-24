@@ -86,7 +86,6 @@ namespace TF
                 var l = kv.Value;
                 if (l.Count > 9000) { Debug.Log("[TFTest] skipped a plane with " + l.Count + " triangles: " + names[tris[l[0]].obj]); continue; }
                 for (int i = 0; i < l.Count; i++) for (int j = i + 1; j < l.Count; j++) Pair(tris[l[i]], tris[l[j]]);
-                var t0 = tris[l[0]];
                 if (buckets.TryGetValue(kv.Key + 1, out var up)) foreach (var i in l) foreach (var j in up) Pair(tris[i], tris[j]);
             }
             var r = new List<Hit>(hits.Values); r.Sort((x, y) => y.area.CompareTo(x.area));

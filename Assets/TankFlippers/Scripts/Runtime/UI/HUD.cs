@@ -917,25 +917,6 @@ namespace TF
             netInfo.text = NetBoot.IsSolo ? "" : (NetBoot.IsServer ? "HOST · " + NetPlayer.All.Count + "/4 players · " + NetHelp.AddressLine() : "CLIENT · " + NetPlayer.All.Count + " players · ping " + NetBoot.Rtt() + " ms");
             vignette.color = Color.Lerp(vignette.color, PlayerController.Underwater ? new Color(0.02f, 0.2f, 0.26f, 0.85f) : new Color(0, 0, 0, 0.32f), dt * 2);
         }
-
-        public static string ToolGlyph(ToolId t)
-        {
-            switch (t)
-            {
-                case ToolId.Hands: return "✋";
-                case ToolId.Net: return "◒";
-                case ToolId.Sponge: return "▩";
-                case ToolId.GravelVac: return "⌇";
-                case ToolId.Brush: return "♆";
-                case ToolId.Hose: return "∿";
-                case ToolId.Washer: return "➹";
-                case ToolId.Shrink: return "✺";
-                case ToolId.Pickaxe: return "⚒";
-                case ToolId.Mop: return "≋";
-                case ToolId.Mister: return "☂";
-            }
-            return "?";
-        }
     }
 
     /// <summary>A number that rises, fades and is gone ("+$250").</summary>

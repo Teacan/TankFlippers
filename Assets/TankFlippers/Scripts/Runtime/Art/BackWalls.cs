@@ -40,7 +40,7 @@ namespace TF
         static readonly Color32 MossHem = C("1f5a24");
 
         static int Cnt(BackWall w, float every, int min = 1) => Mathf.Max(min, Mathf.RoundToInt(w.L / (every * w.q)));
-        static Color32 Gl(string h, float k = 1f) => Mats.Glow(C(h));
+        static Color32 Gl(string h) => Mats.Glow(C(h));
 
         /// <summary>Domes on a jittered grid (0..1): boulders, moss cushions, corals' rock. `id` = which one is on top.</summary>
         static float Domes(BackWall w, float u, float y, float size, int k, out float id, float flatten = 0.8f)
@@ -287,7 +287,7 @@ namespace TF
             {
                 float u = (i + (n == 1 ? 0.68f : w.R(0.3f, 0.7f))) / n * w.L, h = Mathf.Min(w.R(0.24f, 0.32f) * q, w.H * 0.62f), r0 = Mathf.Min(0.078f * q, w.maxD * 0.6f), r1 = r0 * 0.42f, d = w.maxD * 0.62f;
                 w.solid.Push(w.P(u, 0, d), w.Rot(u));
-                for (int s = 0; s < 6; s++) { float y0 = h * s / 6f, y1 = h * (s + 1) / 6f; w.solid.Cylinder(new Vector3(w.R(-0.002f, 0.002f) * q, y0, 0), y1 - y0, Mathf.Lerp(r0, r1, Mathf.Pow(s / 6f, 0.7f)) * w.R(1.02f, 1.12f), Mathf.Lerp(r0, r1, Mathf.Pow((s + 1) / 6f, 0.7f)) * 0.98f, 9, Flora.Shade(C("584a52"), w.R(0.8f, 1.25f)), true, false); }
+                for (int s = 0; s < 6; s++) { float y0 = h * s / 6f, y1 = h * (s + 1) / 6f; w.solid.Cylinder(new Vector3(w.R(-0.002f, 0.002f) * q, y0, 0), y1 - y0, Mathf.Lerp(r0, r1, Mathf.Pow(s / 6f, 0.7f)) * w.R(1.02f, 1.12f), Mathf.Lerp(r0, r1, Mathf.Pow((s + 1) / 6f, 0.7f)) * 0.98f, 9, Flora.Shade(C("584a52"), w.R(0.8f, 1.25f)), true); }
                 w.solid.Torus(new Vector3(0, h, 0), r1 * 0.95f, r1 * 0.26f, 12, 6, C("4a3a3e")); w.solid.Disc(new Vector3(0, h + r1 * 0.06f, 0), r1 * 0.85f, 12, Vector3.up, Gl("ffb030"));
                 for (int k = 0; k < 4; k++)
                 {
@@ -629,7 +629,7 @@ namespace TF
             }, 0.024f, true, b, 0.04f, 0.018f);
             foreach (var f in fl)
             {
-                float bed = Bed(w); Pour(w, f.x, f.y - f.z * 0.1f, bed + 0.018f * q, f.z, true); var o = w.In(f.x); var at = w.falls[w.falls.Count - 1].foot; Flora.Cushion(w.solid, w.r, new Vector3(at.x, w.y0 + bed - 0.004f * q, at.z), Vector3.up, f.z * 1.9f, 0.03f * q, C("fbe0a4"), C("e8c080"), 16); Flora.Cushion(w.solid, w.r, w.P(f.x, f.y - f.z * 0.42f, w.Dep(f.x, f.y - f.z * 0.9f) * 0.7f), Vector3.up, f.z * 0.72f, f.z * 0.34f, C("f7dca2"), C("e0b878"));
+                float bed = Bed(w); Pour(w, f.x, f.y - f.z * 0.1f, bed + 0.018f * q, f.z, true); var at = w.falls[w.falls.Count - 1].foot; Flora.Cushion(w.solid, w.r, new Vector3(at.x, w.y0 + bed - 0.004f * q, at.z), Vector3.up, f.z * 1.9f, 0.03f * q, C("fbe0a4"), C("e8c080"), 16); Flora.Cushion(w.solid, w.r, w.P(f.x, f.y - f.z * 0.42f, w.Dep(f.x, f.y - f.z * 0.9f) * 0.7f), Vector3.up, f.z * 0.72f, f.z * 0.34f, C("f7dca2"), C("e0b878"));
             }
             OnLedges(w, Cnt(w, 0.1f), 0.15f * w.H, w.H * 0.95f, (u, y, p, n) => { if (Ch(u, y) > 0.1f) return; if (w.R() < 0.5f) Flora.Cushion(w.solid, w.r, p - n * (0.004f * q), Vector3.up + w.In(u) * 0.2f, w.R(0.018f, 0.034f) * q, 0.009f * q, C("ffe6b0"), C("e0b878")); else Flora.Tuft(w.leaf, w.r, p, Vector3.up, 8, 0.055f * q, 0.0055f * q, 0.6f, C("5a8a3a"), C("cdea7a"), 0.8f, w.In(u) * 0.3f); }, 0.45f);
             FootRocks(w, 0.2f, 0.038f, a, b);
@@ -745,9 +745,9 @@ namespace TF
                 foreach (int s in new[] { -1, 1 })
                 {
                     float uu = c + s * (nw + 0.004f * q), hh = nh - 0.032f * q, cr = 0.026f * q; w.solid.Push(w.P(uu, 0, d), w.Rot(uu)); w.solid.Cylinder(Vector3.zero, Bed(w) + 0.012f * q, cr * 1.5f, cr * 1.4f, 14, Flora.Shade(stone, 0.85f)); float y = Bed(w) + 0.012f * q; int dr = 0;
-                    while (y < hh) { float l = Mathf.Min(0.06f * q, hh - y); w.solid.Cylinder(new Vector3((dr % 2 == 0 ? 0.0012f : -0.0014f) * q, y, 0), l * 0.965f, cr * 1.02f, cr, 12, Flora.Shade(stone, dr % 2 == 0 ? 1f : 0.92f), true, false); y += l; dr++; }
+                    while (y < hh) { float l = Mathf.Min(0.06f * q, hh - y); w.solid.Cylinder(new Vector3((dr % 2 == 0 ? 0.0012f : -0.0014f) * q, y, 0), l * 0.965f, cr * 1.02f, cr, 12, Flora.Shade(stone, dr % 2 == 0 ? 1f : 0.92f), true); y += l; dr++; }
                     if (hh > nh * 0.7f) { w.solid.Cylinder(new Vector3(0, hh, 0), 0.016f * q, cr * 1.05f, cr * 1.5f, 14, stone); w.solid.Box(new Vector3(0, hh + 0.022f * q, 0), new Vector3(cr * 3.2f, 0.012f * q, cr * 3f), Flora.Shade(stone, 1.05f)); }
-                    if (side++ == 1) { w.solid.Push(new Vector3(s * 0.05f * q, Bed(w) + cr * 0.6f, w.maxD * 0.5f), Quaternion.Euler(0, 24f * s, 86f)); w.solid.Cylinder(new Vector3(0, -0.04f * q, 0), 0.07f * q, cr, cr, 12, Flora.Shade(stone, 0.95f), true, false); w.solid.Pop(); }
+                    if (side++ == 1) { w.solid.Push(new Vector3(s * 0.05f * q, Bed(w) + cr * 0.6f, w.maxD * 0.5f), Quaternion.Euler(0, 24f * s, 86f)); w.solid.Cylinder(new Vector3(0, -0.04f * q, 0), 0.07f * q, cr, cr, 12, Flora.Shade(stone, 0.95f), true); w.solid.Pop(); }
                     w.solid.Pop();
                 }
                 Flora.Block(w.solid, w.r, w.P(c, nh + 0.018f * q, d * 0.55f), new Vector3(nw * 2.3f, 0.04f * q, d * 1.1f), w.Rot(c) * Quaternion.Euler(0, 0, -1.5f), stone, 0.12f, 1.15f, 0.5f);
@@ -789,7 +789,7 @@ namespace TF
                 for (int k = 0; k < 4; k++) { mb.Push(c + new Vector3(e * s * 0.72f, s * (0.12f - k * 0.02f), -s * 0.05f), Quaternion.Euler(0, 0, e * (-50f - k * 24f))); mb.RoundBox(new Vector3(0, s * 0.26f, 0), new Vector3(s * 0.13f, s * 0.52f, s * 0.12f), s * 0.05f, k % 2 == 0 ? st : lo, 2); mb.Pop(); } // ear fins
             }
             mb.Push(c + new Vector3(0, -s * 0.3f, s * 0.6f), Quaternion.Euler(90, 0, 0)); mb.Push(Vector3.zero, Quaternion.identity, new Vector3(1.25f, 1f, 0.8f)); mb.Torus(Vector3.zero, s * 0.2f, s * 0.085f, 16, 8, C("d88a6a")); mb.Pop(); mb.Disc(new Vector3(0, 0.0f, 0), s * 0.2f, 14, Vector3.up, C("2a1a18")); mb.Pop(); // "oh."
-            mb.Cylinder(c + new Vector3(0, s * 0.7f, 0), s * 0.2f, s * 0.42f, s * 0.46f, 14, gold, true, true); for (int i = 0; i < 7; i++) { float a = i * Mathf.PI * 2f / 7f + 0.22f; mb.Push(c + new Vector3(Mathf.Cos(a) * s * 0.44f, s * 0.88f, Mathf.Sin(a) * s * 0.44f)); mb.Cone(Vector3.zero, s * 0.22f, s * 0.12f, 6, gold, false); mb.Sphere(new Vector3(0, s * 0.23f, 0), s * 0.045f, C("ff5a6a"), 5, 7); mb.Pop(); }
+            mb.Cylinder(c + new Vector3(0, s * 0.7f, 0), s * 0.2f, s * 0.42f, s * 0.46f, 14, gold, true); for (int i = 0; i < 7; i++) { float a = i * Mathf.PI * 2f / 7f + 0.22f; mb.Push(c + new Vector3(Mathf.Cos(a) * s * 0.44f, s * 0.88f, Mathf.Sin(a) * s * 0.44f)); mb.Cone(Vector3.zero, s * 0.22f, s * 0.12f, 6, gold, false); mb.Sphere(new Vector3(0, s * 0.23f, 0), s * 0.045f, C("ff5a6a"), 5, 7); mb.Pop(); }
             mb.Pop();
         }
 
@@ -808,7 +808,7 @@ namespace TF
                 float h = 0.046f * q * w.R(0.9f, 1.12f), u = 0.003f; float yc = y0 + h * 0.5f, tilt = Mathf.Atan2(Prof(y0 + h) - Prof(y0), h) * Mathf.Rad2Deg;
                 while (u < w.L - 0.012f)
                 {
-                    float l = Mathf.Min(w.R(0.22f, maxLen) * q, w.L - 0.003f - u); if (w.L - 0.003f - (u + l) < 0.05f * q) l = w.L - 0.003f - u; float uc = u + l * 0.5f; var c = Flora.Shade(Flora.Pick(w.r, pal), w.R(0.82f, 1.1f)); if (y0 < w.H * 0.3f) c = Mix(c, C("4f7a4a"), 0.28f);
+                    float l = Mathf.Min(w.R(0.22f, maxLen) * q, w.L - 0.003f - u); if (w.L - 0.003f - (u + l) < 0.05f * q) l = w.L - 0.003f - u; var c = Flora.Shade(Flora.Pick(w.r, pal), w.R(0.82f, 1.1f)); if (y0 < w.H * 0.3f) c = Mix(c, C("4f7a4a"), 0.28f);
                     // cut the plank at the hole's edge
                     int parts = Mathf.Max(1, Mathf.CeilToInt(l / (0.03f * q))); int from = -1;
                     for (int i = 0; i <= parts; i++)
@@ -836,7 +836,7 @@ namespace TF
             }
             w.Shape((u, y) => Hole(u, y) ? w.maxD * 0.1f : Prof(y), top, 0.025f);
             // barnacles, weed, and somebody at home in the big hole
-            for (int i = 0, n = Cnt(w, 0.035f, 8); i < n; i++) { float u = w.R(0.02f, 0.98f) * w.L, y = w.H * w.R(0.1f, 0.55f); if (Hole(u, y, 1.05f)) continue; float s = w.R(0.005f, 0.0095f) * q; w.solid.Push(w.P(u, y, Prof(y) + 0.002f * q), w.Rot(u) * Quaternion.Euler(90 + w.R(-12, 12), 0, 0)); w.solid.Cylinder(Vector3.zero, s, s, s * 0.55f, 7, C("e8e2d2"), false, false); w.solid.Disc(new Vector3(0, s * 0.92f, 0), s * 0.5f, 7, Vector3.up, C("4a4048")); w.solid.Pop(); }
+            for (int i = 0, n = Cnt(w, 0.035f, 8); i < n; i++) { float u = w.R(0.02f, 0.98f) * w.L, y = w.H * w.R(0.1f, 0.55f); if (Hole(u, y, 1.05f)) continue; float s = w.R(0.005f, 0.0095f) * q; w.solid.Push(w.P(u, y, Prof(y) + 0.002f * q), w.Rot(u) * Quaternion.Euler(90 + w.R(-12, 12), 0, 0)); w.solid.Cylinder(Vector3.zero, s, s, s * 0.55f, 7, C("e8e2d2"), false); w.solid.Disc(new Vector3(0, s * 0.92f, 0), s * 0.5f, 7, Vector3.up, C("4a4048")); w.solid.Pop(); }
             for (int i = 0, n = Cnt(w, 0.08f, 4); i < n; i++) { float u = (i + w.R()) / n * w.L, y = w.H * 0.7f; if (Hole(u, y - 0.06f * q, 1.1f)) continue; for (int k = 0; k < 5; k++) Flora.Blade(w.leaf, w.P(Mathf.Clamp(u + w.R(-0.014f, 0.014f) * q, 0.004f, w.L - 0.004f), y - 0.004f * q, Prof(y) + 0.012f * q), Vector3.down, w.Along(u), w.R(0.05f, 0.13f) * q, 0.009f * q, w.In(u) * (0.014f * q), C("2f6a34"), C("8ec850"), 0.8f, 4); }
             {
                 var h = holes[0]; float s = 0.026f * q; foreach (int e in new[] { -1, 1 }) { var ep = w.P(h.x + e * s * 1.15f, h.y - 0.01f * q, w.maxD * 0.1f + s); w.solid.Sphere(ep, s, Gl("ffe9a0"), 9, 12); w.solid.Sphere(ep + w.In(h.x) * (s * 0.72f), s * 0.42f, C("120e16"), 7, 9); }
@@ -860,7 +860,7 @@ namespace TF
             for (int i = 0, n = Cnt(w, 0.17f, 2); i < n; i++)
             {
                 float u = (i + w.R(0.2f, 0.8f)) / n * w.L; if (u < 0.05f * q || u > w.L - 0.05f * q) continue;
-                for (int k = 0; k < 5; k++) { float h = w.R(0.05f, 0.14f) * q * (k == 0 ? 1.2f : 0.75f), rad = h * w.R(0.13f, 0.18f); w.solid.Push(w.P(u, Bed(w) * 0.7f, w.maxD * 0.9f), w.Rot(u) * Quaternion.Euler(k == 0 ? 6f : w.R(8f, 34f), 0, k == 0 ? 0 : (k - 2.5f) * 19f)); var c = Mats.Glow(k % 2 == 0 ? C("5ac8ff") : C("a8ecff")); c.a = 225; w.solid.Cylinder(Vector3.zero, h, rad * 0.86f, rad, 6, c, false, false); w.solid.Cone(new Vector3(0, h, 0), rad * 1.7f, rad, 6, Mix(c, C("ffffff"), 0.5f), false); w.solid.Pop(); }
+                for (int k = 0; k < 5; k++) { float h = w.R(0.05f, 0.14f) * q * (k == 0 ? 1.2f : 0.75f), rad = h * w.R(0.13f, 0.18f); w.solid.Push(w.P(u, Bed(w) * 0.7f, w.maxD * 0.9f), w.Rot(u) * Quaternion.Euler(k == 0 ? 6f : w.R(8f, 34f), 0, k == 0 ? 0 : (k - 2.5f) * 19f)); var c = Mats.Glow(k % 2 == 0 ? C("5ac8ff") : C("a8ecff")); c.a = 225; w.solid.Cylinder(Vector3.zero, h, rad * 0.86f, rad, 6, c, false); w.solid.Cone(new Vector3(0, h, 0), rad * 1.7f, rad, 6, Mix(c, C("ffffff"), 0.5f), false); w.solid.Pop(); }
             }
             // the one who didn't leave in time
             {

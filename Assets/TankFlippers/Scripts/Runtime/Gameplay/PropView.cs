@@ -6,7 +6,6 @@ namespace TF
     public class PropView : MonoBehaviour
     {
         public PM model;
-        public bool broken;
         public MeshRenderer rend;
         public MeshFilter mf;
         public BoxCollider col;
@@ -28,7 +27,7 @@ namespace TF
 
         public void Build(PM m, bool brk, bool withDirt)
         {
-            model = m; broken = brk;
+            model = m;
             var mesh = PropArt.Get(m, brk);
             if (mf == null)
             {
@@ -54,7 +53,7 @@ namespace TF
                 int Res(float v) => Mathf.Clamp(Mathf.RoundToInt(v * 90f), 4, 28);
                 dirt.Setup(rend, b.min - Vector3.one * 0.01f, sz, Res(sz.x), Res(sz.y), Res(sz.z));
                 dirt.MaskToMesh(mesh);
-                dirt.owner = this; if (PropArt.IsNatural(m)) dirt.finish = 0.1f; // (a thousand leaves: nobody should have to hunt for the last speck)
+                if (PropArt.IsNatural(m)) dirt.finish = 0.1f; // (a thousand leaves: nobody should have to hunt for the last speck)
             }
             if (m == PM.Bucket && water == null) water = BucketWater(transform);
             if (m == PM.CleanTable && GetComponent<CleanTableView>() == null) CleanTableView.Attach(this);
@@ -91,7 +90,6 @@ namespace TF
                 int Res(float v) => Mathf.Clamp(Mathf.RoundToInt(v * 90f), 4, 28);
                 dirt.Setup(rend, b.min - Vector3.one * 0.01f, sz, Res(sz.x), Res(sz.y), Res(sz.z));
                 dirt.MaskToMesh(mesh);
-                dirt.owner = this;
             }
         }
 

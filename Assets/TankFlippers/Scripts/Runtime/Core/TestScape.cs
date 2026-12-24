@@ -82,7 +82,7 @@ namespace TF
             var w = World.I; ulong me = NetBoot.LocalId; int si = int.Parse(Boot.Arg("scape", "1")); var s = Scapes.All[si]; var old = FirstTank(); var pos = w.root.InverseTransformPoint(old.v.transform.position); float yaw = old.v.transform.eulerAngles.y - w.root.eulerAngles.y;
             foreach (var x in new List<FishRt>(w.fish.Values)) if (x.c == FC.Tank && x.cid == old.id) w.S_RemoveFish(x); int oid = old.id; Cmd(x => x.B(TF.Cmd.SellTank).I(oid)); yield return new WaitForSeconds(0.4f);
             var t = w.S_SpawnTank(s.Spec(new TankSpec { standHeight = 0.75f, seed = 5 }), pos, yaw, s.land && s.viv == 0 ? 0f : 0.95f, 0f, s.land ? Water.Land : Water.Fresh, 5, 0, true); w.Flush(); int tid = t.id; yield return new WaitForSeconds(0.3f);
-            int xp0 = Meta.I.xp, st0 = Meta.I.stats[(int)Stat.Scapes]; float hz = s.size.z * 0.5f; float want = t.v.transform.eulerAngles.y;
+            int xp0 = Meta.I.xp, st0 = Meta.I.stats[(int)Stat.Scapes]; float hz = s.size.z * 0.5f;
             for (int i = 0; i < s.set.Length; i++)
             {
                 int b = s.IndexOf(s.set[i]); var goal = Scapes.Spot(s, b, t.v); var def = ItemDB.ByModel(s.set[i]); yield return HandsFree();

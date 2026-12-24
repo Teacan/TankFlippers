@@ -446,7 +446,7 @@ namespace TF
             Meta.I.xp += xp; sb.Append("\n\n+" + xp + " XP");
             Meta.I.job = null; Meta.I.active = -1;
             string t = title, body = sb.ToString();
-            TravelHome(null);
+            TravelHome();
             S_Popup(t, body); // (before the overnight shop report)
             NewDay(true); // (the overnight cool-off happens in here: tonight's heat lands on top of it)
             Meta.I.heat = Mathf.Min(100f, Meta.I.heat + heatAdd);

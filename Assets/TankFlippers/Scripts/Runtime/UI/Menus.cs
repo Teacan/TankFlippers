@@ -22,7 +22,6 @@ namespace TF
         int pendingSlot;
         // backdrop
         Transform backdrop;
-        TankView backTank;
         readonly List<CharRig> chars = new List<CharRig>();
         float camT;
         int optTab;
@@ -94,8 +93,7 @@ namespace TF
             Boot.SetLighting(new Color(1f, 0.9f, 0.78f), 1.3f, new Vector3(35, 70, 0), new Color(0.62f, 0.62f, 0.78f), new Color(0.42f, 0.34f, 0.3f));
             try
             {
-                var lt = Showcase.BuildLivingRoom(backdrop, 7, false);
-                backTank = lt.tank;
+                Showcase.BuildLivingRoom(backdrop, 7, false);
             }
             catch (Exception e) { Debug.LogWarning("[TF] backdrop failed: " + e.Message); }
             chars.Clear();
@@ -116,7 +114,7 @@ namespace TF
         void ClearBackdrop()
         {
             if (backdrop != null) Destroy(backdrop.gameObject);
-            backdrop = null; backTank = null; chars.Clear();
+            backdrop = null; chars.Clear();
         }
 
         // the crew lines up like a class photo (index = character): the tall ones behind, the short ones before them, and
@@ -635,7 +633,7 @@ namespace TF
         void FillOptions()
         {
             UIKit.Clear(optRoot);
-            string[] tn = { "VIDEO", "AUDIO", "CONTROLS" }, tg = { "monitor", "speaker", "pad" };
+            string[] tn = { "VIDEO", "AUDIO", "CONTROLS" };
             for (int i = 0; i < tn.Length; i++)
             {
                 int t = i; bool on = optTab == i;
@@ -708,17 +706,17 @@ namespace TF
             if (inkMat == null) { inkMat = new Material(fa.material) { name = "LogoInk" }; inkMat.SetFloat(ShaderUtilities.ID_FaceDilate, 0.62f); }
             var layers = new RectTransform[7]; for (int i = 0; i < layers.Length; i++) { layers[i] = UIKit.Node(transform, "Layer" + i); layers[i].Fill(); }
             var probe = UIKit.Text(transform, "", 100, Color.white, fa); probe.gameObject.SetActive(true);
-            Line("TANK", 212, 30, -112, new Color[] { Skin.H("f4fffb"), Skin.H("35e0d4"), Skin.H("0f7fb0") }, layers, probe, 0);
-            Line("FLIPPERS", 172, 8, -284, new Color[] { Skin.H("fff0a0"), Skin.H("ffa12e"), Skin.H("c8322e") }, layers, probe, 4);
+            Line("TANK", 212, 30, -112, new Color[] { Skin.H("f4fffb"), Skin.H("35e0d4"), Skin.H("0f7fb0") }, layers, probe);
+            Line("FLIPPERS", 172, 8, -284, new Color[] { Skin.H("fff0a0"), Skin.H("ffa12e"), Skin.H("c8322e") }, layers, probe);
             Destroy(probe.gameObject);
         }
 
-        void Line(string s, float size, float x, float y, Color[] c, RectTransform[] layers, TextMeshProUGUI probe, int from)
+        void Line(string s, float size, float x, float y, Color[] c, RectTransform[] layers, TextMeshProUGUI probe)
         {
             probe.fontSize = size;
             for (int i = 0; i < s.Length; i++)
             {
-                string ch = s[i].ToString(); float w = probe.GetPreferredValues(ch, 4000, 0).x + size * 0.018f; int n = from + i;
+                string ch = s[i].ToString(); float w = probe.GetPreferredValues(ch, 4000, 0).x + size * 0.018f;
                 var l = new Letter { p = new Vector2(x + w * 0.5f, y + (i % 2 == 0 ? 5 : -5)), rot = (i % 2 == 0 ? 1 : -1) * (2f + i % 3), rt = new RectTransform[layers.Length], off = new Vector2[layers.Length] };
                 // 0-1 the ink behind everything (low and high), 2-5 the thick side of the letter, 6 its face
                 for (int k = 0; k < layers.Length; k++)

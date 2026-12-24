@@ -82,7 +82,6 @@ namespace TF
         }
 
         // ------------------------------------------------------------------ layout helpers
-        public static RectTransform RT(GameObject go) { var r = go.GetComponent<RectTransform>(); if (r == null) r = go.AddComponent<RectTransform>(); return r; }
 
         public static RectTransform Node(Transform parent, string name)
         {
@@ -107,8 +106,6 @@ namespace TF
             return r;
         }
 
-        public static RectTransform Pivot(this RectTransform r, float px, float py) { r.pivot = new Vector2(px, py); return r; }
-
         public static Image Panel(Transform parent, Color c, int radius = 18, string name = "Panel")
         {
             var r = Node(parent, name);
@@ -116,25 +113,6 @@ namespace TF
             img.sprite = Tex.RoundRect(radius);
             img.type = Image.Type.Sliced;
             img.color = c;
-            return img;
-        }
-
-        public static Image Shadowed(Transform parent, Color c, int radius = 18, float offset = 8, string name = "Panel")
-        {
-            var sh = Panel(parent, new Color(0, 0, 0, 0.45f), radius, name + "_Shadow");
-            var img = Panel(sh.transform, c, radius, name);
-            img.rectTransform.Fill(0, offset, offset, 0);
-            img.rectTransform.offsetMin = new Vector2(-offset, offset * 0.0f);
-            img.rectTransform.anchorMin = Vector2.zero; img.rectTransform.anchorMax = Vector2.one;
-            img.rectTransform.offsetMin = new Vector2(-offset * 0.5f, offset * 0.5f);
-            img.rectTransform.offsetMax = new Vector2(-offset * 0.5f, offset * 0.5f);
-            return img;
-        }
-
-        public static Image Outline(Image img, Color c, float w = 4)
-        {
-            var o = img.gameObject.AddComponent<Outline>();
-            o.effectColor = c; o.effectDistance = new Vector2(w, -w);
             return img;
         }
 

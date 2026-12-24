@@ -15,7 +15,6 @@ namespace TF
         public float nose = 1f;     // nose size
         public bool robot;
         public int top = -1;        // clothing: -1 auto, 0 t-shirt (short sleeves), 1 button shirt, 2 sweater, 3 wetsuit (zip)
-        public string name;
         public int hero = -1;       // playable character (HeroArt), -1 = everybody else
         public Color? hand, fore;   // glove / hand colour and first-person forearm, when they aren't bare skin
         public Color32 HandC => (Color32)(hand ?? (robot ? Mats.Hex("8a98a8") : skin));
@@ -552,31 +551,5 @@ namespace TF
 
         /// <summary>Hand-local centre of a closed fist (where a handle passes through), at scale 1.</summary>
         public static readonly Vector3 FistCentre = new Vector3(0, -0.022f, 0.058f);
-
-        /// <summary>A right hand closed around a handle running along <paramref name="axis"/> through
-        /// <paramref name="grip"/>, with the forearm (sleeve) leaving towards <paramref name="forearm"/>.
-        /// The thumb points along +axis. Used for first-person tool models.</summary>
-        public static void GripHand(MB mb, Vector3 grip, Vector3 axis, Vector3 forearm, float scale, Color32 skin, Color32 sleeve, float sleeveLen = 0.35f, float curl = 0.85f)
-        {
-            var f = -forearm.normalized;
-            var a = Vector3.ProjectOnPlane(axis, f);
-            if (a.sqrMagnitude < 1e-5f) a = Vector3.ProjectOnPlane(Vector3.up, f);
-            a.Normalize();
-            var rot = Quaternion.LookRotation(f, Vector3.Cross(f, -a));
-            var wrist = grip - rot * (FistCentre * scale);
-            Hand(mb, wrist, rot, scale, curl, skin, true, null, 0.7f);
-            Sleeve(mb, wrist, rot, sleeveLen, sleeve, Mats.Shade(sleeve, 0.85f), scale);
-        }
-
-        /// <summary>A forearm sleeve + cuff, from (0,0,-len) to the wrist at the origin, in hand space.</summary>
-        public static void Sleeve(MB mb, Vector3 at, Quaternion rot, float len, Color32 sleeve, Color32 cuff, float scale = 1f)
-        {
-            mb.Push(at, rot, Vector3.one * scale);
-            mb.Push(Vector3.zero, Quaternion.Euler(90, 0, 0)); // cylinder +y -> hand +z, so -y runs back up the arm
-            mb.Cylinder(new Vector3(0, -0.035f, 0), 0.03f, 0.036f, 0.034f, 12, cuff);
-            mb.Cylinder(new Vector3(0, -len, 0), len - 0.03f, 0.05f, 0.04f, 12, sleeve, false);
-            mb.Pop();
-            mb.Pop();
-        }
     }
 }

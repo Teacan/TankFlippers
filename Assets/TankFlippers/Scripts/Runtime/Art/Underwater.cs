@@ -98,7 +98,7 @@ namespace TF
                 if (lowPass.enabled != lp) lowPass.enabled = lp;
                 lowPass.cutoffFrequency = Mathf.Lerp(22000f, 800f, Mathf.Sqrt(blend));
             }
-            UpdateMotes(tv, dt);
+            UpdateMotes(tv);
             if (!on || mat == null) return;
 
             // the shader works in metres: a giant tank's frame without its scale, the water box and the patterns scaled up instead
@@ -128,7 +128,7 @@ namespace TF
             mat.SetFloat(idDensity, K > 1f ? 0.85f : 1.35f); // (per metre of a normal tank: the shader divides it by the pattern scale)
         }
 
-        void UpdateMotes(TankView tv, float dt)
+        void UpdateMotes(TankView tv)
         {
             if (motes == null)
             {

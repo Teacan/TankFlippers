@@ -447,12 +447,6 @@ namespace TF
             mb.Box(new Vector3((x0 + x1) * 0.5f, 0.012f, z - depth), new Vector3(x1 - x0, 0.01f, 0.1f), line);
         }
 
-        /// <summary>A low hill on the horizon.</summary>
-        public static void Hill(MB mb, Vector3 p, float r, float h, Color32 c)
-        {
-            mb.Sphere(p, new Vector3(r, h, r * 0.8f), c, 8, 18);
-        }
-
         public static void Billboard(MB mb, Vector3 p, float yaw, Color32 bg, Color32 accent)
         {
             mb.Push(p, Quaternion.Euler(0, yaw, 0));
@@ -581,14 +575,6 @@ namespace TF
             mb.RoundBox(new Vector3(len * 0.25f, 1.17f, 0), new Vector3(0.42f, 0.22f, 0.34f), 0.03f, C("3a3a44"), 1);
             mb.Box(new Vector3(len * 0.25f, 1.36f, -0.06f), new Vector3(0.34f, 0.18f, 0.02f), G("40e0a0"));
             mb.Box(new Vector3(-len * 0.3f, 1.06f, 0.05f), new Vector3(0.3f, 0.04f, 0.2f), C("ffd040"));
-        }
-
-        /// <summary>A hanging store sign board (text is a label added by the caller).</summary>
-        public static void HangingSign(MB mb, Vector2 size, Color32 bg, Color32 edge)
-        {
-            mb.RoundBox(Vector3.zero, new Vector3(size.x, size.y, 0.06f), 0.03f, bg, 1);
-            mb.Box(new Vector3(0, 0, -0.01f), new Vector3(size.x + 0.06f, size.y + 0.06f, 0.05f), edge);
-            foreach (var x in new[] { -size.x * 0.4f, size.x * 0.4f }) mb.Box(new Vector3(x, size.y * 0.5f + 0.4f, 0), new Vector3(0.015f, 0.8f, 0.015f), C("5a5e66"));
         }
     }
 }

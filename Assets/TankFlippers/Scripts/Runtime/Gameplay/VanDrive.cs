@@ -387,7 +387,7 @@ namespace TF
         }
 
         /// <summary>Called by PlayerTools while seated: prompts, honking, getting out.</summary>
-        public void DriveInput(float dt, out string prompt, out string prompt2)
+        public void DriveInput(out string prompt, out string prompt2)
         {
             if (mySeat == 0)
             {

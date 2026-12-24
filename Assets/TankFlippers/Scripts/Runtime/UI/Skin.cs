@@ -3,7 +3,6 @@ using System.Collections.Generic;
 using System.Text;
 using TMPro;
 using UnityEngine;
-using UnityEngine.EventSystems;
 using UnityEngine.UI;
 
 namespace TF
@@ -18,7 +17,7 @@ namespace TF
 
         public static readonly Color GlassTop = H("1d4a78"), GlassLow = H("0b1531"), Edge = H("070b1a"),
             Paper = H("fff7e8"), PaperLow = H("f3e3c6"), WaterTop = H("2a86b4"), WaterLow = H("131c46"),
-            Orange = H("ff9a3c"), Mint = H("3fdc97"), Muted = new Color(0.72f, 0.84f, 1f, 0.72f);
+            Orange = H("ff9a3c"), Mint = H("3fdc97");
 
         static readonly Dictionary<string, Sprite> cache = new Dictionary<string, Sprite>();
         static Texture2D NewTex(int w, int h, string name, TextureWrapMode wrap = TextureWrapMode.Clamp, bool mip = false)
@@ -365,7 +364,6 @@ namespace TF
     public class VGrad : BaseMeshEffect
     {
         public Color top = Color.white, low = Color.white; public bool tint;
-        static readonly List<UIVertex> vs = new List<UIVertex>();
         public override void ModifyMesh(VertexHelper vh)
         {
             if (!IsActive() || vh.currentVertCount == 0) return;
@@ -436,7 +434,6 @@ namespace TF
     {
         Image fill; RectTransform fr; readonly Image[] bub = new Image[3]; float w, h, want, shown = -1, flash; Color col, colS;
         float gap;
-        public float Shown => shown;
 
         public static LiquidBar Make(Transform parent, float w, float h, Color c, string name = "Liquid")
         {

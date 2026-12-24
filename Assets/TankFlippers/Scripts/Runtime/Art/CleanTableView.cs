@@ -7,7 +7,6 @@ namespace TF
     /// magnifier unfold when it appears; a brass gimbal (fork + two rings) holds whatever sits on the turntable.</summary>
     public class CleanTableView : MonoBehaviour
     {
-        PropView pv;
         Transform vis, legs, lid, lamp, fork, outer, inner;
         Light lampLight;
         MeshFilter forkMf, outerMf, innerMf;
@@ -20,7 +19,7 @@ namespace TF
         public static CleanTableView Attach(PropView pv)
         {
             var v = pv.gameObject.AddComponent<CleanTableView>();
-            v.pv = pv; v.vis = pv.mf.transform;
+            v.vis = pv.mf.transform;
             v.legs = Part("Legs", PropArt.TableLegs(), v.vis, LegPivot);
             v.lid = Part("Lid", PropArt.TableLid(), v.vis, LidPivot);
             v.lamp = Part("Lamp", PropArt.TableLamp(), v.vis, LampPivot);

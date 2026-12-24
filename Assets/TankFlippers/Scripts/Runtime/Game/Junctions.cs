@@ -16,7 +16,7 @@ namespace TF
         static List<Arm> Arms(RoadNet net, int ni)
         {
             var l = new List<Arm>();
-            var n = net.nodes[ni]; float c = net.DrawClear(ni);
+            var n = net.nodes[ni];
             foreach (var ei in n.edges)
             {
                 var e = net.edges[ei];

@@ -72,7 +72,7 @@ namespace TF
         }
 
         /// <summary>Cmd.Mist: a few squirts with the spray bottle (or the pressure washer, for people in a hurry).</summary>
-        void MistCmd(ulong from, NetPlayer np, int tid, Vector3 at, float k = 2.4f)
+        void MistCmd(NetPlayer np, int tid, Vector3 at, float k = 2.4f)
         {
             if (np == null || !tanks.TryGetValue(tid, out var t) || !t.Land || !NearTank(np, t) && t.v.DistTo(np.transform.position + Vector3.up) > 4f) return;
             t.hum = Mathf.Min(100f, t.hum + k); S_Climate(t); t.v.HoldLid(0.8f); S_Stat(Stat.Mists);
@@ -129,7 +129,7 @@ namespace TF
         /// <summary>The carrier waits next to the bucket.</summary>
         public Vector3 CarrierSpotByVan()
         {
-            Vector3 vp; float vy; if (InTown) { vp = vanPos; vy = vanYaw; } else { vp = root.TransformPoint(info.van); vy = info.vanYaw + root.eulerAngles.y; }
+            float vy = InTown ? vanYaw : info.vanYaw + root.eulerAngles.y;
             var q = Quaternion.Euler(0, vy, 0); var b = BucketSpot();
             foreach (var off in new[] { new Vector3(0, 0, 0.62f), new Vector3(0, 0, -0.62f), new Vector3(-0.55f, 0, 0), new Vector3(-0.5f, 0, 0.7f), new Vector3(0.6f, 0, 0) })
             {

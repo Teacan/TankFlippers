@@ -12,9 +12,9 @@ namespace TF
         public SkinnedMeshRenderer smr;
         /// <summary>Crabs run sideways: how the body is turned against the way it goes, degrees.</summary>
         public float Turn { get; private set; }
-        float swim, face, faceV; bool wasWet, faced; float ringT; // (in the pool of a vivarium)
+        float swim, face; bool wasWet, faced; float ringT; // (in the pool of a vivarium)
         float unit; // metres per model unit
-        float phase, walk, look, lookX, lookT, lookYaw, lookPitch, t, fear, hop = 1f, eat, blinkOff; Vector3 last; bool started; Transform lastParent;
+        float phase, walk, look, lookX, lookT, lookYaw, lookPitch, t, fear, hop = 1f, eat; Vector3 last; bool started; Transform lastParent;
         int hips = -1, chest = -1, neck = -1, head = -1, tongue = -1, jaw = -1; int[] tail;
         struct Leg { public int a, b, c; public float side, off; public bool front; }
         Leg[] legs; float seed;
@@ -76,11 +76,11 @@ namespace TF
             float lk = 1f - Mathf.Exp(-9f * dt); lookYaw = Mathf.Lerp(lookYaw, look, lk); lookPitch = Mathf.Lerp(lookPitch, lookX, lk);
             switch (c.kind)
             {
-                case CritKind.Crab: Crab(dt, speed); break;
+                case CritKind.Crab: Crab(dt); break;
                 case CritKind.Skipper: Skipper(); break;
                 case CritKind.Turtle: Turtle(); break;
                 case CritKind.Nessie: Nessie(); break;
-                case CritKind.Snake: Snake(dt); break;
+                case CritKind.Snake: Snake(); break;
                 case CritKind.Frog: Frog(dt, speed); break;
                 case CritKind.Spider: Spider(); break;
                 case CritKind.Scorpion: Scorpion(); break;
@@ -143,7 +143,7 @@ namespace TF
             for (int i = 0; i < tail.Length; i++) Rot(tail[i], i == 0 ? 26f : 3f, Mathf.Sin(phase - i * 0.6f) * 9f, 0);
         }
 
-        void Crab(float dt, float speed)
+        void Crab(float dt)
         {
             // it keeps its face where it was and slides off to the side
             float yaw = fv.transform.localEulerAngles.y; bool free = !fv.held && !fv.dead; if (!faced) { faced = true; face = yaw + (Mathf.Cos((yaw + 90f) * Mathf.Deg2Rad) > 0 ? 90f : -90f); }
@@ -339,7 +339,7 @@ namespace TF
             for (float s = 0; s < L * 1.1f; s += 0.03f) { CritterArt.Coil(s, thick, out var p, out _); trail.Add(o + turn * (p - p0) * unit); }
         }
 
-        void Snake(float dt)
+        void Snake()
         {
             var tr = fv.transform; int n = tail.Length; float hz = b.head[tail[0]].z;
             if (fv.held || fv.dead)

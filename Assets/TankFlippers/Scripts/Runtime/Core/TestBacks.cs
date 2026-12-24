@@ -191,7 +191,7 @@ namespace TF
             // 6. a floor from a mat
             foreach (var f in new List<FishRt>(w.fish.Values)) if (f.c == FC.Tank && f.cid == tid) w.S_RemoveFish(f);
             foreach (var p in new List<PropRt>(w.props.Values)) if (p.tank == tid && p.slot < 0) w.S_RemoveProp(p);
-            t.level = 0; t.targetLevel = 0; t.v.SetWater(0, 0, t.type); yield return new WaitForSeconds(0.4f);
+            t.level = 0; t.v.SetWater(0, 0, t.type); yield return new WaitForSeconds(0.4f);
             for (int k = 0; k < 24 && t.gravelOut < 1f; k++) { Cmd(x => x.B(TF.Cmd.Scoop).I(tid)); yield return new WaitForSeconds(0.06f); }
             var mat = w.S_SpawnProp(ItemDB.FloorItem(FloorArt.Moss), t.v.transform.position + Vector3.up * 2, Quaternion.identity, false, -1, -1, 0, 0, -1, 0, NetBoot.LocalId); int mid = mat.id; yield return new WaitForSeconds(0.6f);
             yield return FaceTank(t, 1.0f, -0.1f); yield return Boot.Shot("pu20_mat_in_hand"); Cmd(x => x.B(TF.Cmd.Pour).I(mid).I(tid)); yield return new WaitForSeconds(3.2f); yield return Boot.Shot("pu21_moss");
@@ -234,7 +234,7 @@ namespace TF
         public static IEnumerator BackJoin()
         {
             Options.Name = "ClientCleo"; Options.Char = TestChar(1); yield return new WaitForSeconds(6f); Session.Join("127.0.0.1"); yield return WaitGame(30); HUD.CloseAllPopups();
-            var w = World.I; var t = FirstTank(); int tid = t.id; float t0 = 0; PropRt b = null; while (b == null && t0 < 15f) { t0 += Time.deltaTime; b = FindProp(p => p.holder == NetBoot.LocalId && p.def.backdrop > 0); yield return null; }
+            var t = FirstTank(); int tid = t.id; float t0 = 0; PropRt b = null; while (b == null && t0 < 15f) { t0 += Time.deltaTime; b = FindProp(p => p.holder == NetBoot.LocalId && p.def.backdrop > 0); yield return null; }
             yield return FaceTank(t, 1f, 0f); yield return new WaitForSeconds(0.5f); yield return Boot.Shot("bj0_in_hand"); int id = b != null ? b.id : -1; Cmd(x => x.B(TF.Cmd.Backdrop).I(id).I(tid)); yield return new WaitForSeconds(1.5f);
             var old = FindProp(p => p.holder == NetBoot.LocalId); Log("client: up " + BackArt.Get(t.v.spec.background).name + ", in hand " + (old != null ? old.def.name : "-") + (t.v.spec.background == BackArt.Waterfall && old != null && old.def.backdrop == 1 ? "  BACKJOIN OK" : "  BACKJOIN FAIL"));
             if (old != null) { int oid = old.id; var at = PlayerController.I.transform.position + Vector3.right * 0.9f; Cmd(x => x.B(TF.Cmd.Place).I(oid).V(at).Q(Quaternion.identity).I(-1)); }

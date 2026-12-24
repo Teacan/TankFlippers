@@ -1,4 +1,3 @@
-using System.Collections.Generic;
 using UnityEngine;
 
 namespace TF
@@ -22,7 +21,7 @@ namespace TF
     /// <see cref="Meta.lookOwned"/>; index 0 is what Barnaby left behind.</summary>
     public static class ShopLooks
     {
-        public const int SalesWall = 0, SalesFloor = 1, BackWall = 2, BackFloor = 3, Parts = 4;
+        public const int SalesWall = 0, SalesFloor = 1, BackWall = 2, Parts = 4;
         public static readonly string[] PartNames = { "Shop walls", "Shop floor", "Back walls", "Back floor" };
 
         static ShopLook L(string name, int price, int level, Motif m, string a, string b, string c, float tile, string trim, float gloss, string desc) =>

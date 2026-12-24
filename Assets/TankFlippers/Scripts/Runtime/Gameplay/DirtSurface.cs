@@ -30,7 +30,6 @@ namespace TF
         public long[] layerInit = new long[2], layerSum = new long[2];
         public Renderer rend;
         public bool cleanedFired;
-        public object owner; // e.g. TankView / PropView
 
         Texture3D tex;
         bool texDirty;
@@ -48,7 +47,6 @@ namespace TF
         public float Clean01 => initialSum <= 0 ? 1f : 1f - (float)sum / initialSum;
         public long LayerSum(int l) => layerSum[l];
         public float LayerClean01(int l) => layerInit[l] <= 0 ? 1f : 1f - (float)layerSum[l] / layerInit[l];
-        public bool IsClean => sum <= 0;
         /// <summary>The rest that wipes itself off (0 = the usual 1-2 %): a craggy wall has corners no brush gets into.</summary>
         public float finish;
 

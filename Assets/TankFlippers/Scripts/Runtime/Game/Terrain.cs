@@ -333,12 +333,12 @@ namespace TF
             for (int k = 0; k < 4; k++)
             {
                 var p = new MB();
-                p.Cylinder(Vector3.zero, 2.4f, 0.24f, 0.18f, 5, trunk, false, false);
+                p.Cylinder(Vector3.zero, 2.4f, 0.24f, 0.18f, 5, trunk, false);
                 p.Cone(new Vector3(0, 1.6f, 0), 5.2f, 2.3f + 0.2f * k, 7, pines[k]);
                 p.Cone(new Vector3(0, 4.2f, 0), 4.6f, 1.6f + 0.15f * k, 7, Mats.Shade(pines[k], 1.1f));
                 set[k] = p;
                 var r = new MB();
-                r.Cylinder(Vector3.zero, 3.0f, 0.28f, 0.2f, 5, trunk, false, false);
+                r.Cylinder(Vector3.zero, 3.0f, 0.28f, 0.2f, 5, trunk, false);
                 r.Sphere(new Vector3(0, 4.6f, 0), new Vector3(2.6f, 2.5f, 2.6f), 4, 6, rounds[k]);
                 r.Sphere(new Vector3(0.9f, 5.6f, 0.4f), new Vector3(1.6f, 1.5f, 1.6f), 3, 5, Mats.Shade(rounds[k], 1.08f));
                 set[4 + k] = r;

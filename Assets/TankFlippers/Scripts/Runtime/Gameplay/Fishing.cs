@@ -1,7 +1,6 @@
 using System.Collections.Generic;
 using TMPro;
 using UnityEngine;
-using UnityEngine.InputSystem;
 using UnityEngine.UI;
 
 namespace TF
@@ -72,7 +71,7 @@ namespace TF
         enum Fs : byte { None, Charge, Fly, Wait, Bite, Reel, Land }
         Fs fs; float fsT, power, nibbleT, biteT, runT, runIn, tension, tensV, zoneC, zoneH, reelK, snapT, cleanT, fightT, seed, lineSendT;
         int fSpot = -1, tier; Vector3 cast0, castTo, floatAt;
-        float rodPitch = 40f, rodYaw, rodShake; string fishMsg = ""; float fishMsgT;
+        float rodPitch = 40f, rodYaw; string fishMsg = ""; float fishMsgT;
         static readonly float[] Fight = { 3.2f, 4.6f, 6.2f }, Zone = { 0.175f, 0.145f, 0.12f }, Speed01 = { 0.42f, 0.62f, 0.85f };
         const float MinCast = 3.5f, MaxCast = 14f, SpotR = 2.5f, BiteTime = 1.05f;
 

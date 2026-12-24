@@ -188,7 +188,7 @@ namespace TF
         void MarkSetupFish(FishRt f)
         {
             if (f == null || Meta.I.job == null || !Meta.I.job.Setup || locId != Meta.I.job.loc) return;
-            jobFish.Add(f.a.uid); jobFishCaught.Add(f.a.uid); jobFishTotal = jobFish.Count;
+            jobFish.Add(f.a.uid); jobFishCaught.Add(f.a.uid);
         }
 
         /// <summary>Whenever fish are put back into the bucket by the game (a player left, got caught, a save loaded),

@@ -223,7 +223,6 @@ namespace TF
                 gravel = g.AddComponent<DirtSurface>();
                 gravel.label = FloorArt.Get(substrateType).name;
                 gravel.stones = true;
-                gravel.owner = this;
                 gravel.Setup(g.GetComponent<MeshRenderer>(), new Vector3(-s.x * 0.5f, glassBottom - 0.01f, -s.z * 0.5f), new Vector3(s.x, reach, s.z),
                     Mathf.Clamp(Mathf.RoundToInt(s.x * 70), 16, 128), 1, Mathf.Clamp(Mathf.RoundToInt(s.z * 70), 12, 96));
                 g.layer = Layers.Prop;
@@ -334,7 +333,6 @@ namespace TF
                     var ds = pg.AddComponent<DirtSurface>();
                     ds.label = pond ? (i == 0 ? "Pond wall (near)" : i == 1 ? "Pond wall (far)" : "Pond wall (side)")
                         : i == 0 ? "Front glass" : i == 1 ? "Back glass" : i == 2 ? "Left glass" : "Right glass";
-                    ds.owner = this;
                     if (bent != null) ds.mapper = Unroller(pg.transform, bent, pw);
                     ds.Setup(mr, new Vector3(-pw / 2, -ph / 2, -t / 2), new Vector3(pw, ph, t), Mathf.Clamp(Mathf.RoundToInt(pw * 110), 24, 256), Mathf.Clamp(Mathf.RoundToInt(ph * 110), 16, 200), 2, true);
                     panes[i] = ds;
@@ -413,7 +411,7 @@ namespace TF
             if (b.wall == null) return;
             var bb = b.wall.GetComponent<MeshFilter>().sharedMesh.bounds;
             backDirt = b.wall.AddComponent<DirtSurface>();
-            backDirt.label = "Back wall"; backDirt.owner = this; backDirt.finish = 0.1f;
+            backDirt.label = "Back wall"; backDirt.finish = 0.1f;
             var mn = new Vector3(bb.min.x - 0.01f, glassBottom - 0.01f, bb.min.z - 0.01f); var sz = new Vector3(bb.size.x + 0.02f, bb.max.y - mn.y + 0.01f, bb.size.z + 0.02f);
             backDirt.Setup(b.skins[0], mn, sz, Mathf.Clamp(Mathf.RoundToInt(sz.x * 70), 20, 160), Mathf.Clamp(Mathf.RoundToInt(sz.y * 70), 12, 110), 1);
             if (b.skins.Length > 1) backDirt.Also(b.skins[1]);

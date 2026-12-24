@@ -12,7 +12,7 @@ namespace TF
     }
     /// <summary>A glass lift up to a giant tank's gallery: root-local cabin floor centre at the bottom, the height it climbs, the yaw
     /// its bottom door faces (the top door is on the opposite side).</summary>
-    public class LiftSpot { public Vector3 pos; public float rise, yaw; public Transform car; public Collider gateDown, gateUp; }
+    public class LiftSpot { public Vector3 pos; public float rise; public Transform car; public Collider gateDown, gateUp; }
 
     public class LocInfo
     {
@@ -25,7 +25,7 @@ namespace TF
         public bool hasLoadZone; public Vector3 loadZone; public float loadZoneYaw;
         public List<TankSlot> tankSlots = new List<TankSlot>();
         public Vector3 customerPos; public float customerYaw; public int customerLook;
-        public Vector3 bucketPos, trashPos, deliveryPos, sellPos, benchPos;
+        public Vector3 trashPos, deliveryPos, sellPos, benchPos;
         public Bounds placeArea;
         /// <summary>Root-local zones (doorways) where no tank may stand.</summary>
         public List<Bounds> keepClear = new List<Bounds>();
@@ -101,7 +101,7 @@ namespace TF
     }
 
     /// <summary>Something for sale in a town store: an item on a shelf or the fish in a display tank (root-local position).</summary>
-    public class StoreSlot { public int store, item = -1, fish = -1; public Vector3 pos; public float yaw; public TextMeshPro tag; public PriceCard card; public string label; }
+    public class StoreSlot { public int store, item = -1, fish = -1; public Vector3 pos; public float yaw; public TextMeshPro tag; public PriceCard card; }
     /// <summary>A shop assistant behind a counter (built and animated locally by TownView).</summary>
     public class Keeper { public Vector3 pos; public float yaw; public int look, store; public string[] lines; }
 
@@ -193,7 +193,6 @@ namespace TF
         /// <summary>Sea Life Bay: a tank so big it is never drained, re-stocked or rebuilt (no deep tasks, no gear swaps).</summary>
         public static bool Massive(int id) => id == 18;
         /// <summary>The heist house starts with every room light off.</summary>
-        public static bool StartsDark(int id) => false; // (the heist villa used to be dark: now its residents are up and about)
         /// <summary>Set while building a night variant of a day location (lights become moonlight).</summary>
         static bool nightMode;
 
@@ -213,7 +212,7 @@ namespace TF
             {
                 case 0: Shop(root, info, rng); info.townFrame = root; break;
                 case 14: Lake(root, info, rng); break;
-                case 15: nightMode = true; Villa(root, info, rng); nightMode = false; HeistExtras(root, info); break;
+                case 15: nightMode = true; Villa(root, info, rng); nightMode = false; HeistExtras(info); break;
                 default:
                     if (InTownSite(loc)) BuildJobInTown(loc, rng, root, info);
                     else BuildSite(loc, rng, root, info);
@@ -691,7 +690,6 @@ namespace TF
             Van(root, info.van, info.vanYaw);
             // the crew arrives on the path in front of the door, looking straight at it
             Spawns(info, new Vector3(doorX, 0.05f, roomD * 0.5f + 2.6f), 180);
-            info.bucketPos = new Vector3(doorX + (doorX > 1.5f ? -1.4f : 1.4f), 0, roomD * 0.5f - 1.0f);
             // trash next to the van: dump junk on the way out
             info.trashPos = new Vector3(vanX - 2.6f, 0, roomD * 0.5f + 3.6f);
             Station(root, IK.Trash, TrashBin(C("3a7a4a")), info.trashPos, 0, "TRASH", H("c8ffc8"));
@@ -994,7 +992,7 @@ namespace TF
                 var pgo = Mats.MakeObj("MoonPath", path, Mats.Particle(null, true), root, false);
                 pgo.transform.localPosition = lc + Vector3.up * (wy + 0.01f);
             }
-            Islands(root, info, rng, lc, wy);
+            Islands(root, info, rng, lc);
             // invisible shore: nobody walks into the lake (the dock gap is fenced along its sides)
             {
                 foreach (var sx in new[] { -1f, 1f })
@@ -1023,7 +1021,7 @@ namespace TF
                 for (float z = z1; z < z0; z += 0.32f) dk.Box(new Vector3(dx, 0.28f, z + 0.15f), new Vector3(2.0f, 0.06f, 0.28f), (int)(z * 3.1f) % 2 == 0 ? C("6a5236") : C("5e482e"));
                 for (float z = z1 + 0.2f; z < z0; z += 2f) foreach (var sx in new[] { -0.95f, 0.95f }) dk.Cylinder(new Vector3(dx + sx, -0.4f, z), 0.7f, 0.08f, 0.08f, 8, C("4a3a26"));
                 dk.Box(new Vector3(dx, 0.14f, (z0 + z1) * 0.5f), new Vector3(2.0f, 0.22f, z0 - z1), C("3e3020"));
-                var dgo = EnvArt.Obj("Dock", dk, root, Vector3.zero, 0, true);
+                EnvArt.Obj("Dock", dk, root, Vector3.zero, 0, true);
                 info.dock = new Bounds(new Vector3(dx, 0.3f, (z0 + z1) * 0.5f), new Vector3(2.0f, 0.6f, z0 - z1));
                 foreach (var sx in new[] { -1.1f, 1.1f })
                 {
@@ -1095,7 +1093,7 @@ namespace TF
             Van(root, info.van, info.vanYaw);
             Spawns(info, new Vector3(1.5f, 0.05f, lc.z + B + 4.2f), 180);
             info.customerPos = new Vector3(0, 0, -90); info.customerYaw = 0; info.customerLook = 14;
-            info.trashPos = new Vector3(-50, 0, 30); info.bucketPos = info.van + new Vector3(2.5f, 0, -2f);
+            info.trashPos = new Vector3(-50, 0, 30);
             info.music = 6;
         }
 
@@ -1108,7 +1106,7 @@ namespace TF
         }
 
         /// <summary>Wooded islands to hide behind: a muddy waterline, a grassy hump high enough to stop the searchlight, trees, rocks.</summary>
-        static void Islands(Transform root, LocInfo info, System.Random rng, Vector3 lc, float wy)
+        static void Islands(Transform root, LocInfo info, System.Random rng, Vector3 lc)
         {
             // offset from the lake's middle, radius
             Vector3[] at = { new Vector3(-25f, 8f, -7f), new Vector3(21f, 6.8f, 11f), new Vector3(7f, 5.4f, -22f), new Vector3(-43f, 5f, 13f), new Vector3(45f, 5.6f, -9f), new Vector3(-9f, 4.4f, 17f), new Vector3(29f, 4.2f, -29f) };
@@ -1117,7 +1115,7 @@ namespace TF
             {
                 var c = new Vector3(lc.x + a.x, a.y, lc.z + a.z); info.islands.Add(c);
                 float R = a.y, top = 1.7f + R * 0.17f, ph = (float)rng.NextDouble() * 6f; const int seg = 28;
-                var mb = new MB(); float[] k = { 1.12f, 1f, 0.86f, 0.62f, 0.34f, 0f }, h = { -0.35f, 0.12f, 0.34f, 0.72f, 0.94f, 1f }; Color32[] cc = { C("3a3226"), C("453a2a"), C("2f5138"), C("2c5238"), C("32593c"), C("345c3e") };
+                float[] k = { 1.12f, 1f, 0.86f, 0.62f, 0.34f, 0f }, h = { -0.35f, 0.12f, 0.34f, 0.72f, 0.94f, 1f }; Color32[] cc = { C("3a3226"), C("453a2a"), C("2f5138"), C("2c5238"), C("32593c"), C("345c3e") };
                 float Rad(int r, float an) => R * k[r] * (1f + (r < 4 ? 0.05f * Mathf.Sin(an * 3f + ph) + 0.035f * Mathf.Sin(an * 5f - ph) : 0f));
                 var col = new Mesh { name = "island" }; var cv = new List<Vector3>(); var ct = new List<int>();
                 for (int r = 0; r < k.Length; r++)
@@ -1125,7 +1123,7 @@ namespace TF
                 for (int r = 0; r + 1 < k.Length; r++)
                     for (int s = 0; s < seg; s++) { int p = r * (seg + 1) + s, q = p + seg + 1; ct.AddRange(new[] { p, q, p + 1, p + 1, q, q + 1 }); }
                 col.SetVertices(cv); col.SetTriangles(ct, 0); col.RecalculateNormals(); col.RecalculateBounds();
-                var nr = col.normals; var cl = new List<Color32>(); for (int r = 0; r < k.Length; r++) for (int s = 0; s <= seg; s++) cl.Add(cc[r]);
+                var cl = new List<Color32>(); for (int r = 0; r < k.Length; r++) for (int s = 0; s <= seg; s++) cl.Add(cc[r]);
                 col.SetColors(cl);
                 var go = Mats.MakeObj("Island" + id++, col, Mats.Vertex, root); go.transform.localPosition = new Vector3(c.x, 0, c.z);
                 go.AddComponent<MeshCollider>().sharedMesh = col;
@@ -1171,7 +1169,7 @@ namespace TF
 
         /// <summary>The heist variant of Villa Goldfinch: a door to the bedrooms (the owner comes down through it) and
         /// the rooms she checks when something wakes her.</summary>
-        static void HeistExtras(Transform root, LocInfo info)
+        static void HeistExtras(LocInfo info)
         {
             // the whole house: the hall (x -7..7, z -6..6) and the wing behind it (kitchen, master bedroom, bathroom)
             info.house = Rect.MinMaxRect(-7f, -11.4f, 7f, 6f);
@@ -1216,10 +1214,10 @@ namespace TF
             info.lookRooms[1] = Room(root, new Vector3(-7, 0, -10.2f), new Vector3(7, 0, -5.2f), back,
                 new List<Vector4> { new Vector4(0, 4.5f, 1.4f, 2.3f) }, null);
             // shop sign over the door
-            var sign = EnvArt.Obj("ShopSign", EnvArt.Sign("", new Vector2(5.2f, 1.0f), C("2f8fb0"), C("ffd040")), root, new Vector3(0, 3.38f, 5.22f), 0, false);
+            var sign = EnvArt.Obj("ShopSign", EnvArt.Sign(new Vector2(5.2f, 1.0f), C("2f8fb0"), C("ffd040")), root, new Vector3(0, 3.38f, 5.22f), 0, false);
             FitSign(Label(sign.transform, Meta.I.shopName.ToUpper(), new Vector3(0, 0.05f, 0.04f), 0, 0.6f, H("fff8e0")), 4.7f, 0.6f);
             // counter with register
-            var counter = EnvArt.Obj("Counter", EnvArt.Counter(3.0f, C("2f8fb0"), C("f0e8d8")), root, new Vector3(4.6f, 0, 2.6f), -90);
+            EnvArt.Obj("Counter", EnvArt.Counter(3.0f, C("2f8fb0"), C("f0e8d8")), root, new Vector3(4.6f, 0, 2.6f), -90);
             var reg = new MB();
             reg.RoundBox(new Vector3(0, 0.12f, 0), new Vector3(0.45f, 0.24f, 0.35f), 0.03f, C("3a3a44"));
             reg.Box(new Vector3(0, 0.3f, -0.05f), new Vector3(0.36f, 0.18f, 0.02f), G("40e0a0"));
@@ -1249,7 +1247,7 @@ namespace TF
             PointLight(root, new Vector3(-4, 3.0f, 0), H("fff0d8"), 9, 0.9f);
             PointLight(root, new Vector3(4, 3.0f, 0), H("fff0d8"), 9, 0.9f);
             PointLight(root, new Vector3(0, 2.6f, -7.7f), H("ffe8c8"), 10, 1.0f);
-            var pic = EnvArt.Obj("Barnaby", EnvArt.Painting(new Vector2(0.8f, 1.0f), 77), root, new Vector3(-6.92f, 1.8f, -2.5f), 90, false);
+            EnvArt.Obj("Barnaby", EnvArt.Painting(new Vector2(0.8f, 1.0f), 77), root, new Vector3(-6.92f, 1.8f, -2.5f), 90, false);
             // back room: repair bench, sell bin, shelves, delivery
             info.benchPos = new Vector3(-4.5f, 0, -9.4f);
             var bench = new MB();
@@ -1300,7 +1298,6 @@ namespace TF
             pad.Box(new Vector3(0, 0.008f, 0), new Vector3(1.8f, 0.01f, 1.4f), C("3a3a44"));
             EnvArt.Obj("DeliveryPad", pad, root, info.deliveryPos, 0, false);
             Label(root, "DELIVERIES", info.deliveryPos + new Vector3(0, 0.02f, 0.95f), 0, 0.2f, H("ffd040")).transform.localRotation = Quaternion.Euler(90, 180, 0); // reads from the door
-            info.bucketPos = new Vector3(2.2f, 0, -6.0f);
             info.trashPos = new Vector3(-6.2f, 0, -8.0f);
             Station(root, IK.Trash, TrashBin(C("3a7a4a")), info.trashPos, 0, "TRASH", H("c8ffc8"));
             // van & spawn
@@ -1689,7 +1686,6 @@ namespace TF
             Spawns(info, new Vector3(0, 0.05f, 9.6f), 180);
             info.trashPos = new Vector3(-5.6f, 0, 9.8f);
             Station(root, IK.Trash, TrashBin(C("3a7a4a")), info.trashPos, 0, "TRASH", H("c8ffc8"));
-            info.bucketPos = new Vector3(pc.x + ps.x * 0.5f + 1.0f, 0, pc.z + ps.z * 0.5f + 0.9f);
             // garden fence with a gate opening towards the road
             float fx = 7.4f, fz0 = -4.6f, fz1 = 8.4f, gate = 1.3f;
             Color32 wood = koi ? C("c8b070") : C("d8c8a8");
@@ -1730,7 +1726,7 @@ namespace TF
                 EnvArt.Obj("Bamboo0", BambooClump(rng), root, new Vector3(6.4f, 0, -3.4f), 0, false);
                 EnvArt.Obj("Bamboo1", BambooClump(rng), root, new Vector3(-6.4f, 0, 6.2f), 0, false);
                 EnvArt.Obj("Gravel", RakedGravel(new Vector2(4.2f, 2.6f)), root, new Vector3(-4.2f, 0, 4.2f), 0, false);
-                EnvArt.Obj("GravelRock", RakedRock(rng), root, new Vector3(-4.6f, 0, 4.0f), 0);
+                EnvArt.Obj("GravelRock", RakedRock(), root, new Vector3(-4.6f, 0, 4.0f), 0);
                 for (int i = 0; i < 6; i++)
                 {
                     float t = i / 5f;
@@ -1767,7 +1763,7 @@ namespace TF
             for (int i = 0; i <= n; i++)
             {
                 float x = -len * 0.5f + len * i / n, h = 1.55f + Mathf.Sin(i * 1.7f) * 0.04f;
-                mb.Cylinder(new Vector3(x, 0, 0), h, 0.034f, 0.032f, 6, i % 3 == 0 ? b : a, true, true);
+                mb.Cylinder(new Vector3(x, 0, 0), h, 0.034f, 0.032f, 6, i % 3 == 0 ? b : a, true);
             }
             for (int k = 0; k < 3; k++) mb.Box(new Vector3(0, 0.35f + k * 0.5f, 0.045f), new Vector3(len, 0.04f, 0.025f), C("8a7440"));
             for (int k = 0; k < 3; k++) for (float x = -len * 0.5f + 0.6f; x < len * 0.5f; x += 1.2f) mb.Box(new Vector3(x, 0.35f + k * 0.5f, 0.06f), new Vector3(0.05f, 0.07f, 0.02f), tie);
@@ -1916,7 +1912,7 @@ namespace TF
             return mb;
         }
 
-        static MB RakedRock(System.Random rng)
+        static MB RakedRock()
         {
             var mb = new MB();
             mb.Sphere(new Vector3(0, 0.2f, 0), new Vector3(0.45f, 0.35f, 0.38f), C("6a6a64"), 6, 9);

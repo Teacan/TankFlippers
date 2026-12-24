@@ -108,7 +108,6 @@ namespace TF
 
             /// <summary>Half height of body at t (for sizing features).</summary>
             public float Hh(float t) => H * HProf(t);
-            public float Wh(float t) => W * WProf(t);
         }
 
         static BodyModel MakeModel(FishSpecies s)
@@ -146,7 +145,7 @@ namespace TF
 
             mb.Sub(0);
             if (s.body == Body.Seahorse) BuildSeahorse(mb, s);
-            else if (s.body == Body.Rock) BuildRock(mb, s);
+            else if (s.body == Body.Rock) BuildRock(mb);
             else BuildBody(mb, bm);
 
             mb.Sub(1);
@@ -155,7 +154,7 @@ namespace TF
                 BuildTail(mb, s, bm);
                 BuildDorsal(mb, s, bm);
                 BuildSideFins(mb, s, bm);
-                BuildFace(mb, s, bm, rng);
+                BuildFace(mb, s, bm);
                 BuildFeatures(mb, s, bm, rng);
             }
             else if (s.body == Body.Rock)
@@ -208,7 +207,7 @@ namespace TF
             for (int i = 0; i < seg; i++) mb.Tri(ci, start + i, start + i + 1);
         }
 
-        static void BuildRock(MB mb, FishSpecies s)
+        static void BuildRock(MB mb)
         {
             int lat = 12, lon = 18;
             int start = mb.VertCount;
@@ -393,8 +392,6 @@ namespace TF
             mb.FlatFan(o, new Vector3(0, yc, z0 + 0.02f), inner, outer, Vector3.right);
             if (s.tail == Tail.Sword)
             {
-                // colour the sword edge with c3
-                int last = mb.VertCount;
             }
             // fin rays
             Color32 rayC = Mats.Shade(inner, 0.8f);
@@ -561,11 +558,11 @@ namespace TF
             mb.Sphere(hl, r * 0.2f, Mats.Glow(new Color32(255, 255, 255, 255)), 4, 6);
         }
 
-        static void BuildFace(MB mb, FishSpecies s, BodyModel bm, System.Random rng)
+        static void BuildFace(MB mb, FishSpecies s, BodyModel bm)
         {
             float tEye = s.Has(Feat.TubeSnout) ? 0.72f : (s.body == Body.Shark ? 0.84f : 0.8f);
             if (s.body == Body.Axolotl) tEye = 0.82f;
-            float hh = bm.Hh(tEye), ww = bm.Wh(tEye);
+            float hh = bm.Hh(tEye);
             float r = Mathf.Clamp(Mathf.Min(hh, 0.18f) * 0.33f + 0.012f, 0.018f, 0.075f) * s.eyeSize;
             if (s.body == Body.Ray) r = 0.035f * s.eyeSize;
             bool googly = s.Has(Feat.Googly);
@@ -584,8 +581,6 @@ namespace TF
                 Eye(mb, p + n * r * 0.35f, (n + Vector3.forward * 0.25f).normalized, r, googly, s);
             }
 
-            // mouth
-            Vector3 nose = bm.S(0.995f, Mathf.PI * 0.7f);
             Vector3 tip = new Vector3(0, bm.Yc(1f), 0.5f);
             float mr = Mathf.Max(0.012f, Mathf.Min(bm.H, 0.15f) * 0.18f);
             if (s.Has(Feat.TubeSnout))
@@ -708,7 +703,6 @@ namespace TF
         {
             Vector3 headTop = bm.S(0.82f, 0f);
             Vector3 tip = new Vector3(0, bm.Yc(1f), 0.5f);
-            float hh = Mathf.Max(bm.Hh(0.8f), 0.05f);
 
             if (s.Has(Feat.Whiskers))
             {
@@ -964,7 +958,6 @@ namespace TF
             const int W = 256, H = 128;
             var tex = new Texture2D(W, H, TextureFormat.RGBA32, true) { name = "fishTex_" + s.id, wrapMode = TextureWrapMode.Clamp, filterMode = FilterMode.Bilinear, anisoLevel = 2 };
             var px = new Color[W * H];
-            var rng = new System.Random(s.id * 31 + 7);
             int seed = s.id * 17;
             float ps = s.patScale;
             for (int y = 0; y < H; y++)

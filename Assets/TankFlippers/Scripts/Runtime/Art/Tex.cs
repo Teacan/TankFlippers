@@ -188,27 +188,6 @@ namespace TF
             }
         }
 
-        public static Texture2D Splat
-        {
-            get
-            {
-                if (cache.TryGetValue("splat", out var t)) return t;
-                t = New(64, 64, "splat", true, TextureWrapMode.Clamp);
-                for (int y = 0; y < 64; y++)
-                    for (int x = 0; x < 64; x++)
-                    {
-                        Vector2 p = new Vector2(x + 0.5f, y + 0.5f) / 32f - Vector2.one;
-                        float ang = Mathf.Atan2(p.y, p.x);
-                        float r = 0.55f + 0.2f * Mathf.Sin(ang * 5f) + 0.1f * Mathf.Sin(ang * 11f + 1f);
-                        float a = Mathf.Clamp01((r - p.magnitude) * 14f);
-                        t.SetPixel(x, y, new Color(1, 1, 1, a));
-                    }
-                t.Apply();
-                cache["splat"] = t;
-                return t;
-            }
-        }
-
         // ------------------------------------------------------------ UI sprites
         /// <summary>Rounded rectangle sprite with 9-slice borders.</summary>
         public static Sprite RoundRect(int radius = 24, int border = 0)
@@ -250,53 +229,6 @@ namespace TF
         public static Sprite FromTex(Texture2D t)
         {
             return Sprite.Create(t, new Rect(0, 0, t.width, t.height), new Vector2(0.5f, 0.5f), 100);
-        }
-
-        /// <summary>Diagonal stripe pattern for UI accents.</summary>
-        public static Sprite Stripes
-        {
-            get
-            {
-                if (spriteCache.TryGetValue("stripes", out var s)) return s;
-                var t = New(32, 32, "stripes", false, TextureWrapMode.Repeat);
-                for (int y = 0; y < 32; y++)
-                    for (int x = 0; x < 32; x++)
-                    {
-                        float v = ((x + y) % 16) < 8 ? 1f : 0f;
-                        t.SetPixel(x, y, new Color(1, 1, 1, v));
-                    }
-                t.Apply();
-                s = Sprite.Create(t, new Rect(0, 0, 32, 32), new Vector2(0.5f, 0.5f), 100, 0, SpriteMeshType.FullRect);
-                spriteCache["stripes"] = s;
-                return s;
-            }
-        }
-
-        public static Sprite Gradient(Color top, Color bottom)
-        {
-            string key = "grad" + ColorUtility.ToHtmlStringRGBA(top) + ColorUtility.ToHtmlStringRGBA(bottom);
-            if (spriteCache.TryGetValue(key, out var s)) return s;
-            var t = New(4, 64, key, false, TextureWrapMode.Clamp);
-            for (int y = 0; y < 64; y++)
-                for (int x = 0; x < 4; x++) t.SetPixel(x, y, Color.Lerp(bottom, top, y / 63f));
-            t.Apply();
-            s = Sprite.Create(t, new Rect(0, 0, 4, 64), new Vector2(0.5f, 0.5f), 100);
-            spriteCache[key] = s;
-            return s;
-        }
-
-        /// <summary>Left-to-right gradient with a smooth (smoothstep) falloff, e.g. a menu side shade.</summary>
-        public static Sprite GradientH(Color left, Color right)
-        {
-            string key = "gradH" + ColorUtility.ToHtmlStringRGBA(left) + ColorUtility.ToHtmlStringRGBA(right);
-            if (spriteCache.TryGetValue(key, out var s)) return s;
-            var t = New(128, 4, key, false, TextureWrapMode.Clamp);
-            for (int x = 0; x < 128; x++)
-                for (int y = 0; y < 4; y++) t.SetPixel(x, y, Color.Lerp(left, right, Mathf.SmoothStep(0, 1, x / 127f)));
-            t.Apply();
-            s = Sprite.Create(t, new Rect(0, 0, 128, 4), new Vector2(0.5f, 0.5f), 100);
-            spriteCache[key] = s;
-            return s;
         }
 
         // ------------------------------------------------------------ surfaces
@@ -474,51 +406,6 @@ namespace TF
                     px[y * S + x] = c;
                 }
             t.SetPixels(px);
-            t.Apply();
-            cache[key] = t;
-            return t;
-        }
-
-        public static Texture2D Gravel(Color a, Color b, Color c, int seed)
-        {
-            string key = "gravel" + ColorUtility.ToHtmlStringRGB(a) + seed;
-            if (cache.TryGetValue(key, out var t)) return t;
-            int S = 128;
-            t = New(S, S, key);
-            // voronoi pebbles
-            int cells = 12;
-            var pts = new Vector2[cells * cells];
-            var cols = new Color[cells * cells];
-            for (int j = 0; j < cells; j++)
-                for (int i = 0; i < cells; i++)
-                {
-                    pts[j * cells + i] = new Vector2(i + Hash(i, j, seed), j + Hash(i, j, seed + 9)) / cells;
-                    float r = Hash(i, j, seed + 33);
-                    cols[j * cells + i] = r < 0.45f ? a : (r < 0.8f ? b : c);
-                }
-            for (int y = 0; y < S; y++)
-                for (int x = 0; x < S; x++)
-                {
-                    Vector2 p = new Vector2((x + 0.5f) / S, (y + 0.5f) / S);
-                    float d1 = 9, d2 = 9; int best = 0;
-                    int ci = (int)(p.x * cells), cj = (int)(p.y * cells);
-                    for (int oj = -1; oj <= 1; oj++)
-                        for (int oi = -1; oi <= 1; oi++)
-                        {
-                            int ii = (ci + oi + cells) % cells, jj = (cj + oj + cells) % cells;
-                            Vector2 q = pts[jj * cells + ii];
-                            Vector2 dq = q - p;
-                            dq.x -= Mathf.Round(dq.x); dq.y -= Mathf.Round(dq.y);
-                            float d = dq.magnitude;
-                            if (d < d1) { d2 = d1; d1 = d; best = jj * cells + ii; }
-                            else if (d < d2) d2 = d;
-                        }
-                    float edge = Mathf.Clamp01((d2 - d1) * cells * 3f);
-                    Color col = cols[best] * (0.55f + 0.45f * edge);
-                    col *= 1f + Mathf.Clamp01(0.06f - d1) * 3f;
-                    col.a = 1;
-                    t.SetPixel(x, y, col);
-                }
             t.Apply();
             cache[key] = t;
             return t;

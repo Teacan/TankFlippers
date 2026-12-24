@@ -78,8 +78,6 @@ namespace TF
         /// <summary>Does it suit fresh / salt water? (roots, moss and meadows belong to rivers, reefs and wrecks to the sea)</summary>
         public static bool Fits(int i, Water w) => w == Water.Land || IsLand(i) ? w == Water.Land && IsLand(i) : i >= LightScreen ? true : w == Water.Salt ? i <= Space && i != Jungle || i == Slate || i == Basalt || i == Lava || i >= SandFall && i != Mangrove : i != Ocean && i != Reef && i != Kelp && i != Wreck && i != SandFall;
         public static BackDef Get(int i) => i >= 0 && i < All.Length ? All[i] : All[0];
-        public static string[] Names { get { if (names == null) { names = new string[All.Length]; for (int i = 0; i < names.Length; i++) names[i] = All[i].name; } return names; } }
-        static string[] names;
 
         static Color32 C(string h) => Mats.C32(h);
         static Color32 Mix(Color32 a, Color32 b, float t) => Flora.Mix(a, b, t);
@@ -127,7 +125,7 @@ namespace TF
                 lf.layer = Layers.Prop; skins.Add(lf.GetComponent<Renderer>());
             }
             b.skins = skins.ToArray();
-            BackLive.Attach(b, type);
+            BackLive.Attach(b);
             // how far the wall reaches into the inner box (a bulging back keeps most of it out of the fishes' way)
             b.inset = Mathf.Max(0f, w.maxD * w.reach - bulge);
             return b;
@@ -226,7 +224,6 @@ namespace TF
         }
         public float R() => (float)r.NextDouble();
         public float R(float a, float b) => a + (float)r.NextDouble() * (b - a);
-        public float Hash(float a, float b, int k = 0) => Tex.Hash(Mathf.RoundToInt(a * 1000f), Mathf.RoundToInt(b * 1000f), seed + k);
         /// <summary>Noise in feature sizes (`size` in metres of a 50 cm tank).</summary>
         public float N(float u, float y, float size, int k = 0, int oct = 3) => Tex.Fbm(u / (size * q) + 13f + k * 7f, y / (size * q) + 5f, seed + k, oct);
 
@@ -412,15 +409,15 @@ namespace TF
     /// <summary>What moves on a backdrop besides its plants: running water and sand, the foam where they land, glowing cracks.</summary>
     public class BackLive : MonoBehaviour
     {
-        TankView tv; BackWall w; int type; float q;
+        TankView tv; BackWall w; float q;
         readonly List<Material> water = new List<Material>(); readonly List<Transform> foam = new List<Transform>();
-        Material glow; float fxT; Bounds near;
+        Material glow; float fxT;
         static readonly int _FloorY = Shader.PropertyToID("_FloorY"), _Glow = Shader.PropertyToID("_GlowStrength");
 
-        public static void Attach(BackArt.Built b, int type)
+        public static void Attach(BackArt.Built b)
         {
             if (b.w.falls.Count == 0 && b.w.vents.Count == 0) return;
-            var live = b.root.AddComponent<BackLive>(); live.w = b.w; live.type = type; live.q = b.w.q;
+            var live = b.root.AddComponent<BackLive>(); live.w = b.w; live.q = b.w.q;
             foreach (var f in b.w.falls)
             {
                 var m = new Material(Mats.Toon(Color.white, f.sand ? BackArt.SandTex : BackArt.WaterTex, false, 0f, 0f, "fall")) { name = "Fall", renderQueue = 2920 };

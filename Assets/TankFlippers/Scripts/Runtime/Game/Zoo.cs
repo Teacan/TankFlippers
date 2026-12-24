@@ -177,7 +177,7 @@ namespace TF
             mb.Box(new Vector3(0, Hh * 0.5f, 0), new Vector3(W, Hh, D), wood); for (float y = 0.3f; y < Hh; y += 0.3f) mb.Box(new Vector3(0, y, 0), new Vector3(W + 0.03f, 0.025f, D + 0.03f), Mats.Shade(wood, 0.8f));
             foreach (var x in new[] { -1f, 1f }) foreach (var z in new[] { -1f, 1f }) mb.Cylinder(new Vector3(x * W * 0.5f, 0, z * D * 0.5f), Hh, 0.12f, 0.12f, 9, Mats.Shade(wood, 0.85f));
             mb.Box(new Vector3(0, 1.55f, D * 0.5f + 0.01f), new Vector3(1.9f, 1.0f, 0.06f), C("24382c")); mb.Box(new Vector3(0, 1.0f, D * 0.5f + 0.2f), new Vector3(2.2f, 0.08f, 0.5f), trim); mb.Box(new Vector3(0, 2.1f, D * 0.5f + 0.04f), new Vector3(2.1f, 0.1f, 0.1f), trim);
-            mb.Push(new Vector3(0, Hh - 0.1f, 0), Quaternion.Euler(0, 45f, 0), new Vector3(1.12f, 1f, 1.12f)); for (int i = 0; i < 4; i++) mb.Cylinder(new Vector3(0, i * 0.42f, 0), 0.52f, 2.75f - i * 0.68f, 2.0f - i * 0.66f, 4, Mats.Shade(straw, 1f - i * 0.05f), true, false); mb.Pop();
+            mb.Push(new Vector3(0, Hh - 0.1f, 0), Quaternion.Euler(0, 45f, 0), new Vector3(1.12f, 1f, 1.12f)); for (int i = 0; i < 4; i++) mb.Cylinder(new Vector3(0, i * 0.42f, 0), 0.52f, 2.75f - i * 0.68f, 2.0f - i * 0.66f, 4, Mats.Shade(straw, 1f - i * 0.05f), true); mb.Pop();
             var go = EnvArt.Obj("ZooHut", mb, root, pos, yaw, false); var bc = go.AddComponent<BoxCollider>(); bc.center = new Vector3(0, Hh * 0.5f, 0.05f); bc.size = new Vector3(W + 0.2f, Hh, D + 0.4f);
             Label(go.transform, sign, new Vector3(0, 2.26f, D * 0.5f + 0.13f), 0, 0.26f, H("fff4d0"));
         }
@@ -309,7 +309,7 @@ namespace TF
             }
             // ================================================== FLAMINGOS
             {
-                var pen = Rect.MinMaxRect(-28.6f, 0.4f, -20.5f, 9.6f); LogFence(root, 0.95f, C("e8dcc0"), new Vector3(-29f, 0, 10.1f), new Vector3(-20.1f, 0, 10.1f), new Vector3(-20.1f, 0, -0.4f)); RockWall(root, r, new Vector3(-29.2f, 0, -0.7f), new Vector3(-20.3f, 0, -0.7f), 1.9f, rock, 0.6f);
+                LogFence(root, 0.95f, C("e8dcc0"), new Vector3(-29f, 0, 10.1f), new Vector3(-20.1f, 0, 10.1f), new Vector3(-20.1f, 0, -0.4f)); RockWall(root, r, new Vector3(-29.2f, 0, -0.7f), new Vector3(-20.3f, 0, -0.7f), 1.9f, rock, 0.6f);
                 Patch(gm, new Vector3(-24.6f, 0.012f, 4.9f), 4.7f, 5.0f, 4f, 0.03f, 23, sand, C("d8c890")); PondPatch(gm, new Vector3(-24.6f, 0.02f, 4.7f), 3.4f, 3.6f, 24, C("ecdcae"));
                 var bm = new MB(); Reeds(bm, r, new Vector3(-27.4f, 0, 1.6f), 0.7f, 26); Reeds(bm, r, new Vector3(-27.6f, 0, 8.2f), 0.7f, 26); Reeds(bm, r, new Vector3(-21.4f, 0, 1.0f), 0.4f, 14); Boulder(bm, new Vector3(-24.2f, 0.1f, 4.4f), new Vector3(0.7f, 0.35f, 0.6f), r, rock); EnvArt.Obj("Reeds", bm, root, Vector3.zero, 0, false);
                 PalmTree(root, new Vector3(-28.0f, 0, 5.2f), r, 0.95f); var no = new List<Vector3> { new Vector3(-24.2f, 4.4f, 0.6f), new Vector3(-28.0f, 5.2f, 0.4f) };
@@ -381,7 +381,7 @@ namespace TF
                 var bm = new MB(); Bamboo(bm, r, new Vector3(-7.4f, 0, -31.0f), 1.7f, 3.4f, 34, 5.0f); Bamboo(bm, r, new Vector3(0, 0, -34.0f), 7.5f, 0.6f, 42, 5.4f); Bamboo(bm, r, new Vector3(7.8f, 0, -30.4f), 1.3f, 3.0f, 26, 4.6f); EnvArt.Obj("Bamboo", bm, root, Vector3.zero, 0, false);
                 // a red pavilion on a platform
                 bm = new MB(); Color32 lac = C("c83a2a"), tile = C("3a6a5a"); bm.Box(new Vector3(0, 0.25f, -30.2f), new Vector3(5.0f, 0.5f, 3.6f), C("b8946a")); foreach (var x in new[] { -2.1f, 2.1f }) foreach (var z in new[] { -31.6f, -28.8f }) bm.Cylinder(new Vector3(x, 0.5f, z), 2.5f, 0.12f, 0.12f, 10, lac); bm.Box(new Vector3(0, 2.95f, -30.2f), new Vector3(4.6f, 0.2f, 3.2f), lac);
-                bm.Push(new Vector3(0, 3.0f, -30.2f), Quaternion.Euler(0, 45f, 0), new Vector3(1.25f, 1f, 1f)); bm.Cylinder(Vector3.zero, 0.35f, 3.5f, 2.6f, 4, tile, true, false); bm.Cylinder(new Vector3(0, 0.35f, 0), 1.1f, 2.6f, 0.3f, 4, Mats.Shade(tile, 1.1f), true, false); bm.Sphere(new Vector3(0, 1.5f, 0), 0.22f, C("e8b83c"), 7, 9); bm.Pop();
+                bm.Push(new Vector3(0, 3.0f, -30.2f), Quaternion.Euler(0, 45f, 0), new Vector3(1.25f, 1f, 1f)); bm.Cylinder(Vector3.zero, 0.35f, 3.5f, 2.6f, 4, tile, true); bm.Cylinder(new Vector3(0, 0.35f, 0), 1.1f, 2.6f, 0.3f, 4, Mats.Shade(tile, 1.1f), true); bm.Sphere(new Vector3(0, 1.5f, 0), 0.22f, C("e8b83c"), 7, 9); bm.Pop();
                 HouseArt.Beam(bm, new Vector3(0, 0.0f, -26.9f), new Vector3(0, 0.44f, -28.5f), 1.6f, 0.12f, C("a88458")); Boulder(bm, new Vector3(-3.6f, 0.2f, -24.6f), new Vector3(1.0f, 0.6f, 0.8f), r, rock); bm.Tube(new[] { new Vector3(-6.6f, 0.3f, -23.6f), new Vector3(-4.6f, 0.36f, -21.8f) }, new[] { 0.3f, 0.26f }, 10, C("8a6a48")); EnvArt.Obj("PandaPavilion", bm, root, Vector3.zero, 0, false);
                 var no = new List<Vector3> { new Vector3(-7.4f, -31.0f, 3.2f), new Vector3(7.8f, -30.4f, 2.8f), new Vector3(0, -30.2f, 3.2f), new Vector3(5.6f, -22.0f, 1.5f), new Vector3(-3.6f, -24.6f, 1.0f), new Vector3(-5.6f, -22.7f, 1.4f), new Vector3(1.4f, -20.2f, 0.9f), new Vector3(-1.2f, -19.8f, 0.7f) }; var pen = Rect.MinMaxRect(-9.0f, -33.0f, 9.0f, -17.7f);
                 zv.Add(Kind.PandaSit, Mode.Sit, pen, 0, 1.2f, null, new Vector3(1.4f, 0, -20.2f), 6f); zv.Add(Kind.PandaSit, Mode.Sit, pen, 0, 0.72f, null, new Vector3(-1.2f, 0, -19.8f), -12f); zv.Add(Kind.PandaSit, Mode.Sit, pen, 0.5f, 1.1f, null, new Vector3(0.8f, 0, -29.6f), 14f); zv.Add(Kind.Panda, Mode.Walk, pen, 0, 1.2f, no, new Vector3(-2.4f, 0, -22.4f), 60); zv.Add(Kind.Panda, Mode.Walk, pen, 0, 1.1f, no, new Vector3(6.4f, 0, -25.6f), 200);
@@ -432,7 +432,7 @@ namespace TF
             }
             info.van = new Vector3(-13f, 0, 42.6f); info.vanYaw = 90; Van(root, info.van, info.vanYaw);
             Spawns(info, new Vector3(0, 0.08f, 38.8f), 180);
-            info.bucketPos = new Vector3(3.2f, 0, 38.2f); info.trashPos = new Vector3(-7.6f, 0, 38.6f); Station(root, IK.Trash, TrashBin(C("3a7a4a")), info.trashPos, 0, "TRASH", H("c8ffc8"));
+            info.trashPos = new Vector3(-7.6f, 0, 38.6f); Station(root, IK.Trash, TrashBin(C("3a7a4a")), info.trashPos, 0, "TRASH", H("c8ffc8"));
             info.driveArea = Rect.MinMaxRect(-28.5f, 38f, 28.5f, front + 8f);
             info.visitSpots.AddRange(new[] { new Vector3(-4.4f, 0, 22f), new Vector3(-4.6f, 0, 29.4f), new Vector3(4.6f, 0, 20.8f), new Vector3(4.4f, 0, 31f), new Vector3(-10.6f, 0, 15.4f), new Vector3(-18.4f, 0, 15.2f), new Vector3(10.4f, 0, 15.4f), new Vector3(18.8f, 0, 14.6f), new Vector3(24.2f, 0, 12.2f), new Vector3(-23.6f, 0, 12.4f),
                 new Vector3(-18.6f, 0, 7.4f), new Vector3(-18.6f, 0, 2.6f), new Vector3(-18.6f, 0, -4.4f), new Vector3(-18.6f, 0, -7.4f), new Vector3(18.6f, 0, 7.4f), new Vector3(18.6f, 0, 2.6f), new Vector3(18.6f, 0, -2.6f), new Vector3(18.6f, 0, -7.6f), new Vector3(-24.6f, 0, -15.2f), new Vector3(-16.6f, 0, -15.4f), new Vector3(-0.4f, 0, -15.4f), new Vector3(2.6f, 0, -15.2f), new Vector3(15.8f, 0, -15.4f), new Vector3(24.4f, 0, -15.2f) });

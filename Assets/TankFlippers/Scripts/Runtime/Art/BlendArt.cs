@@ -109,7 +109,6 @@ namespace TF
 
         /// <summary>Adds a model to a mesh builder.</summary>
         public static void Put(MB mb, string name, Vector3 pos, Quaternion rot, float s, Color32? tint = null) => mb.Append(Mesh(name), Matrix4x4.TRS(pos, rot, Vector3.one * s), tint ?? White);
-        public static void Put(MB mb, string name, Matrix4x4 m, Color32? tint = null) => mb.Append(Mesh(name), m, tint ?? White);
         static readonly Color32 White = new Color32(255, 255, 255, 255);
     }
 }

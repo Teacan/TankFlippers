@@ -9,8 +9,6 @@ namespace TF
     {
         public bool Land => spec.water == Water.Land;
         Transform lidFlap; float lidOpen, lidHold; Light heat; float heatWant, heatShown; Color heatCol; int mister; float mistT;
-        /// <summary>How far the lid stands open (0 shut, 1 all the way).</summary>
-        public float LidOpen => lidOpen;
         const float LidH = 0.006f;
 
         void BuildTerra()

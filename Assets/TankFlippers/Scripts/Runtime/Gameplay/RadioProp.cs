@@ -9,7 +9,7 @@ namespace TF
         static Color32 C(string h) => Mats.C32(h);
         static Color32 G(string h) => Mats.Glow(Mats.C32(h));
         Transform[] cones; Transform needle; Transform[] notes; float[] noteT; Vector3[] noteDir;
-        float spawn; int lastBeat; Vector3 home; Quaternion homeR;
+        int lastBeat; Vector3 home; Quaternion homeR;
 
         /// <summary>The case (origin bottom centre, front = +Z), 52 cm wide.</summary>
         public static MB Case()

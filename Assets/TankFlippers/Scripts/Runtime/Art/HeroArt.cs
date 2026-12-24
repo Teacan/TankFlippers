@@ -610,7 +610,7 @@ namespace TF
                 var fm = Node(c, "Fist", t, wrist + rot * (BodyArt.FistCentre * a.hand));
                 var hd = Node(c, "Hand", t, V(0, wrist.y - 0.0535f * a.hand, 0.012f));
                 if (right) { c.rig.armR = t; c.rig.gripR = gg; c.rig.openR = og; c.rig.palmR = pm; c.rig.fistR = fm; c.rig.handR = hd; }
-                else { c.rig.armL = t; c.rig.gripL = gg; c.rig.openL = og; c.rig.palmL = pm; c.rig.fistL = fm; c.rig.handL = hd; }
+                else { c.rig.armL = t; c.rig.gripL = gg; c.rig.openL = og; c.rig.palmL = pm; c.rig.handL = hd; }
             }
         }
 

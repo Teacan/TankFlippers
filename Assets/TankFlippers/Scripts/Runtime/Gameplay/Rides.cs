@@ -173,7 +173,7 @@ namespace TF
             {
                 float wh = t.v.transform.eulerAngles.y + lhead;
                 var side = Quaternion.Euler(0, wh, 0) * Vector3.right * (Radius(p) + 0.035f);
-                var seatW = SeatWorld(p, t, Quaternion.Euler(0, wh, 0));
+                var seatW = SeatWorld(p, t);
                 PlayerController.I.transform.position = seatW + side;
             }
             myProp = -1;
@@ -199,7 +199,7 @@ namespace TF
                 foreach (var r in np.rig.rends) if (r != null) r.shadowCastingMode = on ? UnityEngine.Rendering.ShadowCastingMode.On : UnityEngine.Rendering.ShadowCastingMode.ShadowsOnly;
         }
 
-        Vector3 SeatWorld(PropRt p, TankRt t, Quaternion frame) => t.v.transform.TransformPoint(lpos) + Quaternion.Euler(0, t.v.transform.eulerAngles.y + lhead, 0) * kind.seat * Scale(p);
+        Vector3 SeatWorld(PropRt p, TankRt t) => t.v.transform.TransformPoint(lpos) + Quaternion.Euler(0, t.v.transform.eulerAngles.y + lhead, 0) * kind.seat * Scale(p);
 
         void Update()
         {
@@ -409,7 +409,7 @@ namespace TF
         }
 
         /// <summary>Called by PlayerTools while driving: prompts, honking, getting out.</summary>
-        public void DriveInput(float dt, out string prompt, out string prompt2)
+        public void DriveInput(out string prompt, out string prompt2)
         {
             prompt = "[E] Get out";
             prompt2 = (kind.mode == RideMode.Fly ? "[W]/[S] [A]/[D] fly · [Space]/[Ctrl] up / down" : kind.mode == RideMode.Ground ? "[W]/[S] drive · [A]/[D] steer" : "[W]/[S] paddle · [A]/[D] steer")

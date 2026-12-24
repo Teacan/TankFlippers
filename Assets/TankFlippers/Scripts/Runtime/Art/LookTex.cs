@@ -400,7 +400,7 @@ namespace TF
                             float r = 0.05f + 0.022f * H(k, 1, 51), x = Wrap(u - H(k, 2, 51)), y = Wrap(v - H(k, 3, 51)); float d = Len(x, y) - r; if (d > 0.02f) continue;
                             float t = H(k, 4, 51); bool silver = t > 0.88f, gem = t > 0.8f && t <= 0.84f; var col = silver ? new Color(0.83f, 0.87f, 0.92f) : Color.Lerp(a, b, t * 0.7f);
                             if (gem) { d = Mathf.Max(Mathf.Abs(x), Mathf.Abs(y)) * 0.7f + (Mathf.Abs(x) + Mathf.Abs(y)) * 0.35f - r * 0.62f; col = t > 0.82f ? new Color(0.9f, 0.25f, 0.35f) : new Color(0.25f, 0.75f, 0.6f); Fill(d - 0.005f, Sh(b, 0.5f), 0.7f); Fill(d, col); Fill(d + 0.014f, Sh(col, 1.3f)); continue; }
-                            Fill(d - 0.006f, Sh(b, 0.5f), 0.6f); Fill(d, col); Line(d + 0.011f, 0.004f, Sh(col, 0.78f)); float an = Mathf.Atan2(y, x); Rot(ref x, ref y, t * 360f);
+                            Fill(d - 0.006f, Sh(b, 0.5f), 0.6f); Fill(d, col); Line(d + 0.011f, 0.004f, Sh(col, 0.78f)); Rot(ref x, ref y, t * 360f);
                             if (k % 3 == 0) Fish(x, y, r * 1.15f, Sh(col, 0.76f), Sh(col, 0.68f)); else Fill(Star(x, y, r * 0.5f, 0.45f, 5), Sh(col, 0.78f)); Soft(Ell(x + r * 0.35f, y - r * 0.4f, r * 0.4f, r * 0.2f), 0.012f, Color.white, 0.5f);
                         }
                         break;

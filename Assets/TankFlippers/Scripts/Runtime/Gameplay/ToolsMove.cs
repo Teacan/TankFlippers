@@ -18,7 +18,6 @@ namespace TF
         bool ghostIsOk;
         int gridFrame;
 
-        public bool MovingTank => moveTank >= 0;
         public void TestBeginMove(TankRt t) => BeginMove(t);
 
         /// <summary>Empty hands, aiming at a display tank in the shop: [Hold F] picks it up for moving.</summary>
@@ -63,7 +62,7 @@ namespace TF
         }
 
         /// <summary>Runs instead of the hands while a tank is being moved (true: it took the frame).</summary>
-        bool MoveUpdate(PropRt held, float dt)
+        bool MoveUpdate(PropRt held)
         {
             var w = World.I;
             if (held != null || w == null || w.locId != 0 || !w.tanks.TryGetValue(moveTank, out var t) || t.v == null || PlayerController.Cam == null) { EndMove(); return false; }

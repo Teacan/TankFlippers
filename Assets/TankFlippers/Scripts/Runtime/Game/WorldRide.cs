@@ -95,7 +95,7 @@ namespace TF
         }
 
         /// <summary>11: honk (the sound depends on the vehicle; fish nearby get a fright from the moving vehicle anyway).</summary>
-        void TinyHonk(ulong from, NetPlayer np)
+        void TinyHonk(ulong from)
         {
             int id = RideOf(from);
             if (id < 0 || !props.TryGetValue(id, out var p)) return;

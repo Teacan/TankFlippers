@@ -130,7 +130,7 @@ namespace TF
         public void Show(bool on) { if (gameObject.activeSelf != on) gameObject.SetActive(on); }
 
         /// <summary>Every frame the tool works: the foam round the sponge (0..1 = how hard it scrubs), water pulsing in the hose.</summary>
-        public void Work(float k, float grime, float dt)
+        public void Work(float k, float dt)
         {
             if (foam != null)
             {
@@ -242,9 +242,6 @@ namespace TF
         }
 
         public void ShowArm(bool on) { if (arm != null) arm.Show(on); }
-
-        /// <summary>Finger pose of the local arm (0 open … 1 fist), eased.</summary>
-        public void SetFingers(float curl, float thumb) { if (arm != null) arm.SetHand(curl, thumb); }
 
         /// <summary>Sponge colour shifts from fresh yellow to murky green-brown as it soaks up grime.</summary>
         public void SetGrime(float g)

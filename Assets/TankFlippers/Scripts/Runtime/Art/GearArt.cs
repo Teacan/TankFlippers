@@ -44,7 +44,7 @@ namespace TF
             {
                 float z = TankZ(i);
                 Color32 body = i == 0 ? C("3fcfa0") : C("3f8ff0"), band = Mats.Shade(body, 0.72f), hc = HoseColors[i];
-                mb.Cylinder(new Vector3(0, 0.69f, z), 1.3f, 0.66f, 0.66f, 22, body, false, true, 3);
+                mb.Cylinder(new Vector3(0, 0.69f, z), 1.3f, 0.66f, 0.66f, 22, body, false, 3);
                 mb.Sphere(new Vector3(0, 1.99f, z), new Vector3(0.66f, 0.2f, 0.66f), body, 6, 22);
                 mb.Cylinder(new Vector3(0, 2.13f, z), 0.1f, 0.17f, 0.17f, 12, band);
                 foreach (var y in new[] { 0.82f, 1.36f, 1.88f }) mb.Cylinder(new Vector3(0, y, z), 0.06f, 0.675f, 0.675f, 22, band, false);
@@ -175,7 +175,7 @@ namespace TF
                     mb.Cylinder(new Vector3(0, 0.035f, 0), 0.013f, 0.0103f, 0.0094f, 8, tip);
                     mb.Pop();
                 }
-            if (tier >= 3) { mb.Push(new Vector3(0, -0.018f, -0.09f), Quaternion.Euler(-90, 0, 0)); mb.Cylinder(Vector3.zero, 0.008f, 0.02f, 0.015f, 6, G("9ff6ff"), true, false); mb.Pop(); } // the diamond
+            if (tier >= 3) { mb.Push(new Vector3(0, -0.018f, -0.09f), Quaternion.Euler(-90, 0, 0)); mb.Cylinder(Vector3.zero, 0.008f, 0.02f, 0.015f, 6, G("9ff6ff"), true); mb.Pop(); } // the diamond
             // swan neck into the pole
             mb.Tube(new List<Vector3> { new Vector3(0, 0.03f, -0.08f), new Vector3(0, 0.075f, -0.094f), new Vector3(0, 0.12f, -0.09f), new Vector3(0, 0.165f, -0.072f), new Vector3(0, 0.2f, -0.065f) },
                 new[] { 0.017f, 0.0165f, 0.015f, 0.0145f, 0.0145f }, 10, head);

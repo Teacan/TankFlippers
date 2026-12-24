@@ -12,7 +12,7 @@ namespace TF
         public Quaternion armTarget = Quaternion.identity;
         public bool armOverrideL;          // NetPlayer aims the left arm (carrying with both hands)
         public Quaternion armTargetL = Quaternion.identity;
-        public Transform palmR, palmL, fistR, fistL; // markers on each hand: the palm's centre, the middle of the fist
+        public Transform palmR, palmL, fistR; // markers on each hand: the palm's centre, the middle of the fist
         public float height = 1.75f;
         /// <summary>The playable characters are chibi: big heads on short legs, eyes at 1.0 to 1.4 m, while their players looked
         /// out from 1.62 m. `size` scales the whole figure up towards the camera's height (sizeK); where they have to fit into
@@ -33,7 +33,6 @@ namespace TF
         public float emoteT;
         public NetPlayer owner;        // whose body this is (null: a townsperson, a menu figure): their high five
         public Vector3 lookAt; public bool hasLook;
-        public float scrub;            // 0..1 arm working
         public float swim;             // 0..1 swimming (a shrunk player in a tank): crawl when moving, treading water when not
         public GameObject[] faces;     // one per BodyArt expression (null for robots)
         public int expr;               // expression to show (BodyArt.Expr*)
@@ -385,7 +384,7 @@ namespace TF
             float H = l.height, Wd = l.width;
             var body = new GameObject("Body").transform; body.SetParent(root.transform, false);
             rig.body = body;
-            Color32 skin = C(l.skin), shirt = C(l.shirt), pants = C(l.pants), hair = C(l.hair), shoes = C(l.shoes), acc = C(l.accent);
+            Color32 skin = C(l.skin), shirt = C(l.shirt), pants = C(l.pants), shoes = C(l.shoes), acc = C(l.accent);
             // torso
             var mb = new MB();
             if (l.robot)
@@ -404,7 +403,6 @@ namespace TF
             var head = new GameObject("Head").transform; head.SetParent(body, false); head.localPosition = new Vector3(0, 1.36f * H, 0);
             rig.head = head;
             var hb = new MB();
-            Transform eyesT = null;
             if (l.robot)
             {
                 hb.Cylinder(new Vector3(0, -0.04f, 0), 0.06f, 0.14f, 0.14f, 12, shirt);
@@ -453,7 +451,7 @@ namespace TF
             rig.gripL = rig.armL.Find("ArmLGrip") ? rig.armL.Find("ArmLGrip").gameObject : null;
             rig.openL = rig.armL.Find("ArmLOpen") ? rig.armL.Find("ArmLOpen").gameObject : null;
             rig.palmR = rig.armR.Find("Palm"); rig.fistR = rig.armR.Find("Fist");
-            rig.palmL = rig.armL.Find("Palm"); rig.fistL = rig.armL.Find("Fist");
+            rig.palmL = rig.armL.Find("Palm");
             rig.legL = Limb(root.transform, "LegL", new Vector3(-0.11f * Wd, 0.72f * H, 0), 0.72f * H, 0.085f, pants, shoes, layer, false, out _, l);
             rig.legR = Limb(root.transform, "LegR", new Vector3(0.11f * Wd, 0.72f * H, 0), 0.72f * H, 0.085f, pants, shoes, layer, false, out _, l);
             rig.height = 1.75f * H;

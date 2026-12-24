@@ -24,8 +24,6 @@ namespace TF
         int builtKey = -1;
         static readonly Dictionary<string, Mesh> cache = new Dictionary<string, Mesh>();
 
-        public Transform Hand => hand;
-
         public static ArmRig Create(string name, Transform parent, CharLook look, bool right, Material mat, int layer = -1)
         {
             var go = new GameObject(name);

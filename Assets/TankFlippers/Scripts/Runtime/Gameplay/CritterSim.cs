@@ -7,7 +7,7 @@ namespace TF
     public class CritterMind
     {
         public enum Do : byte { Think, Walk, Rest, ToDoor, Enter, Inside, Leave, ToWall, Wall, OffWall }
-        public Do doing; public float wait, stuck, hop, hopWait, side = 1, wave, cool; public Vector3 goal; public int wall; public TerraMap.Cave cave; public bool sun, placed; public float y0;
+        public Do doing; public float wait, stuck, hop, hopWait, side = 1, wave, cool; public Vector3 goal; public int wall; public TerraMap.Cave cave; public bool sun, placed;
         /// <summary>Swimmers: 0 = along the surface, 1 = along the bottom of the pool.</summary>
         public float dive;
         /// <summary>Tree snakes: the branch it hangs over (index into the map's perches) and which map that was.</summary>
@@ -92,7 +92,7 @@ namespace TF
 
         void Tri(Vector3 a, Vector3 b, Vector3 c)
         {
-            float fx = (nx - 1) / sx, fz = (nz - 1) / sz; Vector2 A = new Vector2((a.x / sx + 0.5f) * (nx - 1), (a.z / sz + 0.5f) * (nz - 1)), B = new Vector2((b.x / sx + 0.5f) * (nx - 1), (b.z / sz + 0.5f) * (nz - 1)), C = new Vector2((c.x / sx + 0.5f) * (nx - 1), (c.z / sz + 0.5f) * (nz - 1));
+            Vector2 A = new Vector2((a.x / sx + 0.5f) * (nx - 1), (a.z / sz + 0.5f) * (nz - 1)), B = new Vector2((b.x / sx + 0.5f) * (nx - 1), (b.z / sz + 0.5f) * (nz - 1)), C = new Vector2((c.x / sx + 0.5f) * (nx - 1), (c.z / sz + 0.5f) * (nz - 1));
             Dot(A, a.y); Dot(B, b.y); Dot(C, c.y);
             int i0 = Mathf.Max(0, Mathf.CeilToInt(Mathf.Min(A.x, Mathf.Min(B.x, C.x)))), i1 = Mathf.Min(nx - 1, Mathf.FloorToInt(Mathf.Max(A.x, Mathf.Max(B.x, C.x)))), j0 = Mathf.Max(0, Mathf.CeilToInt(Mathf.Min(A.y, Mathf.Min(B.y, C.y)))), j1 = Mathf.Min(nz - 1, Mathf.FloorToInt(Mathf.Max(A.y, Mathf.Max(B.y, C.y))));
             float d = (B.y - C.y) * (A.x - C.x) + (C.x - B.x) * (A.y - C.y); if (Mathf.Abs(d) < 1e-6f) return;
@@ -157,7 +157,7 @@ namespace TF
         static bool Tree(Critter c) => c.model == "EmeraldTreeBoa" || c.model == "GreenTreePython";
         /// <summary>`wet` = 7 tells every peer that it hangs over a branch.</summary>
         public const byte Perched = 7;
-        static bool OnPerch(TerraMap map, List<FishAgent> all, FishAgent a, CritterMind m, float dt)
+        static bool OnPerch(TerraMap map, List<FishAgent> all, FishAgent a, CritterMind m)
         {
             map.Climbers(); int n = map.perches.Count; if (n == 0) { m.perch = -1; return false; }
             if (m.perch < 0 || m.perchMap != map.built)
@@ -249,7 +249,7 @@ namespace TF
                 if (dist < r) { fear = 1f - dist / r; away = d; away.y = a.surf == 0 ? 0 : away.y; if (away.sqrMagnitude < 1e-6f) away = Vector3.right; away.Normalize(); a.stress = Mathf.Min(1f, a.stress + dt * fear * 0.6f); }
             }
             a.stress = Mathf.Max(0, a.stress - dt * 0.05f); a.puff = Mathf.MoveTowards(a.puff, fear > 0.05f ? Mathf.Clamp01(0.5f + fear) : 0, dt * (fear > 0.05f ? 4f : 0.35f));
-            if (a.surf == 0 && Tree(c)) { if (OnPerch(map, all, a, m, dt)) return; if (a.wet == Perched) a.wet = 0; }
+            if (a.surf == 0 && Tree(c)) { if (OnPerch(map, all, a, m)) return; if (a.wet == Perched) a.wet = 0; }
             bool shy = c.kind == CritKind.Tortoise || c.kind == CritKind.Snail || c.kind == CritKind.Turtle && over < 0.02f && (!pool.on || !pool.Wet(In(a.pos + (pool.deep - a.pos).normalized * 0.12f), wade)); // (pulls everything in and waits)
             if (fear > 0.05f && !shy)
             {
@@ -263,7 +263,7 @@ namespace TF
 
             if (afloat && !swims) { pace = Mathf.Max(pace, c.water == 3 ? 1.5f : 0.75f); if (m.doing != CritterMind.Do.Walk || pool.Wet(m.goal, wade) && fear <= 0.05f) { m.doing = CritterMind.Do.Walk; m.wait = 0; m.goal = pool.Nearest(a.pos, false, 0f, In); } } // (that was not the plan: out again)
             // ---------------- what next
-            if (a.eager && fear <= 0.05f && a.surf > 0 && m.doing != CritterMind.Do.OffWall) { m.doing = CritterMind.Do.OffWall; m.goal = Foot(t, map, pool, a, avoid, wade); m.wait = 0; } // (dinner: down from the wall)
+            if (a.eager && fear <= 0.05f && a.surf > 0 && m.doing != CritterMind.Do.OffWall) { m.doing = CritterMind.Do.OffWall; m.goal = Foot(t, pool, a, avoid, wade); m.wait = 0; } // (dinner: down from the wall)
             if (a.eager && fear <= 0.05f && a.surf == 0 && m.doing != CritterMind.Do.Enter && m.doing != CritterMind.Do.Leave && m.doing != CritterMind.Do.Inside)
             {
                 m.cool -= dt; if (m.cool <= 0 || m.doing != CritterMind.Do.Walk) { m.cool = Rnd(rng, 0.8f, 2.2f); m.doing = CritterMind.Do.Walk; m.goal = In(t.feedAt + new Vector3(Rnd(rng, -0.1f, 0.1f), 0, Rnd(rng, -0.09f, 0.09f))); var to = m.goal - a.pos; to.y = 0; if (!snake && to.magnitude > L * 0.45f) m.goal -= to.normalized * L * 0.42f; if (avoid) m.goal = pool.Nearest(m.goal, false, 0f, In); else if (swims && pool.on) m.dive = 0; m.wait = 0; }
@@ -285,7 +285,7 @@ namespace TF
                 m.stuck = 0; a.speed01 = Mathf.MoveTowards(a.speed01, 0, dt * 5f);
                 switch (m.doing)
                 {
-                    case CritterMind.Do.ToDoor: if (left < 0.08f) { m.doing = CritterMind.Do.Enter; m.goal = m.cave.inside; m.y0 = a.pos.y; return; } break;
+                    case CritterMind.Do.ToDoor: if (left < 0.08f) { m.doing = CritterMind.Do.Enter; m.goal = m.cave.inside; return; } break;
                     case CritterMind.Do.Enter: m.doing = CritterMind.Do.Inside; m.wait = Rnd(rng, 7f, 20f); return;
                     case CritterMind.Do.ToWall: if (left < 0.09f) { a.surf = (byte)m.wall; m.doing = CritterMind.Do.Wall; m.goal = WallSpot(t, pool, m.wall, L, rng); a.yaw = 0; a.pitch = 0; a.pos.y += L * 0.3f; Cling(t, a); return; } break;
                 }
@@ -338,14 +338,13 @@ namespace TF
         }
 
         // ------------------------------------------------------------------ walls and glass
-        static bool WallOk(TankRt t, int w) => t.v.spec.shape == 0 && (w != 1 || true);
         static void Cling(TankRt t, FishAgent a)
         {
             a.wet = 0;             var s = t.v.spec.size; const float e = 0.003f;
             switch (a.surf) { case 1: a.pos.z = t.v.BackZ(a.pos.x, 0.02f, a.pos.y - 0.02f, a.pos.y + 0.02f) + e; break; case 2: a.pos.x = -s.x * 0.5f + e; break; case 3: a.pos.x = s.x * 0.5f - e; break; case 4: a.pos.z = s.z * 0.5f - e; break; }
         }
         /// <summary>Where on its wall it can get down: straight below, or the nearest place with dry feet.</summary>
-        static Vector3 Foot(TankRt t, TerraMap map, PoolSense pool, FishAgent a, bool avoid, float wade)
+        static Vector3 Foot(TankRt t, PoolSense pool, FishAgent a, bool avoid, float wade)
         {
             var g = a.pos; g.y = t.v.baseY - 0.05f; if (!avoid) return g; var s = t.v.spec.size; bool across = a.surf == 1 || a.surf == 4; float best = 99f; var at = g; float L = a.sp.length * 0.4f; var n = Nrm[a.surf];
             for (int i = 0; i <= 16; i++) { var p = g; if (across) p.x = Mathf.Lerp(-s.x * 0.44f, s.x * 0.44f, i / 16f); else p.z = Mathf.Lerp(-s.z * 0.4f, s.z * 0.4f, i / 16f); var q = p + n * L; if (pool.Wet(q, wade)) continue; float d = (p - a.pos).sqrMagnitude; if (d < best) { best = d; at = p; } }
@@ -379,7 +378,7 @@ namespace TF
             var c = a.sp.critter; float L = a.sp.length, wade = Wade(a.sp); bool avoid = pool.on && (c.water == 0 || c.water == 3), dry = pool.on && c.water == 0; var s = t.v.spec.size; m.sun = false; m.dive = pool.on && c.water == 2 ? Dive(c, rng) : 0; m.side = rng.NextDouble() < 0.5 ? 1 : -1; double dice = rng.NextDouble();
             if (a.surf > 0)
             {
-                if (dice < 0.42 || a.eager) { m.doing = CritterMind.Do.OffWall; m.goal = Foot(t, map, pool, a, avoid, wade); }
+                if (dice < 0.42 || a.eager) { m.doing = CritterMind.Do.OffWall; m.goal = Foot(t, pool, a, avoid, wade); }
                 else { m.doing = CritterMind.Do.Wall; m.goal = WallSpot(t, pool, a.surf, L, rng); }
                 return;
             }
@@ -394,7 +393,7 @@ namespace TF
             // up a wall
             if (Sticky(c) && t.v.spec.shape == 0 && dice > 0.3 && s.y > L * 1.5f)
             {
-                int w = 1 + rng.Next(4); if (rng.NextDouble() < 0.4) w = 1; float gap = L * 0.36f; var p = a.pos; if (w == 2) p.x = -s.x * 0.5f; else if (w == 3) p.x = s.x * 0.5f; else if (w == 4) p.z = s.z * 0.5f; else p.z = -s.z * 0.5f; if (w == 1 || w == 4) p.x = Rnd(rng, -s.x * 0.35f, s.x * 0.35f); else p.z = Rnd(rng, -s.z * 0.2f, s.z * 0.3f);
+                int w = 1 + rng.Next(4); if (rng.NextDouble() < 0.4) w = 1; var p = a.pos; if (w == 2) p.x = -s.x * 0.5f; else if (w == 3) p.x = s.x * 0.5f; else if (w == 4) p.z = s.z * 0.5f; else p.z = -s.z * 0.5f; if (w == 1 || w == 4) p.x = Rnd(rng, -s.x * 0.35f, s.x * 0.35f); else p.z = Rnd(rng, -s.z * 0.2f, s.z * 0.3f);
                 m.wall = w; m.goal = In(p); if (map.H(m.goal.x, m.goal.z) - map.Bed(m.goal.x, m.goal.z) < 0.12f && !(pool.on && (pool.Wet(m.goal, wade) || dry && !pool.DryWay(a.pos, m.goal, wade)))) { m.doing = CritterMind.Do.ToWall; return; }
             }
             // somewhere else: climbers like it high up

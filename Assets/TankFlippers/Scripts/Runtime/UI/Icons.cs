@@ -9,7 +9,6 @@ namespace TF
         public const int Layer = 31;
         static Icons inst;
         Camera cam;
-        Light key;
         readonly Dictionary<string, RenderTexture> cache = new Dictionary<string, RenderTexture>();
         readonly Queue<(string key, RenderTexture rt, System.Action<Transform> build, Vector3 view, string focus)> queue = new Queue<(string, RenderTexture, System.Action<Transform>, Vector3, string)>();
         static readonly Vector3 Stage = new Vector3(0, -800, 0);

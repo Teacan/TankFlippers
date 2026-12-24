@@ -26,7 +26,6 @@ namespace TF
         public NetPlayer aimPlayer;
         public Npc aimNpc;
         public Vector3 aimPoint;
-        public bool aimValid;
         public Water hoseType = Water.Fresh;
         public float holdProgress;
 
@@ -46,7 +45,7 @@ namespace TF
         public bool engaged;                 // a contact tool is touching something right now
         Vector3 lastContact; bool lastContactValid; float contactSpeed;
         public static float SpongeGrime;     // 0 fresh .. 1 filthy (read by ToolArt for the view model colour)
-        float grimeShown = -1, grimeWarnCd;
+        float grimeShown = -1;
         /// <summary>A soaked sponge lifts nothing any more: it pushes the dirt around until you wring it out.</summary>
         public static bool SpongeFull => SpongeGrime >= 1f;
         /// <summary>Squeezing the sponge out right now (a moment without scrubbing).</summary>
@@ -66,7 +65,6 @@ namespace TF
         float netCd, gagCd, eHold; int eHoldProp = -1;
         float emoteT; bool dancing;
         Transform marker;
-        float cleanedFlash;
 
         static readonly Key[] NumKeys = { Key.Digit1, Key.Digit2, Key.Digit3, Key.Digit4, Key.Digit5, Key.Digit6, Key.Digit7, Key.Digit8, Key.Digit9, Key.Digit0 };
 
@@ -116,7 +114,6 @@ namespace TF
             if (Vector3.Distance(p, transform.position) > 12f) return;
             Fx.Sparkle(p, 26);
             Sfx.At(SfxId.Ding, p);
-            cleanedFlash = 1f;
             string what = ds.label;
             HUD.Toast("✓ " + what + " sparkling clean!", ToastKind.Good);
         }
@@ -195,10 +192,10 @@ namespace TF
             var world = World.I;
             var cam = PlayerController.Cam;
             prompt = ""; prompt2 = ""; targetName = ""; targetClean = -1; cardTank = null;
-            aimTank = null; aimProp = null; aimStation = null; aimPlayer = null; aimNpc = null; aimValid = false;
+            aimTank = null; aimProp = null; aimStation = null; aimPlayer = null; aimNpc = null;
             if (world == null || cam == null || world.root == null) { Busy = false; handMode = false; return; }
             DecorateTick(dt);
-            netCd -= dt; gagCd -= dt; cleanedFlash -= dt; grimeWarnCd -= dt;
+            netCd -= dt; gagCd -= dt;
             var held = Held;
             int carry = Carrying;
             if (Inspecting && (held == null || held.id != inspectId || carry >= 0 || In.Blocked)) StopInspect();
@@ -314,19 +311,19 @@ namespace TF
             if (AtTable) using_ = TableUpdate(dt);
             else if (AtBench) using_ = BenchUpdate(dt);
             else if (NightView.Driving) { if (!In.Blocked) NightView.I.DriveInput(dt, out prompt, out prompt2); targetName = ""; aimTank = null; aimProp = null; aimStation = null; }
-            else if (VanDrive.Seated) { if (!In.Blocked) VanDrive.I.DriveInput(dt, out prompt, out prompt2); targetName = ""; aimTank = null; aimProp = null; aimStation = null; }
-            else if (Rides.Driving) { if (!In.Blocked) Rides.I.DriveInput(dt, out prompt, out prompt2); targetName = ""; aimTank = null; aimProp = null; aimStation = null; }
+            else if (VanDrive.Seated) { if (!In.Blocked) VanDrive.I.DriveInput(out prompt, out prompt2); targetName = ""; aimTank = null; aimProp = null; aimStation = null; }
+            else if (Rides.Driving) { if (!In.Blocked) Rides.I.DriveInput(out prompt, out prompt2); targetName = ""; aimTank = null; aimProp = null; aimStation = null; }
             else if (!In.Blocked)
             {
                 ulong carriedTiny = world.CarriedBy(NetBoot.LocalId);
                 if (LocalTiny) using_ = TinyUpdate(cam.transform, dt);
-                else if (carriedTiny != World.NoOne) using_ = TinyCarryUpdate(carriedTiny, dt);
+                else if (carriedTiny != World.NoOne) using_ = TinyCarryUpdate(carriedTiny);
                 else if (!reelHandled && GiantUpdate(origin, dir, dt, held, carry, out bool gUse)) using_ = gUse;
                 else if (carry >= 0) using_ = CarryUpdate(carry, dt, out alt);
                 else if (TinyPickUpdate(held, carry, origin, dir)) using_ = false;
                 else switch (tool)
                 {
-                    case ToolId.Hands: using_ = HandsUpdate(held, hitG, hg, hitN, hn, dt, reelHandled); break;
+                    case ToolId.Hands: using_ = HandsUpdate(held, hitN, hn, dt, reelHandled); break;
                     case ToolId.Net: using_ = NetUpdate(origin, dir, dt, reelHandled); break;
                     case ToolId.Sponge:
                     case ToolId.Brush:
@@ -368,7 +365,7 @@ namespace TF
             np.worldNetBag = netIn && wt != null ? wt.bag : null;
             if (vm != null)
             {
-                vm.using_ = using_; vm.alt = alt; vm.hit = hitAny; vm.hitPoint = aimPoint;
+                vm.using_ = using_;
                 vm.hideModel = engaged || netIn || AtTable || AtBench || NightView.Driving || VanDrive.Seated || Rides.Driving;
             }
             if (tool == ToolId.Sponge && Mathf.Abs(SpongeGrime - grimeShown) >= 0.2f && vm != null) { grimeShown = SpongeGrime; vm.Rebuild(); }
@@ -422,10 +419,10 @@ namespace TF
         }
 
         // ================================================================== HANDS
-        bool HandsUpdate(PropRt held, bool hitG, RaycastHit hg, bool hitN, RaycastHit hn, float dt, bool reelHandled)
+        bool HandsUpdate(PropRt held, bool hitN, RaycastHit hn, float dt, bool reelHandled)
         {
             var world = World.I;
-            if (moveTank >= 0 && MoveUpdate(held, dt)) return false;
+            if (moveTank >= 0 && MoveUpdate(held)) return false;
             if (held == null)
             {
                 if (marker.gameObject.activeSelf) marker.gameObject.SetActive(false);
@@ -513,7 +510,7 @@ namespace TF
                         if (In.Down(Key.F)) VanDrive.I.RequestSeat();
                     }
                     else if (aimStation.kind == IK.StoreItem || aimStation.kind == IK.StoreFish || aimStation.kind == IK.TankCounter || aimStation.kind == IK.RepairDesk || aimStation.kind == IK.Radio)
-                        prompt2 = StoreInfo(aimStation, null);
+                        prompt2 = StoreInfo(aimStation);
                     if (aimNpc != null && Vector3.Distance(origin(), aimNpc.transform.position) < 2.4f)
                     {
                         prompt += "   [RMB] Shove";
@@ -624,7 +621,7 @@ namespace TF
             {
                 prompt = "[E] " + StationPrompt(aimStation, held);
                 if (In.Down(Key.E)) UseStation(aimStation, held);
-                if (aimStation.kind == IK.StoreItem || aimStation.kind == IK.StoreFish || aimStation.kind == IK.RepairDesk || aimStation.kind == IK.Radio) prompt2 = StoreInfo(aimStation, held);
+                if (aimStation.kind == IK.StoreItem || aimStation.kind == IK.StoreFish || aimStation.kind == IK.RepairDesk || aimStation.kind == IK.Radio) prompt2 = StoreInfo(aimStation);
             }
             else if (aimTank != null && held.def.cat == ItemCat.Equipment)
             {
@@ -778,7 +775,7 @@ namespace TF
                 case IK.Lift: return ParkView.LiftPrompt(st.id);
                 case IK.Computer: return "Use shop PC";
                 case IK.StoreItem:
-                case IK.StoreFish: return TownView.BuyPrompt(st.kind, st.id, held);
+                case IK.StoreFish: return TownView.BuyPrompt(st.id, held);
                 case IK.RepairDesk: return "Buy a Spare Parts Kit ($" + World.KitPrice + ")";
                 case IK.TankCounter: return Meta.I.orderSpec != -1 ? "Check on your custom tank" : "Design a custom tank";
                 case IK.Customer: return "Talk";
@@ -822,12 +819,12 @@ namespace TF
         }
 
         /// <summary>Second prompt line in the town stores (price, level, what happens).</summary>
-        string StoreInfo(Interact st, PropRt held)
+        string StoreInfo(Interact st)
         {
             switch (st.kind)
             {
                 case IK.StoreItem:
-                case IK.StoreFish: return TownView.BuyInfo(st.kind, st.id);
+                case IK.StoreFish: return TownView.BuyInfo(st.id);
                 case IK.Radio: return Radio.HasSong ? "On air: " + Radio.Song.title + " by " + Radio.Song.artist + " · stations on your phone, [M] = off" : "";
                 case IK.RepairDesk: return "You have " + Meta.I.supplies[1] + ". Fix broken gear yourself at your shop's repair bench";
                 case IK.TankCounter:
@@ -1182,7 +1179,7 @@ namespace TF
             wt.Show(true);
             wt.PosePole(siphonAt, Vector3.up, Vector3.up, -toUser, up);
             var floor = transform.position + (siphonAt - transform.position) * 0.4f; floor.y = transform.position.y + 0.02f;
-            wt.Work(siphonFlow ? 1f : primeT > 1.25f ? 0.8f : 0f, 0f, dt);
+            wt.Work(siphonFlow ? 1f : primeT > 1.25f ? 0.8f : 0f, dt);
             // the hose runs from the rim to the bulb in your hand (and on, behind you, to the floor)
             if (vm != null && vm.hoseIn != null) { vm.FrontHose(false); wt.PoseTailTo(vm.hoseIn.position, vm.hoseIn.forward, toUser); }
             else wt.PoseTail(floor, toUser);
@@ -1565,7 +1562,7 @@ namespace TF
                 bool wet = tank != null && tank.v != null && tool != ToolId.Sponge && point.y < tank.v.WaterTopWorld;
                 bool cleanHere = surf.SampleAt(surf.ToLocal(point), Mathf.Max(0, layer)) < 8;
                 ToolFx.Work(tool, point, normal, contactVel, cleanHere, SpongeGrime, wet, dt, true, 1f, surf);
-                wt.Work(tool == ToolId.GravelVac ? (clogged ? 0f : 1f) : Mathf.Clamp01(contactSpeed / 0.45f), SpongeGrime, dt);
+                wt.Work(tool == ToolId.GravelVac ? (clogged ? 0f : 1f) : Mathf.Clamp01(contactSpeed / 0.45f), dt);
             }
             else { lastContactValid = false; contactSpeed = 0; }
             if (active && tool == ToolId.GravelVac && aimTank != null && surf != null && !clogged)
@@ -1655,7 +1652,7 @@ namespace TF
             if (!was && SpongeFull)
             {
                 HUD.Toast("Your sponge is full! It only smears the dirt around now. [R] wring it out.", ToastKind.Warn);
-                Sfx.Play(SfxId.Squish, 0.5f, 0.7f); grimeWarnCd = 9f;
+                Sfx.Play(SfxId.Squish, 0.5f, 0.7f);
             }
         }
 
@@ -1833,11 +1830,6 @@ namespace TF
             Sfx.Loop(3, tool == ToolId.GravelVac && (engaged && vacClog < 1f || TinyScrubbing), 0.4f, (1f + scrub * 0.3f - vacClog * 0.35f) * (TinyScrubbing ? 1.6f : 1f));
             Sfx.Loop(4, netIn, 0.15f + scrub * 0.5f, 0.8f + scrub * 0.5f);
         }
-
-        public static void ResetAll()
-        {
-            if (I != null) { I.strokeCount = 0; I.waterTank = -1; I.waterAcc = 0; I.murkAcc = 0; I.netIn = false; I.siphonFlow = false; I.pumps = 0; I.vacClog = 0; }
-        }
     }
 
     /// <summary>First-person tool model with procedural animation. Hidden while the tool is out in the
@@ -1846,8 +1838,7 @@ namespace TF
     {
         public static ViewModel I;
         public Transform netBag, nozzle, head, hoseIn, bit, needle;
-        public bool using_, alt, hit, hideModel;
-        public Vector3 hitPoint;
+        public bool using_, hideModel;
         GameObject model;
         ToolId cur = (ToolId)255;
         float equipT, press, swingT = 1, kick, wringT = 1, pumpT = 1, grabT = 1;
@@ -2020,7 +2011,7 @@ namespace TF
                 if (cur == ToolId.Hands) { p += new Vector3(-0.07f + Mathf.Cos(a) * 0.03f, 0.08f + Mathf.Sin(a) * 0.025f, 0.12f); r += new Vector3(-45, 0, 0); }
                 else { p += new Vector3(-0.05f + Mathf.Cos(a) * 0.025f, 0.05f + Mathf.Sin(a) * 0.02f, 0.06f); r += new Vector3(-20f + Mathf.Sin(a) * 6f, 0, Mathf.Cos(a) * 8f); }
             }
-            else if (cur == ToolId.Hands && PlayerController.I != null && PlayerController.I.Swimming) SwimStroke(ref p, ref r, ref sc);
+            else if (cur == ToolId.Hands && PlayerController.I != null && PlayerController.I.Swimming) SwimStroke(ref p, ref r);
             if (grabT < 1) { float g = Mathf.Sin(grabT * Mathf.PI); p += new Vector3(-0.03f, 0.02f, 0.09f) * g; r += new Vector3(-12f, 0, 0) * g; }
             p.z -= kick * 0.08f; r.x -= kick * 18f;
             pos = Vector3.Lerp(pos, p, 1 - Mathf.Exp(-18 * dt));
@@ -2046,7 +2037,7 @@ namespace TF
         static readonly float[] StrokeTimes = { 0f, 0.34f, 0.6f, 0.82f, 1f };
         static readonly Vector3[] StrokeRots = { new Vector3(-8, 0, -70), new Vector3(-12, 20, -85), new Vector3(-35, 30, -20), new Vector3(-55, 0, 10) };
 
-        void SwimStroke(ref Vector3 p, ref Vector3 r, ref Vector3 sc)
+        void SwimStroke(ref Vector3 p, ref Vector3 r)
         {
             var pc = PlayerController.I;
             float ph = Mathf.Repeat(pc.StrokePhase, 1f), amt = pc.StrokeAmt;
@@ -2091,7 +2082,7 @@ namespace TF
                 var look = CharArt.PlayerLook(NetPlayer.Local != null ? NetPlayer.Local.CharId : Options.Char);
                 arm = ArmRig.Create("VMArm", transform, look, true, ToolArt.ViewModelMat, Layers.ViewModel);
             }
-            bool five = UpdateFive(hide);
+            bool five = UpdateFive();
             if (UpdateCarry(hide) || Carry.ShowSelf || five && !NetPlayer.Local.fiveLeft) { arm.Show(false); UpdateLeftArm(false); stroking = false; return; }
             bool show = !hide && wrist != null && wristPose != null;
             arm.Show(show);
@@ -2130,7 +2121,7 @@ namespace TF
         // ---- a high five: the hand goes up in front of you and claps the other one's, in the real world like the hands that carry
         ArmRig fiveR, fiveL;
         /// <summary>The hand that is up for a high five; true while there is one.</summary>
-        bool UpdateFive(bool hide)
+        bool UpdateFive()
         {
             var lp = NetPlayer.Local; var cam = transform.parent; bool on = lp != null && lp.fiveUp > 0.005f && cam != null && !UIState.PhoneOpen && !Carry.ShowSelf && !PlayerController.CamOverride;
             if (fiveR != null) fiveR.Show(on && !lp.fiveLeft); if (fiveL != null) fiveL.Show(on && lp.fiveLeft);

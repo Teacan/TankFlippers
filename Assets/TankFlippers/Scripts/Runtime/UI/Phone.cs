@@ -1,5 +1,4 @@
 using System;
-using System.Collections.Generic;
 using System.Linq;
 using TMPro;
 using UnityEngine;
@@ -217,7 +216,6 @@ namespace TF
                 return;
             }
             if (NetPlayer.Local == null) { Close(); return; }
-            int m = (int)(Time.time / 2f) % 60;
             clock.text = "Day " + Meta.I.day + " · " + (8 + (int)(Meta.I.jobTime / 120) % 12) + ":" + ((int)(Meta.I.jobTime / 2) % 60).ToString("00");
             rebuildCd -= dt;
             if (rebuildCd <= 0)
@@ -751,7 +749,7 @@ namespace TF
                 float h = body.Preferred(490).y; body.Rt.sizeDelta = new Vector2(490, h + 4); UIKit.Size(card, h + 90);
                 var (sg, sc) = Sender(msg.from); var av = Bub(card.transform, sg, Mats.Hex(sc), 14, 12, 50);
                 if (!msg.read) { var nb = Skin.Bubble(av, 20, UIKit.Coral, null, "New"); nb.anchorMin = nb.anchorMax = Vector2.one; nb.anchoredPosition = new Vector2(-4, -4); }
-                var fr = OneLine(T(card.transform, msg.from, 22, UIKit.Navy, 76, 12, 350, 30, UIKit.Title));
+                OneLine(T(card.transform, msg.from, 22, UIKit.Navy, 76, 12, 350, 30, UIKit.Title));
                 T(card.transform, "Day " + msg.day, 16, UIKit.Navy3, 76, 40, 200, 24, UIKit.Bold);
             }
         }
@@ -818,7 +816,6 @@ namespace TF
             var input = UIKit.Input(card.transform, m.shopName, 26, 28);
             ((RectTransform)input.transform).At(0, 1, new Vector2(20, -50), new Vector2(490, 56));
             input.text = m.shopName;
-            bool host = NetBoot.IsServer;
             B(card.transform, "RENAME", () => { var n = input.text; if (!string.IsNullOrWhiteSpace(n)) Cmd(x => x.B(TF.Cmd.RenameShop).Str(n)); }, UIKit.Navy3, 20, 122, 220, 58, 25, false, "check");
             if (w != null && w.locId == 0)
             {

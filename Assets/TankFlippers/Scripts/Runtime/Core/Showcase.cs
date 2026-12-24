@@ -1,4 +1,3 @@
-using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
 
@@ -81,7 +80,7 @@ namespace TF
             EnvArt.Obj("Lamp", EnvArt.Lamp(Mats.C32("f4d090")), root, new Vector3(-2.8f, 0, 2.6f), 0);
             EnvArt.Obj("Plant", EnvArt.PottedPlant(rng), root, new Vector3(2.8f, 0, 2.7f), 0);
             EnvArt.Obj("Shelf", EnvArt.Shelf(new Vector3(1.2f, 1.9f, 0.35f), Mats.C32("8a5a34"), 4, rng), root, new Vector3(2.4f, 0, -3.25f), 0);
-            var pic = EnvArt.Obj("Painting", EnvArt.Painting(new Vector2(0.9f, 0.6f), 4), root, new Vector3(-1.5f, 1.7f, -3.42f), 0, false);
+            EnvArt.Obj("Painting", EnvArt.Painting(new Vector2(0.9f, 0.6f), 4), root, new Vector3(-1.5f, 1.7f, -3.42f), 0, false);
             EnvArt.Obj("CeilLamp", EnvArt.CeilingLamp(Mats.C32("f0f0e0")), root, new Vector3(0, 2.8f, 0), 0, false);
 
             var spec = new TankSpec { size = new Vector3(1.4f, 0.6f, 0.5f), frame = 1, stand = 1, standHeight = 0.72f, substrate = 0, background = 1, seed = seed };
@@ -100,10 +99,10 @@ namespace TF
                 if (dirty) pv.dirt.Generate(seed + i, 0.8f, DirtKind.Algae);
             }
             // equipment
-            var filter = PropView.Create(PM.FilterHOB, tv.slots[(int)EquipType.Filter], false, false);
-            var heater = PropView.Create(PM.HeaterBasic, tv.slots[(int)EquipType.Heater], dirty, false);
-            var light = PropView.Create(PM.LightBar, tv.slots[(int)EquipType.Light], false, false);
-            var pump = PropView.Create(PM.AirPump, tv.slots[(int)EquipType.AirPump], false, false);
+            PropView.Create(PM.FilterHOB, tv.slots[(int)EquipType.Filter], false, false);
+            PropView.Create(PM.HeaterBasic, tv.slots[(int)EquipType.Heater], dirty, false);
+            PropView.Create(PM.LightBar, tv.slots[(int)EquipType.Light], false, false);
+            PropView.Create(PM.AirPump, tv.slots[(int)EquipType.AirPump], false, false);
             if (dirty)
             {
                 for (int i = 0; i < 4; i++) { tv.panes[i].Generate(seed * 3 + i, 0.9f, DirtKind.Algae, 0); tv.panes[i].Generate(seed * 5 + i, 0.8f, DirtKind.Smudge, 1); }

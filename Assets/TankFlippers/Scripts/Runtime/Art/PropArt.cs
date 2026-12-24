@@ -583,7 +583,7 @@ namespace TF
                         {
                             mb.Push(new Vector3(0, 0.07f, -0.04f), Quaternion.Euler(-35, 0, 0));
                             mb.Push(new Vector3(0, 0, 0.04f), Quaternion.Euler(0, 0, 90), new Vector3(1, 1, 1));
-                            mb.Cylinder(new Vector3(0, -0.06f, 0), 0.12f, 0.04f, 0.04f, 12, w, true, true, 1);
+                            mb.Cylinder(new Vector3(0, -0.06f, 0), 0.12f, 0.04f, 0.04f, 12, w, true, 1);
                             mb.Pop();
                             mb.Pop();
                         }
@@ -919,7 +919,7 @@ namespace TF
                         int fl = FloorOf(m); Color32 jute = C("a88a5c"), juteD = C("7e6440"), strap = C("5a3420"), brass = C("d8b050");
                         var grow = FloorArt.Get(fl).cols; Color32 g0 = FloorArt.IsLand(fl) ? grow[0] : fl == FloorArt.Seagrass ? C("4e9a3e") : fl == FloorArt.Moss ? C("5c8a2c") : fl == FloorArt.Clover ? C("4a9440") : C("62a838");
                         const float W = 0.4f, RR = 0.088f;
-                        mb.Push(new Vector3(-W * 0.5f, RR, -0.05f), Quaternion.Euler(0, 0, -90)); mb.Cylinder(Vector3.zero, W, RR, RR, 24, jute, true, true, 1); mb.Pop();
+                        mb.Push(new Vector3(-W * 0.5f, RR, -0.05f), Quaternion.Euler(0, 0, -90)); mb.Cylinder(Vector3.zero, W, RR, RR, 24, jute, true, 1); mb.Pop();
                         foreach (int s in new[] { -1, 1 })
                         {
                             // the spiral on both ends: jute, green, jute, green
@@ -1265,7 +1265,7 @@ namespace TF
                             var b = new Vector3(cells[i].x * dx, 0, cells[i].y * dx);
                             Color32 c = Color32.Lerp(C("3a3e44"), C("5a5e66"), (float)rng.NextDouble());
                             mb.Push(b, Quaternion.Euler(0, 30, 0));
-                            mb.Cylinder(Vector3.zero, hs[i], r * 0.98f, r * 0.94f, 6, c, true, false);
+                            mb.Cylinder(Vector3.zero, hs[i], r * 0.98f, r * 0.94f, 6, c, true);
                             mb.Pop();
                         }
                         break;
@@ -1489,8 +1489,8 @@ namespace TF
         {
             mb.Push(b, Quaternion.FromToRotation(Vector3.up, dir.normalized));
             float h = len * 0.72f;
-            mb.Cylinder(Vector3.zero, h, r * 0.86f, r, 6, body, false, false);
-            mb.Cylinder(new Vector3(0, h, 0), len - h, r, 0.0001f, 6, tip, false, false);
+            mb.Cylinder(Vector3.zero, h, r * 0.86f, r, 6, body, false);
+            mb.Cylinder(new Vector3(0, h, 0), len - h, r, 0.0001f, 6, tip, false);
             mb.Pop();
         }
 
@@ -1770,8 +1770,5 @@ namespace TF
             }
             mb.Sphere(at + new Vector3(0.02f, 0.02f, 0), 0.008f, C("1a1a1a"), 4, 5);
         }
-
-        /// <summary>Approximate size of a prop for colliders/dirt volume.</summary>
-        public static Bounds GetBounds(PM m) => Get(m).bounds;
     }
 }

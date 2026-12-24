@@ -147,7 +147,7 @@ namespace TF
                 leftArm.SetHand(0.55f, 0.5f); leftArm.SnapHand();
             }
             leftArm.Show(true);
-            PoseLeftHand(held, cam, mesh, vis, dt);
+            PoseLeftHand(cam, mesh, vis, dt);
 
             prompt = scrub ? "Scrub! Move the mouse" : turning ? "Turning it over" : "[Hold LMB] Scrub   [Hold RMB] Turn it";
             prompt2 = "[Wheel] Zoom   [F] Done   [G] Drop";
@@ -200,7 +200,7 @@ namespace TF
             return removed;
         }
 
-        void PoseLeftHand(PropRt held, Transform cam, Mesh mesh, Transform vis, float dt)
+        void PoseLeftHand(Transform cam, Mesh mesh, Transform vis, float dt)
         {
             var bc = mesh.bounds.center;
             float r = mesh.bounds.extents.magnitude * 1.5f + 0.01f;

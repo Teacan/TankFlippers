@@ -126,7 +126,7 @@ namespace TF
         }
 
         /// <summary>Carrying a tiny friend: drop them into a tank or put them down.</summary>
-        bool TinyCarryUpdate(ulong carried, float dt)
+        bool TinyCarryUpdate(ulong carried)
         {
             if (tool != ToolId.Hands) SetTool(ToolId.Hands);
             var cp = NetPlayer.Get(carried);

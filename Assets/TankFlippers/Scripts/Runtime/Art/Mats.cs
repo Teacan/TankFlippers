@@ -7,7 +7,7 @@ namespace TF
     /// <summary>Material factory and global shader parameters.</summary>
     public static class Mats
     {
-        public static Shader ToonShader, GlassShader, WaterShader, ParticleShader, SkyShader, OutlineShader;
+        public static Shader ToonShader, GlassShader, WaterShader, ParticleShader, SkyShader;
         static readonly Dictionary<string, Material> cache = new Dictionary<string, Material>();
         static bool inited;
 
@@ -17,7 +17,6 @@ namespace TF
         public static readonly int _DirtMin = Shader.PropertyToID("_DirtMin");
         public static readonly int _DirtSize = Shader.PropertyToID("_DirtSize");
         public static readonly int _DirtEnabled = Shader.PropertyToID("_DirtEnabled");
-        public static readonly int _DirtAmount = Shader.PropertyToID("_DirtAmount");
         public static readonly int _DirtColor = Shader.PropertyToID("_DirtColor");
         public static readonly int _DirtColor2 = Shader.PropertyToID("_DirtColor2");
         public static readonly int _Highlight = Shader.PropertyToID("_Highlight");
@@ -29,13 +28,9 @@ namespace TF
         public static readonly int _SwimHead = Shader.PropertyToID("_SwimHead");
         public static readonly int _SwimTail = Shader.PropertyToID("_SwimTail");
         public static readonly int _FlapAmp = Shader.PropertyToID("_FlapAmp");
-        public static readonly int _WaterHeight = Shader.PropertyToID("_WaterHeight");
-        public static readonly int _CausticStrength = Shader.PropertyToID("_CausticStrength");
         public static readonly int _ViewModel = Shader.PropertyToID("_ViewModel");
         public static readonly int _Murk = Shader.PropertyToID("_Murk");
-        public static readonly int _Wet = Shader.PropertyToID("_Wet");
         public static readonly int _Pale = Shader.PropertyToID("_Pale");
-        public static readonly int _EmissionColor = Shader.PropertyToID("_EmissionColor");
         public static readonly int _ShallowColor = Shader.PropertyToID("_ShallowColor");
         public static readonly int _DeepColor = Shader.PropertyToID("_DeepColor");
 
@@ -48,7 +43,6 @@ namespace TF
             WaterShader = Resources.Load<Shader>("Shaders/TF_Water");
             ParticleShader = Resources.Load<Shader>("Shaders/TF_Particle");
             SkyShader = Resources.Load<Shader>("Shaders/TF_Sky");
-            OutlineShader = Resources.Load<Shader>("Shaders/TF_Outline");
             if (ToonShader == null) Debug.LogError("[TF] Toon shader missing");
             SetAmbient(new Color(0.55f, 0.62f, 0.78f), new Color(0.35f, 0.3f, 0.3f));
         }
@@ -115,17 +109,6 @@ namespace TF
         public static Material Lamplit(Material m, float max = 1f) { m.SetFloat("_LightMax", max); return m; }
         /// <summary>The floor of a tank.</summary>
         public static Material Bed => Lamplit(Toon(Color.white, null, false, 0.05f, 0f, "bed"), 1.12f);
-
-        /// <summary>Unique toon material (not cached) for objects that need per-instance properties set on the material itself.</summary>
-        public static Material ToonUnique(Color c, Texture tex = null, bool cullOff = false)
-        {
-            Init();
-            var m = new Material(ToonShader);
-            m.SetColor(_BaseColor, c);
-            if (tex != null) m.SetTexture(_BaseMap, tex);
-            if (cullOff) m.SetFloat("_Cull", (float)CullMode.Off);
-            return m;
-        }
 
         public static Material Glass()
         {

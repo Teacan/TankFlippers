@@ -1,4 +1,3 @@
-using TMPro;
 using UnityEngine;
 
 namespace TF
@@ -7,7 +6,7 @@ namespace TF
     /// it jumps out of its flat pack.</summary>
     public class ShelfView : MonoBehaviour
     {
-        PropView pv; PM model;
+        PM model;
         PriceCard[] tags;
         Transform vis;
         float anim = 1f, tagT;
@@ -16,7 +15,7 @@ namespace TF
         public static ShelfView Attach(PropView pv, PM m)
         {
             var v = pv.gameObject.AddComponent<ShelfView>();
-            v.pv = pv; v.model = m; v.vis = pv.mf.transform;
+            v.model = m; v.vis = pv.mf.transform;
             // level furniture for walking, aiming and path finding (still found as a prop through its tag)
             pv.gameObject.layer = Layers.Default; v.vis.gameObject.layer = Layers.Default;
             var solids = ShelfArt.Solids(m);

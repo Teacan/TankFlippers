@@ -1,5 +1,4 @@
 using System.Collections.Generic;
-using TMPro;
 using UnityEngine;
 
 namespace TF
@@ -23,7 +22,6 @@ namespace TF
         static readonly Vector3[] StairTab = { new Vector3(0f, 50f, NorthZ + Bend(0f) - RoadNet.Clear), new Vector3(-9.5f, NorthZ + Bend(-9.5f) + RoadNet.Clear, UpZ - RoadNet.Clear), new Vector3(130f, NorthZ + RoadNet.Clear, UpZ - RoadNet.Clear),
             new Vector3(23.5f, HarbourZ + RoadNet.Clear, SouthZ - RoadNet.Clear), new Vector3(-12f, CoastZ + RoadNet.Clear, HarbourZ - RoadNet.Clear) };
         public const int StoreFish = 0, StoreElectro = 1, StoreGlass = 2, StoreScales = 3;
-        public static readonly string[] StoreNames = { "Reef & Ripple", "Sparky's Spares", "Glass Act", "Scales & Tails" };
 
         static Dictionary<int, MB> townChunks;
         static Transform townSolids;
@@ -154,7 +152,7 @@ namespace TF
                 var shore = new GameObject("Shore").transform; shore.SetParent(root, false); shore.localPosition = new Vector3(0, HCoast, 0);
                 Coast(shore, new System.Random(rng.Next()));
             }
-            ShopLot(root, info, rng); LoadProf.Mark("coast+lot");
+            ShopLot(root, rng); LoadProf.Mark("coast+lot");
             Park(root, rng); LoadProf.Mark("park");
             yield return null; yield return FishStore(root, info, rng); LoadProf.Mark("fishstore"); yield return null; yield return ScalesStore(root, info, rng); LoadProf.Mark("scales"); yield return null;
             OnTerrace(root, info, SparkyOff, t => ElectroStore(t, info, rng)); info.repairDesk += SparkyOff; yield return null;
@@ -163,7 +161,7 @@ namespace TF
             yield return null; MegaMart(root, rng); LoadProf.Mark("mart");
             OnTerrace(root, info, GasOff, t => GasStation(t, rng)); LoadProf.Mark("gas");
             yield return null; yield return Buildings(root, new System.Random(rng.Next())); LoadProf.Mark("buildings");
-            yield return null; StreetFurniture(root, info, net, rng); LoadProf.Mark("furniture");
+            yield return null; StreetFurniture(root, net, rng); LoadProf.Mark("furniture");
             foreach (var st in StairTab) if (TownJobs || st.y > SouthZ - 20f) Stairway(st.x, st.y, st.z);
             StreetEdges(net); LoadProf.Mark("edges");
             yield return null; yield return Forest(root, rng); LoadProf.Mark("forest");
@@ -393,7 +391,7 @@ namespace TF
 
         static void Roundabout(MB mb, RoadNet net, int ni, System.Random rng)
         {
-            var n = net.nodes[ni]; var c = n.p; float R = n.round;
+            var n = net.nodes[ni]; var c = n.p;
             Color32 line = C("f0f0e0"), curb = C("dedad2");
             mb.Torus(c + new Vector3(0, 0.002f, 0), 5.35f, 0.05f, 56, 3, line);
             mb.Cylinder(c, 0.14f, 4.9f, 4.9f, 40, curb);
@@ -405,7 +403,7 @@ namespace TF
         }
 
         // ------------------------------------------------------------------ our own lot
-        static void ShopLot(Transform root, LocInfo info, System.Random rng)
+        static void ShopLot(Transform root, System.Random rng)
         {
             var mb = new MB();
             Color32 pave = C("d2cab8");
@@ -435,7 +433,7 @@ namespace TF
         static void Park(Transform root, System.Random rng)
         {
             var mb = new MB();
-            Color32 gravel = C("e0d4b8"), stone = C("c8c0b0");
+            Color32 gravel = C("e0d4b8");
             float zA = StreetZ + StreetHalf + 1.8f;
             mb.Box(new Vector3(0, 0.006f, (zA + 47f) * 0.5f), new Vector3(2.6f, 0.03f, 47f - zA), gravel);
             mb.Box(new Vector3(0, 0.006f, 34f), new Vector3(32f, 0.03f, 2.6f), gravel);
@@ -525,7 +523,6 @@ namespace TF
             // (on a shelf the card clips onto the front lip; on a plinth it stands just in front of the item)
             float ty = front > 0 ? -0.04f : -0.035f; if (front <= 0) front = room.z * 0.5f + 0.02f;
             slot.card = PriceCard.Make(go.transform, new Vector3(0, ty, front), Mathf.Clamp(room.x * 0.8f, 0.17f, 0.24f), 0.092f);
-            slot.label = d.name;
         }
 
         /// <summary>A display tank with live fish of one species (local visuals) you can buy from (IK.StoreFish).</summary>
@@ -553,7 +550,6 @@ namespace TF
             EnvArt.Obj("Card", card, tv.transform, new Vector3(0, y, z - 0.01f), 0, false);
             slot.tag = Label(tv.transform, "", new Vector3(0, y, z), 0, 0.085f, H("16303e"));
             slot.tag.rectTransform.sizeDelta = new Vector2(0.58f, 0.25f); slot.tag.enableAutoSizing = true; slot.tag.fontSizeMin = 0.4f; slot.tag.fontSizeMax = 0.92f;
-            slot.label = sp.name;
         }
 
         static TankSpec Spec(Vector3 size, int frame, int stand, float sh, int sub, int bg, Water w, System.Random r)
@@ -594,7 +590,6 @@ namespace TF
             StoreLamp(root, new Vector3(46f, 3.1f, -8f), H("bfe8ff"), 9f, 0.8f);
             for (int i = 0; i < 4; i++) EnvArt.Obj("CeilLamp", EnvArt.CeilingLamp(C("f0f8f8")), root, new Vector3(39.5f + i * 4.6f, 3.6f, -3f), 0, false);
 
-            int lvl = Meta.I != null ? Meta.I.Level : 1;
             var r = new System.Random(rng.Next());
             // freshwater wall: 6 tanks along the back
             var fresh = StoreFishList(r, Water.Fresh, 6, 2);
@@ -808,7 +803,7 @@ namespace TF
         // ------------------------------------------------------------------ Glass Act: tanks and custom builds
         static void GlassStore(Transform root, LocInfo info, System.Random rng)
         {
-            const float X0 = 102f, X1 = 128f, Z0 = -14f, Z1 = 4f, CX = 115f, PX = 116f;
+            const float X0 = 102f, X1 = 128f, Z0 = -14f, Z1 = 4f, PX = 116f;
             var ext = new ExtStyle { wall = 4, wallC = H("dfe6ea"), trim = H("2a6ab0"), roof = 1, canopy = false, door = H("2a6ab0"), plinth = H("5a6a7a") };
             Room(root, new Vector3(X0, 0, Z0), new Vector3(X1, 0, Z1), StoreStyle("f4f6f8", "e4e8ec", 0, "c8ccd0", "b8bcc0", 2, "2a6ab0", ext),
                 new List<Vector4> { new Vector4(0, -7f, 2.2f, 2.7f) },
@@ -968,7 +963,7 @@ namespace TF
         }
 
         // ------------------------------------------------------------------ lamps, trees, signs, benches, bus stops, traffic lights
-        static void StreetFurniture(Transform root, LocInfo info, RoadNet net, System.Random rng)
+        static void StreetFurniture(Transform root, RoadNet net, System.Random rng)
         {
             var lamp = HouseArt.StreetLight(false);
             var mb = new MB();
@@ -1028,7 +1023,6 @@ namespace TF
                 if (!net.nodes[ni].lights) continue;
                 foreach (var hd in LightHeads(net, ni))
                 {
-                    var q = Quaternion.Euler(0, hd.yaw, 0);
                     var pole = new MB();
                     Color32 dark = C("2a2e34"), lens = C("3a3e44");
                     pole.Cylinder(Vector3.zero, 5.0f, 0.09f, 0.08f, 10, dark);

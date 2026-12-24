@@ -183,7 +183,7 @@ namespace TF
 
         /// <summary>A setup job: the client's new tank is bare and dry; the van carries a gravel bag, the gear, decor
         /// and bagged fish. Pour gravel, decorate, install the gear, fill it with the right water, add the fish.</summary>
-        public static JobOffer MakeSetup(int loc, System.Random rng, int level)
+        public static JobOffer MakeSetup(int loc, System.Random rng)
         {
             var def = Locations.Def(loc);
             var j = new JobOffer { loc = loc, seed = rng.Next(1, 1000000), client = def.client, water = def.water };
@@ -297,7 +297,7 @@ namespace TF
             if (level >= 2 && rng.NextDouble() < 0.5)
             {
                 var setupLocs = unlocked.FindAll(l => !Locations.IsPond(l) && l != 11 && !Locations.Massive(l));
-                if (setupLocs.Count > 0) { int at = setupLocs[rng.Next(setupLocs.Count)]; m.board.Insert(Mathf.Min(1, m.board.Count), TerraJobs.Can(at) && rng.NextDouble() < 0.45 ? level >= 4 && rng.NextDouble() < 0.4 ? TerraJobs.MakeViv(at, rng, level, true) : TerraJobs.MakeSetup(at, rng, level) : MakeSetup(at, rng, level)); }
+                if (setupLocs.Count > 0) { int at = setupLocs[rng.Next(setupLocs.Count)]; m.board.Insert(Mathf.Min(1, m.board.Count), TerraJobs.Can(at) && rng.NextDouble() < 0.45 ? level >= 4 && rng.NextDouble() < 0.4 ? TerraJobs.MakeViv(at, rng, level, true) : TerraJobs.MakeSetup(at, rng) : MakeSetup(at, rng)); }
             }
             if (m.debt <= 0 && m.ended == 0) m.board.Insert(0, Make(11, rng, level));
         }

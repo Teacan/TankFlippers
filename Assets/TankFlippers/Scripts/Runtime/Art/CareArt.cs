@@ -8,7 +8,6 @@ namespace TF
     public static class CareArt
     {
         static Color32 C(string h) => Mats.C32(h);
-        static Color32 G(string h) => Mats.Glow(Mats.C32(h));
         enum Sym { Fish, Drop, Cross, Leaf, Bubbles, Shrimp, Disc, Star, Bug, Salt, Sponge }
 
         struct Look { public Color32 brand, accent, card; public Sym sym; }
@@ -108,15 +107,6 @@ namespace TF
                 Unit(mb, m, l, i);
                 mb.Pop();
             }
-        }
-
-        /// <summary>One piece on its own, standing at the origin (customers carry it off, effects).</summary>
-        public static Mesh Single(PM m)
-        {
-            int key = (int)m * 8 + 7;
-            if (cache.TryGetValue(key, out var mesh) && mesh != null) return mesh;
-            var mb = new MB(); Unit(mb, m, Of(m), 0);
-            return cache[key] = mb.ToMesh(m + "_one");
         }
 
         /// <summary>A flat relief picture, about 2 x size wide, facing +z.</summary>

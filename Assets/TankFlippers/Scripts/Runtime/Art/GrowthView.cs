@@ -12,7 +12,7 @@ namespace TF
         float crawlA, crawlSpeed;
         Vector3 tangent, bitangent;
         Vector3 fallVel, spin;
-        byte removeHow; float bornT;
+        float bornT;
         // the crust's lump as modelled on a flat pane, and the surfaces around it that it grows on to
         Vector3[] flatV, flatN, wrapV, wrapN; Mesh wrapMesh; float wrapS = -1f;
         struct Side { public Vector3 p, n; } // in this object's own frame
@@ -115,10 +115,10 @@ namespace TF
             }
         }
 
-        public void Remove(byte how)
+        public void Remove()
         {
             if (removeT >= 0) return;
-            removeT = 0; removeHow = how;
+            removeT = 0;
             var c = Centre;
             transform.SetParent(transform.parent != null ? transform.parent.parent : null, true);
             if (g.kind == World.Snail)

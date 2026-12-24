@@ -14,7 +14,7 @@ namespace TF
         static readonly float[] Shakes = { 0.42f, 0.7f, 0.98f, 1.24f };
         const int PerShake = 11;
 
-        class Flake { public Transform t; public Vector3 p, v; public float age, wait, spin, ph, size; public byte st, kind; public float hop; public FishRt by; } // 0 air, 1 floating, 2 sinking, 3 lying on the gravel, 4 being eaten
+        class Flake { public Transform t; public Vector3 p, v; public float age, wait, spin, ph, size; public byte st, kind; public float hop; } // 0 air, 1 floating, 2 sinking, 3 lying on the gravel, 4 being eaten
         class Heart { public Transform t; public Vector3 p; public float age; }
 
         TankRt tank; ulong who; Vector3 pour; float t0; int shaken; Transform tin;
@@ -220,7 +220,7 @@ namespace TF
                 var ft = fr.v.transform; float len = fr.a.sp.length; bool lick = c.kind == CritKind.Frog || c.kind == CritKind.Chameleon; float head = c.kind == CritKind.Snake ? 0.3f : c.kind == CritKind.Lizard || c.kind == CritKind.Rex ? 0.36f : 0.42f;
                 var mouth = tank.v.transform.InverseTransformPoint(ft.position + ft.forward * len * head + ft.up * len * 0.08f); var d = f.p - mouth; float reach = c.kind == CritKind.Chameleon ? len * 1.1f : c.kind == CritKind.Frog ? 0.09f + len * 0.6f : 0.028f + len * 0.1f;
                 if (d.magnitude > reach || Vector3.Dot(tank.v.transform.TransformDirection(d), ft.forward) < (lick ? 0.35f * d.magnitude : -0.02f)) continue;
-                if (lick) { if (licker != null) continue; licker = fr; lickT = 0; lickAt = f.p; f.st = 4; f.by = fr; fr.v.Nom(); Sfx.At(SfxId.Pop, ft.position, 0.35f, 0.8f); return; }
+                if (lick) { if (licker != null) continue; licker = fr; lickT = 0; lickAt = f.p; f.st = 4; fr.v.Nom(); Sfx.At(SfxId.Pop, ft.position, 0.35f, 0.8f); return; }
                 Gulp(f, fr, ft, len); return;
             }
         }
@@ -232,7 +232,7 @@ namespace TF
         void Lick(float dt)
         {
             if (licker == null) return; Flake f = null; foreach (var x in flakes) if (x.st == 4) f = x;
-            if (licker.v == null || licker.c != FC.Tank || f == null) { if (f != null) { f.st = 3; f.by = null; } licker = null; if (tongue != null) tongue.gameObject.SetActive(false); return; }
+            if (licker.v == null || licker.c != FC.Tank || f == null) { if (f != null) { f.st = 3; } licker = null; if (tongue != null) tongue.gameObject.SetActive(false); return; }
             if (tongue == null) { var mb = new MB(); mb.Tube(new[] { Vector3.zero, Vector3.forward * 0.5f, Vector3.forward }, new[] { 0.0034f, 0.0026f, 0.0028f }, 8, Mats.C32("ff7d96")); mb.Sphere(Vector3.forward, new Vector3(0.0062f, 0.0062f, 0.03f), Mats.C32("ff5f80"), 6, 8); tongue = Mats.MakeObj("Tongue", mb.ToMesh("tongue"), Mats.NoInk, tank.v.transform, false).transform; }
             lickT += dt / 0.26f; var ft = licker.v.transform; float len = licker.a.sp.length, k = lickT < 0.4f ? lickT / 0.4f : 1f - (lickT - 0.4f) / 0.6f;
             var m = tank.v.transform.InverseTransformPoint(ft.position + ft.forward * len * 0.4f + ft.up * len * 0.1f); var tip = Vector3.Lerp(m, lickAt + Vector3.up * 0.006f, Mathf.Clamp01(k)); var d = tip - m;

@@ -960,7 +960,7 @@ namespace TF
             return mb;
         }
 
-        public static MB Sign(string unused, Vector2 size, Color32 bg, Color32 fg)
+        public static MB Sign(Vector2 size, Color32 bg, Color32 fg)
         {
             var mb = new MB();
             mb.RoundBox(new Vector3(0, 0, 0), new Vector3(size.x, size.y, 0.05f), 0.02f, bg, 1);

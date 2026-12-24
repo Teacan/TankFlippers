@@ -27,51 +27,6 @@ namespace TF
             bc.center = new Vector3(cx, top - T * 0.5f, cz); bc.size = new Vector3(r.width, T, r.height);
         }
 
-        /// <summary>A steel catwalk: grating bars with real gaps (you see the glass through it from below), on
-        /// <see cref="Layers.PlayerBlock"/>, so only players stand on it: aim rays, props and fish pass through.
-        /// <paramref name="glassEdge"/>: the side facing tank glass (0 +z, 1 -z, 2 -x, 3 +x, -1 none) gets a low edge bar
-        /// only, so the band of glass level with the deck stays in sight.</summary>
-        static void Catwalk(Transform root, string name, Rect r, float top, Color32 steel, Color32 bar, int glassEdge = -1)
-        {
-            var mb = new MB();
-            float cx = r.center.x, cz = r.center.y, w = r.width, d = r.height;
-            const float bh = 0.045f; // bar height
-            // edge frame (low on the glass side)
-            float FH(int e) => e == glassEdge ? 0.05f : 0.14f;
-            mb.Box(new Vector3(cx, top - FH(0) * 0.5f, r.yMax - 0.03f), new Vector3(w, FH(0), 0.06f), steel);
-            mb.Box(new Vector3(cx, top - FH(1) * 0.5f, r.yMin + 0.03f), new Vector3(w, FH(1), 0.06f), steel);
-            mb.Box(new Vector3(r.xMin + 0.03f, top - FH(2) * 0.5f, cz), new Vector3(0.06f, FH(2), d), steel);
-            mb.Box(new Vector3(r.xMax - 0.03f, top - FH(3) * 0.5f, cz), new Vector3(0.06f, FH(3), d), steel);
-            // bearing bars across the short side, cross rods along the long side
-            bool alongZ = d <= w;
-            float span = alongZ ? w : d, len = alongZ ? d : w;
-            int nb = Mathf.FloorToInt(span / 0.11f);
-            for (int i = 1; i < nb; i++)
-            {
-                float s = -span * 0.5f + i * span / nb;
-                if (alongZ) mb.Box(new Vector3(cx + s, top - bh * 0.5f, cz), new Vector3(0.03f, bh, len - 0.1f), bar);
-                else mb.Box(new Vector3(cx, top - bh * 0.5f, cz + s), new Vector3(len - 0.1f, bh, 0.03f), bar);
-            }
-            int nc = Mathf.Max(1, Mathf.FloorToInt(len / 0.55f));
-            for (int i = 1; i < nc; i++)
-            {
-                float s = -len * 0.5f + i * len / nc;
-                if (alongZ) mb.Box(new Vector3(cx, top - bh * 0.6f, cz + s), new Vector3(w - 0.1f, bh * 0.5f, 0.02f), bar);
-                else mb.Box(new Vector3(cx + s, top - bh * 0.6f, cz), new Vector3(0.02f, bh * 0.5f, d - 0.1f), bar);
-            }
-            // two beams underneath along the long side (kept above 2.1 m)
-            for (int k = -1; k <= 1; k += 2)
-            {
-                if (alongZ) mb.Box(new Vector3(cx, top - 0.15f, cz + k * d * 0.3f), new Vector3(w, 0.2f, 0.08f), steel);
-                else mb.Box(new Vector3(cx + k * w * 0.3f, top - 0.15f, cz), new Vector3(0.08f, 0.2f, d), steel);
-            }
-            EnvArt.Obj(name, mb, root, Vector3.zero, 0, false);
-            var col = new GameObject(name + "Col") { layer = Layers.PlayerBlock };
-            col.transform.SetParent(root, false);
-            col.transform.localPosition = new Vector3(cx, top - 0.1f, cz);
-            col.AddComponent<BoxCollider>().size = new Vector3(w, 0.2f, d);
-        }
-
         /// <summary>A straight flight of stairs from <paramref name="foot"/> (root-local floor point, the front edge of the
         /// bottom step) climbing along <paramref name="yaw"/> to <paramref name="rise"/>. Solid steps (Default: NPCs and props
         /// see them, nobody walks under) plus a smooth ramp over the step noses for players (PlayerBlock), so walking up

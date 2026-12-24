@@ -1,5 +1,4 @@
 using System.Collections.Generic;
-using UnityEngine;
 
 namespace TF
 {
@@ -62,10 +61,5 @@ namespace TF
         }
         /// <summary>Animals of at least three kinds, fish in the pool and somebody on land: a whole little world.</summary>
         public const int Full = 3;
-        /// <summary>Does this one go with everybody who already lives there? (Null = yes.)</summary>
-        public static string Warn(FishSpecies s, List<FishSpecies> there)
-        {
-            foreach (var o in there) { var k = Between(s, o); if (k != Clash.None) return Say(k, s, o); k = Between(o, s); if (k != Clash.None) return Say(k, o, s); } return null;
-        }
     }
 }

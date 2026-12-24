@@ -21,7 +21,7 @@ namespace TF
         }
 
         /// <summary>Server: a piece was set down in a tank. Does it float, does it finish a picture?</summary>
-        void ScapePlaced(PropRt p, ulong by)
+        void ScapePlaced(PropRt p)
         {
             if (p.def == null || !PropArt.IsNatural(p.def.model) || p.tank < 0 || !tanks.TryGetValue(p.tank, out var t) || t.v == null) return;
             if (Rides.Floats(p.def.model) && p.count != 1) { E(Op.PropContent).I(p.id).I(p.content).I(1); Commit(); }

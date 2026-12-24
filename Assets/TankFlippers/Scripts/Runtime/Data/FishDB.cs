@@ -70,7 +70,6 @@ namespace TF
         public FishSpecies E(float s) { eyeSize = s; return this; }
         public FishSpecies Pr(int p) { price = p; return this; }
 
-        public string RarityName => rarity.ToString().ToUpper();
         public string WaterName => water == Water.Fresh ? "Freshwater" : water == Water.Salt ? "Saltwater" : water == Water.Brackish ? "Brackish" : water == Water.Land ? "Terrarium" : "Any";
     }
 
@@ -81,18 +80,6 @@ namespace TF
 
         public static FishSpecies Get(int id) => byId.TryGetValue(id, out var s) ? s : All[0];
         public static int Count => All.Count;
-
-        public static Color RarityColor(Rarity r)
-        {
-            switch (r)
-            {
-                case Rarity.Common: return Mats.Hex("#B8C4D6");
-                case Rarity.Uncommon: return Mats.Hex("#5BE37D");
-                case Rarity.Rare: return Mats.Hex("#3FA9FF");
-                case Rarity.Epic: return Mats.Hex("#C266FF");
-                default: return Mats.Hex("#FFB627");
-            }
-        }
 
         internal static FishSpecies N(string name, string latin, Water w, Rarity r, FishCat cat, string desc)
         {

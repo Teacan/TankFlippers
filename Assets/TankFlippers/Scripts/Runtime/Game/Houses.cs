@@ -31,7 +31,7 @@ namespace TF
 
         /// <summary>Gap between the main room's back wall and the wing's front wall (the two walls overlap a little, so no
         /// void shows in a doorway).</summary>
-        const float WingGap = 0.2f, RoomGap = 0.2f, DoorW = 1.0f, DoorH = 2.1f;
+        const float WingGap = 0.2f, DoorW = 1.0f, DoorH = 2.1f;
 
         /// <summary>Colours of a wing's rooms.</summary>
         class WingLook

@@ -140,7 +140,7 @@ namespace TF
                 wt.PoseGiant(point, normal, G, tool == ToolId.Sponge ? 0.4f + contactSpeed * 0.8f : 0f, cam.TransformPoint(new Vector3(0.2f, -0.36f, 0.5f)), tk.v.K, both);
                 wt.PoseGiantArm(Shoulder(cam));
                 ToolFx.Work(tool, point, normal, contactVel, surf.SampleAt(surf.ToLocal(point), Mathf.Max(0, layer)) < 8, SpongeGrime, false, dt, true, G, surf);
-                wt.Work(Mathf.Clamp01(contactSpeed / 0.4f), SpongeGrime, dt);
+                wt.Work(Mathf.Clamp01(contactSpeed / 0.4f), dt);
             }
             else { SprayFx(16f); CamShake.Add(dt * 0.25f); }
             np.AimPoint = point;

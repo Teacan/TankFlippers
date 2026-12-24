@@ -11,7 +11,7 @@ namespace TF
         public FishSpecies sp;
         public Vector3 pos, vel, target;   // tank local space
         public float yaw, pitch;
-        public float retarget, stress, sick, puff, speed01, special;
+        public float retarget, stress, sick, puff, speed01;
         public FishState state;
         public float dryTime;              // time spent with too little water
         public bool owned = true;          // belongs to customer (vs. shop stock)
@@ -36,7 +36,6 @@ namespace TF
                 float baseSpeed = Mathf.Clamp(sp.length * 1.6f, 0.06f, 0.5f) * sp.speed;
                 float maxSpeed = baseSpeed;
                 f.retarget -= dt;
-                f.special -= dt;
 
                 // ---------------- choose target
                 bool need = f.retarget <= 0 || (f.target - f.pos).sqrMagnitude < 0.0009f;

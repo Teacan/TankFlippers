@@ -56,7 +56,6 @@ namespace TF
         static readonly List<Rect> tagRects = new List<Rect>();
         GameObject handTool; int handToolId = -1;
         float sendT;
-        ParticleSystem sprayFx;
 
         /// <summary>Where this remote player's own machine says they are (before the seat or a carrier's hand moves them).</summary>
         public Vector3 NetPos { get; private set; }
@@ -232,7 +231,6 @@ namespace TF
                 bool riding = rk.mode != RideMode.None;
                 rig.speed = seat >= 0 || riding ? 0f : scale < 0.99f ? speed / Mathf.Lerp(0.22f, 1f, Mathf.InverseLerp(World.TinyScale, 1f, scale)) : speed;
                 rig.grounded = grounded || seat >= 0 || riding;
-                rig.scrub = 0;
                 // seated in the van: the driver holds the wheel, passengers sit back
                 int em = seat == 0 ? 9 : seat > 0 ? 5 : riding ? rk.emote : emote;
                 if (rig.emote != em) { rig.emote = em; rig.emoteT = 0; }
@@ -422,7 +420,7 @@ namespace TF
             float work = (ToolId)tool == ToolId.GravelVac || (ToolId)tool == ToolId.Hose ? 1f : Mathf.Clamp01(aimVel.magnitude / 0.45f);
             if ((ToolId)tool != ToolId.Net && (ToolId)tool != ToolId.Hose)
                 ToolFx.Work((ToolId)tool, p, (ToolId)tool == ToolId.Mop ? Vector3.up : n, Vector3.ClampMagnitude(aimVel, 2f), ds != null && ds.layered && ds.SampleAt(ds.ToLocal(p), (ToolId)tool == ToolId.Sponge ? 1 : 0) < 8, 0.2f, tv != null, dt, false, 1f, ds);
-            remoteWt.Work(work, 0f, dt);
+            remoteWt.Work(work, dt);
             if ((ToolId)tool == ToolId.GravelVac) remoteWt.SetClog(0.5f, dt);
             return true;
         }

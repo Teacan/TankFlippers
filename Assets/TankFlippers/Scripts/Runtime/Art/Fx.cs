@@ -6,7 +6,7 @@ namespace TF
     /// <summary>Particle effects built in code (pooled one-shot emitters + persistent systems).</summary>
     public static class Fx
     {
-        static ParticleSystem sparkle, splash, foam, bubble, dust, spray, smoke, hearts, stars, coins, drip, suds, run, ring, bits, suck, glint, mist, rainbow;
+        static ParticleSystem sparkle, splash, foam, bubble, dust, spray, smoke, hearts, coins, drip, suds, run, ring, bits, suck, glint, mist, rainbow;
         static Transform root;
 
         static ParticleSystem Make(string name, Texture2D tex, bool additive, Transform parent, bool worldSpace = true)
