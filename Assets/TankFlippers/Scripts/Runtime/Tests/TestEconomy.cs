@@ -244,7 +244,6 @@ namespace TF
             Application.Quit();
         }
 
-        /// <summary>Shop systems: unbox, repair, install, decorate, buy, sell, release bagged fish, steal at a job.</summary>
         /// <summary>Moving a display tank in the shop: the ghost (green / red), a refused spot, a free spot, the fish ride along.</summary>
         public static IEnumerator TankMove()
         {
@@ -314,6 +313,7 @@ namespace TF
             Application.Quit();
         }
 
+        /// <summary>Shop systems: unbox, repair, install, decorate, buy, sell, release bagged fish, steal at a job.</summary>
         public static IEnumerator Shop()
         {
             Options.Name = "Tester";

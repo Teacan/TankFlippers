@@ -183,8 +183,6 @@ namespace TF
             }
         }
 
-        /// <summary>A slab of floor for the models you buy (tray, sack window, crate, mat): `sx` by `sz`, its top round y = 0. Leaves are
-        /// in it too, so it is one solid mesh.</summary>
         /// <summary>A floor with a real texture: its material (the mesh's colours only tint it, see NatTint).</summary>
         public static Material NatMat(int type) { var d = Get(type); return NatArt.Solid(d.nat, d.natK, 1.12f, 0.45f); }
 
@@ -207,6 +205,8 @@ namespace TF
             return mb.ToMesh("natsample" + type);
         }
 
+        /// <summary>A slab of floor for the models you buy (tray, sack window, crate, mat): `sx` by `sz`, its top round y = 0. Leaves are
+        /// in it too, so it is one solid mesh.</summary>
         public static Mesh Sample(int type, float sx, float sz)
         {
             type = Mathf.Clamp(type, 0, Count - 1);

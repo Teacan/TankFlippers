@@ -316,11 +316,11 @@ namespace TF
             }
         }
 
-        /// <summary>What a resident sees: you inside the house (or outside with their fish) = the police; a kicked-in door
-        /// = the police. True when the alarm went up.</summary>
         /// <summary>Tests: the residents see nothing (the night test's sneaking part).</summary>
         public bool heistBlind;
 
+        /// <summary>What a resident sees: you inside the house (or outside with their fish) = the police; a kicked-in door
+        /// = the police. True when the alarm went up.</summary>
         bool Watch(Resident r, Npc n, float dt)
         {
             if (heistBlind) return false;

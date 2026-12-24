@@ -206,11 +206,11 @@ namespace TF
 
         // ================================================================== first person
 
-        /// <summary>Where the local player's held prop sits: in view, in front of the eye, leaning with the view a
-        /// little (look down and it comes along), bobbing with the steps.</summary>
         /// <summary>Some things show their carrier the front: a display tray full of fish food.</summary>
         public static float Turn(PropRt p) => p.def.cat == ItemCat.Care || p.def.backdrop >= 0 ? 180f : 0f;
 
+        /// <summary>Where the local player's held prop sits: in view, in front of the eye, leaning with the view a
+        /// little (look down and it comes along), bobbing with the steps.</summary>
         public static (Vector3 pos, Quaternion rot) FirstPerson(Transform cam, float holdYaw, PropRt p)
         {
             var s = Of(p);

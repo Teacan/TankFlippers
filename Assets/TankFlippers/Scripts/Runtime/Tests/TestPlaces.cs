@@ -7,8 +7,6 @@ namespace TF
     /// <summary>Every place: windows, houses, venues, the zoo, the hills, breaking in, decorating.</summary>
     public static partial class TestBot
     {
-        /// <summary>Carrying: a box and a tank box with both hands, the bucket / suitcase / gravel sack / fish bag by
-        /// the handle, decor, a plant and gear in one hand. First person (cy..a) and seen from outside (cy..b).</summary>
         /// <summary>Every window pane sits on a wall of its own room (job houses stand all over the town: their glass
         /// used to land round the shop as loose slivers).</summary>
         public static IEnumerator WindowsTest()
@@ -446,10 +444,6 @@ namespace TF
             yield return Finish(ok ? "ZOO OK" : "ZOO FAIL");
         }
 
-        /// <summary>Sea Life Bay Ocean Park (18): nine tanks, five of them giants, only today's dirty; every gallery holds a player
-        /// and is walkable up its stairs / spiral ramp; the lift carries you; diving in from a gallery at full size, scrubbing
-        /// inside, climbing out onto the gallery again; the Magnet Sponge on its pole on a pane from the floor; visitors wander. Shots
-        /// pk01... -tf_shots 1 = pictures only. Prints PARK OK / FAIL.</summary>
         /// <summary>-tf_visit N (not a test: nothing drives the player and the game stays open): straight to a job location with a
         /// fresh level 13 game in hidden slot 7, to look at a place without playing up to its level first.</summary>
         public static IEnumerator Visit(int loc)
@@ -477,6 +471,9 @@ namespace TF
             if (Boot.HasArg("shotdir")) yield return Boot.Shot("visit" + loc);
         }
 
+        /// <summary>The land round the town (-tf_test terrain): hills and mountains from the air, the trailhead, the
+        /// collider under the hill matching the mesh, a walk up the meadow (the slope holds you and you climb), the lookout
+        /// deck and its view, and the town limit on the hill (tr01..tr09): TERRAIN OK / FAIL.</summary>
         public static IEnumerator Terrain()
         {
             Options.Name = "Tester";
@@ -491,7 +488,8 @@ namespace TF
             var pc = PlayerController.I;
             bool ok = true;
             int chunks = 0;
-            foreach (Transform c in rt) if (c.name.StartsWith("Land")) chunks++;
+            // (the town has a root of its own)
+            foreach (var c in rt.GetComponentsInChildren<Transform>()) if (c.name.StartsWith("Land")) chunks++;
             Log("land objects " + chunks);
             if (chunks < 20) ok = false;
             // from the air: the town on its mountainside, from the sea up, from the hill down, and each level

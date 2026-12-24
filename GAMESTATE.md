@@ -4,7 +4,7 @@ _Last updated: 2026-12-24 (the whole code tidied up, nothing changed in the game
 
 | Date | What came in (details in section 3) |
 | --- | --- |
-| 2026-12-24 | Code clean-up. A high five you can see. Performance measured and improved. The van's lettering. Vivariums. Aquascapes. |
+| 2026-12-24 | Code clean-up. Dirt on leaves can be scrubbed off. A high five you can see. Performance measured and improved. The van's lettering. Vivariums. Aquascapes. |
 | 2026-12-23 | Terrariums. Owner playtest, 9 points. New HUD and menus, tests without a window. Tank backdrops and floors. Flipper FM. Owner round 11. The street crew. |
 | 2026-12-22 | Eight heroes. Solo start in the editor fixed. Owner rounds 9 and 10: terraced town, ocean park, a real zoo, doors. |
 | 2026-12-21 | Owner rounds 7 and 8: relief and forest, big venues, decorate view, break-ins, water on the floor, drivable decor. |
@@ -745,6 +745,12 @@ Research with sources, who lives with whom, and the design: [`docs/VIVARIUMS.md`
 * ✅ Older saves load (format unchanged); co-op version **TF-1.0.11**: every player needs the new build.
 * Tests: `viv` (pics, shop, job, setup, store), `scape -tf_what job -tf_from 16`, and with two players `TF_MODE=viv Tools/lan.sh`. Run again after it, all OK: `scape` job, `terra` shop and job, `saveload`, `shop`, `zfight`, `hud`, `water`, `tanklife`, `play`, and copies of older saves.
 * 🟡 Judged from still pictures and logs: how the animals' swimming and diving looks in motion needs a human eye.
+
+### Dirt on leaves (found 2026-12-24 while testing the clean-up)
+* ✅ **Twelve aquascape pieces could never be scrubbed clean** (the Jungle Root stayed two thirds dirty): tools go through leaves to the wood, but the leaves got dirty too, however far out they hang. Now they get dirty only as
+  far as a brush on the wood reaches (`DirtSurface.LeafReach`), and dirt no tool gets to disappears from older saves when they load. Jobs were never affected: they only put dirt where it can be reached.
+* ✅ Co-op version **TF-1.0.13**: every player needs the new build; saves go on as they are. Test: `-tf_test cleanfeel` → REACH OK for all 240 models.
+* ✅ Two tests judged wrongly and are repaired: `terrain` looked for the land in the old place, `toollook -tf_what use` brushed a spot that was clean already.
 
 ### Code clean-up (owner, 2026-12-24: "rework the code, make everything clearer, remove what isn't needed, make it easy to read")
 * ✅ **Gone:** about 40 methods, 65 fields, 70 local variables and 40 parameters nobody used, unused `using` lines, three command numbers without a command, Unity's sample scene, an empty folder.

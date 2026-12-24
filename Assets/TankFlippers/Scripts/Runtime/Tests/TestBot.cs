@@ -73,7 +73,6 @@ namespace TF
 
         static Vector3 Flat(Vector3 v) { v.y = 0; return v; }
 
-        /// <summary>Dirt visibility: prop masks, faint dirt film and the near-done outline (-tf_test dirt).</summary>
         /// <summary>Straight to a job at a location (helper for the picture and scan tests).</summary>
         public static IEnumerator GoTo(int loc)
         {

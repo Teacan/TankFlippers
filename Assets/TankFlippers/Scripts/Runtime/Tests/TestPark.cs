@@ -7,6 +7,10 @@ namespace TF
     /// <summary>Sea Life Bay, alone and with two players.</summary>
     public static partial class TestBot
     {
+        /// <summary>Sea Life Bay Ocean Park (18): nine tanks, five of them giants, only today's dirty; every gallery holds a player
+        /// and is walkable up its stairs / spiral ramp; the lift carries you; diving in from a gallery at full size, scrubbing
+        /// inside, climbing out onto the gallery again; the Magnet Sponge on its pole on a pane from the floor; visitors wander. Shots
+        /// pk01... -tf_shots 1 = pictures only. Prints PARK OK / FAIL.</summary>
         public static IEnumerator Park()
         {
             Options.Name = "Tester";

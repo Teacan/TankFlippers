@@ -613,7 +613,13 @@ namespace TF
                 if (!s.land || s.viv > 0) { t.murk = 0; t.v.SetWater(t.level, 0, t.type); }
                 yield return new WaitForSeconds(0.4f);
                 yield return Boot.Shot("sj_" + i.ToString("00") + "_clean");
-                Log("  task decor " + Mathf.RoundToInt(Meta.I.prog[(int)Task.Decor] * 100) + "%");
+                // (a job can have a second, ordinary tank: only this one was brushed)
+                string rest = "";
+                foreach (var p in w.props.Values)
+                    if (p.tank == t.id && (p.def.cat == ItemCat.Decor || p.def.cat == ItemCat.Plant) && p.v.dirt != null
+                        && p.v.dirt.Clean01 < Jobs.CleanDone)
+                        rest += p.def.name + " ";
+                Bk("decor and plants left dirty: " + (rest == "" ? "none" : rest), rest == "");
                 Cmd(x => x.B(TF.Cmd.Travel).I(0));
                 yield return new WaitForSeconds(3f);
                 HUD.CloseAllPopups();

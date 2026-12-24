@@ -589,12 +589,12 @@ namespace TF
             return best;
         }
 
-        /// <summary>Places the in-world tool on the contact and the player's arm reaching to it.</summary>
         /// <summary>How hard the hand brush presses: firmer the faster you scrub, with a little uneven hand pressure
         /// (no mechanical pumping).</summary>
         float ScrubPress() =>
             Mathf.Clamp01(0.62f + 0.3f * Mathf.Clamp01(contactSpeed / 0.3f) + (Mathf.PerlinNoise(Time.time * 5f, 1.3f) - 0.5f) * 0.12f);
 
+        /// <summary>Places the in-world tool on the contact and the player's arm reaching to it.</summary>
         void PoseContact(Vector3 point, Vector3 normal, TankRt tank, Vector3 origin, float dt)
         {
             EnsureWorldTool(tool);

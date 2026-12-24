@@ -7,6 +7,8 @@ namespace TF
     /// <summary>Pictures and checks of models: asset packs, decor, outlines, tank shapes, carrying.</summary>
     public static partial class TestBot
     {
+        /// <summary>Carrying: a box and a tank box with both hands, the bucket / suitcase / gravel sack / fish bag by
+        /// the handle, decor, a plant and gear in one hand. First person (cy..a) and seen from outside (cy..b).</summary>
         public static IEnumerator CarryTest()
         {
             Options.Name = "Tester";
@@ -117,8 +119,6 @@ namespace TF
             Application.Quit();
         }
 
-        /// <summary>The crystal / mineral / shell / coral / rock decor: every new model in the biggest shop tank, seen
-        /// from outside and by a tiny diver (de01..de06), and listed in the shop.</summary>
         /// <summary>Gallery of the art baked from Asset Store packs (cars, trees, plants, ship decor): rows with name
         /// labels outside the town, one shot per family (gp01..). Prints PACKS OK with the counts.</summary>
         public static IEnumerator PacksTest()
@@ -207,6 +207,8 @@ namespace TF
             yield return Finish(PackArt.Count > 0 ? "PACKS OK" : "PACKS FAIL (nothing imported)");
         }
 
+        /// <summary>The crystal / mineral / shell / coral / rock decor: every new model in the biggest shop tank, seen
+        /// from outside and by a tiny diver (de01..de06), and listed in the shop.</summary>
         public static IEnumerator DecorTest()
         {
             Options.Name = "Tester";
@@ -312,6 +314,8 @@ namespace TF
             yield return Finish(listed == models.Length && magenta == 0 && dove ? "DECOR OK" : "DECOR FAIL");
         }
 
+        /// <summary>Outline shimmer: the camera creeps sideways a few millimetres per shot with the world frozen; the
+        /// shots are compared by Tools/flicker.py (pixels that change between neighbouring shots).</summary>
         public static IEnumerator OutlineTest()
         {
             Options.Name = "Tester";
@@ -355,6 +359,8 @@ namespace TF
             yield return Finish("OUTLINE SHOTS DONE");
         }
 
+        /// <summary>Glass Act tank shapes: spec save round trip, old order format, every shape built in the shop (z01, z02),
+        /// rays hit bent glass from outside and inside, the unrolled dirt mapping, sponging a bow front, the designer (z03..z06).</summary>
         public static IEnumerator ShapesTest()
         {
             Options.Name = "Tester";

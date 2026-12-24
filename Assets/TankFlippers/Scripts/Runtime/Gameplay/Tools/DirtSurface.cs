@@ -171,6 +171,9 @@ namespace TF
 
         static readonly Dictionary<(Mesh, int, int, int), byte[]> maskCache = new Dictionary<(Mesh, int, int, int), byte[]>();
 
+        /// <summary>How far from the wood its leaves get dirty: well inside a brush stroke, less on a small piece.</summary>
+        static float LeafReach(Mesh m) => Mathf.Clamp(m.bounds.extents.magnitude * 0.2f, 0.024f, 0.045f);
+
         /// <summary>Restrict dirt to the voxels that the shader actually reads at the mesh surface, and only where that
         /// surface can be seen (and so reached with a tool) from outside: points sampled densely over all triangles are
         /// splatted into depth maps from 14 directions; a point that is not (nearly) the first surface along any of them
@@ -191,15 +194,20 @@ namespace TF
                 // (thousands of leaves, each smaller than a cell: one sample apiece)
                 var pts = new List<Vector3>(4096);
                 bool fine = tris.Length > 24000;
+                var solid = MeshRay.Solid(mesh, tris); // (what a tool can touch: the wood under the leaves)
+                var isSolid = new HashSet<int>(solid ?? new List<int>());
+                var touch = new List<Vector3>();
                 for (int t = 0; t + 2 < tris.Length; t += 3)
                 {
+                    int first = pts.Count;
                     Vector3 a = verts[tris[t]], b = verts[tris[t + 1]], c = verts[tris[t + 2]];
                     float longest = Mathf.Max((b - a).magnitude, Mathf.Max((c - a).magnitude, (c - b).magnitude));
-                    if (fine && longest < step * 2.4f) { pts.Add((a + b + c) / 3f); continue; }
-                    int k = Mathf.Clamp(Mathf.CeilToInt(longest / step), 1, 96);
-                    for (int i = 0; i <= k; i++)
+                    int k = fine && longest < step * 2.4f ? 0 : Mathf.Clamp(Mathf.CeilToInt(longest / step), 1, 96);
+                    if (k == 0) pts.Add((a + b + c) / 3f);
+                    for (int i = 0; i <= k && k > 0; i++)
                         for (int j = 0; j <= k - i; j++)
                             pts.Add(a + (b - a) * ((float)i / k) + (c - a) * ((float)j / k));
+                    if (isSolid.Contains(t / 3)) for (int i = first; i < pts.Count; i++) touch.Add(pts[i]);
                 }
                 // 2. depth maps from 14 directions (6 axes, 8 diagonals)
                 var dirs = new List<Vector3>(14);
@@ -266,6 +274,12 @@ namespace TF
                             for (int dx = 0; dx < 2; dx++) m[Idx(Mathf.Clamp(x0 + dx, 0, nx - 1), y, z)] = 1;
                         }
                     }
+                }
+                // 4. leaves get dirty only as far out as a tool on the wood still reaches: what is beyond could never be cleaned
+                if (solid != null)
+                {
+                    var near = Near(touch, LeafReach(mesh));
+                    for (int i = 0; i < m.Length; i++) m[i] &= near[i];
                 }
                 maskCache[key] = m;
             }
@@ -553,6 +567,9 @@ namespace TF
                 byte v = rle[i + 1];
                 for (int k = 0; k < run && o < data.Length; k++) data[o++] = v;
             }
+            // (an older save can have dirt where no tool gets to)
+            if (mask != null) for (int i = 0; i < data.Length; i++)
+                if (mask[i] == 0) data[i] = 0;
             Recount(false);
             initialSum = initSum;
             layerInit[0] = init0;
@@ -657,10 +674,10 @@ namespace TF
         /// <summary>A second renderer that wears the same dirt (the leaves on a backdrop wall, the grass on a floor).</summary>
         public void Also(Renderer r) { also = r; Apply(); }
 
-        /// <summary>World-space point to local stroke position.</summary>
         /// <summary>Bent glass (shaped tanks): maps a world point to the unrolled pane (x = along the glass).
         /// The mesh's UVs carry the same unrolled coordinate, so the shader samples dirt by UV.</summary>
         public System.Func<Vector3, Vector3> mapper;
+        /// <summary>World-space point to local stroke position.</summary>
         public Vector3 ToLocal(Vector3 world) => mapper != null ? mapper(world) : rend.transform.InverseTransformPoint(world);
     }
 }

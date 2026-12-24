@@ -6,9 +6,6 @@ namespace TF
     /// <summary>The town: plots, streets, driving, stores, jobs in town.</summary>
     public static partial class TestBot
     {
-        /// <summary>The land round the town (-tf_test terrain): hills and mountains from the air, the trailhead, the
-        /// collider under the hill matching the mesh, a walk up the meadow (the slope holds you and you climb), the lookout
-        /// deck and its view, and the town limit on the hill (tr01..tr09): TERRAIN OK / FAIL.</summary>
         /// <summary>A picture of many views: each one rendered small with the game camera and pasted into a grid.</summary>
         class Sheet
         {

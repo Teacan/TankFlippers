@@ -477,6 +477,7 @@ namespace TF
             Application.Quit();
         }
 
+        /// <summary>Dirt visibility: prop masks, faint dirt film and the near-done outline (-tf_test dirt).</summary>
         public static IEnumerator Dirt()
         {
             Options.Name = "Tester";

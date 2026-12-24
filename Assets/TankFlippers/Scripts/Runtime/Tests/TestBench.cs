@@ -6,10 +6,6 @@ namespace TF
     /// <summary>The repair bench.</summary>
     public static partial class TestBot
     {
-        /// <summary>Glass Act tank shapes: spec save round trip, old order format, every shape built in the shop (z01, z02),
-        /// rays hit bent glass from outside and inside, the unrolled dirt mapping, sponging a bow front, the designer (z03..z06).</summary>
-        /// <summary>Outline shimmer: the camera creeps sideways a few millimetres per shot with the world frozen; the
-        /// shots are compared by Tools/flicker.py (pixels that change between neighbouring shots).</summary>
         /// <summary>Runs a device through the repair bench like a player: unscrew it with the hand (hold LMB), scrub a
         /// piece by hand, the rest by command, put a broken one back together with the bad piece still in (BZZZT, it
         /// bursts apart), scrap the bad pieces, fit new ones from a kit and put it back together. Shots: prefix + 1..7.</summary>

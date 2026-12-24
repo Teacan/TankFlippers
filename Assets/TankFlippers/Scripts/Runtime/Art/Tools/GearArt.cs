@@ -294,8 +294,6 @@ namespace TF
             new Vector3(0, 0.035f, -0.04f) + Quaternion.Euler(-18, 0, 0) * new Vector3(0, 0.085f, 0);
         public static readonly Vector3 HandBrushAxis = Quaternion.Euler(-18, 0, 0) * Vector3.up;
 
-        // ------------------------------------------------------------------ gravel vacuum
-        /// <summary>Clear intake tube standing in the gravel: intake at the origin, tube up +y.</summary>
         /// <summary>A round tin of fish flakes with a shaker lid: centre at the origin, lid up (+y).</summary>
         public static void FoodTin(MB mb)
         {
@@ -325,6 +323,7 @@ namespace TF
             }
         }
 
+        // ------------------------------------------------------------------ gravel vacuum
         /// <summary>`ext` = how far the telescopic handle is pulled out, so the hand stays above the rim of a deep tank.</summary>
         public static void VacTube(MB mb, MB clear, int tier, Color32 accent, float ext = 0f)
         {

@@ -71,7 +71,6 @@ namespace TF
         public static bool IsDayJob(int id) => id >= 1 && id <= 13 || IsVenue(id);
         /// <summary>Sea Life Bay: a tank so big it is never drained, re-stocked or rebuilt (no deep tasks, no gear swaps).</summary>
         public static bool Massive(int id) => id == 18;
-        /// <summary>The heist house starts with every room light off.</summary>
         /// <summary>Set while building a night variant of a day location (lights become moonlight).</summary>
         static bool nightMode;
 

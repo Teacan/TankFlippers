@@ -16,7 +16,7 @@ namespace TF
         }
 
         // big meshes: neighbours sorted into boxes of forty triangles, so a ray looks at a few boxes instead of 25,000 faces
-        const int Chunk = 40 * 3;
+        const int Chunk = 40 * 3, Big = 3000 * 3;
         static readonly Dictionary<Mesh, Data> cache = new Dictionary<Mesh, Data>();
 
         static Data Get(Mesh m)
@@ -25,21 +25,33 @@ namespace TF
             if (cache.TryGetValue(m, out var d)) return d;
             if (!m.isReadable) { cache[m] = null; return null; }
             d = new Data { v = m.vertices, t = m.triangles, b = m.bounds };
-            if (d.t.Length > 3000 * 3) Sort(d, m);
+            if (d.t.Length > Big) Sort(d, m);
             if (cache.Count > 256) cache.Clear();
             cache[m] = d;
             return d;
         }
 
+        /// <summary>Leaves and moss of a big aquascape piece are nothing to sit on, hold or scrub: rays go through them. This is what they
+        /// do hit, the stone and wood (triangle numbers); null = every triangle counts.</summary>
+        public static List<int> Solid(Mesh m, int[] t)
+        {
+            if (t.Length <= Big || !m.name.StartsWith("S_")) return null;
+            var uv = m.uv; // (see TF_Natural.hlsl for uv.x)
+            var solid = new List<int>(t.Length / 3);
+            for (int i = 0; i < t.Length / 3; i++) if (uv[t[i * 3]].x < 32 * 64) solid.Add(i);
+            return solid.Count == 0 || solid.Count == t.Length / 3 ? null : solid;
+        }
+
         static void Sort(Data d, Mesh m)
         {
-            // (leaves and moss of an aquascape are nothing to sit on or hold: only the stone and wood counts, see TF_Natural.hlsl for uv.x)
             var t = d.t;
-            var uv = m.name.StartsWith("S_") ? m.uv : null;
             int n = t.Length / 3;
-            var keep = new List<int>(n);
-            for (int i = 0; i < n; i++) if (uv == null || uv[t[i * 3]].x < 32 * 64) keep.Add(i);
-            if (keep.Count == 0) for (int i = 0; i < n; i++) keep.Add(i);
+            var keep = Solid(m, t);
+            if (keep == null)
+            {
+                keep = new List<int>(n);
+                for (int i = 0; i < n; i++) keep.Add(i);
+            }
             uint Spread(uint x)
             {
                 x &= 1023;
@@ -92,11 +104,11 @@ namespace TF
             return t1 >= Mathf.Max(t0, 0f) && t0 <= max;
         }
 
-        /// <summary>Ray in mesh space (dir need not be unit length; t is in units of dir). Two-sided: the returned
-        /// normal always faces the ray origin.</summary>
         /// <summary>The last hit met the back of a triangle: the ray started inside the thing.</summary>
         public static bool FromInside { get; private set; }
 
+        /// <summary>Ray in mesh space (dir need not be unit length; t is in units of dir). Two-sided: the returned
+        /// normal always faces the ray origin.</summary>
         public static bool CastLocal(Mesh m, Vector3 o, Vector3 dir, float maxT, out float t, out Vector3 n)
         {
             t = maxT;

@@ -262,6 +262,8 @@ namespace TF
                     PlayerTools.I.SetTool(ToolId.Brush);
                     yield return FaceTank(t, 0.8f, 0.05f, 0.1f);
                     var pane = tv.panes[0];
+                    // (through a clean spot the brush takes what stands behind the glass)
+                    pane.Generate(77 + tier, 0.85f, DirtKind.Algae, 0);
                     float before = pane.LayerClean01(0);
                     yield return Sweep(P(-0.2f + tier * 0.15f, 0.62f - tier * 0.1f, 1f), T.right * 0.2f, T.up * 0.05f, 1.0f, 1.3f);
                     yield return Boot.Shot("tu_b" + tier);

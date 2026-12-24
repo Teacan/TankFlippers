@@ -443,6 +443,7 @@ Tests/               the automated tests (TestBot + one file per subject)
 * Two tests at once fight over the log file and the game port, and load the PC: one after the other (`Tools/seq.sh`).
 * `Graphics.Blit` leaves its target active: put `RenderTexture.active` back afterwards, or the next screen clear wipes that texture (an empty hotbar slot).
 * A shader error can be stale: Unity caches the failed compile ("out of memory" too) and repeats it in every later build until the shader's code really changes (a comment is not always enough).
+* Tools and rays go through the leaves of the big `S_…` pieces (`MeshRay.Solid` = the wood and stone). Anything a player has to reach there must be measured on `Solid`, or it can't be cleaned (`-tf_test cleanfeel`: REACH OK).
 * Pieces of a scape and other leaf models are full of crossing faces on purpose: `ZFight` skips them, `NoFights` never sees them (they come from files).
 * `WaitForEndOfFrame` never returns without a window: take pictures with `Boot.Shot` only.
 * The `pad` test swaps in a virtual mouse and keyboard; never warp or drive the real cursor in a test (someone may be using the PC).
