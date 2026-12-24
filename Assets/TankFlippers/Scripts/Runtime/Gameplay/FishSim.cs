@@ -17,8 +17,11 @@ namespace TF
         public bool owned = true;          // belongs to customer (vs. shop stock)
         public byte flags;
         public bool eager;                 // food in the water: it hurries
-        /// <summary>Land animals: what they cling to (0 the ground, 1 back wall, 2 left, 3 right, 4 front glass; CritterSim) and what they are up to.</summary>
-        public byte surf; public CritterMind mind; public float sentSick;
+        /// <summary>Land animals: what they cling to (0 the ground, 1 back wall, 2 left, 3 right, 4 front glass; CritterSim) and what they
+        /// are up to.</summary>
+        public byte surf;
+        public CritterMind mind;
+        public float sentSick;
         /// <summary>In the pool of a vivarium: 0 on its feet (or a fish), 5 swimming, 6 running across the water.</summary>
         public byte wet;
     }
@@ -48,11 +51,19 @@ namespace TF
                         case Behave.Bottom: t.y = b.min.y + b.size.y * 0.12f * (float)rng.NextDouble(); break;
                         case Behave.Surface: case Behave.Spitter: t.y = b.max.y - b.size.y * 0.15f * (float)rng.NextDouble(); break;
                         case Behave.Lazy: f.retarget *= 2.5f; break;
-                        case Behave.Still: t = f.pos + new Vector3(((float)rng.NextDouble() - 0.5f) * 0.02f, 0, ((float)rng.NextDouble() - 0.5f) * 0.02f); f.retarget = 6f; break;
+                        case Behave.Still:
+                            t = f.pos + new Vector3(((float)rng.NextDouble() - 0.5f) * 0.02f, 0, ((float)rng.NextDouble() - 0.5f) * 0.02f);
+                            f.retarget = 6f;
+                            break;
                         case Behave.Schooling:
                             {
-                                Vector3 c = Vector3.zero; int n = 0;
-                                foreach (var o in fish) if (o != f && o.sp == sp && o.state == FishState.Swim) { c += o.pos; n++; }
+                                Vector3 c = Vector3.zero;
+                                int n = 0;
+                                foreach (var o in fish) if (o != f && o.sp == sp && o.state == FishState.Swim)
+                                {
+                                    c += o.pos;
+                                    n++;
+                                }
                                 if (n > 0) t = Vector3.Lerp(t, c / n, 0.6f);
                                 f.retarget *= 0.6f;
                                 break;
@@ -70,7 +81,8 @@ namespace TF
                 Vector3 desired = (f.target - f.pos);
                 float dist = desired.magnitude;
                 desired = dist > 0.0001f ? desired / dist : Vector3.zero;
-                float speed = maxSpeed * (f.eager ? 1.15f : sp.behave == Behave.Lazy ? 0.4f : sp.behave == Behave.Still ? 0.1f : 0.65f) * Mathf.Clamp01(dist * 6f + 0.2f);
+                float speed = maxSpeed * (f.eager ? 1.15f : sp.behave == Behave.Lazy ? 0.4f : sp.behave == Behave.Still ? 0.1f : 0.65f)
+                    * Mathf.Clamp01(dist * 6f + 0.2f);
 
                 // separation
                 Vector3 sep = Vector3.zero;
@@ -114,7 +126,8 @@ namespace TF
                     // panicking at the bottom
                     f.dryTime += dt;
                     speed = maxSpeed * 1.4f;
-                    desired = (desired + new Vector3(((float)rng.NextDouble() - 0.5f) * 2f, 0, ((float)rng.NextDouble() - 0.5f) * 2f)).normalized;
+                    desired = (desired
+                        + new Vector3(((float)rng.NextDouble() - 0.5f) * 2f, 0, ((float)rng.NextDouble() - 0.5f) * 2f)).normalized;
                     f.stress = Mathf.Min(1f, f.stress + dt * 0.3f);
                 }
                 else f.dryTime = Mathf.Max(0, f.dryTime - dt * 0.5f);
@@ -158,6 +171,7 @@ namespace TF
                 Mathf.Lerp(b.min.z, b.max.z, (float)rng.NextDouble()));
         }
 
-        public static Quaternion Rot(FishAgent f) => f.sp != null && f.sp.critter != null ? CritterSim.Rot(f) : Quaternion.Euler(f.pitch, f.yaw, 0);
+        public static Quaternion Rot(FishAgent f) => f.sp != null && f.sp.critter != null ? CritterSim.Rot(f)
+            : Quaternion.Euler(f.pitch, f.yaw, 0);
     }
 }

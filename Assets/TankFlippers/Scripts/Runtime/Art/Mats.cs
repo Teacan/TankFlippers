@@ -57,6 +57,7 @@ namespace TF
         public static Material Vertex => Toon(Color.white);
         public static Material VertexCullOff => Toon(Color.white, cullOff: true);
         static Material noInk;
+
         /// <summary>Vertex colours, two-sided, drawn after the glass and the water and left alone by the ink outline: for things
         /// so small that the line would swallow them (food flakes, hearts).</summary>
         public static Material NoInk
@@ -69,22 +70,38 @@ namespace TF
         }
 
         static Material clear, clearVm;
+
         /// <summary>See-through plastic and cloth on tools (vertex alpha = opacity). Drawn before the tank's water and glass, so a
         /// tool inside a tank sits behind them; without an ink line of its own.</summary>
         public static Material Clear
         {
-            get { if (clear == null) clear = new Material(Particle(null, false)) { name = "Clear", renderQueue = 2950 }; return clear; }
+            get
+            {
+                if (clear == null) clear = new Material(Particle(null, false)) { name = "Clear", renderQueue = 2950 };
+                return clear;
+            }
         }
+
         /// <summary>The same for the tool in your own hand (view model depth).</summary>
         public static Material ClearVm
         {
-            get { if (clearVm == null) { clearVm = new Material(Particle(null, false)) { name = "ClearVm", renderQueue = 3070 }; clearVm.SetFloat(_ViewModel, 1f); } return clearVm; }
+            get
+            {
+                if (clearVm == null)
+                {
+                    clearVm = new Material(Particle(null, false)) { name = "ClearVm", renderQueue = 3070 };
+                    clearVm.SetFloat(_ViewModel, 1f);
+                }
+                return clearVm;
+            }
         }
 
-        public static Material Toon(Color c, Texture tex = null, bool cullOff = false, float rim = 0.28f, float spec = 0.06f, string tag = null)
+        public static Material Toon(Color c, Texture tex = null, bool cullOff = false, float rim = 0.28f, float spec = 0.06f,
+            string tag = null)
         {
             Init();
-            string key = "toon_" + ColorUtility.ToHtmlStringRGBA(c) + "_" + (tex != null ? tex.GetHashCode().ToString() : "n") + (cullOff ? "_co" : "") + "_" + rim + "_" + spec + (tag ?? "");
+            string key = "toon_" + ColorUtility.ToHtmlStringRGBA(c) + "_" + (tex != null ? tex.GetHashCode().ToString() : "n")
+                + (cullOff ? "_co" : "") + "_" + rim + "_" + spec + (tag ?? "");
             if (cache.TryGetValue(key, out var m) && m != null) return m;
             m = new Material(ToonShader) { name = key };
             m.SetColor(_BaseColor, c);
@@ -105,7 +122,8 @@ namespace TF
         /// <summary>Vertex colours like <see cref="Vertex"/>, but losing against rank-0 things in the same plane.</summary>
         public static Material VertexBack(int rank) => Behind(Toon(Color.white, tag: "back" + rank), rank);
 
-        /// <summary>For what lives under a tank's lamp (backdrops, floors): takes this much light at most, so its colours never burn out.</summary>
+        /// <summary>For what lives under a tank's lamp (backdrops, floors): takes this much light at most, so its colours never burn
+        /// out.</summary>
         public static Material Lamplit(Material m, float max = 1f) { m.SetFloat("_LightMax", max); return m; }
         /// <summary>The floor of a tank.</summary>
         public static Material Bed => Lamplit(Toon(Color.white, null, false, 0.05f, 0f, "bed"), 1.12f);
@@ -129,8 +147,16 @@ namespace TF
             if (cache.TryGetValue(key, out var m) && m != null) return m;
             m = new Material(ParticleShader) { name = key };
             if (tex != null) m.SetTexture(_BaseMap, tex);
-            if (additive) { m.SetFloat("_SrcBlend", (float)BlendMode.SrcAlpha); m.SetFloat("_DstBlend", (float)BlendMode.One); }
-            else { m.SetFloat("_SrcBlend", (float)BlendMode.SrcAlpha); m.SetFloat("_DstBlend", (float)BlendMode.OneMinusSrcAlpha); }
+            if (additive)
+            {
+                m.SetFloat("_SrcBlend", (float)BlendMode.SrcAlpha);
+                m.SetFloat("_DstBlend", (float)BlendMode.One);
+            }
+            else
+            {
+                m.SetFloat("_SrcBlend", (float)BlendMode.SrcAlpha);
+                m.SetFloat("_DstBlend", (float)BlendMode.OneMinusSrcAlpha);
+            }
             cache[key] = m;
             return m;
         }
@@ -185,7 +211,8 @@ namespace TF
         public static Color32 C32(string h) => (Color32)Hex(h);
 
         public static Color Shade(Color c, float f) => new Color(c.r * f, c.g * f, c.b * f, c.a);
-        public static Color32 Shade(Color32 c, float f) => new Color32((byte)Mathf.Clamp(c.r * f, 0, 255), (byte)Mathf.Clamp(c.g * f, 0, 255), (byte)Mathf.Clamp(c.b * f, 0, 255), c.a);
+        public static Color32 Shade(Color32 c, float f) =>
+            new Color32((byte)Mathf.Clamp(c.r * f, 0, 255), (byte)Mathf.Clamp(c.g * f, 0, 255), (byte)Mathf.Clamp(c.b * f, 0, 255), c.a);
         public static Color32 Glow(Color32 c) => new Color32(c.r, c.g, c.b, 0); // vertex alpha 0 = emissive
     }
 }

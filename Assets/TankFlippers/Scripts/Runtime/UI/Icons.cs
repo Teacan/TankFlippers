@@ -10,7 +10,8 @@ namespace TF
         static Icons inst;
         Camera cam;
         readonly Dictionary<string, RenderTexture> cache = new Dictionary<string, RenderTexture>();
-        readonly Queue<(string key, RenderTexture rt, System.Action<Transform> build, Vector3 view, string focus)> queue = new Queue<(string, RenderTexture, System.Action<Transform>, Vector3, string)>();
+        readonly Queue<(string key, RenderTexture rt, System.Action<Transform> build, Vector3 view, string focus)> queue =
+            new Queue<(string, RenderTexture, System.Action<Transform>, Vector3, string)>();
         static readonly Vector3 Stage = new Vector3(0, -800, 0);
 
         static Icons Inst
@@ -29,7 +30,8 @@ namespace TF
                 inst.cam.clearFlags = CameraClearFlags.SolidColor;
                 inst.cam.backgroundColor = new Color(0, 0, 0, 0);
                 inst.cam.orthographic = true;
-                inst.cam.nearClipPlane = 0.01f; inst.cam.farClipPlane = 20f;
+                inst.cam.nearClipPlane = 0.01f;
+                inst.cam.farClipPlane = 20f;
                 var data = cg.AddComponent<UnityEngine.Rendering.Universal.UniversalAdditionalCameraData>();
                 data.renderPostProcessing = false;
                 data.renderShadows = false;
@@ -50,9 +52,12 @@ namespace TF
                 var r = go.AddComponent<MeshRenderer>();
                 r.sharedMaterials = vis.Mats;
                 var mpb = new MaterialPropertyBlock();
-                mpb.SetFloat(Mats._SwimAmp, 0); mpb.SetFloat(Mats._FlapAmp, 0);
+                mpb.SetFloat(Mats._SwimAmp, 0);
+                mpb.SetFloat(Mats._FlapAmp, 0);
                 r.SetPropertyBlock(mpb);
-            }, s.critter == null ? new Vector3(-1, 0.12f, 0.25f) : s.critter.kind == CritKind.Snake ? new Vector3(-0.5f, -0.9f, -0.75f) : new Vector3(-1f, -0.55f, -0.62f));
+            }, s.critter == null ? new Vector3(-1, 0.12f, 0.25f)
+                : s.critter.kind == CritKind.Snake ? new Vector3(-0.5f, -0.9f, -0.75f)
+                : new Vector3(-1f, -0.55f, -0.62f));
         }
 
         public static Texture Item(ItemDef d, int w = 128, int h = 128)
@@ -68,16 +73,28 @@ namespace TF
                 go.transform.SetParent(root, false);
                 go.AddComponent<MeshFilter>().sharedMesh = mesh;
                 go.AddComponent<MeshRenderer>().sharedMaterial = PropArt.IsNatural(d.model) ? NatArt.Still : Mats.Vertex;
-            }, stock ? new Vector3(-0.42f, -0.3f, -1f) : d.backdrop >= 0 ? new Vector3(-0.3f, -0.12f, -1f) : d.substrate >= 0 ? new Vector3(-0.45f, -1.05f, -1f) : PropArt.IsNatural(d.model) ? new Vector3(-0.3f, -0.28f, -1f) : new Vector3(-0.8f, 0.55f, -1f));
+            }, stock ? new Vector3(-0.42f, -0.3f, -1f)
+                : d.backdrop >= 0 ? new Vector3(-0.3f, -0.12f, -1f)
+                : d.substrate >= 0 ? new Vector3(-0.45f, -1.05f, -1f)
+                : PropArt.IsNatural(d.model) ? new Vector3(-0.3f, -0.28f, -1f)
+                : new Vector3(-0.8f, 0.55f, -1f));
         }
 
         /// <summary>A tray with a piece of the tank floor in it.</summary>
         static void FloorTray(Transform root, int sub)
         {
-            const float W = 0.3f, D = 0.25f; var mb = new MB(); Color32 w0 = Mats.C32("d9b47a"), w1 = Mats.C32("b98e54");
+            const float W = 0.3f, D = 0.25f;
+            var mb = new MB();
+            Color32 w0 = Mats.C32("d9b47a"), w1 = Mats.C32("b98e54");
             mb.Box(new Vector3(0, -0.012f, 0), new Vector3(W, 0.012f, D), w1);
-            foreach (int s in new[] { -1, 1 }) { mb.RoundBox(new Vector3(0, 0, s * (D * 0.5f + 0.006f)), new Vector3(W + 0.03f, 0.036f, 0.014f), 0.005f, w0, 1); mb.RoundBox(new Vector3(s * (W * 0.5f + 0.006f), 0, 0), new Vector3(0.014f, 0.036f, D), 0.005f, w0, 1); }
-            var fd = FloorArt.Get(sub); if (fd.nat != null) Mats.MakeObj("bed", FloorArt.NatSample(sub, W, D), FloorArt.NatMat(sub), root, false); else mb.Append(FloorArt.Sample(sub, W, D), Matrix4x4.identity, new Color32(255, 255, 255, 255));
+            foreach (int s in new[] { -1, 1 })
+            {
+                mb.RoundBox(new Vector3(0, 0, s * (D * 0.5f + 0.006f)), new Vector3(W + 0.03f, 0.036f, 0.014f), 0.005f, w0, 1);
+                mb.RoundBox(new Vector3(s * (W * 0.5f + 0.006f), 0, 0), new Vector3(0.014f, 0.036f, D), 0.005f, w0, 1);
+            }
+            var fd = FloorArt.Get(sub);
+            if (fd.nat != null) Mats.MakeObj("bed", FloorArt.NatSample(sub, W, D), FloorArt.NatMat(sub), root, false);
+            else mb.Append(FloorArt.Sample(sub, W, D), Matrix4x4.identity, new Color32(255, 255, 255, 255));
             Mats.MakeObj("tray", mb.ToMesh("tray"), Mats.Vertex, root, false);
         }
 
@@ -121,7 +138,8 @@ namespace TF
             switch (t)
             {
                 case ToolId.Net: return Quaternion.Euler(0, 0, 45) * side * Quaternion.Euler(0, 0, 70); // hoop turned to the viewer
-                case ToolId.Mop: return Quaternion.Euler(0, 0, 45) * side * Quaternion.Euler(0, 0, 80); // the yarn fanned out, seen from above
+                // the yarn fanned out, seen from above
+                case ToolId.Mop: return Quaternion.Euler(0, 0, 45) * side * Quaternion.Euler(0, 0, 80);
                 case ToolId.Sponge: return Quaternion.Euler(0, 0, 20) * side * Quaternion.Euler(-25, 0, 0);
                 case ToolId.Mister:
                 case ToolId.Shrink:
@@ -136,15 +154,24 @@ namespace TF
         public static Texture Char(int i, int w = 256, int h = 256)
         {
             i = CharArt.Clamp(i);
-            return Get("char" + i + "_" + w + "x" + h, w, h, root => CharArt.Build(root, CharArt.PlayerLook(i), Layer), new Vector3(0.36f, -0.1f, -1f), "HeadMesh");
+            return Get("char" + i + "_" + w + "x" + h, w, h, root => CharArt.Build(root, CharArt.PlayerLook(i), Layer),
+                new Vector3(0.36f, -0.1f, -1f), "HeadMesh");
         }
 
         static Texture Get(string key, int w, int h, System.Action<Transform> build, Vector3 view, string focus = null)
         {
             var I = Inst;
-            if (Offscreen.Height > 1200) { bool big = Offscreen.Height > 1700; w = big ? w * 2 : w * 3 / 2; h = big ? h * 2 : h * 3 / 2; key += big ? "_x2" : "_x15"; } // crisp at 1440p and 4K
+            // crisp at 1440p and 4K
+            if (Offscreen.Height > 1200)
+            {
+                bool big = Offscreen.Height > 1700;
+                w = big ? w * 2 : w * 3 / 2;
+                h = big ? h * 2 : h * 3 / 2;
+                key += big ? "_x2" : "_x15";
+            }
             if (I.cache.TryGetValue(key, out var rt) && rt != null && rt.IsCreated()) return rt;
-            rt = new RenderTexture(w, h, 0, RenderTextureFormat.ARGB32) { name = key }; // (drawn with 4x MSAA into a borrowed texture, see Render)
+            // (drawn with 4x MSAA into a borrowed texture, see Render)
+            rt = new RenderTexture(w, h, 0, RenderTextureFormat.ARGB32) { name = key };
             rt.Create();
             I.cache[key] = rt;
             I.queue.Enqueue((key, rt, build, view, focus));
@@ -154,16 +181,27 @@ namespace TF
         /// <summary>Tests: the names of finished icons with nothing in them, and how many there are in all.</summary>
         public static string Empty(out int all)
         {
-            var sb = new System.Text.StringBuilder(); all = 0; var I = Inst; var old = RenderTexture.active;
-            var waiting = new HashSet<RenderTexture>(); foreach (var q in I.queue) waiting.Add(q.rt);
+            var sb = new System.Text.StringBuilder();
+            all = 0;
+            var I = Inst;
+            var old = RenderTexture.active;
+            var waiting = new HashSet<RenderTexture>();
+            foreach (var q in I.queue) waiting.Add(q.rt);
             foreach (var kv in I.cache)
             {
-                var rt = kv.Value; if (rt == null || !rt.IsCreated() || waiting.Contains(rt)) continue;
-                all++; RenderTexture.active = rt; var t = new Texture2D(rt.width, rt.height, TextureFormat.RGBA32, false); t.ReadPixels(new Rect(0, 0, rt.width, rt.height), 0, 0, false);
-                bool any = false; foreach (var p in t.GetPixels32()) if (p.a > 40) { any = true; break; }
-                Destroy(t); if (!any) sb.Append(' ').Append(kv.Key);
+                var rt = kv.Value;
+                if (rt == null || !rt.IsCreated() || waiting.Contains(rt)) continue;
+                all++;
+                RenderTexture.active = rt;
+                var t = new Texture2D(rt.width, rt.height, TextureFormat.RGBA32, false);
+                t.ReadPixels(new Rect(0, 0, rt.width, rt.height), 0, 0, false);
+                bool any = false;
+                foreach (var p in t.GetPixels32()) if (p.a > 40) { any = true; break; }
+                Destroy(t);
+                if (!any) sb.Append(' ').Append(kv.Key);
             }
-            RenderTexture.active = old; return sb.ToString();
+            RenderTexture.active = old;
+            return sb.ToString();
         }
 
         void LateUpdate()
@@ -183,7 +221,8 @@ namespace TF
             root.position = Stage;
             try { build(root); }
             catch (System.Exception e) { Debug.LogWarning("[TF] icon build failed: " + e.Message); }
-            var b = new Bounds(Stage, Vector3.zero); bool any = false;
+            var b = new Bounds(Stage, Vector3.zero);
+            bool any = false;
             foreach (var r in root.GetComponentsInChildren<Renderer>())
             {
                 r.gameObject.layer = Layer;
@@ -208,33 +247,55 @@ namespace TF
                 float maxProj = 0, maxProjX = 0;
                 for (int i = 0; i < 8; i++)
                 {
-                    var corner = b.center + Vector3.Scale(ext, new Vector3((i & 1) == 0 ? -1 : 1, (i & 2) == 0 ? -1 : 1, (i & 4) == 0 ? -1 : 1));
+                    var corner =
+                        b.center + Vector3.Scale(ext, new Vector3((i & 1) == 0 ? -1 : 1, (i & 2) == 0 ? -1 : 1, (i & 4) == 0 ? -1 : 1));
                     var lp = cam.transform.InverseTransformPoint(corner);
                     maxProj = Mathf.Max(maxProj, Mathf.Abs(lp.y));
                     maxProjX = Mathf.Max(maxProjX, Mathf.Abs(lp.x));
                 }
                 cam.orthographicSize = Mathf.Max(maxProj, maxProjX / aspect) * 1.12f + 0.001f;
                 cam.aspect = aspect;
-                var tmp = RenderTexture.GetTemporary(rt.width, rt.height, 16, RenderTextureFormat.ARGB32, RenderTextureReadWrite.Default, 4);
+                var tmp = RenderTexture.GetTemporary(rt.width, rt.height, 16, RenderTextureFormat.ARGB32, RenderTextureReadWrite.Default,
+                    4);
                 cam.targetTexture = tmp;
                 // studio light: the same bright key and ambient whatever the time of day (an icon first drawn at a night
                 // job stayed dark for the rest of the session)
-                var aSky = Shader.GetGlobalVector("_TF_AmbientSky"); var aGround = Shader.GetGlobalVector("_TF_AmbientGround");
-                var sun = Boot.Sun; Quaternion sRot = Quaternion.identity; Color sCol = Color.white; float sInt = 1f; bool sOn = true;
+                var aSky = Shader.GetGlobalVector("_TF_AmbientSky");
+                var aGround = Shader.GetGlobalVector("_TF_AmbientGround");
+                var sun = Boot.Sun;
+                Quaternion sRot = Quaternion.identity;
+                Color sCol = Color.white;
+                float sInt = 1f;
+                bool sOn = true;
                 if (sun != null)
                 {
-                    sRot = sun.transform.rotation; sCol = sun.color; sInt = sun.intensity; sOn = sun.enabled; sun.enabled = true;
+                    sRot = sun.transform.rotation;
+                    sCol = sun.color;
+                    sInt = sun.intensity;
+                    sOn = sun.enabled;
+                    sun.enabled = true;
                     sun.transform.rotation = Quaternion.LookRotation(dir + new Vector3(0.5f, -0.9f, 0.2f), Vector3.up);
-                    sun.color = new Color(1f, 0.97f, 0.92f); sun.intensity = focus != null || rt.name.StartsWith("ic", System.StringComparison.Ordinal) ? 0.86f : 1.15f; // skin and white hats burn out in the full key light
+                    // skin and white hats burn out in the full key light
+                    sun.color = new Color(1f, 0.97f, 0.92f);
+                    sun.intensity = focus != null || rt.name.StartsWith("ic", System.StringComparison.Ordinal) ? 0.86f : 1.15f;
                 }
                 float amb = focus != null ? 0.78f : 1f;
                 Mats.SetAmbient(new Color(0.6f, 0.66f, 0.8f) * amb, new Color(0.38f, 0.34f, 0.34f) * amb);
                 cam.Render();
                 Mats.SetAmbient(aSky, aGround);
-                if (sun != null) { sun.transform.rotation = sRot; sun.color = sCol; sun.intensity = sInt; sun.enabled = sOn; }
+                if (sun != null)
+                {
+                    sun.transform.rotation = sRot;
+                    sun.color = sCol;
+                    sun.intensity = sInt;
+                    sun.enabled = sOn;
+                }
                 cam.targetTexture = null;
                 // (Blit leaves its target active, and the next clear of "the screen" wiped the icon drawn last)
-                var active = RenderTexture.active; Graphics.Blit(tmp, rt); RenderTexture.active = active == tmp ? null : active; RenderTexture.ReleaseTemporary(tmp);
+                var active = RenderTexture.active;
+                Graphics.Blit(tmp, rt);
+                RenderTexture.active = active == tmp ? null : active;
+                RenderTexture.ReleaseTemporary(tmp);
             }
             root.gameObject.SetActive(false);
             Destroy(root.gameObject);

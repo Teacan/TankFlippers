@@ -16,22 +16,27 @@ namespace TF
         public static bool Driving => I != null && I.mySeat == 0;
 
         /// <summary>Van-local seat positions (feet), driver first.</summary>
-        public static readonly Vector3[] Seats = { new Vector3(-0.45f, 0.55f, 0.95f), new Vector3(0.45f, 0.55f, 0.95f), new Vector3(-0.45f, 0.55f, -0.7f), new Vector3(0.45f, 0.55f, -0.7f) };
+        public static readonly Vector3[] Seats = { new Vector3(-0.45f, 0.55f, 0.95f), new Vector3(0.45f, 0.55f, 0.95f),
+            new Vector3(-0.45f, 0.55f, -0.7f), new Vector3(0.45f, 0.55f, -0.7f) };
         static readonly string[] SeatNames = { "driver's seat", "passenger seat", "back seat", "back seat" };
         const float Wheelbase = 3.15f, MaxFwd = 16f, Cruise = 11.5f, MaxRev = 5f, HitchZ = -2.3f, TrailerLen = 2.25f;
         static readonly Vector3 VanHalf = new Vector3(0.98f, 0.85f, 2.45f), VanCenter = new Vector3(0, 1.16f, 0.2f);
         static readonly Vector3 TrailerHalf = new Vector3(0.95f, 0.85f, 1.45f), TrailerCenter = new Vector3(0, 1.2f, GearArt.TrailerZ);
         static int Mask => Layers.M(Layers.Default, Layers.Glass, Layers.Interact, Layers.PlayerBlock, Layers.Npc);
 
-        World w; Transform van, trailer;
+        World w;
+        Transform van, trailer;
         readonly Transform[] wheels = new Transform[4];
         public int mySeat = -1;
         float unboardT = -9;
         // the driver's simulation
-        Vector3 pos, axle; float yaw, spd, steer;
+        Vector3 pos, axle;
+        float yaw, spd, steer;
         // what everybody sees
-        Vector3 visPos, visAxle; float visYaw, visTYaw, visSpd, visSteer, lastVisYaw, seatYaw;
-        float rearSpin, rpm, revT, limitT, revSmokeT, squat, charge; bool revHeld;
+        Vector3 visPos, visAxle;
+        float visYaw, visTYaw, visSpd, visSteer, lastVisYaw, seatYaw;
+        float rearSpin, rpm, revT, limitT, revSmokeT, squat, charge;
+        bool revHeld;
         float wheelSpin, poseSendT, crashCd, bumpCd, honkCd, smokeT, tilt, pitchK;
         float camYaw, camPitch = 14f, camRecenter, camDist = 8f, chaseYaw;
         readonly Collider[] hits = new Collider[24];
@@ -39,7 +44,8 @@ namespace TF
 
         public float Speed => mySeat == 0 ? spd : visSpd;
         /// <summary>Where a seat is right now on this screen (feet), body lean included.</summary>
-        public Vector3 SeatWorld(int seat) => visPos + visRot * Quaternion.Euler(0, 0, tilt) * Seats[Mathf.Clamp(seat, 0, Seats.Length - 1)];
+        public Vector3 SeatWorld(int seat) =>
+            visPos + visRot * Quaternion.Euler(0, 0, tilt) * Seats[Mathf.Clamp(seat, 0, Seats.Length - 1)];
         Quaternion visRot = Quaternion.identity;
         /// <summary>The van's tilt on the slope: degrees nose-up (tests).</summary>
         public float Pitch => -Mathf.DeltaAngle(0, visRot.eulerAngles.x);
@@ -49,17 +55,26 @@ namespace TF
 
         public void Init(World world, Transform vanT, Transform trailerT)
         {
-            w = world; van = vanT; trailer = trailerT;
+            w = world;
+            van = vanT;
+            trailer = trailerT;
             for (int i = 0; i < 4; i++) wheels[i] = van.Find("Wheel" + i);
             foreach (var t in new[] { van, trailer })
             {
                 if (t == null) continue;
-                var rb = t.gameObject.AddComponent<Rigidbody>(); rb.isKinematic = true; rb.useGravity = false; // moving colliders
+                // moving colliders
+                var rb = t.gameObject.AddComponent<Rigidbody>();
+                rb.isKinematic = true;
+                rb.useGravity = false;
             }
-            visPos = pos = w.vanPos; visYaw = yaw = lastVisYaw = chaseYaw = w.vanYaw; visTYaw = w.vanTrailerYaw;
-            visRot = Stand(ref visPos, visYaw, out _); pos = visPos;
+            visPos = pos = w.vanPos;
+            visYaw = yaw = lastVisYaw = chaseYaw = w.vanYaw;
+            visTYaw = w.vanTrailerYaw;
+            visRot = Stand(ref visPos, visYaw, out _);
+            pos = visPos;
             visAxle = axle = AxleOf(visPos, visYaw, visTYaw);
-            proxyVan = MakeProxy("VanProxy", VanHalf); proxyTrailer = MakeProxy("TrailerProxy", TrailerHalf);
+            proxyVan = MakeProxy("VanProxy", VanHalf);
+            proxyTrailer = MakeProxy("TrailerProxy", TrailerHalf);
             I = this;
             bornT = Time.time;
             Apply();
@@ -69,7 +84,8 @@ namespace TF
         {
             if (I == this) I = null;
             if (mySeat >= 0) { PlayerController.InBoat = false; PlayerController.CamOverride = false; }
-            Sfx.Loop(5, false, 0, 1); Sfx.Loop(8, false, 0, 1);
+            Sfx.Loop(5, false, 0, 1);
+            Sfx.Loop(8, false, 0, 1);
             if (NetPlayer.Local != null) NetPlayer.Local.revving = false;
         }
 
@@ -84,8 +100,10 @@ namespace TF
         /// wheels) and how steep that is.</summary>
         Quaternion Stand(ref Vector3 p, float y, out float steep)
         {
-            var q = Quaternion.Euler(0, y, 0); Vector3 f = q * Vector3.forward, r = q * Vector3.right;
-            float fl = Gy(p + f * WheelF - r * Track), fr = Gy(p + f * WheelF + r * Track), bl = Gy(p + f * WheelB - r * Track), br = Gy(p + f * WheelB + r * Track);
+            var q = Quaternion.Euler(0, y, 0);
+            Vector3 f = q * Vector3.forward, r = q * Vector3.right;
+            float fl = Gy(p + f * WheelF - r * Track), fr = Gy(p + f * WheelF + r * Track), bl = Gy(p + f * WheelB - r * Track),
+                br = Gy(p + f * WheelB + r * Track);
             float hf = (fl + fr) * 0.5f, hb = (bl + br) * 0.5f;
             p.y = Mathf.Lerp(hb, hf, -WheelB / (WheelF - WheelB));
             var df = f * (WheelF - WheelB) + Vector3.up * (hf - hb);
@@ -98,9 +116,12 @@ namespace TF
         void StandTrailer(Vector3 p, Quaternion vr, float ty, out Vector3 tp, out Quaternion tr)
         {
             var h = p + vr * new Vector3(0, 0, HitchZ);
-            var q = Quaternion.Euler(0, ty, 0); Vector3 ax = h - q * Vector3.forward * TrailerLen, r = q * Vector3.right * Track;
-            float l = Gy(ax - r), rt = Gy(ax + r); ax.y = (l + rt) * 0.5f;
-            var df = h - ax; var dr = 2f * r + Vector3.up * (rt - l);
+            var q = Quaternion.Euler(0, ty, 0);
+            Vector3 ax = h - q * Vector3.forward * TrailerLen, r = q * Vector3.right * Track;
+            float l = Gy(ax - r), rt = Gy(ax + r);
+            ax.y = (l + rt) * 0.5f;
+            var df = h - ax;
+            var dr = 2f * r + Vector3.up * (rt - l);
             tr = Quaternion.LookRotation(df, Vector3.Cross(df, dr));
             tp = h - tr * new Vector3(0, 0, HitchZ);
         }
@@ -109,7 +130,8 @@ namespace TF
         static float Trail(Vector3 p, float y, ref Vector3 ax)
         {
             var h = Hitch(p, y);
-            var d = ax - h; d.y = 0;
+            var d = ax - h;
+            d.y = 0;
             if (d.sqrMagnitude < 0.0001f) d = Quaternion.Euler(0, y, 0) * Vector3.back;
             float ty = Mathf.Atan2(-d.x, -d.z) * Mathf.Rad2Deg;
             float rel = Mathf.DeltaAngle(y, ty);
@@ -126,10 +148,20 @@ namespace TF
             float dt = Mathf.Clamp(Time.deltaTime, 0.0001f, 0.05f);
             int seat = w.VanSeatOf(NetBoot.LocalId);
             if (Time.time - unboardT < 1.2f) seat = -1; // just hopped out: the server hasn't caught up yet
-            if (seat != mySeat) { if (seat >= 0) Board(seat); else Unseat(true); }
-            crashCd -= dt; bumpCd -= dt; honkCd -= dt;
+            if (seat != mySeat)
+            {
+                if (seat >= 0) Board(seat); else Unseat(true);
+            }
+            crashCd -= dt;
+            bumpCd -= dt;
+            honkCd -= dt;
             if (mySeat == 0) Drive(dt);
-            else { revHeld = false; charge = 0; if (NetPlayer.Local != null) NetPlayer.Local.revving = false; }
+            else
+            {
+                revHeld = false;
+                charge = 0;
+                if (NetPlayer.Local != null) NetPlayer.Local.revving = false;
+            }
             Place(dt);
             Rev(dt);
             Apply();
@@ -142,14 +174,27 @@ namespace TF
         {
             bool wasOut = mySeat < 0;
             mySeat = seat;
-            if (seat == 0) { pos = visPos; yaw = visYaw; axle = visAxle; spd = 0; steer = 0; poseSendT = 0; }
-            seatYaw = visYaw; chaseYaw = visYaw; camYaw = 0; camPitch = 14f; camDist = 8f;
+            if (seat == 0)
+            {
+                pos = visPos;
+                yaw = visYaw;
+                axle = visAxle;
+                spd = 0;
+                steer = 0;
+                poseSendT = 0;
+            }
+            seatYaw = visYaw;
+            chaseYaw = visYaw;
+            camYaw = 0;
+            camPitch = 14f;
+            camDist = 8f;
             PlayerController.InBoat = true;
             if (wasOut && Time.time - bornT > 2f) // (not when the crew drove in and stays seated through the location change)
             {
                 Sfx.Play(SfxId.Door, 0.7f);
-                HUD.Toast(seat == 0 ? "Behind the wheel! [W]/[S] drive · [A]/[D] steer · [Shift] boost · [Space] handbrake · [W]+[Space] rev it up · [LMB] honk · [F] get out"
-                                    : "Riding along! [LMB] honk · [F] get out", ToastKind.Info);
+                HUD.Toast(seat == 0
+                    ? "Behind the wheel! [W]/[S] drive · [A]/[D] steer · [Shift] boost · [Space] handbrake · [W]+[Space] rev it up · [LMB] honk · [F] get out"
+                    : "Riding along! [LMB] honk · [F] get out", ToastKind.Info);
             }
         }
 
@@ -157,7 +202,8 @@ namespace TF
         {
             int was = mySeat;
             mySeat = -1;
-            PlayerController.InBoat = false; PlayerController.CamOverride = false;
+            PlayerController.InBoat = false;
+            PlayerController.CamOverride = false;
             if (placeOutside && was >= 0 && PlayerController.I != null) PlayerController.I.Teleport(ExitPoint(was), visYaw, 0);
         }
 
@@ -175,7 +221,8 @@ namespace TF
             {
                 if (revHeld && gas && charge > 0.25f && Mathf.Abs(spd) < 1.5f)
                 {
-                    spd = Mathf.Lerp(3f, 9.5f, charge); CamShake.Add(0.2f + 0.3f * charge);
+                    spd = Mathf.Lerp(3f, 9.5f, charge);
+                    CamShake.Add(0.2f + 0.3f * charge);
                     Sfx.At(SfxId.Squeak, visPos, 0.8f, 0.55f);
                 }
                 charge = 0;
@@ -197,15 +244,27 @@ namespace TF
             float maxSteer = Mathf.Lerp(35f, 13f, Mathf.Clamp01(Mathf.Abs(spd) / MaxFwd));
             steer = Mathf.MoveTowards(steer, mv.x * maxSteer, (Mathf.Abs(mv.x) > 0.05f ? 110f : 160f) * dt);
             float yawRate = spd / Wheelbase * Mathf.Tan(steer * Mathf.Deg2Rad) * Mathf.Rad2Deg;
-            if (brake && Mathf.Abs(spd) > 4f) { yawRate *= 1.45f; smokeT -= dt; if (smokeT <= 0) { smokeT = 0.05f; Fx.Smoke(van.TransformPoint(new Vector3(Random.value < 0.5f ? -0.9f : 0.9f, 0.1f, -1.5f)), 1); } }
+            if (brake && Mathf.Abs(spd) > 4f)
+            {
+                yawRate *= 1.45f;
+                smokeT -= dt;
+                if (smokeT <= 0)
+                {
+                    smokeT = 0.05f;
+                    Fx.Smoke(van.TransformPoint(new Vector3(Random.value < 0.5f ? -0.9f : 0.9f, 0.1f, -1.5f)), 1);
+                }
+            }
             float ny = yaw + yawRate * dt;
             var np = pos + Quaternion.Euler(0, ny, 0) * Vector3.forward * (spd * dt);
             // stay in town
-            var l = w.root.InverseTransformPoint(np); var a = w.info.driveArea;
+            var l = w.root.InverseTransformPoint(np);
+            var a = w.info.driveArea;
             bool edge = l.x < a.xMin || l.x > a.xMax || l.z < a.yMin || l.z > a.yMax;
-            l.x = Mathf.Clamp(l.x, a.xMin, a.xMax); l.z = Mathf.Clamp(l.z, a.yMin, a.yMax);
+            l.x = Mathf.Clamp(l.x, a.xMin, a.xMax);
+            l.z = Mathf.Clamp(l.z, a.yMin, a.yMax);
             np = w.root.TransformPoint(l);
-            Stand(ref np, ny, out float steep); Stand(ref pos, yaw, out float steepNow);
+            Stand(ref np, ny, out float steep);
+            Stand(ref pos, yaw, out float steepNow);
             if (edge) spd *= 0.5f;
             // a bank too steep to climb (or to drive off) stops the van like a wall; it can always back away from one
             bool bank = steep > MaxSlope && steep > steepNow + 0.002f;
@@ -220,9 +279,20 @@ namespace TF
                     CamShake.Add(0.15f + k * 0.5f);
                     Fx.Dust(van.TransformPoint(new Vector3(0, 0.8f, spd > 0 ? 2.6f : -2.4f)), Vector3.up, new Color(0.8f, 0.78f, 0.72f), 6);
                 }
-                var nx = new Vector3(np.x, pos.y, pos.z); var nz = new Vector3(pos.x, pos.y, np.z);
-                if (!Steeper(nx, ny, steepNow) && !Blocked(nx, ny)) { pos = nx; yaw = ny; spd *= 0.7f; }
-                else if (!Steeper(nz, ny, steepNow) && !Blocked(nz, ny)) { pos = nz; yaw = ny; spd *= 0.7f; }
+                var nx = new Vector3(np.x, pos.y, pos.z);
+                var nz = new Vector3(pos.x, pos.y, np.z);
+                if (!Steeper(nx, ny, steepNow) && !Blocked(nx, ny))
+                {
+                    pos = nx;
+                    yaw = ny;
+                    spd *= 0.7f;
+                }
+                else if (!Steeper(nz, ny, steepNow) && !Blocked(nz, ny))
+                {
+                    pos = nz;
+                    yaw = ny;
+                    spd *= 0.7f;
+                }
                 else if (!Steeper(pos, ny, steepNow) && !Blocked(pos, ny)) { yaw = ny; spd *= -0.2f; }
                 else spd *= -0.25f;
             }
@@ -233,17 +303,23 @@ namespace TF
             if (poseSendT <= 0)
             {
                 poseSendT = 0.25f;
-                var ax = axle; float ty = Trail(pos, yaw, ref ax);
+                var ax = axle;
+                float ty = Trail(pos, yaw, ref ax);
                 NetGame.I.Cmd(new W().B(TF.Cmd.VanPose).V(pos).F(yaw).F(ty).ToArray());
             }
         }
 
-        bool Steeper(Vector3 p, float y, float now) { Stand(ref p, y, out float s); return s > MaxSlope && s > now + 0.002f; }
+        bool Steeper(Vector3 p, float y, float now)
+        {
+            Stand(ref p, y, out float s);
+            return s > MaxSlope && s > now + 0.002f;
+        }
 
         /// <summary>Van and trailer boxes for a van pose (the trailer swings behind on its hitch).</summary>
         void Boxes(Vector3 p, float y, Vector3 ax, out Vector3 vc, out Quaternion vr, out Vector3 tc, out Quaternion tr)
         {
-            vr = Stand(ref p, y, out _); vc = p + vr * VanCenter;
+            vr = Stand(ref p, y, out _);
+            vc = p + vr * VanCenter;
             float ty = Trail(p, y, ref ax);
             StandTrailer(p, vr, ty, out var tp, out tr);
             tc = tp + tr * TrailerCenter;
@@ -288,12 +364,16 @@ namespace TF
             var go = new GameObject(name);
             go.transform.SetParent(transform, false);
             go.layer = Layers.ViewModel; // hits nothing, nothing hits it
-            var bc = go.AddComponent<BoxCollider>(); bc.isTrigger = true; bc.size = half * 2f; bc.center = Vector3.zero;
+            var bc = go.AddComponent<BoxCollider>();
+            bc.isTrigger = true;
+            bc.size = half * 2f;
+            bc.center = Vector3.zero;
             return bc;
         }
 
         /// <summary>Points along the trailer for traffic to keep clear of.</summary>
-        public Vector3 TrailerPoint(float along) => trailer != null ? trailer.TransformPoint(new Vector3(0, 0, GearArt.TrailerZ + along)) : visPos;
+        public Vector3 TrailerPoint(float along) => trailer != null ? trailer.TransformPoint(new Vector3(0, 0, GearArt.TrailerZ + along))
+            : visPos;
 
         public static string LastHit = "";
         bool Own(Transform t) => t.IsChildOf(van) || trailer != null && t.IsChildOf(trailer);
@@ -304,7 +384,14 @@ namespace TF
             ulong d = w.vanSeat[0];
             NetPlayer dp = d != World.NoOne && mySeat != 0 ? NetPlayer.Get(d) : null;
             if (dp != null && dp.NetPos == Vector3.zero) dp = null; // (nothing heard from the driver yet)
-            if (mySeat == 0) { visPos = pos; visYaw = yaw; visSpd = spd; visSteer = steer; visAxle = axle; }
+            if (mySeat == 0)
+            {
+                visPos = pos;
+                visYaw = yaw;
+                visSpd = spd;
+                visSteer = steer;
+                visAxle = axle;
+            }
             else if (dp != null)
             {
                 float y = dp.holdYaw;
@@ -312,7 +399,12 @@ namespace TF
                 var target = dp.NetPos - Quaternion.Euler(0, y, 0) * Seats[0];
                 target = dp.NetPos - Stand(ref target, y, out _) * Seats[0];
                 Stand(ref target, y, out _);
-                if ((target - visPos).sqrMagnitude > 400f) { visPos = target; visYaw = y; visAxle = AxleOf(target, y, y); }
+                if ((target - visPos).sqrMagnitude > 400f)
+                {
+                    visPos = target;
+                    visYaw = y;
+                    visAxle = AxleOf(target, y, y);
+                }
                 var old = visPos;
                 visPos = Vector3.Lerp(visPos, target, 1 - Mathf.Exp(-14 * dt));
                 visYaw = Mathf.LerpAngle(visYaw, y, 1 - Mathf.Exp(-12 * dt));
@@ -324,7 +416,12 @@ namespace TF
             }
             else
             {
-                if ((w.vanPos - visPos).sqrMagnitude > 9f) { visPos = w.vanPos; visYaw = w.vanYaw; visAxle = AxleOf(w.vanPos, w.vanYaw, w.vanTrailerYaw); }
+                if ((w.vanPos - visPos).sqrMagnitude > 9f)
+                {
+                    visPos = w.vanPos;
+                    visYaw = w.vanYaw;
+                    visAxle = AxleOf(w.vanPos, w.vanYaw, w.vanTrailerYaw);
+                }
                 visPos = Vector3.Lerp(visPos, w.vanPos, 1 - Mathf.Exp(-8 * dt));
                 visYaw = Mathf.LerpAngle(visYaw, w.vanYaw, 1 - Mathf.Exp(-8 * dt));
                 visSpd = Mathf.MoveTowards(visSpd, 0, 12f * dt);
@@ -335,13 +432,17 @@ namespace TF
             float yawRate = Mathf.DeltaAngle(lastVisYaw, visYaw) / dt;
             tilt = Mathf.Lerp(tilt, Mathf.Clamp(-yawRate * Mathf.Abs(visSpd) * 0.0035f, -3.5f, 3.5f), 1 - Mathf.Exp(-6 * dt));
             lastVisYaw = visYaw;
-            wheelSpin += visSpd * dt / VanArt.WheelR * Mathf.Rad2Deg; rearSpin += visSpd * dt / VanArt.WheelR * Mathf.Rad2Deg;
+            wheelSpin += visSpd * dt / VanArt.WheelR * Mathf.Rad2Deg;
+            rearSpin += visSpd * dt / VanArt.WheelR * Mathf.Rad2Deg;
         }
 
         void Apply()
         {
             // (howling on the spot she squats on her back wheels and trembles)
-            float tr = squat * rpm; van.SetPositionAndRotation(visPos, visRot * Quaternion.Euler(-squat * 1.5f + Mathf.Sin(Time.time * 71f) * 0.16f * tr, 0, tilt + Mathf.Sin(Time.time * 93f) * 0.42f * tr));
+            float tr = squat * rpm;
+            van.SetPositionAndRotation(visPos,
+                visRot * Quaternion.Euler(-squat * 1.5f + Mathf.Sin(Time.time * 71f) * 0.16f * tr, 0,
+                    tilt + Mathf.Sin(Time.time * 93f) * 0.42f * tr));
             for (int i = 0; i < 4; i++)
                 if (wheels[i] != null) wheels[i].localRotation = Quaternion.Euler(i < 2 ? wheelSpin : rearSpin, i < 2 ? visSteer : 0f, 0);
             if (trailer != null)
@@ -349,24 +450,32 @@ namespace TF
                 StandTrailer(visPos, visRot, visTYaw, out var tpos, out var trot);
                 trailer.SetPositionAndRotation(tpos, trot);
                 if (w.info.hoseReels != null)
-                    for (int i = 0; i < w.info.hoseReels.Length; i++) w.info.hoseReels[i] = w.root.InverseTransformPoint(trailer.TransformPoint(GearArt.ReelOut(i)));
+                    for (int i = 0; i < w.info.hoseReels.Length; i++)
+                        w.info.hoseReels[i] = w.root.InverseTransformPoint(trailer.TransformPoint(GearArt.ReelOut(i)));
                 w.info.trailerYaw = visTYaw - w.root.eulerAngles.y;
             }
-            w.info.van = w.root.InverseTransformPoint(visPos); w.info.vanYaw = visYaw - w.root.eulerAngles.y;
+            w.info.van = w.root.InverseTransformPoint(visPos);
+            w.info.vanYaw = visYaw - w.root.eulerAngles.y;
         }
 
         // ------------------------------------------------------------------ in a seat: body + chase camera
         void SitAndCamera(float dt)
         {
             PlayerController.BoatSeat = visPos + visRot * Seats[mySeat];
-            PlayerController.BoatTurn += Mathf.DeltaAngle(seatYaw, visYaw); seatYaw = visYaw;
+            PlayerController.BoatTurn += Mathf.DeltaAngle(seatYaw, visYaw);
+            seatYaw = visYaw;
             PlayerController.BoatSpeed = Mathf.Abs(visSpd);
             // mouse orbits the camera; it swings back behind the van once you drive on
             var look = In.Look * Options.Sens * 0.06f;
-            camYaw += look.x; camPitch = Mathf.Clamp(camPitch + (Options.InvertY ? look.y : -look.y), -8f, 60f);
+            camYaw += look.x;
+            camPitch = Mathf.Clamp(camPitch + (Options.InvertY ? look.y : -look.y), -8f, 60f);
             if (Mathf.Abs(look.x) > 0.05f) camRecenter = 1.6f;
             camRecenter -= dt;
-            if (camRecenter <= 0 && Mathf.Abs(visSpd) > 1.5f) { camYaw = Mathf.LerpAngle(camYaw, 0, 1 - Mathf.Exp(-2.2f * dt)); camPitch = Mathf.Lerp(camPitch, 14f, 1 - Mathf.Exp(-1.5f * dt)); }
+            if (camRecenter <= 0 && Mathf.Abs(visSpd) > 1.5f)
+            {
+                camYaw = Mathf.LerpAngle(camYaw, 0, 1 - Mathf.Exp(-2.2f * dt));
+                camPitch = Mathf.Lerp(camPitch, 14f, 1 - Mathf.Exp(-1.5f * dt));
+            }
             chaseYaw = Mathf.LerpAngle(chaseYaw, visYaw, 1 - Mathf.Exp(-5f * dt));
             // looking along the slope the van is on (half of it, eased)
             pitchK = Mathf.Lerp(pitchK, -Pitch * 0.55f * Mathf.Cos(camYaw * Mathf.Deg2Rad), 1 - Mathf.Exp(-3f * dt));
@@ -376,7 +485,8 @@ namespace TF
             var dir = crot * Vector3.back;
             int n = Physics.SphereCastNonAlloc(focus, 0.3f, dir, rayHits, want, Layers.World, QueryTriggerInteraction.Ignore);
             float allowed = want;
-            for (int i = 0; i < n; i++) if (!Own(rayHits[i].transform) && rayHits[i].distance > 0.01f) allowed = Mathf.Min(allowed, rayHits[i].distance - 0.15f);
+            for (int i = 0; i < n; i++) if (!Own(rayHits[i].transform) && rayHits[i].distance > 0.01f)
+                allowed = Mathf.Min(allowed, rayHits[i].distance - 0.15f);
             allowed = Mathf.Max(allowed, 1.5f);
             camDist = allowed < camDist ? allowed : Mathf.Lerp(camDist, allowed, 1 - Mathf.Exp(-3f * dt));
             var cpos = focus + dir * camDist;
@@ -401,7 +511,8 @@ namespace TF
             {
                 var dn = NetPlayer.Get(w.vanSeat[0]);
                 prompt = Mathf.Abs(visSpd) < 4f ? "[F] Get out" : "Riding along";
-                prompt2 = (dn != null ? dn.PlayerName + " is driving" : "Nobody is driving") + " · " + SeatNames[mySeat] + " · [LMB] honk · [N] next song";
+                prompt2 = (dn != null ? dn.PlayerName + " is driving" : "Nobody is driving") + " · " + SeatNames[mySeat]
+                    + " · [LMB] honk · [N] next song";
                 if (In.GDown(Key.F) && Mathf.Abs(visSpd) < 4f) { HopOut(); return; }
             }
             if (In.LMBDown && honkCd <= 0) { honkCd = 0.5f; NetGame.I.Cmd(new W().B(TF.Cmd.VanHonk).ToArray()); }
@@ -411,14 +522,19 @@ namespace TF
         {
             var rot = Quaternion.Euler(0, visYaw, 0);
             float sz = Seats[Mathf.Clamp(seat, 0, 3)].z, sx = Mathf.Sign(Seats[Mathf.Clamp(seat, 0, 3)].x);
-            Vector3[] tries = { new Vector3(sx * 1.75f, 0, sz), new Vector3(-sx * 1.75f, 0, sz), new Vector3(sx * 1.75f, 0, -1.2f), new Vector3(-sx * 1.75f, 0, -1.2f),
+            Vector3[] tries = { new Vector3(sx * 1.75f, 0, sz), new Vector3(-sx * 1.75f, 0, sz), new Vector3(sx * 1.75f, 0, -1.2f),
+                new Vector3(-sx * 1.75f, 0, -1.2f),
                                 new Vector3(0, 0, 3.6f), new Vector3(sx * 1.9f, 0, 2.4f), new Vector3(0, 0, -8.6f) };
             foreach (var t in tries)
             {
                 // (the ground beside the van may lie higher or lower than the van's own)
-                var p = visPos + rot * t; p.y = Gy(p);
-                if (Physics.CheckCapsule(p + Vector3.up * 0.45f, p + Vector3.up * 1.5f, 0.32f, Layers.World, QueryTriggerInteraction.Ignore)) continue;
-                if (!Physics.Raycast(p + Vector3.up * 0.5f, Vector3.down, out var g, 1.5f, Layers.World, QueryTriggerInteraction.Ignore)) continue;
+                var p = visPos + rot * t;
+                p.y = Gy(p);
+                if (Physics.CheckCapsule(p + Vector3.up * 0.45f, p + Vector3.up * 1.5f, 0.32f, Layers.World,
+                    QueryTriggerInteraction.Ignore))
+                    continue;
+                if (!Physics.Raycast(p + Vector3.up * 0.5f, Vector3.down, out var g, 1.5f, Layers.World, QueryTriggerInteraction.Ignore))
+                    continue;
                 return g.point + Vector3.up * 0.05f;
             }
             return visPos + rot * tries[0] + Vector3.up * 0.1f;
@@ -428,7 +544,8 @@ namespace TF
         {
             if (mySeat < 0) return;
             int s = mySeat;
-            var ax = visAxle; float ty = Trail(visPos, visYaw, ref ax);
+            var ax = visAxle;
+            float ty = Trail(visPos, visYaw, ref ax);
             NetGame.I.Cmd(new W().B(TF.Cmd.VanLeave).V(visPos).F(visYaw).F(ty).ToArray());
             unboardT = Time.time;
             var exit = ExitPoint(s);
@@ -444,14 +561,22 @@ namespace TF
             if (Time.time - unboardT < 1.2f) return "";
             if (w.HeldBy(NetBoot.LocalId) != null) return "";
             if (w.vanSeat[0] == World.NoOne) return "[F] Drive the van";
-            for (int i = 1; i < World.VanSeats; i++) if (w.vanSeat[i] == World.NoOne) { var dn = NetPlayer.Get(w.vanSeat[0]); return "[F] Ride along" + (dn != null ? " with " + dn.PlayerName : ""); }
+            for (int i = 1; i < World.VanSeats; i++) if (w.vanSeat[i] == World.NoOne)
+            {
+                var dn = NetPlayer.Get(w.vanSeat[0]);
+                return "[F] Ride along" + (dn != null ? " with " + dn.PlayerName : "");
+            }
             return "The van is full";
         }
 
         public void RequestSeat()
         {
             if (Time.time - unboardT < 1.2f) return;
-            if (w.HeldBy(NetBoot.LocalId) != null) { HUD.Toast("Put down what you're holding first [G], or stash it in the van [E].", ToastKind.Info); return; }
+            if (w.HeldBy(NetBoot.LocalId) != null)
+            {
+                HUD.Toast("Put down what you're holding first [G], or stash it in the van [E].", ToastKind.Info);
+                return;
+            }
             NetGame.I.Cmd(new W().B(TF.Cmd.VanSeat).B(255).ToArray());
         }
 
@@ -482,7 +607,8 @@ namespace TF
         /// pipe and, after a second, from the back tyres; when it is let go she backfires.</summary>
         void Rev(float dt)
         {
-            ulong d = w.vanSeat[0]; var dn = d != World.NoOne ? NetPlayer.Get(d) : null;
+            ulong d = w.vanSeat[0];
+            var dn = d != World.NoOne ? NetPlayer.Get(d) : null;
             bool on = dn != null && dn.revving;
             float roll = Mathf.Clamp01(Mathf.Abs(visSpd) / MaxFwd) * 0.5f;
             squat = Mathf.MoveTowards(squat, on ? 1f : 0f, dt * (on ? 2.5f : 5f));
@@ -491,8 +617,18 @@ namespace TF
             {
                 revT += dt;
                 if (limitT > 0) { limitT -= dt; rpm = Mathf.MoveTowards(rpm, 0.8f, dt * 3.4f); }
-                else { rpm += (1.15f - rpm) * (1f - Mathf.Exp(-3.2f * dt)); if (rpm >= 1f) { rpm = 1f; limitT = 0.06f; if (revT > 1.5f && Random.value < 0.09f) Backfire(0.5f); } }
-                bool burn = revT > 0.9f; if (burn) rearSpin += 2300f * dt;
+                else
+                {
+                    rpm += (1.15f - rpm) * (1f - Mathf.Exp(-3.2f * dt));
+                    if (rpm >= 1f)
+                    {
+                        rpm = 1f;
+                        limitT = 0.06f;
+                        if (revT > 1.5f && Random.value < 0.09f) Backfire(0.5f);
+                    }
+                }
+                bool burn = revT > 0.9f;
+                if (burn) rearSpin += 2300f * dt;
                 if (revSmokeT <= 0)
                 {
                     revSmokeT = 0.07f;
@@ -504,16 +640,20 @@ namespace TF
             else
             {
                 if (revT > 0.6f) Backfire(1f);
-                revT = 0; limitT = 0;
+                revT = 0;
+                limitT = 0;
                 rpm = Mathf.MoveTowards(rpm, roll, dt * 1.5f);
             }
         }
 
         void Backfire(float k)
         {
-            var p = van.TransformPoint(VanArt.Pipe); var dir = van.TransformDirection(new Vector3(-1f, 0.1f, -0.5f));
-            Fx.Dust(p, dir, new Color(1f, 0.62f, 0.18f), Mathf.RoundToInt(5 + 5 * k)); Fx.Smoke(p, 2);
-            Sfx.At(SfxId.Pop, p, 0.9f * k, 0.5f); Sfx.At(SfxId.Thud, p, 0.7f * k, 1.5f);
+            var p = van.TransformPoint(VanArt.Pipe);
+            var dir = van.TransformDirection(new Vector3(-1f, 0.1f, -0.5f));
+            Fx.Dust(p, dir, new Color(1f, 0.62f, 0.18f), Mathf.RoundToInt(5 + 5 * k));
+            Fx.Smoke(p, 2);
+            Sfx.At(SfxId.Pop, p, 0.9f * k, 0.5f);
+            Sfx.At(SfxId.Thud, p, 0.7f * k, 1.5f);
         }
 
         /// <summary>How high the engine turns right now, 0..1 (tests).</summary>
@@ -537,7 +677,15 @@ namespace TF
         }
 
         // ------------------------------------------------------------------ test hooks
-        public void TestPlace(Vector3 p, float y) { visRot = Stand(ref p, y, out _); pos = visPos = p; yaw = visYaw = lastVisYaw = y; axle = visAxle = AxleOf(p, y, y); spd = 0; }
+        public void TestPlace(Vector3 p, float y)
+        {
+            visRot = Stand(ref p, y, out _);
+            pos = visPos = p;
+            yaw = visYaw = lastVisYaw = y;
+            axle = visAxle = AxleOf(p, y, y);
+            spd = 0;
+        }
+
         public float TestSpeed => spd;
         public void TestHopOut() => HopOut();
     }

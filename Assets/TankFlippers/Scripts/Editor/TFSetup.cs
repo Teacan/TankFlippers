@@ -51,7 +51,12 @@ namespace TF
                 var dst = Path.Combine(dir, f);
                 if (File.Exists(dst)) continue;
                 var src = sources.Select(d => Path.Combine(d, f)).FirstOrDefault(File.Exists);
-                if (src != null) { File.Copy(src, dst); any = true; Log("Copied system font " + f); }
+                if (src != null)
+                {
+                    File.Copy(src, dst);
+                    any = true;
+                    Log("Copied system font " + f);
+                }
                 else Debug.LogWarning("[TFSetup] System font " + f + " not found - UI will use the fallback font");
             }
             if (any) AssetDatabase.Refresh();
@@ -60,7 +65,11 @@ namespace TF
         // ------------------------------------------------------------------ TMP
         public static void ImportTMP()
         {
-            if (File.Exists("Assets/TextMesh Pro/Resources/TMP Settings.asset")) { Log("TMP already imported"); return; }
+            if (File.Exists("Assets/TextMesh Pro/Resources/TMP Settings.asset"))
+            {
+                Log("TMP already imported");
+                return;
+            }
             var dirs = Directory.GetDirectories("Library/PackageCache", "com.unity.ugui*");
             foreach (var d in dirs)
             {
@@ -99,7 +108,8 @@ namespace TF
         {
             var tm = new SerializedObject(AssetDatabase.LoadAllAssetsAtPath("ProjectSettings/TagManager.asset")[0]);
             var layers = tm.FindProperty("layers");
-            string[] names = { null, null, null, null, null, null, null, null, "Glass", "Water", "Player", "Fish", "Prop", "ViewModel", "Interact", "LocalPlayer" };
+            string[] names = { null, null, null, null, null, null, null, null, "Glass", "Water", "Player", "Fish", "Prop", "ViewModel",
+                "Interact", "LocalPlayer" };
             for (int i = 8; i < names.Length; i++) layers.GetArrayElementAtIndex(i).stringValue = names[i];
             tm.ApplyModifiedPropertiesWithoutUndo();
             // physics: fish/water don't collide with players; viewmodel collides with nothing
@@ -185,7 +195,11 @@ namespace TF
             else
             {
                 var f = existing as FullScreenPassRendererFeature;
-                if (f != null) { f.passMaterial = mat; f.injectionPoint = FullScreenPassRendererFeature.InjectionPoint.BeforeRenderingTransparents; }
+                if (f != null)
+                {
+                    f.passMaterial = mat;
+                    f.injectionPoint = FullScreenPassRendererFeature.InjectionPoint.BeforeRenderingTransparents;
+                }
             }
             // tone down SSAO for the toon look
             foreach (var f in rd.rendererFeatures)
@@ -197,8 +211,10 @@ namespace TF
                     var s = fso.FindProperty("m_Settings");
                     if (s != null)
                     {
-                        var inten = s.FindPropertyRelative("Intensity"); if (inten != null) inten.floatValue = 0.6f;
-                        var rad = s.FindPropertyRelative("Radius"); if (rad != null) rad.floatValue = 0.25f;
+                        var inten = s.FindPropertyRelative("Intensity");
+                        if (inten != null) inten.floatValue = 0.6f;
+                        var rad = s.FindPropertyRelative("Radius");
+                        if (rad != null) rad.floatValue = 0.25f;
                     }
                     fso.ApplyModifiedPropertiesWithoutUndo();
                 }
@@ -222,7 +238,8 @@ namespace TF
         static void ShaderRefs()
         {
             Directory.CreateDirectory("Assets/TankFlippers/Resources/Materials");
-            string[] shaders = { "TextMeshPro/Distance Field", "TextMeshPro/Mobile/Distance Field", "TextMeshPro/Bitmap", "UI/Default", "Sprites/Default" };
+            string[] shaders = { "TextMeshPro/Distance Field", "TextMeshPro/Mobile/Distance Field", "TextMeshPro/Bitmap", "UI/Default",
+                "Sprites/Default" };
             foreach (var sn in shaders)
             {
                 var sh = Shader.Find(sn);
@@ -262,7 +279,8 @@ namespace TF
                 options = BuildOptions.None
             };
             var report = BuildPipeline.BuildPlayer(opts);
-            Log("Build result: " + report.summary.result + " size " + report.summary.totalSize + " errors " + report.summary.totalErrors + " time " + report.summary.totalTime);
+            Log("Build result: " + report.summary.result + " size " + report.summary.totalSize + " errors " + report.summary.totalErrors
+                + " time " + report.summary.totalTime);
             if (report.summary.result != BuildResult.Succeeded) EditorApplication.Exit(2);
         }
     }

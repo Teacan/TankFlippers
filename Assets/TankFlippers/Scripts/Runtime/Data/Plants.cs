@@ -3,7 +3,10 @@ using System.Text;
 namespace TF
 {
     /// <summary>What a live plant does for the tank it grows in.</summary>
-    public enum PlantFx : byte { None, LessAlgae, MoreAir, ClearWater, Healing, SellsMore, Popular, CleanGravel, Glow, Mystery, Fake, Damp, Count }
+    public enum PlantFx : byte
+    {
+        None, LessAlgae, MoreAir, ClearWater, Healing, SellsMore, Popular, CleanGravel, Glow, Mystery, Fake, Damp, Count
+    }
 
     /// <summary>
     /// Plant effects. Every intact plant placed in a tank counts; two of a kind help more than one, after that it
@@ -34,9 +37,11 @@ namespace TF
                 case PM.TMonstera: case PM.TOrchid: case PM.TPricklyPear: return PlantFx.SellsMore;
                 case PM.TPitcher: case PM.TFlytrap: case PM.TSavannaGrass: return PlantFx.CleanGravel;
                 // aquascapes
-                case PM.S_Anubias: case PM.S_Buce: case PM.S_Frogbit: case PM.S_MJava: case PM.S_MPellia: case PM.S_MSpiky: return PlantFx.LessAlgae;
+                case PM.S_Anubias: case PM.S_Buce: case PM.S_Frogbit: case PM.S_MJava: case PM.S_MPellia: case PM.S_MSpiky:
+                    return PlantFx.LessAlgae;
                 case PM.S_Hygro: case PM.S_Feather: case PM.S_MRiccia: case PM.S_MFlame: case PM.S_Lily: return PlantFx.MoreAir;
-                case PM.S_Vallis: case PM.S_GrassBush: case PM.S_MWeeping: case PM.S_MChristmas: case PM.S_MMiniChristmas: return PlantFx.ClearWater;
+                case PM.S_Vallis: case PM.S_GrassBush: case PM.S_MWeeping: case PM.S_MChristmas: case PM.S_MMiniChristmas:
+                    return PlantFx.ClearWater;
                 case PM.S_JavaFern: case PM.S_Bolbitis: case PM.S_MFissidens: return PlantFx.Healing;
                 case PM.S_Rotala: case PM.S_MRiccardia: case PM.S_MPeacock: return PlantFx.SellsMore;
                 case PM.S_Carpet: case PM.S_Grass: case PM.S_MStar: return PlantFx.CleanGravel;
@@ -109,7 +114,8 @@ namespace TF
             if (w == null) return n;
             foreach (var p in w.props.Values)
             {
-                if (p.tank != tankId || p.slot >= 0 || p.broken || p.def == null || p.def.cat != ItemCat.Plant || p.holder != World.NoOne) continue;
+                if (p.tank != tankId || p.slot >= 0 || p.broken || p.def == null || p.def.cat != ItemCat.Plant || p.holder != World.NoOne)
+                    continue;
                 var f = Fx(p.def.model);
                 if (f == PlantFx.Mystery) { n[(int)PlantFx.Mystery]++; f = MysteryToday(tankId); }
                 n[(int)f]++;
@@ -123,7 +129,8 @@ namespace TF
         /// <summary>"less algae · more air" for the tank card (empty if there are no effects); at most `max` of them, then "+2".</summary>
         public static string Summary(int[] n, bool land = false, int max = 99)
         {
-            var sb = new StringBuilder(); int shown = 0, more = 0;
+            var sb = new StringBuilder();
+            int shown = 0, more = 0;
             for (int i = 1; i < n.Length; i++)
             {
                 if (n[i] <= 0 || (PlantFx)i == PlantFx.Mystery) continue;

@@ -86,18 +86,42 @@ namespace TF
 
         static void Approve(NetworkManager.ConnectionApprovalRequest req, NetworkManager.ConnectionApprovalResponse resp)
         {
-            string name = "Player"; int ch = 0; string ver = "";
+            string name = "Player";
+            int ch = 0;
+            string ver = "";
             try
             {
                 var r = new R(req.Payload);
-                ver = r.Str(); name = r.Str(); ch = r.B();
+                ver = r.Str();
+                name = r.Str();
+                ch = r.B();
             }
             catch { }
             // a solo game listens on localhost only, but another copy of the game on this PC could still walk in
-            if (IsSolo && req.ClientNetworkId != NetworkManager.ServerClientId) { resp.Approved = false; resp.Reason = "That's a solo game. The host has to pick HOST LAN GAME."; return; }
-            if (ver != Version) { resp.Approved = false; resp.Reason = "Version mismatch (host " + Version + ", you " + ver + ")"; return; }
-            if (NM.ConnectedClientsIds.Count >= MaxPlayers) { resp.Approved = false; resp.Reason = "Crew is full (4/4)."; return; }
-            if (NetGame.I != null && NetGame.I.BlockJoins) { resp.Approved = false; resp.Reason = "Host is in a cutscene, try again."; return; }
+            if (IsSolo && req.ClientNetworkId != NetworkManager.ServerClientId)
+            {
+                resp.Approved = false;
+                resp.Reason = "That's a solo game. The host has to pick HOST LAN GAME.";
+                return;
+            }
+            if (ver != Version)
+            {
+                resp.Approved = false;
+                resp.Reason = "Version mismatch (host " + Version + ", you " + ver + ")";
+                return;
+            }
+            if (NM.ConnectedClientsIds.Count >= MaxPlayers)
+            {
+                resp.Approved = false;
+                resp.Reason = "Crew is full (4/4).";
+                return;
+            }
+            if (NetGame.I != null && NetGame.I.BlockJoins)
+            {
+                resp.Approved = false;
+                resp.Reason = "Host is in a cutscene, try again.";
+                return;
+            }
             name = Sanitize(name);
             Pending[req.ClientNetworkId] = (name, CharArt.Clamp(ch));
             resp.Approved = true;
@@ -151,7 +175,15 @@ namespace TF
             if (ip.Equals("localhost", StringComparison.OrdinalIgnoreCase)) ip = "127.0.0.1";
             if (!IPAddress.TryParse(ip, out _))
             {
-                try { var addrs = Dns.GetHostAddresses(ip); foreach (var a in addrs) if (a.AddressFamily == AddressFamily.InterNetwork) { ip = a.ToString(); break; } }
+                try
+                {
+                    var addrs = Dns.GetHostAddresses(ip);
+                    foreach (var a in addrs) if (a.AddressFamily == AddressFamily.InterNetwork)
+                    {
+                        ip = a.ToString();
+                        break;
+                    }
+                }
                 catch { Fail("Unknown address: " + ip); return false; }
             }
             LastJoinIp = ip;
@@ -171,16 +203,25 @@ namespace TF
             try
             {
                 foreach (var a in Dns.GetHostEntry(Dns.GetHostName()).AddressList)
-                    if (a.AddressFamily == AddressFamily.InterNetwork && !IPAddress.IsLoopback(a)) { cachedIp = a.ToString(); break; }
+                    if (a.AddressFamily == AddressFamily.InterNetwork && !IPAddress.IsLoopback(a))
+                    {
+                        cachedIp = a.ToString();
+                        break;
+                    }
             }
             catch { }
             return cachedIp;
         }
+
         static string cachedIp;
 
         public static int Rtt()
         {
-            try { if (NM != null && UT != null && !NM.IsServer) return (int)UT.GetCurrentRtt(NetworkManager.ServerClientId); } catch { }
+            try
+            {
+                if (NM != null && UT != null && !NM.IsServer) return (int)UT.GetCurrentRtt(NetworkManager.ServerClientId);
+            }
+            catch { }
             return 0;
         }
 
@@ -198,7 +239,16 @@ namespace TF
     /// <summary>LAN discovery via UDP broadcast. Host answers "TF?" pings with its info.</summary>
     public static class Discovery
     {
-        public class Found { public string ip; public ushort port; public string host; public int players; public string where; public float seen; }
+        public class Found
+        {
+            public string ip;
+            public ushort port;
+            public string host;
+            public int players;
+            public string where;
+            public float seen;
+        }
+
         public static readonly List<Found> Hosts = new List<Found>();
         static UdpClient server, client;
         static ushort advPort;
@@ -244,7 +294,12 @@ namespace TF
         }
 
         // updated by NetGame on the main thread
-        public static class Info { public static volatile string hostName = "Host"; public static volatile int players = 1; public static volatile string where = "Shop"; }
+        public static class Info
+        {
+            public static volatile string hostName = "Host";
+            public static volatile int players = 1;
+            public static volatile string where = "Shop";
+        }
 
         public static void Ping()
         {
@@ -283,12 +338,19 @@ namespace TF
                 var str = Encoding.UTF8.GetString(data).Split('|');
                 if (str.Length >= 6 && str[0] == "TF!")
                 {
-                    var f = new Found { ip = ep.Address.ToString(), port = ushort.Parse(str[1]), host = str[2], players = int.Parse(str[3]), where = str[4] + (str[5] != NetBoot.Version ? " (other version)" : ""), seen = now };
+                    var f = new Found { ip = ep.Address.ToString(), port = ushort.Parse(str[1]), host = str[2], players = int.Parse(str[3]),
+                        where = str[4] + (str[5] != NetBoot.Version ? " (other version)" : ""), seen = now };
                     lock (lk)
                     {
                         // prefer a real LAN address over loopback for the same host
                         var ex = Hosts.Find(h => h.host == f.host && h.port == f.port);
-                        if (ex != null) { if (f.ip != "127.0.0.1" || ex.ip == "127.0.0.1") ex.ip = f.ip; ex.players = f.players; ex.where = f.where; ex.seen = now; }
+                        if (ex != null)
+                        {
+                            if (f.ip != "127.0.0.1" || ex.ip == "127.0.0.1") ex.ip = f.ip;
+                            ex.players = f.players;
+                            ex.where = f.where;
+                            ex.seen = now;
+                        }
                         else Hosts.Add(f);
                     }
                 }

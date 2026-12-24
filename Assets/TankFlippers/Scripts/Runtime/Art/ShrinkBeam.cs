@@ -15,7 +15,8 @@ namespace TF
             if (beamMesh == null) BuildMeshes();
             var go = new GameObject("ShrinkBeam");
             var sb = go.AddComponent<ShrinkBeam>();
-            sb.a = from; sb.b = to;
+            sb.a = from;
+            sb.b = to;
             var bm = Mats.MakeObj("Beam", beamMesh, Mats.Vertex, go.transform, false);
             sb.beam = bm.transform;
             var rg = Mats.MakeObj("Ring", ringMesh, Mats.Vertex, go.transform, false);
@@ -66,7 +67,8 @@ namespace TF
 
         void Apply()
         {
-            var d = b - a; float len = Mathf.Max(0.01f, d.magnitude);
+            var d = b - a;
+            float len = Mathf.Max(0.01f, d.magnitude);
             float w = Mathf.Clamp01(1f - t / 0.4f);
             w = w * w * (3 - 2 * w) * (1f + 0.25f * Mathf.Sin(t * 60f));
             beam.position = a;

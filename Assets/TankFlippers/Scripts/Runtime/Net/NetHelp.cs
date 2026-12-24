@@ -44,7 +44,8 @@ namespace TF
                             var m = ua.IPv4Mask;
                             if (m != null && !m.Equals(IPAddress.Any) && !m.Equals(IPAddress.Broadcast))
                             {
-                                var mb = m.GetAddressBytes(); var o = new byte[4];
+                                var mb = m.GetAddressBytes();
+                                var o = new byte[4];
                                 for (int i = 0; i < 4; i++) o[i] = (byte)(b[i] | ~mb[i]);
                                 bc = new IPAddress(o);
                             }
@@ -57,7 +58,8 @@ namespace TF
             catch (Exception e) { UnityEngine.Debug.Log("[TF] address scan failed: " + e.Message); }
             // real LAN first, then the virtual networks
             list.Sort((x, y) => Rank(x.kind).CompareTo(Rank(y.kind)));
-            cache = list; cacheT = Time.realtimeSinceStartup;
+            cache = list;
+            cacheT = Time.realtimeSinceStartup;
             return list;
         }
 
@@ -101,11 +103,11 @@ namespace TF
             if (string.IsNullOrEmpty(raw)) return raw;
             if (raw.Contains("MaxConnectionAttempts") || raw.Contains("maximum connection attempts"))
                 return "Couldn't reach the host at <b>" + (string.IsNullOrEmpty(ip) ? "?" : ip) + "</b>. Nothing answered.\n\n"
-                     + "• The host must start with <b>HOST LAN GAME</b>. Solo games can't be joined.\n"
-                     + "• The host's <b>Windows Firewall</b> must let Tank Flippers in. Hamachi and Tailscale count as <b>public</b> "
-                     + "networks, which Windows blocks by default. Host: <b>Phone › Crew › ALLOW IN FIREWALL</b>.\n"
-                     + "• Type the address shown in the host's Crew app (Hamachi 25.x.x.x, Tailscale 100.x.x.x).\n"
-                     + "• Both of you need the same build.";
+                    + "• The host must start with <b>HOST LAN GAME</b>. Solo games can't be joined.\n"
+                    + "• The host's <b>Windows Firewall</b> must let Tank Flippers in. Hamachi and Tailscale count as <b>public</b> "
+                    + "networks, which Windows blocks by default. Host: <b>Phone › Crew › ALLOW IN FIREWALL</b>.\n"
+                    + "• Type the address shown in the host's Crew app (Hamachi 25.x.x.x, Tailscale 100.x.x.x).\n"
+                    + "• Both of you need the same build.";
             return raw;
         }
 
@@ -117,7 +119,12 @@ namespace TF
             get
             {
                 if (Application.isEditor || Application.platform != RuntimePlatform.WindowsPlayer) return null;
-                try { var p = Process.GetCurrentProcess().MainModule.FileName; if (!string.IsNullOrEmpty(p)) return p; } catch { }
+                try
+                {
+                    var p = Process.GetCurrentProcess().MainModule.FileName;
+                    if (!string.IsNullOrEmpty(p)) return p;
+                }
+                catch { }
                 try
                 {
                     var d = Application.dataPath; // ...\TankFlippers_Data
@@ -135,7 +142,8 @@ namespace TF
         public static string FirewallCommand(string exe)
         {
             return "netsh advfirewall firewall delete rule name=all program=\"" + exe + "\""
-                 + " & netsh advfirewall firewall add rule name=\"Tank Flippers\" dir=in action=allow program=\"" + exe + "\" enable=yes profile=any";
+                + " & netsh advfirewall firewall add rule name=\"Tank Flippers\" dir=in action=allow program=\"" + exe
+                + "\" enable=yes profile=any";
         }
 
         static volatile int fwResult; // 0 idle, 1 running, 2 ok, 3 failed, 4 cancelled
@@ -179,6 +187,7 @@ namespace TF
         class Runner : MonoBehaviour
         {
             static Runner inst;
+
             public static void Ensure()
             {
                 if (inst != null) return;
@@ -186,6 +195,7 @@ namespace TF
                 DontDestroyOnLoad(go);
                 inst = go.AddComponent<Runner>();
             }
+
             void Update()
             {
                 int r = fwResult;
@@ -194,7 +204,9 @@ namespace TF
                 UnityEngine.Debug.Log("[TF] firewall fix result " + r);
                 if (r == 2) HUD.Toast("Firewall rule added. Friends on LAN, Hamachi and Tailscale can join now.", ToastKind.Good);
                 else if (r == 4) HUD.Toast("Cancelled: Windows needs admin rights to change the firewall.", ToastKind.Warn);
-                else HUD.Toast("Couldn't add the firewall rule. Allow Tank Flippers in Windows Security › Firewall › Allow an app (tick Private AND Public).", ToastKind.Bad);
+                else HUD.Toast(
+                    "Couldn't add the firewall rule. Allow Tank Flippers in Windows Security › Firewall › Allow an app (tick Private AND Public).",
+                    ToastKind.Bad);
             }
         }
     }

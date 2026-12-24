@@ -31,18 +31,24 @@ namespace TF
         void Update()
         {
             In.TrackDevice();
-            var p = Gamepad.current; var m = Mouse.current;
+            var p = Gamepad.current;
+            var m = Mouse.current;
             UpdateRumble(p);
             if (p == null || m == null) return;
             bool ui = UIState.CursorFree || NetPlayer.Local == null;
-            if (!ui) { if (clickHeld) SetLeft(m, false); return; }
+            if (!ui)
+            {
+                if (clickHeld) SetLeft(m, false);
+                return;
+            }
 
             var s = p.leftStick.ReadValue() + p.dpad.ReadValue() * 0.55f;
             if (s.sqrMagnitude > 0.0025f)
             {
                 float speed = 1500f * Offscreen.Height / 1080f;
                 var pos = m.position.ReadValue() + s * Mathf.Clamp01(s.magnitude) * speed * Time.unscaledDeltaTime;
-                pos.x = Mathf.Clamp(pos.x, 0, Offscreen.Width - 1); pos.y = Mathf.Clamp(pos.y, 0, Offscreen.Height - 1);
+                pos.x = Mathf.Clamp(pos.x, 0, Offscreen.Width - 1);
+                pos.y = Mathf.Clamp(pos.y, 0, Offscreen.Height - 1);
                 InputState.Change(m.position, pos);
                 m.WarpCursorPosition(pos);
             }
@@ -63,9 +69,11 @@ namespace TF
 
         static void ScrollUnder(Vector2 pos, float amount)
         {
-            var es = EventSystem.current; if (es == null) return;
+            var es = EventSystem.current;
+            if (es == null) return;
             var ped = new PointerEventData(es) { position = pos };
-            hits.Clear(); es.RaycastAll(ped, hits);
+            hits.Clear();
+            es.RaycastAll(ped, hits);
             foreach (var h in hits)
             {
                 if (h.gameObject == null) continue;
@@ -85,10 +93,27 @@ namespace TF
                 float k = Mathf.Clamp01(rumbleT / Mathf.Max(0.01f, rumbleLen));
                 if (p != null) { p.SetMotorSpeeds(rumbleLow * k, rumbleHigh * k); rumbling = true; }
             }
-            else if (rumbling) { rumbling = false; if (p != null) p.SetMotorSpeeds(0, 0); }
+            else if (rumbling)
+            {
+                rumbling = false;
+                if (p != null) p.SetMotorSpeeds(0, 0);
+            }
         }
 
-        void OnApplicationFocus(bool focus) { if (!focus && Gamepad.current != null) { Gamepad.current.ResetHaptics(); rumbleT = 0; rumbling = false; } }
-        void OnDestroy() { if (Gamepad.current != null) Gamepad.current.ResetHaptics(); if (I == this) I = null; }
+        void OnApplicationFocus(bool focus)
+        {
+            if (!focus && Gamepad.current != null)
+            {
+                Gamepad.current.ResetHaptics();
+                rumbleT = 0;
+                rumbling = false;
+            }
+        }
+
+        void OnDestroy()
+        {
+            if (Gamepad.current != null) Gamepad.current.ResetHaptics();
+            if (I == this) I = null;
+        }
     }
 }

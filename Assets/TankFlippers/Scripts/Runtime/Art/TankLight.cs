@@ -52,7 +52,9 @@ namespace TF
                     for (int x = 0; x < Res; x++)
                     {
                         float u = (x + 0.5f) / Res - 0.5f, v = (y + 0.5f) / Res - 0.5f;
-                        float mask = Mathf.SmoothStep(0, 1, Mathf.Clamp01((hx - Mathf.Abs(u)) / 0.035f)) * Mathf.SmoothStep(0, 1, Mathf.Clamp01((hz - Mathf.Abs(v)) / 0.035f));
+                        float mask =
+                            Mathf.SmoothStep(0, 1, Mathf.Clamp01((hx - Mathf.Abs(u)) / 0.035f)) * Mathf.SmoothStep(0, 1,
+                                Mathf.Clamp01((hz - Mathf.Abs(v)) / 0.035f));
                         // caustics in physical units: one tank depth ≈ the short side
                         float c = 0;
                         if (mask > 0)
@@ -64,8 +66,10 @@ namespace TF
                         byte b = (byte)Mathf.RoundToInt(Mathf.Clamp01(val) * 255);
                         px[y * Res + x] = new Color32(b, b, b, b);
                     }
-                var tex = new Texture2D(Res, Res, TextureFormat.RGBA32, false, true) { name = "LedCookie" + key + "_" + f, wrapMode = TextureWrapMode.Clamp, filterMode = FilterMode.Bilinear };
-                tex.SetPixels32(px); tex.Apply(false, true);
+                var tex = new Texture2D(Res, Res, TextureFormat.RGBA32, false, true)
+                    { name = "LedCookie" + key + "_" + f, wrapMode = TextureWrapMode.Clamp, filterMode = FilterMode.Bilinear };
+                tex.SetPixels32(px);
+                tex.Apply(false, true);
                 arr[f] = tex;
             }
             cache[key] = arr;
@@ -87,7 +91,8 @@ namespace TF
                     float fx = cx + 0.5f + (h1 - 0.5f) * 0.6f + Mathf.Cos(ang) * 0.22f;
                     float fy = cy + 0.5f + (h2 - 0.5f) * 0.6f + Mathf.Sin(ang) * 0.22f;
                     float d = (fx - x) * (fx - x) + (fy - y) * (fy - y);
-                    if (d < f1) { f2 = f1; f1 = d; } else if (d < f2) f2 = d;
+                    if (d < f1) { f2 = f1; f1 = d; }
+                    else if (d < f2) f2 = d;
                 }
             float e = Mathf.Sqrt(f2) - Mathf.Sqrt(f1);
             return 1f - Mathf.SmoothStep(0, 1, Mathf.Clamp01(e / 0.16f));
@@ -96,7 +101,8 @@ namespace TF
         static float Hash(int x, int y, int s)
         {
             uint h = (uint)(x * 374761393 + y * 668265263 + s * 1274126177);
-            h = (h ^ (h >> 13)) * 1274126177u; h ^= h >> 16;
+            h = (h ^ (h >> 13)) * 1274126177u;
+            h ^= h >> 16;
             return (h & 0xffffff) / (float)0x1000000;
         }
     }

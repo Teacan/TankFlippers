@@ -7,8 +7,16 @@ namespace TF
     /// make spots unreachable). Vertex / index arrays are cached per mesh.</summary>
     public static class MeshRay
     {
-        class Data { public Vector3[] v; public int[] t; public Bounds b; public Vector3[] lo, hi; }
-        const int Chunk = 40 * 3; // big meshes: neighbours sorted into boxes of forty triangles, so a ray looks at a few boxes instead of 25,000 faces
+        class Data
+        {
+            public Vector3[] v;
+            public int[] t;
+            public Bounds b;
+            public Vector3[] lo, hi;
+        }
+
+        // big meshes: neighbours sorted into boxes of forty triangles, so a ray looks at a few boxes instead of 25,000 faces
+        const int Chunk = 40 * 3;
         static readonly Dictionary<Mesh, Data> cache = new Dictionary<Mesh, Data>();
 
         static Data Get(Mesh m)
@@ -26,21 +34,62 @@ namespace TF
         static void Sort(Data d, Mesh m)
         {
             // (leaves and moss of an aquascape are nothing to sit on or hold: only the stone and wood counts, see TF_Natural.hlsl for uv.x)
-            var t = d.t; var uv = m.name.StartsWith("S_") ? m.uv : null; int n = t.Length / 3; var keep = new List<int>(n);
+            var t = d.t;
+            var uv = m.name.StartsWith("S_") ? m.uv : null;
+            int n = t.Length / 3;
+            var keep = new List<int>(n);
             for (int i = 0; i < n; i++) if (uv == null || uv[t[i * 3]].x < 32 * 64) keep.Add(i);
             if (keep.Count == 0) for (int i = 0; i < n; i++) keep.Add(i);
-            uint Spread(uint x) { x &= 1023; x = (x | x << 16) & 0x030000FF; x = (x | x << 8) & 0x0300F00F; x = (x | x << 4) & 0x030C30C3; return (x | x << 2) & 0x09249249; }
-            var key = new uint[keep.Count]; var idx = keep.ToArray(); var s = d.b.size; float k = 1023f / Mathf.Max(0.001f, Mathf.Max(s.x, Mathf.Max(s.y, s.z)));
-            for (int i = 0; i < idx.Length; i++) { var c = ((d.v[t[idx[i] * 3]] + d.v[t[idx[i] * 3 + 1]] + d.v[t[idx[i] * 3 + 2]]) / 3f - d.b.min) * k; key[i] = Spread((uint)Mathf.Max(0, c.x)) | Spread((uint)Mathf.Max(0, c.y)) << 1 | Spread((uint)Mathf.Max(0, c.z)) << 2; }
-            System.Array.Sort(key, idx); var r = new int[idx.Length * 3]; for (int i = 0; i < idx.Length; i++) for (int j = 0; j < 3; j++) r[i * 3 + j] = t[idx[i] * 3 + j];
-            int nc = (r.Length + Chunk - 1) / Chunk; d.lo = new Vector3[nc]; d.hi = new Vector3[nc]; d.t = r;
-            for (int c = 0; c < nc; c++) { var lo = Vector3.one * 1e9f; var hi = -lo; for (int i = c * Chunk; i < Mathf.Min(r.Length, (c + 1) * Chunk); i++) { lo = Vector3.Min(lo, d.v[r[i]]); hi = Vector3.Max(hi, d.v[r[i]]); } d.lo[c] = lo; d.hi[c] = hi; }
+            uint Spread(uint x)
+            {
+                x &= 1023;
+                x = (x | x << 16) & 0x030000FF;
+                x = (x | x << 8) & 0x0300F00F;
+                x = (x | x << 4) & 0x030C30C3;
+                return (x | x << 2) & 0x09249249;
+            }
+            var key = new uint[keep.Count];
+            var idx = keep.ToArray();
+            var s = d.b.size;
+            float k = 1023f / Mathf.Max(0.001f, Mathf.Max(s.x, Mathf.Max(s.y, s.z)));
+            for (int i = 0; i < idx.Length; i++)
+            {
+                var c = ((d.v[t[idx[i] * 3]] + d.v[t[idx[i] * 3 + 1]] + d.v[t[idx[i] * 3 + 2]]) / 3f - d.b.min) * k;
+                key[i] = Spread((uint)Mathf.Max(0, c.x)) | Spread((uint)Mathf.Max(0, c.y)) << 1 | Spread((uint)Mathf.Max(0, c.z)) << 2;
+            }
+            System.Array.Sort(key, idx);
+            var r = new int[idx.Length * 3];
+            for (int i = 0; i < idx.Length; i++) for (int j = 0; j < 3; j++) r[i * 3 + j] = t[idx[i] * 3 + j];
+            int nc = (r.Length + Chunk - 1) / Chunk;
+            d.lo = new Vector3[nc];
+            d.hi = new Vector3[nc];
+            d.t = r;
+            for (int c = 0; c < nc; c++)
+            {
+                var lo = Vector3.one * 1e9f;
+                var hi = -lo;
+                for (int i = c * Chunk; i < Mathf.Min(r.Length, (c + 1) * Chunk); i++)
+                {
+                    lo = Vector3.Min(lo, d.v[r[i]]);
+                    hi = Vector3.Max(hi, d.v[r[i]]);
+                }
+                d.lo[c] = lo;
+                d.hi[c] = hi;
+            }
         }
 
         static bool InBox(Vector3 lo, Vector3 hi, Vector3 o, Vector3 inv, float max)
         {
-            float a = (lo.x - o.x) * inv.x, b = (hi.x - o.x) * inv.x, t0 = Mathf.Min(a, b), t1 = Mathf.Max(a, b); a = (lo.y - o.y) * inv.y; b = (hi.y - o.y) * inv.y; t0 = Mathf.Max(t0, Mathf.Min(a, b)); t1 = Mathf.Min(t1, Mathf.Max(a, b));
-            a = (lo.z - o.z) * inv.z; b = (hi.z - o.z) * inv.z; t0 = Mathf.Max(t0, Mathf.Min(a, b)); t1 = Mathf.Min(t1, Mathf.Max(a, b)); return t1 >= Mathf.Max(t0, 0f) && t0 <= max;
+            float a = (lo.x - o.x) * inv.x, b = (hi.x - o.x) * inv.x, t0 = Mathf.Min(a, b), t1 = Mathf.Max(a, b);
+            a = (lo.y - o.y) * inv.y;
+            b = (hi.y - o.y) * inv.y;
+            t0 = Mathf.Max(t0, Mathf.Min(a, b));
+            t1 = Mathf.Min(t1, Mathf.Max(a, b));
+            a = (lo.z - o.z) * inv.z;
+            b = (hi.z - o.z) * inv.z;
+            t0 = Mathf.Max(t0, Mathf.Min(a, b));
+            t1 = Mathf.Min(t1, Mathf.Max(a, b));
+            return t1 >= Mathf.Max(t0, 0f) && t0 <= max;
         }
 
         /// <summary>Ray in mesh space (dir need not be unit length; t is in units of dir). Two-sided: the returned
@@ -50,18 +99,28 @@ namespace TF
 
         public static bool CastLocal(Mesh m, Vector3 o, Vector3 dir, float maxT, out float t, out Vector3 n)
         {
-            t = maxT; n = Vector3.up;
+            t = maxT;
+            n = Vector3.up;
             var d = Get(m);
             if (d == null) return false;
-            var eb = d.b; eb.Expand(0.002f);
+            var eb = d.b;
+            eb.Expand(0.002f);
             if (!eb.IntersectRay(new Ray(o, dir), out float bt) || bt > maxT * dir.magnitude) return false;
-            var v = d.v; var tr = d.t;
+            var v = d.v;
+            var tr = d.t;
             bool hit = false;
-            float Inv(float x) => 1f / (Mathf.Abs(x) < 1e-7f ? (x < 0 ? -1e-7f : 1e-7f) : x); var idir = new Vector3(Inv(dir.x), Inv(dir.y), Inv(dir.z));
+            float Inv(float x) => 1f / (Mathf.Abs(x) < 1e-7f ? (x < 0 ? -1e-7f : 1e-7f) : x);
+            var idir = new Vector3(Inv(dir.x), Inv(dir.y), Inv(dir.z));
             for (int i = 0; i < tr.Length; i += 3)
             {
-                if (d.lo != null && i % Chunk == 0 && !InBox(d.lo[i / Chunk], d.hi[i / Chunk], o, idir, t)) { i += Chunk - 3; continue; }
-                var a = v[tr[i]]; var e1 = v[tr[i + 1]] - a; var e2 = v[tr[i + 2]] - a;
+                if (d.lo != null && i % Chunk == 0 && !InBox(d.lo[i / Chunk], d.hi[i / Chunk], o, idir, t))
+                {
+                    i += Chunk - 3;
+                    continue;
+                }
+                var a = v[tr[i]];
+                var e1 = v[tr[i + 1]] - a;
+                var e2 = v[tr[i + 2]] - a;
                 var p = Vector3.Cross(dir, e2);
                 float det = Vector3.Dot(e1, p);
                 if (det > -1e-9f && det < 1e-9f) continue;
@@ -74,7 +133,8 @@ namespace TF
                 if (w < 0f || u + w > 1f) continue;
                 float tt = Vector3.Dot(e2, q) * inv;
                 if (tt <= 1e-5f || tt >= t) continue;
-                t = tt; hit = true;
+                t = tt;
+                hit = true;
                 n = Vector3.Cross(e1, e2);
             }
             if (!hit) return false;
@@ -87,7 +147,8 @@ namespace TF
         /// <summary>World-space ray against the mesh drawn by `tr` (handles scale). Normal in world space, facing the ray.</summary>
         public static bool Cast(Mesh m, Transform tr, Vector3 origin, Vector3 dir, float maxDist, out Vector3 point, out Vector3 normal)
         {
-            point = Vector3.zero; normal = Vector3.up;
+            point = Vector3.zero;
+            normal = Vector3.up;
             if (m == null || tr == null) return false;
             var o = tr.InverseTransformPoint(origin);
             var dl = tr.InverseTransformVector(dir.normalized); // t stays in world metres

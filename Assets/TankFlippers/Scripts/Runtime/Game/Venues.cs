@@ -24,19 +24,23 @@ namespace TF
             mb.Box(new Vector3(cx, top - T + 0.04f, cz), new Vector3(r.width + 0.06f, 0.08f, r.height + 0.06f), trimC);
             var go = EnvArt.Obj(name, mb, root, Vector3.zero, 0, false);
             var bc = go.AddComponent<BoxCollider>();
-            bc.center = new Vector3(cx, top - T * 0.5f, cz); bc.size = new Vector3(r.width, T, r.height);
+            bc.center = new Vector3(cx, top - T * 0.5f, cz);
+            bc.size = new Vector3(r.width, T, r.height);
         }
 
         /// <summary>A straight flight of stairs from <paramref name="foot"/> (root-local floor point, the front edge of the
         /// bottom step) climbing along <paramref name="yaw"/> to <paramref name="rise"/>. Solid steps (Default: NPCs and props
         /// see them, nobody walks under) plus a smooth ramp over the step noses for players (PlayerBlock), so walking up
         /// doesn't judder step by step. Returns the run (horizontal length).</summary>
-        static float Stairs(Transform root, string name, Vector3 foot, float yaw, float width, float rise, float tread, Color32 treadC, Color32 bodyC)
+        static float Stairs(Transform root, string name, Vector3 foot, float yaw, float width, float rise, float tread, Color32 treadC,
+            Color32 bodyC)
         {
             int n = Mathf.Max(2, Mathf.RoundToInt(rise / 0.18f));
             float h = rise / n, run = tread * n;
             var t = new GameObject(name).transform;
-            t.SetParent(root, false); t.localPosition = foot; t.localRotation = Quaternion.Euler(0, yaw, 0);
+            t.SetParent(root, false);
+            t.localPosition = foot;
+            t.localRotation = Quaternion.Euler(0, yaw, 0);
             var mb = new MB();
             for (int i = 0; i < n; i++)
             {
@@ -48,11 +52,13 @@ namespace TF
             for (int i = 0; i < n; i++)
             {
                 var bc = go.AddComponent<BoxCollider>();
-                bc.center = new Vector3(0, (i + 1) * h * 0.5f, i * tread + tread * 0.5f); bc.size = new Vector3(width, (i + 1) * h, tread);
+                bc.center = new Vector3(0, (i + 1) * h * 0.5f, i * tread + tread * 0.5f);
+                bc.size = new Vector3(width, (i + 1) * h, tread);
             }
             // the ramp: its top face runs through the step noses, from (z 0, y h) to (z (n-1) tread, y rise)
             float L = (n - 1) * tread, ang = Mathf.Atan2(rise - h, L) * Mathf.Rad2Deg;
-            var a = new Vector3(0, h, 0); var b = new Vector3(0, rise, L);
+            var a = new Vector3(0, h, 0);
+            var b = new Vector3(0, rise, L);
             var nrm = new Vector3(0, Mathf.Cos(ang * Mathf.Deg2Rad), -Mathf.Sin(ang * Mathf.Deg2Rad));
             var ramp = new GameObject(name + "Ramp") { layer = Layers.PlayerBlock };
             ramp.transform.SetParent(t, false);
@@ -77,7 +83,8 @@ namespace TF
             if (!glass || sloped)
             {
                 int nb = Mathf.Max(2, Mathf.FloorToInt(len / 0.14f));
-                for (int i = 1; i < nb; i++) mb.Cylinder(Vector3.Lerp(a, b, i / (float)nb) + Vector3.up * 0.06f, 0.92f, 0.011f, 0.011f, 6, metal);
+                for (int i = 1; i < nb; i++)
+                    mb.Cylinder(Vector3.Lerp(a, b, i / (float)nb) + Vector3.up * 0.06f, 0.92f, 0.011f, 0.011f, 6, metal);
                 mb.Tube(new[] { a + Vector3.up * 0.06f, b + Vector3.up * 0.06f }, new[] { 0.02f, 0.02f }, 8, metal);
             }
             EnvArt.Obj("Rail", mb, root, Vector3.zero, 0, false);
@@ -113,7 +120,8 @@ namespace TF
                 Color32 c = Mats.Shade(kind == 1 ? C("5aa040") : C("3a8a3a"), 0.8f + (float)r.NextDouble() * 0.35f);
                 var q = Quaternion.Euler(0, yaw, 0);
                 var top = q * new Vector3(0, h * k, h * 0.28f * k);
-                mb.Tube(new[] { Vector3.zero, q * new Vector3(0, h * k * 0.6f, h * 0.06f), top }, new[] { 0.025f, 0.02f, 0.012f }, 5, C("4a7a30"));
+                mb.Tube(new[] { Vector3.zero, q * new Vector3(0, h * k * 0.6f, h * 0.06f), top }, new[] { 0.025f, 0.02f, 0.012f }, 5,
+                    C("4a7a30"));
                 mb.Push(top, q * Quaternion.Euler(kind == 2 ? 55 : 35, 0, 0));
                 if (kind == 1) mb.Sphere(new Vector3(0, 0, h * 0.25f * k), new Vector3(0.12f * h, 0.012f, 0.34f * h * k), c, 4, 10);
                 else if (kind == 2) mb.Sphere(new Vector3(0, 0, h * 0.18f * k), new Vector3(0.05f * h, 0.01f, 0.26f * h * k), c, 3, 8);
@@ -131,7 +139,8 @@ namespace TF
             {
                 float x = Mathf.Lerp(x0, x1, (i + (float)r.NextDouble() * 0.6f) / n), drop = 1.2f + (float)r.NextDouble() * 2.2f;
                 float zz = z + ((float)r.NextDouble() - 0.5f) * 1.2f;
-                var path = new List<Vector3>(); var rad = new List<float>();
+                var path = new List<Vector3>();
+                var rad = new List<float>();
                 for (int k = 0; k <= 6; k++)
                 {
                     float f = k / 6f;
@@ -142,7 +151,8 @@ namespace TF
                 for (int k = 1; k <= 6; k++)
                 {
                     var p = path[k];
-                    mb.Sphere(p + new Vector3(((float)r.NextDouble() - 0.5f) * 0.16f, 0, ((float)r.NextDouble() - 0.5f) * 0.16f), new Vector3(0.1f, 0.02f, 0.07f), Mats.Shade(C("4a9a3a"), 0.8f + (float)r.NextDouble() * 0.3f), 3, 6);
+                    mb.Sphere(p + new Vector3(((float)r.NextDouble() - 0.5f) * 0.16f, 0, ((float)r.NextDouble() - 0.5f) * 0.16f),
+                        new Vector3(0.1f, 0.02f, 0.07f), Mats.Shade(C("4a9a3a"), 0.8f + (float)r.NextDouble() * 0.3f), 3, 6);
                 }
             }
             EnvArt.Obj("Vines", mb, root, Vector3.zero, 0, false);
@@ -154,20 +164,28 @@ namespace TF
             Lights(H("fff2dc"), 1.3f, new Vector3(50, 35, 0), H("c4c4dc"), H("7a6a50"), H("5aa8f8"), H("eef6ff"), H("b4bcc4"));
             var r = new System.Random(rng.Next()); // decoration draws from its own stream
             const float D = 16, W = 11, Hh = 5.0f, GalTop = 2.6f;
-            var st = new RoomStyle { wallA = H("f4ecdc"), wallB = H("e0cfac"), wallPattern = 2, floorA = H("f2eee6"), floorB = H("2a2a2e"), floorType = 4, height = Hh, trim = H("d4aa3a") };
-            st.ext = new ExtStyle { wall = 2, wallC = H("efe4cf"), trim = H("fffaf0"), roof = 2, roofTex = 1, roofC = H("4e5e6e"), shutter = H("2a4a5a"), chimney = true, portico = true, door = H("3a2a1a"), plinth = H("b0a690"), pitch = 22f, number = "25", plain = 2, doorLeaf = true };
+            var st = new RoomStyle { wallA = H("f4ecdc"), wallB = H("e0cfac"), wallPattern = 2, floorA = H("f2eee6"), floorB = H("2a2a2e"),
+                floorType = 4, height = Hh, trim = H("d4aa3a") };
+            st.ext = new ExtStyle { wall = 2, wallC = H("efe4cf"), trim = H("fffaf0"), roof = 2, roofTex = 1, roofC = H("4e5e6e"),
+                shutter = H("2a4a5a"), chimney = true, portico = true, door = H("3a2a1a"), plinth = H("b0a690"), pitch = 22f, number = "25",
+                plain = 2, doorLeaf = true };
             // behind the hall: kitchen (with a garden door), the Baroness's bedroom, a marble bathroom
-            var wing = new[] { new WingRoom(RoomKind.Kitchen, -10.6f, -4.2f, -8.0f, true), new WingRoom(RoomKind.Bedroom, -4.0f, 4.6f, 3.9f), new WingRoom(RoomKind.Bath, 4.8f, 10.6f, 7.7f) };
+            var wing = new[] { new WingRoom(RoomKind.Kitchen, -10.6f, -4.2f, -8.0f, true),
+                new WingRoom(RoomKind.Bedroom, -4.0f, 4.6f, 3.9f), new WingRoom(RoomKind.Bath, 4.8f, 10.6f, 7.7f) };
             Wing(root, info, -D / 2, 5.0f, 3.2f, st.ext, new WingLook
             {
-                units = C("1e2e3e"), worktop = C("f0ece4"), tile = C("f4f0ea"), kitchenWall = H("f4efe4"), kitchenWall2 = H("e0d6c4"), kitchenFloorA = H("f0ece4"), kitchenFloorB = H("2a2a2e"),
-                bathWall = H("f4f0ea"), bathWall2 = H("dcd2c2"), bathFloorA = H("f4f2ee"), bathFloorB = H("bcae98"), tub = C("fbfaf6"), vanity = C("1e2e3e"),
-                bedWall = H("e8dccc"), bedWall2 = H("d0bc98"), bedPattern = 2, carpetA = H("2a3a6a"), carpetB = H("1e2a50"), sheet = C("2a3a6a"), bedWood = C("3a2414"), wardrobe = C("4a2e1a"), trim = H("d4aa3a"),
+                units = C("1e2e3e"), worktop = C("f0ece4"), tile = C("f4f0ea"), kitchenWall = H("f4efe4"), kitchenWall2 = H("e0d6c4"),
+                kitchenFloorA = H("f0ece4"), kitchenFloorB = H("2a2a2e"),
+                bathWall = H("f4f0ea"), bathWall2 = H("dcd2c2"), bathFloorA = H("f4f2ee"), bathFloorB = H("bcae98"), tub = C("fbfaf6"),
+                vanity = C("1e2e3e"),
+                bedWall = H("e8dccc"), bedWall2 = H("d0bc98"), bedPattern = 2, carpetA = H("2a3a6a"), carpetB = H("1e2a50"),
+                sheet = C("2a3a6a"), bedWood = C("3a2414"), wardrobe = C("4a2e1a"), trim = H("d4aa3a"),
             }, wing, 1616);
             var open = new List<Vector4> { new Vector4(0, 0, 2.2f, 3.2f) };
             WingDoors(open, -W, W, wing);
             // tall windows on the right half of the front (the stairs climb the left half) and down the right side
-            var win = new List<Vector4> { new Vector4(0, 4.6f, 1.6f, 2.6f), new Vector4(0, 8.4f, 1.6f, 2.6f), new Vector4(3, -5.2f, 1.6f, 2.6f), new Vector4(3, 3.6f, 1.6f, 2.6f) };
+            var win = new List<Vector4> { new Vector4(0, 4.6f, 1.6f, 2.6f), new Vector4(0, 8.4f, 1.6f, 2.6f),
+                new Vector4(3, -5.2f, 1.6f, 2.6f), new Vector4(3, 3.6f, 1.6f, 2.6f) };
             Room(root, new Vector3(-W, 0, -D / 2), new Vector3(W, 0, D / 2), st, open, win);
             HouseFront(root, info, rng, D, H("74cc5c"), H("5eb44e"), false, 0, 0);
 
@@ -186,19 +204,29 @@ namespace TF
             for (int i = 0; i < 5; i++)
             {
                 float z = galZ0 + 1.15f + i * 2.25f;
-                EnvArt.Obj("GalShelf" + i, EnvArt.Shelf(new Vector3(2.0f, 2.1f, 0.4f), wood, 5, r, true), root, new Vector3(-W + 0.22f, GalTop, z), 90);
-                if (i < 4) EnvArt.Obj("LibShelf" + i, EnvArt.Shelf(new Vector3(2.0f, 2.0f, 0.4f), wood, 5, r, true), root, new Vector3(-W + 0.22f, 0, galZ0 + 1.6f + i * 2.25f), 90);
+                EnvArt.Obj("GalShelf" + i, EnvArt.Shelf(new Vector3(2.0f, 2.1f, 0.4f), wood, 5, r, true), root,
+                    new Vector3(-W + 0.22f, GalTop, z), 90);
+                if (i < 4)
+                    EnvArt.Obj("LibShelf" + i, EnvArt.Shelf(new Vector3(2.0f, 2.0f, 0.4f), wood, 5, r, true), root,
+                        new Vector3(-W + 0.22f, 0, galZ0 + 1.6f + i * 2.25f), 90);
             }
             EnvArt.Obj("ReadChair", EnvArt.Sofa(C("2a4a3a"), 1.0f), root, new Vector3(-9.4f, GalTop, -3.4f), 0, false);
             {
-                var globe = new MB(); globe.Cylinder(Vector3.zero, 0.7f, 0.04f, 0.03f, 8, wood); globe.Sphere(new Vector3(0, 0.95f, 0), 0.3f, C("3a7aa8")); globe.Torus(new Vector3(0, 0.95f, 0), 0.33f, 0.015f, 18, 6, gold);
+                var globe = new MB();
+                globe.Cylinder(Vector3.zero, 0.7f, 0.04f, 0.03f, 8, wood);
+                globe.Sphere(new Vector3(0, 0.95f, 0), 0.3f, C("3a7aa8"));
+                globe.Torus(new Vector3(0, 0.95f, 0), 0.33f, 0.015f, 18, 6, gold);
                 EnvArt.Obj("Globe", globe, root, new Vector3(-9.3f, GalTop, 3.2f), 30, false);
             }
             // ---- the hall: columns, sofas facing the grand tank, chandeliers, statues, paintings
-            foreach (var cp in new[] { new Vector3(-5.2f, 0, -4.6f), new Vector3(5.2f, 0, -4.6f), new Vector3(5.2f, 0, 4.4f), new Vector3(-5.2f, 0, 4.4f) })
+            foreach (var cp in new[] { new Vector3(-5.2f, 0, -4.6f), new Vector3(5.2f, 0, -4.6f), new Vector3(5.2f, 0, 4.4f),
+                new Vector3(-5.2f, 0, 4.4f) })
             {
-                var col = new MB(); col.Box(new Vector3(0, 0.12f, 0), new Vector3(0.7f, 0.24f, 0.7f), C("e8e0d0")); col.Cylinder(new Vector3(0, 0.24f, 0), Hh - 0.6f, 0.27f, 0.24f, 16, marble);
-                col.Box(new Vector3(0, Hh - 0.24f, 0), new Vector3(0.66f, 0.36f, 0.66f), C("e8e0d0")); col.Box(new Vector3(0, Hh - 0.4f, 0), new Vector3(0.58f, 0.05f, 0.58f), gold);
+                var col = new MB();
+                col.Box(new Vector3(0, 0.12f, 0), new Vector3(0.7f, 0.24f, 0.7f), C("e8e0d0"));
+                col.Cylinder(new Vector3(0, 0.24f, 0), Hh - 0.6f, 0.27f, 0.24f, 16, marble);
+                col.Box(new Vector3(0, Hh - 0.24f, 0), new Vector3(0.66f, 0.36f, 0.66f), C("e8e0d0"));
+                col.Box(new Vector3(0, Hh - 0.4f, 0), new Vector3(0.58f, 0.05f, 0.58f), gold);
                 EnvArt.Obj("Column", col, root, cp, 0);
             }
             EnvArt.Obj("Sofa1", EnvArt.Sofa(C("2a3a6a"), 2.8f), root, new Vector3(-2.4f, 0, 1.6f), 180);
@@ -212,8 +240,17 @@ namespace TF
                 ch.Cylinder(new Vector3(0, -0.5f, 0), 0.5f, 0.012f, 0.012f, 4, gold);
                 ch.Torus(new Vector3(0, -0.85f, 0), 0.55f, 0.03f, 20, 6, gold);
                 ch.Torus(new Vector3(0, -1.05f, 0), 0.32f, 0.025f, 16, 6, gold);
-                for (int k = 0; k < 10; k++) { float a = k / 10f * Mathf.PI * 2f; ch.Sphere(new Vector3(Mathf.Cos(a) * 0.55f, -0.78f, Mathf.Sin(a) * 0.55f), 0.06f, G("fff0c0"), 5, 6); }
-                for (int k = 0; k < 16; k++) { float a = k / 16f * Mathf.PI * 2f; ch.Sphere(new Vector3(Mathf.Cos(a) * 0.5f, -1.0f, Mathf.Sin(a) * 0.5f), new Vector3(0.02f, 0.06f, 0.02f), C("e8f4ff"), 3, 4); }
+                for (int k = 0; k < 10; k++)
+                {
+                    float a = k / 10f * Mathf.PI * 2f;
+                    ch.Sphere(new Vector3(Mathf.Cos(a) * 0.55f, -0.78f, Mathf.Sin(a) * 0.55f), 0.06f, G("fff0c0"), 5, 6);
+                }
+                for (int k = 0; k < 16; k++)
+                {
+                    float a = k / 16f * Mathf.PI * 2f;
+                    ch.Sphere(new Vector3(Mathf.Cos(a) * 0.5f, -1.0f, Mathf.Sin(a) * 0.5f), new Vector3(0.02f, 0.06f, 0.02f), C("e8f4ff"),
+                        3, 4);
+                }
                 EnvArt.Obj("Chandelier", ch, root, lp, 0, false);
             }
             PointLight(root, new Vector3(0, 3.9f, 0.4f), H("fff0c8"), 16, 1.15f);
@@ -222,13 +259,17 @@ namespace TF
             PointLight(root, new Vector3(6.5f, 3.9f, 2f), H("fff0c8"), 9, 0.6f);
             foreach (var sx in new[] { -9.6f, 9.6f })
             {
-                var statue = new MB(); statue.Box(new Vector3(0, 0.45f, 0), new Vector3(0.6f, 0.9f, 0.6f), C("e8e0d0")); statue.Box(new Vector3(0, 0.92f, 0), new Vector3(0.66f, 0.06f, 0.66f), gold);
-                statue.Sphere(new Vector3(0, 1.45f, 0), new Vector3(0.28f, 0.48f, 0.24f), marble, 8, 12); statue.Sphere(new Vector3(0, 2.05f, 0), 0.16f, marble, 8, 10);
+                var statue = new MB();
+                statue.Box(new Vector3(0, 0.45f, 0), new Vector3(0.6f, 0.9f, 0.6f), C("e8e0d0"));
+                statue.Box(new Vector3(0, 0.92f, 0), new Vector3(0.66f, 0.06f, 0.66f), gold);
+                statue.Sphere(new Vector3(0, 1.45f, 0), new Vector3(0.28f, 0.48f, 0.24f), marble, 8, 12);
+                statue.Sphere(new Vector3(0, 2.05f, 0), 0.16f, marble, 8, 10);
                 EnvArt.Obj("Statue", statue, root, new Vector3(sx, 0, -6.6f), sx < 0 ? 30 : -30);
             }
             EnvArt.Obj("Painting1", EnvArt.Painting(new Vector2(2.6f, 1.3f), 161), root, new Vector3(0, 3.75f, -D / 2 + 0.06f), 0, false);
             EnvArt.Obj("Painting2", EnvArt.Painting(new Vector2(1.4f, 1.1f), 162), root, new Vector3(W - 0.06f, 3.5f, 1.2f), -90, false);
-            EnvArt.Obj("Painting3", EnvArt.Painting(new Vector2(1.2f, 1.5f), 163), root, new Vector3(6.6f, 2.2f, D / 2 - 0.06f), 180, false);
+            EnvArt.Obj("Painting3", EnvArt.Painting(new Vector2(1.2f, 1.5f), 163), root, new Vector3(6.6f, 2.2f, D / 2 - 0.06f), 180,
+                false);
             EnvArt.Obj("Plant1", EnvArt.PottedPlant(r, 1.5f, C("e8e0d0")), root, new Vector3(9.8f, 0, 6.8f), 0);
             EnvArt.Obj("Plant2", EnvArt.PottedPlant(r, 1.5f, C("e8e0d0")), root, new Vector3(1.9f, 0, 7.0f), 0);
             {
@@ -236,16 +277,27 @@ namespace TF
                 var pi = new MB();
                 pi.RoundBox(new Vector3(0, 0.82f, 0), new Vector3(1.5f, 0.3f, 1.9f), 0.12f, C("141418"), 2);
                 pi.Box(new Vector3(0, 0.74f, 1.02f), new Vector3(1.4f, 0.08f, 0.22f), C("f8f8f4"));
-                for (int k = 0; k < 3; k++) pi.Cylinder(new Vector3(k == 0 ? -0.6f : k == 1 ? 0.6f : 0, 0, k == 2 ? -0.75f : 0.75f), 0.67f, 0.05f, 0.04f, 8, C("141418"));
+                for (int k = 0; k < 3; k++)
+                    pi.Cylinder(new Vector3(k == 0 ? -0.6f : k == 1 ? 0.6f : 0, 0, k == 2 ? -0.75f : 0.75f), 0.67f, 0.05f, 0.04f, 8,
+                        C("141418"));
                 pi.Box(new Vector3(-0.45f, 1.3f, -0.1f), new Vector3(0.02f, 0.9f, 1.6f), C("141418"));
                 EnvArt.Obj("Piano", pi, root, new Vector3(7.2f, 0, 5.4f), -150);
             }
             // ---- the tanks: the grand tank along the back wall, a round column tank, a bow front by the window
-            info.tankSlots.Add(new TankSlot { spec = new TankSpec { size = new Vector3(6.0f, 2.0f, 1.4f), frame = 3, stand = 3, standHeight = 0.55f, substrate = 4, background = 1, seed = rng.Next() }, pos = new Vector3(0, 0, -6.95f), yaw = 0 });
-            info.tankSlots.Add(new TankSlot { spec = new TankSpec { size = new Vector3(1.3f, 2.2f, 1.3f), frame = 2, stand = 4, standHeight = 0.35f, substrate = 1, background = 0, shape = 2, seed = rng.Next() }, pos = new Vector3(-6.0f, 0, 1.0f), yaw = 0 });
-            info.tankSlots.Add(new TankSlot { spec = new TankSpec { size = new Vector3(2.2f, 0.9f, 0.7f), frame = 1, stand = 1, standHeight = 0.8f, substrate = 0, background = 1, shape = 1, seed = rng.Next() }, pos = new Vector3(10.2f, 0, -1.0f), yaw = -90 });
-            info.customerPos = new Vector3(2.6f, 0, 3.4f); info.customerYaw = 200; info.customerLook = 17;
-            info.roam.AddRange(new[] { new Vector3(-2.2f, 0, 3.2f), new Vector3(6.2f, 0, 4.0f), new Vector3(-9.7f, 0, 2.0f), new Vector3(3.4f, 0, -3.6f), new Vector3(8.6f, 0, -4.8f), new Vector3(0, 0, 5.4f) });
+            info.tankSlots.Add(new TankSlot
+                { spec = new TankSpec { size = new Vector3(6.0f, 2.0f, 1.4f), frame = 3, stand = 3, standHeight = 0.55f, substrate = 4,
+                    background = 1, seed = rng.Next() }, pos = new Vector3(0, 0, -6.95f), yaw = 0 });
+            info.tankSlots.Add(new TankSlot
+                { spec = new TankSpec { size = new Vector3(1.3f, 2.2f, 1.3f), frame = 2, stand = 4, standHeight = 0.35f, substrate = 1,
+                    background = 0, shape = 2, seed = rng.Next() }, pos = new Vector3(-6.0f, 0, 1.0f), yaw = 0 });
+            info.tankSlots.Add(new TankSlot
+                { spec = new TankSpec { size = new Vector3(2.2f, 0.9f, 0.7f), frame = 1, stand = 1, standHeight = 0.8f, substrate = 0,
+                    background = 1, shape = 1, seed = rng.Next() }, pos = new Vector3(10.2f, 0, -1.0f), yaw = -90 });
+            info.customerPos = new Vector3(2.6f, 0, 3.4f);
+            info.customerYaw = 200;
+            info.customerLook = 17;
+            info.roam.AddRange(new[] { new Vector3(-2.2f, 0, 3.2f), new Vector3(6.2f, 0, 4.0f), new Vector3(-9.7f, 0, 2.0f),
+                new Vector3(3.4f, 0, -3.6f), new Vector3(8.6f, 0, -4.8f), new Vector3(0, 0, 5.4f) });
             info.music = 4;
         }
 
@@ -255,36 +307,59 @@ namespace TF
             Lights(H("fff0d6"), 0.96f, new Vector3(47, 207, 0), H("7098bc"), H("50604c"), H("3a8ae0"), H("cdeeff"), H("5a6e7c"));
             var r = new System.Random(rng.Next());
             const float D = 20, W = 14, Hh = 6f;
-            var st = new RoomStyle { wallA = H("2f4c36"), wallB = H("28422e"), wallPattern = 0, floorA = H("8a826e"), floorB = H("6e6856"), floorType = 1, height = Hh, trim = H("6a5a3a"), wainscot = 1 };
-            st.ext = new ExtStyle { wall = 3, wallC = H("7a5a3a"), trim = H("e8dcc0"), roof = 2, roofTex = 2, roofC = H("3a6a4a"), door = H("3a6a4a"), plinth = H("6a6a5a"), pitch = 18f, number = "71" };
+            var st = new RoomStyle { wallA = H("2f4c36"), wallB = H("28422e"), wallPattern = 0, floorA = H("8a826e"), floorB = H("6e6856"),
+                floorType = 1, height = Hh, trim = H("6a5a3a"), wainscot = 1 };
+            st.ext = new ExtStyle { wall = 3, wallC = H("7a5a3a"), trim = H("e8dcc0"), roof = 2, roofTex = 2, roofC = H("3a6a4a"),
+                door = H("3a6a4a"), plinth = H("6a6a5a"), pitch = 18f, number = "71" };
             var open = new List<Vector4> { new Vector4(0, 0, 3.0f, 3.2f) };
-            var win = new List<Vector4> { new Vector4(0, -6f, 2.4f, 2.6f), new Vector4(0, 6f, 2.4f, 2.6f), new Vector4(0, -11f, 2.0f, 2.6f), new Vector4(0, 11f, 2.0f, 2.6f),
-                new Vector4(2, -5f, 2.4f, 2.6f), new Vector4(2, 7.5f, 2.0f, 2.6f), new Vector4(3, 4.5f, 2.4f, 2.6f), new Vector4(3, -6.5f, 2.0f, 2.6f) };
+            var win = new List<Vector4> { new Vector4(0, -6f, 2.4f, 2.6f), new Vector4(0, 6f, 2.4f, 2.6f), new Vector4(0, -11f, 2.0f, 2.6f),
+                new Vector4(0, 11f, 2.0f, 2.6f),
+                new Vector4(2, -5f, 2.4f, 2.6f), new Vector4(2, 7.5f, 2.0f, 2.6f), new Vector4(3, 4.5f, 2.4f, 2.6f),
+                new Vector4(3, -6.5f, 2.0f, 2.6f) };
             Room(root, new Vector3(-W, 0, -D / 2), new Vector3(W, 0, D / 2), st, open, win);
-            FacadeSign(root, "RAINFOREST HOUSE", new Vector3(0, 4.35f, D / 2 + 0.22f), new Vector2(8.6f, 1.0f), C("2e5a34"), C("c8a050"), H("f8f0d0"), 0.72f);
+            FacadeSign(root, "RAINFOREST HOUSE", new Vector3(0, 4.35f, D / 2 + 0.22f), new Vector2(8.6f, 1.0f), C("2e5a34"), C("c8a050"),
+                H("f8f0d0"), 0.72f);
             ZooGrounds(root, info, rng);
             // ---- inside: the flooded forest tank fills the back wall, a Lake Malawi wall tank, a hex pillar, an Amazon tank
-            info.tankSlots.Add(new TankSlot { spec = new TankSpec { size = new Vector3(8.0f, 2.4f, 2.2f), frame = 0, stand = 4, standHeight = 0.35f, substrate = 1, background = 4, seed = rng.Next() }, pos = new Vector3(0, 0, -8.5f), yaw = 0 });
-            info.tankSlots.Add(new TankSlot { spec = new TankSpec { size = new Vector3(3.6f, 1.6f, 1.2f), frame = 6, stand = 2, standHeight = 0.7f, substrate = 4, background = 2, seed = rng.Next() }, pos = new Vector3(-13.15f, 0, 2.5f), yaw = 90 });
-            info.tankSlots.Add(new TankSlot { spec = new TankSpec { size = new Vector3(1.8f, 2.2f, 1.8f), frame = 2, stand = 4, standHeight = 0.3f, substrate = 1, background = 0, shape = 3, seed = rng.Next() }, pos = new Vector3(0, 0, 1.5f), yaw = 0 });
-            info.tankSlots.Add(new TankSlot { spec = new TankSpec { size = new Vector3(2.4f, 1.0f, 0.8f), frame = 1, stand = 1, standHeight = 0.8f, substrate = 5, background = 4, seed = rng.Next() }, pos = new Vector3(13.4f, 0, -2.0f), yaw = -90 });
+            info.tankSlots.Add(new TankSlot
+                { spec = new TankSpec { size = new Vector3(8.0f, 2.4f, 2.2f), frame = 0, stand = 4, standHeight = 0.35f, substrate = 1,
+                    background = 4, seed = rng.Next() }, pos = new Vector3(0, 0, -8.5f), yaw = 0 });
+            info.tankSlots.Add(new TankSlot
+                { spec = new TankSpec { size = new Vector3(3.6f, 1.6f, 1.2f), frame = 6, stand = 2, standHeight = 0.7f, substrate = 4,
+                    background = 2, seed = rng.Next() }, pos = new Vector3(-13.15f, 0, 2.5f), yaw = 90 });
+            info.tankSlots.Add(new TankSlot
+                { spec = new TankSpec { size = new Vector3(1.8f, 2.2f, 1.8f), frame = 2, stand = 4, standHeight = 0.3f, substrate = 1,
+                    background = 0, shape = 3, seed = rng.Next() }, pos = new Vector3(0, 0, 1.5f), yaw = 0 });
+            info.tankSlots.Add(new TankSlot
+                { spec = new TankSpec { size = new Vector3(2.4f, 1.0f, 0.8f), frame = 1, stand = 1, standHeight = 0.8f, substrate = 5,
+                    background = 4, seed = rng.Next() }, pos = new Vector3(13.4f, 0, -2.0f), yaw = -90 });
             Label(root, "THE FLOODED FOREST", new Vector3(0, 4.15f, -D / 2 + 0.08f), 0, 0.5f, H("f0e4b0"));
             Label(root, "LAKE MALAWI", new Vector3(-W + 0.08f, 3.05f, 2.5f), 90, 0.3f, H("f0e4b0"));
             Label(root, "AMAZON", new Vector3(W - 0.08f, 2.4f, -2.0f), -90, 0.3f, H("f0e4b0"));
             // jungle: big plants in the corners and along the walls, vines from the ceiling, a log and some rocks
-            var plantSpots = new[] { new Vector3(-12.6f, 0, -8.6f), new Vector3(12.6f, 0, -8.6f), new Vector3(-12.6f, 0, 8.4f), new Vector3(12.6f, 0, 8.4f), new Vector3(-5.6f, 0, -7.0f), new Vector3(5.6f, 0, -7.0f), new Vector3(-13.0f, 0, -4.2f), new Vector3(13.0f, 0, 3.0f), new Vector3(-3.6f, 0, 8.8f), new Vector3(3.6f, 0, 8.8f) };
+            var plantSpots = new[] { new Vector3(-12.6f, 0, -8.6f), new Vector3(12.6f, 0, -8.6f), new Vector3(-12.6f, 0, 8.4f),
+                new Vector3(12.6f, 0, 8.4f), new Vector3(-5.6f, 0, -7.0f), new Vector3(5.6f, 0, -7.0f), new Vector3(-13.0f, 0, -4.2f),
+                new Vector3(13.0f, 0, 3.0f), new Vector3(-3.6f, 0, 8.8f), new Vector3(3.6f, 0, 8.8f) };
             for (int i = 0; i < plantSpots.Length; i++)
             {
                 var pm = JunglePlant(r, 1.4f + (float)r.NextDouble() * 1.2f, i % 3);
-                var pot = new MB(); pot.Cylinder(Vector3.zero, 0.5f, 0.42f, 0.5f, 14, C("6a4a32")); pot.Cylinder(new Vector3(0, 0.46f, 0), 0.04f, 0.47f, 0.47f, 14, C("3a2a1a"));
+                var pot = new MB();
+                pot.Cylinder(Vector3.zero, 0.5f, 0.42f, 0.5f, 14, C("6a4a32"));
+                pot.Cylinder(new Vector3(0, 0.46f, 0), 0.04f, 0.47f, 0.47f, 14, C("3a2a1a"));
                 pot.Add(pm, new Vector3(0, 0.48f, 0), (float)r.NextDouble() * 360f);
-                { var pbc = EnvArt.Obj("JunglePlant" + i, pot, root, plantSpots[i], 0, false).AddComponent<BoxCollider>(); pbc.center = new Vector3(0, 0.5f, 0); pbc.size = new Vector3(0.9f, 1.0f, 0.9f); }
+                {
+                    var pbc = EnvArt.Obj("JunglePlant" + i, pot, root, plantSpots[i], 0, false).AddComponent<BoxCollider>();
+                    pbc.center = new Vector3(0, 0.5f, 0);
+                    pbc.size = new Vector3(0.9f, 1.0f, 0.9f);
+                }
             }
             Vines(root, r, -W + 1f, W - 1f, -4.5f, Hh, 14);
             Vines(root, r, -W + 1f, W - 1f, 4.5f, Hh, 10);
             {
                 var log = new MB();
-                log.Push(Vector3.zero, Quaternion.Euler(0, 0, 90)); log.Cylinder(new Vector3(0, -1.2f, 0), 2.4f, 0.32f, 0.26f, 12, C("6a4a2e")); log.Pop();
+                log.Push(Vector3.zero, Quaternion.Euler(0, 0, 90));
+                log.Cylinder(new Vector3(0, -1.2f, 0), 2.4f, 0.32f, 0.26f, 12, C("6a4a2e"));
+                log.Pop();
                 log.Sphere(new Vector3(0.9f, 0.3f, 0), new Vector3(0.3f, 0.1f, 0.28f), C("4a8a3a"), 4, 8);
                 EnvArt.Obj("Log", log, root, new Vector3(-6.8f, 0.3f, 6.6f), 15);
             }
@@ -295,16 +370,22 @@ namespace TF
             {
                 // a boardwalk across the floor from the door to the flooded forest
                 var bw = new MB();
-                for (float z = D / 2 - 0.4f; z > -6.6f; z -= 0.3f) if (z > 3.3f || z < -0.3f) bw.Box(new Vector3(0, 0.02f, z), new Vector3(2.4f, 0.04f, 0.26f), Mats.Shade(C("8a6a44"), 0.9f + (float)r.NextDouble() * 0.15f));
+                for (float z = D / 2 - 0.4f; z > -6.6f; z -= 0.3f) if (z > 3.3f || z < -0.3f)
+                    bw.Box(new Vector3(0, 0.02f, z), new Vector3(2.4f, 0.04f, 0.26f),
+                        Mats.Shade(C("8a6a44"), 0.9f + (float)r.NextDouble() * 0.15f));
                 EnvArt.Obj("Boardwalk", bw, root, Vector3.zero, 0, false);
             }
             PointLight(root, new Vector3(0, 5.0f, -5.5f), H("e8ffd8"), 16, 1.1f);
             PointLight(root, new Vector3(0, 5.0f, 4.0f), H("fff4dc"), 16, 0.9f);
             PointLight(root, new Vector3(-11.5f, 3.0f, 2.5f), H("a0d8ff"), 7, 0.6f);
             PointLight(root, new Vector3(11.5f, 3.0f, -2.0f), H("ffe0a0"), 7, 0.5f);
-            info.customerPos = new Vector3(9.0f, 0, 7.9f); info.customerYaw = 180; info.customerLook = 18;
-            info.visitSpots.AddRange(new[] { new Vector3(-3.0f, 0, -5.6f), new Vector3(2.6f, 0, -5.8f), new Vector3(0, 0, -4.6f), new Vector3(-10.4f, 0, 2.6f), new Vector3(-10.6f, 0, 0.6f),
-                new Vector3(2.8f, 0, 3.6f), new Vector3(-2.6f, 0, 0.0f), new Vector3(10.6f, 0, -2.0f), new Vector3(0, 0, 7.0f), new Vector3(-6.0f, 0, 4.2f), new Vector3(6.0f, 0, -1.0f) });
+            info.customerPos = new Vector3(9.0f, 0, 7.9f);
+            info.customerYaw = 180;
+            info.customerLook = 18;
+            info.visitSpots.AddRange(new[] { new Vector3(-3.0f, 0, -5.6f), new Vector3(2.6f, 0, -5.8f), new Vector3(0, 0, -4.6f),
+                new Vector3(-10.4f, 0, 2.6f), new Vector3(-10.6f, 0, 0.6f),
+                new Vector3(2.8f, 0, 3.6f), new Vector3(-2.6f, 0, 0.0f), new Vector3(10.6f, 0, -2.0f), new Vector3(0, 0, 7.0f),
+                new Vector3(-6.0f, 0, 4.2f), new Vector3(6.0f, 0, -1.0f) });
             info.visitors = 16;
             info.music = 2;
         }

@@ -19,10 +19,13 @@ namespace TF
         public static PM BoxOf(PM shelf) => shelf - (PM.ShelfSmall - PM.ShelfBoxSmall);
 
         /// <summary>Width, height, depth.</summary>
-        public static Vector3 Size(PM shelf) => shelf == PM.ShelfTall ? new Vector3(0.64f, 1.74f, 0.32f) : shelf == PM.ShelfFish ? new Vector3(0.96f, 1.62f, 0.32f) : new Vector3(0.9f, 0.82f, 0.34f);
+        public static Vector3 Size(PM shelf) => shelf == PM.ShelfTall ? new Vector3(0.64f, 1.74f, 0.32f)
+            : shelf == PM.ShelfFish ? new Vector3(0.96f, 1.62f, 0.32f)
+            : new Vector3(0.9f, 0.82f, 0.34f);
 
         /// <summary>Tops of the boards that hold wares, from the bottom up (two spots on each).</summary>
-        public static readonly float[] SmallY = { 0.095f, 0.445f, 0.82f }, TallY = { 0.095f, 0.49f, 0.885f, 1.28f }, FishY = { 0.36f, 0.71f, 1.06f };
+        public static readonly float[] SmallY = { 0.095f, 0.445f, 0.82f }, TallY = { 0.095f, 0.49f, 0.885f, 1.28f },
+            FishY = { 0.36f, 0.71f, 1.06f };
         public static float[] Boards(PM shelf) => shelf == PM.ShelfTall ? TallY : shelf == PM.ShelfFish ? FishY : SmallY;
         public static int Spots(PM shelf) => Boards(shelf).Length * 2;
         static float SpotX(PM shelf) => shelf == PM.ShelfTall ? 0.148f : shelf == PM.ShelfFish ? 0.165f : 0.212f;
@@ -35,7 +38,8 @@ namespace TF
         /// <summary>Free height above spot k (the open top of the small shelf takes anything).</summary>
         static float Headroom(PM shelf, int k)
         {
-            var b = Boards(shelf); int row = k / 2;
+            var b = Boards(shelf);
+            int row = k / 2;
             if (row + 1 < b.Length) return b[row + 1] - b[row] - 0.035f;
             return shelf == PM.ShelfSmall ? 1.2f : 0.34f;
         }
@@ -81,7 +85,8 @@ namespace TF
         }
 
         public static ShelfSlot SpotOf(World w, PropRt shelf, int k) => new ShelfSlot
-        { pos = shelf.T.TransformPoint(Spot(shelf.def.model, k)), yaw = shelf.T.eulerAngles.y, sale = Sells(w, shelf), shelf = CodeBase + shelf.id };
+        { pos = shelf.T.TransformPoint(Spot(shelf.def.model, k)), yaw = shelf.T.eulerAngles.y, sale = Sells(w, shelf),
+            shelf = CodeBase + shelf.id };
 
         public static int SlotNo(PropRt shelf, int k) => First + shelf.content * Per + k;
 

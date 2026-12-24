@@ -38,10 +38,15 @@ namespace TF
         /// <summary>Optional: 1 where a voxel can hold dirt (it shades a point of the visible mesh). Voxels in the
         /// air around a prop or deep inside it would count as dirt nobody can see or reach.</summary>
         public byte[] mask;
-        int maskCells = -1; public int Cells => maskCells;
+        int maskCells = -1;
+        public int Cells => maskCells;
+
         /// <summary>Near-done outline: rings what is left per layer once a surface is this clean (relative). Finding dirt is a
         /// skill: without the Eagle Eye perk there is no outline and no glow at all; its second rank shows it much earlier.</summary>
-        public static float RevealAt => Meta.I == null || Meta.I.Rank(Perk.EagleEye) <= 0 ? 2f : Meta.I.Rank(Perk.EagleEye) >= 2 ? 0.6f : 0.88f;
+        public static float RevealAt => Meta.I == null || Meta.I.Rank(Perk.EagleEye) <= 0 ? 2f
+            : Meta.I.Rank(Perk.EagleEye) >= 2 ? 0.6f
+            : 0.88f;
+
         Vector2 reveal, revealShown;
 
         public float Clean01 => initialSum <= 0 ? 1f : 1f - (float)sum / initialSum;
@@ -60,9 +65,16 @@ namespace TF
 
         public void Setup(Renderer r, Vector3 min, Vector3 size, int nx, int ny, int nz, bool layered = false)
         {
-            rend = r; this.min = min; this.size = size; this.nx = nx; this.ny = ny; this.nz = nz; this.layered = layered;
+            rend = r;
+            this.min = min;
+            this.size = size;
+            this.nx = nx;
+            this.ny = ny;
+            this.nz = nz;
+            this.layered = layered;
             data = new byte[nx * ny * nz];
-            tex = new Texture3D(nx, ny, nz, TextureFormat.R8, false) { wrapMode = TextureWrapMode.Clamp, filterMode = FilterMode.Bilinear, name = "dirt_" + label };
+            tex = new Texture3D(nx, ny, nz, TextureFormat.R8, false) { wrapMode = TextureWrapMode.Clamp, filterMode = FilterMode.Bilinear,
+                name = "dirt_" + label };
             mpb = new MaterialPropertyBlock();
             Apply();
         }
@@ -117,7 +129,8 @@ namespace TF
                             float n = Tex.Fbm(u * 3f * size.x + 11, v * 3f * size.y, seed + 5, 3);
                             float s = Tex.ValueNoise(u * 18f * size.x, v * 18f * size.y, seed + 9);
                             spots = Mathf.SmoothStep(0.55f, 0.75f, n) * (0.5f + 0.5f * s);
-                            float streak = Mathf.SmoothStep(0.85f, 1f, Mathf.Sin((u * size.x + v * size.y) * 9f + seed) * 0.5f + 0.5f) * Mathf.SmoothStep(0.5f, 0.7f, n);
+                            float streak = Mathf.SmoothStep(0.85f, 1f, Mathf.Sin((u * size.x + v * size.y) * 9f + seed) * 0.5f + 0.5f)
+                                * Mathf.SmoothStep(0.5f, 0.7f, n);
                             val = Mathf.Clamp01((spots + streak * 0.7f) * amount * 1.4f);
                             if (val < 0.12f) val = 0;
                         }
@@ -169,12 +182,15 @@ namespace TF
             if (!maskCache.TryGetValue(key, out var m))
             {
                 m = new byte[nx * ny * nz];
-                var verts = mesh.vertices; var tris = mesh.triangles;
+                var verts = mesh.vertices;
+                var tris = mesh.triangles;
                 float vx = size.x / nx, vy = size.y / ny, vz = size.z / nz;
                 float vmin = Mathf.Min(vx, Mathf.Min(vy, vz));
                 float step = Mathf.Max(0.0015f, 0.45f * vmin);
                 // 1. dense surface samples
-                var pts = new List<Vector3>(4096); bool fine = tris.Length > 24000; // (thousands of leaves, each smaller than a cell: one sample apiece)
+                // (thousands of leaves, each smaller than a cell: one sample apiece)
+                var pts = new List<Vector3>(4096);
+                bool fine = tris.Length > 24000;
                 for (int t = 0; t + 2 < tris.Length; t += 3)
                 {
                     Vector3 a = verts[tris[t]], b = verts[tris[t + 1]], c = verts[tris[t + 2]];
@@ -187,20 +203,29 @@ namespace TF
                 }
                 // 2. depth maps from 14 directions (6 axes, 8 diagonals)
                 var dirs = new List<Vector3>(14);
-                for (int ax = 0; ax < 3; ax++) for (int sg = -1; sg <= 1; sg += 2) { var d = Vector3.zero; d[ax] = sg; dirs.Add(d); }
-                for (int sx = -1; sx <= 1; sx += 2) for (int sy = -1; sy <= 1; sy += 2) for (int sz = -1; sz <= 1; sz += 2) dirs.Add(new Vector3(sx, sy, sz).normalized);
+                for (int ax = 0; ax < 3; ax++) for (int sg = -1; sg <= 1; sg += 2)
+                {
+                    var d = Vector3.zero;
+                    d[ax] = sg;
+                    dirs.Add(d);
+                }
+                for (int sx = -1; sx <= 1; sx += 2) for (int sy = -1; sy <= 1; sy += 2)
+                    for (int sz = -1; sz <= 1; sz += 2) dirs.Add(new Vector3(sx, sy, sz).normalized);
                 float px = Mathf.Max(0.002f, vmin * 0.7f);
                 float eps = Mathf.Max(0.006f, vmin * 1.3f);
-                var b0 = mesh.bounds; float ext = b0.extents.magnitude * 2f + px * 2f;
+                var b0 = mesh.bounds;
+                float ext = b0.extents.magnitude * 2f + px * 2f;
                 int res = Mathf.Clamp(Mathf.CeilToInt(ext / px), 8, 160);
                 float cell = ext / res;
                 var maps = new float[dirs.Count][];
-                var us = new Vector3[dirs.Count]; var vs = new Vector3[dirs.Count];
+                var us = new Vector3[dirs.Count];
+                var vs = new Vector3[dirs.Count];
                 for (int di = 0; di < dirs.Count; di++)
                 {
                     var d = dirs[di];
                     var u = Vector3.Cross(d, Mathf.Abs(d.y) < 0.9f ? Vector3.up : Vector3.right).normalized;
-                    us[di] = u; vs[di] = Vector3.Cross(d, u);
+                    us[di] = u;
+                    vs[di] = Vector3.Cross(d, u);
                     var map = new float[res * res];
                     for (int i = 0; i < map.Length; i++) map[i] = float.MaxValue;
                     maps[di] = map;
@@ -245,7 +270,8 @@ namespace TF
                 maskCache[key] = m;
             }
             mask = m;
-            maskCells = 0; for (int i = 0; i < m.Length; i++) maskCells += m[i];
+            maskCells = 0;
+            for (int i = 0; i < m.Length; i++) maskCells += m[i];
             bool changed = false;
             for (int i = 0; i < data.Length; i++) if (m[i] == 0 && data[i] != 0) { data[i] = 0; changed = true; }
             if (changed) { Recount(true); texDirty = true; }
@@ -256,14 +282,23 @@ namespace TF
         public void MaskOut(Func<Vector3, bool> hidden)
         {
             if (data == null) return;
-            if (mask == null) { mask = new byte[data.Length]; for (int i = 0; i < mask.Length; i++) mask[i] = 1; }
+            if (mask == null)
+            {
+                mask = new byte[data.Length];
+                for (int i = 0; i < mask.Length; i++) mask[i] = 1;
+            }
             int cells = 0;
             for (int z = 0; z < nz; z++)
                 for (int y = 0; y < ny; y++)
                     for (int x = 0; x < nx; x++)
                     {
                         int idx = Idx(x, y, z);
-                        if (mask[idx] != 0 && hidden(min + Vector3.Scale(size, new Vector3((x + 0.5f) / nx, (y + 0.5f) / ny, (z + 0.5f) / nz)))) { mask[idx] = 0; data[idx] = 0; }
+                        if (mask[idx] != 0
+                            && hidden(min + Vector3.Scale(size, new Vector3((x + 0.5f) / nx, (y + 0.5f) / ny, (z + 0.5f) / nz))))
+                        {
+                            mask[idx] = 0;
+                            data[idx] = 0;
+                        }
                         if (!layered || z == 0) cells += mask[idx];
                     }
             maskCells = cells;
@@ -274,28 +309,48 @@ namespace TF
         /// <summary>The cells within r of any of these points (this surface's local space).</summary>
         public byte[] Near(List<Vector3> pts, float r)
         {
-            var c = new byte[data.Length]; var done = new HashSet<int>(); float vx = size.x / nx, vy = size.y / ny, vz = size.z / nz; int rx = Mathf.CeilToInt(r / vx), ry = Mathf.CeilToInt(r / vy), rz = Mathf.CeilToInt(r / vz);
+            var c = new byte[data.Length];
+            var done = new HashSet<int>();
+            float vx = size.x / nx, vy = size.y / ny, vz = size.z / nz;
+            int rx = Mathf.CeilToInt(r / vx), ry = Mathf.CeilToInt(r / vy), rz = Mathf.CeilToInt(r / vz);
             foreach (var p in pts)
             {
-                int px = Mathf.Clamp((int)((p.x - min.x) / vx), 0, nx - 1), py = Mathf.Clamp((int)((p.y - min.y) / vy), 0, ny - 1), pz = Mathf.Clamp((int)((p.z - min.z) / vz), 0, nz - 1); if (!done.Add(Idx(px, py, pz))) continue;
+                int px = Mathf.Clamp((int)((p.x - min.x) / vx), 0, nx - 1), py = Mathf.Clamp((int)((p.y - min.y) / vy), 0, ny - 1),
+                    pz = Mathf.Clamp((int)((p.z - min.z) / vz), 0, nz - 1);
+                if (!done.Add(Idx(px, py, pz))) continue;
                 for (int z = Mathf.Max(0, pz - rz); z <= Mathf.Min(nz - 1, pz + rz); z++)
                     for (int y = Mathf.Max(0, py - ry); y <= Mathf.Min(ny - 1, py + ry); y++)
-                        for (int x = Mathf.Max(0, px - rx); x <= Mathf.Min(nx - 1, px + rx); x++) { float dx = (x - px) * vx, dy = (y - py) * vy, dz = (z - pz) * vz; if (dx * dx + dy * dy + dz * dz <= r * r) c[Idx(x, y, z)] = 1; }
+                        for (int x = Mathf.Max(0, px - rx); x <= Mathf.Min(nx - 1, px + rx); x++)
+                        {
+                            float dx = (x - px) * vx, dy = (y - py) * vy, dz = (z - pz) * vz;
+                            if (dx * dx + dy * dy + dz * dz <= r * r) c[Idx(x, y, z)] = 1;
+                        }
             }
             return c;
         }
 
-        /// <summary>Dirt only in these cells from now on. (A mask of its own: the one from MaskToMesh is shared by all props with this mesh.)</summary>
+        /// <summary>Dirt only in these cells from now on. (A mask of its own: the one from MaskToMesh is shared by all props with this
+        /// mesh.)</summary>
         public void Only(byte[] cells)
         {
-            if (data == null || cells.Length != data.Length) return; var m = new byte[data.Length]; maskCells = 0;
-            for (int i = 0; i < m.Length; i++) { m[i] = (byte)(cells[i] != 0 && (mask == null || mask[i] != 0) ? 1 : 0); maskCells += m[i]; if (m[i] == 0) data[i] = 0; }
-            mask = m; Recount(true); texDirty = true;
+            if (data == null || cells.Length != data.Length) return;
+            var m = new byte[data.Length];
+            maskCells = 0;
+            for (int i = 0; i < m.Length; i++)
+            {
+                m[i] = (byte)(cells[i] != 0 && (mask == null || mask[i] != 0) ? 1 : 0);
+                maskCells += m[i];
+                if (m[i] == 0) data[i] = 0;
+            }
+            mask = m;
+            Recount(true);
+            texDirty = true;
         }
 
         public void Recount(bool asInitial)
         {
-            sum = 0; layerSum[0] = layerSum[1] = 0;
+            sum = 0;
+            layerSum[0] = layerSum[1] = 0;
             for (int z = 0; z < nz; z++)
             {
                 long ls = 0;
@@ -306,7 +361,9 @@ namespace TF
             }
             if (asInitial)
             {
-                initialSum = sum; layerInit[0] = layerSum[0]; layerInit[1] = layerSum[1];
+                initialSum = sum;
+                layerInit[0] = layerSum[0];
+                layerInit[1] = layerSum[1];
             }
         }
 
@@ -358,7 +415,8 @@ namespace TF
                 {
                     if (layerInit[l] > 0 && layerSum[l] > 0 && layerSum[l] < layerInit[l] * 0.012f) ClearLayer(l);
                 }
-                else if (initialSum > 0 && sum > 0 && sum < initialSum * (finish > 0 ? finish : mask != null ? 0.025f : 0.012f)) ClearLayer(-1); // props: no hunting for the last specks
+                else if (initialSum > 0 && sum > 0 && sum < initialSum * (finish > 0 ? finish : mask != null ? 0.025f : 0.012f))
+                    ClearLayer(-1); // props: no hunting for the last specks
                 if (sum <= 0 && !cleanedFired)
                 {
                     cleanedFired = true;
@@ -369,23 +427,34 @@ namespace TF
         }
 
         /// <summary>Edge length of a dirt cell (metres, surface space): shorter pushes than this can't move anything.</summary>
-        public float CellSize { get { float c = Mathf.Min(size.x / nx, layered || ny > 2 ? size.y / ny : 99f); return layered || nz <= 2 ? c : Mathf.Min(c, size.z / nz); } }
+        public float CellSize
+        {
+            get
+            {
+                float c = Mathf.Min(size.x / nx, layered || ny > 2 ? size.y / ny : 99f);
+                return layered || nz <= 2 ? c : Mathf.Min(c, size.z / nz);
+            }
+        }
 
         /// <summary>A sponge that is full lifts nothing: it pushes the dirt under it along with the swipe (`delta`), piling it up
         /// where the swipe ends. Dirt is moved, never made or lost, so the surface gets no cleaner. Returns the dirt moved.</summary>
         public int Smear(Vector3 local, Vector3 delta, float radius, int layer)
         {
             if (data == null) return 0;
-            int sx = Mathf.RoundToInt(delta.x / size.x * nx), sy = Mathf.RoundToInt(delta.y / size.y * ny), sz = Mathf.RoundToInt(delta.z / size.z * nz);
+            int sx = Mathf.RoundToInt(delta.x / size.x * nx), sy = Mathf.RoundToInt(delta.y / size.y * ny),
+                sz = Mathf.RoundToInt(delta.z / size.z * nz);
             if (layered || nz <= 2) sz = 0;
             if (ny <= 2 && !layered) sy = 0;
             if (sx == 0 && sy == 0 && sz == 0) return 0;
-            float fx = (local.x - min.x) / size.x * nx - 0.5f, fy = (local.y - min.y) / size.y * ny - 0.5f, fz = (local.z - min.z) / size.z * nz - 0.5f;
-            float rx = Mathf.Max(radius / size.x * nx, 0.001f), ry = Mathf.Max(radius / size.y * ny, 0.001f), rz = Mathf.Max(radius / size.z * nz, 0.001f);
+            float fx = (local.x - min.x) / size.x * nx - 0.5f, fy = (local.y - min.y) / size.y * ny - 0.5f,
+                fz = (local.z - min.z) / size.z * nz - 0.5f;
+            float rx = Mathf.Max(radius / size.x * nx, 0.001f), ry = Mathf.Max(radius / size.y * ny, 0.001f),
+                rz = Mathf.Max(radius / size.z * nz, 0.001f);
             int x0 = Mathf.Max(0, Mathf.FloorToInt(fx - rx)), x1 = Mathf.Min(nx - 1, Mathf.CeilToInt(fx + rx));
             int y0 = Mathf.Max(0, Mathf.FloorToInt(fy - ry)), y1 = Mathf.Min(ny - 1, Mathf.CeilToInt(fy + ry));
             int z0 = Mathf.Max(0, Mathf.FloorToInt(fz - rz)), z1 = Mathf.Min(nz - 1, Mathf.CeilToInt(fz + rz));
-            if (layered) z0 = z1 = Mathf.Clamp(layer, 0, nz - 1); else if (nz <= 2) { z0 = 0; z1 = nz - 1; }
+            if (layered) z0 = z1 = Mathf.Clamp(layer, 0, nz - 1);
+            else if (nz <= 2) { z0 = 0; z1 = nz - 1; }
             if (ny <= 2 && !layered) { y0 = 0; y1 = ny - 1; }
             int moved = 0;
             // front of the push first: every cell moves into the room the one ahead of it just made, so nothing is ever lost
@@ -400,14 +469,17 @@ namespace TF
                         int i = Idx(x, y, z), cur = data[i];
                         if (cur == 0) continue;
                         int tx = x + sx, ty = y + sy, tz = z + sz;
-                        if (tx < 0 || ty < 0 || tz < 0 || tx >= nx || ty >= ny || tz >= nz || (layered && (tx == 0 || tx == nx - 1))) continue; // it stays put at the edge
+                        if (tx < 0 || ty < 0 || tz < 0 || tx >= nx || ty >= ny || tz >= nz || (layered && (tx == 0 || tx == nx - 1)))
+                            continue; // it stays put at the edge
                         int to = Idx(tx, ty, tz);
                         if (mask != null && mask[to] == 0) continue;
                         // most of it comes along, a streak stays behind (every fourth cell drags less: finger-wide streaks)
                         float part = (0.72f - 0.3f * d2) * (((x * 3 + y * 5 + z) & 3) == 0 ? 0.55f : 1f);
                         int take = Mathf.Min(cur < 12 ? cur : Mathf.RoundToInt(cur * part), 255 - data[to]);
                         if (take <= 0) continue;
-                        data[i] = (byte)(cur - take); data[to] = (byte)(data[to] + take); moved += take;
+                        data[i] = (byte)(cur - take);
+                        data[to] = (byte)(data[to] + take);
+                        moved += take;
                     }
             if (moved > 0) { Recount(false); texDirty = true; }
             return moved;
@@ -428,7 +500,12 @@ namespace TF
             int x = Mathf.Clamp(Mathf.FloorToInt((local.x - min.x) / size.x * nx), 0, nx - 1);
             int y = Mathf.Clamp(Mathf.FloorToInt((local.y - min.y) / size.y * ny), 0, ny - 1);
             int z = layered ? Mathf.Clamp(layer, 0, nz - 1) : Mathf.Clamp(Mathf.FloorToInt((local.z - min.z) / size.z * nz), 0, nz - 1);
-            if (!layered && nz <= 2) { int m = 0; for (int k = 0; k < nz; k++) m = Mathf.Max(m, data[Idx(x, y, k)]); return m; }
+            if (!layered && nz <= 2)
+            {
+                int m = 0;
+                for (int k = 0; k < nz; k++) m = Mathf.Max(m, data[Idx(x, y, k)]);
+                return m;
+            }
             return data[Idx(x, y, z)];
         }
 
@@ -460,7 +537,8 @@ namespace TF
                 byte v = data[i];
                 int run = 1;
                 while (i + run < data.Length && data[i + run] == v && run < 255) run++;
-                outp.Add((byte)run); outp.Add(v);
+                outp.Add((byte)run);
+                outp.Add(v);
                 i += run;
             }
             return outp.ToArray();
@@ -471,11 +549,14 @@ namespace TF
             int o = 0;
             for (int i = 0; i + 1 < rle.Length && o < data.Length; i += 2)
             {
-                int run = rle[i]; byte v = rle[i + 1];
+                int run = rle[i];
+                byte v = rle[i + 1];
                 for (int k = 0; k < run && o < data.Length; k++) data[o++] = v;
             }
             Recount(false);
-            initialSum = initSum; layerInit[0] = init0; layerInit[1] = init1;
+            initialSum = initSum;
+            layerInit[0] = init0;
+            layerInit[1] = init1;
             cleanedFired = sum <= 0;
             texDirty = true;
         }
@@ -544,18 +625,34 @@ namespace TF
             rend.SetPropertyBlock(mpb);
             if (also != null) also.SetPropertyBlock(mpb);
         }
+
         static readonly int _GlassX = Shader.PropertyToID("_GlassX"), _GlassZ = Shader.PropertyToID("_GlassZ");
-        /// <summary>The tank this piece stands in: leaves that would grow through a pane end there (TF_Natural.shader). null = none.</summary>
+
+        /// <summary>The tank this piece stands in: leaves that would grow through a pane end there (TF_Natural.shader). null =
+        /// none.</summary>
         public static void Glass(PropView pv, TankView v)
         {
-            var rend = pv.rend; var mpb = pv.dirt != null ? pv.dirt.mpb : new MaterialPropertyBlock(); if (mpb == null) return; Vector4 gx = Vector4.zero, gz = Vector4.zero;
+            var rend = pv.rend;
+            var mpb = pv.dirt != null ? pv.dirt.mpb : new MaterialPropertyBlock();
+            if (mpb == null) return;
+            Vector4 gx = Vector4.zero, gz = Vector4.zero;
             if (v != null && v.spec.shape == 0 && !v.spec.Pond)
             {
-                var tr = rend.transform; var s = v.spec.size; var o = v.transform.InverseTransformPoint(tr.position); Vector3 ax = v.transform.InverseTransformVector(tr.right * tr.lossyScale.x), ay = v.transform.InverseTransformVector(tr.up * tr.lossyScale.y), az = v.transform.InverseTransformVector(tr.forward * tr.lossyScale.z);
-                float hx = s.x * 0.5f - 0.002f, hz = s.z * 0.5f - 0.002f; gx = new Vector4(ax.x, ay.x, az.x, o.x) / hx; gz = new Vector4(ax.z, ay.z, az.z, o.z) / hz;
+                var tr = rend.transform;
+                var s = v.spec.size;
+                var o = v.transform.InverseTransformPoint(tr.position);
+                Vector3 ax = v.transform.InverseTransformVector(tr.right * tr.lossyScale.x),
+                    ay = v.transform.InverseTransformVector(tr.up * tr.lossyScale.y),
+                    az = v.transform.InverseTransformVector(tr.forward * tr.lossyScale.z);
+                float hx = s.x * 0.5f - 0.002f, hz = s.z * 0.5f - 0.002f;
+                gx = new Vector4(ax.x, ay.x, az.x, o.x) / hx;
+                gz = new Vector4(ax.z, ay.z, az.z, o.z) / hz;
             }
-            mpb.SetVector(_GlassX, gx); mpb.SetVector(_GlassZ, gz); rend.SetPropertyBlock(mpb);
+            mpb.SetVector(_GlassX, gx);
+            mpb.SetVector(_GlassZ, gz);
+            rend.SetPropertyBlock(mpb);
         }
+
         Renderer also;
         /// <summary>A second renderer that wears the same dirt (the leaves on a backdrop wall, the grass on a floor).</summary>
         public void Also(Renderer r) { also = r; Apply(); }

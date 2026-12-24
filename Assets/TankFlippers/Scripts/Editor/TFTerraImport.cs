@@ -10,11 +10,19 @@ namespace TF
         void OnPreprocessTexture()
         {
             if (!assetPath.Replace('\\', '/').Contains("/Resources/Terra/")) return;
-            var ti = (TextureImporter)assetImporter; string n = System.IO.Path.GetFileNameWithoutExtension(assetPath);
+            var ti = (TextureImporter)assetImporter;
+            string n = System.IO.Path.GetFileNameWithoutExtension(assetPath);
             bool tile = n.StartsWith("TW") || n.StartsWith("TF") || n.StartsWith("TP");
-            ti.textureType = TextureImporterType.Default; ti.sRGBTexture = true; ti.alphaSource = TextureImporterAlphaSource.None; ti.isReadable = false; ti.mipmapEnabled = true;
-            ti.wrapMode = tile ? TextureWrapMode.Repeat : TextureWrapMode.Clamp; ti.filterMode = FilterMode.Trilinear; ti.anisoLevel = tile ? 4 : 1;
-            ti.maxTextureSize = 1024; ti.textureCompression = TextureImporterCompression.CompressedHQ;
+            ti.textureType = TextureImporterType.Default;
+            ti.sRGBTexture = true;
+            ti.alphaSource = TextureImporterAlphaSource.None;
+            ti.isReadable = false;
+            ti.mipmapEnabled = true;
+            ti.wrapMode = tile ? TextureWrapMode.Repeat : TextureWrapMode.Clamp;
+            ti.filterMode = FilterMode.Trilinear;
+            ti.anisoLevel = tile ? 4 : 1;
+            ti.maxTextureSize = 1024;
+            ti.textureCompression = TextureImporterCompression.CompressedHQ;
         }
     }
 }

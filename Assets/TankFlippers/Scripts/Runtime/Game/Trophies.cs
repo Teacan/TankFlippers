@@ -5,7 +5,11 @@ namespace TF
 {
     /// <summary>Career counters that the shop keeps (saved with the game, replicated with <see cref="Meta"/>).
     /// New ones go at the END: saves store them by position.</summary>
-    public enum Stat : byte { Slaps, HighFives, Shoves, Litres, DecorPlaced, Spent, TanksSold, Getaways, PerfectJobs, Squashed, Netted, Earned, LandJobs, Mists, Scapes, PoolJobs, Worlds, Count }
+    public enum Stat : byte
+    {
+        Slaps, HighFives, Shoves, Litres, DecorPlaced, Spent, TanksSold, Getaways, PerfectJobs, Squashed, Netted, Earned, LandJobs, Mists,
+        Scapes, PoolJobs, Worlds, Count
+    }
 
     /// <summary>Trophies: three tiers each (bronze, silver, gold), worked out from the shared <see cref="Meta"/>, so the
     /// whole crew earns them together and they come back with the save. Every peer toasts its own unlocks.</summary>
@@ -57,10 +61,26 @@ namespace TF
         public static readonly string[] TierNames = { "Bronze", "Silver", "Gold" };
         public static readonly string[] TierCols = { "d88a4a", "c8d0e0", "ffd23f" };
 
-        public static int Value(Def d, Meta m) { try { return d.value(m); } catch { return 0; } }
+        public static int Value(Def d, Meta m)
+        {
+            try { return d.value(m); } catch { return 0; }
+        }
+
         /// <summary>0 = none yet, 3 = gold.</summary>
-        public static int Tier(Def d, Meta m) { int v = Value(d, m), t = 0; while (t < 3 && v >= d.tiers[t]) t++; return t; }
-        public static int Earned(Meta m) { int n = 0; foreach (var d in All) n += Tier(d, m); return n; }
+        public static int Tier(Def d, Meta m)
+        {
+            int v = Value(d, m), t = 0;
+            while (t < 3 && v >= d.tiers[t]) t++;
+            return t;
+        }
+
+        public static int Earned(Meta m)
+        {
+            int n = 0;
+            foreach (var d in All) n += Tier(d, m);
+            return n;
+        }
+
         public static int Max => All.Length * 3;
 
         public static string Num(int v, string unit)
@@ -80,7 +100,8 @@ namespace TF
         /// or the host's snapshot arrives) only records what is already earned; later tier-ups toast.</summary>
         public static void Check()
         {
-            var w = World.I; var m = Meta.I;
+            var w = World.I;
+            var m = Meta.I;
             if (w == null || m == null) return;
             if (seen == null || seen.Length != All.Length) seen = new int[All.Length];
             bool baseline = seenWorld != w || Time.unscaledTime - seenSince < 3f;

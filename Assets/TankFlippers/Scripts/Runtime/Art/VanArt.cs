@@ -47,13 +47,22 @@ namespace TF
         static List<Vector2> Offset(List<Vector2> o, float d, out List<Vector2> normals)
         {
             int n = o.Count;
-            float area = 0; for (int i = 0; i < n; i++) { var a = o[i]; var b = o[(i + 1) % n]; area += a.x * b.y - b.x * a.y; }
-            float s = area > 0 ? 1f : -1f;
-            var res = new List<Vector2>(n); normals = new List<Vector2>(n);
+            float area = 0;
             for (int i = 0; i < n; i++)
             {
-                var e1 = (o[i] - o[(i + n - 1) % n]).normalized; var e2 = (o[(i + 1) % n] - o[i]).normalized;
-                var n1 = new Vector2(e1.y, -e1.x) * s; var n2 = new Vector2(e2.y, -e2.x) * s;
+                var a = o[i];
+                var b = o[(i + 1) % n];
+                area += a.x * b.y - b.x * a.y;
+            }
+            float s = area > 0 ? 1f : -1f;
+            var res = new List<Vector2>(n);
+            normals = new List<Vector2>(n);
+            for (int i = 0; i < n; i++)
+            {
+                var e1 = (o[i] - o[(i + n - 1) % n]).normalized;
+                var e2 = (o[(i + 1) % n] - o[i]).normalized;
+                var n1 = new Vector2(e1.y, -e1.x) * s;
+                var n2 = new Vector2(e2.y, -e2.x) * s;
                 var m = (n1 + n2).normalized;
                 normals.Add(m);
                 float k = Mathf.Max(0.5f, Vector2.Dot(m, n1));
@@ -103,7 +112,8 @@ namespace TF
             float[] xs = { -HalfW, -HalfW + 0.07f, HalfW - 0.07f, HalfW };
             for (int sl = 0; sl < 3; sl++)
             {
-                var A = sl == 0 ? inset : full; var B = sl == 2 ? inset : full;
+                var A = sl == 0 ? inset : full;
+                var B = sl == 2 ? inset : full;
                 float sxA = sl == 0 ? -1 : 0, sxB = sl == 2 ? 1 : 0;
                 int st = mb.V.Count;
                 for (int i = 0; i <= n; i++)
@@ -120,27 +130,34 @@ namespace TF
                     mb.Quad(a, b, b + 1, a + 1);
                 }
             }
-            Vector2 cen = Vector2.zero; foreach (var p in inset) cen += p; cen /= n;
+            Vector2 cen = Vector2.zero;
+            foreach (var p in inset) cen += p;
+            cen /= n;
             for (int sd = -1; sd <= 1; sd += 2)
             {
                 int st = mb.V.Count;
                 mb.Vert(new Vector3(sd * HalfW, cen.y, cen.x), new Vector3(sd, 0, 0), Vector2.zero, body);
-                for (int i = 0; i < n; i++) mb.Vert(new Vector3(sd * HalfW, inset[i].y, inset[i].x), new Vector3(sd, 0, 0), Vector2.zero, body);
+                for (int i = 0; i < n; i++)
+                    mb.Vert(new Vector3(sd * HalfW, inset[i].y, inset[i].x), new Vector3(sd, 0, 0), Vector2.zero, body);
                 for (int i = 0; i < n; i++)
                 {
                     int a = st + 1 + i, b = st + 1 + (i + 1) % n;
-                    var pa = mb.V[a] - mb.V[st]; var pb = mb.V[b] - mb.V[st];
-                    if (Vector3.Dot(Vector3.Cross(pa, pb), new Vector3(sd, 0, 0)) > 0) mb.Tri(st, a, b); else mb.Tri(st, b, a);
+                    var pa = mb.V[a] - mb.V[st];
+                    var pb = mb.V[b] - mb.V[st];
+                    if (Vector3.Dot(Vector3.Cross(pa, pb), new Vector3(sd, 0, 0)) > 0) mb.Tri(st, a, b);
+                    else mb.Tri(st, b, a);
                 }
             }
 
             // ---- the tailpipe, a proper chrome one
-            mb.Tube(new List<Vector3> { new Vector3(-0.5f, 0.3f, -1.9f), new Vector3(-0.8f, 0.28f, -1.96f), new Vector3(-0.94f, 0.27f, -2.01f), Pipe }, new[] { 0.045f, 0.045f, 0.052f, 0.062f }, 10, chrome);
+            mb.Tube(new List<Vector3> { new Vector3(-0.5f, 0.3f, -1.9f), new Vector3(-0.8f, 0.28f, -1.96f),
+                new Vector3(-0.94f, 0.27f, -2.01f), Pipe }, new[] { 0.045f, 0.045f, 0.052f, 0.062f }, 10, chrome);
             mb.Sphere(Pipe + new Vector3(0.012f, 0, 0.005f), new Vector3(0.012f, 0.046f, 0.046f), dark, 5, 10);
 
             // ---- windshield and side glass
             Vector2 wA = Profile[2], wB = Profile[3];
-            Vector2 wd = (wB - wA).normalized, wn = new Vector2(wd.y, -wd.x); if (wn.y < 0) wn = -wn;
+            Vector2 wd = (wB - wA).normalized, wn = new Vector2(wd.y, -wd.x);
+            if (wn.y < 0) wn = -wn;
             Vector2 w0 = wA + wd * 0.2f + wn * 0.004f, w1 = wB - wd * 0.12f + wn * 0.004f;
             Vector3 P(float x, Vector2 zy) => new Vector3(x, zy.y, zy.x);
             mb.QuadFace(P(-0.86f, w1), P(0.86f, w1), P(0.86f, w0), P(-0.86f, w0), glass);
@@ -154,9 +171,15 @@ namespace TF
             {
                 float x = sd * (HalfW + 0.004f);
                 // cab side window, its front edge parallel to the windshield
-                var a = new Vector3(x, 1.38f, 1.2f); var b = new Vector3(x, 1.88f, 1.2f); var c = new Vector3(x, 1.88f, 1.4f); var d = new Vector3(x, 1.38f, 1.93f);
+                var a = new Vector3(x, 1.38f, 1.2f);
+                var b = new Vector3(x, 1.88f, 1.2f);
+                var c = new Vector3(x, 1.88f, 1.4f);
+                var d = new Vector3(x, 1.38f, 1.93f);
                 if (sd > 0) mb.QuadFace(a, b, c, d, glass); else mb.QuadFace(d, c, b, a, glass);
-                var h0 = new Vector3(x + sd * 0.001f, 1.46f, 1.3f); var h1 = new Vector3(x + sd * 0.001f, 1.8f, 1.42f); var h2 = new Vector3(x + sd * 0.001f, 1.8f, 1.52f); var h3 = new Vector3(x + sd * 0.001f, 1.46f, 1.42f);
+                var h0 = new Vector3(x + sd * 0.001f, 1.46f, 1.3f);
+                var h1 = new Vector3(x + sd * 0.001f, 1.8f, 1.42f);
+                var h2 = new Vector3(x + sd * 0.001f, 1.8f, 1.52f);
+                var h3 = new Vector3(x + sd * 0.001f, 1.46f, 1.42f);
                 if (sd > 0) mb.QuadFace(h0, h1, h2, h3, glassHi); else mb.QuadFace(h3, h2, h1, h0, glassHi);
                 // door seams, handles, sliding-door track and the fuel cap
                 mb.Box(new Vector3(x, 1.2f, 1.13f), new Vector3(0.008f, 1.5f, 0.014f), trim);
@@ -212,7 +235,8 @@ namespace TF
             mb.Box(new Vector3(0, 1.22f, rz), new Vector3(0.014f, 1.56f, 0.008f), trim);
             for (int sd = -1; sd <= 1; sd += 2)
             {
-                mb.QuadFace(new Vector3(sd * 0.1f, 1.38f, rz - 0.002f), new Vector3(sd * 0.1f, 1.86f, rz - 0.002f), new Vector3(sd * 0.78f, 1.86f, rz - 0.002f), new Vector3(sd * 0.78f, 1.38f, rz - 0.002f), glass, true);
+                mb.QuadFace(new Vector3(sd * 0.1f, 1.38f, rz - 0.002f), new Vector3(sd * 0.1f, 1.86f, rz - 0.002f),
+                    new Vector3(sd * 0.78f, 1.86f, rz - 0.002f), new Vector3(sd * 0.78f, 1.38f, rz - 0.002f), glass, true);
                 mb.RoundBox(new Vector3(sd * 0.88f, 1.02f, rz - 0.01f), new Vector3(0.13f, 0.42f, 0.04f), 0.03f, G("ff3828"), 1);
                 mb.RoundBox(new Vector3(sd * 0.88f, 0.76f, rz - 0.01f), new Vector3(0.13f, 0.1f, 0.04f), 0.02f, G("fff0d0"), 1);
                 mb.Box(new Vector3(sd * 0.16f, 1.15f, rz - 0.02f), new Vector3(0.04f, 0.16f, 0.03f), dark);
@@ -225,12 +249,15 @@ namespace TF
             for (int sd = -1; sd <= 1; sd += 2)
             {
                 mb.Box(new Vector3(sd * 0.72f, 2.1f, -0.5f), new Vector3(0.05f, 0.05f, 3.2f), C("9aa0a8"));
-                foreach (var pz in new[] { -2.0f, -0.5f, 1.0f }) mb.Box(new Vector3(sd * 0.72f, 2.05f, pz), new Vector3(0.06f, 0.07f, 0.06f), dark);
+                foreach (var pz in new[] { -2.0f, -0.5f, 1.0f })
+                    mb.Box(new Vector3(sd * 0.72f, 2.05f, pz), new Vector3(0.06f, 0.07f, 0.06f), dark);
             }
             for (int i = 0; i < 4; i++) mb.Box(new Vector3(0, 2.13f, -1.9f + i * 0.95f), new Vector3(1.5f, 0.035f, 0.05f), C("9aa0a8"));
             // ladder lying on the rack
-            for (int sd = -1; sd <= 1; sd += 2) mb.Box(new Vector3(-0.35f + sd * 0.17f, 2.17f, -0.9f), new Vector3(0.04f, 0.03f, 2.0f), C("c8ccd2"));
-            for (int i = 0; i < 7; i++) mb.Box(new Vector3(-0.35f, 2.17f, -1.8f + i * 0.3f), new Vector3(0.34f, 0.022f, 0.03f), C("c8ccd2"));
+            for (int sd = -1; sd <= 1; sd += 2)
+                mb.Box(new Vector3(-0.35f + sd * 0.17f, 2.17f, -0.9f), new Vector3(0.04f, 0.03f, 2.0f), C("c8ccd2"));
+            for (int i = 0; i < 7; i++)
+                mb.Box(new Vector3(-0.35f, 2.17f, -1.8f + i * 0.3f), new Vector3(0.34f, 0.022f, 0.03f), C("c8ccd2"));
             // hose reel
             mb.Push(new Vector3(0.38f, 2.38f, 0.55f), Quaternion.Euler(0, 0, 90));
             mb.Cylinder(new Vector3(0, -0.16f, 0), 0.32f, 0.12f, 0.12f, 12, C("6a6e78"));
@@ -240,7 +267,8 @@ namespace TF
             mb.Cylinder(new Vector3(0, 0.15f, 0), 0.02f, 0.27f, 0.27f, 16, C("ff8a2a"));
             mb.Cylinder(new Vector3(0, -0.17f, 0), 0.02f, 0.27f, 0.27f, 16, C("ff8a2a"));
             mb.Pop();
-            for (int sd = -1; sd <= 1; sd += 2) mb.Box(new Vector3(0.38f + sd * 0.15f, 2.24f, 0.55f), new Vector3(0.03f, 0.22f, 0.12f), dark);
+            for (int sd = -1; sd <= 1; sd += 2)
+                mb.Box(new Vector3(0.38f + sd * 0.15f, 2.24f, 0.55f), new Vector3(0.03f, 0.22f, 0.12f), dark);
             Mascot(mb, new Vector3(0, 2.62f, -1.35f));
 
             // ---- wheels: tyre, sidewall, steel rim with lug nuts and a hub cap (separate objects on a drivable van)
@@ -280,7 +308,8 @@ namespace TF
             for (int i = 0; i < seg; i++)
             {
                 int p = st + 1 + i, q = p + 1;
-                var pa = mb.V[p] - mb.V[st]; var pb = mb.V[q] - mb.V[st];
+                var pa = mb.V[p] - mb.V[st];
+                var pb = mb.V[q] - mb.V[st];
                 if (Vector3.Dot(Vector3.Cross(pa, pb), nrm) > 0) mb.Tri(st, p, q); else mb.Tri(st, q, p);
             }
         }
@@ -293,8 +322,10 @@ namespace TF
             // fish body (flattened ellipsoid), tail, fin and eye; it faces the front of the van
             var f = c + n * 0.01f;
             mb.Sphere(f + new Vector3(0, -0.02f, 0.04f), new Vector3(0.02f, 0.13f, 0.19f), C("ff8a2a"), 6, 12);
-            Fan(mb, f + new Vector3(0, -0.02f, -0.2f), C("ff6a1a"), n, f + new Vector3(0, -0.02f, -0.12f), f + new Vector3(0, 0.1f, -0.27f), f + new Vector3(0, -0.14f, -0.27f));
-            Fan(mb, f + new Vector3(0, 0.11f, -0.03f), C("ff6a1a"), n, f + new Vector3(0, 0.08f, 0.04f), f + new Vector3(0, 0.17f, -0.04f), f + new Vector3(0, 0.08f, -0.08f));
+            Fan(mb, f + new Vector3(0, -0.02f, -0.2f), C("ff6a1a"), n, f + new Vector3(0, -0.02f, -0.12f), f + new Vector3(0, 0.1f, -0.27f),
+                f + new Vector3(0, -0.14f, -0.27f));
+            Fan(mb, f + new Vector3(0, 0.11f, -0.03f), C("ff6a1a"), n, f + new Vector3(0, 0.08f, 0.04f), f + new Vector3(0, 0.17f, -0.04f),
+                f + new Vector3(0, 0.08f, -0.08f));
             mb.Sphere(f + new Vector3(sd * 0.012f, 0.01f, 0.14f), 0.026f, C("ffffff"), 5, 7);
             mb.Sphere(f + new Vector3(sd * 0.03f, 0.01f, 0.15f), 0.013f, C("1a1a22"), 4, 6);
             // bubbles
@@ -318,10 +349,12 @@ namespace TF
             for (int sd = -1; sd <= 1; sd += 2)
             {
                 var t0 = c + new Vector3(0, 0, -0.4f);
-                Fan(mb, c + new Vector3(0, sd * 0.13f, -0.62f), fin, Vector3.right, t0, c + new Vector3(0, sd * 0.32f, -0.78f), c + new Vector3(0, sd * 0.06f, -0.68f));
+                Fan(mb, c + new Vector3(0, sd * 0.13f, -0.62f), fin, Vector3.right, t0, c + new Vector3(0, sd * 0.32f, -0.78f),
+                    c + new Vector3(0, sd * 0.06f, -0.68f));
             }
             // dorsal fin
-            Fan(mb, c + new Vector3(0, 0.32f, -0.07f), fin, Vector3.right, c + new Vector3(0, 0.26f, 0.12f), c + new Vector3(0, 0.46f, -0.08f), c + new Vector3(0, 0.25f, -0.26f));
+            Fan(mb, c + new Vector3(0, 0.32f, -0.07f), fin, Vector3.right, c + new Vector3(0, 0.26f, 0.12f),
+                c + new Vector3(0, 0.46f, -0.08f), c + new Vector3(0, 0.25f, -0.26f));
             // eyes, pupils and lips
             for (int sd = -1; sd <= 1; sd += 2)
             {

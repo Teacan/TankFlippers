@@ -14,9 +14,11 @@ namespace TF
         Vector2 benchCursor;
         float benchHold, benchSendT, benchScrubAcc, benchAutoT, benchSquishT;
         int benchScrubPiece = -1;
-        Vector3 benchLast; bool benchLastValid;
+        Vector3 benchLast;
+        bool benchLastValid;
         /// <summary>Test hooks: aim the hand at a bench piece (-1 = the mouse decides) and frames spent scrubbing.</summary>
-        public int benchAim = -1; public int benchScrubs;
+        public int benchAim = -1;
+        public int benchScrubs;
         const float UnscrewTime = 0.5f, ScrubRate = 0.8f;
 
         public void BeginBench() => StartBench();
@@ -28,14 +30,19 @@ namespace TF
             if (w == null || !w.HasBench || w.bench.prop < 0) return;
             if (Inspecting) StopInspect();
             if (AtTable) StopTable();
-            AtBench = true; benchCursor = new Vector2(0, -4f); benchHold = 0; inspLook = Vector2.zero; benchLastValid = false;
+            AtBench = true;
+            benchCursor = new Vector2(0, -4f);
+            benchHold = 0;
+            inspLook = Vector2.zero;
+            benchLastValid = false;
             var pc = PlayerController.I;
             if (pc != null)
             {
                 var spot = w.BenchPoint(new Vector3(0, 0, 0.95f));
                 spot.y = pc.transform.position.y;
                 float yaw = (w.BenchRot * Quaternion.Euler(0, 180f, 0)).eulerAngles.y;
-                bool free = !Physics.CheckCapsule(spot + Vector3.up * 0.45f, spot + Vector3.up * 1.4f, 0.28f, Layers.World, QueryTriggerInteraction.Ignore);
+                bool free = !Physics.CheckCapsule(spot + Vector3.up * 0.45f, spot + Vector3.up * 1.4f, 0.28f, Layers.World,
+                    QueryTriggerInteraction.Ignore);
                 if (free && Vector3.Distance(spot, pc.transform.position) < 3.5f) pc.Teleport(spot, yaw, 35f);
             }
             Sfx.Play(SfxId.Click, 0.4f, 1.2f);
@@ -45,8 +52,11 @@ namespace TF
         {
             if (!AtBench) return;
             FlushBenchScrub();
-            AtBench = false; benchScrubNow = false;
-            PlayerController.ViewOn = false; PlayerController.Frozen = false; PlayerController.FovMul = 1f;
+            AtBench = false;
+            benchScrubNow = false;
+            PlayerController.ViewOn = false;
+            PlayerController.Frozen = false;
+            PlayerController.FovMul = 1f;
             lastValid = false;
             if (BenchView.I != null) { BenchView.I.hover = BenchView.I.hint = -1; BenchView.I.Jiggle(-1, 0); }
         }
@@ -64,20 +74,27 @@ namespace TF
         {
             if (benchScrubPiece >= 0 && benchScrubAcc > 0.0005f)
             {
-                int i = benchScrubPiece; float a = benchScrubAcc;
+                int i = benchScrubPiece;
+                float a = benchScrubAcc;
                 Cmd(w => w.B(TF.Cmd.Bench).B(2).I(i).F(a));
             }
-            benchScrubAcc = 0; benchSendT = 0.1f;
+            benchScrubAcc = 0;
+            benchSendT = 0.1f;
         }
 
         void BenchCmd(byte sub, int a) => Cmd(w => w.B(TF.Cmd.Bench).B(sub).I(a).F(0));
 
         bool BenchUpdate(float dt)
         {
-            var w = World.I; var bv = BenchView.I;
+            var w = World.I;
+            var bv = BenchView.I;
             var b = w != null ? w.bench : null;
             var pcon = PlayerController.I;
-            if (b == null || b.prop < 0 || In.Blocked || bv == null || pcon == null || !Bench.Near(pcon.transform.position, w.BenchPos)) { StopBench(); return false; }
+            if (b == null || b.prop < 0 || In.Blocked || bv == null || pcon == null || !Bench.Near(pcon.transform.position, w.BenchPos))
+            {
+                StopBench();
+                return false;
+            }
             if (In.Down(Key.E) || In.Down(Key.Escape) || In.Down(Key.F)) { StopBench(); return false; }
             var cam = PlayerController.Cam.transform;
             engaged = true;
@@ -92,10 +109,15 @@ namespace TF
 
             // ---- the hand: the mouse moves it over the bench
             float yi = Options.InvertY ? -1f : 1f;
-            benchCursor += inspLook * 0.5f; inspLook = Vector2.zero;
-            benchCursor.x = Mathf.Clamp(benchCursor.x, -36f, 36f); benchCursor.y = Mathf.Clamp(benchCursor.y, -22f, 18f);
+            benchCursor += inspLook * 0.5f;
+            inspLook = Vector2.zero;
+            benchCursor.x = Mathf.Clamp(benchCursor.x, -36f, 36f);
+            benchCursor.y = Mathf.Clamp(benchCursor.y, -22f, 18f);
             var dir = Quaternion.AngleAxis(benchCursor.x, cam.up) * Quaternion.AngleAxis(-benchCursor.y * yi, cam.right) * cam.forward;
-            if (benchAim >= 0 && benchAim < b.pieces.Count) dir = (bv.PieceCentre(benchAim) + w.BenchRot * new Vector3(Mathf.Sin(Time.time * 9f) * 0.025f, 0, Mathf.Cos(Time.time * 7f) * 0.015f) - cam.position).normalized;
+            if (benchAim >= 0 && benchAim < b.pieces.Count)
+                dir = (bv.PieceCentre(benchAim)
+                    + w.BenchRot * new Vector3(Mathf.Sin(Time.time * 9f) * 0.025f, 0, Mathf.Cos(Time.time * 7f) * 0.015f)
+                    - cam.position).normalized;
             var ray = new Ray(cam.position, dir);
             int hov = bv.Pick(ray, out var hp, out bool pad);
             if (hov == -1)
@@ -115,7 +137,8 @@ namespace TF
             targetName = dev;
             targetClean = Bench.Clean01(b);
             int kits = Meta.I.supplies[1];
-            int fitted = 0; for (int i = 1; i < b.pieces.Count; i++) if (b.pieces[i].state == Bench.Fitted) fitted++;
+            int fitted = 0;
+            for (int i = 1; i < b.pieces.Count; i++) if (b.pieces[i].state == Bench.Fitted) fitted++;
             prompt2 = "[Mouse] Move your hand   [E] Step away   Spare Parts Kits: " + kits + (b.kit ? " (one open)" : "") +
                       (b.stage == 2 && block == null ? "   Back together: " + fitted + "/" + (b.pieces.Count - 1) : "");
 
@@ -135,17 +158,30 @@ namespace TF
                     if (benchHold <= 0 && benchHold > -0.01f) Sfx.Play(SfxId.Unscrew, 0.5f, 0.9f + top * 0.06f);
                     benchHold += dt;
                     bv.Jiggle(top, Mathf.Clamp01(benchHold / UnscrewTime));
-                    if (benchHold >= UnscrewTime) { BenchCmd(1, 0); benchHold = -0.15f; bv.Jiggle(-1, 0); CamShake.Add(0.04f); }
+                    if (benchHold >= UnscrewTime)
+                    {
+                        BenchCmd(1, 0);
+                        benchHold = -0.15f;
+                        bv.Jiggle(-1, 0);
+                        CamShake.Add(0.04f);
+                    }
                 }
-                else { benchHold = Mathf.Min(benchHold, 0f) + dt; if (benchHold > 0) benchHold = 0; bv.Jiggle(top, 0); }
+                else
+                {
+                    benchHold = Mathf.Min(benchHold, 0f) + dt;
+                    if (benchHold > 0) benchHold = 0;
+                    bv.Jiggle(top, 0);
+                }
             }
             else
             {
-                benchHold = 0; bv.Jiggle(-1, 0);
+                benchHold = 0;
+                bv.Jiggle(-1, 0);
                 if (pc != null && !pad && dirt >= Bench.CleanDirt)
                 {
                     // ---- scrubbing
-                    prompt = "[Hold LMB] Scrub the " + Bench.Name(pc.kind).ToLowerInvariant() + " (" + Mathf.RoundToInt(dirt * 100) + "% grime)";
+                    prompt = "[Hold LMB] Scrub the " + Bench.Name(pc.kind).ToLowerInvariant() + " (" + Mathf.RoundToInt(dirt * 100)
+                        + "% grime)";
                     if (In.LMB)
                     {
                         float speed = benchLastValid ? (hp - benchLast).magnitude / Mathf.Max(dt, 0.001f) : 0f;
@@ -153,22 +189,30 @@ namespace TF
                         if (benchScrubPiece != hov) { FlushBenchScrub(); benchScrubPiece = hov; }
                         benchScrubAcc += amt;
                         bv.Predict(hov, amt);
-                        scrubbing = true; benchScrubs++;
+                        scrubbing = true;
+                        benchScrubs++;
                         benchSquishT -= dt;
-                        if (benchSquishT <= 0) { benchSquishT = 0.22f; Sfx.Play(SfxId.Squish, 0.35f, 0.9f + Random.value * 0.3f); Fx.Foam(hp, hn, 2); }
+                        if (benchSquishT <= 0)
+                        {
+                            benchSquishT = 0.22f;
+                            Sfx.Play(SfxId.Squish, 0.35f, 0.9f + Random.value * 0.3f);
+                            Fx.Foam(hp, hn, 2);
+                        }
                         if (bv.Dirt(hov) < Bench.CleanDirt) { FlushBenchScrub(); Sfx.Play(SfxId.Sparkle, 0.5f, 1.2f); }
                     }
                 }
                 else if (pc != null && pad)
                 {
-                    prompt = "[LMB] Fit a new " + Bench.Name(pc.kind).ToLowerInvariant() + (b.kit ? " (kit open)" : " (uses a Spare Parts Kit: " + kits + " left)");
+                    prompt = "[LMB] Fit a new " + Bench.Name(pc.kind).ToLowerInvariant()
+                        + (b.kit ? " (kit open)" : " (uses a Spare Parts Kit: " + kits + " left)");
                     if (In.LMBDown) BenchCmd(4, hov);
                 }
                 else if (pc != null && pc.state == Bench.OnMat)
                 {
                     bool seen = pc.bad && dirt <= Bench.RevealDirt;
                     string nm = Bench.Name(pc.kind);
-                    targetName = seen ? "<color=#ff5a5a>" + nm + ": " + Bench.Defect(pc.kind) + "!</color>" : nm + (pc.fresh ? ": brand new" : ": looks fine");
+                    targetName = seen ? "<color=#ff5a5a>" + nm + ": " + Bench.Defect(pc.kind) + "!</color>"
+                        : nm + (pc.fresh ? ": brand new" : ": looks fine");
                     prompt = (seen ? "[RMB] Into the scrap bin with it" : "[LMB] Put it back on   [RMB] Scrap it");
                     if (In.LMBDown)
                     {
@@ -181,7 +225,8 @@ namespace TF
                 {
                     int miss = Bench.Missing(b);
                     targetName = "Spare Parts Kit" + (kits > 0 ? "s (" + kits + ")" : ": none left!");
-                    prompt = miss >= 0 ? "[LMB] Fit a new " + Bench.Name(b.pieces[miss].kind).ToLowerInvariant() : "New parts for everything you scrap";
+                    prompt = miss >= 0 ? "[LMB] Fit a new " + Bench.Name(b.pieces[miss].kind).ToLowerInvariant()
+                        : "New parts for everything you scrap";
                     if (miss >= 0 && In.LMBDown) BenchCmd(4, miss);
                 }
                 else if (hov == -3) { targetName = "Scrap bin"; prompt = "[RMB] on a bad part throws it in here"; }

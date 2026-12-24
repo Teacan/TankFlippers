@@ -54,7 +54,8 @@ namespace TF
             {
                 Debug.Log("[TFPandazole] pack not found (no prefab path contains \"Pandazole\")");
                 if (!Application.isBatchMode && !Quiet) EditorUtility.DisplayDialog("Pandazole pack not found",
-                    "No prefabs with \"Pandazole\" in their path. Get the free pack in the Asset Store (Add to My Assets), then import it in Window > Package Manager > My Assets, and run this again.", "OK");
+                    "No prefabs with \"Pandazole\" in their path. Get the free pack in the Asset Store (Add to My Assets), then import it in Window > Package Manager > My Assets, and run this again.",
+                    "OK");
                 return;
             }
             Directory.CreateDirectory(OutDir);
@@ -64,13 +65,18 @@ namespace TF
             foreach (var (m, families) in Map)
             {
                 var want = PropArt.Get(m).bounds;
-                string pick = null; float best = float.MaxValue;
+                string pick = null;
+                float best = float.MaxValue;
                 foreach (var p in prefabs)
                 {
                     if (used.Contains(p)) continue;
                     string file = Path.GetFileNameWithoutExtension(p);
                     if (!families.Any(f => file.StartsWith(f, StringComparison.OrdinalIgnoreCase))) continue;
-                    if (!boundsOf.TryGetValue(p, out var b)) { b = PrefabBounds(AssetDatabase.LoadAssetAtPath<GameObject>(p)); boundsOf[p] = b; }
+                    if (!boundsOf.TryGetValue(p, out var b))
+                    {
+                        b = PrefabBounds(AssetDatabase.LoadAssetAtPath<GameObject>(p));
+                        boundsOf[p] = b;
+                    }
                     if (b.size.sqrMagnitude < 1e-8f) continue;
                     float d = Shape(want.size, b.size);
                     if (d < best) { best = d; pick = p; }
@@ -83,11 +89,14 @@ namespace TF
                 string outPath = OutDir + "/" + m + ".asset";
                 AssetDatabase.DeleteAsset(outPath);
                 AssetDatabase.CreateAsset(mesh, outPath);
-                report.Add(m + " <- " + Path.GetFileNameWithoutExtension(pick) + " (" + mesh.vertexCount + " verts, stretch " + best.ToString("0.00") + ")");
+                report.Add(m + " <- " + Path.GetFileNameWithoutExtension(pick) + " (" + mesh.vertexCount + " verts, stretch "
+                    + best.ToString("0.00") + ")");
             }
             AssetDatabase.SaveAssets();
             Debug.Log("[TFPandazole]\n" + string.Join("\n", report));
-            if (!Application.isBatchMode && !Quiet) EditorUtility.DisplayDialog("Pandazole decor", string.Join("\n", report) + "\n\nThese files stay on this PC (git-ignored). Build the game to use them.", "OK");
+            if (!Application.isBatchMode && !Quiet)
+                EditorUtility.DisplayDialog("Pandazole decor",
+                    string.Join("\n", report) + "\n\nThese files stay on this PC (git-ignored). Build the game to use them.", "OK");
         }
 
         /// <summary>How differently two boxes are proportioned (0 = same shape): summed log ratios of their sides,
@@ -103,7 +112,8 @@ namespace TF
 
         static Bounds PrefabBounds(GameObject prefab)
         {
-            var b = new Bounds(); bool any = false;
+            var b = new Bounds();
+            bool any = false;
             if (prefab == null) return b;
             var root = prefab.transform;
             foreach (var mf in prefab.GetComponentsInChildren<MeshFilter>(true))
@@ -138,7 +148,10 @@ namespace TF
         {
             if (prefab == null) return null;
             var root = prefab.transform;
-            var verts = new List<Vector3>(); var norms = new List<Vector3>(); var cols = new List<Color32>(); var tris = new List<int>();
+            var verts = new List<Vector3>();
+            var norms = new List<Vector3>();
+            var cols = new List<Color32>();
+            var tris = new List<int>();
             var pixelCache = new Dictionary<Texture2D, (Color[] px, int w, int h)>();
             foreach (var mf in prefab.GetComponentsInChildren<MeshFilter>(true))
             {
@@ -147,11 +160,14 @@ namespace TF
                 var mr = mf.GetComponent<MeshRenderer>();
                 var mats = mr != null ? mr.sharedMaterials : new Material[0];
                 var toRoot = root.worldToLocalMatrix * mf.transform.localToWorldMatrix;
-                var v = mesh.vertices; var nn = mesh.normals; var uv = mesh.uv;
+                var v = mesh.vertices;
+                var nn = mesh.normals;
+                var uv = mesh.uv;
                 for (int s = 0; s < mesh.subMeshCount; s++)
                 {
                     var mat = s < mats.Length ? mats[s] : (mats.Length > 0 ? mats[mats.Length - 1] : null);
-                    Texture2D tex = null; Color tint = Color.white;
+                    Texture2D tex = null;
+                    Color tint = Color.white;
                     if (mat != null)
                     {
                         if (mat.HasProperty("_BaseMap")) tex = mat.GetTexture("_BaseMap") as Texture2D;
@@ -160,7 +176,11 @@ namespace TF
                         else if (mat.HasProperty("_Color")) tint = mat.GetColor("_Color");
                     }
                     (Color[] px, int w, int h) pix = default;
-                    if (tex != null && !pixelCache.TryGetValue(tex, out pix)) { pix = Pixels(tex); pixelCache[tex] = pix; }
+                    if (tex != null && !pixelCache.TryGetValue(tex, out pix))
+                    {
+                        pix = Pixels(tex);
+                        pixelCache[tex] = pix;
+                    }
                     // one vertex per triangle corner: low poly flat colours don't blur across faces
                     var idx = mesh.GetTriangles(s);
                     for (int i = 0; i < idx.Length; i++)
@@ -172,7 +192,8 @@ namespace TF
                         if (pix.px != null && uv.Length > k)
                         {
                             var u = uv[k];
-                            int x = Mathf.Clamp((int)(Mathf.Repeat(u.x, 1f) * pix.w), 0, pix.w - 1), y = Mathf.Clamp((int)(Mathf.Repeat(u.y, 1f) * pix.h), 0, pix.h - 1);
+                            int x = Mathf.Clamp((int)(Mathf.Repeat(u.x, 1f) * pix.w), 0, pix.w - 1),
+                                y = Mathf.Clamp((int)(Mathf.Repeat(u.y, 1f) * pix.h), 0, pix.h - 1);
                             c *= pix.px[y * pix.w + x];
                         }
                         c.a = 1f;
@@ -185,8 +206,10 @@ namespace TF
             // fit to the procedural model's bounds (turned 90 degrees first if its footprint fits better that way)
             var b = new Bounds(verts[0], Vector3.zero);
             foreach (var p in verts) b.Encapsulate(p);
-            float keep = Mathf.Abs(Mathf.Log((fit.size.x / fit.size.y) / (b.size.x / b.size.y))) + Mathf.Abs(Mathf.Log((fit.size.z / fit.size.y) / (b.size.z / b.size.y)));
-            float turn = Mathf.Abs(Mathf.Log((fit.size.x / fit.size.y) / (b.size.z / b.size.y))) + Mathf.Abs(Mathf.Log((fit.size.z / fit.size.y) / (b.size.x / b.size.y)));
+            float keep = Mathf.Abs(Mathf.Log((fit.size.x / fit.size.y) / (b.size.x / b.size.y)))
+                + Mathf.Abs(Mathf.Log((fit.size.z / fit.size.y) / (b.size.z / b.size.y)));
+            float turn = Mathf.Abs(Mathf.Log((fit.size.x / fit.size.y) / (b.size.z / b.size.y)))
+                + Mathf.Abs(Mathf.Log((fit.size.z / fit.size.y) / (b.size.x / b.size.y)));
             if (turn < keep)
             {
                 var q = Quaternion.Euler(0, 90, 0);
@@ -202,8 +225,12 @@ namespace TF
                 var n = norms[i];
                 norms[i] = new Vector3(Div(n.x, sc.x), Div(n.y, sc.y), Div(n.z, sc.z)).normalized;
             }
-            var outMesh = new Mesh { indexFormat = verts.Count > 65000 ? UnityEngine.Rendering.IndexFormat.UInt32 : UnityEngine.Rendering.IndexFormat.UInt16 };
-            outMesh.SetVertices(verts); outMesh.SetNormals(norms); outMesh.SetColors(cols); outMesh.SetTriangles(tris, 0);
+            var outMesh = new Mesh { indexFormat = verts.Count > 65000 ? UnityEngine.Rendering.IndexFormat.UInt32
+                : UnityEngine.Rendering.IndexFormat.UInt16 };
+            outMesh.SetVertices(verts);
+            outMesh.SetNormals(norms);
+            outMesh.SetColors(cols);
+            outMesh.SetTriangles(tris, 0);
             outMesh.RecalculateBounds();
             outMesh.bounds = fit;
             return outMesh;
@@ -218,17 +245,21 @@ namespace TF
             var ti = AssetImporter.GetAtPath(AssetDatabase.GetAssetPath(tex)) as TextureImporter;
             if (ti != null && !ti.isReadable)
             {
-                ti.isReadable = true; ti.SaveAndReimport();
+                ti.isReadable = true;
+                ti.SaveAndReimport();
                 tex = AssetDatabase.LoadAssetAtPath<Texture2D>(AssetDatabase.GetAssetPath(tex));
                 if (tex != null && tex.isReadable) return (tex.GetPixels(), tex.width, tex.height);
             }
             int w = tex.width, h = tex.height;
             var rt = RenderTexture.GetTemporary(w, h, 0, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB);
             Graphics.Blit(tex, rt);
-            var prev = RenderTexture.active; RenderTexture.active = rt;
+            var prev = RenderTexture.active;
+            RenderTexture.active = rt;
             var t2 = new Texture2D(w, h, TextureFormat.RGBA32, false);
-            t2.ReadPixels(new Rect(0, 0, w, h), 0, 0); t2.Apply();
-            RenderTexture.active = prev; RenderTexture.ReleaseTemporary(rt);
+            t2.ReadPixels(new Rect(0, 0, w, h), 0, 0);
+            t2.Apply();
+            RenderTexture.active = prev;
+            RenderTexture.ReleaseTemporary(rt);
             var px = t2.GetPixels();
             UnityEngine.Object.DestroyImmediate(t2);
             return (px, w, h);

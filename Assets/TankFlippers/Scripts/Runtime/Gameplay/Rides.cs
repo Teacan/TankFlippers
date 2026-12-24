@@ -14,7 +14,8 @@ namespace TF
         public float yawOff;
         /// <summary>Undoes the tilt the decor model is built with (a sunken car lies on its side a little).</summary>
         public Quaternion fix;
-        /// <summary>The rider's feet in the heading frame (x right, y up, z forward), from the vehicle's origin (unscaled model units).</summary>
+        /// <summary>The rider's feet in the heading frame (x right, y up, z forward), from the vehicle's origin (unscaled model
+        /// units).</summary>
         public Vector3 seat;
         /// <summary>Floating: how far the origin sits under the water line.</summary>
         public float draft;
@@ -40,8 +41,10 @@ namespace TF
         public static bool Driving => I != null && I.myProp >= 0;
 
         // ------------------------------------------------------------------ kinds
-        static RideKind K(RideMode m, float yawOff, Quaternion fix, Vector3 seat, float draft, float speed, int emote, string verb, string honk, int sound, float pitch)
-            => new RideKind { mode = m, yawOff = yawOff, fix = fix, seat = seat, draft = draft, speed = speed, emote = emote, verb = verb, honk = honk, sound = sound, pitch = pitch };
+        static RideKind K(RideMode m, float yawOff, Quaternion fix, Vector3 seat, float draft, float speed, int emote, string verb,
+            string honk, int sound, float pitch)
+            => new RideKind { mode = m, yawOff = yawOff, fix = fix, seat = seat, draft = draft, speed = speed, emote = emote, verb = verb,
+                honk = honk, sound = sound, pitch = pitch };
 
         /// <summary>The model's ride, size not checked (use <see cref="KindOf(PropRt)"/> for gameplay).</summary>
         public static RideKind KindOf(PM m)
@@ -49,17 +52,31 @@ namespace TF
             switch (m)
             {
                 // car surfing on the roof (the cabin is solid)
-                case PM.SunkenCar: return K(RideMode.Ground, -90f, Quaternion.Euler(0, 0, -8f), new Vector3(0, 0.128f, -0.02f), 0, 0.55f, 6, "Drive", "honk", 0, 1f);
+                case PM.SunkenCar:
+                    return K(RideMode.Ground, -90f, Quaternion.Euler(0, 0, -8f), new Vector3(0, 0.128f, -0.02f), 0, 0.55f, 6, "Drive",
+                        "honk", 0, 1f);
                 // the captain stands in the hatch of the tower
-                case PM.Submarine: return K(RideMode.Fly, 0f, Quaternion.identity, new Vector3(0, 0.098f, 0.01f), 0, 0.34f, 6, "Captain", "sonar ping", 0, 0.62f);
+                case PM.Submarine:
+                    return K(RideMode.Fly, 0f, Quaternion.identity, new Vector3(0, 0.098f, 0.01f), 0, 0.34f, 6, "Captain", "sonar ping", 0,
+                        0.62f);
                 // astride the dome
-                case PM.UFO: return K(RideMode.Fly, 0f, Quaternion.Inverse(Quaternion.Euler(20f, 0, 8f)), new Vector3(0.004f, 0.062f, 0.01f), 0, 0.46f, 9, "Fly", "beam", 0, 1.7f);
-                case PM.Rowboat: return K(RideMode.Float, 0f, Quaternion.Euler(0, 0, -8f), new Vector3(0, 0.018f, -0.06f), 0.03f, 0.3f, 9, "Row", "splash", 1, 1f);
+                case PM.UFO:
+                    return K(RideMode.Fly, 0f, Quaternion.Inverse(Quaternion.Euler(20f, 0, 8f)), new Vector3(0.004f, 0.062f, 0.01f), 0,
+                        0.46f, 9, "Fly", "beam", 0, 1.7f);
+                case PM.Rowboat:
+                    return K(RideMode.Float, 0f, Quaternion.Euler(0, 0, -8f), new Vector3(0, 0.018f, -0.06f), 0.03f, 0.3f, 9, "Row",
+                        "splash", 1, 1f);
                 // at the helm on the stern castle
-                case PM.PirateShip: return K(RideMode.Float, 0f, Quaternion.identity, new Vector3(0, 0.159f, -0.12f), 0.045f, 0.32f, 6, "Captain", "fire the cannon", 1, 0.8f);
-                case PM.RubberDuck: return K(RideMode.Float, 0f, Quaternion.identity, new Vector3(0, 0.024f, -0.025f), 0.016f, 0.28f, 9, "Ride", "squeak", 1, 1.4f);
+                case PM.PirateShip:
+                    return K(RideMode.Float, 0f, Quaternion.identity, new Vector3(0, 0.159f, -0.12f), 0.045f, 0.32f, 6, "Captain",
+                        "fire the cannon", 1, 0.8f);
+                case PM.RubberDuck:
+                    return K(RideMode.Float, 0f, Quaternion.identity, new Vector3(0, 0.024f, -0.025f), 0.016f, 0.28f, 9, "Ride", "squeak",
+                        1, 1.4f);
                 // lying back in the tub, the taps behind you
-                case PM.Bathtub: return K(RideMode.Float, 90f, Quaternion.identity, new Vector3(0, 0.002f, -0.02f), 0.026f, 0.24f, 5, "Take a bath in", "bubble", 1, 1.2f);
+                case PM.Bathtub:
+                    return K(RideMode.Float, 90f, Quaternion.identity, new Vector3(0, 0.002f, -0.02f), 0.026f, 0.24f, 5, "Take a bath in",
+                        "bubble", 1, 1.2f);
             }
             return default;
         }
@@ -97,7 +114,12 @@ namespace TF
         void OnDestroy()
         {
             if (I != this) return;
-            if (myProp >= 0) { PlayerController.InBoat = false; PlayerController.CamOverride = false; ShowSelf(false); }
+            if (myProp >= 0)
+            {
+                PlayerController.InBoat = false;
+                PlayerController.CamOverride = false;
+                ShowSelf(false);
+            }
             I = null;
         }
 
@@ -129,7 +151,9 @@ namespace TF
         void StartLocal(int id)
         {
             var w = World.I;
-            if (w == null || !w.props.TryGetValue(id, out var p) || p.v == null || p.tank < 0 || !w.tanks.TryGetValue(p.tank, out var t) || t.v == null) return;
+            if (w == null || !w.props.TryGetValue(id, out var p) || p.v == null || p.tank < 0 || !w.tanks.TryGetValue(p.tank, out var t)
+                || t.v == null)
+                return;
             kind = KindOf(p.def.model);
             if (kind.mode == RideMode.None) return;
             myProp = id;
@@ -138,8 +162,14 @@ namespace TF
             float wh = r.eulerAngles.y - kind.yawOff;
             lhead = wh - tt.eulerAngles.y;
             lpos = tt.InverseTransformPoint(p.T.position);
-            spd = 0; vy = 0; lastSpd = 0; startT = Time.time;
-            camYaw = 0; camPitch = 16f; chaseYaw = wh; camRecenter = 0;
+            spd = 0;
+            vy = 0;
+            lastSpd = 0;
+            startT = Time.time;
+            camYaw = 0;
+            camPitch = 16f;
+            chaseYaw = wh;
+            camRecenter = 0;
             ShowSelf(true);
             Sfx.Play(SfxId.Door, 0.4f, 2f);
             HUD.Toast(kind.verb + "ing the " + p.def.name + "!", ToastKind.Info);
@@ -153,7 +183,8 @@ namespace TF
         {
             if (myProp < 0) return;
             var w = World.I;
-            PropRt p = null; TankRt t = null;
+            PropRt p = null;
+            TankRt t = null;
             if (w != null && w.props.TryGetValue(myProp, out p) && p.v != null && p.tank >= 0) w.tanks.TryGetValue(p.tank, out t);
             if (send && NetGame.I != null)
             {
@@ -177,7 +208,8 @@ namespace TF
                 PlayerController.I.transform.position = seatW + side;
             }
             myProp = -1;
-            PlayerController.InBoat = false; PlayerController.CamOverride = false;
+            PlayerController.InBoat = false;
+            PlayerController.CamOverride = false;
             ShowSelf(false);
             if (NetPlayer.Local != null) NetPlayer.Local.holdYaw = 0;
             Sfx.Play(SfxId.Door, 0.35f, 2.2f);
@@ -196,27 +228,39 @@ namespace TF
             }
             var np = NetPlayer.Local;
             if (np != null && np.rig != null && np.rig.rends != null)
-                foreach (var r in np.rig.rends) if (r != null) r.shadowCastingMode = on ? UnityEngine.Rendering.ShadowCastingMode.On : UnityEngine.Rendering.ShadowCastingMode.ShadowsOnly;
+                foreach (var r in np.rig.rends) if (r != null)
+                    r.shadowCastingMode = on ? UnityEngine.Rendering.ShadowCastingMode.On
+                        : UnityEngine.Rendering.ShadowCastingMode.ShadowsOnly;
         }
 
-        Vector3 SeatWorld(PropRt p, TankRt t) => t.v.transform.TransformPoint(lpos) + Quaternion.Euler(0, t.v.transform.eulerAngles.y + lhead, 0) * kind.seat * Scale(p);
+        Vector3 SeatWorld(PropRt p, TankRt t) =>
+            t.v.transform.TransformPoint(lpos) + Quaternion.Euler(0, t.v.transform.eulerAngles.y + lhead, 0) * kind.seat * Scale(p);
 
         void Update()
         {
             float dt = Mathf.Min(Time.deltaTime, 0.05f);
-            honkCd -= dt; thudCd -= dt;
+            honkCd -= dt;
+            thudCd -= dt;
             var w = World.I;
-            bool motor = false; float mVol = 0, mPitch = 1;
+            bool motor = false;
+            float mVol = 0, mPitch = 1;
             if (myProp >= 0)
             {
                 var me = w != null ? w.TinyOf(NetBoot.LocalId) : null;
-                if (w == null || me == null || me.state != World.TinyTank || !w.props.TryGetValue(myProp, out var p) || p.v == null || p.holder != World.NoOne
+                if (w == null || me == null || me.state != World.TinyTank || !w.props.TryGetValue(myProp, out var p) || p.v == null
+                    || p.holder != World.NoOne
                     || p.tank != me.tank || !w.tanks.TryGetValue(p.tank, out var t) || t.v == null)
                     StopLocal(true);
                 else
                 {
                     Drive(p, t, dt);
-                    if (kind.sound == 0) { motor = true; float k = Mathf.Clamp01(Mathf.Abs(spd) / kind.speed); mVol = 0.1f + 0.22f * k; mPitch = kind.pitch * (0.75f + 0.65f * k); }
+                    if (kind.sound == 0)
+                    {
+                        motor = true;
+                        float k = Mathf.Clamp01(Mathf.Abs(spd) / kind.speed);
+                        mVol = 0.1f + 0.22f * k;
+                        mPitch = kind.pitch * (0.75f + 0.65f * k);
+                    }
                 }
             }
             Sfx.Loop(7, motor, mVol, mPitch);
@@ -226,7 +270,8 @@ namespace TF
 
         void Drive(PropRt p, TankRt t, float dt)
         {
-            var tv = t.v; var tt = tv.transform;
+            var tv = t.v;
+            var tt = tv.transform;
             float sc = Scale(p);
             var mv = In.Move;
             bool boost = In.G(Key.LeftShift);
@@ -238,7 +283,7 @@ namespace TF
             spd = Mathf.MoveTowards(spd, want, kind.speed * acc * dt);
             // steering: a car only turns while it rolls (and backwards the other way); boats turn slowly, the sub and UFO on the spot
             float turn = kind.mode == RideMode.Ground ? 120f * Mathf.Clamp(spd / (kind.speed * 0.3f), -1f, 1f)
-                       : kind.mode == RideMode.Float ? 62f * (0.45f + 0.55f * Mathf.Clamp01(Mathf.Abs(spd) / kind.speed)) : 88f;
+                : kind.mode == RideMode.Float ? 62f * (0.45f + 0.55f * Mathf.Clamp01(Mathf.Abs(spd) / kind.speed)) : 88f;
             float oldHead = lhead;
             lhead += mv.x * turn * dt;
             if (kind.mode == RideMode.Fly)
@@ -260,7 +305,12 @@ namespace TF
                 float fy = Mathf.Max(ground, tv.WaterTopLocal - kind.draft * sc + Mathf.Sin(bobT * 2.1f) * 0.0015f);
                 float before = lpos.y;
                 lpos.y = Mathf.Lerp(lpos.y, fy, 1 - Mathf.Exp(-3.5f * dt));
-                if (lpos.y - before > 0.0005f && Random.value < 0.4f) { Fx.Scale = 0.3f; Fx.Bubbles(tt.TransformPoint(lpos), 1); Fx.Scale = 1f; }
+                if (lpos.y - before > 0.0005f && Random.value < 0.4f)
+                {
+                    Fx.Scale = 0.3f;
+                    Fx.Bubbles(tt.TransformPoint(lpos), 1);
+                    Fx.Scale = 1f;
+                }
             }
             bobT += dt;
 
@@ -270,12 +320,18 @@ namespace TF
 
             // stay inside the glass: the whole rotated box, not just the middle
             var col = p.v.col;
-            var e = col.size * 0.5f * sc; var c0 = col.center * sc;
+            var e = col.size * 0.5f * sc;
+            var c0 = col.center * sc;
             float xl = 1e9f, xh = -1e9f, yl = 1e9f, yh = -1e9f, zl = 1e9f, zh = -1e9f;
             for (int i = 0; i < 8; i++)
             {
                 var cn = rotL * (c0 + new Vector3((i & 1) != 0 ? e.x : -e.x, (i & 2) != 0 ? e.y : -e.y, (i & 4) != 0 ? e.z : -e.z));
-                xl = Mathf.Min(xl, cn.x); xh = Mathf.Max(xh, cn.x); yl = Mathf.Min(yl, cn.y); yh = Mathf.Max(yh, cn.y); zl = Mathf.Min(zl, cn.z); zh = Mathf.Max(zh, cn.z);
+                xl = Mathf.Min(xl, cn.x);
+                xh = Mathf.Max(xh, cn.x);
+                yl = Mathf.Min(yl, cn.y);
+                yh = Mathf.Max(yh, cn.y);
+                zl = Mathf.Min(zl, cn.z);
+                zh = Mathf.Max(zh, cn.z);
             }
             var half = tv.spec.size * 0.5f;
             const float m = 0.006f;
@@ -298,7 +354,8 @@ namespace TF
                 var orot = tt.rotation * Quaternion.Euler(0, oldHead, 0) * Quaternion.Euler(0, kind.yawOff, 0) * kind.fix;
                 if (!Blocked(p, t, oc, e, orot))
                 {
-                    lpos = oldPos; lhead = oldHead;
+                    lpos = oldPos;
+                    lhead = oldHead;
                     hdL = Quaternion.Euler(0, lhead, 0);
                     frameL = hdL * Rock(kind, bobT, spd, 0, 0);
                     rotL = frameL * Quaternion.Euler(0, kind.yawOff, 0) * kind.fix;
@@ -313,7 +370,9 @@ namespace TF
                     Sfx.Play(SfxId.Thud, 0.25f + 0.3f * Mathf.Clamp01(Mathf.Abs(spd) / kind.speed), 1.9f);
                     CamShake.Add(0.12f * Mathf.Clamp01(Mathf.Abs(spd) / kind.speed));
                     var nose = tt.TransformPoint(lpos) + tt.rotation * hdL * Vector3.forward * Radius(p) * Mathf.Sign(spd);
-                    Fx.Scale = 0.3f; Fx.Bubbles(nose + Vector3.up * 0.03f, 4); Fx.Scale = 1f;
+                    Fx.Scale = 0.3f;
+                    Fx.Bubbles(nose + Vector3.up * 0.03f, 4);
+                    Fx.Scale = 1f;
                 }
                 spd *= -0.25f;
             }
@@ -348,7 +407,8 @@ namespace TF
             {
                 var gc = tv.gravel.GetComponent<Collider>();
                 var o = tv.transform.TransformPoint(new Vector3(lp.x, tv.glassBottom + tv.spec.size.y, lp.z));
-                if (gc != null && gc.enabled && gc.Raycast(new Ray(o, Vector3.down), out var h, tv.spec.size.y + 0.2f)) y = tv.transform.InverseTransformPoint(h.point).y;
+                if (gc != null && gc.enabled && gc.Raycast(new Ray(o, Vector3.down), out var h, tv.spec.size.y + 0.2f))
+                    y = tv.transform.InverseTransformPoint(h.point).y;
             }
             return y;
         }
@@ -359,7 +419,8 @@ namespace TF
             for (int i = 0; i < n; i++)
             {
                 var pr = World.I.PropAt(hits[i]);
-                if (pr == null || pr.id == self.id || pr.tank != t.id || pr.holder != World.NoOne || PropView.IsPlant(pr.def.model)) continue;
+                if (pr == null || pr.id == self.id || pr.tank != t.id || pr.holder != World.NoOne || PropView.IsPlant(pr.def.model))
+                    continue;
                 return true;
             }
             return false;
@@ -372,11 +433,15 @@ namespace TF
             float s = k.speed > 0 ? Mathf.Clamp(spd / k.speed, -1.6f, 1.6f) : 0;
             switch (k.mode)
             {
-                case RideMode.Float: return Quaternion.Euler(Mathf.Sin(t * 1.7f) * 2.2f - s * 3.5f, 0, Mathf.Sin(t * 1.3f) * 2.8f - steer * Mathf.Abs(s) * 5f);
-                case RideMode.Ground: return Quaternion.Euler(-Mathf.Clamp(accel / Mathf.Max(k.speed, 0.01f), -3f, 3f) * 1.2f, 0, -steer * Mathf.Abs(s) * 2.5f);
+                case RideMode.Float:
+                    return Quaternion.Euler(Mathf.Sin(t * 1.7f) * 2.2f - s * 3.5f, 0,
+                        Mathf.Sin(t * 1.3f) * 2.8f - steer * Mathf.Abs(s) * 5f);
+                case RideMode.Ground:
+                    return Quaternion.Euler(-Mathf.Clamp(accel / Mathf.Max(k.speed, 0.01f), -3f, 3f) * 1.2f,
+                        0, -steer * Mathf.Abs(s) * 2.5f);
                 case RideMode.Fly:
                     return k.pitch > 1.2f ? Quaternion.Euler(Mathf.Sin(t * 2.3f) * 4f + s * 4f, 0, Mathf.Cos(t * 1.9f) * 4f - steer * 10f)
-                                          : Quaternion.Euler(s * 5f + Mathf.Sin(t * 1.1f) * 1.2f, 0, -steer * 6f);
+                        : Quaternion.Euler(s * 5f + Mathf.Sin(t * 1.1f) * 1.2f, 0, -steer * 6f);
             }
             return Quaternion.identity;
         }
@@ -384,7 +449,8 @@ namespace TF
         void ChaseCam(PropRt p, TankView tv, Vector3 seatW, float heading, float dt)
         {
             var look = In.Look * Options.Sens * 0.06f;
-            camYaw += look.x; camPitch = Mathf.Clamp(camPitch + (Options.InvertY ? look.y : -look.y), -25f, 70f);
+            camYaw += look.x;
+            camPitch = Mathf.Clamp(camPitch + (Options.InvertY ? look.y : -look.y), -25f, 70f);
             if (Mathf.Abs(look.x) > 0.05f) camRecenter = 1.4f;
             camRecenter -= dt;
             if (camRecenter <= 0 && Mathf.Abs(spd) > kind.speed * 0.25f) camYaw = Mathf.LerpAngle(camYaw, 0, 1 - Mathf.Exp(-2f * dt));
@@ -412,8 +478,10 @@ namespace TF
         public void DriveInput(out string prompt, out string prompt2)
         {
             prompt = "[E] Get out";
-            prompt2 = (kind.mode == RideMode.Fly ? "[W]/[S] [A]/[D] fly · [Space]/[Ctrl] up / down" : kind.mode == RideMode.Ground ? "[W]/[S] drive · [A]/[D] steer" : "[W]/[S] paddle · [A]/[D] steer")
-                      + " · [Shift] boost · [LMB] " + kind.honk;
+            prompt2 = (kind.mode == RideMode.Fly ? "[W]/[S] [A]/[D] fly · [Space]/[Ctrl] up / down"
+                : kind.mode == RideMode.Ground ? "[W]/[S] drive · [A]/[D] steer"
+                : "[W]/[S] paddle · [A]/[D] steer")
+                + " · [Shift] boost · [LMB] " + kind.honk;
             if (Time.time - startT > 0.3f && In.Down(Key.E)) { StopLocal(true); return; }
             if (In.LMBDown && honkCd <= 0)
             {
@@ -465,7 +533,11 @@ namespace TF
                 if (k.sound == 1 && np.speed > k.speed * 0.15f)
                 {
                     st.paddleT -= dt * np.speed / k.speed;
-                    if (st.paddleT <= 0) { st.paddleT = 0.55f; Sfx.At(SfxId.Splash, p.T.position, 0.25f, 1.9f * k.pitch); }
+                    if (st.paddleT <= 0)
+                    {
+                        st.paddleT = 0.55f;
+                        Sfx.At(SfxId.Splash, p.T.position, 0.25f, 1.9f * k.pitch);
+                    }
                 }
             }
         }
@@ -491,12 +563,16 @@ namespace TF
                 if (!w.props.TryGetValue(id, out var p) || p.v == null || p.holder != World.NoOne || p.tank < 0 || p.count != 1) continue;
                 if (w.RiderOf(id) != World.NoOne || !w.tanks.TryGetValue(p.tank, out var t) || t.v == null) continue;
                 var k = KindOf(p.def.model);
-                var tv = t.v; var tt = tv.transform;
+                var tv = t.v;
+                var tt = tv.transform;
                 var lp = tt.InverseTransformPoint(p.T.position);
-                if (Afloats(p.def.model)) // leaves on the water, roots below it: with the level up and down, and flat on the floor of a drained tank
+                // leaves on the water, roots below it: with the level up and down, and flat on the floor of a drained tank
+                if (Afloats(p.def.model))
                 {
-                    float top = tv.FloatLocal, bed = tv.BedY(lp.x, lp.z) + (p.def.model == PM.S_TurtleRaft ? 0.012f : 0.008f); lp.y = Mathf.Lerp(lp.y, Mathf.Max(top + Mathf.Sin(Time.time * 1.3f + id) * 0.0012f, bed), 1 - Mathf.Exp(-3f * dt));
-                    p.T.position = tt.TransformPoint(lp); continue;
+                    float top = tv.FloatLocal, bed = tv.BedY(lp.x, lp.z) + (p.def.model == PM.S_TurtleRaft ? 0.012f : 0.008f);
+                    lp.y = Mathf.Lerp(lp.y, Mathf.Max(top + Mathf.Sin(Time.time * 1.3f + id) * 0.0012f, bed), 1 - Mathf.Exp(-3f * dt));
+                    p.T.position = tt.TransformPoint(lp);
+                    continue;
                 }
                 float sc = Scale(p), ground = GroundLocal(tv, lp);
                 float bob = Time.time * 1.9f + id * 1.7f;
@@ -505,7 +581,8 @@ namespace TF
                 lp.y = Mathf.Lerp(lp.y, floating ? surf + Mathf.Sin(bob) * 0.0012f : ground, 1 - Mathf.Exp(-3f * dt));
                 var q = p.T.rotation * Quaternion.Inverse(k.fix) * Quaternion.Euler(0, -k.yawOff, 0);
                 var rock = floating ? Quaternion.Euler(Mathf.Sin(bob * 0.9f) * 1.6f, 0, Mathf.Sin(bob * 0.7f) * 2.2f) : Quaternion.identity;
-                p.T.SetPositionAndRotation(tt.TransformPoint(lp), Quaternion.Euler(0, q.eulerAngles.y, 0) * rock * Quaternion.Euler(0, k.yawOff, 0) * k.fix);
+                p.T.SetPositionAndRotation(tt.TransformPoint(lp),
+                    Quaternion.Euler(0, q.eulerAngles.y, 0) * rock * Quaternion.Euler(0, k.yawOff, 0) * k.fix);
             }
         }
 
@@ -553,7 +630,10 @@ namespace TF
                 case PM.SunkenCar: Sfx.At(SfxId.Horn, p, 0.7f, 2.3f); Fx.Bubbles(p + Vector3.up * 0.06f, 3); break;
                 case PM.Submarine: Sfx.At(SfxId.Ding, p, 0.8f, 0.55f); Fx.Bubbles(p + Vector3.up * 0.16f, 6); break;
                 case PM.UFO: Sfx.At(SfxId.Sparkle, p, 0.8f, 0.75f); Fx.Sparkle(p, 10); break;
-                case PM.Rowboat: Sfx.At(SfxId.Splash, p, 0.6f, 1.5f); Fx.Splash(p + Vector3.up * 0.03f, Vector3.up, 6); break;
+                case PM.Rowboat:
+                    Sfx.At(SfxId.Splash, p, 0.6f, 1.5f);
+                    Fx.Splash(p + Vector3.up * 0.03f, Vector3.up, 6);
+                    break;
                 case PM.PirateShip:
                     Sfx.At(SfxId.Thud, p, 1f, 0.55f);
                     Fx.Smoke(p + Vector3.up * 0.07f, 3);

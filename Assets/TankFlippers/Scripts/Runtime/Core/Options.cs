@@ -12,8 +12,10 @@ namespace TF
         public static string Name = "", LastIp = "127.0.0.1";
         public static int Char;
 
-        public static readonly Vector2Int[] Resolutions = { new Vector2Int(1920, 1080), new Vector2Int(2560, 1440), new Vector2Int(3840, 2160), new Vector2Int(1600, 900), new Vector2Int(1280, 720) };
-        public static readonly string[] ResNames = { "1920 x 1080 (Full HD)", "2560 x 1440 (2K)", "3840 x 2160 (4K)", "1600 x 900", "1280 x 720" };
+        public static readonly Vector2Int[] Resolutions = { new Vector2Int(1920, 1080), new Vector2Int(2560, 1440),
+            new Vector2Int(3840, 2160), new Vector2Int(1600, 900), new Vector2Int(1280, 720) };
+        public static readonly string[] ResNames = { "1920 x 1080 (Full HD)", "2560 x 1440 (2K)", "3840 x 2160 (4K)", "1600 x 900",
+            "1280 x 720" };
         public static readonly string[] ModeNames = { "Fullscreen", "Windowed", "Borderless" };
         public static readonly string[] QualityNames = { "Low", "Medium", "High", "Ultra" };
 
@@ -23,7 +25,12 @@ namespace TF
             Sens = PlayerPrefs.GetFloat("sens", 1);
             Bob = PlayerPrefs.GetFloat("bob", 1);
             Shake = PlayerPrefs.GetFloat("shake", 1);
-            UiScale = PlayerPrefs.GetFloat("ui", 1); if (Boot.HasArg("ui") && float.TryParse(Boot.Arg("ui"), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out float us)) UiScale = us; // (tests)
+            // (tests)
+            UiScale = PlayerPrefs.GetFloat("ui", 1);
+            if (Boot.HasArg("ui")
+                && float.TryParse(Boot.Arg("ui"), System.Globalization.NumberStyles.Float,
+                    System.Globalization.CultureInfo.InvariantCulture, out float us))
+                UiScale = us;
             MasterVol = PlayerPrefs.GetFloat("vol", 0.8f);
             MusicVol = PlayerPrefs.GetFloat("mus", 0.6f);
             SfxVol = PlayerPrefs.GetFloat("sfx", 0.9f);
@@ -47,11 +54,24 @@ namespace TF
         public static void Save()
         {
             if (Boot.HasArg("test")) return; // (a test run never touches the settings of whoever uses this PC)
-            PlayerPrefs.SetFloat("fov", Fov); PlayerPrefs.SetFloat("sens", Sens); PlayerPrefs.SetFloat("bob", Bob); PlayerPrefs.SetFloat("shake", Shake);
-            PlayerPrefs.SetFloat("ui", UiScale); PlayerPrefs.SetFloat("vol", MasterVol); PlayerPrefs.SetFloat("mus", MusicVol); PlayerPrefs.SetFloat("sfx", SfxVol);
-            PlayerPrefs.SetInt("inv", InvertY ? 1 : 0); PlayerPrefs.SetInt("vsync", VSync ? 1 : 0); PlayerPrefs.SetInt("fps", ShowFps ? 1 : 0);
-            PlayerPrefs.SetInt("res", Res); PlayerPrefs.SetInt("mode", Mode); PlayerPrefs.SetInt("q", Quality); PlayerPrefs.SetInt("outline", Outline);
-            PlayerPrefs.SetString("name", Name); PlayerPrefs.SetString("ip", LastIp); PlayerPrefs.SetInt("char", Char);
+            PlayerPrefs.SetFloat("fov", Fov);
+            PlayerPrefs.SetFloat("sens", Sens);
+            PlayerPrefs.SetFloat("bob", Bob);
+            PlayerPrefs.SetFloat("shake", Shake);
+            PlayerPrefs.SetFloat("ui", UiScale);
+            PlayerPrefs.SetFloat("vol", MasterVol);
+            PlayerPrefs.SetFloat("mus", MusicVol);
+            PlayerPrefs.SetFloat("sfx", SfxVol);
+            PlayerPrefs.SetInt("inv", InvertY ? 1 : 0);
+            PlayerPrefs.SetInt("vsync", VSync ? 1 : 0);
+            PlayerPrefs.SetInt("fps", ShowFps ? 1 : 0);
+            PlayerPrefs.SetInt("res", Res);
+            PlayerPrefs.SetInt("mode", Mode);
+            PlayerPrefs.SetInt("q", Quality);
+            PlayerPrefs.SetInt("outline", Outline);
+            PlayerPrefs.SetString("name", Name);
+            PlayerPrefs.SetString("ip", LastIp);
+            PlayerPrefs.SetInt("char", Char);
             PlayerPrefs.Save();
         }
 
@@ -60,18 +80,27 @@ namespace TF
         {
             QualitySettings.vSyncCount = VSync ? 1 : 0;
             Application.targetFrameRate = VSync ? -1 : 240;
-            if (Offscreen.On) { QualitySettings.vSyncCount = 0; Application.targetFrameRate = Offscreen.Fps; resolution = false; }
+            if (Offscreen.On)
+            {
+                QualitySettings.vSyncCount = 0;
+                Application.targetFrameRate = Offscreen.Fps;
+                resolution = false;
+            }
             if (resolution && !Boot.HasArg("shotdir"))
             {
                 var r = Resolutions[Mathf.Clamp(Res, 0, Resolutions.Length - 1)];
-                var mode = Mode == 0 ? FullScreenMode.ExclusiveFullScreen : Mode == 1 ? FullScreenMode.Windowed : FullScreenMode.FullScreenWindow;
+                var mode = Mode == 0 ? FullScreenMode.ExclusiveFullScreen
+                    : Mode == 1 ? FullScreenMode.Windowed
+                    : FullScreenMode.FullScreenWindow;
                 if (Mode == 2) r = new Vector2Int(Display.main.systemWidth, Display.main.systemHeight);
                 Screen.SetResolution(r.x, r.y, mode);
             }
             var urp = UnityEngine.Rendering.GraphicsSettings.currentRenderPipeline as UnityEngine.Rendering.Universal.UniversalRenderPipelineAsset;
             if (urp != null)
             {
-                urp.renderScale = Quality == 0 ? 0.8f : 1f; urp.shadowCascadeCount = Quality == 0 ? 1 : 2; // (the lowest level is for laptops without a graphics card: the interface stays sharp, only the world is drawn smaller)
+                // (the lowest level is for laptops without a graphics card: the interface stays sharp, only the world is drawn smaller)
+                urp.renderScale = Quality == 0 ? 0.8f : 1f;
+                urp.shadowCascadeCount = Quality == 0 ? 1 : 2;
                 urp.msaaSampleCount = Quality >= 2 ? 4 : Quality == 1 ? 2 : 1;
                 urp.shadowDistance = Quality >= 3 ? 60 : Quality == 2 ? 40 : Quality == 1 ? 28 : 18;
             }
@@ -83,11 +112,15 @@ namespace TF
                 var cd = Boot.Cam.GetComponent<UnityEngine.Rendering.Universal.UniversalAdditionalCameraData>();
                 if (cd != null)
                 {
-                    cd.antialiasing = Quality == 0 ? UnityEngine.Rendering.Universal.AntialiasingMode.FastApproximateAntialiasing : UnityEngine.Rendering.Universal.AntialiasingMode.SubpixelMorphologicalAntiAliasing;
-                    cd.antialiasingQuality = Quality >= 2 ? UnityEngine.Rendering.Universal.AntialiasingQuality.High : UnityEngine.Rendering.Universal.AntialiasingQuality.Medium;
+                    cd.antialiasing = Quality == 0 ? UnityEngine.Rendering.Universal.AntialiasingMode.FastApproximateAntialiasing
+                        : UnityEngine.Rendering.Universal.AntialiasingMode.SubpixelMorphologicalAntiAliasing;
+                    cd.antialiasingQuality = Quality >= 2 ? UnityEngine.Rendering.Universal.AntialiasingQuality.High
+                        : UnityEngine.Rendering.Universal.AntialiasingQuality.Medium;
                 }
             }
-            InkFeature.Install(); InkFeature.On = Outline != 0; InkFeature.Shade(Quality == 0 ? 0 : Quality == 1 ? 1 : 2);
+            InkFeature.Install();
+            InkFeature.On = Outline != 0;
+            InkFeature.Shade(Quality == 0 ? 0 : Quality == 1 ? 1 : 2);
             Shader.SetGlobalFloat("_TF_OutlineOff", Outline != 0 ? 0f : 1f);
             Boot.UpdateOutlineScale();
             UIKit.ApplyScale();

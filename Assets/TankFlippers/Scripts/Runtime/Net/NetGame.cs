@@ -49,6 +49,7 @@ namespace TF
             if (!IsSpawned || !IsServer || ClientCount <= 1) return;
             SendChunks(data, NoTarget);
         }
+
         public void BroadcastRaw(byte[] data) => Broadcast(data);
 
         const ulong NoTarget = ulong.MaxValue;

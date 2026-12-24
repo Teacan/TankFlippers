@@ -19,9 +19,13 @@ namespace TF
         public float S = 1f;
         ArmRig arm;
         MeshFilter mf, clearMf;
-        Color32 accent; int tier;
+        Color32 accent;
+        int tier;
         // the gravel vac's whirl of stones, the sponge's collar of foam
-        float vacExt; Transform[] stones; Transform foam; float foamK, clogNow, whirl;
+        float vacExt;
+        Transform[] stones;
+        Transform foam;
+        float foamK, clogNow, whirl;
         /// <summary>Magnet Sponge (tier 3): a second pad rides on the inside of the glass.</summary>
         public bool magnet;
         float builtLen = -1f, builtGrime = -1f;
@@ -33,54 +37,88 @@ namespace TF
             go.transform.SetParent(parent, false);
             var w = go.AddComponent<WorldTool>();
             w.tool = t;
-            w.tier = tier; w.accent = ToolKit.Accent(tier);
+            w.tier = tier;
+            w.accent = ToolKit.Accent(tier);
             w.hoopR = t == ToolId.Net && tier >= 2 ? 0.125f : 0.1f; // small enough to work a nano tank and get into the corners
             var m = new GameObject("Model");
             m.transform.SetParent(go.transform, false);
             w.model = m.transform;
             w.mf = m.AddComponent<MeshFilter>();
             m.AddComponent<MeshRenderer>().sharedMaterial = Mats.Vertex;
-            var g = new GameObject("Grip").transform; g.SetParent(w.model, false); w.grip = g;
+            var g = new GameObject("Grip").transform;
+            g.SetParent(w.model, false);
+            w.grip = g;
             var mb = new MB();
             switch (t)
             {
                 case ToolId.Sponge:
-                    w.magnet = tier >= 3; w.SetGrime(0); g.localPosition = new Vector3(0, 0, -0.11f);
+                    w.magnet = tier >= 3;
+                    w.SetGrime(0);
+                    g.localPosition = new Vector3(0, 0, -0.11f);
                     {
                         // foam squeezed out round the pad while it is scrubbing
-                        var fb = new MB(); var rng = new System.Random(3); float R(float a, float b) => a + (float)rng.NextDouble() * (b - a);
+                        var fb = new MB();
+                        var rng = new System.Random(3);
+                        float R(float a, float b) => a + (float)rng.NextDouble() * (b - a);
                         for (int i = 0; i < 26; i++)
                         {
-                            float a = i / 26f * Mathf.PI * 2f, c = Mathf.Cos(a), s = Mathf.Sin(a), k = Mathf.Pow(Mathf.Pow(Mathf.Abs(c), 3.6f) + Mathf.Pow(Mathf.Abs(s), 3.6f), -1f / 3.6f), r = R(0.0085f, 0.017f);
-                            fb.Sphere(new Vector3(c * k * 0.08f, s * k * 0.052f, -0.006f - R(0f, 0.008f)), new Vector3(r, r, r * 0.8f), i % 3 == 0 ? new Color32(226, 244, 255, 205) : new Color32(255, 255, 255, 205), 6, 9); // (alpha < 255 = glows a little: foam is whiter than its surroundings)
+                            float a = i / 26f * Mathf.PI * 2f, c = Mathf.Cos(a), s = Mathf.Sin(a),
+                                k = Mathf.Pow(Mathf.Pow(Mathf.Abs(c), 3.6f) + Mathf.Pow(Mathf.Abs(s), 3.6f), -1f / 3.6f),
+                                r = R(0.0085f, 0.017f);
+                            fb.Sphere(new Vector3(c * k * 0.08f, s * k * 0.052f, -0.006f - R(0f, 0.008f)), new Vector3(r, r, r * 0.8f),
+                                i % 3 == 0 ? new Color32(226, 244, 255, 205) : new Color32(255, 255, 255, 205), 6, 9); // (alpha < 255 = glows a little: foam is whiter than its surroundings)
                         }
-                        w.foam = Mats.MakeObj("Foam", fb.ToMesh("sponge_foam"), Mats.NoInk, w.model, false).transform; w.foam.gameObject.SetActive(false);
+                        w.foam = Mats.MakeObj("Foam", fb.ToMesh("sponge_foam"), Mats.NoInk, w.model, false).transform;
+                        w.foam.gameObject.SetActive(false);
                     }
                     if (w.magnet)
                     {
                         // the inside pad: rides on the far side of the pane, pulled along by the magnet
-                        var sb = new MB(); GearArt.SpongeInner(sb, w.accent);
+                        var sb = new MB();
+                        GearArt.SpongeInner(sb, w.accent);
                         var sg = Mats.MakeObj("SpongeInner", sb.ToMesh("sponge_in"), Mats.Vertex, go.transform);
-                        w.inner = sg.transform; sg.SetActive(false);
+                        w.inner = sg.transform;
+                        sg.SetActive(false);
                     }
                     break;
-                case HandBrushId: GearArt.HandBrush(mb, w.accent); w.mf.sharedMesh = mb.ToMesh("hand_brush"); g.localPosition = GearArt.HandBrushGrip; break;
-                case FoodTinId: GearArt.FoodTin(mb); w.mf.sharedMesh = mb.ToMesh("food_tin"); g.localPosition = new Vector3(0, -0.008f, 0); break;
-                case FoodTubId: BlendArt.Put(mb, "TFoodCrickets", new Vector3(0, -0.03f, 0), Quaternion.identity, 1f); w.mf.sharedMesh = mb.ToMesh("food_tub"); g.localPosition = new Vector3(0, -0.008f, 0); break;
+                case HandBrushId:
+                    GearArt.HandBrush(mb, w.accent);
+                    w.mf.sharedMesh = mb.ToMesh("hand_brush");
+                    g.localPosition = GearArt.HandBrushGrip;
+                    break;
+                case FoodTinId:
+                    GearArt.FoodTin(mb);
+                    w.mf.sharedMesh = mb.ToMesh("food_tin");
+                    g.localPosition = new Vector3(0, -0.008f, 0);
+                    break;
+                case FoodTubId:
+                    BlendArt.Put(mb, "TFoodCrickets", new Vector3(0, -0.03f, 0), Quaternion.identity, 1f);
+                    w.mf.sharedMesh = mb.ToMesh("food_tub");
+                    g.localPosition = new Vector3(0, -0.008f, 0);
+                    break;
                 case ToolId.GravelVac:
                     {
-                        var cb = new MB(); GearArt.VacTube(mb, cb, tier, w.accent); w.mf.sharedMesh = mb.ToMesh("vac_world"); w.SetClear(cb);
+                        var cb = new MB();
+                        GearArt.VacTube(mb, cb, tier, w.accent);
+                        w.mf.sharedMesh = mb.ToMesh("vac_world");
+                        w.SetClear(cb);
                         g.localPosition = GearArt.VacGrip(0f);
-                        var gg = new GameObject("Gravel"); gg.transform.SetParent(w.model, false); w.gravel = gg.transform;
+                        var gg = new GameObject("Gravel");
+                        gg.transform.SetParent(w.model, false);
+                        w.gravel = gg.transform;
                         w.stones = new Transform[18];
-                        for (int i = 0; i < w.stones.Length; i++) w.stones[i] = Mats.MakeObj("Stone", Pebble(i % 4), Mats.Vertex, w.gravel, false).transform;
+                        for (int i = 0; i < w.stones.Length; i++)
+                            w.stones[i] = Mats.MakeObj("Stone", Pebble(i % 4), Mats.Vertex, w.gravel, false).transform;
                         w.SetClog(0.3f, 0f);
-                        w.tail = HoseLine.Create("VacHose", go.transform, tier >= 3 ? Mats.C32("5a48c8") : Mats.C32("3fae6a"), 0.019f); w.tail.ribbed = true;
+                        w.tail = HoseLine.Create("VacHose", go.transform, tier >= 3 ? Mats.C32("5a48c8") : Mats.C32("3fae6a"), 0.019f);
+                        w.tail.ribbed = true;
                         break;
                     }
                 case ToolId.Net:
                     {
-                        var b = new GameObject("Bag").transform; b.SetParent(w.model, false); b.localPosition = GearArt.NetBag(w.hoopR);
+                        var b = new GameObject("Bag").transform;
+                        b.SetParent(w.model, false);
+                        b.localPosition = GearArt.NetBag(w.hoopR);
                         w.bag = b;
                         break;
                     }
@@ -89,7 +127,8 @@ namespace TF
                     break;
                 case ToolId.Mop:
                     {
-                        var hb = new MB(); GearArt.MopHead(hb, 0.4f);
+                        var hb = new MB();
+                        GearArt.MopHead(hb, 0.4f);
                         var hg = Mats.MakeObj("MopHead", hb.ToMesh("mop_head"), Mats.Vertex, go.transform);
                         w.inner = hg.transform; // the head lies flat on the floor, posed on its own (PoseMop)
                         break;
@@ -118,7 +157,16 @@ namespace TF
         public const ToolId FoodTinId = (ToolId)31, FoodTubId = (ToolId)33;
 
         static readonly Mesh[] pebbles = new Mesh[4];
-        static Mesh Pebble(int i) { if (pebbles[i] == null) { var b = new MB(); GearArt.VacPebble(b, i); pebbles[i] = b.ToMesh("vac_pebble"); } return pebbles[i]; }
+        static Mesh Pebble(int i)
+        {
+            if (pebbles[i] == null)
+            {
+                var b = new MB();
+                GearArt.VacPebble(b, i);
+                pebbles[i] = b.ToMesh("vac_pebble");
+            }
+            return pebbles[i];
+        }
 
         void SetClear(MB b)
         {
@@ -135,7 +183,8 @@ namespace TF
             if (foam != null)
             {
                 foamK = Mathf.MoveTowards(foamK, Mathf.Clamp01(k * 1.6f), dt * (k > 0.05f ? 2.6f : 0.7f));
-                bool on = foamK > 0.03f; if (foam.gameObject.activeSelf != on) foam.gameObject.SetActive(on);
+                bool on = foamK > 0.03f;
+                if (foam.gameObject.activeSelf != on) foam.gameObject.SetActive(on);
                 float b = foamK * (1f + 0.05f * Mathf.Sin(Time.time * 17f));
                 foam.localScale = new Vector3(0.86f + 0.16f * b, 0.8f + 0.22f * b, 0.4f + 0.9f * b);
             }
@@ -150,18 +199,27 @@ namespace TF
             var back = Vector3.ProjectOnPlane(from - p, n);
             if (back.sqrMagnitude < 1e-5f) back = UpOn(n);
             sPress = Mathf.Lerp(sPress, press, 1 - Mathf.Exp(-14f * Mathf.Clamp(Time.deltaTime, 1e-4f, 0.1f)));
-            model.SetPositionAndRotation(p + n * (0.002f + (1f - sPress) * 0.01f) * S, Quaternion.LookRotation(-n, back.normalized) * Quaternion.Euler(0, 0, rock));
+            model.SetPositionAndRotation(p + n * (0.002f + (1f - sPress) * 0.01f) * S,
+                Quaternion.LookRotation(-n, back.normalized) * Quaternion.Euler(0, 0, rock));
             model.localScale = Vector3.one * 0.8f;
         }
 
         // contact smoothing for the hand-held contact tools: a ray on a low-poly mesh jumps from face to face, so the
         // raw normal made the brush / sponge flicker between angles. The pose eases after the contact (fast enough to
         // stay on it) and the tool rocks a little with the stroke, so it reads as a hand scrubbing, not a decal sliding.
-        Vector3 sP, sN; float sRock, sPress; int sFrame = -10;
+        Vector3 sP, sN;
+        float sRock, sPress;
+        int sFrame = -10;
+
         void Smooth(ref Vector3 p, ref Vector3 n, bool scrubbing, out float rock)
         {
             float dt = Mathf.Clamp(Time.deltaTime, 1e-4f, 0.1f);
-            if (Time.frameCount - sFrame > 3 || (p - sP).sqrMagnitude > 0.09f || Vector3.Dot(n, sN) < 0.2f) { sP = p; sN = n; sRock = 0; }
+            if (Time.frameCount - sFrame > 3 || (p - sP).sqrMagnitude > 0.09f || Vector3.Dot(n, sN) < 0.2f)
+            {
+                sP = p;
+                sN = n;
+                sRock = 0;
+            }
             else
             {
                 var vel = (p - sP) / dt;
@@ -172,16 +230,21 @@ namespace TF
                 sRock = Mathf.Lerp(sRock, want, 1 - Mathf.Exp(-9f * dt));
             }
             sFrame = Time.frameCount;
-            p = sP; n = sN; rock = sRock;
+            p = sP;
+            n = sN;
+            rock = sRock;
         }
 
         // ---- giant tanks: a big head on a telescopic pole
-        Transform pole; bool giantPose; Vector3 gripHome, poleAxis;
+        Transform pole;
+        bool giantPose;
+        Vector3 gripHome, poleAxis;
 
         void EndGiant()
         {
             if (!giantPose) return;
-            giantPose = false; grip.localPosition = gripHome;
+            giantPose = false;
+            grip.localPosition = gripHome;
             if (pole != null) pole.gameObject.SetActive(false);
             if (inner != null) inner.localScale = Vector3.one;
             if (arm != null) { arm.SetHand(0.34f, 0.3f); }
@@ -194,7 +257,8 @@ namespace TF
             Smooth(ref p, ref n, tool == ToolId.Sponge, out float rock);
             if (!giantPose)
             {
-                giantPose = true; gripHome = grip.localPosition;
+                giantPose = true;
+                gripHome = grip.localPosition;
                 if (arm != null) arm.SetHand(0.86f, 0.72f);
                 if (pole == null)
                 {
@@ -212,7 +276,8 @@ namespace TF
             if (!pole.gameObject.activeSelf) pole.gameObject.SetActive(true);
             model.SetPositionAndRotation(p + n * 0.01f, Quaternion.LookRotation(-n, UpOn(n)) * Quaternion.Euler(0, 0, rock));
             press = Mathf.Clamp01(press);
-            model.localScale = tool == ToolId.Sponge ? new Vector3(1f + press * 0.1f, 1f + press * 0.1f, 1f - press * 0.32f) * G : Vector3.one * G;
+            model.localScale = tool == ToolId.Sponge ? new Vector3(1f + press * 0.1f, 1f + press * 0.1f, 1f - press * 0.32f) * G
+                : Vector3.one * G;
             if (inner != null)
             {
                 if (inner.gameObject.activeSelf != inside) inner.gameObject.SetActive(inside);
@@ -233,7 +298,9 @@ namespace TF
             if (arm == null) return;
             ShowArm(true);
             var hand = grip.position;
-            var fwd = hand - shoulder; if (fwd.sqrMagnitude < 1e-4f) fwd = Vector3.forward; fwd.Normalize();
+            var fwd = hand - shoulder;
+            if (fwd.sqrMagnitude < 1e-4f) fwd = Vector3.forward;
+            fwd.Normalize();
             var up = Vector3.Cross(fwd, -Vector3.ProjectOnPlane(poleAxis, fwd).normalized);
             if (up.sqrMagnitude < 1e-4f) up = Vector3.up;
             var rot = Quaternion.LookRotation(fwd, up.normalized);
@@ -264,14 +331,28 @@ namespace TF
             builtLen = len;
             float ext = Mathf.Max(0f, len - 0.99f); // (PoleDir: the rim is half a metre below `len`; the fist goes 10 cm above it)
             if (tool == ToolId.GravelVac && Mathf.Abs(ext - vacExt) < 0.02f) return;
-            var mb = new MB(); var cb = new MB();
+            var mb = new MB();
+            var cb = new MB();
             switch (tool)
             {
-                case ToolId.Brush: GearArt.Brush(mb, tier, accent, len); grip.localPosition = GearArt.BrushGrip(len); break;
-                case ToolId.Net: GearArt.Net(mb, cb, tier, accent, len, hoopR); grip.localPosition = GearArt.NetGrip(len, hoopR); break;
-                case ToolId.Hose: GearArt.SiphonHook(mb, cb, len, Mats.C32("3a6ad0")); grip.localPosition = GearArt.SiphonOut(len); break;
+                case ToolId.Brush:
+                    GearArt.Brush(mb, tier, accent, len);
+                    grip.localPosition = GearArt.BrushGrip(len);
+                    break;
+                case ToolId.Net:
+                    GearArt.Net(mb, cb, tier, accent, len, hoopR);
+                    grip.localPosition = GearArt.NetGrip(len, hoopR);
+                    break;
+                case ToolId.Hose:
+                    GearArt.SiphonHook(mb, cb, len, Mats.C32("3a6ad0"));
+                    grip.localPosition = GearArt.SiphonOut(len);
+                    break;
                 case ToolId.Mop: GearArt.MopPole(mb, accent, len); grip.localPosition = GearArt.MopGrip(len); break;
-                case ToolId.GravelVac: vacExt = ext; GearArt.VacTube(mb, cb, tier, accent, ext); grip.localPosition = GearArt.VacGrip(ext); break;
+                case ToolId.GravelVac:
+                    vacExt = ext;
+                    GearArt.VacTube(mb, cb, tier, accent, ext);
+                    grip.localPosition = GearArt.VacGrip(ext);
+                    break;
                 default: return;
             }
             if (mf.sharedMesh != null) Destroy(mf.sharedMesh);
@@ -314,7 +395,8 @@ namespace TF
                 case ToolId.Brush:
                     {
                         var into = Vector3.ProjectOnPlane(-n, poleDir);
-                        if (into.sqrMagnitude < 0.02f) into = Vector3.ProjectOnPlane(Vector3.ProjectOnPlane(-poleDir, Vector3.up) + Vector3.down * 0.3f, poleDir);
+                        if (into.sqrMagnitude < 0.02f)
+                            into = Vector3.ProjectOnPlane(Vector3.ProjectOnPlane(-poleDir, Vector3.up) + Vector3.down * 0.3f, poleDir);
                         if (into.sqrMagnitude < 1e-4f) into = Vector3.ProjectOnPlane(Vector3.forward, poleDir);
                         model.SetPositionAndRotation(p, Quaternion.LookRotation(into.normalized, poleDir));
                         break;
@@ -366,7 +448,8 @@ namespace TF
             float top = 0.07f + 0.33f * clogNow, n = clogNow < 0.02f ? 0f : 3f + clogNow * (stones.Length - 3f);
             for (int i = 0; i < stones.Length; i++)
             {
-                float a = i * 2.4f + whirl * (7f + i % 5), u = Mathf.Repeat(i * 0.618f + whirl * (0.5f + (i % 3) * 0.17f), 1f), r = 0.012f + 0.021f * Mathf.Repeat(i * 0.37f, 1f);
+                float a = i * 2.4f + whirl * (7f + i % 5), u = Mathf.Repeat(i * 0.618f + whirl * (0.5f + (i % 3) * 0.17f), 1f),
+                    r = 0.012f + 0.021f * Mathf.Repeat(i * 0.37f, 1f);
                 float s = Mathf.Clamp01(n - i) * Mathf.Clamp01(Mathf.Min(u * 8f, (1f - u) * 8f));
                 stones[i].localPosition = new Vector3(Mathf.Cos(a) * r, 0.022f + u * top, Mathf.Sin(a) * r);
                 stones[i].localRotation = Quaternion.Euler(a * 90f, a * 57f, 0);
@@ -384,7 +467,9 @@ namespace TF
             if (tool == ToolId.GravelVac)
             {
                 // out along the handle, then over to the left and down, clear of the user's face and of the arm on the right
-                var side = Vector3.Cross(Vector3.up, towardsUser).normalized; var ax = model.up; // (their left, seen from behind the tool)
+                // (their left, seen from behind the tool)
+                var side = Vector3.Cross(Vector3.up, towardsUser).normalized;
+                var ax = model.up;
                 tailPts.Add(outP + ax * 0.05f + side * 0.02f);
                 tailPts.Add(outP + ax * 0.055f + side * 0.13f);
                 tailPts.Add(outP + side * 0.27f + towardsUser * 0.08f + Vector3.down * 0.16f);
@@ -393,7 +478,8 @@ namespace TF
             else
             {
                 tailPts.Add(outP + Vector3.up * 0.08f + towardsUser * 0.12f);
-                var mid = Vector3.Lerp(outP, floor, 0.5f); mid.y = Mathf.Max(mid.y, outP.y - 0.15f);
+                var mid = Vector3.Lerp(outP, floor, 0.5f);
+                mid.y = Mathf.Max(mid.y, outP.y - 0.15f);
                 tailPts.Add(mid + towardsUser * 0.1f);
             }
             tailPts.Add(floor + Vector3.up * 0.15f);
@@ -405,12 +491,15 @@ namespace TF
         public void PoseTailTo(Vector3 end, Vector3 dir, Vector3 towardsUser)
         {
             if (tail == null) return;
-            var outP = grip.position; float d = Vector3.Distance(outP, end);
+            var outP = grip.position;
+            float d = Vector3.Distance(outP, end);
             tailPts.Clear();
             tailPts.Add(outP);
             tailPts.Add(outP + Vector3.down * 0.07f + towardsUser * 0.03f);
-            var a = outP + Vector3.down * 0.2f + towardsUser * d * 0.22f; var b = end + dir * d * 0.3f + Vector3.down * 0.05f;
-            tailPts.Add(Vector3.Lerp(a, b, 0.12f)); tailPts.Add(Vector3.Lerp(a, b, 0.85f) + Vector3.down * 0.03f);
+            var a = outP + Vector3.down * 0.2f + towardsUser * d * 0.22f;
+            var b = end + dir * d * 0.3f + Vector3.down * 0.05f;
+            tailPts.Add(Vector3.Lerp(a, b, 0.12f));
+            tailPts.Add(Vector3.Lerp(a, b, 0.85f) + Vector3.down * 0.03f);
             tailPts.Add(end + dir * 0.05f);
             tailPts.Add(end);
             tail.Set(tailPts);
@@ -450,7 +539,8 @@ namespace TF
                 var axis = model.up;
                 var top = gp;
                 float len = Vector3.Dot(top - model.position, axis);
-                var bottom = top - axis * (tool == ToolId.GravelVac ? 0.03f * S : Mathf.Max(0f, len - 0.3f * S)); // never closer than 0.3 m to the working end; the vac only by its grip
+                // never closer than 0.3 m to the working end; the vac only by its grip
+                var bottom = top - axis * (tool == ToolId.GravelVac ? 0.03f * S : Mathf.Max(0f, len - 0.3f * S));
                 // pick the spot on the handle that is a comfortable arm's length from the shoulder and not above the chest
                 float best = float.MaxValue;
                 for (int i = 0; i <= 24; i++)
@@ -465,7 +555,9 @@ namespace TF
                     }
                     if (cost < best) { best = cost; gp = c; }
                 }
-                fwd = gp - shoulder; if (fwd.sqrMagnitude < 1e-4f) fwd = Vector3.forward; fwd.Normalize();
+                fwd = gp - shoulder;
+                if (fwd.sqrMagnitude < 1e-4f) fwd = Vector3.forward;
+                fwd.Normalize();
                 up = Vector3.Cross(fwd, -Vector3.ProjectOnPlane(axisHint, fwd).normalized);
                 if (up.sqrMagnitude < 1e-4f) up = Vector3.up;
                 rot = Quaternion.LookRotation(fwd, up.normalized);
@@ -486,7 +578,8 @@ namespace TF
         /// opening towards the user; len = a handle long enough to stick out above the rim.</summary>
         public static Vector3 PoleDir(TankView tv, Vector3 p, Vector3 eye, out float len)
         {
-            var toEye = eye - p; toEye.y = 0;
+            var toEye = eye - p;
+            toEye.y = 0;
             toEye = toEye.sqrMagnitude > 1e-4f ? toEye.normalized : Vector3.back;
             var d = (Vector3.up + toEye * 0.55f).normalized;
             len = 1f;

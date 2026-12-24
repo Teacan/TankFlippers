@@ -21,10 +21,13 @@ namespace TF
         ParticleSystem motes;
         AudioLowPassFilter lowPass;
         float blend;
-        static readonly int idW2L = Shader.PropertyToID("_UW_W2L"), idMin = Shader.PropertyToID("_UW_Min"), idMax = Shader.PropertyToID("_UW_Max"),
-            idDeep = Shader.PropertyToID("_UW_Deep"), idShallow = Shader.PropertyToID("_UW_Shallow"), idLed = Shader.PropertyToID("_UW_Led"),
+        static readonly int idW2L = Shader.PropertyToID("_UW_W2L"), idMin = Shader.PropertyToID("_UW_Min"),
+            idMax = Shader.PropertyToID("_UW_Max"),
+            idDeep = Shader.PropertyToID("_UW_Deep"), idShallow = Shader.PropertyToID("_UW_Shallow"),
+            idLed = Shader.PropertyToID("_UW_Led"),
             idParams = Shader.PropertyToID("_UW_Params"), idDensity = Shader.PropertyToID("_Density");
-        static readonly int idDeepC = Shader.PropertyToID("_DeepColor"), idShallowC = Shader.PropertyToID("_ShallowColor"), idMurkC = Shader.PropertyToID("_MurkColor"),
+        static readonly int idDeepC = Shader.PropertyToID("_DeepColor"), idShallowC = Shader.PropertyToID("_ShallowColor"),
+            idMurkC = Shader.PropertyToID("_MurkColor"),
             idMurk = Shader.PropertyToID("_Murk"), idLit = Shader.PropertyToID("_Lit"), idLedC = Shader.PropertyToID("_LedColor");
 
         public static void Ensure(Camera cam)
@@ -40,7 +43,9 @@ namespace TF
             mat = new Material(sh) { name = "TF_UnderwaterMat", hideFlags = HideFlags.DontSave };
             AddFeature(mat);
             lowPass = gameObject.AddComponent<AudioLowPassFilter>();
-            lowPass.cutoffFrequency = 22000f; lowPass.lowpassResonanceQ = 1.1f; lowPass.enabled = false;
+            lowPass.cutoffFrequency = 22000f;
+            lowPass.lowpassResonanceQ = 1.1f;
+            lowPass.enabled = false;
         }
 
         static void AddFeature(Material m)
@@ -73,7 +78,8 @@ namespace TF
             // in the editor the renderer asset is the real one: take the runtime feature out again
             if (featOwner != null && feat != null) { featOwner.rendererFeatures.Remove(feat); featOwner.SetDirty(); }
             if (feat != null) Destroy(feat);
-            feat = null; featOwner = null;
+            feat = null;
+            featOwner = null;
             if (I == this) I = null;
         }
 
@@ -104,16 +110,22 @@ namespace TF
             // the shader works in metres: a giant tank's frame without its scale, the water box and the patterns scaled up instead
             float K = tv.K;
             var half = tv.spec.size * 0.5f * K;
-            Shader.SetGlobalMatrix(idW2L, K > 1f ? Matrix4x4.TRS(tv.transform.position, tv.transform.rotation, Vector3.one).inverse : tv.transform.worldToLocalMatrix);
+            Shader.SetGlobalMatrix(idW2L, K > 1f ? Matrix4x4.TRS(tv.transform.position, tv.transform.rotation, Vector3.one).inverse
+                : tv.transform.worldToLocalMatrix);
             Shader.SetGlobalVector(idMin, new Vector4(-half.x, tv.glassBottom * K, -half.z + tv.backInset * K, 0));
             Shader.SetGlobalVector(idMax, new Vector4(half.x, tv.WaterTopLocal * K, half.z, 0));
             var wm = tv.waterMat;
-            Color deep = new Color(0.05f, 0.36f, 0.45f), shallow = new Color(0.4f, 0.82f, 0.85f), murkC = new Color(0.3f, 0.46f, 0.3f), led = Color.white;
+            Color deep = new Color(0.05f, 0.36f, 0.45f), shallow = new Color(0.4f, 0.82f, 0.85f), murkC = new Color(0.3f, 0.46f, 0.3f),
+                led = Color.white;
             float murk = 0f, ledOn = 1f;
             if (wm != null)
             {
-                deep = wm.GetColor(idDeepC); shallow = wm.GetColor(idShallowC); murkC = wm.GetColor(idMurkC);
-                murk = wm.GetFloat(idMurk); ledOn = wm.GetFloat(idLit); led = wm.GetColor(idLedC);
+                deep = wm.GetColor(idDeepC);
+                shallow = wm.GetColor(idShallowC);
+                murkC = wm.GetColor(idMurkC);
+                murk = wm.GetFloat(idMurk);
+                ledOn = wm.GetFloat(idLit);
+                led = wm.GetColor(idLedC);
             }
             // the water material's colours are thin washes over the room; under water they become the whole world
             deep = new Color(deep.r * 0.75f, deep.g * 0.8f, deep.b * 0.85f);
@@ -137,25 +149,38 @@ namespace TF
                 motes = go.AddComponent<ParticleSystem>();
                 motes.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
                 var main = motes.main;
-                main.playOnAwake = false; main.loop = true;
+                main.playOnAwake = false;
+                main.loop = true;
                 main.simulationSpace = ParticleSystemSimulationSpace.World;
                 main.maxParticles = 400;
                 main.startLifetime = new ParticleSystem.MinMaxCurve(3f, 6f);
                 main.startSpeed = new ParticleSystem.MinMaxCurve(0.0005f, 0.003f);
                 main.startSize = new ParticleSystem.MinMaxCurve(0.0006f, 0.0018f);
-                main.startColor = new ParticleSystem.MinMaxGradient(new Color(0.85f, 1f, 0.95f, 0.55f), new Color(0.75f, 0.9f, 0.7f, 0.35f));
+                main.startColor = new ParticleSystem.MinMaxGradient(new Color(0.85f, 1f, 0.95f, 0.55f),
+                    new Color(0.75f, 0.9f, 0.7f, 0.35f));
                 main.gravityModifier = 0f;
-                var em = motes.emission; em.rateOverTime = 70f;
-                var sh = motes.shape; sh.enabled = true; sh.shapeType = ParticleSystemShapeType.Box; sh.scale = new Vector3(0.3f, 0.18f, 0.3f);
-                var noise = motes.noise; noise.enabled = true; noise.strength = 0.004f; noise.frequency = 0.6f; noise.scrollSpeed = 0.2f;
-                var col = motes.colorOverLifetime; col.enabled = true;
+                var em = motes.emission;
+                em.rateOverTime = 70f;
+                var sh = motes.shape;
+                sh.enabled = true;
+                sh.shapeType = ParticleSystemShapeType.Box;
+                sh.scale = new Vector3(0.3f, 0.18f, 0.3f);
+                var noise = motes.noise;
+                noise.enabled = true;
+                noise.strength = 0.004f;
+                noise.frequency = 0.6f;
+                noise.scrollSpeed = 0.2f;
+                var col = motes.colorOverLifetime;
+                col.enabled = true;
                 var g = new Gradient();
                 g.SetKeys(new[] { new GradientColorKey(Color.white, 0), new GradientColorKey(Color.white, 1) },
-                          new[] { new GradientAlphaKey(0, 0), new GradientAlphaKey(1, 0.25f), new GradientAlphaKey(1, 0.7f), new GradientAlphaKey(0, 1) });
+                          new[] { new GradientAlphaKey(0, 0), new GradientAlphaKey(1, 0.25f), new GradientAlphaKey(1, 0.7f),
+                              new GradientAlphaKey(0, 1) });
                 col.color = g;
                 var r = go.GetComponent<ParticleSystemRenderer>();
                 r.sharedMaterial = Mats.Particle(Tex.SoftCircle, false);
-                r.shadowCastingMode = ShadowCastingMode.Off; r.receiveShadows = false;
+                r.shadowCastingMode = ShadowCastingMode.Off;
+                r.receiveShadows = false;
                 r.minParticleSize = 0f;
             }
             float ms = tv != null && tv.Giant ? World.FullU * 0.75f : 1f; // a full-size diver: bigger specks over a bigger space
@@ -163,7 +188,8 @@ namespace TF
             {
                 motes.Clear();
                 motes.transform.localScale = Vector3.one * ms;
-                var mm = motes.main; mm.scalingMode = ParticleSystemScalingMode.Hierarchy;
+                var mm = motes.main;
+                mm.scalingMode = ParticleSystemScalingMode.Hierarchy;
             }
             bool want = tv != null && blend > 0.5f;
             if (want && !motes.isPlaying) motes.Play();

@@ -8,15 +8,18 @@ namespace TF
     /// front of it, with one big number. It is only there while there is something to say.</summary>
     public class PriceCard : MonoBehaviour
     {
-        TextMeshPro text; string shown = "";
+        TextMeshPro text;
+        string shown = "";
         static readonly Dictionary<long, Mesh> meshes = new Dictionary<long, Mesh>();
         static readonly Color Ink = Mats.Hex("16303e");
 
         /// <summary>`at` = middle of the card on the shelf's front; the card faces the parent's +z.</summary>
         public static PriceCard Make(Transform parent, Vector3 at, float w, float h, float lean = 14f)
         {
-            var go = new GameObject("PriceCard"); go.transform.SetParent(parent, false);
-            go.transform.localPosition = at; go.transform.localRotation = Quaternion.Euler(-lean, 0, 0);
+            var go = new GameObject("PriceCard");
+            go.transform.SetParent(parent, false);
+            go.transform.localPosition = at;
+            go.transform.localRotation = Quaternion.Euler(-lean, 0, 0);
             long key = Mathf.RoundToInt(w * 1000) * 10000L + Mathf.RoundToInt(h * 1000);
             if (!meshes.TryGetValue(key, out var mesh) || mesh == null)
             {
@@ -30,7 +33,10 @@ namespace TF
             var c = go.AddComponent<PriceCard>();
             var t = c.text = Locations.Label(go.transform, "", new Vector3(0, -0.001f, 0.0112f), 0, h * 0.95f, Ink);
             t.rectTransform.sizeDelta = new Vector2(w - 0.022f, h);
-            t.enableAutoSizing = true; t.fontSizeMin = 0.2f; t.fontSizeMax = h * 9.6f; t.fontStyle = FontStyles.Bold;
+            t.enableAutoSizing = true;
+            t.fontSizeMin = 0.2f;
+            t.fontSizeMax = h * 9.6f;
+            t.fontStyle = FontStyles.Bold;
             go.SetActive(false);
             return c;
         }
@@ -40,7 +46,12 @@ namespace TF
         public void Show(string s, Color? ink = null)
         {
             var c = ink ?? Ink;
-            if (s != shown) { shown = s; text.text = s; gameObject.SetActive(s.Length > 0); }
+            if (s != shown)
+            {
+                shown = s;
+                text.text = s;
+                gameObject.SetActive(s.Length > 0);
+            }
             if (text.color != c) text.color = c;
         }
 
@@ -49,7 +60,9 @@ namespace TF
         {
             if (p == null) return "";
             int price = Workshop.ShelfPrice(p);
-            return price > 0 ? "$" + price.ToString("N0") : p.broken ? "<color=#c8321e>BROKEN</color>" : "<color=#7a7f86>not for sale</color>";
+            return price > 0 ? "$" + price.ToString("N0")
+                : p.broken ? "<color=#c8321e>BROKEN</color>"
+                : "<color=#7a7f86>not for sale</color>";
         }
     }
 }

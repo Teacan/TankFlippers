@@ -14,8 +14,10 @@ namespace TF
         float inspZoom = 1f;
         Vector2 inspCursor, inspLook;                // sponge position on screen (degrees off centre), pending mouse delta
         ArmRig leftArm;
-        Vector3 gripLocal, gripNLocal; bool gripValid;
-        Vector3 inspLastHit; bool inspLastValid;
+        Vector3 gripLocal, gripNLocal;
+        bool gripValid;
+        Vector3 inspLastHit;
+        bool inspLastValid;
 
         /// <summary>Objects that can be cleaned in the hands.</summary>
         public static bool CanInspect(PropRt p) => p != null && p.v != null && p.v.dirt != null && p.v.mf != null &&
@@ -23,7 +25,12 @@ namespace TF
             p.def.model != PM.TableCase && p.def.model != PM.CleanTable;
 
         /// <summary>Test hook: start in-hand cleaning of the held object.</summary>
-        public void BeginInspect() { var h = Held; if (CanInspect(h)) StartInspect(h); }
+        public void BeginInspect()
+        {
+            var h = Held;
+            if (CanInspect(h)) StartInspect(h);
+        }
+
         public void EndInspect() => StopInspect();
         public bool LeftHandShown => leftArm != null && leftArm.gameObject.activeSelf;
         public int inspHits;
@@ -31,17 +38,22 @@ namespace TF
         void StartInspect(PropRt p)
         {
             var cam = PlayerController.Cam.transform;
-            Inspecting = true; inspectId = p.id;
+            Inspecting = true;
+            inspectId = p.id;
             inspRot = Quaternion.Inverse(cam.rotation) * p.T.rotation;
-            inspZoom = 1f; inspCursor = new Vector2(1.5f, 0.5f); inspLook = Vector2.zero;
-            gripValid = false; inspLastValid = false;
+            inspZoom = 1f;
+            inspCursor = new Vector2(1.5f, 0.5f);
+            inspLook = Vector2.zero;
+            gripValid = false;
+            inspLastValid = false;
             Sfx.Play(SfxId.Pick, 0.4f, 1.2f);
         }
 
         void StopInspect()
         {
             if (!Inspecting) return;
-            Inspecting = false; inspectId = -1;
+            Inspecting = false;
+            inspectId = -1;
             if (leftArm != null) leftArm.Show(false);
             if (PlayerController.I != null) { PlayerController.Frozen = false; PlayerController.FovMul = 1f; }
             lastValid = false;
@@ -56,7 +68,8 @@ namespace TF
         /// <summary>Hold pose while inspecting (NetPlayer.HoldPoint asks): close in front of the eyes, turned by the player.</summary>
         public bool InspectPose(PropRt p, out Vector3 pos, out Quaternion rot)
         {
-            pos = Vector3.zero; rot = Quaternion.identity;
+            pos = Vector3.zero;
+            rot = Quaternion.identity;
             if (!Inspecting || p == null || p.id != inspectId || PlayerController.Cam == null) return false;
             var cam = PlayerController.Cam.transform;
             float size = InspectSize(p);
@@ -65,7 +78,8 @@ namespace TF
             // centre the mesh bounds (not the pivot) on the view point
             var vis = p.v.mf.transform;
             var m = p.v.mf.sharedMesh;
-            var centreLocalToRoot = Quaternion.Inverse(p.T.rotation) * (vis.TransformPoint(m != null ? m.bounds.center : Vector3.zero) - p.T.position);
+            var centreLocalToRoot =
+                Quaternion.Inverse(p.T.rotation) * (vis.TransformPoint(m != null ? m.bounds.center : Vector3.zero) - p.T.position);
             pos = cam.position + cam.forward * dist - cam.up * 0.02f - rot * centreLocalToRoot;
             return true;
         }
@@ -82,14 +96,19 @@ namespace TF
             PlayerController.FovMul = 0.86f;
             targetName = Workshop.Name(held);
             targetClean = ds.Clean01;
-            if (highlighted != ds) { if (highlighted) highlighted.SetHighlight(0); highlighted = ds; }
+            if (highlighted != ds)
+            {
+                if (highlighted) highlighted.SetHighlight(0);
+                highlighted = ds;
+            }
             ds.SetHighlight(0.25f);
             if (In.Down(Key.F) || In.Down(Key.E) || In.Down(Key.Escape)) { StopInspect(); return false; }
 
             float sc = In.Scroll;
             if (sc > 0.1f) inspZoom = Mathf.Max(0.62f, inspZoom * 0.9f);
             else if (sc < -0.1f) inspZoom = Mathf.Min(1.5f, inspZoom * 1.1f);
-            var look = inspLook; inspLook = Vector2.zero;
+            var look = inspLook;
+            inspLook = Vector2.zero;
             float size = InspectSize(held);
             float dist = InspectDist(size);
             bool turning = In.RMB;
@@ -102,7 +121,8 @@ namespace TF
             {
                 // trackball in camera space: drag right spins it right, drag up tips the front up
                 float yInv = Options.InvertY ? -1f : 1f;
-                inspRot = Quaternion.AngleAxis(-look.x * 1.7f, Vector3.up) * Quaternion.AngleAxis(look.y * 1.7f * yInv, Vector3.right) * inspRot;
+                inspRot = Quaternion.AngleAxis(-look.x * 1.7f, Vector3.up) * Quaternion.AngleAxis(look.y * 1.7f * yInv, Vector3.right)
+                    * inspRot;
             }
             else
             {
@@ -112,7 +132,8 @@ namespace TF
                 // while scrubbing the brush stays on the object: a move that would slip off slides along the edge
                 if (In.LMB && inspLastValid && inspCursor != prev && !HitAt(inspCursor))
                 {
-                    var cx = new Vector2(inspCursor.x, prev.y); var cy = new Vector2(prev.x, inspCursor.y);
+                    var cx = new Vector2(inspCursor.x, prev.y);
+                    var cy = new Vector2(prev.x, inspCursor.y);
                     inspCursor = HitAt(cx) ? cx : HitAt(cy) ? cy : prev;
                 }
             }
@@ -126,15 +147,18 @@ namespace TF
             var sh = Shoulder(cam);
             if (hit)
             {
-                if (scrub && inspLastValid) contactSpeed = Mathf.Lerp(contactSpeed, (hp - inspLastHit).magnitude / Mathf.Max(dt, 0.001f), 1 - Mathf.Exp(-14f * dt));
+                if (scrub && inspLastValid)
+                    contactSpeed = Mathf.Lerp(contactSpeed, (hp - inspLastHit).magnitude / Mathf.Max(dt, 0.001f), 1 - Mathf.Exp(-14f * dt));
                 else if (!scrub) contactSpeed = 0;
-                inspLastHit = hp; inspLastValid = scrub;
+                inspLastHit = hp;
+                inspLastValid = scrub;
                 inspHits += scrub ? 1 : 0;
                 wt.PoseHandBrush(hp, hn, sh, scrub ? ScrubPress() : 0f);
             }
             else
             {
-                inspLastValid = false; contactSpeed = 0;
+                inspLastValid = false;
+                contactSpeed = 0;
                 wt.PoseHandBrush(cam.position + dir * (dist * 0.85f), -dir, sh, 0f);
             }
             wt.PoseArm(sh, wt.model.TransformDirection(GearArt.HandBrushAxis));
@@ -144,7 +168,8 @@ namespace TF
             {
                 var look2 = CharArt.PlayerLook(np != null ? np.CharId : Options.Char);
                 leftArm = ArmRig.Create("LeftArm", World.I.root, look2, false, Mats.Vertex);
-                leftArm.SetHand(0.55f, 0.5f); leftArm.SnapHand();
+                leftArm.SetHand(0.55f, 0.5f);
+                leftArm.SnapHand();
             }
             leftArm.Show(true);
             PoseLeftHand(cam, mesh, vis, dt);
@@ -159,7 +184,9 @@ namespace TF
 
         /// <summary>Hand-brush stamping on an object's dirt volume (in the hands and at the cleaning table).
         /// The hand brush scrubs harder than tools poking into a tank: this is the proper way to clean decor.</summary>
-        DirtSurface handCleanDs; float handClean;
+        DirtSurface handCleanDs;
+        float handClean;
+
         int HandScrub(DirtSurface ds, Vector3 hp, Vector3 hn, float size, float strMul, float radMul, float dt)
         {
             int tier = Meta.I.ToolTier(ToolId.Brush);
@@ -178,10 +205,13 @@ namespace TF
                 {
                     float d = (lastLocal - local).magnitude;
                     int steps = Mathf.Clamp(Mathf.CeilToInt(d / (radius * 0.5f)), 1, 12);
-                    for (int s = 1; s <= steps; s++) removed += Stamp(ds, Vector3.Lerp(lastLocal, local, s / (float)steps), radius, str / steps + 2, -1);
+                    for (int s = 1; s <= steps; s++)
+                        removed += Stamp(ds, Vector3.Lerp(lastLocal, local, s / (float)steps), radius, str / steps + 2, -1);
                 }
                 else removed += Stamp(ds, local, radius, str, -1);
-                lastLocal = local; lastSurf = ds; lastValid = true;
+                lastLocal = local;
+                lastSurf = ds;
+                lastValid = true;
             }
             if (removed > 0)
             {
@@ -195,7 +225,8 @@ namespace TF
                     Fx.Sparkle(ds.transform.position + Vector3.up * 0.05f, 14);
                     HUD.Toast("Spotless!", ToastKind.Good);
                 }
-                handCleanDs = ds; handClean = c;
+                handCleanDs = ds;
+                handClean = c;
             }
             return removed;
         }
@@ -210,7 +241,12 @@ namespace TF
             if (MeshRay.CastLocal(mesh, bc + dl * r, -dl, r * 2f, out float t, out var nl))
             {
                 var gp = bc + dl * r - dl * t;
-                if (!gripValid) { gripLocal = gp; gripNLocal = nl; gripValid = true; }
+                if (!gripValid)
+                {
+                    gripLocal = gp;
+                    gripNLocal = nl;
+                    gripValid = true;
+                }
                 float k = 1f - Mathf.Exp(-12f * dt);
                 gripLocal = Vector3.Lerp(gripLocal, gp, k);
                 gripNLocal = Vector3.Slerp(gripNLocal, nl, k).normalized;

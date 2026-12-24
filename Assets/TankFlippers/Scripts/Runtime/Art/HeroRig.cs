@@ -10,20 +10,28 @@ namespace TF
     {
         class Bone
         {
-            public Transform t; public Quaternion rest; public Vector3 tip;
+            public Transform t;
+            public Quaternion rest;
+            public Vector3 tip;
             public float k, d, max, sway, freq, phase;
-            public Vector3 pos, vel, lastTarget; public bool init;
+            public Vector3 pos, vel, lastTarget;
+            public bool init;
         }
 
         readonly List<Bone> bones = new List<Bone>();
 
         /// <summary>tip = where the end of the part is in the bone's own space. sway = idle waving in degrees.</summary>
-        public void Add(Transform t, Vector3 tip, float stiff = 110f, float damp = 9f, float maxDeg = 35f, float sway = 0f, float freq = 1.5f, float phase = 0f)
+        public void Add(Transform t, Vector3 tip, float stiff = 110f, float damp = 9f, float maxDeg = 35f, float sway = 0f,
+            float freq = 1.5f, float phase = 0f)
         {
-            bones.Add(new Bone { t = t, rest = t.localRotation, tip = tip, k = stiff, d = damp, max = maxDeg, sway = sway, freq = freq, phase = phase });
+            bones.Add(new Bone { t = t, rest = t.localRotation, tip = tip, k = stiff, d = damp, max = maxDeg, sway = sway, freq = freq,
+                phase = phase });
         }
 
-        void OnEnable() { foreach (var b in bones) b.init = false; }
+        void OnEnable()
+        {
+            foreach (var b in bones) b.init = false;
+        }
 
         void LateUpdate()
         {
@@ -35,14 +43,23 @@ namespace TF
             {
                 if (b.t == null) continue;
                 var q = b.rest;
-                if (b.sway > 0) q *= Quaternion.Euler(Mathf.Sin(now * b.freq + b.phase) * b.sway, 0, Mathf.Cos(now * b.freq * 0.77f + b.phase * 1.7f) * b.sway);
+                if (b.sway > 0)
+                    q *= Quaternion.Euler(Mathf.Sin(now * b.freq + b.phase) * b.sway, 0,
+                        Mathf.Cos(now * b.freq * 0.77f + b.phase * 1.7f) * b.sway);
                 var restRot = b.t.parent.rotation * q;
                 var restDir = restRot * b.tip;
                 float len = b.tip.magnitude * sc;
                 var pivot = b.t.position;
                 var target = pivot + restDir * sc;
-                if (!b.init || (target - b.lastTarget).sqrMagnitude > sc * sc) { b.pos = target; b.vel = Vector3.zero; b.lastTarget = target; b.init = true; }
-                var tv = (target - b.lastTarget) / dt; b.lastTarget = target;
+                if (!b.init || (target - b.lastTarget).sqrMagnitude > sc * sc)
+                {
+                    b.pos = target;
+                    b.vel = Vector3.zero;
+                    b.lastTarget = target;
+                    b.init = true;
+                }
+                var tv = (target - b.lastTarget) / dt;
+                b.lastTarget = target;
                 for (int i = 0; i < n; i++)
                 {
                     // damped against most of the body's own motion: a little drag stays, so things trail behind
@@ -52,7 +69,11 @@ namespace TF
                 var dir = b.pos - pivot;
                 dir = dir.sqrMagnitude > 1e-10f ? dir.normalized : restDir.normalized;
                 float ang = Vector3.Angle(restDir, dir);
-                if (ang > b.max) { dir = Vector3.Slerp(restDir.normalized, dir, b.max / ang); b.vel = Vector3.Lerp(b.vel, tv, 0.5f); }
+                if (ang > b.max)
+                {
+                    dir = Vector3.Slerp(restDir.normalized, dir, b.max / ang);
+                    b.vel = Vector3.Lerp(b.vel, tv, 0.5f);
+                }
                 b.pos = pivot + dir * len;
                 b.t.rotation = Quaternion.FromToRotation(restDir, dir) * restRot;
             }
@@ -67,7 +88,8 @@ namespace TF
         public float[] lidRoll = { 0f, 0f };
         public float[] cross = { 0f, 0f };         // resting yaw of each pupil (googly)
         public float gaze = 1f;
-        float blinkT = 1.5f, glanceT = 1f; Vector2 glance, cur;
+        float blinkT = 1.5f, glanceT = 1f;
+        Vector2 glance, cur;
 
         /// <summary>look = where to look relative to the head (yaw, pitch in degrees).</summary>
         public void Tick(float dt, int expr, bool hasLook, Vector2 look)
@@ -109,21 +131,33 @@ namespace TF
         public float every = 0.7f, size = 0.03f, rise = 0.35f;
         class Bub { public Transform t; public Vector3 pos; public float age, life, size, seed; }
         readonly List<Bub> pool = new List<Bub>();
-        float next; Transform root;
-        static Mesh mesh; static Material mat;
+        float next;
+        Transform root;
+        static Mesh mesh;
+        static Material mat;
 
         public void Init(Transform rigRoot, int count, int layer)
         {
             root = rigRoot;
-            if (mesh == null) { var mb = new MB(); mb.Sphere(Vector3.zero, 1f, new Color32(255, 255, 255, 255), 10, 14); mesh = mb.ToMesh("hero_bubble"); }
+            if (mesh == null)
+            {
+                var mb = new MB();
+                mb.Sphere(Vector3.zero, 1f, new Color32(255, 255, 255, 255), 10, 14);
+                mesh = mb.ToMesh("hero_bubble");
+            }
             if (mat == null)
             {
-                mat = Mats.Glass(); mat.name = "HeroBubble"; mat.renderQueue = 3003;
-                mat.SetColor("_Tint", new Color(0.75f, 0.95f, 1f, 0.28f)); mat.SetColor("_EdgeColor", new Color(1f, 1f, 1f, 0f));
+                mat = Mats.Glass();
+                mat.name = "HeroBubble";
+                mat.renderQueue = 3003;
+                mat.SetColor("_Tint", new Color(0.75f, 0.95f, 1f, 0.28f));
+                mat.SetColor("_EdgeColor", new Color(1f, 1f, 1f, 0f));
             }
             for (int i = 0; i < count; i++)
             {
-                var g = Mats.MakeObj("Bubble", mesh, mat, rigRoot, false); g.layer = layer; g.transform.localScale = Vector3.zero;
+                var g = Mats.MakeObj("Bubble", mesh, mat, rigRoot, false);
+                g.layer = layer;
+                g.transform.localScale = Vector3.zero;
                 pool.Add(new Bub { t = g.transform, age = 1f, life = 0f });
             }
             next = Random.value * every;
@@ -142,12 +176,18 @@ namespace TF
                     if (b.t.localScale.x > 0) b.t.localScale = Vector3.zero;
                     if (next > 0) continue;
                     next = every * (0.5f + Random.value);
-                    b.age = 0; b.life = 1.3f + Random.value * 1.1f; b.size = size * (0.55f + Random.value * 0.8f); b.seed = Random.value * 10f; b.pos = transform.position;
+                    b.age = 0;
+                    b.life = 1.3f + Random.value * 1.1f;
+                    b.size = size * (0.55f + Random.value * 0.8f);
+                    b.seed = Random.value * 10f;
+                    b.pos = transform.position;
                 }
                 float u = b.age / b.life;
-                b.pos += new Vector3(Mathf.Sin(b.age * 5f + b.seed) * 0.07f, rise * (0.6f + 0.4f * u), Mathf.Cos(b.age * 4f + b.seed) * 0.05f) * (sc * dt);
+                b.pos += new Vector3(Mathf.Sin(b.age * 5f + b.seed) * 0.07f, rise * (0.6f + 0.4f * u),
+                    Mathf.Cos(b.age * 4f + b.seed) * 0.05f) * (sc * dt);
                 float pop = u > 0.94f ? 1.35f * (1f - (u - 0.94f) / 0.06f) : Mathf.SmoothStep(0.1f, 1f, u * 4f);
-                b.t.position = b.pos; b.t.localScale = Vector3.one * b.size * pop;
+                b.t.position = b.pos;
+                b.t.localScale = Vector3.one * b.size * pop;
             }
         }
     }
@@ -155,15 +195,19 @@ namespace TF
     /// <summary>The goldfish in B.L.U.B.'s bowl: hovers at the controls, leans into turns, does laps when dancing.</summary>
     public class BowlPilot : MonoBehaviour
     {
-        public CharRig rig; public Vector3 home; public float room = 0.06f;
+        public CharRig rig;
+        public Vector3 home;
+        public float room = 0.06f;
         float yaw, t, lap, lastHead;
 
         void LateUpdate()
         {
-            float dt = Time.deltaTime; if (dt <= 0 || rig == null) return;
+            float dt = Time.deltaTime;
+            if (dt <= 0 || rig == null) return;
             t += dt;
             float headYaw = rig.head != null ? rig.head.eulerAngles.y : 0;
-            float turn = Mathf.DeltaAngle(lastHead, headYaw); lastHead = headYaw;
+            float turn = Mathf.DeltaAngle(lastHead, headYaw);
+            lastHead = headYaw;
             if (Mathf.Abs(turn) < 40f) yaw = Mathf.Clamp(yaw - turn * 0.9f, -110f, 110f);
             yaw = Mathf.Lerp(yaw, Mathf.Sin(t * 0.7f) * 32f, 1 - Mathf.Exp(-3f * dt));
             bool party = rig.emote == 2;

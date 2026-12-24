@@ -83,14 +83,21 @@ namespace TF
             },
         };
 
-        public static ShopLook Get(int part, int idx) { var l = All[part]; return idx >= 0 && idx < l.Length ? l[idx] : l[0]; }
+        public static ShopLook Get(int part, int idx)
+        {
+            var l = All[part];
+            return idx >= 0 && idx < l.Length ? l[idx] : l[0];
+        }
 
         /// <summary>The picture on the card.</summary>
         public static Texture2D Swatch(int part, int idx)
         {
             var l = Get(part, idx);
             if (l.motif != Motif.None) return LookTex.Get(l, 256);
-            return part == SalesWall ? Tex.Wallpaper(l.a, l.b, 3, 1) : part == BackWall ? Tex.Wallpaper(l.a, l.b, 0, 1) : part == SalesFloor ? Tex.Tiles(l.a, l.b, l.c, 4, true) : Tex.Noisy(l.a, l.b, 3f, 7, "concrete");
+            return part == SalesWall ? Tex.Wallpaper(l.a, l.b, 3, 1)
+                : part == BackWall ? Tex.Wallpaper(l.a, l.b, 0, 1)
+                : part == SalesFloor ? Tex.Tiles(l.a, l.b, l.c, 4, true)
+                : Tex.Noisy(l.a, l.b, 3f, 7, "concrete");
         }
 
         static readonly int[] shown = new int[Parts];
@@ -98,10 +105,14 @@ namespace TF
         /// <summary>Puts what's up in the shop into a room style (0 = sales room, 1 = the back).</summary>
         public static void Style(RoomStyle st, int room)
         {
-            int w = Meta.I.look[room * 2], f = Meta.I.look[room * 2 + 1]; var wl = Get(room * 2, w); var fl = Get(room * 2 + 1, f);
-            shown[room * 2] = w; shown[room * 2 + 1] = f;
+            int w = Meta.I.look[room * 2], f = Meta.I.look[room * 2 + 1];
+            var wl = Get(room * 2, w);
+            var fl = Get(room * 2 + 1, f);
+            shown[room * 2] = w;
+            shown[room * 2 + 1] = f;
             st.trim = wl.trim;
-            st.wallLook = wl.motif == Motif.None ? null : wl; st.floorLook = fl.motif == Motif.None ? null : fl;
+            st.wallLook = wl.motif == Motif.None ? null : wl;
+            st.floorLook = fl.motif == Motif.None ? null : fl;
         }
 
         /// <summary>Someone changed the wallpaper or the floor: repaint the rooms where they stand (every peer).</summary>
@@ -113,16 +124,21 @@ namespace TF
             {
                 if (shown[room * 2] == Meta.I.look[room * 2] && shown[room * 2 + 1] == Meta.I.look[room * 2 + 1]) continue;
                 bool wall = shown[room * 2] != Meta.I.look[room * 2];
-                var go = info.lookRooms[room]; if (go == null) continue;
+                var go = info.lookRooms[room];
+                if (go == null) continue;
                 EnvArt.Repaint(go, info.lookStyles[room], () => Style(info.lookStyles[room], room));
                 any = true;
                 var c = go.transform.TransformPoint(new Vector3(0, wall ? 1.6f : 0.1f, room == 0 ? 0f : -7.7f));
                 for (int i = 0; i < 6; i++)
                 {
-                    var p = go.transform.TransformPoint(new Vector3(-6.2f + i * 2.5f, wall ? 1.2f + 0.7f * (i % 3) : 0.15f, room == 0 ? (wall ? -4.6f : -3f + (i * 37 % 7)) : (wall ? -9.8f : -9.5f + (i * 13 % 4))));
-                    Fx.Sparkle(p, 5); if (!wall) Fx.Dust(p, Vector3.up, new Color(0.9f, 0.86f, 0.78f), 5);
+                    var p = go.transform.TransformPoint(new Vector3(-6.2f + i * 2.5f, wall ? 1.2f + 0.7f * (i % 3) : 0.15f, room == 0
+                        ? (wall ? -4.6f : -3f + (i * 37 % 7))
+                        : (wall ? -9.8f : -9.5f + (i * 13 % 4))));
+                    Fx.Sparkle(p, 5);
+                    if (!wall) Fx.Dust(p, Vector3.up, new Color(0.9f, 0.86f, 0.78f), 5);
                 }
-                Sfx.At(SfxId.Whoosh, c, 1f, 0.8f); Sfx.At(SfxId.Ding, c, 0.8f);
+                Sfx.At(SfxId.Whoosh, c, 1f, 0.8f);
+                Sfx.At(SfxId.Ding, c, 0.8f);
             }
             if (any) CamShake.Add(0.08f);
         }
@@ -133,14 +149,16 @@ namespace TF
         void BuyLook(ulong from, int part, int idx)
         {
             if (part >= ShopLooks.Parts || idx >= ShopLooks.All[part].Length) return;
-            var m = Meta.I; var l = ShopLooks.All[part][idx];
+            var m = Meta.I;
+            var l = ShopLooks.All[part][idx];
             if (m.look[part] == idx) return;
             if ((m.lookOwned[part] & (1 << idx)) == 0)
             {
                 if (l.level > m.Level) { S_Toast("Requires level " + l.level + ".", ToastKind.Warn, from); return; }
                 int cost = m.Price(l.price);
                 if (m.money < cost) { S_Toast("Not enough money!", ToastKind.Bad, from); return; }
-                m.money -= cost; S_Stat(Stat.Spent, cost);
+                m.money -= cost;
+                S_Stat(Stat.Spent, cost);
                 m.lookOwned[part] |= 1 << idx;
                 S_Toast(l.name + (locId == 0 ? " is up! Looking good." : " will be up when you get home."), ToastKind.Money);
             }

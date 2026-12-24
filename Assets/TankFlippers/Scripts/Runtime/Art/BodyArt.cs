@@ -5,7 +5,8 @@ namespace TF
 {
     public class CharLook
     {
-        public Color skin = Mats.Hex("f0c8a0"), shirt = Mats.Hex("3a8ad8"), pants = Mats.Hex("3a4a6a"), hair = Mats.Hex("6a4020"), shoes = Mats.Hex("3a3030"), accent = Mats.Hex("ff8a2a");
+        public Color skin = Mats.Hex("f0c8a0"), shirt = Mats.Hex("3a8ad8"), pants = Mats.Hex("3a4a6a"), hair = Mats.Hex("6a4020"),
+            shoes = Mats.Hex("3a3030"), accent = Mats.Hex("ff8a2a");
         public Color eye = Mats.Hex("6a4a2a");  // iris
         public int hair_ = 1;       // 0 bald, 1 short, 2 long, 3 mohawk, 4 bun, 5 curly
         public int hat;             // 0 none, 1 beanie, 2 captain, 3 chef, 4 top hat, 5 bowl (robot), 6 cap, 7 tiara
@@ -45,7 +46,8 @@ namespace TF
             float chin = Mathf.Clamp01(1f - new Vector2(d.x * 1.8f, (d.y + 0.8f) * 2.2f).magnitude) * front;
             z += chin * 0.012f;
             // cheekbones: a touch wider just under the eyes
-            float cheek = Mathf.Clamp01(1f - Mathf.Abs(d.y + 0.18f) * 4.5f) * Mathf.Clamp01(Mathf.Abs(d.x) * 1.6f) * Mathf.Clamp01(d.z * 1.6f + 0.3f);
+            float cheek =
+                Mathf.Clamp01(1f - Mathf.Abs(d.y + 0.18f) * 4.5f) * Mathf.Clamp01(Mathf.Abs(d.x) * 1.6f) * Mathf.Clamp01(d.z * 1.6f + 0.3f);
             x += Mathf.Sign(d.x) * cheek * 0.012f;
             // flatter face plane and a slightly flatter back of the head
             if (d.z > 0) z -= Mathf.Clamp01(d.z - 0.55f) * 0.022f;
@@ -71,7 +73,8 @@ namespace TF
 
         /// <summary>Smooth sphere-topology mesh from a shape function (unit dir -> local offset) with
         /// normals from the surface derivatives. thetaMax(phi) limits the cap (hair), 180 = full sphere.</summary>
-        public static Vector3[,] Blob(MB mb, Vector3 center, System.Func<Vector3, Vector3> shape, int lat, int lon, System.Func<Vector3, Vector3, Color32> color, System.Func<float, float> thetaMax = null, bool mirrored = false)
+        public static Vector3[,] Blob(MB mb, Vector3 center, System.Func<Vector3, Vector3> shape, int lat, int lon,
+            System.Func<Vector3, Vector3, Color32> color, System.Func<float, float> thetaMax = null, bool mirrored = false)
         {
             var P = new Vector3[lat + 1, lon + 1];
             var D = new Vector3[lat + 1, lon + 1];
@@ -114,7 +117,10 @@ namespace TF
             for (int j = 0; j < lat; j++)
                 for (int i = 0; i < lon; i++)
                 {
-                    var a = P[j, i] + SkullC; var b = P[j, i + 1] + SkullC; var c = P[j + 1, i + 1] + SkullC; var d = P[j + 1, i] + SkullC;
+                    var a = P[j, i] + SkullC;
+                    var b = P[j, i + 1] + SkullC;
+                    var c = P[j + 1, i + 1] + SkullC;
+                    var d = P[j + 1, i] + SkullC;
                     if (a.z + b.z + c.z + d.z < 0) continue;
                     best = Mathf.Max(best, TriZ(a, b, c, x, y), TriZ(a, c, d, x, y));
                 }
@@ -145,7 +151,9 @@ namespace TF
             var P = Blob(hb, SkullC, d => HeadShape(d, jaw), 22, 30, (d, p) =>
             {
                 float ch = 0;
-                for (int s = -1; s <= 1; s += 2) ch = Mathf.Max(ch, Mathf.Clamp01(1f - new Vector2(d.x - s * 0.52f, d.y + 0.32f).magnitude * 3.2f) * Mathf.Clamp01(d.z * 2f));
+                for (int s = -1; s <= 1; s += 2)
+                    ch = Mathf.Max(ch,
+                        Mathf.Clamp01(1f - new Vector2(d.x - s * 0.52f, d.y + 0.32f).magnitude * 3.2f) * Mathf.Clamp01(d.z * 2f));
                 return Mix(skin, blush, ch);
             });
             // ---- nose: bridge, rounded tip, nostril wings
@@ -158,7 +166,8 @@ namespace TF
             for (int s = -1; s <= 1; s += 2)
             {
                 hb.Sphere(new Vector3(s * 0.019f * ns, tipY - 0.006f, tipZ - 0.002f), new Vector3(0.013f, 0.012f, 0.014f) * ns, skin, 5, 8);
-                hb.Sphere(new Vector3(s * 0.009f * ns, tipY - 0.017f * ns, tipZ + 0.006f), new Vector3(0.006f, 0.004f, 0.006f) * ns, Mats.Shade(skin, 0.45f), 4, 6);
+                hb.Sphere(new Vector3(s * 0.009f * ns, tipY - 0.017f * ns, tipZ + 0.006f), new Vector3(0.006f, 0.004f, 0.006f) * ns,
+                    Mats.Shade(skin, 0.45f), 4, 6);
             }
             float my = 0.043f, mz = FaceZ(P, 0, my);
             if (face) FaceParts(hb, l, P, 0);
@@ -184,7 +193,9 @@ namespace TF
                     return HeadShape(m, jaw) * bush + new Vector3(0, -0.012f * Mathf.Clamp01(d.y), 0.008f);
                 }, 12, 26, (d, p) => Mix(hair, Mats.Shade(hair, 0.84f), Mathf.Clamp01(d.y)), ph => BeardLine(ph), true);
                 hb.Sphere(new Vector3(0, my + 0.015f, mz + 0.008f), new Vector3(0.048f, 0.013f, 0.017f), Mats.Shade(hair, 0.95f), 5, 10);
-                for (int s = -1; s <= 1; s += 2) hb.Sphere(new Vector3(s * 0.04f, my + 0.004f, mz + 0.001f), new Vector3(0.022f, 0.013f, 0.015f), Mats.Shade(hair, 0.95f), 5, 8);
+                for (int s = -1; s <= 1; s += 2)
+                    hb.Sphere(new Vector3(s * 0.04f, my + 0.004f, mz + 0.001f), new Vector3(0.022f, 0.013f, 0.015f),
+                        Mats.Shade(hair, 0.95f), 5, 8);
             }
             if (l.extra == 2)
             {
@@ -211,10 +222,13 @@ namespace TF
                     hb.Push(new Vector3(x, EyeY, z), Quaternion.Euler(90, 0, 0));
                     hb.Torus(Vector3.zero, 0.034f, 0.0055f, 16, 4, frame);
                     hb.Pop();
-                    var arm = new List<Vector3> { new Vector3(s * (EyeX + 0.034f), EyeY + 0.004f, z - 0.002f), new Vector3(s * 0.15f, EyeY + 0.006f, z - 0.06f), new Vector3(s * 0.163f, EyeY - 0.005f, -0.01f) };
+                    var arm = new List<Vector3> { new Vector3(s * (EyeX + 0.034f), EyeY + 0.004f, z - 0.002f),
+                        new Vector3(s * 0.15f, EyeY + 0.006f, z - 0.06f), new Vector3(s * 0.163f, EyeY - 0.005f, -0.01f) };
                     hb.Tube(arm, new[] { 0.004f, 0.004f, 0.004f }, 4, frame);
                 }
-                hb.Tube(new List<Vector3> { new Vector3(-0.025f, EyeY + 0.006f, FaceZ(P, 0, EyeY) + 0.022f), new Vector3(0, EyeY + 0.011f, FaceZ(P, 0, EyeY) + 0.026f), new Vector3(0.025f, EyeY + 0.006f, FaceZ(P, 0, EyeY) + 0.022f) }, new[] { 0.004f, 0.004f, 0.004f }, 4, frame);
+                hb.Tube(new List<Vector3> { new Vector3(-0.025f, EyeY + 0.006f, FaceZ(P, 0, EyeY) + 0.022f),
+                    new Vector3(0, EyeY + 0.011f, FaceZ(P, 0, EyeY) + 0.026f),
+                    new Vector3(0.025f, EyeY + 0.006f, FaceZ(P, 0, EyeY) + 0.022f) }, new[] { 0.004f, 0.004f, 0.004f }, 4, frame);
             }
             Hat(hb, l, acc);
             return P;
@@ -238,29 +252,47 @@ namespace TF
             // a curve on the face: f(u) for u in 0..1 gives (x, y)
             void Curve(System.Func<float, Vector2> f, int n, float r0, float r1, Color32 c, float off = 0.0015f)
             {
-                var pts = new List<Vector3>(); var rad = new List<float>();
-                for (int i = 0; i <= n; i++) { float u = i / (float)n; var q = f(u); pts.Add(On(q.x, q.y, off)); rad.Add(Mathf.Lerp(r0, r1, Mathf.Sin(u * Mathf.PI))); }
+                var pts = new List<Vector3>();
+                var rad = new List<float>();
+                for (int i = 0; i <= n; i++)
+                {
+                    float u = i / (float)n;
+                    var q = f(u);
+                    pts.Add(On(q.x, q.y, off));
+                    rad.Add(Mathf.Lerp(r0, r1, Mathf.Sin(u * Mathf.PI)));
+                }
                 hb.Tube(pts, rad, 5, c);
             }
             // an open mouth: dark fill (an outline fan) on the face, with a lip rim
             void Open(System.Func<float, Vector2> outline, int n, Color32 rim, float rimR)
             {
-                var pts = new List<Vector3>(); Vector3 cen = Vector3.zero;
-                for (int i = 0; i <= n; i++) { var q = outline(i / (float)n); var v = On(q.x, q.y, 0.0012f); pts.Add(v); cen += v; }
-                cen /= pts.Count; cen.z -= 0.004f;
+                var pts = new List<Vector3>();
+                Vector3 cen = Vector3.zero;
+                for (int i = 0; i <= n; i++)
+                {
+                    var q = outline(i / (float)n);
+                    var v = On(q.x, q.y, 0.0012f);
+                    pts.Add(v);
+                    cen += v;
+                }
+                cen /= pts.Count;
+                cen.z -= 0.004f;
                 hb.FlatFan(pts, cen, Mats.Shade(dark, 0.6f), dark, Vector3.forward);
-                var rr = new List<float>(); var rp = new List<Vector3>();
+                var rr = new List<float>();
+                var rp = new List<Vector3>();
                 foreach (var v in pts) { rp.Add(v + new Vector3(0, 0, 0.0008f)); rr.Add(rimR); }
                 hb.Tube(rp, rr, 5, rim, false);
             }
-            Vector2 Ell(float u, float cx, float cy, float rx, float ry) => new Vector2(cx + Mathf.Cos(u * Mathf.PI * 2) * rx, cy + Mathf.Sin(u * Mathf.PI * 2) * ry);
+            Vector2 Ell(float u, float cx, float cy, float rx, float ry) =>
+                new Vector2(cx + Mathf.Cos(u * Mathf.PI * 2) * rx, cy + Mathf.Sin(u * Mathf.PI * 2) * ry);
 
             // ---- mouth
             switch (expr)
             {
                 default: // neutral: soft smile line, upper/lower lip
                     {
-                        var ln = new List<Vector3>(); var rad = new List<float>();
+                        var ln = new List<Vector3>();
+                        var rad = new List<float>();
                         for (int i = 0; i <= 8; i++)
                         {
                             float u = i / 8f * 2f - 1f, x = u * 0.034f;
@@ -269,7 +301,8 @@ namespace TF
                         }
                         hb.Tube(ln, rad, 6, line);
                         hb.Sphere(new Vector3(0, my - 0.012f, mz - 0.004f), new Vector3(0.024f, 0.009f, 0.011f), lip, 5, 10);
-                        hb.Sphere(new Vector3(0, my + 0.007f, mz - 0.003f), new Vector3(0.022f, 0.005f, 0.008f), Mix(lip, skin, 0.4f), 4, 10);
+                        hb.Sphere(new Vector3(0, my + 0.007f, mz - 0.003f), new Vector3(0.022f, 0.005f, 0.008f), Mix(lip, skin, 0.4f), 4,
+                            10);
                         break;
                     }
                 case ExprShocked: // a round "O"
@@ -280,8 +313,12 @@ namespace TF
                     Open(u => Ell(u, 0, my - 0.004f, 0.029f, 0.0105f), 20, Mats.Shade(lip, 0.85f), 0.0042f);
                     hb.Sphere(On(0, my - 0.004f, 0.0006f), new Vector3(0.026f, 0.0085f, 0.0035f), teeth, 4, 12);
                     Curve(u => new Vector2((u * 2 - 1) * 0.024f, my - 0.004f), 6, 0.0011f, 0.0013f, Mats.Shade(teeth, 0.6f), 0.0042f);
-                    for (int k = -2; k <= 2; k++) Curve(u => new Vector2(k * 0.0085f, my - 0.011f + u * 0.014f), 2, 0.0009f, 0.0011f, Mats.Shade(teeth, 0.65f), 0.0042f);
-                    for (int k = -1; k <= 1; k += 2) Curve(u => new Vector2(k * (0.03f + u * 0.008f), my - 0.004f - u * u * 0.011f), 4, 0.0026f, 0.003f, line, 0.001f); // corners pulled down
+                    for (int k = -2; k <= 2; k++)
+                        Curve(u => new Vector2(k * 0.0085f, my - 0.011f + u * 0.014f), 2, 0.0009f, 0.0011f, Mats.Shade(teeth, 0.65f),
+                            0.0042f);
+                    for (int k = -1; k <= 1; k += 2)
+                        // corners pulled down
+                        Curve(u => new Vector2(k * (0.03f + u * 0.008f), my - 0.004f - u * u * 0.011f), 4, 0.0026f, 0.003f, line, 0.001f);
                     break;
                 case ExprLaugh: // big open "D" with upper teeth and a tongue
                     {
@@ -295,15 +332,20 @@ namespace TF
                         hb.Sphere(On(0, my + 0.0035f, 0.0004f), new Vector3(0.028f, 0.0055f, 0.004f), teeth, 4, 12);
                         hb.Sphere(On(0, my - 0.016f, -0.0006f), new Vector3(0.019f, 0.008f, 0.005f), tongue, 5, 10);
                         // happy cheeks
-                        for (int k = -1; k <= 1; k += 2) hb.Sphere(On(k * 0.062f, my + 0.032f, -0.006f), new Vector3(0.024f, 0.016f, 0.014f), Mix(skin, new Color32(240, 110, 110, 255), 0.35f), 5, 8);
+                        for (int k = -1; k <= 1; k += 2)
+                            hb.Sphere(On(k * 0.062f, my + 0.032f, -0.006f), new Vector3(0.024f, 0.016f, 0.014f),
+                                Mix(skin, new Color32(240, 110, 110, 255), 0.35f), 5, 8);
                         break;
                     }
                 case ExprSputter: // puffed cheeks, small open mouth to one side (spitting water)
                     Open(u => Ell(u, 0.009f, my - 0.003f, 0.012f, 0.009f), 14, lip, 0.0045f);
-                    for (int k = -1; k <= 1; k += 2) hb.Sphere(On(k * 0.058f, my + 0.012f, -0.012f), new Vector3(0.032f, 0.027f, 0.024f), Mix(skin, new Color32(240, 120, 120, 255), 0.2f), 6, 10);
+                    for (int k = -1; k <= 1; k += 2)
+                        hb.Sphere(On(k * 0.058f, my + 0.012f, -0.012f), new Vector3(0.032f, 0.027f, 0.024f),
+                            Mix(skin, new Color32(240, 120, 120, 255), 0.2f), 6, 10);
                     break;
                 case ExprDizzy: // wobbly line with the tongue poking out
-                    Curve(u => new Vector2((u * 2 - 1) * 0.033f, my - 0.004f + Mathf.Sin(u * Mathf.PI * 3) * 0.0045f), 12, 0.0026f, 0.0036f, line);
+                    Curve(u => new Vector2((u * 2 - 1) * 0.033f, my - 0.004f + Mathf.Sin(u * Mathf.PI * 3) * 0.0045f), 12, 0.0026f, 0.0036f,
+                        line);
                     hb.Sphere(On(0.014f, my - 0.011f, 0.002f), new Vector3(0.009f, 0.011f, 0.005f), tongue, 5, 8);
                     break;
             }
@@ -315,13 +357,19 @@ namespace TF
                 switch (expr)
                 {
                     case ExprLaugh: // happy closed arcs  ^ ^
-                        Curve(u => new Vector2(ex + (u * 2 - 1) * 0.026f, EyeY - 0.006f + Mathf.Sin(u * Mathf.PI) * 0.014f), 8, 0.0035f, 0.0045f, ink, 0.003f);
+                        Curve(u => new Vector2(ex + (u * 2 - 1) * 0.026f, EyeY - 0.006f + Mathf.Sin(u * Mathf.PI) * 0.014f), 8, 0.0035f,
+                            0.0045f, ink, 0.003f);
                         break;
                     case ExprSputter: // squeezed shut  > <
-                        Curve(u => new Vector2(ex + s * (Mathf.Abs(u * 2 - 1) * 0.036f - 0.014f), EyeY + (u * 2 - 1) * 0.012f), 6, 0.0034f, 0.004f, ink, 0.003f);
+                        Curve(u => new Vector2(ex + s * (Mathf.Abs(u * 2 - 1) * 0.036f - 0.014f), EyeY + (u * 2 - 1) * 0.012f), 6, 0.0034f,
+                            0.004f, ink, 0.003f);
                         break;
                     case ExprDizzy: // spirals
-                        Curve(u => { float a = u * Mathf.PI * 4.5f * s, r = 0.003f + u * 0.02f; return new Vector2(ex + Mathf.Cos(a) * r, EyeY + Mathf.Sin(a) * r); }, 28, 0.0022f, 0.0028f, ink, 0.003f);
+                        Curve(u =>
+                        {
+                            float a = u * Mathf.PI * 4.5f * s, r = 0.003f + u * 0.02f;
+                            return new Vector2(ex + Mathf.Cos(a) * r, EyeY + Mathf.Sin(a) * r);
+                        }, 28, 0.0022f, 0.0028f, ink, 0.003f);
                         break;
                 }
             }
@@ -334,12 +382,23 @@ namespace TF
                 switch (expr)
                 {
                     case ExprShocked: lift = 0.015f; arch = 0.014f; break;
-                    case ExprAngry: inner = -0.012f; outer = 0.008f; arch = 0.002f; thick = 1.3f; break;
+                    case ExprAngry:
+                        inner = -0.012f;
+                        outer = 0.008f;
+                        arch = 0.002f;
+                        thick = 1.3f;
+                        break;
                     case ExprLaugh: lift = 0.008f; arch = 0.012f; break;
-                    case ExprSputter: inner = 0.011f; outer = -0.006f; arch = 0.003f; thick = 1.1f; break;
+                    case ExprSputter:
+                        inner = 0.011f;
+                        outer = -0.006f;
+                        arch = 0.003f;
+                        thick = 1.1f;
+                        break;
                     case ExprDizzy: lift = s > 0 ? 0.012f : -0.004f; arch = s > 0 ? 0.012f : 0.004f; break;
                 }
-                var bp = new List<Vector3>(); var br = new List<float>();
+                var bp = new List<Vector3>();
+                var br = new List<float>();
                 for (int i = 0; i <= 5; i++)
                 {
                     float u = i / 5f, x = s * (0.03f + u * 0.055f);
@@ -380,15 +439,23 @@ namespace TF
             switch (l.hair_)
             {
                 case 1: // short, neat, slightly tousled fringe
-                    Blob(hb, SkullC, d => Scalp(d, 0.02f * Mathf.Clamp01(d.y)), 14, 28, (d, p) => Mix(hair, dark, Mathf.Clamp01(-d.y + 0.2f)), ph => Hairline(ph, 62, 86, 112));
-                    for (int i = 0; i < 4; i++) { float x = -0.07f + i * 0.045f; hb.Sphere(SkullC + new Vector3(x, 0.135f - Mathf.Abs(x) * 0.25f, 0.12f), new Vector3(0.04f, 0.03f, 0.035f), hair, 5, 8); }
+                    Blob(hb, SkullC, d => Scalp(d, 0.02f * Mathf.Clamp01(d.y)), 14, 28,
+                        (d, p) => Mix(hair, dark, Mathf.Clamp01(-d.y + 0.2f)), ph => Hairline(ph, 62, 86, 112));
+                    for (int i = 0; i < 4; i++)
+                    {
+                        float x = -0.07f + i * 0.045f;
+                        hb.Sphere(SkullC + new Vector3(x, 0.135f - Mathf.Abs(x) * 0.25f, 0.12f), new Vector3(0.04f, 0.03f, 0.035f), hair, 5,
+                            8);
+                    }
                     break;
                 case 2: // long: scalp + a curtain down the back past the shoulders + side strands
                     Blob(hb, SkullC, d => Scalp(d, 0.025f), 14, 28, (d, p) => hair, ph => Hairline(ph, 58, 95, 120));
                     hb.Push(SkullC + new Vector3(0, -0.05f, -0.06f));
-                    Blob(hb, Vector3.zero, d => new Vector3(d.x * 0.17f, d.y * 0.2f - Mathf.Clamp01(-d.y) * 0.05f, d.z * 0.12f - 0.02f), 12, 20, (d, p) => Mix(hair, dark, Mathf.Clamp01(-d.y)));
+                    Blob(hb, Vector3.zero, d => new Vector3(d.x * 0.17f, d.y * 0.2f - Mathf.Clamp01(-d.y) * 0.05f, d.z * 0.12f - 0.02f), 12,
+                        20, (d, p) => Mix(hair, dark, Mathf.Clamp01(-d.y)));
                     hb.Pop();
-                    for (int s = -1; s <= 1; s += 2) hb.Sphere(SkullC + new Vector3(s * 0.15f, -0.05f, 0.02f), new Vector3(0.035f, 0.11f, 0.05f), hair, 6, 8);
+                    for (int s = -1; s <= 1; s += 2)
+                        hb.Sphere(SkullC + new Vector3(s * 0.15f, -0.05f, 0.02f), new Vector3(0.035f, 0.11f, 0.05f), hair, 6, 8);
                     if (l.hat == 0) hb.Sphere(SkullC + new Vector3(0.03f, 0.125f, 0.12f), new Vector3(0.1f, 0.04f, 0.05f), hair, 6, 10);
                     break;
                 case 3: // mohawk: shaved sides (stubble shell) + a crest of spikes
@@ -461,7 +528,9 @@ namespace TF
                         var p = SkullC + new Vector3(Mathf.Sin(a) * 0.15f, 0.13f, Mathf.Cos(a) * 0.12f);
                         hb.Cone(p, 0.05f + (i == 2 ? 0.04f : 0), 0.012f, 4, (Color32)Mats.Hex("ffd040"));
                     }
-                    hb.Push(SkullC + new Vector3(0, 0.12f, 0)); hb.Torus(Vector3.zero, 0.15f, 0.008f, 20, 4, (Color32)Mats.Hex("ffd040")); hb.Pop();
+                    hb.Push(SkullC + new Vector3(0, 0.12f, 0));
+                    hb.Torus(Vector3.zero, 0.15f, 0.008f, 20, 4, (Color32)Mats.Hex("ffd040"));
+                    hb.Pop();
                     break;
             }
         }
@@ -476,14 +545,19 @@ namespace TF
                 var c = new Vector3(s * EyeX, EyeY, 0.132f);
                 eb.Sphere(c, new Vector3(0.031f, 0.029f, 0.021f), (Color32)Mats.Hex("fbf8f2"), 8, 10);
                 eb.Sphere(c + new Vector3(s * 0.002f, -0.002f, 0.0175f), new Vector3(0.0165f, 0.0175f, 0.006f), iris, 6, 10);
-                eb.Sphere(c + new Vector3(s * 0.002f, -0.002f, 0.0215f), new Vector3(0.0085f, 0.009f, 0.004f), (Color32)Mats.Hex("14141c"), 5, 8);
+                eb.Sphere(c + new Vector3(s * 0.002f, -0.002f, 0.0215f), new Vector3(0.0085f, 0.009f, 0.004f), (Color32)Mats.Hex("14141c"),
+                    5, 8);
                 eb.Sphere(c + new Vector3(s * 0.002f + 0.006f, 0.005f, 0.025f), 0.0034f, Mats.Glow(new Color32(255, 255, 255, 255)), 3, 5);
                 // upper lid (skin) over the top of the eyeball, plus a dark lash line
                 eb.Push(c + new Vector3(0, 0.014f, 0.0f), Quaternion.Euler(-22, 0, 0));
                 eb.Sphere(Vector3.zero, new Vector3(0.033f, 0.016f, 0.023f), Mats.Shade(skin, 0.97f), 6, 10);
                 eb.Pop();
                 var lash = new List<Vector3>();
-                for (int i = 0; i <= 6; i++) { float u = i / 6f * 2f - 1f; lash.Add(c + new Vector3(u * 0.03f, 0.0175f - u * u * 0.009f, 0.017f - u * u * 0.007f)); }
+                for (int i = 0; i <= 6; i++)
+                {
+                    float u = i / 6f * 2f - 1f;
+                    lash.Add(c + new Vector3(u * 0.03f, 0.0175f - u * u * 0.009f, 0.017f - u * u * 0.007f));
+                }
                 eb.Tube(lash, new[] { 0.002f, 0.003f, 0.0034f, 0.0034f, 0.0034f, 0.003f, 0.0026f }, 4, (Color32)Mats.Hex("2a1c18"));
                 // soft lower lid
                 eb.Push(c + new Vector3(0, -0.026f, 0.003f), Quaternion.Euler(20, 0, 0));
@@ -495,7 +569,8 @@ namespace TF
         // ------------------------------------------------------------------ hands
         /// <summary>A human hand in hand space: wrist at the origin, fingers along +z, palm facing -y,
         /// thumb on the -x side (a right hand; mirror with right=false). curl 0 = open, 1 = fist.</summary>
-        public static void Hand(MB mb, Vector3 at, Quaternion rot, float scale, float curl, Color32 skin, bool right = true, Color32? nails = null, float thumbCurl = -1f)
+        public static void Hand(MB mb, Vector3 at, Quaternion rot, float scale, float curl, Color32 skin, bool right = true,
+            Color32? nails = null, float thumbCurl = -1f)
         {
             float sx = right ? 1f : -1f;
             int tri0 = mb.TriCount;
@@ -517,7 +592,8 @@ namespace TF
                 float a = 0;
                 float[] seg = { 0.43f, 0.31f, 0.26f };
                 float[] bend = { 0.6f, 1.0f, 0.8f };
-                var pts = new List<Vector3> { p }; var rs = new List<float> { fr[i] * 1.05f };
+                var pts = new List<Vector3> { p };
+                var rs = new List<float> { fr[i] * 1.05f };
                 mb.Sphere(p, fr[i] * 1.12f, knuckle, 5, 7);
                 for (int k = 0; k < 3; k++)
                 {
@@ -525,13 +601,17 @@ namespace TF
                     var dir = new Vector3(0, -Mathf.Sin(a * Mathf.Deg2Rad), Mathf.Cos(a * Mathf.Deg2Rad));
                     dir.x = (i - 1.5f) * 0.05f * (1f - c);
                     p += dir.normalized * fl[i] * seg[k];
-                    pts.Add(p); rs.Add(fr[i] * (1f - k * 0.09f));
+                    pts.Add(p);
+                    rs.Add(fr[i] * (1f - k * 0.09f));
                     mb.Sphere(p, fr[i] * (1f - k * 0.09f) * 1.02f, k == 2 ? skin : knuckle, 4, 6);
                 }
                 mb.Tube(pts, rs, 6, skin, false);
                 if (nails.HasValue)
                 {
-                    var last = pts[3]; var prev = pts[2]; var nd = (last - prev).normalized; var up = Vector3.Cross(Vector3.right, nd);
+                    var last = pts[3];
+                    var prev = pts[2];
+                    var nd = (last - prev).normalized;
+                    var up = Vector3.Cross(Vector3.right, nd);
                     mb.Sphere(last - nd * 0.004f + up * fr[i] * 0.7f, new Vector3(fr[i] * 0.8f, 0.002f, fr[i] * 0.9f), nails.Value, 3, 6);
                 }
             }

@@ -24,7 +24,8 @@ namespace TF
         /// <summary>The other player nearest along the ray (capsule test, scaled bodies; tiny ones are easier to hit).</summary>
         NetPlayer PlayerOnRay(Vector3 o, Vector3 d, float max, bool tinyOnly)
         {
-            NetPlayer best = null; float bestT = max;
+            NetPlayer best = null;
+            float bestT = max;
             foreach (var p in NetPlayer.All)
             {
                 if (p == null || p == np) continue;
@@ -37,7 +38,8 @@ namespace TF
                 if (!RayCapsule(o, d, a, b, r, out float t) || t > bestT) continue;
                 var hitP = o + d * t;
                 if (Physics.Linecast(o, hitP - d * 0.05f, Layers.World, QueryTriggerInteraction.Ignore)) continue;
-                bestT = t; best = p;
+                bestT = t;
+                best = p;
             }
             return best;
         }
@@ -46,7 +48,8 @@ namespace TF
         {
             // closest points between the ray and the segment, good enough for picking
             t = 0;
-            var ab = b - a; var ao = o - a;
+            var ab = b - a;
+            var ao = o - a;
             float abab = Vector3.Dot(ab, ab), abd = Vector3.Dot(ab, d), abao = Vector3.Dot(ab, ao), dao = Vector3.Dot(d, ao);
             float den = abab - abd * abd;
             float s = den > 1e-6f ? Mathf.Clamp01((abao - abd * dao) / den) : 0f;
@@ -68,9 +71,16 @@ namespace TF
             {
                 byte st = World.I.TinyState(target.OwnerClientId);
                 targetName = target.PlayerName + (st != 0 ? " (tiny)" : "");
-                prompt = st == World.TinyFloor ? "[LMB] Zap back to full size   [E] Pick up" : st != 0 ? "" : "[LMB] SHRINK " + target.PlayerName;
+                prompt = st == World.TinyFloor ? "[LMB] Zap back to full size   [E] Pick up"
+                    : st != 0 ? ""
+                    : "[LMB] SHRINK " + target.PlayerName;
             }
-            else if (solo && aimTank != null && aimTank.v != null) { targetName = "Tank"; prompt = "[RMB] Shrink yourself and dive in!"; prompt2 = "Snails / crust inside: " + (World.I.GrowthCount(aimTank.id)); }
+            else if (solo && aimTank != null && aimTank.v != null)
+            {
+                targetName = "Tank";
+                prompt = "[RMB] Shrink yourself and dive in!";
+                prompt2 = "Snails / crust inside: " + (World.I.GrowthCount(aimTank.id));
+            }
             else prompt = solo ? "Aim at a tank: [RMB] shrinks you and dives in" : "[LMB] Zap a friend down to pocket size";
             if (In.LMBDown && zapCd <= 0)
             {
@@ -85,7 +95,8 @@ namespace TF
                 else
                 {
                     var from = vm != null && vm.nozzle != null ? vm.nozzle.position : origin + dir * 0.5f;
-                    var end = Physics.Raycast(origin, dir, out var mh, 16f, Layers.Aim, QueryTriggerInteraction.Ignore) ? mh.point : origin + dir * 16f;
+                    var end = Physics.Raycast(origin, dir, out var mh, 16f, Layers.Aim, QueryTriggerInteraction.Ignore) ? mh.point
+                        : origin + dir * 16f;
                     ShrinkBeam.Play(from, end);
                     Sfx.Play(SfxId.Sad, 0.25f, 1.6f);
                 }
@@ -93,7 +104,8 @@ namespace TF
             if (In.RMBDown && zapCd <= 0)
             {
                 zapCd = 1f;
-                if (!solo) HUD.Toast("Teamwork! Someone zaps YOU, then carries you to the tank. (Self-diving is for solo play.)", ToastKind.Info);
+                if (!solo)
+                    HUD.Toast("Teamwork! Someone zaps YOU, then carries you to the tank. (Self-diving is for solo play.)", ToastKind.Info);
                 else if (aimTank != null)
                 {
                     int tid = aimTank.id;
@@ -132,39 +144,62 @@ namespace TF
             var cp = NetPlayer.Get(carried);
             string nm = cp != null ? cp.PlayerName : "your friend";
             prompt2 = "[G] Put " + nm + " down   [RMB] Throw " + nm;
-            if (In.RMBDown) { Cmd(w => w.B(TF.Cmd.Tiny).B(8).U(carried).I(-1).F(0)); if (vm != null) vm.Grab(); return false; }
+            if (In.RMBDown)
+            {
+                Cmd(w => w.B(TF.Cmd.Tiny).B(8).U(carried).I(-1).F(0));
+                if (vm != null) vm.Grab();
+                return false;
+            }
             if (aimTank != null && aimTank.v != null)
             {
                 targetName = "Tank";
-                if (aimTank.Land) prompt = "In there they'd be a snack!"; else if (aimTank.level < 0.15f) prompt = "No water to swim in!";
+                if (aimTank.Land) prompt = "In there they'd be a snack!";
+                else if (aimTank.level < 0.15f) prompt = "No water to swim in!";
                 else
                 {
                     prompt = "[E] Drop " + nm + " into the tank";
-                    if (In.Down(Key.E)) { int tid = aimTank.id; Cmd(w => w.B(TF.Cmd.Tiny).B(3).U(carried).I(tid).F(0)); if (vm != null) vm.Grab(); }
+                    if (In.Down(Key.E))
+                    {
+                        int tid = aimTank.id;
+                        Cmd(w => w.B(TF.Cmd.Tiny).B(3).U(carried).I(tid).F(0));
+                        if (vm != null) vm.Grab();
+                    }
                 }
             }
             else { targetName = nm + " (in your hand)"; prompt = "Carry them to a tank"; }
             return false;
         }
 
-        static float TierMul(ToolId t) { int tier = t == ToolId.Hands ? 1 : Meta.I.ToolTier(t); return tier >= 3 ? 1.8f : tier == 2 ? 1.35f : 1f; }
+        static float TierMul(ToolId t)
+        {
+            int tier = t == ToolId.Hands ? 1 : Meta.I.ToolTier(t);
+            return tier >= 3 ? 1.8f : tier == 2 ? 1.35f : 1f;
+        }
 
         /// <summary>Tools a tiny diver can take into a tank.</summary>
-        public static bool TinyToolOk(ToolId t) => t == ToolId.Hands || t == ToolId.Pickaxe || t == ToolId.Sponge || t == ToolId.Brush || t == ToolId.GravelVac;
+        public static bool TinyToolOk(ToolId t) => t == ToolId.Hands || t == ToolId.Pickaxe || t == ToolId.Sponge || t == ToolId.Brush
+            || t == ToolId.GravelVac;
 
         /// <summary>How a tool works at tiny size: scrub radius / strength, which surfaces, crust damage per chip,
         /// whether it gets snails off.</summary>
         struct TinyTool { public float rad, str, chip, pull; public bool glass, decor, gravel; public string verb; }
+
         static TinyTool TinyStats(ToolId t)
         {
             // radii match the tiny tool in the diver's hand (a texel or two of the glass dirt), not the full-size one
             switch (t)
             {
-                case ToolId.Sponge: return new TinyTool { rad = 0.009f, str = 230, chip = 0f, pull = 0f, glass = true, decor = true, verb = "Wipe" };
-                case ToolId.Brush: return new TinyTool { rad = 0.0085f, str = 255, chip = 0.3f, pull = 1.6f, glass = true, decor = true, gravel = true, verb = "Brush" };
-                case ToolId.GravelVac: return new TinyTool { rad = 0.013f, str = 230, chip = 0f, pull = 3f, gravel = true, verb = "Vacuum" };
+                case ToolId.Sponge:
+                    return new TinyTool { rad = 0.009f, str = 230, chip = 0f, pull = 0f, glass = true, decor = true, verb = "Wipe" };
+                case ToolId.Brush:
+                    return new TinyTool { rad = 0.0085f, str = 255, chip = 0.3f, pull = 1.6f, glass = true, decor = true, gravel = true,
+                        verb = "Brush" };
+                case ToolId.GravelVac:
+                    return new TinyTool { rad = 0.013f, str = 230, chip = 0f, pull = 3f, gravel = true, verb = "Vacuum" };
                 case ToolId.Pickaxe: return new TinyTool { rad = 0f, str = 0, chip = 0f, pull = 0.8f, verb = "" };
-                default: return new TinyTool { rad = 0.006f, str = 130, chip = 0f, pull = 1f, glass = true, decor = true, gravel = true, verb = "Scrub" };
+                default:
+                    return new TinyTool { rad = 0.006f, str = 130, chip = 0f, pull = 1f, glass = true, decor = true, gravel = true,
+                        verb = "Scrub" };
             }
         }
 
@@ -179,7 +214,13 @@ namespace TF
                 tinyWorkT += dt * 1.3f; // 2.6 hp a second
                 drillSfxT -= dt;
                 if (drillSfxT <= 0) { drillSfxT = 0.08f; Sfx.Play(SfxId.Pump, 0.16f, Random.Range(2.5f, 2.9f)); }
-                if (Random.value < 0.5f) { Fx.Scale = 0.22f; Fx.Dust(g.v.Centre, (PlayerController.Cam.transform.position - g.v.Centre).normalized, new Color(0.92f, 0.9f, 0.82f), 1); Fx.Scale = 1f; }
+                if (Random.value < 0.5f)
+                {
+                    Fx.Scale = 0.22f;
+                    Fx.Dust(g.v.Centre, (PlayerController.Cam.transform.position - g.v.Centre).normalized, new Color(0.92f, 0.9f, 0.82f),
+                        1);
+                    Fx.Scale = 1f;
+                }
                 CamShake.Add(0.004f);
                 while (tinyWorkT >= 0.25f)
                 {
@@ -223,7 +264,8 @@ namespace TF
                     break;
                 case ToolId.GravelVac:
                     {
-                        var toEye = cam.position - p; toEye.y = 0;
+                        var toEye = cam.position - p;
+                        toEye.y = 0;
                         axis = (Vector3.up + (toEye.sqrMagnitude > 1e-6f ? toEye.normalized : Vector3.back) * 0.6f).normalized;
                         wt.PosePole(p + wob * 0.5f + Vector3.down * 0.012f * S, n, axis, Vector3.zero, 0.55f);
                         wt.SetClog(0.4f + Mathf.Sin(Time.time * 6f) * 0.1f, Time.deltaTime);
@@ -238,8 +280,14 @@ namespace TF
         // ------------------------------------------------------------------ the tiny player
         bool TinyUpdate(Transform cam, float dt)
         {
-            TinyScrubbing = false; Drilling = false;
-            if ((!In.LMB || tool != ToolId.Pickaxe) && PickPhase > 0f) { PickPhase += dt / 0.42f; if (PickPhase >= 1f) PickPhase = 0f; } // finish the swing
+            TinyScrubbing = false;
+            Drilling = false;
+            // finish the swing
+            if ((!In.LMB || tool != ToolId.Pickaxe) && PickPhase > 0f)
+            {
+                PickPhase += dt / 0.42f;
+                if (PickPhase >= 1f) PickPhase = 0f;
+            }
             var me = World.I.TinyOf(NetBoot.LocalId);
             if (me == null) return false;
             if (me.state != World.TinyTank ? tool != ToolId.Hands : !TinyToolOk(tool)) SetTool(ToolId.Hands);
@@ -256,7 +304,12 @@ namespace TF
             {
                 prompt = "You're TINY!   [Hold R] grow back";
                 prompt2 = NetPlayer.All.Count > 1 ? "Or get a friend to pick you up ([E]) and drop you into a tank" : "";
-                if (In.G(Key.R)) { growHoldT += dt; prompt = "Growing... " + Mathf.RoundToInt(growHoldT / 0.8f * 100) + "%"; if (growHoldT >= 0.8f) { growHoldT = -99f; Cmd(w => w.B(TF.Cmd.Tiny).B(6).U(0).I(0).F(0)); } }
+                if (In.G(Key.R))
+                {
+                    growHoldT += dt;
+                    prompt = "Growing... " + Mathf.RoundToInt(growHoldT / 0.8f * 100) + "%";
+                    if (growHoldT >= 0.8f) { growHoldT = -99f; Cmd(w => w.B(TF.Cmd.Tiny).B(6).U(0).I(0).F(0)); }
+                }
                 else growHoldT = 0;
                 return false;
             }
@@ -264,25 +317,32 @@ namespace TF
             if (!World.I.tanks.TryGetValue(me.tank, out var tank) || tank.v == null) return false;
             cardTank = tank;
             var pc = PlayerController.I;
-            var o = cam.position; var d = cam.forward;
+            var o = cam.position;
+            var d = cam.forward;
             bool big = tank.v.Giant; // full size in a giant tank: everything a tiny diver does, times U
             float U = big ? World.FullU : 1f, reach = 0.16f * U, fxS = big ? 5f : 1f;
-            if (big) { ts.rad *= U / tank.v.K * (ts.gravel ? 3.4f : 2.6f); ts.str *= 1.4f; } // (a bed as big as a tennis court: the vac pulls in more)
+            // (a bed as big as a tennis court: the vac pulls in more)
+            if (big) { ts.rad *= U / tank.v.K * (ts.gravel ? 3.4f : 2.6f); ts.str *= 1.4f; }
             // a snail or crust in front of you?
-            GrowthRt bestG = null; float bestT = reach;
+            GrowthRt bestG = null;
+            float bestT = reach;
             foreach (var g in World.I.growths.Values)
             {
                 if (g.tank != tank.id || g.v == null) continue;
-                var c = g.v.Centre; float r = g.v.Radius;
+                var c = g.v.Centre;
+                float r = g.v.Radius;
                 float t = Vector3.Dot(c - o, d);
                 if (t < 0 || t > bestT + r) continue;
                 if ((o + d * t - c).sqrMagnitude > r * r) continue;
-                bestT = t; bestG = g;
+                bestT = t;
+                bestG = g;
             }
             int snails = World.I.GrowthCount(tank.id, World.Snail), crust = World.I.GrowthCount(tank.id, World.Crust);
-            prompt2 = snails + crust > 0 ? "Left in here: " + (snails > 0 ? snails + " snail" + (snails > 1 ? "s" : "") : "") + (snails > 0 && crust > 0 ? " · " : "") + (crust > 0 ? crust + " crust" : "")
-                                         : "No snails or crust left!";
-            // a vehicle or a treasure chest right in front of you: [E] climbs in / opens it (before climbing out: boats float at the surface)
+            prompt2 = snails + crust > 0 ? "Left in here: " + (snails > 0 ? snails + " snail" + (snails > 1 ? "s" : "") : "")
+                + (snails > 0 && crust > 0 ? " · " : "") + (crust > 0 ? crust + " crust" : "")
+                : "No snails or crust left!";
+            // a vehicle or a treasure chest right in front of you: [E] climbs in / opens it (before climbing out: boats float at the
+            // surface)
             PropRt rideT = null, chestT = null;
             RaycastHit vh = default;
             if (!big && Physics.Raycast(o, d, out vh, 0.3f, 1 << Layers.Prop, QueryTriggerInteraction.Ignore))
@@ -300,7 +360,12 @@ namespace TF
                 targetName = rideT.def.name;
                 prompt = "[E] " + rk.verb + " the " + rideT.def.name;
                 aimPoint = vh.point;
-                if (In.Down(Key.E)) { int rid = rideT.id; Cmd(w => w.B(TF.Cmd.Tiny).B(9).U(0).I(rid).F(0)); Sfx.Play(SfxId.Pick, 0.3f, 1.8f); }
+                if (In.Down(Key.E))
+                {
+                    int rid = rideT.id;
+                    Cmd(w => w.B(TF.Cmd.Tiny).B(9).U(0).I(rid).F(0));
+                    Sfx.Play(SfxId.Pick, 0.3f, 1.8f);
+                }
                 return false;
             }
             if (chestT != null && bestG == null)
@@ -324,9 +389,15 @@ namespace TF
                 targetName = snail ? "Snail" : "Lime crust";
                 string pickKey = "[" + (Available().IndexOf(ToolId.Pickaxe) + 1) + "]";
                 if (!snail && pick) prompt = drill ? "[Hold LMB] Drill it away" : "[Hold LMB] Hack chunks off";
-                else if (rate <= 0) prompt = snail ? (drill ? "Not the drill! Pull snails off with your hands or the brush." : "The sponge just slides off it. Hands or brush!")
-                                             : "Too hard for that. Hack it off with your " + (Meta.I.ToolTier(ToolId.Pickaxe) >= 2 ? "drill " : "pickaxe ") + pickKey + "!";
-                else prompt = snail ? (tool == ToolId.GravelVac ? "[Hold LMB] Suck it up" : pick ? "[Hold LMB] Pry it off" : "[Hold LMB] Pull it off") : tool == ToolId.Brush ? "[Hold LMB] Scrub it off (the pickaxe is faster)" : "[Hold LMB] Chip it off";
+                else if (rate <= 0) prompt = snail
+                    ? (drill ? "Not the drill! Pull snails off with your hands or the brush."
+                        : "The sponge just slides off it. Hands or brush!")
+                    : "Too hard for that. Hack it off with your "
+                        + (Meta.I.ToolTier(ToolId.Pickaxe) >= 2 ? "drill " : "pickaxe ") + pickKey + "!";
+                else prompt = snail
+                    ? (tool == ToolId.GravelVac ? "[Hold LMB] Suck it up" : pick ? "[Hold LMB] Pry it off" : "[Hold LMB] Pull it off")
+                    : tool == ToolId.Brush ? "[Hold LMB] Scrub it off (the pickaxe is faster)"
+                    : "[Hold LMB] Chip it off";
                 aimPoint = bestG.v.Centre;
                 if (In.LMB && pick && !snail) { PickWork(bestG, drill, dt); return true; }
                 if (In.LMB && rate > 0)
@@ -345,29 +416,79 @@ namespace TF
                     }
                     return true;
                 }
-                tinyWorkId = -1; tinyWorkT = 0;
+                tinyWorkId = -1;
+                tinyWorkT = 0;
                 return false;
             }
-            tinyWorkId = -1; tinyWorkT = 0;
+            tinyWorkId = -1;
+            tinyWorkT = 0;
             if (pick)
             {
                 // nothing to hack at: swing at the water (it's fun), the drill just whirs
-                if (In.LMB) { if (drill) { Drilling = true; drillSfxT -= dt; if (drillSfxT <= 0) { drillSfxT = 0.1f; Sfx.Play(SfxId.Pump, 0.08f, 2.4f); } } else { PickPhase += dt / 0.42f; if (PickPhase >= 1f) PickPhase -= 1f; } }
+                if (In.LMB)
+                {
+                    if (drill)
+                    {
+                        Drilling = true;
+                        drillSfxT -= dt;
+                        if (drillSfxT <= 0) { drillSfxT = 0.1f; Sfx.Play(SfxId.Pump, 0.08f, 2.4f); }
+                    }
+                    else
+                    {
+                        PickPhase += dt / 0.42f;
+                        if (PickPhase >= 1f) PickPhase -= 1f;
+                    }
+                }
                 if (prompt.Length == 0) prompt = drill ? "Aim the drill at lime crust" : "Aim the pickaxe at lime crust (the white lumps)";
                 return In.LMB;
             }
             // the glass (inside), decor and gravel: scrub with your whole body
             // the scrubbing tools reach about an arm's length (they sit on the surface, the arm stretches to them)
-            if (!Physics.Raycast(o, d, out var hit, reach * 0.7f, Layers.M(Layers.Glass, Layers.Prop, Layers.Default), QueryTriggerInteraction.Ignore)) { if (prompt.Length == 0) prompt = big ? "Swim: [W/S] [A/D] + mouse, [Space] up, [Ctrl] down, [Shift] fast" : "Swim: [W/S] [A/D] + mouse, [Space] up, [Ctrl] down"; return false; }
-            DirtSurface ds = null; int layer = -1; bool ok = false;
+            if (!Physics.Raycast(o, d, out var hit, reach * 0.7f, Layers.M(Layers.Glass, Layers.Prop, Layers.Default),
+                QueryTriggerInteraction.Ignore))
+            {
+                if (prompt.Length == 0)
+                    prompt = big ? "Swim: [W/S] [A/D] + mouse, [Space] up, [Ctrl] down, [Shift] fast"
+                        : "Swim: [W/S] [A/D] + mouse, [Space] up, [Ctrl] down";
+                return false;
+            }
+            DirtSurface ds = null;
+            int layer = -1;
+            bool ok = false;
             var pr = World.I.PropAt(hit.collider);
-            if (hit.collider.gameObject.layer == Layers.Glass) { ds = hit.collider.GetComponent<DirtSurface>(); layer = ds != null && ds.layered ? 0 : -1; targetName = "Glass (inside)"; ok = ts.glass; }
-            else if (pr != null && pr.v != null && pr.v.dirt != null) { ds = pr.v.dirt; targetName = pr.def.name; ok = ts.decor; }
-            else if (tank.v.backDirt != null && hit.collider.gameObject == tank.v.backDirt.gameObject) { ds = tank.v.backDirt; targetName = "Back wall"; ok = ts.glass; }
-            else if (tank.v.gravel != null && hit.collider.GetComponent<DirtSurface>() == tank.v.gravel) { ds = tank.v.gravel; targetName = "Gravel"; ok = ts.gravel; }
+            if (hit.collider.gameObject.layer == Layers.Glass)
+            {
+                ds = hit.collider.GetComponent<DirtSurface>();
+                layer = ds != null && ds.layered ? 0 : -1;
+                targetName = "Glass (inside)";
+                ok = ts.glass;
+            }
+            else if (pr != null && pr.v != null && pr.v.dirt != null)
+            {
+                ds = pr.v.dirt;
+                targetName = pr.def.name;
+                ok = ts.decor;
+            }
+            else if (tank.v.backDirt != null && hit.collider.gameObject == tank.v.backDirt.gameObject)
+            {
+                ds = tank.v.backDirt;
+                targetName = "Back wall";
+                ok = ts.glass;
+            }
+            else if (tank.v.gravel != null && hit.collider.GetComponent<DirtSurface>() == tank.v.gravel)
+            {
+                ds = tank.v.gravel;
+                targetName = "Gravel";
+                ok = ts.gravel;
+            }
             if (ds == null) return false;
             aimPoint = hit.point;
-            if (!ok) { if (prompt.Length == 0) prompt = tool == ToolId.GravelVac ? "The vac only works on the gravel (and snails)" : "This tool can't clean that"; return false; }
+            if (!ok)
+            {
+                if (prompt.Length == 0)
+                    prompt = tool == ToolId.GravelVac ? "The vac only works on the gravel (and snails)" : "This tool can't clean that";
+                return false;
+            }
             var local = ds.ToLocal(hit.point);
             float dirt = layer >= 0 ? ds.SampleAt(local, layer) : 1f;
             if (prompt.Length == 0) prompt = "[Hold LMB] " + ts.verb;
@@ -387,9 +508,19 @@ namespace TF
             if (removed > 0)
             {
                 scrubIntensity = Mathf.Clamp01(scrubIntensity + removed / 600f);
-                if (Random.value < 0.3f) { Fx.Scale = 0.3f * fxS; Fx.Dust(hit.point + hit.normal * 0.004f * U, hit.normal, new Color(0.32f, 0.5f, 0.22f), 2); Fx.Scale = 1f; }
+                if (Random.value < 0.3f)
+                {
+                    Fx.Scale = 0.3f * fxS;
+                    Fx.Dust(hit.point + hit.normal * 0.004f * U, hit.normal, new Color(0.32f, 0.5f, 0.22f), 2);
+                    Fx.Scale = 1f;
+                }
             }
-            else if (dirt < 4 && Random.value < 0.05f) { Fx.Scale = 0.25f * fxS; Fx.Sparkle(hit.point + hit.normal * 0.004f * U, 2); Fx.Scale = 1f; }
+            else if (dirt < 4 && Random.value < 0.05f)
+            {
+                Fx.Scale = 0.25f * fxS;
+                Fx.Sparkle(hit.point + hit.normal * 0.004f * U, 2);
+                Fx.Scale = 1f;
+            }
             return true;
         }
     }

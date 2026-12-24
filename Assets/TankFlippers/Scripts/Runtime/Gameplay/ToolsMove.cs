@@ -28,8 +28,15 @@ namespace TF
             prompt2 = Lines(prompt2, "[Hold F] Move this tank");
             if (In.Key(Key.F))
             {
-                moveHoldT += dt; holdProgress = moveHoldT / 0.5f;
-                if (moveHoldT >= 0.5f) { moveHoldT = 0; holdProgress = 0; BeginMove(t); return true; }
+                moveHoldT += dt;
+                holdProgress = moveHoldT / 0.5f;
+                if (moveHoldT >= 0.5f)
+                {
+                    moveHoldT = 0;
+                    holdProgress = 0;
+                    BeginMove(t);
+                    return true;
+                }
             }
             else moveHoldT = 0;
             return false;
@@ -38,7 +45,8 @@ namespace TF
         void BeginMove(TankRt t)
         {
             EndMove();
-            moveTank = t.id; moveFrame = Time.frameCount;
+            moveTank = t.id;
+            moveFrame = Time.frameCount;
             moveYaw = Mathf.Repeat(Mathf.Round(t.v.transform.localEulerAngles.y / 90f) * 90f, 360f);
             moveAt = t.v.transform.position;
             var half = World.FootHalf(t.v.spec, 0);
@@ -46,7 +54,8 @@ namespace TF
             ghostOk = GhostMesh(half, h, new Color32(110, 255, 150, 255));
             ghostBad = GhostMesh(half, h, new Color32(255, 90, 80, 255));
             var go = Mats.MakeObj("TankGhost", ghostOk, Mats.Vertex, World.I.root, false);
-            ghostMf = go.GetComponent<MeshFilter>(); ghostIsOk = true;
+            ghostMf = go.GetComponent<MeshFilter>();
+            ghostIsOk = true;
             moveGhost = go.transform;
             go.AddComponent<MoveGhost>();
             Sfx.Play(SfxId.Pick, 0.6f, 0.8f);
@@ -58,25 +67,39 @@ namespace TF
             if (moveGhost != null) Destroy(moveGhost.gameObject);
             if (ghostOk != null) Destroy(ghostOk);
             if (ghostBad != null) Destroy(ghostBad);
-            moveGhost = null; ghostOk = ghostBad = null;
+            moveGhost = null;
+            ghostOk = ghostBad = null;
         }
 
         /// <summary>Runs instead of the hands while a tank is being moved (true: it took the frame).</summary>
         bool MoveUpdate(PropRt held)
         {
             var w = World.I;
-            if (held != null || w == null || w.locId != 0 || !w.tanks.TryGetValue(moveTank, out var t) || t.v == null || PlayerController.Cam == null) { EndMove(); return false; }
+            if (held != null || w == null || w.locId != 0 || !w.tanks.TryGetValue(moveTank, out var t) || t.v == null
+                || PlayerController.Cam == null)
+            {
+                EndMove();
+                return false;
+            }
             moveFrame = Time.frameCount;
             if (marker.gameObject.activeSelf) marker.gameObject.SetActive(false);
             targetName = "Moving the tank";
-            if (In.Down(Key.Q)) moveYaw -= 90; if (In.Down(Key.R)) moveYaw += 90;
+            if (In.Down(Key.Q)) moveYaw -= 90;
+            if (In.Down(Key.R)) moveYaw += 90;
             moveYaw = Mathf.Repeat(moveYaw, 360f);
             var cam = PlayerController.Cam.transform;
             float floorY = w.root.TransformPoint(t.v.transform.localPosition).y;
             var ray = new Ray(cam.position, cam.forward);
             if (new Plane(Vector3.up, new Vector3(0, floorY, 0)).Raycast(ray, out float d) && d < 6.5f) moveAt = ray.GetPoint(d);
-            else { var f = cam.forward; f.y = 0; if (f.sqrMagnitude > 0.001f) moveAt = transform.position + f.normalized * 3.2f; moveAt.y = floorY; }
-            var local = World.SnapGrid(w.root.InverseTransformPoint(moveAt)); local.y = t.v.transform.localPosition.y;
+            else
+            {
+                var f = cam.forward;
+                f.y = 0;
+                if (f.sqrMagnitude > 0.001f) moveAt = transform.position + f.normalized * 3.2f;
+                moveAt.y = floorY;
+            }
+            var local = World.SnapGrid(w.root.InverseTransformPoint(moveAt));
+            local.y = t.v.transform.localPosition.y;
             var at = w.root.TransformPoint(local);
             string why = w.TankMoveBlock(t, at, moveYaw);
             bool ok = why == null;
@@ -88,7 +111,14 @@ namespace TF
             prompt2 = "[Q/R] Turn   [RMB] Cancel" + (w.CountAlive(t.id) > 0 ? "   (the fish ride along)" : "");
             if (In.LMBDown)
             {
-                if (ok) { int tid = t.id; float y = moveYaw; Cmd(x => x.B(TF.Cmd.PlaceTank).I(tid).V(at).F(y)); EndMove(); if (vm) vm.Grab(); }
+                if (ok)
+                {
+                    int tid = t.id;
+                    float y = moveYaw;
+                    Cmd(x => x.B(TF.Cmd.PlaceTank).I(tid).V(at).F(y));
+                    EndMove();
+                    if (vm) vm.Grab();
+                }
                 else Sfx.Play(SfxId.Error, 0.5f);
             }
             else if (In.RMBDown) { EndMove(); Sfx.Play(SfxId.Click, 0.4f); }
@@ -102,7 +132,8 @@ namespace TF
             if (!GridOn || w == null || w.locId != 0 || w.info == null || hit.normal.y < 0.9f) return false;
             var local = w.root.InverseTransformPoint(p);
             var pa = w.info.placeArea;
-            if (Mathf.Abs(local.y) > 0.06f || local.x < pa.min.x || local.x > pa.max.x || local.z < pa.min.z || local.z > pa.max.z) return false;
+            if (Mathf.Abs(local.y) > 0.06f || local.x < pa.min.x || local.x > pa.max.x || local.z < pa.min.z || local.z > pa.max.z)
+                return false;
             var s = World.SnapGrid(local);
             p = w.root.TransformPoint(s);
             float y = Mathf.Round(rot.eulerAngles.y / 15f) * 15f;
@@ -119,7 +150,8 @@ namespace TF
             {
                 var mb = new MB();
                 var c = Mats.Glow(new Color32(150, 230, 255, 255));
-                const int n = 6; const float lw = 0.008f, y = 0.003f;
+                const int n = 6;
+                const float lw = 0.008f, y = 0.003f;
                 for (int i = -n; i <= n; i++)
                 {
                     float o = i * World.Grid, len = (n * 2) * World.Grid;
@@ -168,11 +200,16 @@ namespace TF
         class MoveGhost : MonoBehaviour
         {
             public bool grid;
+
             void LateUpdate()
             {
                 var pt = I;
                 if (pt == null) { Destroy(gameObject); return; }
-                if (grid) { if (Time.frameCount - pt.gridFrame > 1) gameObject.SetActive(false); return; }
+                if (grid)
+                {
+                    if (Time.frameCount - pt.gridFrame > 1) gameObject.SetActive(false);
+                    return;
+                }
                 if (Time.frameCount - pt.moveFrame > 2) pt.EndMove();
             }
         }

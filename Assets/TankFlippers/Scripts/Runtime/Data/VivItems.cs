@@ -1,22 +1,34 @@
 namespace TF
 {
-    /// <summary>The pieces of the vivariums as things to buy (models: Tools/blender/s_vivarium.py; the finished ones: Game/Scapes.cs).</summary>
+    /// <summary>The pieces of the vivariums as things to buy (models: Tools/blender/s_vivarium.py; the finished ones:
+    /// Game/Scapes.cs).</summary>
     public static class VivItems
     {
-        static ScapeItems.Row D(PM m, string n, int p, int lv, int b, string d, string th = "tropic") => new ScapeItems.Row { m = m, name = n, price = p, level = lv, beauty = b, desc = d, theme = th, land = true };
-        static ScapeItems.Row P(PM m, string n, int p, int lv, int b, string d, string th = "tropic") { var r = D(m, n, p, lv, b, d, th); r.plant = true; return r; }
+        static ScapeItems.Row D(PM m, string n, int p, int lv, int b, string d, string th = "tropic") =>
+            new ScapeItems.Row { m = m, name = n, price = p, level = lv, beauty = b, desc = d, theme = th, land = true };
+
+        static ScapeItems.Row P(PM m, string n, int p, int lv, int b, string d, string th = "tropic")
+        {
+            var r = D(m, n, p, lv, b, d, th);
+            r.plant = true;
+            return r;
+        }
 
         /// <summary>In the order of the PM values. Saved by position: new ones go at the END (with their own loop in ItemDB).</summary>
         public static readonly ScapeItems.Row[] All =
         {
-            D(PM.S_Waterfall, "Little Waterfall", 120, 1, 9, "Three steps of wet rock. Stand it on the shore, hang a pump on the back glass, and it runs."),
+            D(PM.S_Waterfall, "Little Waterfall", 120, 1, 9,
+                "Three steps of wet rock. Stand it on the shore, hang a pump on the back glass, and it runs."),
             D(PM.S_WaterfallTall, "Tall Waterfall", 210, 4, 13, "Half a metre of cliff. The water takes its time and so should you."),
-            D(PM.S_BrookStones, "Brook Steps", 74, 2, 7, "Stones that a small stream would choose for itself. Needs a pump to be a small stream."),
-            D(PM.S_MangroveRoots, "Mangrove Roots", 66, 1, 7, "Arches of roots, feet in the mud. Fish live between them, crabs on top, rent is shared."),
+            D(PM.S_BrookStones, "Brook Steps", 74, 2, 7,
+                "Stones that a small stream would choose for itself. Needs a pump to be a small stream."),
+            D(PM.S_MangroveRoots, "Mangrove Roots", 66, 1, 7,
+                "Arches of roots, feet in the mud. Fish live between them, crabs on top, rent is shared."),
             D(PM.S_MangroveTree, "Mangrove Tree", 145, 3, 10, "A tree that decided the sea was a fine place to stand."),
             D(PM.S_BreathRoots, "Breathing Roots", 24, 1, 4, "Mangroves breathe through these. Mudskippers sit on them and stare."),
             D(PM.S_BaskLog, "Basking Log", 48, 0, 6, "From the water up into the sun. Every turtle in the county wants the top end."),
-            D(PM.S_ShoreRoot, "Shore Root", 58, 1, 7, "Washed up in a storm, stayed for the view. The way out of the water for short legs."),
+            D(PM.S_ShoreRoot, "Shore Root", 58, 1, 7,
+                "Washed up in a storm, stayed for the view. The way out of the water for short legs."),
             D(PM.S_BromBranch, "Bromeliad Branch", 88, 2, 9, "A branch with four bromeliads and a small swimming pool in each."),
             D(PM.S_OrchidBranch, "Orchid Branch", 96, 3, 10, "Orchids on driftwood. Whispering near it is appreciated."),
             D(PM.S_BaskStones, "Basking Stones", 42, 0, 5, "Flat river stones in a heap. Warm on top, wet at the bottom."),

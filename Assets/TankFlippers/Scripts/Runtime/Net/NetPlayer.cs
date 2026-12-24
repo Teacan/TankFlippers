@@ -13,6 +13,7 @@ namespace TF
     {
         public static readonly List<NetPlayer> All = new List<NetPlayer>();
         public static NetPlayer Local;
+
         public static NetPlayer Get(ulong id)
         {
             for (int i = 0; i < All.Count; i++) if (All[i].OwnerClientId == id) return All[i];
@@ -30,10 +31,14 @@ namespace TF
         bool rodeLast;
         public int tool;
         public int emote;
-        /// <summary>The high five (see HighFive): how far the hand is up (0..1), seconds into the clap (-1 = none), with whom, which hand, how high it gets.</summary>
-        [System.NonSerialized] public float fiveUp, fiveT = -1f, fiveTop = 1.55f; [System.NonSerialized] public ulong fiveWith; [System.NonSerialized] public bool fiveLeft;
+        /// <summary>The high five (see HighFive): how far the hand is up (0..1), seconds into the clap (-1 = none), with whom, which hand,
+        /// how high it gets.</summary>
+        [System.NonSerialized] public float fiveUp, fiveT = -1f, fiveTop = 1.55f;
+        [System.NonSerialized] public ulong fiveWith;
+        [System.NonSerialized] public bool fiveLeft;
         /// <summary>This player is shaking a food tin over a tank: where their hand is, and until when (see Feeding).</summary>
-        [System.NonSerialized] public Vector3 feedHand; [System.NonSerialized] public float feedHandT;
+        [System.NonSerialized] public Vector3 feedHand;
+        [System.NonSerialized] public float feedHandT;
         public bool grounded = true, crouch, usingTool, altUse;
         public bool toolEngaged;          // the tool is out in the world (on glass, in a tank) at AimPoint
         public Vector3 AimPoint;
@@ -54,7 +59,8 @@ namespace TF
         static int declutterFrame = -1;
         static readonly List<NetPlayer> tagList = new List<NetPlayer>();
         static readonly List<Rect> tagRects = new List<Rect>();
-        GameObject handTool; int handToolId = -1;
+        GameObject handTool;
+        int handToolId = -1;
         float sendT;
 
         /// <summary>Where this remote player's own machine says they are (before the seat or a carrier's hand moves them).</summary>
@@ -70,7 +76,11 @@ namespace TF
             All.Add(this);
             if (IsServer)
             {
-                if (NetBoot.Pending.TryGetValue(OwnerClientId, out var info)) { nvName.Value = info.name; nvChar.Value = info.ch; }
+                if (NetBoot.Pending.TryGetValue(OwnerClientId, out var info))
+                {
+                    nvName.Value = info.name;
+                    nvChar.Value = info.ch;
+                }
                 else if (IsOwner) { nvName.Value = NetBoot.LocalName; nvChar.Value = NetBoot.LocalChar; }
             }
             name = "Player_" + OwnerClientId;
@@ -84,7 +94,9 @@ namespace TF
             {
                 gameObject.layer = Layers.Player;
                 var cc = gameObject.AddComponent<CapsuleCollider>();
-                cc.center = new Vector3(0, 0.9f, 0); cc.height = 1.8f; cc.radius = 0.32f;
+                cc.center = new Vector3(0, 0.9f, 0);
+                cc.height = 1.8f;
+                cc.radius = 0.32f;
                 capsule = cc;
             }
             nvChar.OnValueChanged += (a, b) => BuildBody();
@@ -106,7 +118,8 @@ namespace TF
             if (rig != null) Destroy(rig.gameObject);
             builtChar = CharId;
             int layer = IsOwner ? Layers.LocalPlayer : Layers.Player;
-            rig = CharArt.Build(transform, CharArt.PlayerLook(CharId), layer); rig.owner = this;
+            rig = CharArt.Build(transform, CharArt.PlayerLook(CharId), layer);
+            rig.owner = this;
             if (IsOwner)
             {
                 // first person: body only casts shadows
@@ -119,9 +132,12 @@ namespace TF
                     var go = new GameObject("NameTag");
                     go.transform.SetParent(transform, false);
                     tag = go.AddComponent<TextMeshPro>();
-                    tag.font = UIKit.Title; tag.fontSize = 2.2f; tag.alignment = TextAlignmentOptions.Center;
+                    tag.font = UIKit.Title;
+                    tag.fontSize = 2.2f;
+                    tag.alignment = TextAlignmentOptions.Center;
                     tag.rectTransform.sizeDelta = new Vector2(3, 0.6f);
-                    tag.outlineWidth = 0.25f; tag.outlineColor = new Color32(20, 20, 40, 255);
+                    tag.outlineWidth = 0.25f;
+                    tag.outlineColor = new Color32(20, 20, 40, 255);
                 }
                 tag.transform.localPosition = new Vector3(0, rig.height + 0.4f, 0);
                 tag.text = PlayerName;
@@ -136,13 +152,19 @@ namespace TF
         {
             if (declutterFrame == Time.frameCount) return;
             declutterFrame = Time.frameCount;
-            var list = tagList; list.Clear();
+            var list = tagList;
+            list.Clear();
             foreach (var p in All)
-                if (p != null && !p.IsOwner && p.tag != null && p.rig != null && p.tag.gameObject.activeInHierarchy) { p.tagLiftTarget = 0; list.Add(p); }
+                if (p != null && !p.IsOwner && p.tag != null && p.rig != null && p.tag.gameObject.activeInHierarchy)
+                {
+                    p.tagLiftTarget = 0;
+                    list.Add(p);
+                }
             if (list.Count < 2) return;
             var cp = cam.transform.position;
             list.Sort((a, b) => (a.transform.position - cp).sqrMagnitude.CompareTo((b.transform.position - cp).sqrMagnitude));
-            var placed = tagRects; placed.Clear();
+            var placed = tagRects;
+            placed.Clear();
             float tanHalf = Mathf.Tan(cam.fieldOfView * 0.5f * Mathf.Deg2Rad);
             foreach (var p in list)
             {
@@ -158,7 +180,12 @@ namespace TF
                     var r = new Rect(sp.x - w * 0.5f, sp.y + lift * ppm - h * 0.5f, w, h);
                     bool moved = false;
                     foreach (var q in placed)
-                        if (r.Overlaps(q)) { lift += (q.yMax - r.yMin) / ppm + 0.02f; moved = true; break; }
+                        if (r.Overlaps(q))
+                        {
+                            lift += (q.yMax - r.yMin) / ppm + 0.02f;
+                            moved = true;
+                            break;
+                        }
                     if (!moved) { placed.Add(r); break; }
                 }
                 p.tagLiftTarget = Mathf.Min(lift, 1.5f);
@@ -171,10 +198,12 @@ namespace TF
             if (IsOwner)
             {
                 sendT += dt;
-                if (sendT >= 0.05f && World.I != null && World.I.synced && World.I.info != null) // (nothing to tell before the level stands)
+                // (nothing to tell before the level stands)
+                if (sendT >= 0.05f && World.I != null && World.I.synced && World.I.info != null)
                 {
                     sendT = 0;
-                    byte flags = (byte)((grounded ? 1 : 0) | (crouch ? 2 : 0) | (usingTool ? 4 : 0) | (altUse ? 8 : 0) | (toolEngaged ? 16 : 0) | (revving ? 32 : 0));
+                    byte flags = (byte)((grounded ? 1 : 0) | (crouch ? 2 : 0) | (usingTool ? 4 : 0) | (altUse ? 8 : 0)
+                        | (toolEngaged ? 16 : 0) | (revving ? 32 : 0));
                     StateRpc(transform.position, yaw, pitch, holdYaw, (byte)tool, (byte)emote, flags, AimPoint, speed);
                 }
             }
@@ -186,7 +215,11 @@ namespace TF
                 {
                     rig.gameObject.SetActive(netPosSet);
                     if (tag) tag.gameObject.SetActive(netPosSet);
-                    if (netPosSet && World.I != null && World.I.JustAppeared) { Fx.Smoke(transform.position + Vector3.up * 0.8f, 8); Sfx.At(SfxId.Pop, transform.position); }
+                    if (netPosSet && World.I != null && World.I.JustAppeared)
+                    {
+                        Fx.Smoke(transform.position + Vector3.up * 0.8f, 8);
+                        Sfx.At(SfxId.Pop, transform.position);
+                    }
                 }
                 // carried in someone's hand: sit on that hand on every screen
                 var tr = World.I != null ? World.I.TinyOf(OwnerClientId) : null;
@@ -208,7 +241,9 @@ namespace TF
                         tag.transform.rotation = Quaternion.LookRotation(cam.transform.forward);
                         DeclutterTags(cam);
                         tagLift = Mathf.Lerp(tagLift, tagLiftTarget, 1 - Mathf.Exp(-12f * dt));
-                        if (rig != null) tag.transform.localPosition = new Vector3(0, scale < 0.99f ? rig.height * scale + 0.1f : rig.height + 0.4f + tagLift, 0);
+                        if (rig != null)
+                            tag.transform.localPosition = new Vector3(0, scale < 0.99f ? rig.height * scale + 0.1f
+                                : rig.height + 0.4f + tagLift, 0);
                         tag.transform.localScale = Vector3.one * Mathf.Lerp(0.3f, 1f, Mathf.InverseLerp(World.TinyScale, 1f, scale));
                         // fade out right in your face, like the NPC tags
                         float a = Mathf.Clamp01((Vector3.Distance(cam.transform.position, tag.transform.position) - 1.0f) / 0.8f);
@@ -229,7 +264,9 @@ namespace TF
                 int rideId = World.I != null ? World.I.RideOf(OwnerClientId) : -1;
                 RideKind rk = rideId >= 0 && World.I.props.TryGetValue(rideId, out var rideP) ? Rides.KindOf(rideP.def.model) : default;
                 bool riding = rk.mode != RideMode.None;
-                rig.speed = seat >= 0 || riding ? 0f : scale < 0.99f ? speed / Mathf.Lerp(0.22f, 1f, Mathf.InverseLerp(World.TinyScale, 1f, scale)) : speed;
+                rig.speed = seat >= 0 || riding ? 0f
+                    : scale < 0.99f ? speed / Mathf.Lerp(0.22f, 1f, Mathf.InverseLerp(World.TinyScale, 1f, scale))
+                    : speed;
                 rig.grounded = grounded || seat >= 0 || riding;
                 // seated in the van: the driver holds the wheel, passengers sit back
                 int em = seat == 0 ? 9 : seat > 0 ? 5 : riding ? rk.emote : emote;
@@ -245,13 +282,24 @@ namespace TF
                     swimK = Mathf.Lerp(swimK, Mathf.Clamp01(speed / (0.15f * scale / World.TinyScale)), 1 - Mathf.Exp(-5f * dt));
                     // lie forward around the hips (the rig rolls and kicks by itself: CharRig.swim)
                     var rot = Quaternion.Euler(75f * swimK, 0, 0);
-                    var pivot = Vector3.up * (rig.height * 0.54f) * scale; // the rig is scaled, its local position is not: a full-size pivot threw the tiny swimmer up into the air
+                    // the rig is scaled, its local position is not: a full-size pivot threw the tiny swimmer up into the air
+                    var pivot = Vector3.up * (rig.height * 0.54f) * scale;
                     rig.transform.localRotation = rot;
                     rig.transform.localPosition = pivot - rot * pivot;
                 }
                 else if (swimK > 0) { swimK = 0; rig.transform.localPosition = Vector3.zero; }
-                if (riding) { rig.transform.rotation = Quaternion.Euler(0, Rides.HeadingOf(OwnerClientId, holdYaw), 0); rig.transform.localPosition = Vector3.zero; rodeLast = true; }
-                else if (rodeLast) { rodeLast = false; rig.transform.localRotation = Quaternion.identity; rig.transform.localPosition = Vector3.zero; }
+                if (riding)
+                {
+                    rig.transform.rotation = Quaternion.Euler(0, Rides.HeadingOf(OwnerClientId, holdYaw), 0);
+                    rig.transform.localPosition = Vector3.zero;
+                    rodeLast = true;
+                }
+                else if (rodeLast)
+                {
+                    rodeLast = false;
+                    rig.transform.localRotation = Quaternion.identity;
+                    rig.transform.localPosition = Vector3.zero;
+                }
                 // tool in hand (remote only - local has a view model)
                 if (!IsOwner && handToolId != tool && rig.handR != null)
                 {
@@ -264,24 +312,36 @@ namespace TF
                 bool showHand = !worldTool && seat < 0 && !riding && !(NightView.I != null && NightView.I.RodUp(OwnerClientId, out _));
                 if (handTool && handTool.activeSelf != showHand) handTool.SetActive(showHand);
                 rig.gripping = handTool != null && handTool.activeSelf || worldTool;
-                rig.armOverrideL = false; rig.grippingL = false;
+                rig.armOverrideL = false;
+                rig.grippingL = false;
                 // (the local player too: their shadow carries the same way)
-                bool free = em == 0 || em == 3; var carried = free && World.I != null ? World.I.HeldBy(OwnerClientId) : null;
+                bool free = em == 0 || em == 3;
+                var carried = free && World.I != null ? World.I.HeldBy(OwnerClientId) : null;
                 if (carried != null && carried.v != null && Carry.ThirdPerson(this, carried, out var ct))
                 {
                     // carrying: the arms reach round the box / hang with the bucket / hold the thing out on a flat hand
-                    rig.armTarget = Carry.ArmRot(rig.armR, ct.fistR ? rig.fistR : rig.palmR, ct.dirR, ct.palmR, true); rig.armOverride = true;
+                    rig.armTarget = Carry.ArmRot(rig.armR, ct.fistR ? rig.fistR : rig.palmR, ct.dirR, ct.palmR, true);
+                    rig.armOverride = true;
                     rig.gripping = ct.fistR;
-                    if (ct.left) { rig.armTargetL = Carry.ArmRot(rig.armL, rig.palmL, ct.dirL, ct.palmL, false); rig.armOverrideL = true; }
+                    if (ct.left)
+                    {
+                        rig.armTargetL = Carry.ArmRot(rig.armL, rig.palmL, ct.dirL, ct.palmL, false);
+                        rig.armOverrideL = true;
+                    }
                 }
                 else if (!IsOwner && NightView.I != null && NightView.I.RodUp(OwnerClientId, out var rodDir))
                 {
-                    var dl = rig.armR.parent.InverseTransformDirection(rodDir); rig.armTarget = Quaternion.FromToRotation(Vector3.down, dl); rig.armOverride = true; rig.gripping = true;
+                    var dl = rig.armR.parent.InverseTransformDirection(rodDir);
+                    rig.armTarget = Quaternion.FromToRotation(Vector3.down, dl);
+                    rig.armOverride = true;
+                    rig.gripping = true;
                 }
                 else if (!IsOwner && free && Time.time < feedHandT)
                 {
                     var dl = rig.armR.parent.InverseTransformDirection((feedHand - rig.armR.position).normalized);
-                    rig.armTarget = Quaternion.FromToRotation(Vector3.down, dl); rig.armOverride = true; rig.gripping = true;
+                    rig.armTarget = Quaternion.FromToRotation(Vector3.down, dl);
+                    rig.armOverride = true;
+                    rig.gripping = true;
                 }
                 else if (!IsOwner && tool != 0 && free)
                 {
@@ -292,12 +352,14 @@ namespace TF
                     var dl = rig.armR.parent.InverseTransformDirection(dir.normalized);
                     var q = Quaternion.FromToRotation(Vector3.down, dl);
                     if (!usingTool && !worldTool) q = Quaternion.Euler(-80 + Mathf.Clamp(pitch, -60, 60), 0, 0);
-                    rig.armTarget = q; rig.armOverride = true;
+                    rig.armTarget = q;
+                    rig.armOverride = true;
                 }
                 else if (!IsOwner && World.I != null && World.I.CarriedBy(OwnerClientId) != World.NoOne)
                 {
                     // a tiny friend on the palm: arm out in front
-                    rig.armTarget = Quaternion.Euler(-75 + Mathf.Clamp(pitch, -40, 40), 0, 0); rig.armOverride = true;
+                    rig.armTarget = Quaternion.Euler(-75 + Mathf.Clamp(pitch, -40, 40), 0, 0);
+                    rig.armOverride = true;
                 }
                 else rig.armOverride = false;
             }
@@ -306,7 +368,8 @@ namespace TF
         /// <summary>The van seat this player sits in on this screen (-1: not in the van).</summary>
         int VanSeat => VanDrive.I != null && World.I != null && World.I.InTown ? World.I.VanSeatOf(OwnerClientId) : -1;
 
-        static bool WorldToolKind(int t) => t == (int)ToolId.Sponge || t == (int)ToolId.Brush || t == (int)ToolId.GravelVac || t == (int)ToolId.Net || t == (int)ToolId.Hose || t == (int)ToolId.Mop;
+        static bool WorldToolKind(int t) => t == (int)ToolId.Sponge || t == (int)ToolId.Brush || t == (int)ToolId.GravelVac
+            || t == (int)ToolId.Net || t == (int)ToolId.Hose || t == (int)ToolId.Mop;
 
         /// <summary>Shows another player's tool where they are using it (on the glass, in the tank).</summary>
         bool UpdateRemoteWorldTool(float dt)
@@ -330,15 +393,21 @@ namespace TF
             remoteWt.SetScale(tiny ? scale : 1f);
             remoteWt.Show(true);
             TankView tv = null;
-            foreach (var t in World.I.tanks.Values) if (t.v != null && t.v.InsideTank(AimPoint, -0.05f)) { tv = t.v; break; }
+            foreach (var t in World.I.tanks.Values) if (t.v != null && t.v.InsideTank(AimPoint, -0.05f))
+            {
+                tv = t.v;
+                break;
+            }
             var eye = EyePos;
             var p = AimPoint;
             var n = -Aim;
-            if (Physics.Raycast(eye, (p - eye).normalized, out var hit, Vector3.Distance(eye, p) + 0.2f, Layers.M(Layers.Glass, Layers.Prop, Layers.Default), QueryTriggerInteraction.Ignore)
+            if (Physics.Raycast(eye, (p - eye).normalized, out var hit, Vector3.Distance(eye, p) + 0.2f,
+                Layers.M(Layers.Glass, Layers.Prop, Layers.Default), QueryTriggerInteraction.Ignore)
                 && (hit.point - p).sqrMagnitude < 0.09f)
             {
                 n = hit.normal;
-                if ((ToolId)tool == ToolId.Brush && hit.collider.gameObject.layer == Layers.Glass) n = -n; // scrubbing the inside of that pane
+                // scrubbing the inside of that pane
+                if ((ToolId)tool == ToolId.Brush && hit.collider.gameObject.layer == Layers.Glass) n = -n;
             }
             if (tiny)
             {
@@ -349,7 +418,8 @@ namespace TF
                     case ToolId.Brush: remoteWt.PoseHandBrush(p, n, eye, 0.6f); break;
                     case ToolId.GravelVac:
                         {
-                            var toEye = eye - p; toEye.y = 0;
+                            var toEye = eye - p;
+                            toEye.y = 0;
                             var ax = (Vector3.up + (toEye.sqrMagnitude > 1e-6f ? toEye.normalized : Vector3.back) * 0.6f).normalized;
                             remoteWt.PosePole(p + Vector3.down * 0.012f * scale, n, ax, Vector3.zero, 0.55f);
                             break;
@@ -364,7 +434,9 @@ namespace TF
                 foreach (var t in World.I.tanks.Values)
                     if (t.v != null && t.v.Giant && t.v.DistTo(p) < 0.35f * t.v.K && Vector3.Distance(eye, p) > 1.2f)
                     {
-                        if (Physics.Raycast(eye, (p - eye).normalized, out var gh, Vector3.Distance(eye, p) + 1f, 1 << Layers.Glass, QueryTriggerInteraction.Ignore)) n = gh.normal;
+                        if (Physics.Raycast(eye, (p - eye).normalized, out var gh, Vector3.Distance(eye, p) + 1f, 1 << Layers.Glass,
+                            QueryTriggerInteraction.Ignore))
+                            n = gh.normal;
                         var hands = transform.position + transform.rotation * new Vector3(0.22f, 1.2f, 0.45f);
                         remoteWt.PoseGiant(p, n, PlayerTools.GiantHead(t.v), 0.5f, hands, t.v.K, remoteWt.magnet);
                         worldNetBag = null;
@@ -375,7 +447,9 @@ namespace TF
                 case ToolId.Sponge:
                     remoteWt.PoseSurface(p, n, 0.4f + (Mathf.PerlinNoise(Time.time * 4f, OwnerClientId * 0.37f) - 0.5f) * 0.2f);
                     // Magnet Sponge on a pane: its inside pad rides along through the glass
-                    if (remoteWt.magnet) remoteWt.PoseInner(p - n * 0.013f, n, hit.collider != null && hit.collider.gameObject.layer == Layers.Glass && (hit.point - p).sqrMagnitude < 0.09f);
+                    if (remoteWt.magnet)
+                        remoteWt.PoseInner(p - n * 0.013f, n, hit.collider != null && hit.collider.gameObject.layer == Layers.Glass
+                            && (hit.point - p).sqrMagnitude < 0.09f);
                     break;
                 case ToolId.Net:
                     {
@@ -395,9 +469,11 @@ namespace TF
                 case ToolId.Hose:
                     {
                         float up = tv != null ? tv.LocalToWorld(new Vector3(0, tv.glassBottom + tv.Inner.y + 0.02f, 0)).y - p.y : 0.5f;
-                        var toUser = transform.position - p; toUser.y = 0;
+                        var toUser = transform.position - p;
+                        toUser.y = 0;
                         remoteWt.PosePole(p, Vector3.up, Vector3.up, -toUser, Mathf.Max(0.1f, up));
-                        var floor = transform.position + (p - transform.position) * 0.4f; floor.y = transform.position.y + 0.02f;
+                        var floor = transform.position + (p - transform.position) * 0.4f;
+                        floor.y = transform.position.y + 0.02f;
                         remoteWt.PoseTail(floor, toUser.sqrMagnitude > 1e-4f ? toUser.normalized : Vector3.back);
                         break;
                     }
@@ -407,8 +483,10 @@ namespace TF
                         remoteWt.PosePole(p, n, pd, Vector3.zero, len);
                         if ((ToolId)tool == ToolId.GravelVac)
                         {
-                            var toUser = eye - p; toUser.y = 0;
-                            var floor = transform.position + (p - transform.position) * 0.35f; floor.y = transform.position.y + 0.02f;
+                            var toUser = eye - p;
+                            toUser.y = 0;
+                            var floor = transform.position + (p - transform.position) * 0.35f;
+                            floor.y = transform.position.y + 0.02f;
                             remoteWt.PoseTail(floor, toUser.sqrMagnitude > 1e-4f ? toUser.normalized : Vector3.back);
                         }
                         break;
@@ -419,7 +497,10 @@ namespace TF
             var ds = hit.collider != null ? hit.collider.GetComponent<DirtSurface>() : null;
             float work = (ToolId)tool == ToolId.GravelVac || (ToolId)tool == ToolId.Hose ? 1f : Mathf.Clamp01(aimVel.magnitude / 0.45f);
             if ((ToolId)tool != ToolId.Net && (ToolId)tool != ToolId.Hose)
-                ToolFx.Work((ToolId)tool, p, (ToolId)tool == ToolId.Mop ? Vector3.up : n, Vector3.ClampMagnitude(aimVel, 2f), ds != null && ds.layered && ds.SampleAt(ds.ToLocal(p), (ToolId)tool == ToolId.Sponge ? 1 : 0) < 8, 0.2f, tv != null, dt, false, 1f, ds);
+                ToolFx.Work((ToolId)tool, p, (ToolId)tool == ToolId.Mop ? Vector3.up
+                    : n, Vector3.ClampMagnitude(aimVel, 2f),
+                    ds != null && ds.layered && ds.SampleAt(ds.ToLocal(p), (ToolId)tool == ToolId.Sponge ? 1 : 0) < 8, 0.2f, tv != null, dt,
+                    false, 1f, ds);
             remoteWt.Work(work, dt);
             if ((ToolId)tool == ToolId.GravelVac) remoteWt.SetClog(0.5f, dt);
             return true;
@@ -431,8 +512,17 @@ namespace TF
             if (IsOwner) return;
             buf.Add(new Snap { t = Time.time, pos = pos, yaw = y, pitch = p });
             if (buf.Count > 20) buf.RemoveAt(0);
-            holdYaw = hy; tool = tl; emote = em; AimPoint = aim; speed = spd;
-            grounded = (flags & 1) != 0; crouch = (flags & 2) != 0; usingTool = (flags & 4) != 0; altUse = (flags & 8) != 0; toolEngaged = (flags & 16) != 0; revving = (flags & 32) != 0;
+            holdYaw = hy;
+            tool = tl;
+            emote = em;
+            AimPoint = aim;
+            speed = spd;
+            grounded = (flags & 1) != 0;
+            crouch = (flags & 2) != 0;
+            usingTool = (flags & 4) != 0;
+            altUse = (flags & 8) != 0;
+            toolEngaged = (flags & 16) != 0;
+            revving = (flags & 32) != 0;
         }
 
         void Interpolate()
@@ -449,23 +539,35 @@ namespace TF
             var pos = Vector3.Lerp(a.pos, b.pos, k);
             // smoothed from its own last value, not from the transform: a seat or a carrier's hand may have moved that
             NetPos = !netPosSet || (NetPos - pos).sqrMagnitude > 25f ? pos : Vector3.Lerp(NetPos, pos, 1 - Mathf.Exp(-30 * Time.deltaTime));
-            netPosSet = true; transform.position = NetPos;
-            yaw = Mathf.LerpAngle(a.yaw, b.yaw, k); pitch = Mathf.LerpAngle(a.pitch, b.pitch, k);
+            netPosSet = true;
+            transform.position = NetPos;
+            yaw = Mathf.LerpAngle(a.yaw, b.yaw, k);
+            pitch = Mathf.LerpAngle(a.pitch, b.pitch, k);
             transform.rotation = Quaternion.Euler(0, yaw, 0);
             while (buf.Count > 2 && buf[1].t < rt - 0.5f) buf.RemoveAt(0);
         }
 
-        Jet jet; float jetHeld, ringT;
+        Jet jet;
+        float jetHeld, ringT;
         float squirtT;
+
         void UpdateRemoteFx(float dt)
         {
             if (!usingTool) jetHeld = 0f;
             else if (tool == (int)ToolId.Mister && World.I != null)
             {
-                squirtT -= dt; if (squirtT <= 0)
+                squirtT -= dt;
+                if (squirtT <= 0)
                 {
-                    squirtT = 0.32f; var nz = handTool != null ? handTool.transform.Find("Nozzle") : null; PlayerTools.Squirt(nz != null ? nz.position : EyePos + Aim * 0.45f, Aim);
-                    foreach (var t in World.I.tanks.Values) if (t.v != null && t.Land && t.v.DistTo(AimPoint) < 0.1f) { var c = t.v.WorldToLocal(AimPoint); PlayerTools.MistInside(t.v, new Vector3(c.x * 0.8f, t.v.baseY + t.v.Inner.y * 0.55f, c.z * 0.5f)); break; }
+                    squirtT = 0.32f;
+                    var nz = handTool != null ? handTool.transform.Find("Nozzle") : null;
+                    PlayerTools.Squirt(nz != null ? nz.position : EyePos + Aim * 0.45f, Aim);
+                    foreach (var t in World.I.tanks.Values) if (t.v != null && t.Land && t.v.DistTo(AimPoint) < 0.1f)
+                    {
+                        var c = t.v.WorldToLocal(AimPoint);
+                        PlayerTools.MistInside(t.v, new Vector3(c.x * 0.8f, t.v.baseY + t.v.Inner.y * 0.55f, c.z * 0.5f));
+                        break;
+                    }
                 }
             }
             bool spray = usingTool && (tool == 20 || tool == 21 || tool == (int)ToolId.Washer);
@@ -475,7 +577,8 @@ namespace TF
                 var from = noz != null ? noz.position : handTool != null ? handTool.transform.position + Aim * 0.3f : EyePos + Aim * 0.5f;
                 if (jet == null) jet = Jet.Create(World.I != null ? World.I.root : null);
                 TankView into = null;
-                if (tool != (int)ToolId.Washer && World.I != null) foreach (var t in World.I.tanks.Values) if (t.v != null && t.v.InsideTank(AimPoint, -0.06f)) { into = t.v; break; }
+                if (tool != (int)ToolId.Washer && World.I != null) foreach (var t in World.I.tanks.Values)
+                    if (t.v != null && t.v.InsideTank(AimPoint, -0.06f)) { into = t.v; break; }
                 jetHeld += dt;
                 PlayerTools.SprayJet(jet, from, AimPoint, EyePos, tool == (int)ToolId.Washer ? 12f : 7f, into, jetHeld, ref ringT, dt);
                 if (Random.value < dt * 20f) Fx.Spray(from, Aim * (tool == (int)ToolId.Washer ? 9f : 6f), 1);
@@ -486,6 +589,7 @@ namespace TF
         public Vector3 EyePos => transform.position + Vector3.up * ((crouch ? CrouchH : EyeH) * scale);
 
         float swimK;
+
         /// <summary>Shrinks / grows the body towards what the world says (log-space, about half a second).</summary>
         void UpdateScale(float dt)
         {
@@ -503,7 +607,9 @@ namespace TF
             if (capsule != null && capsule.enabled != (want > 0.99f)) capsule.enabled = want > 0.99f;
             if (capsule != null && Mathf.Abs(capsule.height - 1.8f * scale) > 1e-4f)
             {
-                capsule.center = new Vector3(0, 0.9f * scale, 0); capsule.height = 1.8f * scale; capsule.radius = 0.32f * scale;
+                capsule.center = new Vector3(0, 0.9f * scale, 0);
+                capsule.height = 1.8f * scale;
+                capsule.radius = 0.32f * scale;
             }
         }
 
@@ -518,13 +624,15 @@ namespace TF
             if (h.rig != null && h.rig.handR != null) return h.rig.handR.position + Vector3.up * 0.04f;
             return h.EyePos + h.Aim * 0.45f - Vector3.up * 0.35f;
         }
+
         public Vector3 Aim => Quaternion.Euler(pitch, yaw, 0) * Vector3.forward;
 
         public (Vector3 pos, Quaternion rot) HoldPoint(PropRt p)
         {
             if (IsOwner && PlayerTools.I != null && PlayerTools.I.InspectPose(p, out var ip, out var ir)) return (ip, ir);
             if (IsOwner && PlayerTools.I != null && PlayerTools.I.PlacePose(p, out var pp, out var pr)) return (pp, pr);
-            if (IsOwner && !Carry.ShowSelf && PlayerController.Cam != null) return Carry.FirstPerson(PlayerController.Cam.transform, holdYaw, p);
+            if (IsOwner && !Carry.ShowSelf && PlayerController.Cam != null)
+                return Carry.FirstPerson(PlayerController.Cam.transform, holdYaw, p);
             if (Carry.ThirdPerson(this, p, out var cr)) return (cr.pos, cr.rot);
             var b = p.v.mf != null && p.v.mf.sharedMesh != null ? p.v.mf.sharedMesh.bounds : new Bounds(Vector3.zero, Vector3.one * 0.3f);
             float size = b.extents.magnitude * p.def.scale;
@@ -541,13 +649,15 @@ namespace TF
         /// <summary>Where a carried trailer hose plugs into the nozzle in this player's hand.</summary>
         public Vector3 HoseHandPoint()
         {
-            if (IsOwner && ViewModel.I != null && ViewModel.I.hoseIn != null && ViewModel.I.hoseIn.gameObject.activeInHierarchy) return ViewModel.I.hoseIn.position;
+            if (IsOwner && ViewModel.I != null && ViewModel.I.hoseIn != null && ViewModel.I.hoseIn.gameObject.activeInHierarchy)
+                return ViewModel.I.hoseIn.position;
             if (handTool != null)
             {
                 var t = handTool.transform.Find("HoseIn");
                 if (t != null) return t.position;
             }
-            if (IsOwner && PlayerController.Cam != null) return PlayerController.Cam.transform.TransformPoint(new Vector3(0.2f, -0.4f, 0.3f));
+            if (IsOwner && PlayerController.Cam != null)
+                return PlayerController.Cam.transform.TransformPoint(new Vector3(0.2f, -0.4f, 0.3f));
             return transform.position + Vector3.up * 1.0f + transform.forward * 0.3f + transform.right * 0.25f;
         }
 

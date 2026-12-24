@@ -45,9 +45,15 @@ namespace TF
         {
             var noType = Type.GetType("Unity.Netcode.NetworkObject, Unity.Netcode.Runtime");
             if (noType == null || EditorApplication.isPlayingOrWillChangePlaymode) return;
-            const System.Reflection.BindingFlags any = System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Public;
-            var field = noType.GetField("GlobalObjectIdHash", any); var validate = noType.GetMethod("OnValidate", any);
-            if (field == null || validate == null) { Debug.LogWarning("[TFSetup] Netcode changed: check the prefab hashes by hand"); return; }
+            const System.Reflection.BindingFlags any = System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic
+                | System.Reflection.BindingFlags.Public;
+            var field = noType.GetField("GlobalObjectIdHash", any);
+            var validate = noType.GetMethod("OnValidate", any);
+            if (field == null || validate == null)
+            {
+                Debug.LogWarning("[TFSetup] Netcode changed: check the prefab hashes by hand");
+                return;
+            }
             foreach (var tn in Types)
             {
                 string path = Dir + "/TF_" + tn.Substring(6) + ".prefab";
@@ -56,7 +62,11 @@ namespace TF
                 var no = p.GetComponent(noType);
                 validate.Invoke(no, null);
                 uint hash = (uint)field.GetValue(no);
-                if (hash == 0) { Debug.LogError("[TFSetup] " + path + " has no network hash: players can't spawn"); continue; }
+                if (hash == 0)
+                {
+                    Debug.LogError("[TFSetup] " + path + " has no network hash: players can't spawn");
+                    continue;
+                }
                 if (File.ReadAllText(path).Contains("  GlobalObjectIdHash: " + hash)) continue;
                 EditorUtility.SetDirty(no);
                 AssetDatabase.SaveAssetIfDirty(p);

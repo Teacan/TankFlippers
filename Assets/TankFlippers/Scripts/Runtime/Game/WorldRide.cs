@@ -11,6 +11,7 @@ namespace TF
         public readonly Dictionary<ulong, int> rides = new Dictionary<ulong, int>();
 
         public int RideOf(ulong player) => rides.TryGetValue(player, out var id) ? id : -1;
+
         public ulong RiderOf(int prop)
         {
             foreach (var kv in rides) if (kv.Value == prop) return kv.Key;
@@ -19,14 +20,16 @@ namespace TF
 
         void ApplyRide(R r)
         {
-            ulong who = r.U(); int id = r.I();
+            ulong who = r.U();
+            int id = r.I();
             int old = RideOf(who);
             if (old >= 0 && props.TryGetValue(old, out var op) && op.v != null) SetPropColliders(op, true);
             if (id < 0) rides.Remove(who);
             else
             {
                 rides[who] = id;
-                if (props.TryGetValue(id, out var p) && p.v != null) SetPropColliders(p, false); // the rider sits in it; nothing bumps into it
+                // the rider sits in it; nothing bumps into it
+                if (props.TryGetValue(id, out var p) && p.v != null) SetPropColliders(p, false);
             }
             Rides.Note(who, id);
         }
@@ -53,9 +56,14 @@ namespace TF
             S_Ride(who, -1);
             if (props.TryGetValue(id, out var p) && p.holder == NoOne && p.tank >= 0)
             {
-                E(Op.PropPlace).I(p.id).V(p.T.position).Q(p.T.rotation).I(p.tank).I(-1); Commit();
+                E(Op.PropPlace).I(p.id).V(p.T.position).Q(p.T.rotation).I(p.tank).I(-1);
+                Commit();
                 if (p.count != 1 && Rides.KindOf(p.def.model).mode == RideMode.Float && tanks.TryGetValue(p.tank, out var t) && t.v != null
-                    && t.v.WorldToLocal(p.T.position).y > t.v.baseY + 0.012f) { E(Op.PropContent).I(p.id).I(p.content).I(1); Commit(); }
+                    && t.v.WorldToLocal(p.T.position).y > t.v.baseY + 0.012f)
+                {
+                    E(Op.PropContent).I(p.id).I(p.content).I(1);
+                    Commit();
+                }
             }
         }
 
@@ -76,19 +84,22 @@ namespace TF
         /// <summary>10: get out; the vehicle stays where you parked it (clamped into the tank).</summary>
         void TinyUnboard(ulong from, R r)
         {
-            var pos = r.V(); var rot = r.Q();
+            var pos = r.V();
+            var rot = r.Q();
             int id = RideOf(from);
             if (id < 0) return;
             S_Ride(from, -1);
             if (!props.TryGetValue(id, out var p) || p.tank < 0 || !tanks.TryGetValue(p.tank, out var t) || t.v == null) return;
-            var tv = t.v; var half = tv.spec.size * 0.5f;
+            var tv = t.v;
+            var half = tv.spec.size * 0.5f;
             var lp = tv.transform.InverseTransformPoint(pos);
             if (float.IsNaN(lp.x + lp.y + lp.z)) lp = tv.transform.InverseTransformPoint(p.T.position);
             lp.x = Mathf.Clamp(lp.x, -half.x, half.x);
             lp.z = Mathf.Clamp(lp.z, -half.z + tv.backInset, half.z);
             lp.y = Mathf.Clamp(lp.y, tv.baseY - 0.02f, tv.glassBottom + tv.spec.size.y);
             if (float.IsNaN(rot.x + rot.y + rot.z + rot.w)) rot = p.T.rotation;
-            E(Op.PropPlace).I(p.id).V(tv.transform.TransformPoint(lp)).Q(rot.normalized).I(p.tank).I(-1); Commit();
+            E(Op.PropPlace).I(p.id).V(tv.transform.TransformPoint(lp)).Q(rot.normalized).I(p.tank).I(-1);
+            Commit();
             // a boat parked on the surface stays afloat (it rides the water level up and down: Rides.Afloat)
             bool afloat = Rides.Floats(p.def.model) && lp.y > tv.baseY + 0.012f;
             if ((p.count == 1) != afloat) { E(Op.PropContent).I(p.id).I(p.content).I(afloat ? 1 : 0); Commit(); }
@@ -101,8 +112,10 @@ namespace TF
             if (id < 0 || !props.TryGetValue(id, out var p)) return;
             if (Time.time - honkAt < 0.35f) return;
             honkAt = Time.time;
-            E(Op.Fx).B(10).V(p.T.position).V(new Vector3((int)p.def.model, 0, 0)); Commit();
+            E(Op.Fx).B(10).V(p.T.position).V(new Vector3((int)p.def.model, 0, 0));
+            Commit();
         }
+
         float honkAt = -9f;
 
         /// <summary>Server: the nearest vehicle being driven in this tank (tank-local), for the fish to flee from.</summary>
@@ -123,8 +136,10 @@ namespace TF
 
         static readonly string[] chestLines =
         {
-            "Gold! ...chocolate coins. Slightly soggy.", "A note inside: \"IOU one treasure. - Cpt. Barnacle\"", "Empty. The fish spent it all on fish flakes.",
-            "One doubloon and a very surprised shrimp.", "Arrr! A rubber ring. Treasure is relative.", "Pearls! No wait, those are snail eggs.",
+            "Gold! ...chocolate coins. Slightly soggy.", "A note inside: \"IOU one treasure. - Cpt. Barnacle\"",
+            "Empty. The fish spent it all on fish flakes.",
+            "One doubloon and a very surprised shrimp.", "Arrr! A rubber ring. Treasure is relative.",
+            "Pearls! No wait, those are snail eggs.",
         };
 
         void ChestCmd(ulong from, R r)
@@ -136,7 +151,9 @@ namespace TF
             float reach = me == null ? 3.2f : me.state == TinyTank && me.tank == p.tank ? 0.3f : -1f;
             if (reach < 0 || Vector3.Distance(p.T.position, np.transform.position + Vector3.up * (me == null ? 1f : 0.05f)) > reach) return;
             bool open = p.count != 1;
-            E(Op.PropContent).I(p.id).I(p.content).I(open ? 1 : 2); Commit(); // 0 = as bought (ajar), 1 = wide open, 2 = shut
+            // 0 = as bought (ajar), 1 = wide open, 2 = shut
+            E(Op.PropContent).I(p.id).I(p.content).I(open ? 1 : 2);
+            Commit();
             S_Sound(open ? SfxId.Open : SfxId.Close, p.T.position);
             if (open && (me != null || srng.NextDouble() < 0.5)) S_Toast(chestLines[srng.Next(chestLines.Length)], ToastKind.Info, from);
         }

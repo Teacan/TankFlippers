@@ -14,14 +14,16 @@ namespace TF
         public Color32 color = new Color32(60, 200, 110, 255);
         public float radius = 0.024f;
         /// <summary>Corrugated hose (gravel vac), and bulges of water running along it from the start to the end (0 = still).</summary>
-        public bool ribbed; public float pulse;
+        public bool ribbed;
+        public float pulse;
 
         public static HoseLine Create(string name, Transform parent, Color32 c, float radius)
         {
             var go = new GameObject(name);
             go.transform.SetParent(parent, false);
             var h = go.AddComponent<HoseLine>();
-            h.color = c; h.radius = radius;
+            h.color = c;
+            h.radius = radius;
             h.mesh = new Mesh { name = name };
             h.mesh.MarkDynamic();
             go.AddComponent<MeshFilter>().sharedMesh = h.mesh;
@@ -39,12 +41,14 @@ namespace TF
         {
             if (world.Count < 2) { Hide(); return; }
             if (!mr.enabled) mr.enabled = true;
-            pts.Clear(); rad.Clear();
+            pts.Clear();
+            rad.Clear();
             for (int i = 0; i < world.Count - 1; i++)
             {
                 Vector3 p0 = world[Mathf.Max(0, i - 1)], p1 = world[i], p2 = world[i + 1], p3 = world[Mathf.Min(world.Count - 1, i + 2)];
                 float len = (p2 - p1).magnitude;
-                float step = ribbed ? 0.022f : pulse > 0.01f ? 0.045f : 0.12f; int steps = Mathf.Clamp(Mathf.CeilToInt(len / step), 1, ribbed || pulse > 0.01f ? 60 : 8);
+                float step = ribbed ? 0.022f : pulse > 0.01f ? 0.045f : 0.12f;
+                int steps = Mathf.Clamp(Mathf.CeilToInt(len / step), 1, ribbed || pulse > 0.01f ? 60 : 8);
                 for (int s = 0; s < steps; s++)
                 {
                     float t = s / (float)steps;
@@ -62,7 +66,11 @@ namespace TF
             {
                 if (i > 0) run += (pts[i] - pts[i - 1]).magnitude;
                 float r = radius * (ribbed && (i & 1) == 1 ? 0.84f : 1f);
-                if (pulse > 0.01f) { float w = Mathf.Max(0f, Mathf.Sin(run * 21f - Time.time * 15f)); r *= 1f + pulse * 0.34f * w * w * w; }
+                if (pulse > 0.01f)
+                {
+                    float w = Mathf.Max(0f, Mathf.Sin(run * 21f - Time.time * 15f));
+                    r *= 1f + pulse * 0.34f * w * w * w;
+                }
                 rad.Add(r);
             }
             mb.Clear();
@@ -84,6 +92,7 @@ namespace TF
     public class Hoses : MonoBehaviour
     {
         public static Hoses I;
+
         class Line
         {
             public HoseLine view;
@@ -94,6 +103,7 @@ namespace TF
             public float length, tugCd;
             public GameObject hanging;
         }
+
         readonly Line[] lines = { new Line(), new Line() };
         Transform root;
         LocInfo info;
@@ -105,13 +115,18 @@ namespace TF
             var go = new GameObject("Hoses");
             go.transform.SetParent(root, false);
             var h = go.AddComponent<Hoses>();
-            h.root = root; h.info = info;
+            h.root = root;
+            h.info = info;
             var tr = root.Find("WaterTrailer");
             for (int i = 0; i < 2; i++)
             {
                 h.lines[i].view = HoseLine.Create("Hose" + i, go.transform, (Color32)GearArt.HoseColors[i], 0.024f);
                 h.lines[i].view.Hide();
-                if (tr != null) { var hn = tr.Find("HoseNozzle" + i); if (hn != null) h.lines[i].hanging = hn.gameObject; }
+                if (tr != null)
+                {
+                    var hn = tr.Find("HoseNozzle" + i);
+                    if (hn != null) h.lines[i].hanging = hn.gameObject;
+                }
             }
             I = h;
         }
@@ -127,7 +142,8 @@ namespace TF
 
         Vector3 Floor(Vector3 p)
         {
-            if (Physics.Raycast(p + Vector3.up * 0.5f, Vector3.down, out var h, 3f, Mask, QueryTriggerInteraction.Ignore)) return h.point + Vector3.up * 0.03f;
+            if (Physics.Raycast(p + Vector3.up * 0.5f, Vector3.down, out var h, 3f, Mask, QueryTriggerInteraction.Ignore))
+                return h.point + Vector3.up * 0.03f;
             return new Vector3(p.x, Locations.GroundY(info, root, p) + 0.03f, p.z);
         }
 
@@ -227,7 +243,13 @@ namespace TF
                 if (d <= move) { move -= d; L.crumbs.RemoveAt(L.crumbs.Count - 1); }
                 else { L.crumbs[L.crumbs.Count - 1] = Vector3.MoveTowards(last, to, move); move = 0; }
             }
-            if (L.crumbs.Count == 0) { L.retracting = false; L.view.Hide(); L.length = 0; return; }
+            if (L.crumbs.Count == 0)
+            {
+                L.retracting = false;
+                L.view.Hide();
+                L.length = 0;
+                return;
+            }
             path.Clear();
             var reel = ReelOut(i);
             path.Add(reel);

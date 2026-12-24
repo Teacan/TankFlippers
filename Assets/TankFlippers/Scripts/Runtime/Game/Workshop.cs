@@ -7,7 +7,13 @@ namespace TF
     public struct Part { public int item; public Vector3 pos; public Quaternion rot; }
 
     /// <summary>A spot on a shop shelf. Props on it carry <c>slot = Workshop.ShelfMark(index)</c>.</summary>
-    public struct ShelfSlot { public Vector3 pos; public float yaw; public bool sale; public int shelf; }
+    public struct ShelfSlot
+    {
+        public Vector3 pos;
+        public float yaw;
+        public bool sale;
+        public int shelf;
+    }
 
     /// <summary>Shared rules for the workshop: the cleaning table, the Decor Studio, shop shelves.
     /// Pure functions of replicated state, so server and clients agree.</summary>
@@ -30,7 +36,8 @@ namespace TF
         }
 
         /// <summary>Where the gimbal holds an object: its mesh centre floats just above the turntable.</summary>
-        public static Vector3 HoldCentre(PropRt table, PropRt item) => table.T.TransformPoint(Turntable + Vector3.up * (0.03f + Radius(item) * 0.92f));
+        public static Vector3 HoldCentre(PropRt table, PropRt item) =>
+            table.T.TransformPoint(Turntable + Vector3.up * (0.03f + Radius(item) * 0.92f));
 
         /// <summary>The prop pivot that puts the mesh centre of <paramref name="item"/> at <paramref name="centre"/>.</summary>
         public static Vector3 PivotFor(PropRt item, Vector3 centre, Quaternion rot) => centre - rot * MeshCentre(item);
@@ -43,10 +50,12 @@ namespace TF
         {
             if (table == null || table.v == null) return null;
             var axis = table.T.TransformPoint(Turntable);
-            PropRt best = null; float bestD = 0.16f;
+            PropRt best = null;
+            float bestD = 0.16f;
             foreach (var p in w.props.Values)
             {
-                if (p == table || p.holder != World.NoOne || p.flying || p.tank >= 0 || p.v == null || p.def.model == PM.CleanTable) continue;
+                if (p == table || p.holder != World.NoOne || p.flying || p.tank >= 0 || p.v == null || p.def.model == PM.CleanTable)
+                    continue;
                 var c = p.T.position + p.T.rotation * MeshCentre(p);
                 var d = c - axis;
                 if (d.y < -0.02f || d.y > 0.8f) continue;
@@ -84,20 +93,32 @@ namespace TF
             }
             return list;
         }
+
         public const float DecoTop = 0.9f;
 
         public static int Value(PropRt p)
         {
-            if (p.def.cat == ItemCat.Care) return Mathf.RoundToInt(p.def.price * Shelves.Units(p) / (float)Mathf.Max(1, p.def.units)); // what's left on the tray
+            // what's left on the tray
+            if (p.def.cat == ItemCat.Care) return Mathf.RoundToInt(p.def.price * Shelves.Units(p) / (float)Mathf.Max(1, p.def.units));
             if (p.parts == null) return p.def.price;
-            float v = 0; foreach (var pt in p.parts) { var d = ItemDB.Get(pt.item); if (d != null) v += d.price; }
+            float v = 0;
+            foreach (var pt in p.parts)
+            {
+                var d = ItemDB.Get(pt.item);
+                if (d != null) v += d.price;
+            }
             return Mathf.RoundToInt(v * 1.25f);
         }
 
         public static int Beauty(PropRt p)
         {
             if (p.parts == null) return p.def.beauty;
-            int b = 2; foreach (var pt in p.parts) { var d = ItemDB.Get(pt.item); if (d != null) b += d.beauty; }
+            int b = 2;
+            foreach (var pt in p.parts)
+            {
+                var d = ItemDB.Get(pt.item);
+                if (d != null) b += d.beauty;
+            }
             return Mathf.Min(20, b);
         }
 
@@ -108,7 +129,11 @@ namespace TF
         {
             if (parts == null || parts.Count == 0) return "Creation";
             var defs = new List<ItemDef>();
-            foreach (var pt in parts) { var d = ItemDB.Get(pt.item); if (d != null) defs.Add(d); }
+            foreach (var pt in parts)
+            {
+                var d = ItemDB.Get(pt.item);
+                if (d != null) defs.Add(d);
+            }
             if (defs.Count == 0) return "Creation";
             defs.Sort((a, b) => b.price != a.price ? b.price.CompareTo(a.price) : a.id.CompareTo(b.id));
             string noun = Noun(defs[0]);
@@ -184,7 +209,8 @@ namespace TF
 
         /// <summary>Things that go on a shelf (not boxes, buckets, bags of fish or tables).</summary>
         public static bool Shelvable(PropRt p) => p.def.model != PM.Package && p.def.model != PM.TankBox && !ItemDB.IsBucket(p.def.model) &&
-            !ItemDB.IsBag(p.def.model) && p.def.model != PM.CleanTable && p.def.model != PM.TableCase && !Shelves.IsBox(p.def.model) && !Shelves.IsShelf(p.def.model);
+            !ItemDB.IsBag(p.def.model) && p.def.model != PM.CleanTable && p.def.model != PM.TableCase && !Shelves.IsBox(p.def.model)
+            && !Shelves.IsShelf(p.def.model);
 
         /// <summary>What a shopper pays for it on a sales shelf: a sparkling item a little over list price, a grubby one about half.
         /// Care trays: the price of one piece. 0 = not for sale.</summary>

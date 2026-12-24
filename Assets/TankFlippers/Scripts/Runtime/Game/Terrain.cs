@@ -25,13 +25,19 @@ namespace TF
         static readonly Vector2 ViewFrom = new Vector2(4f, 232f), HazeC = new Vector2(35f, 17f);
         static readonly Vector2[] TrailCtl = {
             new Vector2(5f, UpZ + 5.4f), new Vector2(5f, 156f), new Vector2(5f, 174f), new Vector2(2f, 184f), new Vector2(-2.5f, 194f),
-            new Vector2(2f, 204f), new Vector2(11f, 212f), new Vector2(16f, 221f), new Vector2(16f, 229f), new Vector2(12.5f, 235.5f), new Vector2(10.6f, 237.4f) };
+            new Vector2(2f, 204f), new Vector2(11f, 212f), new Vector2(16f, 221f), new Vector2(16f, 229f), new Vector2(12.5f, 235.5f),
+            new Vector2(10.6f, 237.4f) };
         static readonly List<Vector2> trail = new List<Vector2>();
         static float lookoutH = float.NaN;
         /// <summary>Where the town's forest belt put trees on the hill, so the hill wood keeps its distance from them.</summary>
         static readonly List<Vector2> beltSpots = new List<Vector2>();
 
-        static float S01(float x, float a, float b) { float t = Mathf.Clamp01((x - a) / (b - a)); return t * t * (3f - 2f * t); }
+        static float S01(float x, float a, float b)
+        {
+            float t = Mathf.Clamp01((x - a) / (b - a));
+            return t * t * (3f - 2f * t);
+        }
+
         static float Pn(float x, float z, float f, float o) => Mathf.Clamp01(Mathf.PerlinNoise(x * f + o + 400f, z * f + o * 0.73f + 411f));
 
         /// <summary>Called first thing in Town(): the trail's path (trees and buildings keep off it).</summary>
@@ -42,12 +48,14 @@ namespace TF
             beltSpots.Clear();
             for (int k = 0; k + 1 < TrailCtl.Length; k++)
             {
-                Vector2 p0 = TrailCtl[Mathf.Max(0, k - 1)], p1 = TrailCtl[k], p2 = TrailCtl[k + 1], p3 = TrailCtl[Mathf.Min(TrailCtl.Length - 1, k + 2)];
+                Vector2 p0 = TrailCtl[Mathf.Max(0, k - 1)], p1 = TrailCtl[k], p2 = TrailCtl[k + 1],
+                    p3 = TrailCtl[Mathf.Min(TrailCtl.Length - 1, k + 2)];
                 int n = Mathf.Max(1, Mathf.CeilToInt(Vector2.Distance(p1, p2) / 0.8f));
                 for (int s = 0; s < n; s++)
                 {
                     float t = s / (float)n, t2 = t * t, t3 = t2 * t;
-                    trail.Add(0.5f * (2f * p1 + (p2 - p0) * t + (2f * p0 - 5f * p1 + 4f * p2 - p3) * t2 + (3f * p1 - p0 - 3f * p2 + p3) * t3));
+                    trail.Add(0.5f
+                        * (2f * p1 + (p2 - p0) * t + (2f * p0 - 5f * p1 + 4f * p2 - p3) * t2 + (3f * p1 - p0 - 3f * p2 + p3) * t3));
                 }
             }
             trail.Add(TrailCtl[TrailCtl.Length - 1]);
@@ -57,7 +65,8 @@ namespace TF
         static float TrailDist(float x, float z)
         {
             if (z < UpZ || z > 244f || x < -18f || x > 32f) return 99f;
-            var p = new Vector2(x, z); float best = 99f;
+            var p = new Vector2(x, z);
+            float best = 99f;
             for (int i = 0; i + 1 < trail.Count; i++)
             {
                 Vector2 a = trail[i], ab = trail[i + 1] - a;
@@ -87,13 +96,21 @@ namespace TF
             float bump = 12f * Mathf.Exp(-0.5f * (bx * bx + bz * bz));
             float kx = (x + 60f) / 35f, kz = (z - 224f) / 22f;
             bump += 7f * Mathf.Exp(-0.5f * (kx * kx + kz * kz));
-            kx = (x - 150f) / 40f; kz = (z - 232f) / 25f;
+            kx = (x - 150f) / 40f;
+            kz = (z - 232f) / 25f;
             bump += 9f * Mathf.Exp(-0.5f * (kx * kx + kz * kz));
             float detail = (Pn(x, z, 0.06f, 21.1f) - 0.5f) * 1.6f;
             return Mathf.Max(0f, rise + bump + detail) * S01(z, HillZ0, HillZ0 + 34f);
         }
 
-        static float LookoutH { get { if (float.IsNaN(lookoutH)) lookoutH = HillRaw(Lookout.x, Lookout.y); return lookoutH; } }
+        static float LookoutH
+        {
+            get
+            {
+                if (float.IsNaN(lookoutH)) lookoutH = HillRaw(Lookout.x, Lookout.y);
+                return lookoutH;
+            }
+        }
 
         static float HillH(float x, float z)
         {
@@ -116,7 +133,8 @@ namespace TF
             float d = FlatDist(x, z);
             if (d <= 0f) return ground;
             float n1 = Pn(x, z, 0.011f, 31.7f), n2 = Pn(x, z, 0.0045f, 77.1f), n3 = Pn(x, z, 0.0021f, 12.3f);
-            float ridge = 1f - Mathf.Abs(2f * n2 - 1f); ridge *= ridge;
+            float ridge = 1f - Mathf.Abs(2f * n2 - 1f);
+            ridge *= ridge;
             float foot = S01(d, 0f, 90f) * (6f + 24f * n1);
             float mount = S01(d, 110f, 330f) * (36f + 100f * ridge * (0.55f + 0.45f * n3));
             float crag = S01(d, 40f, 160f) * ((Pn(x, z, 0.021f, 5.3f) - 0.5f) * 12f + (Pn(x, z, 0.047f, 9.1f) - 0.5f) * 4f);
@@ -138,7 +156,8 @@ namespace TF
         {
             float fx = (x - LandX0) / LandCell, fz = (z - LandZ0) / LandCell;
             int i = Mathf.FloorToInt(fx), j = Mathf.FloorToInt(fz);
-            fx -= i; fz -= j;
+            fx -= i;
+            fz -= j;
             float h00 = GridH(i, j), h01 = GridH(i, j + 1), h11 = GridH(i + 1, j + 1), h10 = GridH(i + 1, j);
             return fz >= fx ? h00 + fz * (h01 - h00) + fx * (h11 - h01) : h00 + fx * (h10 - h00) + fz * (h11 - h10);
         }
@@ -157,7 +176,8 @@ namespace TF
         static Color avgTex;
         static Material landTex, landFlat;
         // the land's colours (looked up once: the ground is coloured on several threads)
-        static readonly Color LGrass = L("6fc05a"), LDry = L("a3b35f"), LWood = L("3f7a34"), LRockA = L("8b877f"), LRockB = L("6f6b66"), LSnow = L("eef2f6"), LHaze = L("b9cde0");
+        static readonly Color LGrass = L("6fc05a"), LDry = L("a3b35f"), LWood = L("3f7a34"), LRockA = L("8b877f"), LRockB = L("6f6b66"),
+            LSnow = L("eef2f6"), LHaze = L("b9cde0");
 
         /// <summary>The land's materials: textured grass where it's green, plain colour for rock and snow.</summary>
         static void LandMats()
@@ -165,7 +185,8 @@ namespace TF
             Color grassA = H("6fc05a"), grassB = H("58a848");
             var ratio = new Color(grassB.r / grassA.r, grassB.g / grassA.g, grassB.b / grassA.b, 1f);
             avgTex = Color.Lerp(Color.white, ratio, 0.5f).linear;
-            landTex = Mats.Toon(Color.white, Tex.Noisy(Color.white, ratio, 6f, 11, "landgrass"), false, 0.1f, 0.02f, "landgrass"); Mats.Behind(landTex, 28);
+            landTex = Mats.Toon(Color.white, Tex.Noisy(Color.white, ratio, 6f, 11, "landgrass"), false, 0.1f, 0.02f, "landgrass");
+            Mats.Behind(landTex, 28);
             landTex.SetTextureScale(Mats._BaseMap, new Vector2(0.5f, 0.5f));
             landFlat = Mats.Behind(Mats.Toon(Color.white, null, false, 0.1f, 0f, "landflat"), 28);
         }
@@ -185,7 +206,8 @@ namespace TF
         static Color LandColor(float x, float z, float h, float slope, out float rs)
         {
             float nr = Pn(x, z, 0.013f, 81.3f), ns = Pn(x, z, 0.009f, 17.9f), nd = Pn(x, z, 0.006f, 52.2f);
-            var grass = LGrass * avgTex; grass.a = 1;
+            var grass = LGrass * avgTex;
+            grass.a = 1;
             Color c = grass;
             c = Color.Lerp(c, LDry, S01(nd, 0.55f, 0.8f) * (1f - S01(slope, 0.25f, 0.5f)) * S01(h, 4f, 25f) * 0.7f);
             float fw = InHillWood(x, z) ? (InView(x, z) ? 0f : HillForest(x, z)) : FarForest(x, z, h, slope);
@@ -207,10 +229,13 @@ namespace TF
             unchecked
             {
                 uint h = (uint)a * 0x8da6b343u ^ (uint)b * 0xd8163841u ^ (uint)k * 0xcb1ab31fu;
-                h ^= h >> 13; h *= 0x5bd1e995u; h ^= h >> 15;
+                h ^= h >> 13;
+                h *= 0x5bd1e995u;
+                h ^= h >> 15;
                 return h;
             }
         }
+
         static float Hash01(int a, int b, int k) => (HashU(a, b, k) & 0xffffff) / 16777216f;
 
         // ------------------------------------------------------------------ building it
@@ -221,8 +246,12 @@ namespace TF
         {
             int nx = Mathf.CeilToInt((LandX1 - LandX0) / LandCell), nz = Mathf.CeilToInt((LandZ1 - LandZ0) / LandCell);
             var hg = new float[nx + 3, nz + 3];
-            System.Threading.Tasks.Parallel.For(-1, nx + 2, i => { for (int j = -1; j <= nz + 1; j++) hg[i + 1, j + 1] = GridH(i, j); });
-            var col = new Color[nx + 1, nz + 1]; var rs = new float[nx + 1, nz + 1];
+            System.Threading.Tasks.Parallel.For(-1, nx + 2, i =>
+            {
+                for (int j = -1; j <= nz + 1; j++) hg[i + 1, j + 1] = GridH(i, j);
+            });
+            var col = new Color[nx + 1, nz + 1];
+            var rs = new float[nx + 1, nz + 1];
             for (int i = 0; i <= nx; i++)
                 for (int j = 0; j <= nz; j++)
                 {
@@ -292,7 +321,8 @@ namespace TF
             LookoutDeck(root);
             if (TownJobs) foreach (var x in new[] { -445f, 515f }) // the beach past both ends of the promenade
                 {
-                    var sand = new MB(); sand.Box(new Vector3(x, HCoast - 0.05f, CoastLine - 7f), new Vector3(60f, 0.1f, 14f), C("e6d6a8"));
+                    var sand = new MB();
+                    sand.Box(new Vector3(x, HCoast - 0.05f, CoastLine - 7f), new Vector3(60f, 0.1f, 14f), C("e6d6a8"));
                     EnvArt.Obj("BeachEnd", sand, root, Vector3.zero, 0, false);
                 }
             Debug.Log("[TF] land: " + chunks + " chunks, " + farTrees + " far trees, " + hillTrees + " hill trees");
@@ -304,7 +334,8 @@ namespace TF
         {
             int i0 = Mathf.FloorToInt((HillX0 - 15f - LandX0) / LandCell), i1 = Mathf.CeilToInt((HillX1 + 15f - LandX0) / LandCell);
             int j0 = Mathf.RoundToInt((TownZ1 - LandZ0) / LandCell), j1 = Mathf.CeilToInt((HillZ1 + 15f - LandZ0) / LandCell);
-            var verts = new List<Vector3>(); var tris = new List<int>();
+            var verts = new List<Vector3>();
+            var tris = new List<int>();
             int w = j1 - j0 + 1;
             for (int i = i0; i <= i1; i++)
                 for (int j = j0; j <= j1; j++)
@@ -313,10 +344,17 @@ namespace TF
                 for (int j = 0; j < j1 - j0; j++)
                 {
                     int a = i * w + j, b = a + 1, c = a + w + 1, d = a + w;
-                    tris.Add(a); tris.Add(b); tris.Add(c); tris.Add(a); tris.Add(c); tris.Add(d);
+                    tris.Add(a);
+                    tris.Add(b);
+                    tris.Add(c);
+                    tris.Add(a);
+                    tris.Add(c);
+                    tris.Add(d);
                 }
             var mesh = new Mesh { name = "landcol" };
-            mesh.SetVertices(verts); mesh.SetTriangles(tris, 0); mesh.RecalculateBounds();
+            mesh.SetVertices(verts);
+            mesh.SetTriangles(tris, 0);
+            mesh.RecalculateBounds();
             var go = new GameObject("LandCollider");
             go.transform.SetParent(root, false);
             go.AddComponent<MeshCollider>().sharedMesh = mesh;
@@ -360,7 +398,8 @@ namespace TF
             long Key(float x, float z) => ((long)Mathf.FloorToInt(x / 2.6f) << 32) ^ (uint)Mathf.FloorToInt(z / 2.6f);
             bool Crowded(float x, float z)
             {
-                for (int a = -1; a <= 1; a++) for (int b = -1; b <= 1; b++) if (spots.Contains(Key(x + a * 2.6f, z + b * 2.6f))) return true;
+                for (int a = -1; a <= 1; a++) for (int b = -1; b <= 1; b++)
+                    if (spots.Contains(Key(x + a * 2.6f, z + b * 2.6f))) return true;
                 return false;
             }
             foreach (var b in beltSpots) spots.Add(Key(b.x, b.y));
@@ -369,21 +408,25 @@ namespace TF
             for (int i = 0; i < 9000 && hillTrees < 600; i++)
             {
                 float x = HillX0 - 23f + (float)pr.NextDouble() * (HillX1 - HillX0 + 46f), z = HillZ0 + 6f + (float)pr.NextDouble() * 106f;
-                int mseed = pr.Next(); float yaw = (float)pr.NextDouble() * 360f, keep = (float)pr.NextDouble();
+                int mseed = pr.Next();
+                float yaw = (float)pr.NextDouble() * 360f, keep = (float)pr.NextDouble();
                 if (keep > HillForest(x, z)) continue;
                 if (InView(x, z) || TrailDist(x, z) < 3f || Vector2.Distance(new Vector2(x, z), Lookout) < 14f || Crowded(x, z)) continue;
                 var p = new Vector3(x, BeltY(x, z), z);
                 Put(BeltTree(new System.Random(mseed)), p, yaw);
                 if (Inside(x, z, 0.5f)) Solid(p + Vector3.up * 1.1f, new Vector3(0.4f, 2.2f, 0.4f));
-                spots.Add(Key(x, z)); under.Add(p);
+                spots.Add(Key(x, z));
+                under.Add(p);
                 hillTrees++;
             }
             // boulders, fallen logs and stumps
             var rockMb = new MB();
             for (int i = 0, n = 0; i < 400 && n < 34; i++)
             {
-                float x = HillX0 + 7f + (float)pr.NextDouble() * 350f, z = HillZ0 + 8f + (float)pr.NextDouble() * 64f, s = 0.5f + (float)pr.NextDouble() * 0.9f;
-                float yaw = (float)pr.NextDouble() * 360f; int seed = pr.Next();
+                float x = HillX0 + 7f + (float)pr.NextDouble() * 350f, z = HillZ0 + 8f + (float)pr.NextDouble() * 64f,
+                    s = 0.5f + (float)pr.NextDouble() * 0.9f;
+                float yaw = (float)pr.NextDouble() * 360f;
+                int seed = pr.Next();
                 if (TrailDist(x, z) < 3f + s || Vector2.Distance(new Vector2(x, z), Lookout) < 12f || Crowded(x, z)) continue;
                 var p = new Vector3(x, LandY(x, z) + s * 0.2f, z);
                 rockMb.Push(p, Quaternion.Euler(0, yaw, 0));
@@ -395,11 +438,15 @@ namespace TF
             }
             for (int i = 0, n = 0; i < 300 && n < 18; i++)
             {
-                float x = HillX0 + 7f + (float)pr.NextDouble() * 350f, z = HillZ0 + 10f + (float)pr.NextDouble() * 60f, len = 2.6f + (float)pr.NextDouble() * 2.4f, r = 0.22f + (float)pr.NextDouble() * 0.14f;
+                float x = HillX0 + 7f + (float)pr.NextDouble() * 350f, z = HillZ0 + 10f + (float)pr.NextDouble() * 60f,
+                    len = 2.6f + (float)pr.NextDouble() * 2.4f, r = 0.22f + (float)pr.NextDouble() * 0.14f;
                 float yaw = (float)pr.NextDouble() * 360f;
                 var dir = Quaternion.Euler(0, yaw, 0) * Vector3.forward;
-                if (InView(x, z) || TrailDist(x, z) < 3.5f + len * 0.5f || Vector2.Distance(new Vector2(x, z), Lookout) < 14f || Crowded(x, z)) continue;
-                float y = Mathf.Min(LandY(x + dir.x * len * 0.5f, z + dir.z * len * 0.5f), LandY(x - dir.x * len * 0.5f, z - dir.z * len * 0.5f)) + r * 0.7f;
+                if (InView(x, z) || TrailDist(x, z) < 3.5f + len * 0.5f || Vector2.Distance(new Vector2(x, z), Lookout) < 14f
+                    || Crowded(x, z))
+                    continue;
+                float y = Mathf.Min(LandY(x + dir.x * len * 0.5f, z + dir.z * len * 0.5f),
+                    LandY(x - dir.x * len * 0.5f, z - dir.z * len * 0.5f)) + r * 0.7f;
                 var p = new Vector3(x, y, z);
                 rockMb.Push(p, Quaternion.Euler(0, yaw, 0) * Quaternion.Euler(90, 0, 0));
                 rockMb.Cylinder(new Vector3(0, -len * 0.5f, 0), len, r, r * 0.9f, 7, C("7a5a3e"));
@@ -411,7 +458,8 @@ namespace TF
             }
             for (int i = 0, n = 0; i < 200 && n < 26; i++)
             {
-                float x = HillX0 + 7f + (float)pr.NextDouble() * 350f, z = HillZ0 + 8f + (float)pr.NextDouble() * 64f, r = 0.25f + (float)pr.NextDouble() * 0.15f;
+                float x = HillX0 + 7f + (float)pr.NextDouble() * 350f, z = HillZ0 + 8f + (float)pr.NextDouble() * 64f,
+                    r = 0.25f + (float)pr.NextDouble() * 0.15f;
                 if (TrailDist(x, z) < 2.5f || Crowded(x, z)) continue;
                 var p = new Vector3(x, LandY(x, z) - 0.1f, z);
                 rockMb.Cylinder(p, 0.55f, r * 1.25f, r, 8, C("7a5a3e"));
@@ -436,7 +484,9 @@ namespace TF
                         if (TrailDist(x, z) < 1.4f) continue;
                         var p = new Vector3(x, LandY(x, z) - 0.03f, z);
                         double q = r.NextDouble();
-                        if (q < 0.35) NatureArt.Mushroom(Chunk(p), r, p); else if (q < 0.55) NatureArt.Bush(Chunk(p), r, p, 0.9f); else NatureArt.GrassClump(Chunk(p), r, p, true);
+                        if (q < 0.35) NatureArt.Mushroom(Chunk(p), r, p);
+                        else if (q < 0.55) NatureArt.Bush(Chunk(p), r, p, 0.9f);
+                        else NatureArt.GrassClump(Chunk(p), r, p, true);
                     }
                 }
                 for (int i = 0; i < 1800; i++)
@@ -444,7 +494,8 @@ namespace TF
                     float x = ViewFrom.x - 50f + (float)r.NextDouble() * 100f, z = HillZ0 + 2f + (float)r.NextDouble() * 54f;
                     if (!InView(x, z) || TrailDist(x, z) < 1.4f) continue;
                     var p = new Vector3(x, LandY(x, z) - 0.02f, z);
-                    if (r.NextDouble() < 0.3) NatureArt.Flower(Chunk(p), r, p); else NatureArt.GrassClump(Chunk(p), r, p, r.NextDouble() < 0.2);
+                    if (r.NextDouble() < 0.3) NatureArt.Flower(Chunk(p), r, p);
+                    else NatureArt.GrassClump(Chunk(p), r, p, r.NextDouble() < 0.2);
                 }
             }
             else
@@ -507,8 +558,10 @@ namespace TF
             int prevL = -1, prevC = -1, prevR = -1;
             for (int i = 0; i < trail.Count; i++)
             {
-                var a = trail[Mathf.Max(0, i - 1)]; var b = trail[Mathf.Min(trail.Count - 1, i + 1)];
-                var t = (b - a).normalized; var side = new Vector2(t.y, -t.x);
+                var a = trail[Mathf.Max(0, i - 1)];
+                var b = trail[Mathf.Min(trail.Count - 1, i + 1)];
+                var t = (b - a).normalized;
+                var side = new Vector2(t.y, -t.x);
                 float w = trail[i].y < HillZ0 ? 1.0f : 0.85f;
                 Vector2 pl = trail[i] - side * w, pr = trail[i] + side * w, pc = trail[i];
                 int vl = mb.Vert(new Vector3(pl.x, LandY(pl.x, pl.y) + 0.06f, pl.y), Vector3.up, Vector2.zero, edge);
@@ -517,9 +570,12 @@ namespace TF
                 if (prevL >= 0)
                 {
                     // the side vector points to the right of the walking direction: wind so the strip faces up
-                    mb.Quad(prevL, vl, vc, prevC); mb.Quad(prevC, vc, vr, prevR);
+                    mb.Quad(prevL, vl, vc, prevC);
+                    mb.Quad(prevC, vc, vr, prevR);
                 }
-                prevL = vl; prevC = vc; prevR = vr;
+                prevL = vl;
+                prevC = vc;
+                prevR = vr;
             }
             // a split-rail fence along the gap between the houses
             Color32 wood = C("8a6a48");
@@ -527,11 +583,13 @@ namespace TF
             {
                 for (float z = UpZ + 7f; z <= HillZ0 + 0.1f; z += 3f)
                 {
-                    var a = G3(fx, z); var b = G3(fx, z + 3f);
+                    var a = G3(fx, z);
+                    var b = G3(fx, z + 3f);
                     mb.Box(a + Vector3.up * 0.45f, new Vector3(0.12f, 1.1f, 0.12f), wood);
                     if (z + 3f > HillZ0 + 0.1f) continue;
                     mb.Push((a + b) * 0.5f, Quaternion.LookRotation(b - a));
-                    foreach (var y in new[] { 0.45f, 0.85f }) mb.Box(new Vector3(0, y, 0), new Vector3(0.06f, 0.08f, (b - a).magnitude), Mats.Shade(wood, 1.1f));
+                    foreach (var y in new[] { 0.45f, 0.85f })
+                        mb.Box(new Vector3(0, y, 0), new Vector3(0.06f, 0.08f, (b - a).magnitude), Mats.Shade(wood, 1.1f));
                     mb.Pop();
                 }
             }
@@ -553,8 +611,10 @@ namespace TF
             foreach (var dx in new[] { -1.15f, 1.15f }) mb.Box(sp + new Vector3(dx, 1.1f, 0.04f), new Vector3(0.12f, 2.2f, 0.12f), wood);
             EnvArt.Obj("Trail", mb, root, Vector3.zero, 0, false);
             Solid(sp + new Vector3(0, 1.1f, 0.04f), new Vector3(2.5f, 2.2f, 0.15f));
-            SignBoard(root, "WILDWOOD TRAIL", sp + new Vector3(0, 1.85f, -0.04f), 180, new Vector2(2.4f, 0.55f), C("3a6a3a"), C("f4e8c8"), H("fff8e0"), 0.3f);
-            SignBoard(root, "Harbour View lookout · 400 m", sp + new Vector3(0, 1.27f, -0.04f), 180, new Vector2(2.4f, 0.32f), C("f4e8c8"), C("3a6a3a"), H("2a4a2a"), 0.17f);
+            SignBoard(root, "WILDWOOD TRAIL", sp + new Vector3(0, 1.85f, -0.04f), 180, new Vector2(2.4f, 0.55f), C("3a6a3a"), C("f4e8c8"),
+                H("fff8e0"), 0.3f);
+            SignBoard(root, "Harbour View lookout · 400 m", sp + new Vector3(0, 1.27f, -0.04f), 180, new Vector2(2.4f, 0.32f), C("f4e8c8"),
+                C("3a6a3a"), H("2a4a2a"), 0.17f);
         }
 
         // ------------------------------------------------------------------ the lookout
@@ -567,12 +627,14 @@ namespace TF
             var mb = new MB();
             Color32 wood = C("a07a52"), dark = C("7a5a3e"), rail = C("8a6a48");
             for (int k = 0; k < 15; k++)
-                mb.Box(new Vector3(cx, top - 0.3f, cz - dpt * 0.5f + 0.15f + k * 0.3f), new Vector3(w, 0.6f, 0.28f), k % 2 == 0 ? wood : Mats.Shade(wood, 0.92f));
+                mb.Box(new Vector3(cx, top - 0.3f, cz - dpt * 0.5f + 0.15f + k * 0.3f), new Vector3(w, 0.6f, 0.28f), k % 2 == 0 ? wood
+                    : Mats.Shade(wood, 0.92f));
             mb.Box(new Vector3(cx, top - 0.31f, cz), new Vector3(w + 0.1f, 0.6f, dpt + 0.1f), dark);
             Solid(new Vector3(cx, top - 0.3f, cz), new Vector3(w, 0.6f, dpt));
             // the rail on the town side, with short returns
             float rz = cz - dpt * 0.5f + 0.08f;
-            for (float x = cx - w * 0.5f + 0.1f; x <= cx + w * 0.5f; x += 1.12f) mb.Box(new Vector3(x, top + 0.55f, rz), new Vector3(0.1f, 1.1f, 0.1f), rail);
+            for (float x = cx - w * 0.5f + 0.1f; x <= cx + w * 0.5f; x += 1.12f)
+                mb.Box(new Vector3(x, top + 0.55f, rz), new Vector3(0.1f, 1.1f, 0.1f), rail);
             mb.Box(new Vector3(cx, top + 1.08f, rz), new Vector3(w, 0.08f, 0.14f), Mats.Shade(rail, 1.12f));
             mb.Box(new Vector3(cx, top + 0.6f, rz), new Vector3(w, 0.06f, 0.06f), rail);
             foreach (var sx in new[] { -1f, 1f })
@@ -611,8 +673,10 @@ namespace TF
             var sp = new Vector3(cx + w * 0.5f + 2.9f, LandY(cx + w * 0.5f + 2.9f, cz - 0.6f), cz - 0.6f);
             mb.Box(sp + new Vector3(0, 1.0f, 0), new Vector3(0.12f, 2.0f, 0.12f), rail);
             EnvArt.Obj("Lookout", mb, root, Vector3.zero, 0, false);
-            SignBoard(root, "HARBOUR VIEW", sp + new Vector3(0.1f, 1.75f, 0), 90, new Vector2(1.9f, 0.45f), C("3a6a3a"), C("f4e8c8"), H("fff8e0"), 0.28f);
-            SignBoard(root, "lookout · " + Mathf.RoundToInt(LandY(Lookout.x, Lookout.y) - HCoast) + " m above the sea", sp + new Vector3(0.1f, 1.28f, 0), 90, new Vector2(1.9f, 0.26f), C("f4e8c8"), C("3a6a3a"), H("2a4a2a"), 0.14f);
+            SignBoard(root, "HARBOUR VIEW", sp + new Vector3(0.1f, 1.75f, 0), 90, new Vector2(1.9f, 0.45f), C("3a6a3a"), C("f4e8c8"),
+                H("fff8e0"), 0.28f);
+            SignBoard(root, "lookout · " + Mathf.RoundToInt(LandY(Lookout.x, Lookout.y) - HCoast) + " m above the sea",
+                sp + new Vector3(0.1f, 1.28f, 0), 90, new Vector2(1.9f, 0.26f), C("f4e8c8"), C("3a6a3a"), H("2a4a2a"), 0.14f);
         }
     }
 }

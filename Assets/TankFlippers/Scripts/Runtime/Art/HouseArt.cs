@@ -46,7 +46,8 @@ namespace TF
         {
             if (texCache.TryGetValue(key, out var t) && t != null) { cached = true; return t; }
             cached = false;
-            t = new Texture2D(256, 256, TextureFormat.RGBA32, true) { name = key, wrapMode = TextureWrapMode.Repeat, filterMode = FilterMode.Trilinear, anisoLevel = 8 };
+            t = new Texture2D(256, 256, TextureFormat.RGBA32, true) { name = key, wrapMode = TextureWrapMode.Repeat,
+                filterMode = FilterMode.Trilinear, anisoLevel = 8 };
             texCache[key] = t;
             return t;
         }
@@ -63,20 +64,26 @@ namespace TF
             for (int y = 0; y < 256; y++)
                 for (int x = 0; x < 256; x++)
                 {
-                    float v = 1f; Color col = c;
+                    float v = 1f;
+                    Color col = c;
                     switch (type)
                     {
                         case 0: // lap siding, 6 boards a metre
                             {
-                                float bh = 256f / 6f; int row = (int)(y / bh); float l = (y - row * bh) / bh;
+                                float bh = 256f / 6f;
+                                int row = (int)(y / bh);
+                                float l = (y - row * bh) / bh;
                                 v = Mathf.Lerp(0.86f, 1.02f, l) * (0.97f + H(row, 3, 7) * 0.05f);
-                                if (l < 0.07f) v = 0.62f; else if (l < 0.13f) v *= 1.06f;
+                                if (l < 0.07f) v = 0.62f;
+                                else if (l < 0.13f) v *= 1.06f;
                                 v *= 0.97f + 0.05f * N(x / 256f, y / 32f, 3, 6f);
                                 break;
                             }
                         case 1: // brick, 8 courses a metre, 4 bricks a metre
                             {
-                                int row = y / 32; int xo = (x + (row % 2) * 32) % 256; int bi = xo / 64;
+                                int row = y / 32;
+                                int xo = (x + (row % 2) * 32) % 256;
+                                int bi = xo / 64;
                                 int lx = xo % 64, ly = y % 32;
                                 if (lx < 3 || ly < 3) { col = c2; v = 0.95f + H(x, y, 5) * 0.06f; }
                                 else
@@ -93,9 +100,12 @@ namespace TF
                             break;
                         case 3: // vertical boards, 4 a metre
                             {
-                                int bi = x / 64; int lx = x % 64;
+                                int bi = x / 64;
+                                int lx = x % 64;
                                 v = (0.92f + H(bi, 1, 17) * 0.1f) * (0.9f + 0.14f * N(x / 40f, y / 256f, bi, 6f));
-                                if (lx < 3) v = 0.5f; else if (lx < 6) v *= 1.08f; else if (lx > 60) v *= 0.85f;
+                                if (lx < 3) v = 0.5f;
+                                else if (lx < 6) v *= 1.08f;
+                                else if (lx > 60) v *= 0.85f;
                                 break;
                             }
                         case 4: // corrugated metal, 10 ribs a metre, panel seams every metre
@@ -107,9 +117,12 @@ namespace TF
                                 break;
                             }
                     }
-                    var o = col * v; o.a = 1; px[y * 256 + x] = o;
+                    var o = col * v;
+                    o.a = 1;
+                    px[y * 256 + x] = o;
                 }
-            t.SetPixels(px); t.Apply(true);
+            t.SetPixels(px);
+            t.Apply(true);
             return t;
         }
 
@@ -127,8 +140,12 @@ namespace TF
                     {
                         case 0: // asphalt shingles: 5 rows a metre, 3 tabs a metre (staggered)
                             {
-                                float rh = 256f / 5f; int row = (int)(y / rh); float l = (y - row * rh) / rh;
-                                float xo = (x + (row % 2) * 42.6f) % 256f; int tab = (int)(xo / 85.33f); float lx = xo - tab * 85.33f;
+                                float rh = 256f / 5f;
+                                int row = (int)(y / rh);
+                                float l = (y - row * rh) / rh;
+                                float xo = (x + (row % 2) * 42.6f) % 256f;
+                                int tab = (int)(xo / 85.33f);
+                                float lx = xo - tab * 85.33f;
                                 v = 0.84f + H(tab, row, 31) * 0.22f;
                                 v *= 0.93f + 0.12f * H(x / 3, y / 3, 2);                 // granules
                                 if (l > 0.9f) v *= 0.62f;                                  // shadow under the row above
@@ -138,8 +155,13 @@ namespace TF
                             }
                         case 1: // clay barrel tiles: 4 rows a metre, 5 tiles a metre
                             {
-                                float rh = 64f; int row = (int)(y / rh); float l = (y - row * rh) / rh;
-                                float cw = 51.2f; float xo = x + (row % 2) * 0f; int col = (int)(xo / cw); float lx = (xo - col * cw) / cw;
+                                float rh = 64f;
+                                int row = (int)(y / rh);
+                                float l = (y - row * rh) / rh;
+                                float cw = 51.2f;
+                                float xo = x + (row % 2) * 0f;
+                                int col = (int)(xo / cw);
+                                float lx = (xo - col * cw) / cw;
                                 v = (0.72f + 0.3f * Mathf.Sin(lx * Mathf.PI)) * (0.9f + H(col, row, 13) * 0.16f);
                                 if (l > 0.86f) v *= 0.6f;
                                 v *= 0.95f + 0.07f * N(x / 256f, y / 256f, 5, 8f);
@@ -149,13 +171,17 @@ namespace TF
                             {
                                 int lx = x % 128;
                                 v = 0.88f + 0.08f * (lx / 128f) + 0.04f * N(x / 256f, y / 256f, 8, 4f);
-                                if (lx < 3) v = 1.15f; else if (lx < 6) v = 0.7f;
+                                if (lx < 3) v = 1.15f;
+                                else if (lx < 6) v = 0.7f;
                                 break;
                             }
                     }
-                    var o = c * v; o.a = 1; px[y * 256 + x] = o;
+                    var o = c * v;
+                    o.a = 1;
+                    px[y * 256 + x] = o;
                 }
-            t.SetPixels(px); t.Apply(true);
+            t.SetPixels(px);
+            t.Apply(true);
             return t;
         }
 
@@ -164,7 +190,8 @@ namespace TF
         {
             for (int i = from; i < mb.V.Count; i++)
             {
-                var n = mb.N[i]; var p = mb.V[i];
+                var n = mb.N[i];
+                var p = mb.V[i];
                 if (Mathf.Abs(n.y) > 0.6f) mb.UV[i] = new Vector2(p.x, p.z);
                 else if (Mathf.Abs(n.x) >= Mathf.Abs(n.z)) mb.UV[i] = new Vector2(p.z, p.y);
                 else mb.UV[i] = new Vector2(p.x, p.y);
@@ -179,10 +206,30 @@ namespace TF
             var W = new Wall();
             switch (w)
             {
-                case 0: W.a = new Vector3(min.x, 0, max.z); W.dir = Vector3.right; W.n = Vector3.forward; W.len = max.x - min.x; break;
-                case 1: W.a = new Vector3(max.x, 0, min.z); W.dir = Vector3.left; W.n = Vector3.back; W.len = max.x - min.x; break;
-                case 2: W.a = new Vector3(min.x, 0, min.z); W.dir = Vector3.forward; W.n = Vector3.left; W.len = max.z - min.z; break;
-                default: W.a = new Vector3(max.x, 0, max.z); W.dir = Vector3.back; W.n = Vector3.right; W.len = max.z - min.z; break;
+                case 0:
+                    W.a = new Vector3(min.x, 0, max.z);
+                    W.dir = Vector3.right;
+                    W.n = Vector3.forward;
+                    W.len = max.x - min.x;
+                    break;
+                case 1:
+                    W.a = new Vector3(max.x, 0, min.z);
+                    W.dir = Vector3.left;
+                    W.n = Vector3.back;
+                    W.len = max.x - min.x;
+                    break;
+                case 2:
+                    W.a = new Vector3(min.x, 0, min.z);
+                    W.dir = Vector3.forward;
+                    W.n = Vector3.left;
+                    W.len = max.z - min.z;
+                    break;
+                default:
+                    W.a = new Vector3(max.x, 0, max.z);
+                    W.dir = Vector3.back;
+                    W.n = Vector3.right;
+                    W.len = max.z - min.z;
+                    break;
             }
             return W;
         }
@@ -195,7 +242,8 @@ namespace TF
         static void WBox(MB mb, in Wall W, float s0, float s1, float y0, float y1, float d0, float d1, Color32 c)
         {
             if (s1 - s0 < 0.001f || y1 - y0 < 0.001f || d1 - d0 < 0.0005f) return;
-            mb.Box(P(W, (s0 + s1) * 0.5f, (y0 + y1) * 0.5f, (d0 + d1) * 0.5f), Abs(W.dir) * (s1 - s0) + Abs(W.n) * (d1 - d0) + Vector3.up * (y1 - y0), c);
+            mb.Box(P(W, (s0 + s1) * 0.5f, (y0 + y1) * 0.5f, (d0 + d1) * 0.5f),
+                Abs(W.dir) * (s1 - s0) + Abs(W.n) * (d1 - d0) + Vector3.up * (y1 - y0), c);
         }
 
         /// <summary>A polygon (fan from the first point) facing roughly <paramref name="want"/>.</summary>
@@ -217,14 +265,18 @@ namespace TF
             var n = Vector3.Cross(b - a, c - a).normalized;
             int i = mb.Vert(a, n, Vector2.zero, ca), j = mb.Vert(b, n, Vector2.zero, cb), k = mb.Vert(c, n, Vector2.zero, cc);
             mb.Tri(i, j, k);
-            i = mb.Vert(a, -n, Vector2.zero, ca); j = mb.Vert(b, -n, Vector2.zero, cb); k = mb.Vert(c, -n, Vector2.zero, cc);
+            i = mb.Vert(a, -n, Vector2.zero, ca);
+            j = mb.Vert(b, -n, Vector2.zero, cb);
+            k = mb.Vert(c, -n, Vector2.zero, cc);
             mb.Tri(i, k, j);
         }
 
         /// <summary>A box spanning two points (square section).</summary>
         public static void Beam(MB mb, Vector3 a, Vector3 b, float w, float hgt, Color32 c)
         {
-            var d = b - a; float len = d.magnitude; if (len < 0.001f) return;
+            var d = b - a;
+            float len = d.magnitude;
+            if (len < 0.001f) return;
             var up = Mathf.Abs(Vector3.Dot(d / len, Vector3.up)) > 0.95f ? Vector3.forward : Vector3.up;
             mb.Push((a + b) * 0.5f, Quaternion.LookRotation(d / len, up));
             mb.Box(Vector3.zero, new Vector3(w, hgt, len), c);
@@ -238,15 +290,19 @@ namespace TF
         }
 
         // ================================================================== the exterior
-        public static void Exterior(Transform parent, Vector3 min, Vector3 max, float h, ExtStyle e, List<Vector4> openings, List<Vector4> windows)
+        public static void Exterior(Transform parent, Vector3 min, Vector3 max, float h, ExtStyle e, List<Vector4> openings,
+            List<Vector4> windows)
         {
-            var skin = new MB(); var trim = new MB(); var roof = new MB();
+            var skin = new MB();
+            var trim = new MB();
+            var roof = new MB();
             Color32 trimC = (Color32)e.trim, plinthC = (Color32)e.plinth, stepC = Mats.Shade((Color32)e.plinth, 1.25f);
             Color32 dark = C("2a2a30"), gutterC = Mats.Shade(trimC, 0.92f), soffit = Mats.Shade(trimC, 0.86f);
             bool pitched = e.roof != 1;
             float eaveY = h + 0.14f;
             float wallTop = pitched ? eaveY : h + 0.1f + e.parapet;
-            var root = new GameObject("Exterior").transform; root.SetParent(parent, false);
+            var root = new GameObject("Exterior").transform;
+            root.SetParent(parent, false);
             var labels = new List<(string text, Vector3 pos, float yaw)>();
 
             for (int w = 0; w < 4; w++)
@@ -254,8 +310,11 @@ namespace TF
                 if ((e.skip & (1 << w)) != 0) continue;
                 var W = Def(w, min, max);
                 var holes = new List<Vector4>();
-                if (openings != null) foreach (var o in openings) if ((int)o.x == w) holes.Add(new Vector4(W.len * 0.5f + o.y - o.z * 0.5f, W.len * 0.5f + o.y + o.z * 0.5f, 0, o.w));
-                if (windows != null) foreach (var o in windows) if ((int)o.x == w) holes.Add(new Vector4(W.len * 0.5f + o.y - o.z * 0.5f, W.len * 0.5f + o.y + o.z * 0.5f, 0.9f, 0.9f + o.w));
+                if (openings != null) foreach (var o in openings)
+                    if ((int)o.x == w) holes.Add(new Vector4(W.len * 0.5f + o.y - o.z * 0.5f, W.len * 0.5f + o.y + o.z * 0.5f, 0, o.w));
+                if (windows != null) foreach (var o in windows)
+                    if ((int)o.x == w)
+                        holes.Add(new Vector4(W.len * 0.5f + o.y - o.z * 0.5f, W.len * 0.5f + o.y + o.z * 0.5f, 0.9f, 0.9f + o.w));
                 holes.Sort((p, q) => p.x.CompareTo(q.x));
                 // a corner next to a shared (skipped) wall is not a corner: stop halfway into the gap between the rooms
                 bool cs = (e.skip & (1 << StartN[w])) == 0, ce = (e.skip & (1 << EndN[w])) == 0;
@@ -270,7 +329,12 @@ namespace TF
                 WBox(skin, W, cur, s1, -0.04f, wallTop, T, D1, White);
                 // plinth (stops at the doors) with a little cap
                 float pc = s0 - 0.03f;
-                foreach (var ho in holes) if (ho.z < 0.01f) { WBox(trim, W, pc, ho.x, -0.04f, 0.3f, D1, D1 + 0.03f, plinthC); WBox(trim, W, pc, ho.x, 0.3f, 0.34f, D1, D1 + 0.015f, Mats.Shade(plinthC, 1.1f)); pc = ho.y; }
+                foreach (var ho in holes) if (ho.z < 0.01f)
+                {
+                    WBox(trim, W, pc, ho.x, -0.04f, 0.3f, D1, D1 + 0.03f, plinthC);
+                    WBox(trim, W, pc, ho.x, 0.3f, 0.34f, D1, D1 + 0.015f, Mats.Shade(plinthC, 1.1f));
+                    pc = ho.y;
+                }
                 WBox(trim, W, pc, s1 + 0.03f, -0.04f, 0.3f, D1, D1 + 0.03f, plinthC);
                 WBox(trim, W, pc, s1 + 0.03f, 0.3f, 0.34f, D1, D1 + 0.015f, Mats.Shade(plinthC, 1.1f));
                 // corner boards (siding, boards, metal)
@@ -327,11 +391,13 @@ namespace TF
                                 foreach (var o2 in holes) if (!o2.Equals(ho) && r > o2.x - 0.12f && l < o2.y + 0.12f) clash = true;
                                 if (clash) continue;
                                 WBox(trim, W, l, r, y0, y1, D1, D1 + 0.03f, sc);
-                                for (float yy = y0 + 0.07f; yy < y1 - 0.08f; yy += 0.085f) WBox(trim, W, l + 0.05f, r - 0.05f, yy, yy + 0.032f, D1 + 0.03f, D1 + 0.044f, sd);
+                                for (float yy = y0 + 0.07f; yy < y1 - 0.08f; yy += 0.085f)
+                                    WBox(trim, W, l + 0.05f, r - 0.05f, yy, yy + 0.032f, D1 + 0.03f, D1 + 0.044f, sd);
                             }
                         }
                         if (e.windowBoxes && w != 1) WindowBox(trim, W, a0, a1, y0, new System.Random(w * 17 + (int)(a0 * 10)));
-                        if (e.awning.a > 0.01f && w == 0) Awning(trim, W, a0 - fw - 0.1f, a1 + fw + 0.1f, y1 + fw + 0.32f, (Color32)e.awning);
+                        if (e.awning.a > 0.01f && w == 0)
+                            Awning(trim, W, a0 - fw - 0.1f, a1 + fw + 0.1f, y1 + fw + 0.32f, (Color32)e.awning);
                     }
                     else if (!plainW)
                     {
@@ -350,8 +416,11 @@ namespace TF
                                     labels.Add((e.number, P(W, ls, 1.42f, D1 + 0.024f), Mathf.Atan2(W.n.x, W.n.z) * Mathf.Rad2Deg));
                                 }
                             }
-                            if (e.portico) Canopy(trim, W, (a0 + a1) * 0.5f, wd + 2 * fw + 1.4f, y1 + fw + 0.25f, 1.9f, (Color32)e.roofC, trimC, true);
-                            else if (e.canopy) Canopy(trim, W, (a0 + a1) * 0.5f, wd + 2 * fw + 0.5f, y1 + fw + 0.14f, 0.95f, (Color32)e.roofC, trimC, false);
+                            if (e.portico)
+                                Canopy(trim, W, (a0 + a1) * 0.5f, wd + 2 * fw + 1.4f, y1 + fw + 0.25f, 1.9f, (Color32)e.roofC, trimC, true);
+                            else if (e.canopy)
+                                Canopy(trim, W, (a0 + a1) * 0.5f, wd + 2 * fw + 0.5f, y1 + fw + 0.14f, 0.95f, (Color32)e.roofC, trimC,
+                                    false);
                         }
                         else if (e.wall == 3 && e.doorLeaf)
                         {
@@ -362,16 +431,24 @@ namespace TF
                         if (e.doorLeaf && wd < 5f)
                         {
                             bool big = wd >= 2.4f, shopDoor = e.awning.a > 0.01f && e.wall != 3 || e.roof == 1 && wd >= 1.5f;
-                            var kind = big ? (e.wall == 3 ? AutoDoor.Kind.SlideBarn : AutoDoor.Kind.SlideGlass) : shopDoor ? AutoDoor.Kind.Glass : AutoDoor.Kind.Panel;
+                            var kind = big
+                                ? (e.wall == 3 ? AutoDoor.Kind.SlideBarn : AutoDoor.Kind.SlideGlass)
+                                : shopDoor ? AutoDoor.Kind.Glass
+                                : AutoDoor.Kind.Panel;
                             // hinged doors hang inside the opening, sliding ones run along the facade
-                            AutoDoor.Hang(root, P(W, (a0 + a1) * 0.5f, 0.02f, kind == AutoDoor.Kind.SlideBarn ? D1 + 0.1f : kind == AutoDoor.Kind.SlideGlass ? D1 + 0.075f : 0.07f), Quaternion.LookRotation(W.n), wd - (big ? 0f : 0.03f), y1 - 0.02f, kind, (Color32)e.door, trimC);
+                            AutoDoor.Hang(root,
+                                P(W, (a0 + a1) * 0.5f, 0.02f, kind == AutoDoor.Kind.SlideBarn ? D1 + 0.1f
+                                    : kind == AutoDoor.Kind.SlideGlass ? D1 + 0.075f
+                                    : 0.07f), Quaternion.LookRotation(W.n), wd - (big ? 0f : 0.03f), y1 - 0.02f, kind, (Color32)e.door,
+                                trimC);
                         }
                     }
                 }
             }
 
             // ---------------------------------------------------------------- roof
-            float X0 = min.x - D1, X1 = max.x + D1, Z0 = min.z - D1, Z1 = max.z + D1, cz = (min.z + max.z) * 0.5f, cx = (min.x + max.x) * 0.5f;
+            float X0 = min.x - D1, X1 = max.x + D1, Z0 = min.z - D1, Z1 = max.z + D1, cz = (min.z + max.z) * 0.5f,
+                cx = (min.x + max.x) * 0.5f;
             float tp = Mathf.Tan(e.pitch * Mathf.Deg2Rad);
             var roofTex = RoofTex(e.roofTex, e.roofC);
             float ridgeY = eaveY;
@@ -386,7 +463,8 @@ namespace TF
                         var u = new Vector3(cx + (k == 0 ? -0.3f : 0.3f) * (X1 - X0), h + 0.15f, cz - (k == 0 ? 0.6f : -0.3f));
                         trim.Box(u + new Vector3(0, 0.42f, 0), new Vector3(1.3f, 0.84f, 1.0f), C("b8bcc0"));
                         trim.Cylinder(u + new Vector3(0, 0.84f, 0), 0.04f, 0.38f, 0.38f, 14, C("4a4e54"));
-                        for (int g = 0; g < 6; g++) trim.Box(u + new Vector3(-0.5f + g * 0.2f, 0.42f, 0.505f), new Vector3(0.04f, 0.6f, 0.01f), C("8a8e94"));
+                        for (int g = 0; g < 6; g++)
+                            trim.Box(u + new Vector3(-0.5f + g * 0.2f, 0.42f, 0.505f), new Vector3(0.04f, 0.6f, 0.01f), C("8a8e94"));
                     }
                 }
             }
@@ -397,14 +475,17 @@ namespace TF
                 float ex0 = X0 - o, ex1 = X1 + o, ez0 = Z0 - o, ez1 = Z1 + o, ey = eaveY - o * tp, rz = (ez0 + ez1) * 0.5f;
                 float hd = (ez1 - ez0) * 0.5f, rx0 = ex0 + hd, rx1 = ex1 - hd;
                 if (rx1 < rx0) { rx0 = rx1 = (ex0 + ex1) * 0.5f; hd = (ex1 - ex0) * 0.5f; }
-                float ry = ey + hd * tp; ridgeY = ry;
-                Vector3 FL = new Vector3(ex0, ey, ez1), FR = new Vector3(ex1, ey, ez1), BL = new Vector3(ex0, ey, ez0), BR = new Vector3(ex1, ey, ez0);
+                float ry = ey + hd * tp;
+                ridgeY = ry;
+                Vector3 FL = new Vector3(ex0, ey, ez1), FR = new Vector3(ex1, ey, ez1), BL = new Vector3(ex0, ey, ez0),
+                    BR = new Vector3(ex1, ey, ez0);
                 Vector3 RL = new Vector3(rx0, ry, rz), RR = new Vector3(rx1, ry, rz);
                 float sinP = Mathf.Sin(e.pitch * Mathf.Deg2Rad);
                 void Face(Vector3[] pts, Vector3 eaveDir, Vector3 want)
                 {
                     var uv = new Vector2[pts.Length];
-                    for (int i = 0; i < pts.Length; i++) uv[i] = new Vector2(Vector3.Dot(pts[i], eaveDir), (pts[i].y - ey) / Mathf.Max(0.1f, sinP));
+                    for (int i = 0; i < pts.Length; i++)
+                        uv[i] = new Vector2(Vector3.Dot(pts[i], eaveDir), (pts[i].y - ey) / Mathf.Max(0.1f, sinP));
                     Poly(roof, pts, uv, White, want);
                 }
                 Face(new[] { FL, FR, RR, RL }, Vector3.right, new Vector3(0, 1, 1));
@@ -418,7 +499,8 @@ namespace TF
                 trim.Box(new Vector3(ex0, ey - 0.05f, rz), new Vector3(0.06f, 0.16f, ez1 - ez0 + 0.06f), fas);
                 trim.Box(new Vector3(ex1, ey - 0.05f, rz), new Vector3(0.06f, 0.16f, ez1 - ez0 + 0.06f), fas);
                 if (rx1 > rx0) Beam(trim, RL + Vector3.up * 0.04f, RR + Vector3.up * 0.04f, 0.16f, 0.1f, cap);
-                foreach (var (a, b) in new[] { (FL, RL), (BL, RL), (FR, RR), (BR, RR) }) Beam(trim, a + Vector3.up * 0.05f, b + Vector3.up * 0.05f, 0.14f, 0.08f, cap);
+                foreach (var (a, b) in new[] { (FL, RL), (BL, RL), (FR, RR), (BR, RR) })
+                    Beam(trim, a + Vector3.up * 0.05f, b + Vector3.up * 0.05f, 0.14f, 0.08f, cap);
                 if (e.gutters)
                 {
                     trim.Box(new Vector3((ex0 + ex1) * 0.5f, ey - 0.1f, ez1 + 0.08f), new Vector3(ex1 - ex0, 0.1f, 0.12f), gutterC);
@@ -435,13 +517,19 @@ namespace TF
                     float t1 = Mathf.Tan(58f * Mathf.Deg2Rad), t2 = Mathf.Tan(24f * Mathf.Deg2Rad);
                     float half = Z1 - cz, kd = half * 0.4f, ky = eaveY + kd * t1, ry = ky + (half - kd) * t2;
                     o = 0.3f;
-                    prof.Add(new Vector2(Z1 + o, eaveY - o * t1)); prof.Add(new Vector2(Z1 - kd, ky)); prof.Add(new Vector2(cz, ry)); prof.Add(new Vector2(Z0 + kd, ky)); prof.Add(new Vector2(Z0 - o, eaveY - o * t1));
+                    prof.Add(new Vector2(Z1 + o, eaveY - o * t1));
+                    prof.Add(new Vector2(Z1 - kd, ky));
+                    prof.Add(new Vector2(cz, ry));
+                    prof.Add(new Vector2(Z0 + kd, ky));
+                    prof.Add(new Vector2(Z0 - o, eaveY - o * t1));
                     ridgeY = ry;
                 }
                 else
                 {
                     float ry = eaveY + (Z1 - cz) * tp;
-                    prof.Add(new Vector2(Z1 + o, eaveY - o * tp)); prof.Add(new Vector2(cz, ry)); prof.Add(new Vector2(Z0 - o, eaveY - o * tp));
+                    prof.Add(new Vector2(Z1 + o, eaveY - o * tp));
+                    prof.Add(new Vector2(cz, ry));
+                    prof.Add(new Vector2(Z0 - o, eaveY - o * tp));
                     ridgeY = ry;
                 }
                 // a wing against the back wall: the roof stops at the wall line, the wing's flat roof runs on under it
@@ -455,10 +543,15 @@ namespace TF
                 float total = dist[n - 1];
                 for (int i = 0; i < n - 1; i++)
                 {
-                    var p = prof[i]; var q = prof[i + 1];
+                    var p = prof[i];
+                    var q = prof[i + 1];
                     float vp = Mathf.Min(dist[i], total - dist[i]), vq = Mathf.Min(dist[i + 1], total - dist[i + 1]);
-                    var A = new Vector3(xl, p.y, p.x); var B = new Vector3(xr, p.y, p.x); var Cq = new Vector3(xr, q.y, q.x); var Dq = new Vector3(xl, q.y, q.x);
-                    Poly(roof, new[] { A, B, Cq, Dq }, new[] { new Vector2(xl, vp), new Vector2(xr, vp), new Vector2(xr, vq), new Vector2(xl, vq) }, White, Vector3.up);
+                    var A = new Vector3(xl, p.y, p.x);
+                    var B = new Vector3(xr, p.y, p.x);
+                    var Cq = new Vector3(xr, q.y, q.x);
+                    var Dq = new Vector3(xl, q.y, q.x);
+                    Poly(roof, new[] { A, B, Cq, Dq },
+                        new[] { new Vector2(xl, vp), new Vector2(xr, vp), new Vector2(xr, vq), new Vector2(xl, vq) }, White, Vector3.up);
                     var dn = Vector3.down * th;
                     Poly(trim, new[] { A + dn, B + dn, Cq + dn, Dq + dn }, null, soffit, Vector3.down);
                     Poly(trim, new[] { A, A + dn, Dq + dn, Dq }, null, trimC, Vector3.left);     // rake boards
@@ -468,12 +561,17 @@ namespace TF
                 foreach (int i in new[] { 0, n - 1 })
                 {
                     if (plainBack && i == n - 1) continue;
-                    var p = prof[i]; float zz = p.x + (i == 0 ? 0.02f : -0.02f);
+                    var p = prof[i];
+                    float zz = p.x + (i == 0 ? 0.02f : -0.02f);
                     trim.Box(new Vector3((xl + xr) * 0.5f, p.y - th * 0.5f, zz), new Vector3(xr - xl + 0.02f, th + 0.04f, 0.05f), trimC);
-                    if (e.gutters) trim.Box(new Vector3((xl + xr) * 0.5f, p.y - th - 0.02f, p.x + (i == 0 ? 0.09f : -0.09f)), new Vector3(xr - xl, 0.1f, 0.13f), gutterC);
+                    if (e.gutters)
+                        trim.Box(new Vector3((xl + xr) * 0.5f, p.y - th - 0.02f, p.x + (i == 0 ? 0.09f : -0.09f)),
+                            new Vector3(xr - xl, 0.1f, 0.13f), gutterC);
                 }
-                int top = 0; for (int i = 1; i < n; i++) if (prof[i].y > prof[top].y) top = i;
-                trim.Box(new Vector3((xl + xr) * 0.5f, prof[top].y + 0.03f, prof[top].x), new Vector3(xr - xl + 0.04f, 0.08f, 0.22f), Mats.Shade((Color32)e.roofC, 0.75f));
+                int top = 0;
+                for (int i = 1; i < n; i++) if (prof[i].y > prof[top].y) top = i;
+                trim.Box(new Vector3((xl + xr) * 0.5f, prof[top].y + 0.03f, prof[top].x), new Vector3(xr - xl + 0.04f, 0.08f, 0.22f),
+                    Mats.Shade((Color32)e.roofC, 0.75f));
                 // gables in the wall material
                 foreach (int w in new[] { 2, 3 })
                 {
@@ -489,7 +587,9 @@ namespace TF
                     trim.Push(new Vector3(x, vy, cz), Quaternion.Euler(0, 0, 90));
                     trim.Cylinder(new Vector3(0, w == 2 ? -0.02f : -0.01f, 0), 0.03f, 0.24f, 0.24f, 16, trimC);
                     trim.Pop();
-                    for (int k = -2; k <= 2; k++) trim.Box(new Vector3(x + (w == 2 ? -0.025f : 0.025f), vy + k * 0.07f, cz), new Vector3(0.012f, 0.025f, 0.36f - Mathf.Abs(k) * 0.06f), Mats.Shade(trimC, 0.7f));
+                    for (int k = -2; k <= 2; k++)
+                        trim.Box(new Vector3(x + (w == 2 ? -0.025f : 0.025f), vy + k * 0.07f, cz),
+                            new Vector3(0.012f, 0.025f, 0.36f - Mathf.Abs(k) * 0.06f), Mats.Shade(trimC, 0.7f));
                 }
             }
             if (pitched && e.chimney)
@@ -497,7 +597,8 @@ namespace TF
                 float chx = X1 - 1.3f, chz = cz - (Z1 - cz) * 0.4f;
                 Color32 brick = C("9a4a36");
                 trim.Box(new Vector3(chx, (eaveY + ridgeY + 0.6f) * 0.5f, chz), new Vector3(0.6f, ridgeY + 0.6f - eaveY, 0.6f), brick);
-                for (float yy = eaveY + 0.2f; yy < ridgeY + 0.6f; yy += 0.24f) trim.Box(new Vector3(chx, yy, chz), new Vector3(0.61f, 0.025f, 0.61f), Mats.Shade(brick, 0.8f));
+                for (float yy = eaveY + 0.2f; yy < ridgeY + 0.6f; yy += 0.24f)
+                    trim.Box(new Vector3(chx, yy, chz), new Vector3(0.61f, 0.025f, 0.61f), Mats.Shade(brick, 0.8f));
                 trim.Box(new Vector3(chx, ridgeY + 0.64f, chz), new Vector3(0.72f, 0.08f, 0.72f), C("b8b4ac"));
                 trim.Cylinder(new Vector3(chx - 0.12f, ridgeY + 0.68f, chz), 0.22f, 0.08f, 0.07f, 10, C("c87a4a"));
                 trim.Cylinder(new Vector3(chx + 0.14f, ridgeY + 0.68f, chz), 0.16f, 0.08f, 0.07f, 10, C("c87a4a"));
@@ -621,6 +722,7 @@ namespace TF
         }
 
         static Material hedgeMat;
+
         /// <summary>Toon material with a tileable leaf texture (grey, so the vertex colour sets the green).</summary>
         public static Material HedgeMat
         {
@@ -636,7 +738,8 @@ namespace TF
                     {
                         int xi = Mathf.FloorToInt(x), yi = Mathf.FloorToInt(y);
                         float fx = x - xi, fy = y - yi;
-                        fx = fx * fx * (3 - 2 * fx); fy = fy * fy * (3 - 2 * fy);
+                        fx = fx * fx * (3 - 2 * fx);
+                        fy = fy * fy * (3 - 2 * fy);
                         float H(int i, int j) => Tex.Hash(((i % per) + per) % per, ((j % per) + per) % per, seed);
                         return Mathf.Lerp(Mathf.Lerp(H(xi, yi), H(xi + 1, yi), fx), Mathf.Lerp(H(xi, yi + 1), H(xi + 1, yi + 1), fx), fy);
                     }
@@ -651,7 +754,8 @@ namespace TF
                             if (leaves < 0.18f) g -= 0.14f;          // gaps between leaves
                             px[y * P + x] = new Color(g, g * 1.02f, g * 0.96f, 1);
                         }
-                    t.SetPixels(px); t.Apply(true);
+                    t.SetPixels(px);
+                    t.Apply(true);
                 }
                 hedgeMat = Mats.Toon(Color.white, t, false, 0.18f, 0.02f, "hedge");
                 return hedgeMat;
@@ -734,21 +838,28 @@ namespace TF
             mb.Push(new Vector3(0, 0.6f, 0), Quaternion.Euler(0, 0, 90));
             mb.Cylinder(new Vector3(0, -0.6f, 0), 1.2f, 0.6f, 0.6f, 16, C("e0c060"));
             mb.Pop();
-            for (int k = -1; k <= 1; k += 2) { mb.Push(new Vector3(k * 0.3f, 0.6f, 0), Quaternion.Euler(0, 0, 90)); mb.Torus(Vector3.zero, 0.6f, 0.012f, 20, 3, C("b09040")); mb.Pop(); }
+            for (int k = -1; k <= 1; k += 2)
+            {
+                mb.Push(new Vector3(k * 0.3f, 0.6f, 0), Quaternion.Euler(0, 0, 90));
+                mb.Torus(Vector3.zero, 0.6f, 0.012f, 20, 3, C("b09040"));
+                mb.Pop();
+            }
             return mb;
         }
 
         public static MB RailFence(float len, Color32 wood)
         {
             var mb = new MB();
-            for (float x = -len * 0.5f; x <= len * 0.5f + 0.01f; x += 2.2f) mb.Box(new Vector3(Mathf.Min(x, len * 0.5f), 0.6f, 0), new Vector3(0.12f, 1.2f, 0.12f), Mats.Shade(wood, 0.85f));
+            for (float x = -len * 0.5f; x <= len * 0.5f + 0.01f; x += 2.2f)
+                mb.Box(new Vector3(Mathf.Min(x, len * 0.5f), 0.6f, 0), new Vector3(0.12f, 1.2f, 0.12f), Mats.Shade(wood, 0.85f));
             mb.Box(new Vector3(0, 0.5f, 0.07f), new Vector3(len, 0.1f, 0.05f), wood);
             mb.Box(new Vector3(0, 0.95f, 0.07f), new Vector3(len, 0.1f, 0.05f), wood);
             return mb;
         }
 
         /// <summary>Scattered grass tufts (blades with a dark base and a light tip). <paramref name="ok"/> filters spots.</summary>
-        public static MB GrassTufts(System.Random rng, Rect area, int count, Color32 baseC, Color32 tipC, System.Func<float, float, bool> ok)
+        public static MB GrassTufts(System.Random rng, Rect area, int count, Color32 baseC, Color32 tipC,
+            System.Func<float, float, bool> ok)
         {
             var mb = new MB();
             int placed = 0;
@@ -761,7 +872,8 @@ namespace TF
                 float hh = 0.1f + (float)rng.NextDouble() * 0.14f;
                 for (int b = 0; b < blades; b++)
                 {
-                    float a = (float)rng.NextDouble() * Mathf.PI * 2f, lean = 0.03f + (float)rng.NextDouble() * 0.06f, wdt = 0.018f + (float)rng.NextDouble() * 0.012f;
+                    float a = (float)rng.NextDouble() * Mathf.PI * 2f, lean = 0.03f + (float)rng.NextDouble() * 0.06f,
+                        wdt = 0.018f + (float)rng.NextDouble() * 0.012f;
                     var d = new Vector3(Mathf.Cos(a), 0, Mathf.Sin(a));
                     var side = new Vector3(-d.z, 0, d.x) * wdt;
                     var p = new Vector3(x, 0, z) + d * 0.02f;
@@ -779,12 +891,14 @@ namespace TF
             Color32[] walls = { C("f4e8d0"), C("cfe0ec"), C("f0d0c8"), C("d8e8c8"), C("f8f4ec"), C("e8d0a0"), C("c8c0d8") };
             Color32[] roofs = { C("5a4a48"), C("4a5260"), C("8a4a3a"), C("3a4038"), C("6a5a50") };
             Color32[] doors = { C("c84a3a"), C("2a5a8a"), C("3a6a3a"), C("f0c040"), C("5a3a2a") };
-            Color32 wall = walls[rng.Next(walls.Length)], roofC = roofs[rng.Next(roofs.Length)], doorC = doors[rng.Next(doors.Length)], trimC = C("fbf8f2");
+            Color32 wall = walls[rng.Next(walls.Length)], roofC = roofs[rng.Next(roofs.Length)], doorC = doors[rng.Next(doors.Length)],
+                trimC = C("fbf8f2");
             bool two = rng.NextDouble() < 0.35;
             float w = 6.5f + (float)rng.NextDouble() * 2.5f, d = 6f + (float)rng.NextDouble() * 1.5f, h = two ? 5.4f : 2.9f;
             mb.Box(new Vector3(0, h * 0.5f, -d * 0.5f), new Vector3(w, h, d), wall);
             mb.Box(new Vector3(0, 0.16f, -d * 0.5f), new Vector3(w + 0.08f, 0.32f, d + 0.08f), C("8c8579"));
-            for (float y = 0.5f; y < h - 0.1f; y += 0.22f) mb.Box(new Vector3(0, y, 0.004f), new Vector3(w, 0.018f, 0.01f), Mats.Shade(wall, 0.88f));
+            for (float y = 0.5f; y < h - 0.1f; y += 0.22f)
+                mb.Box(new Vector3(0, y, 0.004f), new Vector3(w, 0.018f, 0.01f), Mats.Shade(wall, 0.88f));
             mb.Box(new Vector3(-w * 0.5f + 0.06f, h * 0.5f, 0.01f), new Vector3(0.12f, h, 0.03f), trimC);
             mb.Box(new Vector3(w * 0.5f - 0.06f, h * 0.5f, 0.01f), new Vector3(0.12f, h, 0.03f), trimC);
             doorX = ((float)rng.NextDouble() - 0.5f) * w * 0.3f;
@@ -816,7 +930,8 @@ namespace TF
             float slab = half / Mathf.Cos(pitch * Mathf.Deg2Rad);
             for (int k = -1; k <= 1; k += 2)
             {
-                mb.Push(new Vector3(0, h + (half - o) * tp * 0.5f - o * tp * 0.5f + 0.06f, -d * 0.5f + k * half * 0.5f), Quaternion.Euler(k * pitch, 0, 0));
+                mb.Push(new Vector3(0, h + (half - o) * tp * 0.5f - o * tp * 0.5f + 0.06f, -d * 0.5f + k * half * 0.5f),
+                    Quaternion.Euler(k * pitch, 0, 0));
                 mb.Box(Vector3.zero, new Vector3(w + 0.6f, 0.12f, slab), roofC);
                 mb.Pop();
             }
@@ -846,21 +961,24 @@ namespace TF
             for (int i = 0; i < bands; i++)
             {
                 float a = (float)i / bands, b = (float)(i + 1) / bands;
-                mb.Cylinder(new Vector3(0, a * height, 0), (b - a) * height, Mathf.Lerp(r0, r1, a), Mathf.Lerp(r0, r1, b), 20, i % 2 == 0 ? C("f4f0ea") : C("d83a30"), false);
+                mb.Cylinder(new Vector3(0, a * height, 0), (b - a) * height, Mathf.Lerp(r0, r1, a), Mathf.Lerp(r0, r1, b), 20,
+                    i % 2 == 0 ? C("f4f0ea") : C("d83a30"), false);
             }
             mb.Cylinder(new Vector3(0, -0.1f, 0), 0.5f, r0 + 0.3f, r0 + 0.25f, 20, C("8a8478"));
             mb.Cylinder(new Vector3(0, height, 0), 0.15f, r1 + 0.45f, r1 + 0.45f, 20, C("2a2e34"));
             for (int i = 0; i < 16; i++)
             {
                 float a = i / 16f * Mathf.PI * 2f;
-                mb.Box(new Vector3(Mathf.Cos(a) * (r1 + 0.4f), height + 0.45f, Mathf.Sin(a) * (r1 + 0.4f)), new Vector3(0.04f, 0.6f, 0.04f), C("2a2e34"));
+                mb.Box(new Vector3(Mathf.Cos(a) * (r1 + 0.4f), height + 0.45f, Mathf.Sin(a) * (r1 + 0.4f)), new Vector3(0.04f, 0.6f, 0.04f),
+                    C("2a2e34"));
             }
             mb.Torus(new Vector3(0, height + 0.75f, 0), r1 + 0.4f, 0.03f, 24, 4, C("2a2e34"));
             mb.Cylinder(new Vector3(0, height + 0.15f, 0), 1.3f, r1 * 0.75f, r1 * 0.75f, 16, lit ? G("fff0b0") : C("c8e4ec"));
             for (int i = 0; i < 8; i++)
             {
                 float a = i / 8f * Mathf.PI * 2f;
-                mb.Box(new Vector3(Mathf.Cos(a) * r1 * 0.76f, height + 0.8f, Mathf.Sin(a) * r1 * 0.76f), new Vector3(0.05f, 1.3f, 0.05f), C("2a2e34"));
+                mb.Box(new Vector3(Mathf.Cos(a) * r1 * 0.76f, height + 0.8f, Mathf.Sin(a) * r1 * 0.76f), new Vector3(0.05f, 1.3f, 0.05f),
+                    C("2a2e34"));
             }
             mb.Cone(new Vector3(0, height + 1.45f, 0), 0.9f, r1 * 0.95f, 16, C("d83a30"));
             mb.Sphere(new Vector3(0, height + 2.4f, 0), 0.12f, C("2a2e34"), 5, 7);

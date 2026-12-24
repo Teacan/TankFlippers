@@ -35,12 +35,15 @@ namespace TF
             public readonly List<Vector3> pts;
             public readonly float[] cum;
             public readonly float len;
+
             public Path(List<Vector3> p)
             {
-                pts = p; cum = new float[p.Count];
+                pts = p;
+                cum = new float[p.Count];
                 for (int i = 1; i < p.Count; i++) cum[i] = cum[i - 1] + Vector3.Distance(p[i - 1], p[i]);
                 len = Mathf.Max(0.01f, cum[p.Count - 1]);
             }
+
             public Vector3 At(float s, out Vector3 dir) => RoadNet.At(pts, cum, s, out dir);
         }
 
@@ -73,18 +76,25 @@ namespace TF
 
         // ------------------------------------------------------------------ heights
         const float Round = 4f; // half the length of the curve into and out of a slope
+
         /// <summary>How far from a junction its road is level (crossings, stop lines and light poles stand there).</summary>
-        public float Level(int node) { var n = nodes[node]; return n.round > 0 ? n.round + 3.5f : n.edges.Count >= 3 ? 10f : 0f; }
+        public float Level(int node)
+        {
+            var n = nodes[node];
+            return n.round > 0 ? n.round + 3.5f : n.edges.Count >= 3 ? 10f : 0f;
+        }
 
         /// <summary>Gives a road its height profile: level at its junctions, straight grades between the keys (pairs of
         /// plan distance from node a and height; a negative distance counts back from node b), eased in and out.
         /// The centre line is cut finer where it isn't level.</summary>
         public void Grade(int edge, params float[] keys)
         {
-            var e = edges[edge]; var f = e.flat;
+            var e = edges[edge];
+            var f = e.flat;
             float ha = nodes[e.a].p.y, hb = nodes[e.b].p.y;
             var cum = new float[f.Length];
-            for (int i = 1; i < f.Length; i++) cum[i] = cum[i - 1] + Vector2.Distance(new Vector2(f[i].x, f[i].z), new Vector2(f[i - 1].x, f[i - 1].z));
+            for (int i = 1; i < f.Length; i++)
+                cum[i] = cum[i - 1] + Vector2.Distance(new Vector2(f[i].x, f[i].z), new Vector2(f[i - 1].x, f[i - 1].z));
             float len = cum[f.Length - 1];
             var k = new List<Vector2> { new Vector2(Level(e.a) + Round, ha) };
             for (int i = 0; i + 1 < keys.Length; i += 2) k.Add(new Vector2(keys[i] < 0 ? len + keys[i] : keys[i], keys[i + 1]));
@@ -93,25 +103,35 @@ namespace TF
             float Lin(float s)
             {
                 if (s <= k[0].x) return k[0].y;
-                for (int i = 0; i + 1 < k.Count; i++) if (s <= k[i + 1].x) return Mathf.Lerp(k[i].y, k[i + 1].y, (s - k[i].x) / Mathf.Max(0.01f, k[i + 1].x - k[i].x));
+                for (int i = 0; i + 1 < k.Count; i++) if (s <= k[i + 1].x)
+                    return Mathf.Lerp(k[i].y, k[i + 1].y, (s - k[i].x) / Mathf.Max(0.01f, k[i + 1].x - k[i].x));
                 return k[k.Count - 1].y;
             }
-            float H(float s) { float t = 0; for (int i = -4; i <= 4; i++) t += Lin(s + i * Round / 4f) * (i == -4 || i == 4 ? 0.5f : 1f); return t / 8f; }
+            float H(float s)
+            {
+                float t = 0;
+                for (int i = -4; i <= 4; i++) t += Lin(s + i * Round / 4f) * (i == -4 || i == 4 ? 0.5f : 1f);
+                return t / 8f;
+            }
             var l = new List<Vector3>();
             for (int i = 0; i + 1 < f.Length; i++)
             {
                 l.Add(new Vector3(f[i].x, H(cum[i]), f[i].z));
-                float seg = cum[i + 1] - cum[i]; int n = Mathf.CeilToInt(seg / 2f);
+                float seg = cum[i + 1] - cum[i];
+                int n = Mathf.CeilToInt(seg / 2f);
                 for (int j = 1; j < n; j++)
                 {
                     float s = cum[i] + seg * j / n;
                     if (Mathf.Abs(H(s - 2.2f) - H(s)) < 1e-4f && Mathf.Abs(H(s + 2.2f) - H(s)) < 1e-4f) continue; // level here
-                    var p = Vector3.Lerp(f[i], f[i + 1], (float)j / n); p.y = H(s); l.Add(p);
+                    var p = Vector3.Lerp(f[i], f[i + 1], (float)j / n);
+                    p.y = H(s);
+                    l.Add(p);
                 }
             }
             l.Add(new Vector3(f[f.Length - 1].x, hb, f[f.Length - 1].z));
             l[0] = new Vector3(l[0].x, ha, l[0].z);
-            e.pts = l.ToArray(); Measure(e);
+            e.pts = l.ToArray();
+            Measure(e);
         }
 
         static void Measure(Edge e)
@@ -121,7 +141,9 @@ namespace TF
             for (int i = 0; i < e.pts.Length; i++)
             {
                 if (i > 0) e.cum[i] = e.cum[i - 1] + Vector3.Distance(e.pts[i - 1], e.pts[i]);
-                var q = new Vector2(e.pts[i].x, e.pts[i].z); e.min = Vector2.Min(e.min, q); e.max = Vector2.Max(e.max, q);
+                var q = new Vector2(e.pts[i].x, e.pts[i].z);
+                e.min = Vector2.Min(e.min, q);
+                e.max = Vector2.Max(e.max, q);
             }
             e.len = e.cum[e.pts.Length - 1];
         }
@@ -130,12 +152,14 @@ namespace TF
         public int AddEdge(int a, int b, IList<Vector3> mid = null, float speed = 9f)
         {
             var l = new List<Vector3> { nodes[a].p };
-            if (mid != null) foreach (var m in mid) if ((m - l[l.Count - 1]).sqrMagnitude > 0.01f) l.Add(m);
+            if (mid != null) foreach (var m in mid)
+                if ((m - l[l.Count - 1]).sqrMagnitude > 0.01f) l.Add(m);
             if ((nodes[b].p - l[l.Count - 1]).sqrMagnitude > 0.01f) l.Add(nodes[b].p);
             var e = new Edge { a = a, b = b, pts = l.ToArray(), flat = l.ToArray(), speed = speed };
             Measure(e);
             edges.Add(e);
-            nodes[a].edges.Add(edges.Count - 1); nodes[b].edges.Add(edges.Count - 1);
+            nodes[a].edges.Add(edges.Count - 1);
+            nodes[b].edges.Add(edges.Count - 1);
             return edges.Count - 1;
         }
 
@@ -146,7 +170,11 @@ namespace TF
             if (s <= 0) { dir = (pts[1] - pts[0]).normalized; return pts[0]; }
             if (s >= cum[n - 1]) { dir = (pts[n - 1] - pts[n - 2]).normalized; return pts[n - 1]; }
             int lo = 0, hi = n - 1;
-            while (hi - lo > 1) { int m = (lo + hi) / 2; if (cum[m] <= s) lo = m; else hi = m; }
+            while (hi - lo > 1)
+            {
+                int m = (lo + hi) / 2;
+                if (cum[m] <= s) lo = m; else hi = m;
+            }
             float seg = Mathf.Max(1e-4f, cum[lo + 1] - cum[lo]);
             dir = (pts[lo + 1] - pts[lo]) / seg;
             return Vector3.Lerp(pts[lo], pts[lo + 1], (s - cum[lo]) / seg);
@@ -174,8 +202,10 @@ namespace TF
         {
             Vector3 d0 = i > 0 ? (pts[i] - pts[i - 1]).normalized : (pts[1] - pts[0]).normalized;
             Vector3 d1 = i < pts.Count - 1 ? (pts[i + 1] - pts[i]).normalized : d0;
-            var n0 = new Vector3(d0.z, 0, -d0.x); var n1 = new Vector3(d1.z, 0, -d1.x);
-            var n = n0 + n1; if (n.sqrMagnitude < 1e-4f) n = n1;
+            var n0 = new Vector3(d0.z, 0, -d0.x);
+            var n1 = new Vector3(d1.z, 0, -d1.x);
+            var n = n0 + n1;
+            if (n.sqrMagnitude < 1e-4f) n = n1;
             n.Normalize();
             float k = Mathf.Clamp(1f / Mathf.Max(0.4f, Vector3.Dot(n, n1)), 1f, 2.2f);
             return n * k;
@@ -203,7 +233,8 @@ namespace TF
         {
             var ed = edges[e];
             var d = ed.a == node ? ed.pts[1] - ed.pts[0] : ed.pts[ed.pts.Length - 2] - ed.pts[ed.pts.Length - 1];
-            d.y = 0; return d.normalized;
+            d.y = 0;
+            return d.normalized;
         }
 
         /// <summary>At a T-junction: the side road (the arm with no arm straight across from it).</summary>
@@ -235,9 +266,12 @@ namespace TF
         {
             long key = ((long)node * 4096 + inE * 2 + (inFwd ? 1 : 0)) * 4096 + outE * 2 + (outFwd ? 1 : 0);
             if (turns.TryGetValue(key, out var p)) return p;
-            var a = Lane(inE, inFwd); var b = Lane(outE, outFwd);
-            var s = a.pts[a.pts.Count - 1]; var t = b.pts[0];
-            var din = (s - a.pts[a.pts.Count - 2]).normalized; var dout = (b.pts[1] - t).normalized;
+            var a = Lane(inE, inFwd);
+            var b = Lane(outE, outFwd);
+            var s = a.pts[a.pts.Count - 1];
+            var t = b.pts[0];
+            var din = (s - a.pts[a.pts.Count - 2]).normalized;
+            var dout = (b.pts[1] - t).normalized;
             var n = nodes[node];
             var l = new List<Vector3> { s };
             if (n.round > 0)
@@ -247,7 +281,11 @@ namespace TF
                 float a0 = Mathf.Atan2(s.z - n.p.z, s.x - n.p.x) + 0.42f, a1 = Mathf.Atan2(t.z - n.p.z, t.x - n.p.x) - 0.42f;
                 while (a1 <= a0 + 0.05f) a1 += Mathf.PI * 2f;
                 int k = Mathf.Max(3, Mathf.CeilToInt((a1 - a0) / 0.14f));
-                for (int i = 0; i <= k; i++) { float ang = Mathf.Lerp(a0, a1, (float)i / k); l.Add(n.p + new Vector3(Mathf.Cos(ang), 0, Mathf.Sin(ang)) * rr); }
+                for (int i = 0; i <= k; i++)
+                {
+                    float ang = Mathf.Lerp(a0, a1, (float)i / k);
+                    l.Add(n.p + new Vector3(Mathf.Cos(ang), 0, Mathf.Sin(ang)) * rr);
+                }
             }
             else if (Vector3.Dot(din, dout) < 0.97f)
             {

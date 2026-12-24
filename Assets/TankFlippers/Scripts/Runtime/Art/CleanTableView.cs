@@ -14,7 +14,8 @@ namespace TF
         PropRt table, item;
         int shownR = -1;
         static readonly Dictionary<int, (Mesh fork, Mesh outer, Mesh inner)> gimbals = new Dictionary<int, (Mesh, Mesh, Mesh)>();
-        static readonly Vector3 LegPivot = new Vector3(0, 0.82f, 0), LidPivot = new Vector3(0, 0.86f, 0.31f), LampPivot = new Vector3(0.42f, 0.862f, 0.2f);
+        static readonly Vector3 LegPivot = new Vector3(0, 0.82f, 0), LidPivot = new Vector3(0, 0.86f, 0.31f),
+            LampPivot = new Vector3(0.42f, 0.862f, 0.2f);
 
         public static CleanTableView Attach(PropView pv)
         {
@@ -23,17 +24,24 @@ namespace TF
             v.legs = Part("Legs", PropArt.TableLegs(), v.vis, LegPivot);
             v.lid = Part("Lid", PropArt.TableLid(), v.vis, LidPivot);
             v.lamp = Part("Lamp", PropArt.TableLamp(), v.vis, LampPivot);
-            v.fork = Part("GimbalFork", null, v.vis, Vector3.zero); v.forkMf = v.fork.GetComponent<MeshFilter>();
-            v.outer = Part("GimbalOuter", null, v.vis, Vector3.zero); v.outerMf = v.outer.GetComponent<MeshFilter>();
-            v.inner = Part("GimbalInner", null, v.outer, Vector3.zero); v.innerMf = v.inner.GetComponent<MeshFilter>();
+            v.fork = Part("GimbalFork", null, v.vis, Vector3.zero);
+            v.forkMf = v.fork.GetComponent<MeshFilter>();
+            v.outer = Part("GimbalOuter", null, v.vis, Vector3.zero);
+            v.outerMf = v.outer.GetComponent<MeshFilter>();
+            v.inner = Part("GimbalInner", null, v.outer, Vector3.zero);
+            v.innerMf = v.inner.GetComponent<MeshFilter>();
             var lg = new GameObject("LampLight");
             lg.transform.SetParent(v.lamp, false);
             lg.transform.localPosition = PropArt.LampHead + new Vector3(0, -0.05f, 0);
             v.lampLight = lg.AddComponent<Light>();
-            v.lampLight.type = LightType.Point; v.lampLight.range = 1.4f; v.lampLight.intensity = 0f;
-            v.lampLight.color = new Color(1f, 0.95f, 0.85f); v.lampLight.shadows = LightShadows.None;
+            v.lampLight.type = LightType.Point;
+            v.lampLight.range = 1.4f;
+            v.lampLight.intensity = 0f;
+            v.lampLight.color = new Color(1f, 0.95f, 0.85f);
+            v.lampLight.shadows = LightShadows.None;
             v.lampLight.renderMode = LightRenderMode.ForcePixel;
-            v.fork.gameObject.SetActive(false); v.outer.gameObject.SetActive(false);
+            v.fork.gameObject.SetActive(false);
+            v.outer.gameObject.SetActive(false);
             if (World.I != null && World.I.JustAppeared) { v.anim = 0f; Sfx.Play(SfxId.Open, 0.7f, 0.8f); }
             v.Pose(v.anim);
             return v;
@@ -48,7 +56,14 @@ namespace TF
         }
 
         static float Ease(float t, float a, float b) => Mathf.Clamp01((t - a) / (b - a));
-        static float Back(float k) { k = Mathf.Clamp01(k); float s = 1.9f; k -= 1; return k * k * ((s + 1) * k + s) + 1; }
+
+        static float Back(float k)
+        {
+            k = Mathf.Clamp01(k);
+            float s = 1.9f;
+            k -= 1;
+            return k * k * ((s + 1) * k + s) + 1;
+        }
 
         /// <summary>k = 0: still folded in the case on the floor; 1: fully set up.</summary>
         void Pose(float k)
@@ -80,11 +95,16 @@ namespace TF
             if (findT <= 0 || (item != null && (item.v == null || item.holder != World.NoOne)))
             {
                 findT = 0.2f;
-                if (table == null) { var tag = GetComponent<PropTag>(); if (tag != null) w.props.TryGetValue(tag.id, out table); }
+                if (table == null)
+                {
+                    var tag = GetComponent<PropTag>();
+                    if (tag != null) w.props.TryGetValue(tag.id, out table);
+                }
                 item = table != null ? Workshop.TableItem(w, table) : null;
             }
             bool has = item != null && item.v != null && anim >= 1f;
-            fork.gameObject.SetActive(has); outer.gameObject.SetActive(has);
+            fork.gameObject.SetActive(has);
+            outer.gameObject.SetActive(has);
             lampLight.intensity = Mathf.MoveTowards(lampLight.intensity, has ? 1.3f : 0f, Time.deltaTime * 3f);
             if (!has) return;
             float R = Workshop.Radius(item) * 0.95f + 0.025f;
@@ -93,7 +113,9 @@ namespace TF
             {
                 shownR = rk;
                 var g = Gimbal(rk);
-                forkMf.sharedMesh = g.fork; outerMf.sharedMesh = g.outer; innerMf.sharedMesh = g.inner;
+                forkMf.sharedMesh = g.fork;
+                outerMf.sharedMesh = g.outer;
+                innerMf.sharedMesh = g.inner;
             }
             // the rings sit around the object's centre; the inner one turns with it like a gyroscope
             var c = item.T.position + item.T.rotation * Workshop.MeshCentre(item);
@@ -126,10 +148,14 @@ namespace TF
             // the fork is built around the origin (pins at height cy), the view moves it under the object's centre
             var fork = f.ToMesh("gimbal_fork_" + rk);
             var o = new MB();
-            o.Push(Vector3.zero, Quaternion.Euler(90, 0, 0)); o.Torus(Vector3.zero, R, 0.0055f, 40, 5, brass); o.Pop();
+            o.Push(Vector3.zero, Quaternion.Euler(90, 0, 0));
+            o.Torus(Vector3.zero, R, 0.0055f, 40, 5, brass);
+            o.Pop();
             var outer = o.ToMesh("gimbal_outer_" + rk);
             var i = new MB();
-            i.Push(Vector3.zero, Quaternion.Euler(0, 0, 90)); i.Torus(Vector3.zero, R * 0.9f, 0.004f, 40, 5, gold); i.Pop();
+            i.Push(Vector3.zero, Quaternion.Euler(0, 0, 90));
+            i.Torus(Vector3.zero, R * 0.9f, 0.004f, 40, 5, gold);
+            i.Pop();
             foreach (var y in new[] { -1f, 1f }) i.Sphere(new Vector3(0, y * R * 0.9f, 0), 0.008f, gold, 4, 6);
             var inner = i.ToMesh("gimbal_inner_" + rk);
             g = (fork, outer, inner);

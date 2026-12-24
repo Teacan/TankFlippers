@@ -11,7 +11,8 @@ namespace TF
 
         static Texture2D New(int w, int h, string name, bool mip = true, TextureWrapMode wrap = TextureWrapMode.Repeat)
         {
-            var t = new Texture2D(w, h, TextureFormat.RGBA32, mip) { name = name, wrapMode = wrap, filterMode = FilterMode.Bilinear, anisoLevel = 4 };
+            var t = new Texture2D(w, h, TextureFormat.RGBA32, mip) { name = name, wrapMode = wrap, filterMode = FilterMode.Bilinear,
+                anisoLevel = 4 };
             return t;
         }
 
@@ -30,7 +31,8 @@ namespace TF
         {
             int ix = Mathf.FloorToInt(x), iy = Mathf.FloorToInt(y);
             float fx = x - ix, fy = y - iy;
-            fx = fx * fx * (3 - 2 * fx); fy = fy * fy * (3 - 2 * fy);
+            fx = fx * fx * (3 - 2 * fx);
+            fy = fy * fy * (3 - 2 * fy);
             float a = Hash(ix, iy, seed), b = Hash(ix + 1, iy, seed), c = Hash(ix, iy + 1, seed), d = Hash(ix + 1, iy + 1, seed);
             return Mathf.Lerp(Mathf.Lerp(a, b, fx), Mathf.Lerp(c, d, fx), fy);
         }
@@ -38,7 +40,13 @@ namespace TF
         public static float Fbm(float x, float y, int seed = 0, int oct = 4)
         {
             float v = 0, a = 0.5f;
-            for (int i = 0; i < oct; i++) { v += a * ValueNoise(x, y, seed + i * 17); x *= 2.03f; y *= 2.03f; a *= 0.5f; }
+            for (int i = 0; i < oct; i++)
+            {
+                v += a * ValueNoise(x, y, seed + i * 17);
+                x *= 2.03f;
+                y *= 2.03f;
+                a *= 0.5f;
+            }
             return v;
         }
 
@@ -53,7 +61,8 @@ namespace TF
                     for (int x = 0; x < 64; x++)
                     {
                         float d = Vector2.Distance(new Vector2(x + 0.5f, y + 0.5f), new Vector2(32, 32)) / 32f;
-                        float a = Mathf.Clamp01(1 - d); a = a * a;
+                        float a = Mathf.Clamp01(1 - d);
+                        a = a * a;
                         t.SetPixel(x, y, new Color(1, 1, 1, a));
                     }
                 t.Apply();
@@ -67,7 +76,9 @@ namespace TF
             if (cache.TryGetValue(key, out var t)) return t;
             t = New(w, h, key, true, wrap);
             for (int y = 0; y < h; y++) for (int x = 0; x < w; x++) t.SetPixel(x, y, f((x + 0.5f) / w * 2f - 1f, (y + 0.5f) / h * 2f - 1f));
-            t.Apply(); cache[key] = t; return t;
+            t.Apply();
+            cache[key] = t;
+            return t;
         }
 
         /// <summary>A soap sud: nearly solid white with a blue-ish belly, a crisp rim and a highlight.</summary>
@@ -77,14 +88,16 @@ namespace TF
             var c = Color.Lerp(new Color(1f, 1f, 1f), new Color(0.72f, 0.88f, 0.96f), shade);
             if (d > 0.8f) c = Color.Lerp(c, new Color(0.55f, 0.76f, 0.88f), Mathf.Clamp01((d - 0.8f) * 9f));
             if ((new Vector2(x, y) - new Vector2(-0.32f, 0.36f)).magnitude < 0.17f) c = Color.white;
-            c.a = Mathf.Clamp01((0.97f - d) * 16f) * (d > 0.8f ? 0.95f : 0.82f); return c;
+            c.a = Mathf.Clamp01((0.97f - d) * 16f) * (d > 0.8f ? 0.95f : 0.82f);
+            return c;
         });
 
         /// <summary>A thin ring (ripples on water).</summary>
         public static Texture2D Ring => Shape("ring", 128, 128, (x, y) =>
         {
             float d = Mathf.Sqrt(x * x + y * y);
-            return new Color(1, 1, 1, Mathf.Max(Mathf.Clamp01(1f - Mathf.Abs(d - 0.88f) * 13f), Mathf.Clamp01(1f - Mathf.Abs(d - 0.6f) * 16f) * 0.45f));
+            return new Color(1, 1, 1,
+                Mathf.Max(Mathf.Clamp01(1f - Mathf.Abs(d - 0.88f) * 13f), Mathf.Clamp01(1f - Mathf.Abs(d - 0.6f) * 16f) * 0.45f));
         });
 
         /// <summary>A pastel rainbow, one half arc.</summary>
@@ -92,14 +105,18 @@ namespace TF
         {
             float d = Mathf.Sqrt(x * x + (y + 0.6f) * (y + 0.6f)) / 1.35f, u = Mathf.InverseLerp(0.62f, 0.94f, d);
             var c = Color.HSVToRGB(Mathf.Lerp(0.78f, 0f, u), 0.55f, 1f);
-            c.a = Mathf.Clamp01(Mathf.Min(u, 1f - u) * 6f) * Mathf.Clamp01((y + 0.75f) * 1.4f) * (d > 0.62f && d < 0.94f ? 1f : 0f); return c;
+            c.a = Mathf.Clamp01(Mathf.Min(u, 1f - u) * 6f) * Mathf.Clamp01((y + 0.75f) * 1.4f) * (d > 0.62f && d < 0.94f ? 1f : 0f);
+            return c;
         });
 
         /// <summary>A strip of running water, along x: solid in the middle, frayed and streaky at the edges. Tiles in x.</summary>
         public static Texture2D Stream => Shape("stream", 128, 32, (x, y) =>
         {
-            float a = (x + 1f) * Mathf.PI, wob = 0.72f + 0.12f * Mathf.Sin(a * 3f) + 0.09f * Mathf.Sin(a * 5f + 1.7f + Mathf.Sign(y) * 0.8f) + 0.05f * Mathf.Sin(a * 11f + 0.4f);
-            float edge = Mathf.Clamp01((wob - Mathf.Abs(y)) * 7f), streak = 0.72f + 0.28f * Mathf.Sin(a * 4f + y * 6f + Mathf.Sin(a * 2f) * 2f);
+            float a = (x + 1f) * Mathf.PI,
+                wob = 0.72f + 0.12f * Mathf.Sin(a * 3f) + 0.09f * Mathf.Sin(a * 5f + 1.7f + Mathf.Sign(y) * 0.8f)
+                    + 0.05f * Mathf.Sin(a * 11f + 0.4f);
+            float edge = Mathf.Clamp01((wob - Mathf.Abs(y)) * 7f),
+                streak = 0.72f + 0.28f * Mathf.Sin(a * 4f + y * 6f + Mathf.Sin(a * 2f) * 2f);
             return new Color(1f, 1f, 1f, edge * streak);
         }, TextureWrapMode.Repeat);
 
@@ -208,8 +225,10 @@ namespace TF
                     if (bor > 0) a *= Mathf.Clamp01(d - (rad - bor) + 0.5f);
                     px[y * size + x] = new Color32(255, 255, 255, (byte)(a * 255));
                 }
-            t.SetPixels32(px); t.Apply();
-            s = Sprite.Create(t, new Rect(0, 0, size, size), new Vector2(0.5f, 0.5f), 200, 0, SpriteMeshType.FullRect, Vector4.one * (rad + 2));
+            t.SetPixels32(px);
+            t.Apply();
+            s = Sprite.Create(t, new Rect(0, 0, size, size), new Vector2(0.5f, 0.5f), 200, 0, SpriteMeshType.FullRect,
+                Vector4.one * (rad + 2));
             spriteCache[key] = s;
             return s;
         }
@@ -317,6 +336,7 @@ namespace TF
         }
 
         static float[] grain256;
+
         /// <summary>A tiling 256 x 256 paper / plaster grain (0..1), worked out once and shared by every wall finish.</summary>
         static float[] Grain256
         {
@@ -327,7 +347,8 @@ namespace TF
                 grain256 = new float[S * S];
                 for (int y = 0; y < S; y++)
                     for (int x = 0; x < S; x++)
-                        grain256[y * S + x] = TileFbm((float)x / S, (float)y / S, 16, 5) * 0.6f + TileFbm((float)x / S, (float)y / S, 48, 9) * 0.4f;
+                        grain256[y * S + x] = TileFbm((float)x / S, (float)y / S, 16, 5) * 0.6f
+                            + TileFbm((float)x / S, (float)y / S, 48, 9) * 0.4f;
                 return grain256;
             }
         }
@@ -358,7 +379,8 @@ namespace TF
                             }
                         case 1: // staggered dots
                             {
-                                int row = y / 64; float ox = row % 2 == 0 ? 0 : 32;
+                                int row = y / 64;
+                                float ox = row % 2 == 0 ? 0 : 32;
                                 float cx = ((x + ox) % 64) - 32 + 0.5f, cy = (y % 64) - 32 + 0.5f;
                                 f = Cov(Mathf.Sqrt(cx * cx + cy * cy) - 9f);
                                 break;
@@ -380,7 +402,8 @@ namespace TF
                             }
                         case 4: // bricks: own shade per brick, a bevel and recessed mortar
                             {
-                                int row = y / 32; int off = row % 2 == 0 ? 0 : 32;
+                                int row = y / 32;
+                                int off = row % 2 == 0 ? 0 : 32;
                                 int col = (x + off) / 64;
                                 float bx = (x + off) % 64 + 0.5f, by = y % 32 + 0.5f;
                                 float edge = Mathf.Min(Mathf.Min(bx, 64 - bx), Mathf.Min(by, 32 - by));

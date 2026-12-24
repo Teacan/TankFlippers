@@ -21,17 +21,20 @@ namespace TF
 
         public static float Seg(Vector2 p, Vector2 a, Vector2 b, float r)
         {
-            var pa = p - a; var ba = b - a;
+            var pa = p - a;
+            var ba = b - a;
             float h = Mathf.Clamp01(Vector2.Dot(pa, ba) / Vector2.Dot(ba, ba));
             return (pa - ba * h).magnitude - r;
         }
 
         public static float Poly(Vector2 p, Vector2[] v)
         {
-            float d = Vector2.Dot(p - v[0], p - v[0]); float s = 1f;
+            float d = Vector2.Dot(p - v[0], p - v[0]);
+            float s = 1f;
             for (int i = 0, j = v.Length - 1; i < v.Length; j = i, i++)
             {
-                var e = v[j] - v[i]; var w = p - v[i];
+                var e = v[j] - v[i];
+                var w = p - v[i];
                 var b = w - e * Mathf.Clamp01(Vector2.Dot(w, e) / Vector2.Dot(e, e));
                 d = Mathf.Min(d, Vector2.Dot(b, b));
                 bool c1 = p.y >= v[i].y, c2 = p.y < v[j].y, c3 = e.x * w.y > e.y * w.x;
@@ -69,23 +72,33 @@ namespace TF
                     px[y * size + x] = new Color32(255, 255, 255, a);
                 }
             if (Dump != null) { Dump(key, size, size, Array.ConvertAll(px, c => (Color)c)); return null; }
-            var t = new Texture2D(size, size, TextureFormat.RGBA32, true) { name = key, wrapMode = TextureWrapMode.Clamp, filterMode = FilterMode.Trilinear };
-            t.SetPixels32(px); t.Apply(true);
+            var t = new Texture2D(size, size, TextureFormat.RGBA32, true) { name = key, wrapMode = TextureWrapMode.Clamp,
+                filterMode = FilterMode.Trilinear };
+            t.SetPixels32(px);
+            t.Apply(true);
             s = Sprite.Create(t, new Rect(0, 0, size, size), new Vector2(0.5f, 0.5f), 100);
-            cache[key] = s; Tick(sw);
+            cache[key] = s;
+            Tick(sw);
             return s;
         }
 
         // painting an icon takes a few milliseconds: the title screen paints them all ahead, one every few frames, so opening
         // the phone or starting a job doesn't hitch
-        public static int Painted; public static double PaintMs; static int warm;
+        public static int Painted;
+        public static double PaintMs;
+        static int warm;
         static void Tick(System.Diagnostics.Stopwatch sw) { Painted++; PaintMs += sw.Elapsed.TotalMilliseconds; }
-        static readonly string[] All = ("jobs,mart,fish,dex,msg,bank,shop,crew,perks,bay,night,trophy,radio,net,sponge,brush,drain,refill,gravel,coral,cog,sack,plug,return,box,drop,tank,check,bubbles,back,prev,next,play,pause," +
-            "sun,phone,van,coin,clock,cross,plus,heart,bang,info,skull,mask,leaf,castle,user,wrench,food,light,stock,shelf,wall,weed,snail,boot,swap,up,left,right,enter,leave,save,trash,help,note,pad,monitor,speaker,power,wifi").Split(',');
+        static readonly string[] All =
+            ("jobs,mart,fish,dex,msg,bank,shop,crew,perks,bay,night,trophy,radio,net,sponge,brush,drain,refill,gravel,coral,cog,sack,plug,return,box,drop,tank,check,bubbles,back,prev,next,play,pause,"
+                +
+                "sun,phone,van,coin,clock,cross,plus,heart,bang,info,skull,mask,leaf,castle,user,wrench,food,light,stock,shelf,wall,weed,snail,boot,swap,up,left,right,enter,leave,save,trash,help,note,pad,monitor,speaker,power,wifi").Split(
+                ',');
+
         public static void Warm()
         {
             if (warm > All.Length + 2 || Time.frameCount % 3 != 0) return;
-            if (warm < All.Length) Glyph(All[warm]); else MouseIcon(warm == All.Length ? "mouseL" : warm == All.Length + 1 ? "mouseR" : "mouseW");
+            if (warm < All.Length) Glyph(All[warm]);
+            else MouseIcon(warm == All.Length ? "mouseL" : warm == All.Length + 1 ? "mouseR" : "mouseW");
             warm++;
         }
 
@@ -99,8 +112,10 @@ namespace TF
                     {
                         float board = Sub(Box(p, V(0.5f, 0.45f), V(0.3f, 0.38f), 0.06f), Box(p, V(0.5f, 0.43f), V(0.23f, 0.3f), 0.03f));
                         float clip = Box(p, V(0.5f, 0.83f), V(0.13f, 0.07f), 0.04f);
-                        float lines = Mathf.Min(Box(p, V(0.55f, 0.56f), V(0.11f, 0.025f), 0.02f), Mathf.Min(Box(p, V(0.55f, 0.43f), V(0.11f, 0.025f), 0.02f), Box(p, V(0.55f, 0.3f), V(0.11f, 0.025f), 0.02f)));
-                        float dots = Mathf.Min(Circle(p, V(0.37f, 0.56f), 0.035f), Mathf.Min(Circle(p, V(0.37f, 0.43f), 0.035f), Circle(p, V(0.37f, 0.3f), 0.035f)));
+                        float lines = Mathf.Min(Box(p, V(0.55f, 0.56f), V(0.11f, 0.025f), 0.02f),
+                            Mathf.Min(Box(p, V(0.55f, 0.43f), V(0.11f, 0.025f), 0.02f), Box(p, V(0.55f, 0.3f), V(0.11f, 0.025f), 0.02f)));
+                        float dots = Mathf.Min(Circle(p, V(0.37f, 0.56f), 0.035f),
+                            Mathf.Min(Circle(p, V(0.37f, 0.43f), 0.035f), Circle(p, V(0.37f, 0.3f), 0.035f)));
                         return Mathf.Min(Mathf.Min(board, clip), Mathf.Min(lines, dots));
                     });
                 case "mart": // shopping bag
@@ -122,7 +137,8 @@ namespace TF
                         float fin = Poly(p, new[] { V(0.36f, 0.64f), V(0.52f, 0.76f), V(0.56f, 0.64f) });
                         float eye = Circle(p, V(0.3f, 0.54f), 0.04f);
                         float gill = Ring(Circle(p, V(0.24f, 0.5f), 0.17f), 0.016f);
-                        gill = Mathf.Max(gill, -(p.x - 0.38f)); gill = Mathf.Max(gill, Mathf.Abs(p.y - 0.5f) - 0.09f);
+                        gill = Mathf.Max(gill, -(p.x - 0.38f));
+                        gill = Mathf.Max(gill, Mathf.Abs(p.y - 0.5f) - 0.09f);
                         return Sub(Sub(Mathf.Min(Mathf.Min(body, tail), fin), eye), gill);
                     });
                 case "dex": // open book with a fish on the page
@@ -132,7 +148,8 @@ namespace TF
                         float r = Poly(p, new[] { V(0.53f, 0.68f), V(0.88f, 0.74f), V(0.88f, 0.26f), V(0.53f, 0.2f) });
                         var q = new Vector2((p.x - 0.68f), (p.y - 0.48f) / 0.6f);
                         float fish = Mathf.Min(q.magnitude - 0.09f, Poly(p, new[] { V(0.76f, 0.48f), V(0.83f, 0.55f), V(0.83f, 0.41f) }));
-                        float lines = Mathf.Min(Box(p, V(0.3f, 0.55f), V(0.11f, 0.02f), 0.015f), Mathf.Min(Box(p, V(0.3f, 0.45f), V(0.11f, 0.02f), 0.015f), Box(p, V(0.3f, 0.35f), V(0.08f, 0.02f), 0.015f)));
+                        float lines = Mathf.Min(Box(p, V(0.3f, 0.55f), V(0.11f, 0.02f), 0.015f),
+                            Mathf.Min(Box(p, V(0.3f, 0.45f), V(0.11f, 0.02f), 0.015f), Box(p, V(0.3f, 0.35f), V(0.08f, 0.02f), 0.015f)));
                         return Sub(Sub(Mathf.Min(l, r), fish), lines);
                     });
                 case "msg": // speech bubble with three dots
@@ -140,7 +157,8 @@ namespace TF
                     {
                         float b = Box(p, V(0.5f, 0.55f), V(0.36f, 0.25f), 0.14f);
                         float tail = Poly(p, new[] { V(0.24f, 0.36f), V(0.42f, 0.32f), V(0.18f, 0.16f) });
-                        float dots = Mathf.Min(Circle(p, V(0.33f, 0.55f), 0.05f), Mathf.Min(Circle(p, V(0.5f, 0.55f), 0.05f), Circle(p, V(0.67f, 0.55f), 0.05f)));
+                        float dots = Mathf.Min(Circle(p, V(0.33f, 0.55f), 0.05f),
+                            Mathf.Min(Circle(p, V(0.5f, 0.55f), 0.05f), Circle(p, V(0.67f, 0.55f), 0.05f)));
                         return Sub(Mathf.Min(b, tail), dots);
                     });
                 case "bank": // bank building
@@ -180,7 +198,8 @@ namespace TF
                         var v = new[] { V(0.14f, 0.5f), V(0.36f, 0.78f), V(0.86f, 0.78f), V(0.86f, 0.22f), V(0.36f, 0.22f) };
                         float tag = Poly(p, v) - 0.03f;
                         float hole = Circle(p, V(0.34f, 0.5f), 0.06f);
-                        float dollar = Mathf.Min(Ring(Circle(p, V(0.62f, 0.5f), 0.12f), 0.035f), Box(p, V(0.62f, 0.5f), V(0.025f, 0.2f), 0.01f));
+                        float dollar = Mathf.Min(Ring(Circle(p, V(0.62f, 0.5f), 0.12f), 0.035f),
+                            Box(p, V(0.62f, 0.5f), V(0.025f, 0.2f), 0.01f));
                         return Sub(Sub(tag, hole), dollar);
                     });
                 case "night": // crescent moon and a star
@@ -196,9 +215,11 @@ namespace TF
                     {
                         float cup = Mathf.Max(Circle(p, V(0.5f, 0.64f), 0.25f), p.y - 0.8f);
                         cup = Mathf.Min(cup, Box(p, V(0.5f, 0.8f), V(0.27f, 0.035f), 0.02f));
-                        float handles = Mathf.Min(Ring(Circle(p, V(0.25f, 0.66f), 0.1f), 0.03f), Ring(Circle(p, V(0.75f, 0.66f), 0.1f), 0.03f));
+                        float handles = Mathf.Min(Ring(Circle(p, V(0.25f, 0.66f), 0.1f), 0.03f),
+                            Ring(Circle(p, V(0.75f, 0.66f), 0.1f), 0.03f));
                         float stem = Box(p, V(0.5f, 0.32f), V(0.045f, 0.09f), 0.01f);
-                        float stand = Mathf.Min(Box(p, V(0.5f, 0.19f), V(0.19f, 0.05f), 0.025f), Box(p, V(0.5f, 0.26f), V(0.11f, 0.03f), 0.015f));
+                        float stand = Mathf.Min(Box(p, V(0.5f, 0.19f), V(0.19f, 0.05f), 0.025f),
+                            Box(p, V(0.5f, 0.26f), V(0.11f, 0.03f), 0.015f));
                         float star = Poly(p, StarPts(V(0.5f, 0.6f), 0.1f, 0.45f));
                         return Sub(Mathf.Min(Mathf.Min(cup, handles), Mathf.Min(stem, stand)), star);
                     });
@@ -207,20 +228,40 @@ namespace TF
                     {
                         float box = Box(p, V(0.5f, 0.4f), V(0.4f, 0.24f), 0.07f);
                         float handle = Mathf.Max(Ring(Box(p, V(0.5f, 0.66f), V(0.27f, 0.15f), 0.08f), 0.03f), 0.62f - p.y);
-                        float cut = Mathf.Min(Ring(Circle(p, V(0.29f, 0.37f), 0.13f), 0.022f), Ring(Circle(p, V(0.71f, 0.37f), 0.13f), 0.022f));
+                        float cut = Mathf.Min(Ring(Circle(p, V(0.29f, 0.37f), 0.13f), 0.022f),
+                            Ring(Circle(p, V(0.71f, 0.37f), 0.13f), 0.022f));
                         cut = Mathf.Min(cut, Box(p, V(0.5f, 0.55f), V(0.13f, 0.035f), 0.02f));
                         cut = Mathf.Min(cut, Mathf.Min(Circle(p, V(0.29f, 0.37f), 0.045f), Circle(p, V(0.71f, 0.37f), 0.045f)));
                         return Mathf.Min(Sub(box, cut), handle);
                     });
                 case "note": // two notes under one beam
-                    return Make("g_note", p => Mathf.Min(Mathf.Min(Oval(p, V(0.29f, 0.24f), 0.13f, 0.095f), Oval(p, V(0.69f, 0.32f), 0.13f, 0.095f)),
-                        Mathf.Min(Mathf.Min(Seg(p, V(0.39f, 0.26f), V(0.39f, 0.74f), 0.028f), Seg(p, V(0.79f, 0.34f), V(0.79f, 0.82f), 0.028f)), Poly(p, new[] { V(0.362f, 0.6f), V(0.818f, 0.68f), V(0.818f, 0.86f), V(0.362f, 0.78f) }))));
+                    return Make("g_note",
+                        p => Mathf.Min(Mathf.Min(Oval(p, V(0.29f, 0.24f), 0.13f, 0.095f), Oval(p, V(0.69f, 0.32f), 0.13f, 0.095f)),
+                            Mathf.Min(Mathf.Min(Seg(p, V(0.39f, 0.26f), V(0.39f, 0.74f), 0.028f),
+                                Seg(p, V(0.79f, 0.34f), V(0.79f, 0.82f), 0.028f)),
+                                Poly(p, new[] { V(0.362f, 0.6f), V(0.818f, 0.68f), V(0.818f, 0.86f), V(0.362f, 0.78f) }))));
                 case "play": return Make("g_play", p => Poly(p, new[] { V(0.3f, 0.8f), V(0.3f, 0.2f), V(0.8f, 0.5f) }) - 0.04f);
-                case "pause": return Make("g_pause", p => Mathf.Min(Box(p, V(0.33f, 0.5f), V(0.1f, 0.3f), 0.04f), Box(p, V(0.67f, 0.5f), V(0.1f, 0.3f), 0.04f)));
-                case "next": return Make("g_next", p => Mathf.Min(Mathf.Min(Poly(p, new[] { V(0.14f, 0.76f), V(0.14f, 0.24f), V(0.46f, 0.5f) }), Poly(p, new[] { V(0.46f, 0.76f), V(0.46f, 0.24f), V(0.78f, 0.5f) })) - 0.03f, Box(p, V(0.85f, 0.5f), V(0.035f, 0.29f), 0.03f)));
-                case "prev": return Make("g_prev", p => { p.x = 1 - p.x; return Mathf.Min(Mathf.Min(Poly(p, new[] { V(0.14f, 0.76f), V(0.14f, 0.24f), V(0.46f, 0.5f) }), Poly(p, new[] { V(0.46f, 0.76f), V(0.46f, 0.24f), V(0.78f, 0.5f) })) - 0.03f, Box(p, V(0.85f, 0.5f), V(0.035f, 0.29f), 0.03f)); });
+                case "pause":
+                    return Make("g_pause",
+                        p => Mathf.Min(Box(p, V(0.33f, 0.5f), V(0.1f, 0.3f), 0.04f), Box(p, V(0.67f, 0.5f), V(0.1f, 0.3f), 0.04f)));
+                case "next":
+                    return Make("g_next",
+                        p => Mathf.Min(
+                            Mathf.Min(Poly(p, new[] { V(0.14f, 0.76f), V(0.14f, 0.24f), V(0.46f, 0.5f) }),
+                                Poly(p, new[] { V(0.46f, 0.76f), V(0.46f, 0.24f), V(0.78f, 0.5f) })) - 0.03f,
+                            Box(p, V(0.85f, 0.5f), V(0.035f, 0.29f), 0.03f)));
+                case "prev":
+                    return Make("g_prev", p =>
+                    {
+                        p.x = 1 - p.x;
+                        return Mathf.Min(
+                            Mathf.Min(Poly(p, new[] { V(0.14f, 0.76f), V(0.14f, 0.24f), V(0.46f, 0.5f) }),
+                                Poly(p, new[] { V(0.46f, 0.76f), V(0.46f, 0.24f), V(0.78f, 0.5f) })) - 0.03f,
+                            Box(p, V(0.85f, 0.5f), V(0.035f, 0.29f), 0.03f));
+                    });
                 case "back":
-                    return Make("g_back", p => Mathf.Min(Seg(p, V(0.58f, 0.78f), V(0.32f, 0.5f), 0.07f), Seg(p, V(0.32f, 0.5f), V(0.58f, 0.22f), 0.07f)));
+                    return Make("g_back",
+                        p => Mathf.Min(Seg(p, V(0.58f, 0.78f), V(0.32f, 0.5f), 0.07f), Seg(p, V(0.32f, 0.5f), V(0.58f, 0.22f), 0.07f)));
             }
             var more = Shape(name);
             if (more != null) return Make("g_" + name, more);
@@ -233,7 +274,8 @@ namespace TF
         {
             string key = "sq" + size + radius;
             if (cache.TryGetValue(key, out var s) && s != null) return s;
-            var t = new Texture2D(size, size, TextureFormat.RGBA32, true) { name = key, wrapMode = TextureWrapMode.Clamp, filterMode = FilterMode.Trilinear };
+            var t = new Texture2D(size, size, TextureFormat.RGBA32, true) { name = key, wrapMode = TextureWrapMode.Clamp,
+                filterMode = FilterMode.Trilinear };
             var px = new Color[size * size];
             for (int y = 0; y < size; y++)
                 for (int x = 0; x < size; x++)
@@ -247,7 +289,8 @@ namespace TF
                     float c = Mathf.Clamp01(v + rim + gloss);
                     px[y * size + x] = new Color(c, c, c, a);
                 }
-            t.SetPixels(px); t.Apply(true);
+            t.SetPixels(px);
+            t.Apply(true);
             s = Sprite.Create(t, new Rect(0, 0, size, size), new Vector2(0.5f, 0.5f), 100);
             cache[key] = s;
             return s;
@@ -259,7 +302,8 @@ namespace TF
             string key = "soft" + radius + "_" + blur;
             if (cache.TryGetValue(key, out var s) && s != null) return s;
             int size = (radius + blur) * 2 + 4;
-            var t = new Texture2D(size, size, TextureFormat.RGBA32, false) { name = key, wrapMode = TextureWrapMode.Clamp, filterMode = FilterMode.Bilinear };
+            var t = new Texture2D(size, size, TextureFormat.RGBA32, false) { name = key, wrapMode = TextureWrapMode.Clamp,
+                filterMode = FilterMode.Bilinear };
             float half = size * 0.5f;
             for (int y = 0; y < size; y++)
                 for (int x = 0; x < size; x++)
@@ -271,7 +315,8 @@ namespace TF
                 }
             t.Apply();
             int b = radius + blur + 1;
-            s = Sprite.Create(t, new Rect(0, 0, size, size), new Vector2(0.5f, 0.5f), 100, 0, SpriteMeshType.FullRect, new Vector4(b, b, b, b));
+            s = Sprite.Create(t, new Rect(0, 0, size, size), new Vector2(0.5f, 0.5f), 100, 0, SpriteMeshType.FullRect,
+                new Vector4(b, b, b, b));
             cache[key] = s;
             return s;
         }
@@ -282,7 +327,8 @@ namespace TF
             string key = "wave" + seed;
             if (cache.TryGetValue(key, out var s) && s != null) return s.texture;
             int w = 256, h = 96;
-            var t = new Texture2D(w, h, TextureFormat.RGBA32, false) { name = key, wrapMode = TextureWrapMode.Repeat, filterMode = FilterMode.Bilinear };
+            var t = new Texture2D(w, h, TextureFormat.RGBA32, false) { name = key, wrapMode = TextureWrapMode.Repeat,
+                filterMode = FilterMode.Bilinear };
             for (int y = 0; y < h; y++)
                 for (int x = 0; x < w; x++)
                 {

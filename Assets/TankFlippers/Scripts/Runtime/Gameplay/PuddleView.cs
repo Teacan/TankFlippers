@@ -8,7 +8,8 @@ namespace TF
     {
         float radius, shown;
         bool drying;
-        static float slipCd; static int slipFrame;
+        static float slipCd;
+        static int slipFrame;
         static Material mat;
 
         public static PuddleView Create(Transform parent, int id)
@@ -24,12 +25,14 @@ namespace TF
             {
                 float a = (float)i / seg * Mathf.PI * 2f;
                 float r = 1f + 0.14f * Mathf.Sin(a * 2f + ph1) + 0.09f * Mathf.Sin(a * 3f + ph2) + 0.05f * Mathf.Sin(a * 5f + ph3);
-                mb.Vert(new Vector3(Mathf.Cos(a) * r, 0, Mathf.Sin(a) * r), Vector3.up, new Vector2(0f, 0.5f), white); // uv.x = 0 at the rim: foam edge
+                // uv.x = 0 at the rim: foam edge
+                mb.Vert(new Vector3(Mathf.Cos(a) * r, 0, Mathf.Sin(a) * r), Vector3.up, new Vector2(0f, 0.5f), white);
             }
             for (int i = 0; i < seg; i++) mb.Tri(c0, c0 + 2 + i, c0 + 1 + i);
             if (mat == null)
             {
-                mat = Mats.Water(); mat.renderQueue = 3001;
+                mat = Mats.Water();
+                mat.renderQueue = 3001;
                 mat.SetColor(Mats._ShallowColor, new Color(0.6f, 0.85f, 0.95f, 0.38f));
                 mat.SetColor(Mats._DeepColor, new Color(0.3f, 0.6f, 0.78f, 0.55f));
                 mat.SetColor("_FoamColor", new Color(0.92f, 1f, 1f, 0.55f));
@@ -48,7 +51,8 @@ namespace TF
         public void Set(Vector3 localPos, float r)
         {
             transform.localPosition = localPos + Vector3.up * 0.006f;
-            radius = r; drying = false;
+            radius = r;
+            drying = false;
         }
 
         /// <summary>Mopped up or dried out: shrinks away, then removes itself.</summary>
@@ -71,12 +75,14 @@ namespace TF
             if (pc == null || shown < 0.15f) return;
             if (slipFrame != Time.frameCount) { slipFrame = Time.frameCount; slipCd -= dt; }
             var p = pc.transform.position;
-            var d = p - transform.position; d.y = 0;
+            var d = p - transform.position;
+            d.y = 0;
             if (Mathf.Abs(p.y - transform.position.y) > 0.3f || d.magnitude > shown * 0.85f) return;
             if (slipCd > 0 || pc.Speed < 4.2f || VanDrive.Seated) return;
             if (Random.value > dt * 3.5f) return;
             slipCd = 4f;
-            var fwd = pc.transform.forward; fwd.y = 0;
+            var fwd = pc.transform.forward;
+            fwd.y = 0;
             pc.Knock(fwd.normalized * 2.4f + Vector3.up * 2.6f);
             CamShake.Add(0.35f);
             Sfx.At(SfxId.Splash, p, 0.7f, 1.3f);

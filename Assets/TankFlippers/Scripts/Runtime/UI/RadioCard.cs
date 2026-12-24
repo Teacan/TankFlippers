@@ -15,13 +15,17 @@ namespace TF
     /// <summary>A row of bars that dance to the song on air.</summary>
     public class EqBars : MonoBehaviour
     {
-        Image[] bars; float h, rest;
+        Image[] bars;
+        float h, rest;
+
         public static EqBars Make(Transform parent, int n, float w, float h, Color c, float gap = 0.35f, float rest = 0.08f)
         {
             var root = UIKit.Node(parent, "Eq");
             var e = root.gameObject.AddComponent<EqBars>();
             root.sizeDelta = new Vector2(w, h);
-            e.h = h; e.rest = rest; e.bars = new Image[n];
+            e.h = h;
+            e.rest = rest;
+            e.bars = new Image[n];
             float step = w / n, bw = step * (1 - gap);
             for (int i = 0; i < n; i++)
             {
@@ -32,6 +36,7 @@ namespace TF
             }
             return e;
         }
+
         void Update()
         {
             for (int i = 0; i < bars.Length; i++)
@@ -50,10 +55,16 @@ namespace TF
         static RadioCard inst;
         /// <summary>The card is out (the chat moves up over it then).</summary>
         public static bool Showing => inst != null && inst.show > 0 && inst.t > 0;
-        Canvas canvas; CanvasGroup group;
+        Canvas canvas;
+        CanvasGroup group;
         RectTransform card;
-        Image cover, stripe; TextMeshProUGUI top, title, sub; KeyText hint; EqBars eq;
-        float show, t; bool talk; int shown = -1, warm;
+        Image cover, stripe;
+        TextMeshProUGUI top, title, sub;
+        KeyText hint;
+        EqBars eq;
+        float show, t;
+        bool talk;
+        int shown = -1, warm;
         const float W = 452, HH = 104, InGame = 0.86f, Low = 36;
         /// <summary>Its upper edge in the game, from the bottom of the screen.</summary>
         public const float Top = Low + HH * InGame;
@@ -63,67 +74,108 @@ namespace TF
         {
             if (inst == null)
             {
-                var g = new GameObject("RadioCard"); DontDestroyOnLoad(g);
-                inst = g.AddComponent<RadioCard>(); inst.Build();
+                var g = new GameObject("RadioCard");
+                DontDestroyOnLoad(g);
+                inst = g.AddComponent<RadioCard>();
+                inst.Build();
             }
-            inst.show = 6.5f; inst.shown = -1;
+            inst.show = 6.5f;
+            inst.shown = -1;
         }
+
         /// <summary>My radio was switched off: say so, briefly.</summary>
         public static void Off() { Show(); inst.show = 1.6f; }
 
-        void OnDestroy() { if (canvas) Destroy(canvas.gameObject); if (inst == this) inst = null; }
+        void OnDestroy()
+        {
+            if (canvas) Destroy(canvas.gameObject);
+            if (inst == this) inst = null;
+        }
 
         void Build()
         {
             canvas = UIKit.MakeCanvas("RadioCanvas", 31); // (over the title menu; the phone hides it)
             Destroy(canvas.GetComponent<GraphicRaycaster>());
-            group = canvas.gameObject.AddComponent<CanvasGroup>(); group.blocksRaycasts = false; group.interactable = false;
+            group = canvas.gameObject.AddComponent<CanvasGroup>();
+            group.blocksRaycasts = false;
+            group.interactable = false;
             card = UIKit.Node(canvas.transform, "Card");
-            var glass = Skin.Glass(card, 22, "Glass", 0.9f); glass.Fill();
-            stripe = UIKit.Panel(card, Color.white, 3, "Stripe"); stripe.rectTransform.At(0, 0, new Vector2(106, 9), new Vector2(W - 128, 5)); stripe.raycastTarget = false;
-            cover = UIKit.Node(card, "Cover").gameObject.AddComponent<Image>(); cover.raycastTarget = false;
-            cover.rectTransform.At(0, 0.5f, new Vector2(53, 0), new Vector2(84, 84)); cover.rectTransform.pivot = new Vector2(0.5f, 0.5f);
-            top = Line(106, 9, 250, 20, 14.5f, UIKit.Bold); top.characterSpacing = 3;
+            var glass = Skin.Glass(card, 22, "Glass", 0.9f);
+            glass.Fill();
+            stripe = UIKit.Panel(card, Color.white, 3, "Stripe");
+            stripe.rectTransform.At(0, 0, new Vector2(106, 9), new Vector2(W - 128, 5));
+            stripe.raycastTarget = false;
+            cover = UIKit.Node(card, "Cover").gameObject.AddComponent<Image>();
+            cover.raycastTarget = false;
+            cover.rectTransform.At(0, 0.5f, new Vector2(53, 0), new Vector2(84, 84));
+            cover.rectTransform.pivot = new Vector2(0.5f, 0.5f);
+            top = Line(106, 9, 250, 20, 14.5f, UIKit.Bold);
+            top.characterSpacing = 3;
             title = Line(106, 28, W - 124, 32, 25, UIKit.Title);
-            sub = Line(106, 60, W - 200, 24, 17, UIKit.Body); sub.color = new Color(1, 1, 1, 0.78f);
-            hint = KeyText.Make(card, 14, new Color(1, 1, 1, 0.75f), UIKit.Bold, TextAlignmentOptions.MidlineRight, "Hint"); hint.Rt.At(1, 0, new Vector2(-18, 17), new Vector2(110, 24)); hint.t.textWrappingMode = TextWrappingModes.NoWrap;
-            eq = EqBars.Make(card, 9, 72, 22, Color.white); ((RectTransform)eq.transform).At(1, 1, new Vector2(-18, -9), new Vector2(72, 22));
-            t = 0; Place();
+            sub = Line(106, 60, W - 200, 24, 17, UIKit.Body);
+            sub.color = new Color(1, 1, 1, 0.78f);
+            hint = KeyText.Make(card, 14, new Color(1, 1, 1, 0.75f), UIKit.Bold, TextAlignmentOptions.MidlineRight, "Hint");
+            hint.Rt.At(1, 0, new Vector2(-18, 17), new Vector2(110, 24));
+            hint.t.textWrappingMode = TextWrappingModes.NoWrap;
+            eq = EqBars.Make(card, 9, 72, 22, Color.white);
+            ((RectTransform)eq.transform).At(1, 1, new Vector2(-18, -9), new Vector2(72, 22));
+            t = 0;
+            Place();
         }
 
         TextMeshProUGUI Line(float x, float y, float w, float h, float size, TMP_FontAsset f)
         {
             var l = UIKit.Text(card, "", size, Color.white, f, TextAlignmentOptions.MidlineLeft, "Line");
             l.rectTransform.At(0, 1, new Vector2(x, -y), new Vector2(w, h));
-            l.textWrappingMode = TextWrappingModes.NoWrap; l.overflowMode = TextOverflowModes.Ellipsis;
+            l.textWrappingMode = TextWrappingModes.NoWrap;
+            l.overflowMode = TextOverflowModes.Ellipsis;
             return l;
         }
 
         void Fill()
         {
-            var s = Radio.Song; if (s == null) return;
-            var st = Radio.Station; var now = Radio.Now;
-            talk = Radio.Talking; shown = Radio.Version;
+            var s = Radio.Song;
+            if (s == null) return;
+            var st = Radio.Station;
+            var now = Radio.Now;
+            talk = Radio.Talking;
+            shown = Radio.Version;
             cover.sprite = IconPainter.Cover(s);
             stripe.color = s.a;
             foreach (var b in eq.GetComponentsInChildren<Image>()) b.color = s.a;
             bool off = !Radio.On;
             string who = "";
-            if (now.by != World.NoOne && World.I != null) { var p = NetPlayer.Get(now.by); if (p != null && NetPlayer.All.Count > 1) who = p.PlayerName; }
+            if (now.by != World.NoOne && World.I != null)
+            {
+                var p = NetPlayer.Get(now.by);
+                if (p != null && NetPlayer.All.Count > 1) who = p.PlayerName;
+            }
             string station = now.mood == Radio.Chase ? "RUN!" : st.name.ToUpperInvariant() + "  " + st.freq;
-            top.text = off ? "RADIO OFF" : talk ? "DJ CLAM  ·  " + st.name.ToUpperInvariant() : who != "" ? "PICKED BY " + who.ToUpperInvariant() : station;
+            top.text = off ? "RADIO OFF"
+                : talk ? "DJ CLAM  ·  " + st.name.ToUpperInvariant()
+                : who != "" ? "PICKED BY " + who.ToUpperInvariant()
+                : station;
             top.color = now.mood == Radio.Chase && !off ? UIKit.Coral : Color.Lerp(st.col, Color.white, 0.35f);
             if (talk && !off)
             {
                 title.gameObject.SetActive(false);
-                sub.text = Radio.Line; sub.textWrappingMode = TextWrappingModes.Normal; sub.fontSize = 18; sub.color = Color.white;
-                sub.rectTransform.At(0, 1, new Vector2(106, -30), new Vector2(W - 126, 54)); sub.alignment = TextAlignmentOptions.TopLeft;
+                sub.text = Radio.Line;
+                sub.textWrappingMode = TextWrappingModes.Normal;
+                sub.fontSize = 18;
+                sub.color = Color.white;
+                sub.rectTransform.At(0, 1, new Vector2(106, -30), new Vector2(W - 126, 54));
+                sub.alignment = TextAlignmentOptions.TopLeft;
             }
             else
             {
-                title.gameObject.SetActive(true); title.text = s.title;
-                sub.text = s.artist; sub.textWrappingMode = TextWrappingModes.NoWrap; sub.fontSize = 17; sub.color = new Color(1, 1, 1, 0.78f);
-                sub.rectTransform.At(0, 1, new Vector2(106, -60), new Vector2(W - 236, 24)); sub.alignment = TextAlignmentOptions.MidlineLeft;
+                title.gameObject.SetActive(true);
+                title.text = s.title;
+                sub.text = s.artist;
+                sub.textWrappingMode = TextWrappingModes.NoWrap;
+                sub.fontSize = 17;
+                sub.color = new Color(1, 1, 1, 0.78f);
+                sub.rectTransform.At(0, 1, new Vector2(106, -60), new Vector2(W - 236, 24));
+                sub.alignment = TextAlignmentOptions.MidlineLeft;
             }
             hint.text = In.PadActive || (talk && !off) ? "" : off ? "[M] on" : "[N] next";
         }

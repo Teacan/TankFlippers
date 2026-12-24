@@ -72,6 +72,7 @@ namespace TF
                 return flowers;
             }
         }
+
         static List<Mesh> Bushes => bushes ?? (bushes = PackArt.Family("Bush_"));
         static List<Mesh> Mushrooms => mushrooms ?? (mushrooms = PackArt.Family("Mashroom_"));
         static List<Mesh> Logs => logs ?? (logs = PackArt.Family("Log_"));
@@ -80,14 +81,16 @@ namespace TF
 
         public static void Bush(MB mb, System.Random r, Vector3 p, float size = 1f)
         {
-            var l = Bushes; if (l.Count == 0) return;
+            var l = Bushes;
+            if (l.Count == 0) return;
             PackArt.Put(mb, l[r.Next(l.Count)], p, (float)r.NextDouble() * 360f, size * (0.75f + (float)r.NextDouble() * 0.45f));
         }
 
         /// <summary>One flower, `size` × its pack size, but never taller than `maxH` (foxgloves would reach the windows).</summary>
         public static void Flower(MB mb, System.Random r, Vector3 p, float size = 1.5f, float maxH = 0.6f)
         {
-            var l = Flowers; if (l.Count == 0) return;
+            var l = Flowers;
+            if (l.Count == 0) return;
             var m = l[r.Next(l.Count)];
             float s = size * (0.8f + (float)r.NextDouble() * 0.4f);
             s = Mathf.Min(s, maxH / Mathf.Max(0.05f, m.bounds.size.y));
@@ -96,19 +99,22 @@ namespace TF
 
         public static void Mushroom(MB mb, System.Random r, Vector3 p)
         {
-            var l = Mushrooms; if (l.Count == 0) return;
+            var l = Mushrooms;
+            if (l.Count == 0) return;
             PackArt.Put(mb, l[r.Next(l.Count)], p, (float)r.NextDouble() * 360f, 0.7f + (float)r.NextDouble() * 0.6f);
         }
 
         public static void Log(MB mb, System.Random r, Vector3 p)
         {
-            var l = Logs; if (l.Count == 0) return;
+            var l = Logs;
+            if (l.Count == 0) return;
             PackArt.Put(mb, l[r.Next(l.Count)], p, (float)r.NextDouble() * 360f, 0.8f + (float)r.NextDouble() * 0.3f);
         }
 
         public static void GrassClump(MB mb, System.Random r, Vector3 p, bool tall = false)
         {
-            var l = PackArt.Pick("Grass_{0:00}", tall ? TallGrassIds : GrassIds); if (l.Count == 0) return;
+            var l = PackArt.Pick("Grass_{0:00}", tall ? TallGrassIds : GrassIds);
+            if (l.Count == 0) return;
             PackArt.Put(mb, l[r.Next(l.Count)], p, (float)r.NextDouble() * 360f, (tall ? 0.7f : 0.55f) + (float)r.NextDouble() * 0.3f);
         }
 

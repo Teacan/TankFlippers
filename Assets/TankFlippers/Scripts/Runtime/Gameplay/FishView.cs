@@ -49,8 +49,14 @@ namespace TF
             model.localScale = Vector3.one * size;
             if (s.critter != null)
             {
-                crit = CritterView.Attach(this, s, size); rend = crit.smr; mpb = new MaterialPropertyBlock();
-                var cb = m.AddComponent<SphereCollider>(); cb.isTrigger = true; float ex = 1f / model.localScale.x; cb.radius = Mathf.Clamp(size * 0.35f, 0.03f, 0.12f) * ex; cb.center = new Vector3(0, crit.Tall * 0.5f * ex, 0);
+                crit = CritterView.Attach(this, s, size);
+                rend = crit.smr;
+                mpb = new MaterialPropertyBlock();
+                var cb = m.AddComponent<SphereCollider>();
+                cb.isTrigger = true;
+                float ex = 1f / model.localScale.x;
+                cb.radius = Mathf.Clamp(size * 0.35f, 0.03f, 0.12f) * ex;
+                cb.center = new Vector3(0, crit.Tall * 0.5f * ex, 0);
                 return;
             }
             m.AddComponent<MeshFilter>().sharedMesh = vis.mesh;
@@ -65,8 +71,13 @@ namespace TF
         }
 
         float nomT;
+
         /// <summary>Just swallowed a bite: a little lunge and a full-cheeks pulse.</summary>
-        public void Nom() { nomT = 1f; if (crit != null) crit.Nom(); }
+        public void Nom()
+        {
+            nomT = 1f;
+            if (crit != null) crit.Nom();
+        }
 
         void Update()
         {
@@ -74,8 +85,15 @@ namespace TF
             float dt = Time.deltaTime;
             if (crit != null)
             {
-                crit.Tick(dt); rend.GetPropertyBlock(mpb); mpb.SetFloat(Mats._Pale, dead ? 1f : pale); mpb.SetFloat(Mats._Highlight, highlight); mpb.SetFloat(Mats._ViewModel, viewModel ? 1f : 0f); rend.SetPropertyBlock(mpb);
-                model.localRotation = Quaternion.Slerp(model.localRotation, dead ? Quaternion.Euler(0, 0, 180f) : Quaternion.Euler(0, crit.Turn, 0), dt * (crit.Turn != 0 ? 14f : 4f)); model.localPosition = Vector3.Lerp(model.localPosition, dead ? Vector3.up * crit.Tall * 0.9f : Vector3.zero, dt * 4f);
+                crit.Tick(dt);
+                rend.GetPropertyBlock(mpb);
+                mpb.SetFloat(Mats._Pale, dead ? 1f : pale);
+                mpb.SetFloat(Mats._Highlight, highlight);
+                mpb.SetFloat(Mats._ViewModel, viewModel ? 1f : 0f);
+                rend.SetPropertyBlock(mpb);
+                model.localRotation = Quaternion.Slerp(model.localRotation, dead ? Quaternion.Euler(0, 0, 180f)
+                    : Quaternion.Euler(0, crit.Turn, 0), dt * (crit.Turn != 0 ? 14f : 4f));
+                model.localPosition = Vector3.Lerp(model.localPosition, dead ? Vector3.up * crit.Tall * 0.9f : Vector3.zero, dt * 4f);
                 return;
             }
             curSpeed = Mathf.Lerp(curSpeed, swimSpeed01, dt * 4f);
@@ -117,7 +135,8 @@ namespace TF
             {
                 nomT = Mathf.Max(0, nomT - dt * 4f);
                 float k = Mathf.Sin(nomT * Mathf.PI);
-                model.localScale = Vector3.Scale(Vector3.one * size * (puffer ? 1f + puff * 0.8f : 1f), new Vector3(1f + k * 0.16f, 1f + k * 0.12f, 1f - k * 0.07f));
+                model.localScale = Vector3.Scale(Vector3.one * size * (puffer ? 1f + puff * 0.8f : 1f),
+                    new Vector3(1f + k * 0.16f, 1f + k * 0.12f, 1f - k * 0.07f));
                 if (!flopping && !dead && species != null) model.localPosition = new Vector3(0, 0, k * species.length * 0.1f);
             }
         }

@@ -58,11 +58,17 @@ namespace TF
             {
                 lastState = state;
                 vel += state == 1 ? -260f : 160f;
-                if (state == 1) { Fx.Scale = 0.35f; Fx.Sparkle(lid.position + Vector3.up * 0.03f, 6); Fx.Scale = 1f; }
+                if (state == 1)
+                {
+                    Fx.Scale = 0.35f;
+                    Fx.Sparkle(lid.position + Vector3.up * 0.03f, 6);
+                    Fx.Scale = 1f;
+                }
             }
             // the Bubbling Treasure Chest: under water it burps every so often (unless someone opened it wide)
             bool wet = false;
-            if (pv != null && pv.model == PM.TreasureChest && p != null && p.tank >= 0 && p.holder == World.NoOne && World.I.tanks.TryGetValue(p.tank, out var t) && t.v != null)
+            if (pv != null && pv.model == PM.TreasureChest && p != null && p.tank >= 0 && p.holder == World.NoOne
+                && World.I.tanks.TryGetValue(p.tank, out var t) && t.v != null)
                 wet = t.v.InsideWater(lid.position, 0.005f);
             if (wet && state != 1)
             {
@@ -73,17 +79,29 @@ namespace TF
                     burpK = 1f;
                     vel -= 220f;
                     var mouth = lid.position + lid.forward * 0.05f + Vector3.up * 0.02f;
-                    Fx.Scale = 0.4f; Fx.Bubbles(mouth, 14); Fx.Scale = 1f;
+                    Fx.Scale = 0.4f;
+                    Fx.Bubbles(mouth, 14);
+                    Fx.Scale = 1f;
                     Sfx.At(SfxId.Bubble, mouth, 0.35f, 0.7f);
                 }
             }
-            else if (wet && Random.value < dt * 0.6f) { Fx.Scale = 0.3f; Fx.Bubbles(lid.position + Vector3.up * 0.04f, 1); Fx.Scale = 1f; }
+            else if (wet && Random.value < dt * 0.6f)
+            {
+                Fx.Scale = 0.3f;
+                Fx.Bubbles(lid.position + Vector3.up * 0.04f, 1);
+                Fx.Scale = 1f;
+            }
             burpK = Mathf.MoveTowards(burpK, 0f, dt * 1.6f);
             float want = Mathf.Min(target, Mathf.Lerp(target, -62f, burpK));
             // a damped spring: the lid swings, overshoots a little and settles
             vel += ((want - ang) * 90f - vel * 11f) * dt;
             ang += vel * dt;
-            if (ang > 2f) { ang = 2f; if (vel > 0) vel *= -0.35f; } // slams on the rim
+            // slams on the rim
+            if (ang > 2f)
+            {
+                ang = 2f;
+                if (vel > 0) vel *= -0.35f;
+            }
             lid.localRotation = Quaternion.Euler(ang, 0, 0);
         }
     }

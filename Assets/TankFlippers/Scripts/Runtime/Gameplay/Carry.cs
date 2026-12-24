@@ -21,9 +21,11 @@ namespace TF
             public Vector3 axis = Vector3.right;     // Handle: the handle's direction (L-frame)
             public float curl = 0.86f;               // Handle: how tight the fist is
             public Vector3 support;                  // Palm: where it rests on the palm (L-frame), under its main body
-            public Mesh mesh; public int item;
+            public Mesh mesh;
+            public int item;
             public Matrix4x4 toL, toMesh;            // mesh space <-> L-frame
-            public readonly Dictionary<int, (Vector3 gR, Vector3 nR, Vector3 gL, Vector3 nL)> sides = new Dictionary<int, (Vector3, Vector3, Vector3, Vector3)>();
+            public readonly Dictionary<int, (Vector3 gR, Vector3 nR, Vector3 gL, Vector3 nL)> sides =
+                new Dictionary<int, (Vector3, Vector3, Vector3, Vector3)>();
             public Vector3 Centre => (min + max) * 0.5f;
             public Vector3 Size => max - min;
             public Vector3 Bottom => new Vector3((min.x + max.x) * 0.5f, min.y, (min.z + max.z) * 0.5f);
@@ -60,11 +62,14 @@ namespace TF
             Vector3 mn = Vector3.positiveInfinity, mx = Vector3.negativeInfinity;
             for (int i = 0; i < 8; i++)
             {
-                var c = b.center + Vector3.Scale(b.extents, new Vector3((i & 1) != 0 ? 1 : -1, (i & 2) != 0 ? 1 : -1, (i & 4) != 0 ? 1 : -1));
+                var c = b.center
+                    + Vector3.Scale(b.extents, new Vector3((i & 1) != 0 ? 1 : -1, (i & 2) != 0 ? 1 : -1, (i & 4) != 0 ? 1 : -1));
                 var l = L(c);
-                mn = Vector3.Min(mn, l); mx = Vector3.Max(mx, l);
+                mn = Vector3.Min(mn, l);
+                mx = Vector3.Max(mx, l);
             }
-            s.min = mn; s.max = mx;
+            s.min = mn;
+            s.max = mx;
             // handles, in the model's own coordinates (PropArt)
             Vector3? g = null;
             var m = p.def.model;
@@ -72,7 +77,12 @@ namespace TF
             else if (m == PM.Bucket) g = new Vector3(0, 0.445f, 0.042f);                       // the grip on top of the wire bail
             else if (m == PM.TableCase) g = new Vector3(0, 0.528f, 0);                    // the leather handle
             else if (m == PM.FishBag) { g = new Vector3(0, 0.183f, 0); s.curl = 0.95f; }  // the knot
-            else if (p.def.substrate >= 0 && FloorArt.Get(p.def.substrate).pack == 0) { g = new Vector3(0, 0.276f, 0); s.curl = 0.7f; } // the sack's tied neck
+            // the sack's tied neck
+            else if (p.def.substrate >= 0 && FloorArt.Get(p.def.substrate).pack == 0)
+            {
+                g = new Vector3(0, 0.276f, 0);
+                s.curl = 0.7f;
+            }
             if (g.HasValue && mesh != null)
             {
                 s.style = CarryStyle.Handle;
@@ -82,7 +92,8 @@ namespace TF
             }
             var sz = mx - mn;
             s.support = Support(s);
-            bool big = p.def.cat == ItemCat.Care || m == PM.Package || m == PM.TankBox || Mathf.Max(sz.x, sz.z) > 0.34f || sz.y > 0.42f || sz.x * sz.y * sz.z > 0.018f;
+            bool big = p.def.cat == ItemCat.Care || m == PM.Package || m == PM.TankBox || Mathf.Max(sz.x, sz.z) > 0.34f || sz.y > 0.42f
+                || sz.x * sz.y * sz.z > 0.018f;
             s.style = big ? CarryStyle.Two : CarryStyle.Palm;
             return s;
         }
@@ -90,9 +101,11 @@ namespace TF
         /// <summary>A ray against the prop's real mesh, in the L-frame (metres).</summary>
         static bool RayL(Shape s, Vector3 o, Vector3 d, float max, out Vector3 hit, out Vector3 n)
         {
-            hit = o; n = -d;
+            hit = o;
+            n = -d;
             if (s.mesh == null) return false;
-            var om = s.toMesh.MultiplyPoint3x4(o); var dm = s.toMesh.MultiplyVector(d.normalized);
+            var om = s.toMesh.MultiplyPoint3x4(o);
+            var dm = s.toMesh.MultiplyVector(d.normalized);
             if (!MeshRay.CastLocal(s.mesh, om, dm, max, out float t, out var nm)) return false;
             hit = s.toL.MultiplyPoint3x4(om + dm * t);
             n = s.toL.MultiplyVector(nm).normalized;
@@ -106,7 +119,8 @@ namespace TF
         {
             const int N = 7;
             var sz = s.Size;
-            var h = new float[N, N]; var ok = new bool[N, N];
+            var h = new float[N, N];
+            var ok = new bool[N, N];
             for (int i = 0; i < N; i++)
                 for (int j = 0; j < N; j++)
                 {
@@ -117,13 +131,15 @@ namespace TF
                 }
             var c = s.Centre;
             var hs = new List<float>();
-            float best = float.NegativeInfinity; var at = s.Bottom;
+            float best = float.NegativeInfinity;
+            var at = s.Bottom;
             for (int i = 0; i < N; i++)
                 for (int j = 0; j < N; j++)
                 {
                     float x = Mathf.Lerp(s.min.x + sz.x * 0.1f, s.max.x - sz.x * 0.1f, i / (N - 1f));
                     float z = Mathf.Lerp(s.min.z + sz.z * 0.1f, s.max.z - sz.z * 0.1f, j / (N - 1f));
-                    int all = 0; hs.Clear();
+                    int all = 0;
+                    hs.Clear();
                     for (int a = 0; a < N; a++)
                         for (int b = 0; b < N; b++)
                         {
@@ -149,7 +165,8 @@ namespace TF
         {
             int key = (Mathf.Abs(across.x) > 0.5f ? 1 : 0) | (across.x + across.z > 0 ? 2 : 0) | (depth.x + depth.z > 0 ? 4 : 0);
             if (s.sides.TryGetValue(key, out var r)) return r;
-            var sz = s.Size; var c = s.Centre;
+            var sz = s.Size;
+            var c = s.Centre;
             float w = Mathf.Abs(Vector3.Dot(sz, across)) * 0.5f, hd = Mathf.Abs(Vector3.Dot(sz, depth)) * 0.5f;
             var near = c - depth * (hd - Mathf.Min(0.065f, hd * 0.6f));
             (Vector3, Vector3) Side(Vector3 ax)
@@ -159,7 +176,8 @@ namespace TF
                 {
                     float y = s.max.y - Mathf.Min(0.055f, sz.y * 0.3f) - k * sz.y * 0.18f;
                     var o = new Vector3(near.x, y, near.z) + ax * (w + 0.1f);
-                    if (RayL(s, o, -ax, w * 2f + 0.2f, out var hp, out var n) && Vector3.Dot(hp - new Vector3(near.x, y, near.z), ax) > w * 0.35f)
+                    if (RayL(s, o, -ax, w * 2f + 0.2f, out var hp, out var n)
+                        && Vector3.Dot(hp - new Vector3(near.x, y, near.z), ax) > w * 0.35f)
                         return (hp, Vector3.Dot(n, ax) > 0.2f ? n : ax);
                 }
                 return (new Vector3(near.x, s.max.y - Mathf.Min(0.055f, sz.y * 0.3f), near.z) + ax * w, ax);
@@ -174,7 +192,8 @@ namespace TF
         static void Frame(float yaw, out Vector3 F, out Vector3 R)
         {
             var q = Quaternion.Euler(0, yaw, 0);
-            F = q * Vector3.forward; R = q * Vector3.right;
+            F = q * Vector3.forward;
+            R = q * Vector3.right;
         }
 
         /// <summary>A handle item's yaw so its handle runs along `want` (horizontal).</summary>
@@ -210,13 +229,15 @@ namespace TF
                         var rot = Quaternion.Euler(0, yaw + holdYaw + Turn(p), 0);
                         var sz = s.Size;
                         // how deep it is along the view, whichever way round it's turned
-                        float hd = Mathf.Abs(Vector3.Dot(rot * Vector3.right, F)) * sz.x * 0.5f + Mathf.Abs(Vector3.Dot(rot * Vector3.forward, F)) * sz.z * 0.5f;
+                        float hd = Mathf.Abs(Vector3.Dot(rot * Vector3.right, F)) * sz.x * 0.5f
+                            + Mathf.Abs(Vector3.Dot(rot * Vector3.forward, F)) * sz.z * 0.5f;
                         // held up against the chest: the near face 0.42 m ahead, the top a hand under the chin
                         var want = F * (0.42f + hd) + U * (-0.2f - sz.y * 0.5f + bob);
                         if (p.def.backdrop >= 0)
                         {
                             // a backdrop: the picture towards you, low and leaning away, so you see the tank you want to put it in
-                            rot = Quaternion.AngleAxis(42f, R) * rot; want = F * 0.6f + U * (-0.42f + bob);
+                            rot = Quaternion.AngleAxis(42f, R) * rot;
+                            want = F * 0.6f + U * (-0.42f + bob);
                         }
                         want = Quaternion.AngleAxis(pitch * 0.3f, R) * want;
                         return (eye + want - rot * s.Centre, rot);
@@ -240,22 +261,31 @@ namespace TF
         }
 
         // a pendulum for whatever hangs from the local player's fist (angles: how far its bottom swings forward / right)
-        static Vector3 swPos, swV; static Vector2 swAng, swVel; static int swFrame = -1, swProp = -1;
+        static Vector3 swPos, swV;
+        static Vector2 swAng, swVel;
+        static int swFrame = -1, swProp = -1;
 
         static Quaternion Swing(int prop, Vector3 fist, Vector3 F, Vector3 R, float len)
         {
             if (Time.frameCount != swFrame)
             {
                 float dt = Mathf.Clamp(Time.deltaTime, 0.001f, 0.05f);
-                if (swProp != prop || Time.frameCount - swFrame > 2) { swPos = fist; swV = Vector3.zero; swAng = swVel = Vector2.zero; }
+                if (swProp != prop || Time.frameCount - swFrame > 2)
+                {
+                    swPos = fist;
+                    swV = Vector3.zero;
+                    swAng = swVel = Vector2.zero;
+                }
                 var v = (fist - swPos) / dt;
                 var a = Vector3.ClampMagnitude((v - swV) / dt, 60f);
-                swPos = fist; swV = v;
+                swPos = fist;
+                swV = v;
                 float L = Mathf.Max(0.12f, len);
                 var acc = new Vector2(Vector3.Dot(a, F), Vector3.Dot(a, R)) * 0.5f; // calmer than real: it shouldn't slosh at every turn
                 swVel += (-(9.81f / L) * swAng - 3.2f * swVel - acc / L) * dt; // the fist speeds up, what hangs from it lags behind
                 swAng = Vector2.ClampMagnitude(swAng + swVel * dt, 0.35f);
-                swFrame = Time.frameCount; swProp = prop;
+                swFrame = Time.frameCount;
+                swProp = prop;
             }
             return Quaternion.AngleAxis(swAng.x * Mathf.Rad2Deg, -R) * Quaternion.AngleAxis(swAng.y * Mathf.Rad2Deg, F);
         }
@@ -264,14 +294,16 @@ namespace TF
         /// stay below the view instead of filling it.</summary>
         public static Vector3 Shoulder(Transform cam, bool right) => cam.TransformPoint(new Vector3(right ? 0.21f : -0.21f, -0.3f, -0.12f));
 
-        public static Vector3 ElbowHint(Transform cam, bool right) => cam.TransformDirection(new Vector3(right ? 0.75f : -0.75f, -1f, -0.3f)).normalized;
+        public static Vector3 ElbowHint(Transform cam, bool right) =>
+            cam.TransformDirection(new Vector3(right ? 0.75f : -0.75f, -1f, -0.3f)).normalized;
 
         /// <summary>Where the local player's hands go on the prop as it is right now (it trails the hold pose a
         /// little, the hands stay on it). `two` is false when only the right hand holds it.</summary>
         public static void FirstPersonHands(Transform cam, PropRt p, out Hand right, out Hand left, out bool two)
         {
             var s = Of(p);
-            var rot = p.T.rotation; var pos = p.T.position;
+            var rot = p.T.rotation;
+            var pos = p.T.position;
             var inv = Quaternion.Inverse(rot);
             Frame(cam.eulerAngles.y, out var F, out var R);
             var U = Vector3.up;
@@ -284,10 +316,13 @@ namespace TF
                         two = true;
                         // the hands go on the two faces that run most across the view, near the side facing you,
                         // palms flat, fingers forward and a little down, the thumbs over the top edge
-                        var ax = rot * Vector3.right; var az = rot * Vector3.forward;
+                        var ax = rot * Vector3.right;
+                        var az = rot * Vector3.forward;
                         bool useX = Mathf.Abs(Vector3.Dot(ax, R)) >= Mathf.Abs(Vector3.Dot(az, R));
-                        var across = useX ? ax : az; if (Vector3.Dot(across, R) < 0) across = -across;
-                        var depth = useX ? az : ax; if (Vector3.Dot(depth, F) < 0) depth = -depth;
+                        var across = useX ? ax : az;
+                        if (Vector3.Dot(across, R) < 0) across = -across;
+                        var depth = useX ? az : ax;
+                        if (Vector3.Dot(depth, F) < 0) depth = -depth;
                         var g = Sides(s, Snap(inv * across), Snap(inv * depth));
                         var f = depth * 0.94f - U * 0.34f;
                         right = Palm(pos + rot * g.gR, rot * g.nR, f, 0.2f, 0.42f);
@@ -298,7 +333,9 @@ namespace TF
                     {
                         two = false;
                         var g = pos + rot * s.grip;
-                        var axis = rot * s.axis; if (Vector3.Dot(axis, R) > 0) axis = -axis; // the thumb points inwards
+                        // the thumb points inwards
+                        var axis = rot * s.axis;
+                        if (Vector3.Dot(axis, R) > 0) axis = -axis;
                         var fore = Shoulder(cam, true) + Vector3.down * 0.12f - g;
                         right = Fist(g, axis, fore, s.curl);
                         return;
@@ -317,7 +354,8 @@ namespace TF
         }
 
         /// <summary>The L-frame axis (±x / ±z) closest to `v`.</summary>
-        static Vector3 Snap(Vector3 v) => Mathf.Abs(v.x) >= Mathf.Abs(v.z) ? new Vector3(Mathf.Sign(v.x), 0, 0) : new Vector3(0, 0, Mathf.Sign(v.z));
+        static Vector3 Snap(Vector3 v) => Mathf.Abs(v.x) >= Mathf.Abs(v.z) ? new Vector3(Mathf.Sign(v.x), 0, 0)
+            : new Vector3(0, 0, Mathf.Sign(v.z));
 
         /// <summary>A hand laid on a surface: the palm centre on `g`, the back of the hand along the surface normal
         /// `n`, the fingers along `f`.</summary>
@@ -327,7 +365,8 @@ namespace TF
             var ff = Vector3.ProjectOnPlane(f, n);
             if (ff.sqrMagnitude < 1e-6f) ff = Vector3.ProjectOnPlane(Vector3.forward, n);
             var rot = Quaternion.LookRotation(ff.normalized, n);
-            return new Hand { wrist = g + n * 0.004f * scale - rot * (PalmCentre * ArmRig.HandScale * scale), rot = rot, curl = curl, thumb = thumb };
+            return new Hand { wrist = g + n * 0.004f * scale - rot * (PalmCentre * ArmRig.HandScale * scale), rot = rot, curl = curl,
+                thumb = thumb };
         }
 
         /// <summary>A fist closed round a handle through `g` running along `axis` (the thumb points along it), the
@@ -349,7 +388,8 @@ namespace TF
         /// palm faces.</summary>
         public struct Rig
         {
-            public Vector3 pos; public Quaternion rot;
+            public Vector3 pos;
+            public Quaternion rot;
             public Vector3 dirR, palmR, dirL, palmL;
             public bool left, fistR;
         }
@@ -358,11 +398,13 @@ namespace TF
         {
             t = default;
             var rig = np.rig;
-            if (rig == null || rig.armR == null || rig.armL == null || rig.palmR == null || rig.palmL == null || rig.fistR == null) return false;
+            if (rig == null || rig.armR == null || rig.armL == null || rig.palmR == null || rig.palmL == null || rig.fistR == null)
+                return false;
             var s = Of(p);
             Frame(np.yaw, out var F, out var R);
             var U = Vector3.up;
-            var SR = rig.armR.position; var SL = rig.armL.position;
+            var SR = rig.armR.position;
+            var SL = rig.armL.position;
             var sz = s.Size;
             switch (s.style)
             {
@@ -370,7 +412,8 @@ namespace TF
                     {
                         // arms forward round the box, palms flat on its sides
                         var rot = Quaternion.Euler(0, np.yaw + np.holdYaw, 0);
-                        var ax = rot * Vector3.right; var az = rot * Vector3.forward;
+                        var ax = rot * Vector3.right;
+                        var az = rot * Vector3.forward;
                         bool useX = Mathf.Abs(Vector3.Dot(ax, R)) >= Mathf.Abs(Vector3.Dot(az, R));
                         float w = (useX ? sz.x : sz.z) * 0.5f, hd = (useX ? sz.z : sz.x) * 0.5f;
                         float reach = Vector3.Distance(SR, rig.palmR.position);
@@ -379,11 +422,17 @@ namespace TF
                         float r = Mathf.Sqrt(Mathf.Max(0.0001f, reach * reach - d * d));
                         float sinP = Mathf.Clamp((hd + 0.14f) / r, 0.62f, 0.98f), cosP = Mathf.Sqrt(1f - sinP * sinP);
                         var fwd = -U * cosP + F * sinP;
-                        var PR = SR + R * d + fwd * r; var PL = SL - R * d + fwd * r;
+                        var PR = SR + R * d + fwd * r;
+                        var PL = SL - R * d + fwd * r;
                         var c = s.Centre;
                         var mid = new Vector3(c.x, s.min.y + sz.y * 0.5f, c.z);
-                        t.pos = (PR + PL) * 0.5f - rot * mid; t.rot = rot;
-                        t.dirR = PR - SR; t.dirL = PL - SL; t.palmR = -R; t.palmL = R; t.left = true;
+                        t.pos = (PR + PL) * 0.5f - rot * mid;
+                        t.rot = rot;
+                        t.dirR = PR - SR;
+                        t.dirL = PL - SL;
+                        t.palmR = -R;
+                        t.palmL = R;
+                        t.left = true;
                         return true;
                     }
                 case CarryStyle.Handle:
@@ -392,8 +441,11 @@ namespace TF
                         var rot = HandleRot(s, F);
                         var dir = (R * 0.13f - U * 0.97f + F * 0.18f).normalized;
                         var P = SR + dir * Vector3.Distance(SR, rig.fistR.position);
-                        t.pos = P - rot * s.grip; t.rot = rot;
-                        t.dirR = dir; t.palmR = -R; t.fistR = true;
+                        t.pos = P - rot * s.grip;
+                        t.rot = rot;
+                        t.dirR = dir;
+                        t.palmR = -R;
+                        t.fistR = true;
                         return true;
                     }
                 default:
@@ -402,8 +454,10 @@ namespace TF
                         var rot = Quaternion.Euler(0, np.yaw + np.holdYaw, 0);
                         var dir = (R * 0.05f - U * 0.62f + F * 0.78f).normalized;
                         var P = SR + dir * Vector3.Distance(SR, rig.palmR.position);
-                        t.pos = P + U * 0.012f - rot * s.support; t.rot = rot;
-                        t.dirR = dir; t.palmR = U;
+                        t.pos = P + U * 0.012f - rot * s.support;
+                        t.rot = rot;
+                        t.dirR = dir;
+                        t.palmR = U;
                         return true;
                     }
             }
@@ -411,7 +465,9 @@ namespace TF
 
         /// <summary>The arm's local rotation (relative to its parent) that points its palm marker along `dir` with the
         /// palm facing `palm`.</summary>
-        public static Quaternion ArmRot(Transform arm, Transform marker, Vector3 dir, Vector3 palm, bool right) => ArmRot(arm, marker.localPosition, dir, palm, right);
+        public static Quaternion ArmRot(Transform arm, Transform marker, Vector3 dir, Vector3 palm, bool right) =>
+            ArmRot(arm, marker.localPosition, dir, palm, right);
+
         public static Quaternion ArmRot(Transform arm, Vector3 marker, Vector3 dir, Vector3 palm, bool right)
         {
             var parent = arm.parent;

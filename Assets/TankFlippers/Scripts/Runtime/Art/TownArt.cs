@@ -26,10 +26,30 @@ namespace TF
             mb.RoundBox(new Vector3(0, y0 + bodyH * 0.5f, 0), new Vector3(W, bodyH, L), 0.14f, body, 2);
             // cabin: z range and height per style
             float c0, c1, ch;
-            if (style == 0) { c0 = -L * 0.5f + 0.25f; c1 = 0.55f; ch = 0.62f; }
-            else if (style == 1) { c0 = -0.95f; c1 = 0.75f; ch = 0.55f; }
-            else if (style == 2) { c0 = 0.05f; c1 = 1.25f; ch = 0.66f; }
-            else { c0 = -L * 0.5f + 0.2f; c1 = 1.0f; ch = 0.78f; }
+            if (style == 0)
+            {
+                c0 = -L * 0.5f + 0.25f;
+                c1 = 0.55f;
+                ch = 0.62f;
+            }
+            else if (style == 1)
+            {
+                c0 = -0.95f;
+                c1 = 0.75f;
+                ch = 0.55f;
+            }
+            else if (style == 2)
+            {
+                c0 = 0.05f;
+                c1 = 1.25f;
+                ch = 0.66f;
+            }
+            else
+            {
+                c0 = -L * 0.5f + 0.2f;
+                c1 = 1.0f;
+                ch = 0.78f;
+            }
             float cy = y0 + bodyH + ch * 0.5f - 0.02f, cz = (c0 + c1) * 0.5f, cl = c1 - c0;
             mb.RoundBox(new Vector3(0, cy, cz), new Vector3(W - 0.16f, ch, cl), 0.16f, body, 2);
             // windows: sides, windscreen, rear
@@ -50,7 +70,9 @@ namespace TF
                 // open load bed with a crate in it
                 float b0 = -L * 0.5f + 0.1f, b1 = c0 - 0.08f;
                 mb.Box(new Vector3(0, y0 + bodyH + 0.01f, (b0 + b1) * 0.5f), new Vector3(W - 0.2f, 0.03f, b1 - b0), Mats.Shade(body, 0.6f));
-                foreach (var sd in new[] { -1f, 1f }) mb.Box(new Vector3(sd * (W * 0.5f - 0.05f), y0 + bodyH + 0.18f, (b0 + b1) * 0.5f), new Vector3(0.08f, 0.36f, b1 - b0), body);
+                foreach (var sd in new[] { -1f, 1f })
+                    mb.Box(new Vector3(sd * (W * 0.5f - 0.05f), y0 + bodyH + 0.18f, (b0 + b1) * 0.5f), new Vector3(0.08f, 0.36f, b1 - b0),
+                        body);
                 mb.Box(new Vector3(0, y0 + bodyH + 0.18f, b0 + 0.04f), new Vector3(W - 0.1f, 0.36f, 0.08f), body);
                 mb.Box(new Vector3(0.1f, y0 + bodyH + 0.22f, (b0 + b1) * 0.5f), new Vector3(0.7f, 0.42f, 0.6f), C("b08850"));
             }
@@ -61,10 +83,12 @@ namespace TF
                 mb.RoundBox(new Vector3(sd * (W * 0.5f - 0.28f), ly, fz - 0.01f), new Vector3(0.3f, 0.14f, 0.06f), 0.04f, G("fff6d8"), 1);
                 mb.RoundBox(new Vector3(sd * (W * 0.5f - 0.24f), ly, -fz + 0.01f), new Vector3(0.26f, 0.12f, 0.06f), 0.03f, G("ff3a30"), 1);
                 // mirrors
-                mb.RoundBox(new Vector3(sd * (W * 0.5f + 0.06f), y0 + bodyH + 0.12f, c1 - 0.25f), new Vector3(0.12f, 0.1f, 0.16f), 0.03f, body, 1);
+                mb.RoundBox(new Vector3(sd * (W * 0.5f + 0.06f), y0 + bodyH + 0.12f, c1 - 0.25f), new Vector3(0.12f, 0.1f, 0.16f), 0.03f,
+                    body, 1);
                 // door handles + seam
                 mb.Box(new Vector3(sd * (W * 0.5f + 0.002f), y0 + bodyH * 0.72f, cz + 0.2f), new Vector3(0.02f, 0.04f, 0.16f), dark);
-                mb.Box(new Vector3(sd * (W * 0.5f + 0.001f), y0 + bodyH * 0.5f, cz - 0.02f), new Vector3(0.006f, bodyH * 0.8f, 0.012f), Mats.Shade(body, 0.75f));
+                mb.Box(new Vector3(sd * (W * 0.5f + 0.001f), y0 + bodyH * 0.5f, cz - 0.02f), new Vector3(0.006f, bodyH * 0.8f, 0.012f),
+                    Mats.Shade(body, 0.75f));
             }
             mb.RoundBox(new Vector3(0, y0 + 0.1f, fz + 0.03f), new Vector3(W + 0.02f, 0.18f, 0.14f), 0.05f, bumper, 1);
             mb.RoundBox(new Vector3(0, y0 + 0.1f, -fz - 0.03f), new Vector3(W + 0.02f, 0.18f, 0.14f), 0.05f, bumper, 1);
@@ -87,22 +111,26 @@ namespace TF
         /// <summary>A closed shop or office building: front at z = 0 facing +z, body back to -d. Ground floor shop
         /// window + door + striped awning, upper floors with windows, flat roof with parapet and roof clutter.</summary>
         /// <returns>The height of the sign band (centre) over the awning.</returns>
-        public static float Storefront(MB mb, System.Random r, float w, float d, int floors, Color32 wall, Color32 trim, Color32 awningA, bool shop = true, bool brick = false)
+        public static float Storefront(MB mb, System.Random r, float w, float d, int floors, Color32 wall, Color32 trim, Color32 awningA,
+            bool shop = true, bool brick = false)
         {
             float gf = 3.4f, uf = 2.9f, h = gf + uf * (floors - 1);
             Color32 glass = C("34506c"), glassHi = C("7aa0c0"), dark = C("2a2c34"), wall2 = Mats.Shade(wall, 0.9f);
             mb.Box(new Vector3(0, h * 0.5f, -d * 0.5f), new Vector3(w, h, d), wall);
             mb.Box(new Vector3(0, 0.15f, -d * 0.5f), new Vector3(w + 0.1f, 0.3f, d + 0.1f), C("8c8579"));
             if (brick)
-                for (float y = 0.45f; y < h - 0.2f; y += 0.26f) mb.Box(new Vector3(0, y, 0.004f), new Vector3(w, 0.022f, 0.012f), Mats.Shade(wall, 0.82f));
+                for (float y = 0.45f; y < h - 0.2f; y += 0.26f)
+                    mb.Box(new Vector3(0, y, 0.004f), new Vector3(w, 0.022f, 0.012f), Mats.Shade(wall, 0.82f));
             // corner pilasters and floor bands
-            foreach (var sd in new[] { -1f, 1f }) mb.Box(new Vector3(sd * (w * 0.5f - 0.15f), h * 0.5f, 0.03f), new Vector3(0.3f, h, 0.08f), trim);
+            foreach (var sd in new[] { -1f, 1f })
+                mb.Box(new Vector3(sd * (w * 0.5f - 0.15f), h * 0.5f, 0.03f), new Vector3(0.3f, h, 0.08f), trim);
             for (int f = 1; f < floors; f++) mb.Box(new Vector3(0, gf + uf * (f - 1) - 0.05f, 0.04f), new Vector3(w, 0.12f, 0.1f), trim);
             // cornice + parapet
             mb.Box(new Vector3(0, h + 0.05f, -d * 0.5f), new Vector3(w + 0.3f, 0.18f, d + 0.3f), trim);
             mb.Box(new Vector3(0, h + 0.4f, 0.0f), new Vector3(w + 0.3f, 0.6f, 0.2f), wall2);
             mb.Box(new Vector3(0, h + 0.4f, -d), new Vector3(w + 0.3f, 0.6f, 0.2f), wall2);
-            foreach (var sd in new[] { -1f, 1f }) mb.Box(new Vector3(sd * (w * 0.5f + 0.05f), h + 0.4f, -d * 0.5f), new Vector3(0.2f, 0.6f, d), wall2);
+            foreach (var sd in new[] { -1f, 1f })
+                mb.Box(new Vector3(sd * (w * 0.5f + 0.05f), h + 0.4f, -d * 0.5f), new Vector3(0.2f, 0.6f, d), wall2);
             mb.Box(new Vector3(0, h + 0.72f, 0.0f), new Vector3(w + 0.4f, 0.06f, 0.26f), trim);
             // roof clutter: AC units, a vent, sometimes a water tank
             int ac = 1 + r.Next(3);
@@ -115,7 +143,9 @@ namespace TF
             if (r.NextDouble() < 0.35)
             {
                 var p = new Vector3((Rf(r) - 0.5f) * (w - 3f), h + 0.14f, -d * 0.7f);
-                for (int k = 0; k < 4; k++) mb.Box(p + new Vector3(k < 2 ? -0.5f : 0.5f, 0.6f, k % 2 == 0 ? -0.5f : 0.5f), new Vector3(0.08f, 1.2f, 0.08f), C("6a5a4a"));
+                for (int k = 0; k < 4; k++)
+                    mb.Box(p + new Vector3(k < 2 ? -0.5f : 0.5f, 0.6f, k % 2 == 0 ? -0.5f : 0.5f), new Vector3(0.08f, 1.2f, 0.08f),
+                        C("6a5a4a"));
                 mb.Cylinder(p + new Vector3(0, 1.2f, 0), 1.4f, 0.75f, 0.75f, 14, C("8a6a4a"));
                 mb.Cone(p + new Vector3(0, 2.6f, 0), 0.5f, 0.8f, 14, C("5a4a3a"));
             }
@@ -126,7 +156,8 @@ namespace TF
                 float wx0 = -w * 0.5f + 0.45f, wx1 = doorX - 0.8f;
                 mb.Box(new Vector3((wx0 + wx1) * 0.5f, 1.55f, 0.03f), new Vector3(wx1 - wx0 + 0.16f, 2.3f, 0.06f), trim);
                 mb.Box(new Vector3((wx0 + wx1) * 0.5f, 1.55f, 0.06f), new Vector3(wx1 - wx0, 2.1f, 0.03f), glass);
-                for (float x = wx0 + 1.6f; x < wx1 - 0.3f; x += 1.6f) mb.Box(new Vector3(x, 1.55f, 0.08f), new Vector3(0.06f, 2.1f, 0.03f), trim);
+                for (float x = wx0 + 1.6f; x < wx1 - 0.3f; x += 1.6f)
+                    mb.Box(new Vector3(x, 1.55f, 0.08f), new Vector3(0.06f, 2.1f, 0.03f), trim);
                 mb.Box(new Vector3(wx0 + 0.7f, 2.2f, 0.082f), new Vector3(0.5f, 0.06f, 0.005f), glassHi);
                 mb.Box(new Vector3(wx0 + 0.55f, 2.05f, 0.082f), new Vector3(0.3f, 0.05f, 0.005f), glassHi);
                 // some goods behind the glass
@@ -159,7 +190,8 @@ namespace TF
                         mb.Push(new Vector3(-aw * 0.5f + sw * (i + 0.5f), 2.95f, 0.55f), Quaternion.Euler(24, 0, 0));
                         mb.Box(Vector3.zero, new Vector3(sw, 0.05f, 1.25f), i % 2 == 0 ? awningA : awB);
                         mb.Pop();
-                        mb.Box(new Vector3(-aw * 0.5f + sw * (i + 0.5f), 2.58f, 1.12f), new Vector3(sw, 0.22f, 0.03f), i % 2 == 0 ? awningA : awB);
+                        mb.Box(new Vector3(-aw * 0.5f + sw * (i + 0.5f), 2.58f, 1.12f), new Vector3(sw, 0.22f, 0.03f), i % 2 == 0 ? awningA
+                            : awB);
                     }
                 }
             }
@@ -253,16 +285,21 @@ namespace TF
             }
             else if (kind == 1 || kind == 3)
             {
-                var a = c + new Vector3(0, 0.33f, 0.01f); var b = c + new Vector3(-0.34f, -0.25f, 0.01f); var d = c + new Vector3(0.34f, -0.25f, 0.01f);
+                var a = c + new Vector3(0, 0.33f, 0.01f);
+                var b = c + new Vector3(-0.34f, -0.25f, 0.01f);
+                var d = c + new Vector3(0.34f, -0.25f, 0.01f);
                 mb.FlatFan(new[] { a, d, b, a }, (a + b + d) / 3f, C("e8403a"), C("e8403a"), Vector3.forward);
-                var s = 0.72f; var m = (a + b + d) / 3f + new Vector3(0, 0, 0.01f);
-                mb.FlatFan(new[] { m + (a - m) * s, m + (d - m) * s, m + (b - m) * s, m + (a - m) * s }, m, C("ffffff"), C("ffffff"), Vector3.forward);
+                var s = 0.72f;
+                var m = (a + b + d) / 3f + new Vector3(0, 0, 0.01f);
+                mb.FlatFan(new[] { m + (a - m) * s, m + (d - m) * s, m + (b - m) * s, m + (a - m) * s }, m, C("ffffff"), C("ffffff"),
+                    Vector3.forward);
                 if (kind == 3)
                 {
                     // a fish crossing the road
                     mb.Sphere(m + new Vector3(0.0f, -0.04f, 0.012f), new Vector3(0.12f, 0.06f, 0.01f), C("1a1a1a"), 4, 8);
                     var t0 = m + new Vector3(0.1f, -0.04f, 0.012f);
-                    mb.FlatFan(new[] { t0, t0 + new Vector3(0.08f, 0.06f, 0), t0 + new Vector3(0.08f, -0.06f, 0), t0 }, t0 + new Vector3(0.05f, 0, 0), C("1a1a1a"), C("1a1a1a"), Vector3.forward);
+                    mb.FlatFan(new[] { t0, t0 + new Vector3(0.08f, 0.06f, 0), t0 + new Vector3(0.08f, -0.06f, 0), t0 },
+                        t0 + new Vector3(0.05f, 0, 0), C("1a1a1a"), C("1a1a1a"), Vector3.forward);
                 }
                 else mb.Box(m + new Vector3(0, -0.02f, 0.01f), new Vector3(0.04f, 0.16f, 0.005f), C("1a1a1a"));
             }
@@ -280,7 +317,11 @@ namespace TF
         {
             mb.Push(p, Quaternion.Euler(0, yaw, 0));
             Color32 frame = C("3a4a5a"), glass = C("a8d0e8");
-            foreach (var x in new[] { -1.6f, 1.6f }) { mb.Box(new Vector3(x, 1.2f, -0.6f), new Vector3(0.08f, 2.4f, 0.08f), frame); mb.Box(new Vector3(x, 1.2f, 0.5f), new Vector3(0.08f, 2.4f, 0.08f), frame); }
+            foreach (var x in new[] { -1.6f, 1.6f })
+            {
+                mb.Box(new Vector3(x, 1.2f, -0.6f), new Vector3(0.08f, 2.4f, 0.08f), frame);
+                mb.Box(new Vector3(x, 1.2f, 0.5f), new Vector3(0.08f, 2.4f, 0.08f), frame);
+            }
             mb.Box(new Vector3(0, 2.45f, 0), new Vector3(3.5f, 0.1f, 1.4f), frame);
             mb.Box(new Vector3(0, 1.3f, -0.62f), new Vector3(3.2f, 1.9f, 0.03f), glass);
             mb.Box(new Vector3(-1.62f, 1.3f, 0), new Vector3(0.03f, 1.9f, 1.1f), glass);
@@ -364,7 +405,8 @@ namespace TF
             mb.Push(p, Quaternion.identity, Vector3.one * s);
             mb.Sphere(new Vector3(0, 1.25f, 0), new Vector3(0.48f, 0.95f, 0.58f), body, 10, 14);
             mb.Cone(new Vector3(0, 0.3f, 0), 0.5f, 0.32f, 10, fin);
-            mb.FlatFan(new[] { new Vector3(0, 0.35f, 0), new Vector3(0, 0.0f, 0.42f), new Vector3(0, 0.12f, 0), new Vector3(0, 0.0f, -0.42f), new Vector3(0, 0.35f, 0) },
+            mb.FlatFan(new[] { new Vector3(0, 0.35f, 0), new Vector3(0, 0.0f, 0.42f), new Vector3(0, 0.12f, 0),
+                new Vector3(0, 0.0f, -0.42f), new Vector3(0, 0.35f, 0) },
                 new Vector3(0, 0.12f, 0), fin, fin, Vector3.right);
             foreach (var sd in new[] { -1f, 1f })
             {
@@ -385,7 +427,8 @@ namespace TF
             Color32 red = C("e8503a"), blue = C("3a8ae0"), yellow = C("ffd040"), wood = C("b08050"), sand = C("e8d8a8");
             mb.Box(new Vector3(0, 0.01f, 0), new Vector3(9f, 0.04f, 6f), sand);
             // slide tower
-            foreach (var x in new[] { -3.6f, -2.4f }) foreach (var z in new[] { -1.0f, 0.2f }) mb.Box(new Vector3(x, 1.1f, z), new Vector3(0.12f, 2.2f, 0.12f), wood);
+            foreach (var x in new[] { -3.6f, -2.4f }) foreach (var z in new[] { -1.0f, 0.2f })
+                mb.Box(new Vector3(x, 1.1f, z), new Vector3(0.12f, 2.2f, 0.12f), wood);
             mb.Box(new Vector3(-3.0f, 1.3f, -0.4f), new Vector3(1.4f, 0.08f, 1.4f), wood);
             mb.Cone(new Vector3(-3.0f, 2.2f, -0.4f), 0.8f, 1.0f, 4, red);
             mb.Push(new Vector3(-1.4f, 0.75f, -0.4f), Quaternion.Euler(0, 0, -32));
@@ -402,7 +445,8 @@ namespace TF
             mb.Box(new Vector3(1.6f, 2.3f, 0.2f), new Vector3(0.1f, 0.1f, 2.9f), iron);
             foreach (var z in new[] { -0.4f, 0.8f })
             {
-                foreach (var dz in new[] { -0.2f, 0.2f }) mb.Box(new Vector3(1.6f, 1.6f, z + dz), new Vector3(0.02f, 1.4f, 0.02f), C("a8acb4"));
+                foreach (var dz in new[] { -0.2f, 0.2f })
+                    mb.Box(new Vector3(1.6f, 1.6f, z + dz), new Vector3(0.02f, 1.4f, 0.02f), C("a8acb4"));
                 mb.Box(new Vector3(1.6f, 0.9f, z), new Vector3(0.3f, 0.05f, 0.5f), red);
             }
             // spring rider
@@ -416,7 +460,8 @@ namespace TF
             Color32 white = C("f4f2ec"), red = C("e8403a"), pole = C("a8acb4"), dark = C("2a2c34");
             mb.Push(p);
             mb.Box(new Vector3(0, 0.02f, 0), new Vector3(14f, 0.04f, 10f), C("c8c4bc"));
-            foreach (var x in new[] { -4.5f, 4.5f }) foreach (var z in new[] { -2.5f, 2.5f }) mb.Box(new Vector3(x, 2.4f, z), new Vector3(0.35f, 4.8f, 0.35f), white);
+            foreach (var x in new[] { -4.5f, 4.5f }) foreach (var z in new[] { -2.5f, 2.5f })
+                mb.Box(new Vector3(x, 2.4f, z), new Vector3(0.35f, 4.8f, 0.35f), white);
             mb.Box(new Vector3(0, 4.9f, 0), new Vector3(11.5f, 0.5f, 7.5f), white);
             mb.Box(new Vector3(0, 4.78f, 0), new Vector3(11.6f, 0.22f, 7.6f), red);
             for (int i = -1; i <= 1; i += 2)
@@ -436,14 +481,16 @@ namespace TF
             // price sign pole
             mb.Box(p + new Vector3(6.2f, 2.8f, 4.0f), new Vector3(0.25f, 5.6f, 0.25f), pole);
             mb.RoundBox(p + new Vector3(6.2f, 5.6f, 4.0f), new Vector3(1.8f, 2.2f, 0.3f), 0.08f, red, 1);
-            for (int i = 0; i < 3; i++) mb.Box(p + new Vector3(6.2f, 5.1f + i * 0.45f, 4.16f), new Vector3(1.4f, 0.32f, 0.02f), G("ffe080"));
+            for (int i = 0; i < 3; i++)
+                mb.Box(p + new Vector3(6.2f, 5.1f + i * 0.45f, 4.16f), new Vector3(1.4f, 0.32f, 0.02f), G("ffe080"));
         }
 
         /// <summary>White parking-bay lines: a row of bays along x between x0 and x1, opening towards +z at z.</summary>
         public static void ParkingBays(MB mb, float x0, float x1, float z, float depth, float bay = 2.7f)
         {
             Color32 line = C("f4f2ec");
-            for (float x = x0; x <= x1 + 0.01f; x += bay) mb.Box(new Vector3(x, 0.012f, z - depth * 0.5f), new Vector3(0.1f, 0.01f, depth), line);
+            for (float x = x0; x <= x1 + 0.01f; x += bay)
+                mb.Box(new Vector3(x, 0.012f, z - depth * 0.5f), new Vector3(0.1f, 0.01f, depth), line);
             mb.Box(new Vector3((x0 + x1) * 0.5f, 0.012f, z - depth), new Vector3(x1 - x0, 0.01f, 0.1f), line);
         }
 
@@ -463,7 +510,8 @@ namespace TF
         /// <summary>A metal wall shelf / gondola side: `levels` boards, front at +z, origin bottom centre.</summary>
         public static void StoreShelf(MB mb, float w, float h, float d, int levels, Color32 frame, Color32 board, bool back = true)
         {
-            foreach (var x in new[] { -w * 0.5f + 0.03f, w * 0.5f - 0.03f }) mb.Box(new Vector3(x, h * 0.5f, 0), new Vector3(0.06f, h, d), frame);
+            foreach (var x in new[] { -w * 0.5f + 0.03f, w * 0.5f - 0.03f })
+                mb.Box(new Vector3(x, h * 0.5f, 0), new Vector3(0.06f, h, d), frame);
             if (back) mb.Box(new Vector3(0, h * 0.5f, -d * 0.5f + 0.015f), new Vector3(w, h, 0.03f), Mats.Shade(board, 0.85f));
             for (int i = 0; i < levels; i++)
             {
@@ -488,7 +536,8 @@ namespace TF
         {
             mb.Box(new Vector3(0, h * 0.5f + 0.5f, 0), new Vector3(w, h, 0.03f), board);
             for (float x = -w * 0.5f + 0.1f; x < w * 0.5f; x += 0.1f)
-                for (float y = 0.6f; y < h + 0.45f; y += 0.1f) mb.Box(new Vector3(x, y, 0.016f), new Vector3(0.012f, 0.012f, 0.002f), Mats.Shade(board, 0.7f));
+                for (float y = 0.6f; y < h + 0.45f; y += 0.1f)
+                    mb.Box(new Vector3(x, y, 0.016f), new Vector3(0.012f, 0.012f, 0.002f), Mats.Shade(board, 0.7f));
         }
 
         /// <summary>A wall of TVs showing glowing nonsense (electronics store).</summary>
@@ -501,7 +550,8 @@ namespace TF
                     var c = new Vector3((x - (nx - 1) * 0.5f) * 1.25f, 1.1f + y * 0.82f, 0);
                     mb.RoundBox(c, new Vector3(1.15f, 0.72f, 0.08f), 0.03f, C("1a1a22"), 1);
                     mb.Box(c + new Vector3(0, 0, 0.042f), new Vector3(1.03f, 0.6f, 0.005f), scr[r.Next(scr.Length)]);
-                    mb.Sphere(c + new Vector3((Rf(r) - 0.5f) * 0.6f, (Rf(r) - 0.5f) * 0.2f, 0.048f), new Vector3(0.18f, 0.1f, 0.005f), G("ffffff"), 4, 8);
+                    mb.Sphere(c + new Vector3((Rf(r) - 0.5f) * 0.6f, (Rf(r) - 0.5f) * 0.2f, 0.048f), new Vector3(0.18f, 0.1f, 0.005f),
+                        G("ffffff"), 4, 8);
                 }
         }
 
@@ -531,7 +581,8 @@ namespace TF
             Color32 steel = C("6a7a8a"), felt = C("2f6a5a"), glass = C("bfe6f0");
             mb.Box(new Vector3(0, 0.88f, 0), new Vector3(3.2f, 0.08f, 1.8f), steel);
             mb.Box(new Vector3(0, 0.93f, 0), new Vector3(3.1f, 0.02f, 1.7f), felt);
-            foreach (var x in new[] { -1.5f, 1.5f }) foreach (var z in new[] { -0.8f, 0.8f }) mb.Box(new Vector3(x, 0.44f, z), new Vector3(0.08f, 0.88f, 0.08f), steel);
+            foreach (var x in new[] { -1.5f, 1.5f }) foreach (var z in new[] { -0.8f, 0.8f })
+                mb.Box(new Vector3(x, 0.44f, z), new Vector3(0.08f, 0.88f, 0.08f), steel);
             mb.Box(new Vector3(0.2f, 0.95f, 0.1f), new Vector3(1.6f, 0.01f, 1.0f), glass);
             // cutting bridge with the wheel head
             mb.Box(new Vector3(-0.4f, 1.05f, 0), new Vector3(0.08f, 0.12f, 1.9f), C("ffd040"));
@@ -554,7 +605,9 @@ namespace TF
         {
             Color32 steel = C("4a5a6a"), yellow = C("ffd040"), dark = C("26262e");
             mb.Box(new Vector3(0, 0.1f, 0), new Vector3(3.4f, 0.2f, 2.0f), steel);
-            for (float x = -1.6f; x <= 1.61f; x += 0.4f) mb.Box(new Vector3(x, 0.205f, 0.98f), new Vector3(0.2f, 0.01f, 0.05f), (Mathf.RoundToInt(x / 0.4f) & 1) == 0 ? yellow : dark);
+            for (float x = -1.6f; x <= 1.61f; x += 0.4f)
+                mb.Box(new Vector3(x, 0.205f, 0.98f), new Vector3(0.2f, 0.01f, 0.05f), (Mathf.RoundToInt(x / 0.4f) & 1) == 0 ? yellow
+                    : dark);
             foreach (var x in new[] { -1.8f, 1.8f }) mb.Box(new Vector3(x, 1.7f, -0.9f), new Vector3(0.14f, 3.4f, 0.14f), yellow);
             mb.Box(new Vector3(0, 3.4f, -0.9f), new Vector3(3.8f, 0.16f, 0.16f), yellow);
             mb.Box(new Vector3(0.4f, 3.0f, -0.9f), new Vector3(0.3f, 0.3f, 0.3f), dark);

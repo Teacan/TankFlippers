@@ -47,7 +47,11 @@ namespace TF
             string key = fmt + "#" + string.Join(",", ids);
             if (families.TryGetValue(key, out var l)) return l;
             l = new List<Mesh>();
-            foreach (var i in ids) { var m = Get(string.Format(CultureInfo.InvariantCulture, fmt, i)); if (m != null) l.Add(m); }
+            foreach (var i in ids)
+            {
+                var m = Get(string.Format(CultureInfo.InvariantCulture, fmt, i));
+                if (m != null) l.Add(m);
+            }
             families[key] = l;
             return l;
         }
@@ -67,17 +71,23 @@ namespace TF
         // ------------------------------------------------------------------ cars
         public class CarModel
         {
-            public string name; public Mesh full, body; public Mesh[] wheels; public Vector3[] wheelPos;
+            public string name;
+            public Mesh full, body;
+            public Mesh[] wheels;
+            public Vector3[] wheelPos;
             public float len, wid, hgt, wheelR;
             /// <summary>Taxi, ambulance, police, fire engine, school bus, ice cream van, food truck: keep their livery.</summary>
             public bool special;
             /// <summary>The body paint (most common bright colour), which <see cref="Painted"/> swaps.</summary>
-            public Color32 paint; public bool hasPaint;
+            public Color32 paint;
+            public bool hasPaint;
         }
+
         static List<CarModel> cars;
         static List<CarModel> smallCars, regular, special;
         // the pack's liveried vehicles (by model number); the rest are plain cars that get the town's paint colours
-        static readonly HashSet<string> Specials = new HashSet<string> { "Car_03", "Car_07", "Car_09", "Car_10", "Car_11", "Car_12", "Car_13" };
+        static readonly HashSet<string> Specials = new HashSet<string> { "Car_03", "Car_07", "Car_09", "Car_10", "Car_11", "Car_12",
+            "Car_13" };
 
         /// <summary>Plain cars of the pack (repainted per car).</summary>
         public static List<CarModel> Regular { get { Split(); return regular; } }
@@ -87,7 +97,8 @@ namespace TF
         static void Split()
         {
             if (regular != null) return;
-            regular = new List<CarModel>(); special = new List<CarModel>();
+            regular = new List<CarModel>();
+            special = new List<CarModel>();
             foreach (var c in SmallCars) (c.special ? special : regular).Add(c);
             if (regular.Count == 0) regular.AddRange(special);
         }
@@ -118,7 +129,8 @@ namespace TF
             for (int i = 0; i < cols.Length; i++)
             {
                 Color.RGBToHSV(cols[i], out float h, out float s, out float v);
-                float dh = Mathf.Abs(h - ph); dh = Mathf.Min(dh, 1 - dh);
+                float dh = Mathf.Abs(h - ph);
+                dh = Mathf.Min(dh, 1 - dh);
                 if (dh > 0.045f || s < ps * 0.6f) continue;
                 float k = v / Mathf.Max(0.05f, pv);
                 var c = Color.HSVToRGB(th, Mathf.Clamp01(ts * s / Mathf.Max(0.05f, ps)), Mathf.Clamp01(tv * k));
@@ -140,7 +152,8 @@ namespace TF
                 Color.RGBToHSV(col, out float h, out float s, out float v);
                 if (s < 0.35f || v < 0.3f) continue;
                 int key = col.r << 16 | col.g << 8 | col.b;
-                count.TryGetValue(key, out int n); count[key] = n + 1;
+                count.TryGetValue(key, out int n);
+                count[key] = n + 1;
             }
             int best = -1, bestN = 0;
             foreach (var kv in count) if (kv.Value > bestN) { bestN = kv.Value; best = kv.Key; }
@@ -183,7 +196,8 @@ namespace TF
                     var c = new CarModel
                     {
                         name = p[0], full = Get(p[0]), body = Get(p[0] + "_Body"),
-                        len = float.Parse(p[1], inv), wid = float.Parse(p[2], inv), hgt = float.Parse(p[3], inv), wheelR = float.Parse(p[4], inv),
+                        len = float.Parse(p[1], inv), wid = float.Parse(p[2], inv), hgt = float.Parse(p[3], inv),
+                        wheelR = float.Parse(p[4], inv),
                         wheels = new Mesh[n], wheelPos = new Vector3[n]
                     };
                     bool ok = c.full != null && c.body != null;
@@ -191,7 +205,8 @@ namespace TF
                     {
                         c.wheels[i] = Get(p[0] + "_W" + i);
                         ok &= c.wheels[i] != null;
-                        c.wheelPos[i] = new Vector3(float.Parse(p[6 + i * 3], inv), float.Parse(p[7 + i * 3], inv), float.Parse(p[8 + i * 3], inv));
+                        c.wheelPos[i] = new Vector3(float.Parse(p[6 + i * 3], inv), float.Parse(p[7 + i * 3], inv),
+                            float.Parse(p[8 + i * 3], inv));
                     }
                     if (!ok) continue;
                     c.special = Specials.Contains(c.name);

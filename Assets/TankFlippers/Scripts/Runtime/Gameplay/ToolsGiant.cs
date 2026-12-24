@@ -12,7 +12,11 @@ namespace TF
         public const float GiantReach = 18f;
         /// <summary>The pole tool is on a giant pane this frame (you keep walking at almost full speed).</summary>
         [System.NonSerialized] public bool giantWork;
-        TankRt gTank; DirtSurface gSurf; Collider gCol; Vector3 gPoint, gNormal; float gAt = -9f;
+        TankRt gTank;
+        DirtSurface gSurf;
+        Collider gCol;
+        Vector3 gPoint, gNormal;
+        float gAt = -9f;
 
         /// <summary>How much bigger the tool head is on a giant tank.</summary>
         public static float GiantHead(TankView tv) => Mathf.Clamp(tv.K * 0.36f, 1f, 4.6f);
@@ -22,16 +26,23 @@ namespace TF
         {
             h = default;
             var w = World.I;
-            if (w == null || !w.HasGiants || !Physics.Raycast(origin, dir, out h, GiantReach, Layers.Aim, QueryTriggerInteraction.Ignore)) return null;
+            if (w == null || !w.HasGiants || !Physics.Raycast(origin, dir, out h, GiantReach, Layers.Aim, QueryTriggerInteraction.Ignore))
+                return null;
             var t = w.TankOf(h.collider);
-            if (t == null) { var p = w.PropAt(h.collider); if (p != null && p.tank >= 0) w.tanks.TryGetValue(p.tank, out t); }
+            if (t == null)
+            {
+                var p = w.PropAt(h.collider);
+                if (p != null && p.tank >= 0) w.tanks.TryGetValue(p.tank, out t);
+            }
             return t != null && t.v != null && t.v.Giant ? t : null;
         }
 
         /// <summary>The giant tank whose rim you stand at (on its gallery), or null.</summary>
         TankRt RimTank()
         {
-            var w = World.I; TankRt best = null; float bd = 2.4f;
+            var w = World.I;
+            TankRt best = null;
+            float bd = 2.4f;
             if (w == null || !w.HasGiants) return null;
             var feet = transform.position;
             foreach (var t in w.tanks.Values)
@@ -46,7 +57,8 @@ namespace TF
         /// <summary>True if a giant tank took this frame's input.</summary>
         bool GiantUpdate(Vector3 origin, Vector3 dir, float dt, PropRt held, int carry, out bool using_)
         {
-            giantWork = false; using_ = false;
+            giantWork = false;
+            using_ = false;
             if (!World.I.HasGiants) return false;
             var t = GiantAim(origin, dir, out var h);
             bool worker = tool == ToolId.Sponge || tool == ToolId.Washer;
@@ -54,17 +66,28 @@ namespace TF
             var rim = RimTank();
             if (held != null || carry >= 0)
             {
-                if (t != null && h.distance < 4f) { targetName = t.v.title; prompt2 = "The aquarists look after what's in there. You only do the cleaning."; cardTank = t; }
+                if (t != null && h.distance < 4f)
+                {
+                    targetName = t.v.title;
+                    prompt2 = "The aquarists look after what's in there. You only do the cleaning.";
+                    cardTank = t;
+                }
                 return false;
             }
             // on the gallery: dive in
             bool offerDive = rim != null && aimStation == null && aimNpc == null && aimPlayer == null && aimProp == null;
-            if (offerDive && In.Down(Key.E)) { int id = rim.id; Cmd(w => w.B(TF.Cmd.Tiny).B(12).U(0).I(id).F(0)); return true; }
+            if (offerDive && In.Down(Key.E))
+            {
+                int id = rim.id;
+                Cmd(w => w.B(TF.Cmd.Tiny).B(12).U(0).I(id).F(0));
+                return true;
+            }
             if (t == null && !keep)
             {
                 gSurf = null;
                 if (!offerDive) return false;
-                targetName = rim.v.title; cardTank = rim;
+                targetName = rim.v.title;
+                cardTank = rim;
                 prompt = "[E] Dive in";
                 prompt2 = "Inside you clean the rocks, the bed and the glass";
                 return true;
@@ -75,19 +98,29 @@ namespace TF
             if (offerDive) prompt = "[E] Dive in";
             if (!worker)
             {
-                if (!offerDive) prompt = tk.v.AvgGlassAbsClean(0) > 0.97f && tk.v.AvgGlassAbsClean(1) > 0.97f ? "Spotless. Enjoy the view!" : tool == ToolId.Hands ? "The sponge reaches all the way up from here" : tool == ToolId.Brush || tool == ToolId.GravelVac ? "Too deep to reach from out here: dive in from the gallery" : "That does nothing on a tank this size";
+                if (!offerDive)
+                    prompt = tk.v.AvgGlassAbsClean(0) > 0.97f && tk.v.AvgGlassAbsClean(1) > 0.97f ? "Spotless. Enjoy the view!"
+                        : tool == ToolId.Hands ? "The sponge reaches all the way up from here"
+                        : tool == ToolId.Brush || tool == ToolId.GravelVac ? "Too deep to reach from out here: dive in from the gallery"
+                        : "That does nothing on a tank this size";
                 if (highlighted) { highlighted.SetHighlight(0); highlighted = null; }
                 return tool != ToolId.Shrink;
             }
             // ---- a pane, from the outside
-            DirtSurface surf = null; Vector3 point = Vector3.zero, normal = Vector3.zero;
+            DirtSurface surf = null;
+            Vector3 point = Vector3.zero, normal = Vector3.zero;
             if (t != null)
             {
                 var ds = h.collider.GetComponent<DirtSurface>();
                 if (ds != null && ds.layered)
                 {
                     var outw = TankView.GlassOutward(ds, h.point);
-                    if (Vector3.Dot(outw, dir) < 0.05f) { surf = ds; point = h.point; normal = outw; }
+                    if (Vector3.Dot(outw, dir) < 0.05f)
+                    {
+                        surf = ds;
+                        point = h.point;
+                        normal = outw;
+                    }
                 }
             }
             if (keep && surf != gSurf)
@@ -96,7 +129,13 @@ namespace TF
                 var plane = new Plane(gNormal, gPoint);
                 var p = plane.Raycast(new Ray(origin, dir), out var enter) && enter < GiantReach + 4f ? origin + dir * enter : gPoint;
                 if (gCol != null) p = gCol.ClosestPoint(p);
-                if ((p - gPoint).magnitude < 4f) { surf = gSurf; point = p; normal = gNormal; tk = gTank; }
+                if ((p - gPoint).magnitude < 4f)
+                {
+                    surf = gSurf;
+                    point = p;
+                    normal = gNormal;
+                    tk = gTank;
+                }
             }
             if (surf == null)
             {
@@ -112,47 +151,79 @@ namespace TF
             int strength = Mathf.RoundToInt((tool == ToolId.Washer ? 24 : 27) * tierMul);
             targetName = tk.v.title + ": " + surf.label.ToLower() + (both ? " (outside + inside)" : " (outside)");
             targetClean = both ? Mathf.Min(surf.LayerClean01(0), surf.LayerClean01(1)) : surf.LayerClean01(layer);
-            if (highlighted != surf) { if (highlighted) highlighted.SetHighlight(0); highlighted = surf; }
+            if (highlighted != surf)
+            {
+                if (highlighted) highlighted.SetHighlight(0);
+                highlighted = surf;
+            }
             surf.SetHighlight(0.35f);
-            if (!offerDive || In.LMB) prompt = contact ? (In.LMB ? "Move the mouse to " + (full ? "smear it around" : "scrub") : "[Hold LMB] " + "Sponge on the pole") : "[LMB] Blast";
+            if (!offerDive || In.LMB) prompt = contact
+                ? (In.LMB ? "Move the mouse to " + (full ? "smear it around" : "scrub") : "[Hold LMB] " + "Sponge on the pole")
+                : "[LMB] Blast";
             if (tool == ToolId.Sponge)
             {
                 if (SpongePrompt() is string sp) prompt2 = sp;
             }
-            if (!In.LMB || (tool == ToolId.Sponge && wringing)) { gSurf = null; lastContactValid = false; contactSpeed = 0; lastValid = false; return true; }
+            if (!In.LMB || (tool == ToolId.Sponge && wringing))
+            {
+                gSurf = null;
+                lastContactValid = false;
+                contactSpeed = 0;
+                lastValid = false;
+                return true;
+            }
             using_ = true;
             if (gSurf != surf) gCol = surf.GetComponent<Collider>();
-            gSurf = surf; gTank = tk; gPoint = point; gNormal = normal; gAt = Time.time;
+            gSurf = surf;
+            gTank = tk;
+            gPoint = point;
+            gNormal = normal;
+            gAt = Time.time;
             float K = tk.v.K, G = GiantHead(tk.v);
             aimPoint = point;
             if (contact)
             {
-                engaged = true; giantWork = true;
-                handMode = true; handMax = new Vector2(11f, 9f);
-                if (lastContactValid) contactSpeed = Mathf.Lerp(contactSpeed, (point - lastContact).magnitude / K / Mathf.Max(dt, 0.001f), 1 - Mathf.Exp(-14f * dt));
+                engaged = true;
+                giantWork = true;
+                handMode = true;
+                handMax = new Vector2(11f, 9f);
+                if (lastContactValid)
+                    contactSpeed = Mathf.Lerp(contactSpeed, (point - lastContact).magnitude / K / Mathf.Max(dt, 0.001f),
+                        1 - Mathf.Exp(-14f * dt));
                 else contactSpeed = 0;
-                contactVel = lastContactValid ? Vector3.Lerp(contactVel, (point - lastContact) / K / Mathf.Max(dt, 0.001f), 1 - Mathf.Exp(-14f * dt)) : Vector3.zero;
-                lastContact = point; lastContactValid = true;
+                contactVel =
+                    lastContactValid ? Vector3.Lerp(contactVel, (point - lastContact) / K / Mathf.Max(dt, 0.001f), 1 - Mathf.Exp(-14f * dt))
+                        : Vector3.zero;
+                lastContact = point;
+                lastContactValid = true;
                 EnsureWorldTool(tool);
                 wt.Show(true);
                 if (tool == ToolId.Sponge) wt.SetGrime(SpongeGrime);
                 var cam = PlayerController.Cam.transform;
-                wt.PoseGiant(point, normal, G, tool == ToolId.Sponge ? 0.4f + contactSpeed * 0.8f : 0f, cam.TransformPoint(new Vector3(0.2f, -0.36f, 0.5f)), tk.v.K, both);
+                wt.PoseGiant(point, normal, G, tool == ToolId.Sponge ? 0.4f + contactSpeed * 0.8f
+                    : 0f, cam.TransformPoint(new Vector3(0.2f, -0.36f, 0.5f)), tk.v.K, both);
                 wt.PoseGiantArm(Shoulder(cam));
-                ToolFx.Work(tool, point, normal, contactVel, surf.SampleAt(surf.ToLocal(point), Mathf.Max(0, layer)) < 8, SpongeGrime, false, dt, true, G, surf);
+                ToolFx.Work(tool, point, normal, contactVel, surf.SampleAt(surf.ToLocal(point), Mathf.Max(0, layer)) < 8, SpongeGrime,
+                    false, dt, true, G, surf);
                 wt.Work(Mathf.Clamp01(contactSpeed / 0.4f), dt);
             }
             else { SprayFx(16f); CamShake.Add(dt * 0.25f); }
             np.AimPoint = point;
             float rub = contact ? Mathf.Lerp(0.12f, 1.4f, Mathf.Clamp01(contactSpeed / 0.3f)) : 1f;
             float eff = tool == ToolId.Sponge ? SpongeEff : 1f;
-            int removed = Rub(surf, surf.ToLocal(point), radius, Mathf.Max(1, Mathf.RoundToInt(strength * rub * eff)), layer, both, full, dt, out int smeared);
+            int removed = Rub(surf, surf.ToLocal(point), radius, Mathf.Max(1, Mathf.RoundToInt(strength * rub * eff)), layer, both, full,
+                dt, out int smeared);
             if (removed > 0)
             {
                 scrubIntensity = Mathf.Clamp01(scrubIntensity + removed / 800f);
                 if (tool == ToolId.Sponge) SoakSponge(surf, removed, tier, 3f); // (a big sponge)
             }
-            else if (smeared > 0) { Fx.Scale = G; SmearFx(point, normal, smeared); Fx.Scale = 1f; }
+            else if (smeared > 0)
+            {
+                Fx.Scale = G;
+                SmearFx(point, normal, smeared);
+                Fx.Scale = 1f;
+            }
             return true;
         }
     }

@@ -19,7 +19,9 @@ namespace TF
             s.sampleRateSetting = AudioSampleRateSetting.PreserveSampleRate;
             s.preloadAudioData = jingle;
             ai.defaultSampleSettings = s;
-            ai.forceToMono = false; ai.loadInBackground = !jingle; ai.ambisonic = false;
+            ai.forceToMono = false;
+            ai.loadInBackground = !jingle;
+            ai.ambisonic = false;
         }
     }
 }

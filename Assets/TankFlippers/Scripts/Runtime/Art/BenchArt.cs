@@ -82,7 +82,8 @@ namespace TF
                     b.Push(new Vector3(0, 0.013f, -0.09f), Quaternion.Euler(90, 0, 0));
                     b.Cylinder(Vector3.zero, 0.15f, 0.012f, 0.012f, 12, C("b8c0c8"));
                     b.Cylinder(new Vector3(0, 0.15f, 0), 0.035f, 0.018f, 0.018f, 12, C("6a7480"));
-                    for (int i = 0; i < 6; i++) b.Box(new Vector3(0, 0.158f + i * 0.0045f, 0.0f), new Vector3(0.038f, 0.0016f, 0.038f), dark);
+                    for (int i = 0; i < 6; i++)
+                        b.Box(new Vector3(0, 0.158f + i * 0.0045f, 0.0f), new Vector3(0.038f, 0.0016f, 0.038f), dark);
                     b.Pop();
                     break;
                 case PieceKind.Lid:
@@ -92,11 +93,14 @@ namespace TF
                     break;
                 case PieceKind.GlassTube:
                     LyingX(b, Vector3.zero, 0.28f, 0.026f, glass, 16);
-                    b.Push(new Vector3(-0.14f, 0.026f, 0), Quaternion.Euler(0, 0, 90)); b.Sphere(Vector3.zero, 0.026f, glass, 6, 12); b.Pop();
+                    b.Push(new Vector3(-0.14f, 0.026f, 0), Quaternion.Euler(0, 0, 90));
+                    b.Sphere(Vector3.zero, 0.026f, glass, 6, 12);
+                    b.Pop();
                     break;
                 case PieceKind.Coil:
                     {
-                        var path = new List<Vector3>(); var rad = new List<float>();
+                        var path = new List<Vector3>();
+                        var rad = new List<float>();
                         for (int i = 0; i <= 120; i++)
                         {
                             float t = i / 120f, a = t * Mathf.PI * 2f * 14f;
@@ -128,30 +132,39 @@ namespace TF
                 case PieceKind.Cable:
                     for (int i = 0; i < 3; i++) b.Torus(new Vector3(0, 0.005f + i * 0.008f, 0), 0.045f - i * 0.004f, 0.004f, 22, 5, rubber);
                     b.Box(new Vector3(0.07f, 0.012f, 0), new Vector3(0.03f, 0.022f, 0.036f), C("ececec"));
-                    foreach (var z in new[] { -0.008f, 0.008f }) b.Box(new Vector3(0.093f, 0.012f, z), new Vector3(0.018f, 0.004f, 0.003f), chrome);
+                    foreach (var z in new[] { -0.008f, 0.008f })
+                        b.Box(new Vector3(0.093f, 0.012f, z), new Vector3(0.018f, 0.004f, 0.003f), chrome);
                     break;
                 case PieceKind.LightBar:
                     b.Box(new Vector3(0, 0.003f, 0), new Vector3(0.34f, 0.006f, 0.07f), C("2a2e35"));
-                    foreach (var z in new[] { -0.032f, 0.032f }) b.Box(new Vector3(0, 0.017f, z), new Vector3(0.34f, 0.034f, 0.006f), C("3a3f48"));
-                    foreach (var x in new[] { -0.172f, 0.172f }) b.Box(new Vector3(x, 0.017f, 0), new Vector3(0.008f, 0.036f, 0.074f), C("55606a"));
+                    foreach (var z in new[] { -0.032f, 0.032f })
+                        b.Box(new Vector3(0, 0.017f, z), new Vector3(0.34f, 0.034f, 0.006f), C("3a3f48"));
+                    foreach (var x in new[] { -0.172f, 0.172f })
+                        b.Box(new Vector3(x, 0.017f, 0), new Vector3(0.008f, 0.036f, 0.074f), C("55606a"));
                     break;
                 case PieceKind.Board:
                     b.Box(new Vector3(0, 0.003f, 0), new Vector3(0.3f, 0.006f, 0.04f), pcb);
-                    for (int i = 0; i < 4; i++) b.Box(new Vector3(-0.1f + i * 0.065f, 0.008f, -0.006f), new Vector3(0.022f, 0.005f, 0.014f), dark);
-                    foreach (var x in new[] { -0.125f, 0.13f }) b.Cylinder(new Vector3(x, 0.006f, 0.008f), 0.016f, 0.006f, 0.006f, 10, C("3050a0"));
+                    for (int i = 0; i < 4; i++)
+                        b.Box(new Vector3(-0.1f + i * 0.065f, 0.008f, -0.006f), new Vector3(0.022f, 0.005f, 0.014f), dark);
+                    foreach (var x in new[] { -0.125f, 0.13f })
+                        b.Cylinder(new Vector3(x, 0.006f, 0.008f), 0.016f, 0.006f, 0.006f, 10, C("3050a0"));
                     b.Torus(new Vector3(0.09f, 0.01f, 0.01f), 0.007f, 0.003f, 10, 5, yellow);
                     break;
                 case PieceKind.LedStrip:
                     b.Box(new Vector3(0, 0.002f, 0), new Vector3(0.3f, 0.004f, 0.026f), white);
-                    for (int i = 0; i < 10; i++) b.Box(new Vector3(-0.135f + i * 0.03f, 0.005f, 0), new Vector3(0.012f, 0.003f, 0.012f), Mats.Glow(C("fff2b0")));
+                    for (int i = 0; i < 10; i++)
+                        b.Box(new Vector3(-0.135f + i * 0.03f, 0.005f, 0), new Vector3(0.012f, 0.003f, 0.012f), Mats.Glow(C("fff2b0")));
                     break;
                 case PieceKind.Lens:
                     b.Box(new Vector3(0, 0.004f, 0), new Vector3(0.33f, 0.008f, 0.06f), C("e4f4ff"));
-                    for (int i = 0; i < 8; i++) b.Box(new Vector3(-0.14f + i * 0.04f, 0.0085f, 0), new Vector3(0.004f, 0.001f, 0.05f), C("c8e0f0"));
+                    for (int i = 0; i < 8; i++)
+                        b.Box(new Vector3(-0.14f + i * 0.04f, 0.0085f, 0), new Vector3(0.004f, 0.001f, 0.05f), C("c8e0f0"));
                     break;
                 case PieceKind.PumpBox:
                     OpenBox(b, new Vector3(0.16f, 0.064f, 0.11f), 0.008f, blue, C("365f8a"));
-                    b.Push(new Vector3(0.086f, 0.03f, 0.03f), Quaternion.Euler(0, 0, -90)); b.Cylinder(Vector3.zero, 0.02f, 0.006f, 0.005f, 10, white); b.Pop();
+                    b.Push(new Vector3(0.086f, 0.03f, 0.03f), Quaternion.Euler(0, 0, -90));
+                    b.Cylinder(Vector3.zero, 0.02f, 0.006f, 0.005f, 10, white);
+                    b.Pop();
                     break;
                 case PieceKind.Magnet:
                     b.Box(new Vector3(-0.012f, 0.009f, 0), new Vector3(0.024f, 0.018f, 0.02f), red);
@@ -170,7 +183,8 @@ namespace TF
                     break;
                 case PieceKind.PumpLid:
                     b.RoundBox(new Vector3(0, 0.009f, 0), new Vector3(0.166f, 0.018f, 0.116f), 0.007f, C("3a7aa8"));
-                    for (int i = 0; i < 5; i++) b.Box(new Vector3(-0.04f + i * 0.02f, 0.0185f, 0.02f), new Vector3(0.006f, 0.002f, 0.05f), dark);
+                    for (int i = 0; i < 5; i++)
+                        b.Box(new Vector3(-0.04f + i * 0.02f, 0.0185f, 0.02f), new Vector3(0.006f, 0.002f, 0.05f), dark);
                     break;
                 case PieceKind.SkimBody:
                     b.Cylinder(Vector3.zero, 0.006f, 0.07f, 0.07f, 22, C("b8c0c8"));
@@ -205,8 +219,11 @@ namespace TF
             {
                 bool sx = rng.NextDouble() < 0.5;
                 float u = (float)rng.NextDouble();
-                var p = sx ? new Vector3(rng.NextDouble() < 0.5 ? bd.min.x : bd.max.x, Mathf.Lerp(bd.min.y, bd.max.y, 0.4f + 0.5f * u), Mathf.Lerp(bd.min.z, bd.max.z, (float)rng.NextDouble()))
-                           : new Vector3(Mathf.Lerp(bd.min.x, bd.max.x, (float)rng.NextDouble()), Mathf.Lerp(bd.min.y, bd.max.y, 0.4f + 0.5f * u), rng.NextDouble() < 0.5 ? bd.min.z : bd.max.z);
+                var p = sx ? new Vector3(rng.NextDouble() < 0.5 ? bd.min.x : bd.max.x, Mathf.Lerp(bd.min.y, bd.max.y, 0.4f + 0.5f * u),
+                    Mathf.Lerp(bd.min.z, bd.max.z, (float)rng.NextDouble()))
+                    : new Vector3(Mathf.Lerp(bd.min.x, bd.max.x, (float)rng.NextDouble()),
+                        Mathf.Lerp(bd.min.y, bd.max.y, 0.4f + 0.5f * u), rng.NextDouble() < 0.5 ? bd.min.z
+                            : bd.max.z);
                 float r = Mathf.Max(0.006f, bd.size.y * 0.22f);
                 b.Sphere(p, new Vector3(r * 0.8f, r * 1.4f, r * 0.8f), i % 2 == 0 ? g1 : g2, 4, 6);
             }
@@ -241,12 +258,15 @@ namespace TF
                     for (int i = 0; i < 5; i++)
                     {
                         float nx = x + ((float)rng.NextDouble() - 0.5f) * seg * 1.6f, nz = z + seg;
-                        var a = new Vector3(x, top, z); var e = new Vector3(nx, top, nz);
-                        var mid = (a + e) * 0.5f; var d = e - a;
+                        var a = new Vector3(x, top, z);
+                        var e = new Vector3(nx, top, nz);
+                        var mid = (a + e) * 0.5f;
+                        var d = e - a;
                         b.Push(mid, Quaternion.LookRotation(d.normalized, Vector3.up));
                         b.Box(Vector3.zero, new Vector3(0.0028f, 0.0014f, d.magnitude + 0.002f), C("141414"));
                         b.Pop();
-                        x = nx; z = nz;
+                        x = nx;
+                        z = nz;
                     }
                 }
             }
@@ -256,19 +276,27 @@ namespace TF
                 var c = new Vector3(bd.center.x + bd.size.x * 0.15f, top, bd.center.z);
                 b.Sphere(c, new Vector3(r, 0.0016f, r * 0.8f), C("1c1612"), 3, 10);
                 b.Sphere(c + new Vector3(r * 0.2f, 0.001f, 0), new Vector3(r * 0.55f, 0.0016f, r * 0.45f), C("0c0a08"), 3, 8);
-                if (k == PieceKind.LedStrip) for (int i = 3; i < 7; i++) b.Box(new Vector3(-0.135f + i * 0.03f, 0.0068f, 0), new Vector3(0.013f, 0.002f, 0.013f), C("3a3226"));
-                if (k == PieceKind.Board) b.Cylinder(new Vector3(0.13f, 0.022f, 0.008f), 0.006f, 0.0075f, 0.004f, 8, C("c8b8a0")); // the capacitor popped its top
+                if (k == PieceKind.LedStrip) for (int i = 3; i < 7; i++)
+                    b.Box(new Vector3(-0.135f + i * 0.03f, 0.0068f, 0), new Vector3(0.013f, 0.002f, 0.013f), C("3a3226"));
+                // the capacitor popped its top
+                if (k == PieceKind.Board) b.Cylinder(new Vector3(0.13f, 0.022f, 0.008f), 0.006f, 0.0075f, 0.004f, 8, C("c8b8a0"));
             }
             else // tear
             {
                 var a = new Vector3(bd.min.x + bd.size.x * 0.3f, top, bd.center.z - bd.size.z * 0.35f);
                 var e = new Vector3(bd.min.x + bd.size.x * 0.62f, top, bd.center.z + bd.size.z * 0.3f);
-                if (k == PieceKind.Seal || k == PieceKind.Cable) { a = new Vector3(0.062f, 0.006f, -0.012f); e = new Vector3(0.078f, 0.006f, 0.012f); }
+                if (k == PieceKind.Seal || k == PieceKind.Cable)
+                {
+                    a = new Vector3(0.062f, 0.006f, -0.012f);
+                    e = new Vector3(0.078f, 0.006f, 0.012f);
+                }
                 var d = e - a;
                 b.Push((a + e) * 0.5f, Quaternion.LookRotation(d.normalized, Vector3.up));
-                b.Box(Vector3.zero, new Vector3(Mathf.Max(0.006f, bd.size.y * 0.25f), Mathf.Max(0.004f, bd.size.y * 0.6f), d.magnitude), C("120e0c"));
+                b.Box(Vector3.zero, new Vector3(Mathf.Max(0.006f, bd.size.y * 0.25f), Mathf.Max(0.004f, bd.size.y * 0.6f), d.magnitude),
+                    C("120e0c"));
                 b.Pop();
-                if (k == PieceKind.Cable) foreach (var z in new[] { -0.005f, 0.005f }) b.Box(new Vector3(0.07f, 0.009f, z), new Vector3(0.016f, 0.0016f, 0.0016f), C("d8823a"));
+                if (k == PieceKind.Cable) foreach (var z in new[] { -0.005f, 0.005f })
+                    b.Box(new Vector3(0.07f, 0.009f, z), new Vector3(0.016f, 0.0016f, 0.0016f), C("d8823a"));
             }
             m = b.ToMesh("damage_" + k);
             damage[k] = m;

@@ -16,7 +16,13 @@ namespace TF
 
         public static string PathOf(int slot) => System.IO.Path.Combine(Application.persistentDataPath, "slot" + slot + ".tfsave");
 
-        public class Summary { public bool exists; public string shop; public int day, money, level, debt, dex; public DateTime when; }
+        public class Summary
+        {
+            public bool exists;
+            public string shop;
+            public int day, money, level, debt, dex;
+            public DateTime when;
+        }
 
         public static Summary Peek(int slot)
         {
@@ -29,15 +35,25 @@ namespace TF
                 if (r.Str() != "TFSAVE") return s;
                 int ver = r.I();
                 if (ver != SaveVersion) return s;
-                var m = new Meta(); m.Read(new R(r.Bytes()));
-                s.exists = true; s.shop = m.shopName; s.day = m.day; s.money = m.money; s.level = m.Level; s.debt = m.debt; s.dex = m.DexCount(3);
+                var m = new Meta();
+                m.Read(new R(r.Bytes()));
+                s.exists = true;
+                s.shop = m.shopName;
+                s.day = m.day;
+                s.money = m.money;
+                s.level = m.Level;
+                s.debt = m.debt;
+                s.dex = m.DexCount(3);
                 s.when = File.GetLastWriteTime(p);
             }
             catch (Exception e) { Debug.LogWarning("[TF] save peek failed: " + e.Message); }
             return s;
         }
 
-        public static void Delete(int slot) { try { File.Delete(PathOf(slot)); } catch { } }
+        public static void Delete(int slot)
+        {
+            try { File.Delete(PathOf(slot)); } catch { }
+        }
 
         static void Hook()
         {
@@ -53,9 +69,14 @@ namespace TF
             Slot = slot;
             NetBoot.LocalName = NetBoot.Sanitize(Options.Name);
             NetBoot.LocalChar = Options.Char;
-            if (!NetBoot.StartHost(lan, NetBoot.GamePort)) { Menus.ShowError(NetBoot.LastError ?? "Could not start the game."); return; }
+            if (!NetBoot.StartHost(lan, NetBoot.GamePort))
+            {
+                Menus.ShowError(NetBoot.LastError ?? "Could not start the game.");
+                return;
+            }
             Menus.Hide();
-            if (lan) HUD.Toast("Hosting! Friends join at " + NetHelp.AddressLine() + ". Can't connect? Phone › Crew › ALLOW IN FIREWALL", ToastKind.Info);
+            if (lan) HUD.Toast("Hosting! Friends join at " + NetHelp.AddressLine() + ". Can't connect? Phone › Crew › ALLOW IN FIREWALL",
+                ToastKind.Info);
         }
 
         public static void Join(string ip)
@@ -63,7 +84,11 @@ namespace TF
             Hook();
             NetBoot.LocalName = NetBoot.Sanitize(Options.Name);
             NetBoot.LocalChar = Options.Char;
-            if (!NetBoot.StartClient(ip, NetBoot.GamePort)) { Menus.ShowError(NetBoot.LastError ?? "Could not connect."); return; }
+            if (!NetBoot.StartClient(ip, NetBoot.GamePort))
+            {
+                Menus.ShowError(NetBoot.LastError ?? "Could not connect.");
+                return;
+            }
             Menus.ShowConnecting(ip);
         }
 
@@ -107,7 +132,13 @@ namespace TF
                     }
                 }
             }
-            catch (Exception e) { Debug.LogWarning("[TF] load failed, starting fresh: " + e.Message); Meta.I = new Meta(); shop = null; NewGame = true; }
+            catch (Exception e)
+            {
+                Debug.LogWarning("[TF] load failed, starting fresh: " + e.Message);
+                Meta.I = new Meta();
+                shop = null;
+                NewGame = true;
+            }
             if (NewGame)
             {
                 Story.Intro();
@@ -121,8 +152,10 @@ namespace TF
             w.Flush();
             Music.Play(0);
             if (NewGame) w.S_Popup("Welcome to " + Meta.I.shopName + "!",
-                "Your great-uncle <b>Barnaby</b> left you his aquarium shop... and a <color=#d8364a><b>$25,000 debt</b></color> to <b>AquaCorp</b>.\n\n" +
-                "Clean tanks for clients, fix gear, sell fish and pay it off before Gillbert Sharkowitz turns the place into a sushi bar.\n\n" +
+                "Your great-uncle <b>Barnaby</b> left you his aquarium shop... and a <color=#d8364a><b>$25,000 debt</b></color> to <b>AquaCorp</b>.\n\n"
+                    +
+                "Clean tanks for clients, fix gear, sell fish and pay it off before Gillbert Sharkowitz turns the place into a sushi bar.\n\n"
+                    +
                 "<b>[TAB]</b> opens your phone: accept your first job there!\n<b>1-8 / mouse wheel</b> switch tools. <b>E</b> interact.");
             Save();
         }
@@ -136,7 +169,8 @@ namespace TF
                 if (w.locId == 0) w.SaveShop();
                 var o = new W();
                 o.Str("TFSAVE").I(SaveVersion);
-                var mw = new W(); Meta.I.Write(mw);
+                var mw = new W();
+                Meta.I.Write(mw);
                 o.Bytes(mw.ToArray());
                 o.Bo(w.shopData != null);
                 if (w.shopData != null) o.Bytes(w.shopData);

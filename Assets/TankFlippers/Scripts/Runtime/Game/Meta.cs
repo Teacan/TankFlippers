@@ -4,7 +4,11 @@ using UnityEngine;
 
 namespace TF
 {
-    public enum Task : byte { Catch, Drain, GlassIn, GlassOut, Gravel, Decor, Equip, Refill, Return, Junk, Rearrange, GravelSwap, Pour, Install, Stock, Poach, Heist, Getaway, Climate, Count }
+    public enum Task : byte
+    {
+        Catch, Drain, GlassIn, GlassOut, Gravel, Decor, Equip, Refill, Return, Junk, Rearrange, GravelSwap, Pour, Install, Stock, Poach,
+        Heist, Getaway, Climate, Count
+    }
 
     public class JobOffer
     {
@@ -24,17 +28,24 @@ namespace TF
 
         public void Write(W w)
         {
-            w.I(loc).I(seed).I(pay).I(stars).Str(title).Str(client).Str(blurb).B((byte)water).I(tasks).I(fish).I(broken).I(junk).I(decorWanted).I(dirt).Bo(story);
+            w.I(loc).I(seed).I(pay).I(stars).Str(title).Str(client).Str(blurb).B((byte)water).I(tasks).I(fish).I(broken).I(junk)
+                .I(decorWanted).I(dirt).Bo(story);
         }
+
         public static JobOffer Read(R r)
         {
-            return new JobOffer { loc = r.I(), seed = r.I(), pay = r.I(), stars = r.I(), title = r.Str(), client = r.Str(), blurb = r.Str(), water = (Water)r.B(), tasks = r.I(), fish = r.I(), broken = r.I(), junk = r.I(), decorWanted = r.I(), dirt = r.I(), story = r.Bo() };
+            return new JobOffer { loc = r.I(), seed = r.I(), pay = r.I(), stars = r.I(), title = r.Str(), client = r.Str(), blurb = r.Str(),
+                water = (Water)r.B(), tasks = r.I(), fish = r.I(), broken = r.I(), junk = r.I(), decorWanted = r.I(), dirt = r.I(),
+                story = r.Bo() };
         }
     }
 
     public class Msg { public string from, text; public int day; public bool read; }
 
-    public enum Perk : byte { ElbowGrease, ThirstySponge, PressurePump, SmoothTalker, Haggler, Sneakers, FishWhisperer, EagleEye, Count }
+    public enum Perk : byte
+    {
+        ElbowGrease, ThirstySponge, PressurePump, SmoothTalker, Haggler, Sneakers, FishWhisperer, EagleEye, Count
+    }
 
     /// <summary>Level perks: one point per level after the first, spent in the Perks phone app.</summary>
     public static class Perks
@@ -42,16 +53,30 @@ namespace TF
         public struct Def { public Perk id; public string name, glyph, col, desc; public int max, level; }
         public static readonly Def[] All =
         {
-            new Def { id = Perk.ElbowGrease, name = "Elbow Grease", glyph = "✦", col = "ff8a2a", max = 3, level = 2, desc = "Scrubbing tools clean <b>15%</b> faster per rank." },
-            new Def { id = Perk.ThirstySponge, name = "Thirsty Sponge", glyph = "◍", col = "ffd23f", max = 2, level = 2, desc = "Your sponge holds <b>40%</b> more grime per rank before it needs wringing." },
-            new Def { id = Perk.EagleEye, name = "Eagle Eye", glyph = "◉", col = "ffe35a", max = 2, level = 2, desc = "The last specks of dirt get a glowing <b>outline</b>. Rank 2: much earlier." },
-            new Def { id = Perk.Sneakers, name = "Comfy Sneakers", glyph = "»", col = "40d0ff", max = 2, level = 2, desc = "Walk and run <b>8%</b> faster per rank." },
-            new Def { id = Perk.PressurePump, name = "Pressure Pump", glyph = "≋", col = "2ee6d6", max = 2, level = 3, desc = "Hoses fill and drain tanks <b>35%</b> faster per rank." },
-            new Def { id = Perk.SmoothTalker, name = "Smooth Talker", glyph = "☺", col = "ff4fa0", max = 3, level = 3, desc = "Clients pay <b>8%</b> more per rank." },
-            new Def { id = Perk.Haggler, name = "Haggler", glyph = "%", col = "8cff5a", max = 2, level = 4, desc = "<b>10%</b> off everything at AquaMart and FishMart per rank." },
-            new Def { id = Perk.FishWhisperer, name = "Fish Whisperer", glyph = "♥", col = "9a5aff", max = 2, level = 5, desc = "Fish last <b>50%</b> longer per rank on dry gravel, without air or in the wrong water." },
+            new Def { id = Perk.ElbowGrease, name = "Elbow Grease", glyph = "✦", col = "ff8a2a", max = 3, level = 2,
+                desc = "Scrubbing tools clean <b>15%</b> faster per rank." },
+            new Def { id = Perk.ThirstySponge, name = "Thirsty Sponge", glyph = "◍", col = "ffd23f", max = 2, level = 2,
+                desc = "Your sponge holds <b>40%</b> more grime per rank before it needs wringing." },
+            new Def { id = Perk.EagleEye, name = "Eagle Eye", glyph = "◉", col = "ffe35a", max = 2, level = 2,
+                desc = "The last specks of dirt get a glowing <b>outline</b>. Rank 2: much earlier." },
+            new Def { id = Perk.Sneakers, name = "Comfy Sneakers", glyph = "»", col = "40d0ff", max = 2, level = 2,
+                desc = "Walk and run <b>8%</b> faster per rank." },
+            new Def { id = Perk.PressurePump, name = "Pressure Pump", glyph = "≋", col = "2ee6d6", max = 2, level = 3,
+                desc = "Hoses fill and drain tanks <b>35%</b> faster per rank." },
+            new Def { id = Perk.SmoothTalker, name = "Smooth Talker", glyph = "☺", col = "ff4fa0", max = 3, level = 3,
+                desc = "Clients pay <b>8%</b> more per rank." },
+            new Def { id = Perk.Haggler, name = "Haggler", glyph = "%", col = "8cff5a", max = 2, level = 4,
+                desc = "<b>10%</b> off everything at AquaMart and FishMart per rank." },
+            new Def { id = Perk.FishWhisperer, name = "Fish Whisperer", glyph = "♥", col = "9a5aff", max = 2, level = 5,
+                desc = "Fish last <b>50%</b> longer per rank on dry gravel, without air or in the wrong water." },
         };
-        public static Def Get(Perk p) { foreach (var d in All) if (d.id == p) return d; return All[0]; }
+
+        public static Def Get(Perk p)
+        {
+            foreach (var d in All) if (d.id == p) return d;
+            return All[0];
+        }
+
         /// <summary>Level needed for the next rank: the first at <see cref="Def.level"/>, then every 3 levels.</summary>
         public static int LevelFor(Def d, int rank) => d.level + rank * 3;
     }
@@ -82,20 +107,33 @@ namespace TF
         public int gifts;
         /// <summary>The shop's interior (see <see cref="ShopLooks"/>): what is up on each of the four surfaces, and a bit per
         /// wallpaper / floor that is paid for.</summary>
-        public readonly byte[] look = new byte[ShopLooks.Parts]; public readonly int[] lookOwned = { 1, 1, 1, 1 };
+        public readonly byte[] look = new byte[ShopLooks.Parts];
+        public readonly int[] lookOwned = { 1, 1, 1, 1 };
         /// <summary>FishBay: listings bought today (bit per listing), valid while bayDay == day.</summary>
         public int bayDay = -1, bayBought;
         /// <summary>Police interest 0..100: selling hot (stolen) fish raises it, more for every one sold the same day;
         /// it cools off overnight. At 100 the police raid the shop.</summary>
-        public float heat; public int hotSold;
+        public float heat;
+        public int hotSold;
         /// <summary>Career counters (see <see cref="Stat"/>), for trophies and the stats page.</summary>
         public int[] stats = new int[(int)Stat.Count];
         public int Get(Stat s) => stats[(int)s];
         /// <summary>Glass Act: the custom tank being built (packed spec, -1 = none) and seconds left / in total.</summary>
-        public int orderSpec = -1; public float orderLeft, orderTotal;
+        public int orderSpec = -1;
+        public float orderLeft, orderTotal;
 
         public int Rank(Perk p) => perks[(int)p];
-        public int PerksSpent { get { int n = 0; foreach (var b in perks) n += b; return n; } }
+
+        public int PerksSpent
+        {
+            get
+            {
+                int n = 0;
+                foreach (var b in perks) n += b;
+                return n;
+            }
+        }
+
         public int PerkPoints => Mathf.Max(0, Level - 1 - PerksSpent);
         public float CleanMul => 1f + 0.15f * Rank(Perk.ElbowGrease);
         public float GrimeMul => 1f / (1f + 0.4f * Rank(Perk.ThirstySponge));
@@ -114,21 +152,34 @@ namespace TF
         /// <summary>The level curve before it was slowed down (saves without an <see cref="XpCurve"/> mark use it).</summary>
         static readonly int[] OldLevelXp = { 0, 120, 350, 700, 1200, 1900, 2800, 4000, 5500, 7500, 10000 };
         const int XpCurve = 2;
+
         /// <summary>The same level and progress into it on the new curve (old saves keep their level).</summary>
         static int RescaleXp(int x)
         {
             int last = OldLevelXp.Length - 1;
             if (x >= OldLevelXp[last]) return Mathf.RoundToInt(x * (LevelXp[last] / (float)OldLevelXp[last]));
-            int l = 0; while (l + 1 < OldLevelXp.Length && x >= OldLevelXp[l + 1]) l++;
+            int l = 0;
+            while (l + 1 < OldLevelXp.Length && x >= OldLevelXp[l + 1]) l++;
             float f = (x - OldLevelXp[l]) / (float)(OldLevelXp[l + 1] - OldLevelXp[l]);
             return Mathf.RoundToInt(LevelXp[l] + f * (LevelXp[l + 1] - LevelXp[l]));
         }
-        public int Level { get { int l = 0; while (l + 1 < LevelXp.Length && xp >= LevelXp[l + 1]) l++; return l + 1; } }
+
+        public int Level
+        {
+            get
+            {
+                int l = 0;
+                while (l + 1 < LevelXp.Length && xp >= LevelXp[l + 1]) l++;
+                return l + 1;
+            }
+        }
+
         public float LevelProgress
         {
             get
             {
-                int l = Level - 1; if (l + 1 >= LevelXp.Length) return 1f;
+                int l = Level - 1;
+                if (l + 1 >= LevelXp.Length) return 1f;
                 return (xp - LevelXp[l]) / (float)(LevelXp[l + 1] - LevelXp[l]);
             }
         }
@@ -136,7 +187,11 @@ namespace TF
         public int ToolTier(ToolId t)
         {
             int best = t == ToolId.Washer ? 0 : 1;
-            foreach (var id in upgrades) { var d = ItemDB.Get(id); if (d != null && d.tool == t && d.cat == ItemCat.Tool) best = Mathf.Max(best, d.tier); }
+            foreach (var id in upgrades)
+            {
+                var d = ItemDB.Get(id);
+                if (d != null && d.tool == t && d.cat == ItemCat.Tool) best = Mathf.Max(best, d.tier);
+            }
             return best;
         }
 
@@ -150,36 +205,56 @@ namespace TF
         void Recall()
         {
             if (!upgrades.Contains(ItemDB.RetiredScraper)) return;
-            int back = 0; while (upgrades.Remove(ItemDB.RetiredScraper)) back += ItemDB.Get(ItemDB.RetiredScraper).price;
+            int back = 0;
+            while (upgrades.Remove(ItemDB.RetiredScraper)) back += ItemDB.Get(ItemDB.RetiredScraper).price;
             money += back;
-            AddMsg("AquaMart", "PRODUCT RECALL: magnet scrapers. Too many of them met too many fingers. We put $" + back + " back on your account. Scrub the inside of the glass with your Algae Brush, or save up for the Magnet Sponge: it does both sides at once.");
+            AddMsg("AquaMart",
+                "PRODUCT RECALL: magnet scrapers. Too many of them met too many fingers. We put $" + back
+                    + " back on your account. Scrub the inside of the glass with your Algae Brush, or save up for the Magnet Sponge: it does both sides at once.");
         }
 
-        public int DexCount(int lvl) { int n = 0; for (int i = 0; i < FishDB.Count; i++) if (dex[i] >= lvl) n++; return n; }
+        public int DexCount(int lvl)
+        {
+            int n = 0;
+            for (int i = 0; i < FishDB.Count; i++) if (dex[i] >= lvl) n++;
+            return n;
+        }
+
         /// <summary>The same for the terrarium animals only.</summary>
-        public int DexLand(int lvl) { int n = 0; for (int i = 0; i < FishDB.Count; i++) if (dex[i] >= lvl && FishDB.Get(i).critter != null) n++; return n; }
+        public int DexLand(int lvl)
+        {
+            int n = 0;
+            for (int i = 0; i < FishDB.Count; i++) if (dex[i] >= lvl && FishDB.Get(i).critter != null) n++;
+            return n;
+        }
 
         public void Write(W w)
         {
             w.I(money).I(debt).I(xp).I(day).I(story);
             for (int i = 0; i < supplies.Length; i++) w.I(supplies[i]);
             w.Bytes(dex);
-            w.I(upgrades.Count); foreach (var u in upgrades) w.I(u);
-            w.I(board.Count); foreach (var b in board) b.Write(w);
+            w.I(upgrades.Count);
+            foreach (var u in upgrades) w.I(u);
+            w.I(board.Count);
+            foreach (var b in board) b.Write(w);
             w.I(active);
-            w.Bo(job != null); job?.Write(w);
+            w.Bo(job != null);
+            job?.Write(w);
             for (int i = 0; i < LegacyTasks; i++) w.F(prog[i]);
             w.F(jobTime);
             w.I(jobsDone).I(fishSaved).I(fishStolen).I(timesCaught).I(fishSold).I(fishDied);
-            w.I(inbox.Count); foreach (var m in inbox) w.Str(m.from).Str(m.text).I(m.day).Bo(m.read);
+            w.I(inbox.Count);
+            foreach (var m in inbox) w.Str(m.from).Str(m.text).I(m.day).Bo(m.read);
             w.Str(shopName).Bo(tutorialDone).I(ended);
             // appended later (older saves end above; Read checks for more)
             w.Bytes(perks);
-            w.U16((ushort)(prog.Length - LegacyTasks)); for (int i = LegacyTasks; i < prog.Length; i++) w.F(prog[i]);
+            w.U16((ushort)(prog.Length - LegacyTasks));
+            for (int i = LegacyTasks; i < prog.Length; i++) w.F(prog[i]);
             w.I(gifts);
             w.I(bayDay).I(bayBought);
             w.F(heat).I(hotSold);
-            w.U16((ushort)stats.Length); foreach (var v in stats) w.I(v);
+            w.U16((ushort)stats.Length);
+            foreach (var v in stats) w.I(v);
             w.I(orderSpec).F(orderLeft).F(orderTotal);
             w.I(XpCurve);
             for (int i = 0; i < ShopLooks.Parts; i++) w.B(look[i]).I(lookOwned[i]);
@@ -190,40 +265,89 @@ namespace TF
 
         public void Read(R r)
         {
-            money = r.I(); debt = r.I(); xp = r.I(); day = r.I(); story = r.I();
+            money = r.I();
+            debt = r.I();
+            xp = r.I();
+            day = r.I();
+            story = r.I();
             for (int i = 0; i < supplies.Length; i++) supplies[i] = r.I();
-            var d = r.Bytes(); Array.Copy(d, dex, Mathf.Min(d.Length, dex.Length));
-            upgrades.Clear(); int n = r.I(); for (int i = 0; i < n; i++) upgrades.Add(r.I());
-            board.Clear(); n = r.I(); for (int i = 0; i < n; i++) board.Add(JobOffer.Read(r));
+            var d = r.Bytes();
+            Array.Copy(d, dex, Mathf.Min(d.Length, dex.Length));
+            upgrades.Clear();
+            int n = r.I();
+            for (int i = 0; i < n; i++) upgrades.Add(r.I());
+            board.Clear();
+            n = r.I();
+            for (int i = 0; i < n; i++) board.Add(JobOffer.Read(r));
             active = r.I();
             job = r.Bo() ? JobOffer.Read(r) : null;
             for (int i = 0; i < LegacyTasks; i++) prog[i] = r.F();
             for (int i = LegacyTasks; i < prog.Length; i++) prog[i] = 0;
             jobTime = r.F();
-            jobsDone = r.I(); fishSaved = r.I(); fishStolen = r.I(); timesCaught = r.I(); fishSold = r.I(); fishDied = r.I();
-            inbox.Clear(); n = r.I(); for (int i = 0; i < n; i++) inbox.Add(new Msg { from = r.Str(), text = r.Str(), day = r.I(), read = r.Bo() });
-            shopName = r.Str(); tutorialDone = r.Bo(); ended = r.I();
+            jobsDone = r.I();
+            fishSaved = r.I();
+            fishStolen = r.I();
+            timesCaught = r.I();
+            fishSold = r.I();
+            fishDied = r.I();
+            inbox.Clear();
+            n = r.I();
+            for (int i = 0; i < n; i++) inbox.Add(new Msg { from = r.Str(), text = r.Str(), day = r.I(), read = r.Bo() });
+            shopName = r.Str();
+            tutorialDone = r.Bo();
+            ended = r.I();
             Array.Clear(perks, 0, perks.Length);
             if (r.More) { var pk = r.Bytes(); Array.Copy(pk, perks, Mathf.Min(pk.Length, perks.Length)); }
-            if (r.More) { int nx = r.U16(); for (int i = 0; i < nx; i++) { float v = r.F(); if (LegacyTasks + i < prog.Length) prog[LegacyTasks + i] = v; } }
+            if (r.More)
+            {
+                int nx = r.U16();
+                for (int i = 0; i < nx; i++)
+                {
+                    float v = r.F();
+                    if (LegacyTasks + i < prog.Length) prog[LegacyTasks + i] = v;
+                }
+            }
             gifts = r.More ? r.I() : 0;
             if (r.More) { bayDay = r.I(); bayBought = r.I(); } else { bayDay = -1; bayBought = 0; }
             if (r.More) { heat = r.F(); hotSold = r.I(); } else { heat = 0; hotSold = 0; }
             Array.Clear(stats, 0, stats.Length);
-            if (r.More) { int ns = r.U16(); for (int i = 0; i < ns; i++) { int v = r.I(); if (i < stats.Length) stats[i] = v; } }
-            if (r.More) { orderSpec = r.I(); orderLeft = r.F(); orderTotal = r.F(); } else { orderSpec = -1; orderLeft = orderTotal = 0; }
+            if (r.More)
+            {
+                int ns = r.U16();
+                for (int i = 0; i < ns; i++)
+                {
+                    int v = r.I();
+                    if (i < stats.Length) stats[i] = v;
+                }
+            }
+            if (r.More)
+            {
+                orderSpec = r.I();
+                orderLeft = r.F();
+                orderTotal = r.F();
+            }
+            else { orderSpec = -1; orderLeft = orderTotal = 0; }
             int curve = r.More ? r.I() : 1;
             if (curve < XpCurve) xp = RescaleXp(xp);
             bool hasLook = r.More;
             for (int i = 0; i < ShopLooks.Parts; i++)
             {
-                look[i] = hasLook ? r.B() : (byte)0; lookOwned[i] = (hasLook ? r.I() : 0) | 1;
+                look[i] = hasLook ? r.B() : (byte)0;
+                lookOwned[i] = (hasLook ? r.I() : 0) | 1;
                 if (look[i] >= ShopLooks.All[i].Length) look[i] = 0;
             }
             Recall();
         }
 
-        public int Unread { get { int n = 0; foreach (var m in inbox) if (!m.read) n++; return n; } }
+        public int Unread
+        {
+            get
+            {
+                int n = 0;
+                foreach (var m in inbox) if (!m.read) n++;
+                return n;
+            }
+        }
 
         public void AddMsg(string from, string text)
         {

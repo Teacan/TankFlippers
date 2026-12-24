@@ -5,20 +5,26 @@ namespace TF
 {
     public enum ItemCat : byte { Tool, Equipment, Decor, Plant, Supply, Tank, Part, Care }
     public enum EquipType : byte { None, Filter, Heater, Light, AirPump, Skimmer }
-    public enum ToolId : byte { Hands, Net, Sponge, GravelVac, Brush, Hose, Washer, Shrink, Pickaxe, Mop, Mister, Count }
+    public enum ToolId : byte
+    {
+        Hands, Net, Sponge, GravelVac, Brush, Hose, Washer, Shrink, Pickaxe, Mop, Mister, Count
+    }
 
     /// <summary>Prop models built procedurally by PropArt.</summary>
     public enum PM : ushort
     {
         None,
         // equipment
-        FilterHOB, FilterCanister, FilterTurbo, HeaterBasic, HeaterSmart, HeaterTitan, LightBar, LightSpectrum, LightReef, AirPump, AirPumpSilent, Skimmer,
+        FilterHOB, FilterCanister, FilterTurbo, HeaterBasic, HeaterSmart, HeaterTitan, LightBar, LightSpectrum, LightReef, AirPump,
+        AirPumpSilent, Skimmer,
         // plants
-        JavaFern, Anubias, AmazonSword, Vallisneria, MossBall, RedLudwigia, CarpetGrass, Kelp, SeaFan, BrainCoral, Staghorn, Anemone, MushroomCoral, CactusPlant,
+        JavaFern, Anubias, AmazonSword, Vallisneria, MossBall, RedLudwigia, CarpetGrass, Kelp, SeaFan, BrainCoral, Staghorn, Anemone,
+        MushroomCoral, CactusPlant,
         // rocks / wood
         LavaRock, RiverStone, SlateStack, LiveRock, ArchRock, Driftwood, Spiderwood,
         // ornaments
-        Castle, ShipWreck, TreasureChest, Diver, Skull, RubberDuck, Toilet, PineappleHouse, Moai, Gnome, Columns, Lighthouse, Volcano, TinySofa, DoNotTapSign, GoldStatue, UFO, SunkenCar, Bathtub, GameConsole, Tombstone, CreepyDoll,
+        Castle, ShipWreck, TreasureChest, Diver, Skull, RubberDuck, Toilet, PineappleHouse, Moai, Gnome, Columns, Lighthouse, Volcano,
+        TinySofa, DoNotTapSign, GoldStatue, UFO, SunkenCar, Bathtub, GameConsole, Tombstone, CreepyDoll,
         // misc world props
         Package, Bucket, BrokenPart, SaltBag, FishBag, NewPart, PlasticPlant, Boot, SodaCan, Sock, TankBox,
         // gravel bags (substrate 0..5, same order as TankSpec.substrate)
@@ -26,7 +32,8 @@ namespace TF
         // workshop: the cleaning table packed / unfolded, and glued-together decor (mesh built from its parts)
         TableCase, CleanTable, Creation,
         // minerals, crystals, shells, corals, rocks (appended: keep new values at the end)
-        Geode, CrystalCluster, QuartzSpire, MineralRock, ClamShell, Conch, Scallops, Starfish, TableCoral, TubeCoral, PillarRocks, MossyBoulder, WhaleBones,
+        Geode, CrystalCluster, QuartzSpire, MineralRock, ClamShell, Conch, Scallops, Starfish, TableCoral, TubeCoral, PillarRocks,
+        MossyBoulder, WhaleBones,
         // more of the same families (Pandazole models where the pack is imported, recoloured procedural ones otherwise)
         PlateCoral, FingerCoral, GemNode, CrystalShard, CopperNode, Sandstone, BeastSkull,
         // ocean decor (the "Ocean Assets - Starter Pack" models where it is imported, procedural ones otherwise)
@@ -39,15 +46,20 @@ namespace TF
         CareFlakes, CarePellets, CareWafers, CareGummies, CareConditioner, CareBites, CareSponges, CareBacteria,
         CareTest, CarePlant, CareShrimp, CareStones, CareTonic, CareSalt, CareVitamins,
         // more tank floors (substrate 6..23, same order as FloorArt.All): sacks, rolled mats, crates
-        FloorCoral, FloorCobbles, FloorRedSand, FloorLava, FloorLitter, FloorMoss, FloorGrass, FloorClover, FloorShells, FloorSlate, FloorBark, FloorMarbles,
+        FloorCoral, FloorCobbles, FloorRedSand, FloorLava, FloorLitter, FloorMoss, FloorGrass, FloorClover, FloorShells, FloorSlate,
+        FloorBark, FloorMarbles,
         FloorSeagrass, FloorTiles, FloorZen, FloorGlacier, FloorGold, FloorPlanks,
         // backdrops (TankSpec.background 0..24, same order as BackArt.All): a framed panel each
-        BackClear, BackOcean, BackRocks, BackMidnight, BackJungle, BackSpace, BackSlate, BackBasalt, BackCanyon, BackLava, BackRoots, BackForest, BackBranches,
-        BackBamboo, BackMoss, BackPlants, BackGrass, BackWaterfall, BackSandFall, BackReef, BackKelp, BackMangrove, BackTemple, BackWreck, BackIce,
+        BackClear, BackOcean, BackRocks, BackMidnight, BackJungle, BackSpace, BackSlate, BackBasalt, BackCanyon, BackLava, BackRoots,
+        BackForest, BackBranches,
+        BackBamboo, BackMoss, BackPlants, BackGrass, BackWaterfall, BackSandFall, BackReef, BackKelp, BackMangrove, BackTemple, BackWreck,
+        BackIce,
         // terrariums (docs/TERRARIUMS.md): every model from here on is made in Blender and has the enum's name in Resources/Terra
-        TCorkTunnel, TClimbBranch, TMopani, TBaskRocks, TSlateCave, TWaterBowl, THammock, TCoconutHide, TSandArch, TCowSkull, TJungleRuin, TBamboo, TLiana, TMushrooms, TTermiteMound, TLeafPile,
+        TCorkTunnel, TClimbBranch, TMopani, TBaskRocks, TSlateCave, TWaterBowl, THammock, TCoconutHide, TSandArch, TCowSkull, TJungleRuin,
+        TBamboo, TLiana, TMushrooms, TTermiteMound, TLeafPile,
         TBeachChair, TCampfire, TTent, TPyramid, THotTub,
-        TBromeliad, TPothos, TFern, TSnakePlant, TAloe, TBarrelCactus, TPricklyPear, TAirPlant, TMonstera, TOrchid, TMoss, TPitcher, TFlytrap, TJade, TSavannaGrass,
+        TBromeliad, TPothos, TFern, TSnakePlant, TAloe, TBarrelCactus, TPricklyPear, TAirPlant, TMonstera, TOrchid, TMoss, TPitcher,
+        TFlytrap, TJade, TSavannaGrass,
         THeatLamp, TCeramicHeater, TSolarFlood, TUVStrip, TUVTwin, TSunDeck, TDripper, TMistSystem, TRainMaker,
         TCarrier, TSprayBottle, TDroppings, TShedSkin,
         CritterBox, // (a carrier with bought animals in it)
@@ -58,7 +70,8 @@ namespace TF
         TCritterMix,
         // aquascapes (docs/AQUASCAPES.md): models from Blender with real textures, the enum's name in Resources/Scape
         S_ZenStones, S_ZenUpright, S_ZenBranch, S_ZenStump, S_MossIsland, S_ArchLeft, S_ArchRight, S_ArchBridge, S_BonsaiL, S_BonsaiS,
-        S_WaveCrest, S_WaveCurl, S_WaveFan, S_WaveBase, S_WaveCrestMoss, S_WaveCurlMoss, S_WaveFanMoss, S_WaveBaseMoss, S_CliffTall, S_CliffTwin,
+        S_WaveCrest, S_WaveCurl, S_WaveFan, S_WaveBase, S_WaveCrestMoss, S_WaveCurlMoss, S_WaveFanMoss, S_WaveBaseMoss, S_CliffTall,
+        S_CliffTwin,
         S_MossSlab, S_CornerRoot, S_Boulders, S_Stones, S_JungleRoot, S_PotShelf, S_MarshTangle, S_RootKnot, S_LeafBush, S_HillR,
         S_HillL, S_IsleL, S_IsleM, S_IsleS, S_SkyBonsai, S_SlateWallL, S_SlateWallR, S_SlateBridge, S_SlatePool, S_RootTrunk,
         S_RootWall, S_CorkShelves, S_CorkCliff, S_CorkRocks, S_PaleRoot, S_MossBranch, S_MossBow, S_FernBank, S_Stream, S_MossPanel,
@@ -67,10 +80,13 @@ namespace TF
         S_MFissidens, S_MChristmas, S_MStar, S_MPeacock, S_MMiniChristmas,
         // their floors (FloorArt 34..38) and backdrops (BackArt 38..40)
         FAquaSand, FGardenSand, FAquaSoil, FBrook, FBlackEarth, WLightScreen, WTealFilm, WBlackFilm,
-        // vivariums (docs/VIVARIUMS.md): pieces for the shore, made like the ones above; from S_Cattail on they are plants, from S_PondLily on they float (and so does the raft)
-        S_Waterfall, S_WaterfallTall, S_BrookStones, S_MangroveRoots, S_MangroveTree, S_BreathRoots, S_BaskLog, S_ShoreRoot, S_BromBranch, S_OrchidBranch,
+        // vivariums (docs/VIVARIUMS.md): pieces for the shore, made like the ones above; from S_Cattail on they are plants, from S_PondLily
+        // on they float (and so does the raft)
+        S_Waterfall, S_WaterfallTall, S_BrookStones, S_MangroveRoots, S_MangroveTree, S_BreathRoots, S_BaskLog, S_ShoreRoot, S_BromBranch,
+        S_OrchidBranch,
         S_BaskStones, S_StepStones, S_PebbleShore, S_MudBank, S_LeafLitter, S_TurtleRaft,
-        S_Cattail, S_Papyrus, S_Taro, S_Monstera, S_PeaceLily, S_JungleMix, S_Pothos, S_Bromeliad, S_PondLily, S_WaterLettuce, S_Duckweed, S_GiantPad,
+        S_Cattail, S_Papyrus, S_Taro, S_Monstera, S_PeaceLily, S_JungleMix, S_Pothos, S_Bromeliad, S_PondLily, S_WaterLettuce, S_Duckweed,
+        S_GiantPad,
         TPoolPump, TRiverPump
     }
 
@@ -98,7 +114,9 @@ namespace TF
         public bool pond;       // outdoor pond gear: fits garden ponds only (and ponds take nothing else)
         public int units;       // care tray: pieces in a full one (price = the whole tray)
         public float markup;    // care tray: what a customer pays for a piece, times what it cost you
-        public CareUse use; public float strength; // care tray: a piece used on your own tank
+        // care tray: a piece used on your own tank
+        public CareUse use;
+        public float strength;
 
         public bool land;       // made for terrariums (equipment: fits nothing else)
         public bool viv;        // made for a vivarium's shore and pool (land as well)
@@ -106,7 +124,14 @@ namespace TF
 
         public ItemDef W(Water w) { water = w; return this; }
         public ItemDef Ld() { land = true; return this; }
-        public ItemDef Dt(Diet d) { diet = d; land = true; return this; }
+
+        public ItemDef Dt(Diet d)
+        {
+            diet = d;
+            land = true;
+            return this;
+        }
+
         public ItemDef Th(string t) { theme = t; return this; }
         public ItemDef Hide() { hidden = true; return this; }
         public ItemDef Pd() { pond = true; return this; }
@@ -124,7 +149,8 @@ namespace TF
         static ItemDef Add(string name, ItemCat cat, PM model, int price, int rep, int beauty, string desc)
         {
             var d = new ItemDef { id = All.Count, name = name, cat = cat, model = model, price = price, rep = rep, beauty = beauty, desc = desc };
-            All.Add(d); byId[d.id] = d;
+            All.Add(d);
+            byId[d.id] = d;
             if (model != PM.None && !byModel.ContainsKey(model)) byModel[model] = d;
             return d;
         }
@@ -132,7 +158,8 @@ namespace TF
         static ItemDef Eq(string name, EquipType t, int tier, PM model, int price, int rep, string desc)
         {
             var d = Add(name, ItemCat.Equipment, model, price, rep, 0, desc);
-            d.equip = t; d.tier = tier;
+            d.equip = t;
+            d.tier = tier;
             return d;
         }
 
@@ -140,14 +167,18 @@ namespace TF
         static ItemDef Cr(string name, PM model, int price, int rep, float markup, CareUse use, float strength, string desc)
         {
             var d = Add(name, ItemCat.Care, model, price, rep, 0, desc);
-            d.units = 6; d.markup = markup; d.use = use; d.strength = strength;
+            d.units = 6;
+            d.markup = markup;
+            d.use = use;
+            d.strength = strength;
             return d;
         }
 
         static ItemDef Tl(string name, ToolId t, int tier, int price, int rep, string desc)
         {
             var d = Add(name, ItemCat.Tool, PM.None, price, rep, 0, desc);
-            d.tool = t; d.tier = tier;
+            d.tool = t;
+            d.tier = tier;
             return d;
         }
 
@@ -261,7 +292,8 @@ namespace TF
             }
 
             // workshop
-            TableCase = Add("Pro Cleaning Table", ItemCat.Tank, PM.TableCase, 240, 1, 0, "A folding work table in a very fancy suitcase. Unfold it [F], clamp a dirty ornament in the gimbal and scrub it from every angle, twice as fast as by hand.").id;
+            TableCase = Add("Pro Cleaning Table", ItemCat.Tank, PM.TableCase, 240, 1, 0,
+                "A folding work table in a very fancy suitcase. Unfold it [F], clamp a dirty ornament in the gimbal and scrub it from every angle, twice as fast as by hand.").id;
             CleanTable = Add("Cleaning Table", ItemCat.Part, PM.CleanTable, 0, 0, 0, "Put a dirty ornament on it, then work at it with E.").Hide().id;
             Creation = Add("Creation", ItemCat.Decor, PM.Creation, 0, 0, 0, "Handmade at the Decor Studio.").Hide().id;
             // Glass Act: a tank built to order (content = the packed spec, see PackSpec)
@@ -336,30 +368,40 @@ namespace TF
             {
                 var fd = FloorArt.Get(i);
                 var g = Add(fd.name, ItemCat.Tank, (PM)((int)PM.FloorCoral + i - 6), fd.price, fd.level, 0, fd.desc);
-                g.substrate = i; floorItem[i] = g.id;
+                g.substrate = i;
+                floorItem[i] = g.id;
             }
             for (int i = 0; i < BackArt.Land; i++)
             {
                 var bd = BackArt.Get(i);
                 var g = i == 0 ? Add("Bare Glass Kit", ItemCat.Tank, PM.BackClear, 5, 0, 0, "Takes the old backdrop down. Just glass, very modern.")
                     : Add(bd.name, ItemCat.Tank, (PM)((int)PM.BackClear + i), bd.price, bd.level, 0, bd.desc);
-                g.backdrop = i; backItem[i] = g.id;
+                g.backdrop = i;
+                backItem[i] = g.id;
             }
-            SaltMix = ByModel(PM.SaltBag).id; SpareParts = ByModel(PM.NewPart).id;
-            Terra(); Scapes(); Vivs();
+            SaltMix = ByModel(PM.SaltBag).id;
+            SpareParts = ByModel(PM.NewPart).id;
+            Terra();
+            Scapes();
+            Vivs();
         }
 
         /// <summary>The vivariums: pieces for the shore, the pump, tanks with a pool in them (docs/VIVARIUMS.md).</summary>
         static void Vivs()
         {
             foreach (var r in VivItems.All) Add(r.name, r.plant ? ItemCat.Plant : ItemCat.Decor, r.m, r.price, r.level, r.beauty, r.desc).Th(r.theme).W(Water.Land).Ld().viv = true;
-            Eq("Pool Pump", EquipType.AirPump, 1, PM.TPoolPump, 70, 0, "Cleans a vivarium's pool and carries the water up to the top of the rocks. Then gravity does the pretty part.").W(Water.Land).Ld().viv = true;
-            Eq("Stream Machine", EquipType.AirPump, 2, PM.TRiverPump, 280, 3, "Twice the current, half the noise, and a display with bars on it. Nobody knows what the bars mean.").W(Water.Land).Ld().viv = true;
+            Eq("Pool Pump", EquipType.AirPump, 1, PM.TPoolPump, 70, 0, "Cleans a vivarium's pool and carries the water up to the top of the rocks. Then gravity does the pretty part.").W(Water.Land)
+                .Ld().viv = true;
+            Eq("Stream Machine", EquipType.AirPump, 2, PM.TRiverPump, 280, 3, "Twice the current, half the noise, and a display with bars on it. Nobody knows what the bars mean.").W(Water.Land)
+                .Ld().viv = true;
             TankBrook = Add("Brook Vivarium", ItemCat.Tank, PM.TankBox, 380, 1, 0, "Forest floor behind, a little pool in front. Just add water. This time you really should.").Ld().id;
-            TankSwamp = Add("Mangrove Vivarium", ItemCat.Tank, PM.TankBox, 640, 3, 0, "A mud bank on one side, a warm brackish lagoon on the other. Fill it with the SALT hose: half sea, half river.").Ld().id;
+            TankSwamp = Add("Mangrove Vivarium", ItemCat.Tank, PM.TankBox, 640, 3, 0, "A mud bank on one side, a warm brackish lagoon on the other. Fill it with the SALT hose: half sea, half river.")
+                .Ld().id;
             foreach (int id in new[] { TankBrook, TankSwamp }) Get(id).viv = true;
-            TankShores = Add("Riverbank Vivarium", ItemCat.Tank, PM.TankBox, 1650, 6, 0, "Two metres of rainforest with a river through it. Ask your floor first.").Ld().id; Get(TankShores).viv = true;
+            TankShores = Add("Riverbank Vivarium", ItemCat.Tank, PM.TankBox, 1650, 6, 0, "Two metres of rainforest with a river through it. Ask your floor first.").Ld().id;
+            Get(TankShores).viv = true;
         }
+
         public static int TankBrook, TankSwamp, TankShores;
 
         /// <summary>The aquascapes: their pieces, floors and backdrops (docs/AQUASCAPES.md).</summary>
@@ -367,16 +409,34 @@ namespace TF
         {
             foreach (var r in ScapeItems.All)
             {
-                var d = Add(r.name, r.plant ? ItemCat.Plant : ItemCat.Decor, r.m, r.price, r.level, r.beauty, r.desc).Th(r.theme); if (r.land) d.W(Water.Land).Ld(); else if (r.plant) d.W(r.water);
+                var d = Add(r.name, r.plant ? ItemCat.Plant : ItemCat.Decor, r.m, r.price, r.level, r.beauty, r.desc).Th(r.theme);
+                if (r.land) d.W(Water.Land).Ld();
+                else if (r.plant) d.W(r.water);
             }
-            for (int i = FloorArt.AquaSand; i <= FloorArt.BlackEarth; i++) { var fd = FloorArt.Get(i); var g = Add(fd.name, ItemCat.Tank, (PM)((int)PM.FAquaSand + i - FloorArt.AquaSand), fd.price, fd.level, 0, fd.desc); if (FloorArt.IsLand(i)) g.Ld(); g.substrate = i; floorItem[i] = g.id; }
-            for (int i = BackArt.LightScreen; i <= BackArt.BlackFilm; i++) { var bd = BackArt.Get(i); var g = Add(bd.name, ItemCat.Tank, (PM)((int)PM.WLightScreen + i - BackArt.LightScreen), bd.price, bd.level, 0, bd.desc); if (BackArt.IsLand(i)) g.Ld(); g.backdrop = i; backItem[i] = g.id; }
+            for (int i = FloorArt.AquaSand; i <= FloorArt.BlackEarth; i++)
+            {
+                var fd = FloorArt.Get(i);
+                var g = Add(fd.name, ItemCat.Tank, (PM)((int)PM.FAquaSand + i - FloorArt.AquaSand), fd.price, fd.level, 0, fd.desc);
+                if (FloorArt.IsLand(i)) g.Ld();
+                g.substrate = i;
+                floorItem[i] = g.id;
+            }
+            for (int i = BackArt.LightScreen; i <= BackArt.BlackFilm; i++)
+            {
+                var bd = BackArt.Get(i);
+                var g = Add(bd.name, ItemCat.Tank, (PM)((int)PM.WLightScreen + i - BackArt.LightScreen), bd.price, bd.level, 0, bd.desc);
+                if (BackArt.IsLand(i)) g.Ld();
+                g.backdrop = i;
+                backItem[i] = g.id;
+            }
         }
 
-        /// <summary>Everything for terrariums (docs/TERRARIUMS.md). New things go to the end of this list: it is the end of the catalogue.</summary>
+        /// <summary>Everything for terrariums (docs/TERRARIUMS.md). New things go to the end of this list: it is the end of the
+        /// catalogue.</summary>
         static void Terra()
         {
-            const Water L = Water.Land; const ItemCat D = ItemCat.Decor, P = ItemCat.Plant;
+            const Water L = Water.Land;
+            const ItemCat D = ItemCat.Decor, P = ItemCat.Plant;
             // ---------------- heat from above, ultraviolet light, rain
             Eq("Heat Lamp", EquipType.Heater, 1, PM.THeatLamp, 40, 0, "A warm spot to lie under. Lizards call it 'the office'.").W(L).Ld();
             Eq("Ceramic Heater", EquipType.Heater, 2, PM.TCeramicHeater, 130, 2, "All the heat, none of the light. For people whose gecko likes to sleep in.").W(L).Ld();
@@ -444,14 +504,29 @@ namespace TF
             TankRain = Add("Rainforest Tower", ItemCat.Tank, PM.TankBox, 460, 3, 0, "Taller than wide, because tree frogs think in floors.").Ld().id;
             TankPalace = Add("Vivarium Palace", ItemCat.Tank, PM.TankBox, 1400, 6, 0, "Almost two metres of jungle behind glass. Neighbours will talk.").Ld().id;
             // ---------------- floors, walls and posters (FloorArt / BackArt)
-            for (int i = FloorArt.Land; i <= FloorArt.Leca; i++) { var fd = FloorArt.Get(i); var g = Add(fd.name, ItemCat.Tank, (PM)((int)PM.TFCoco + i - FloorArt.Land), fd.price, fd.level, 0, fd.desc).Ld(); g.substrate = i; floorItem[i] = g.id; }
-            for (int i = BackArt.Land; i <= BackArt.SavannaPic; i++) { var bd = BackArt.Get(i); var g = Add(bd.name, ItemCat.Tank, (PM)((int)PM.TWCork + i - BackArt.Land), bd.price, bd.level, 0, bd.desc).Ld(); g.backdrop = i; backItem[i] = g.id; }
-            CritterMix = Add("Critter Mix", ItemCat.Supply, PM.TCritterMix, 18, 0, 0, "Crickets, worms, greens and cookies: one shake and everybody finds something. For terrariums. Do not store next to the biscuits.").Ld().id;
+            for (int i = FloorArt.Land; i <= FloorArt.Leca; i++)
+            {
+                var fd = FloorArt.Get(i);
+                var g = Add(fd.name, ItemCat.Tank, (PM)((int)PM.TFCoco + i - FloorArt.Land), fd.price, fd.level, 0, fd.desc).Ld();
+                g.substrate = i;
+                floorItem[i] = g.id;
+            }
+            for (int i = BackArt.Land; i <= BackArt.SavannaPic; i++)
+            {
+                var bd = BackArt.Get(i);
+                var g = Add(bd.name, ItemCat.Tank, (PM)((int)PM.TWCork + i - BackArt.Land), bd.price, bd.level, 0, bd.desc).Ld();
+                g.backdrop = i;
+                backItem[i] = g.id;
+            }
+            CritterMix = Add("Critter Mix", ItemCat.Supply, PM.TCritterMix, 18, 0, 0,
+                "Crickets, worms, greens and cookies: one shake and everybody finds something. For terrariums. Do not store next to the biscuits.").Ld().id;
         }
+
         /// <summary>Which counter of Meta.supplies a supply fills: salt, parts, fish food, critter food.</summary>
         public static int SupplyIdx(int id) => id == SaltMix ? 0 : id == SpareParts ? 1 : id == CritterMix ? 3 : 2;
         public static int CritterMix, Carrier, CritterBox, Droppings, ShedSkin, TankTerra, TankDesert, TankRain, TankPalace;
-        /// <summary>What animals travel in: water for fish, a dry carrier for everything with lungs. (One you carry, one you buy.)</summary>
+        /// <summary>What animals travel in: water for fish, a dry carrier for everything with lungs. (One you carry, one you
+        /// buy.)</summary>
         public static bool IsBucket(PM m) => m == PM.Bucket || m == PM.TCarrier;
         public static bool IsBag(PM m) => m == PM.FishBag || m == PM.CritterBox;
         public static int BagFor(FishSpecies s) => s != null && s.critter != null ? CritterBox : FishBag;
@@ -461,7 +536,8 @@ namespace TF
         public static int FloorItem(int sub) => floorItem[Mathf.Clamp(sub, 0, floorItem.Length - 1)];
         public static int BackItem(int bg) => backItem[Mathf.Clamp(bg, 0, backItem.Length - 1)];
 
-        public static int TankNano, TankStd, TankBig, TankReef, Bucket, Package, FishBag, Boot, Can, Sock, SaltMix, SpareParts, GravelFirst, TableCase, CleanTable, Creation, CustomTank, RetiredScraper;
+        public static int TankNano, TankStd, TankBig, TankReef, Bucket, Package, FishBag, Boot, Can, Sock, SaltMix, SpareParts, GravelFirst, TableCase, CleanTable, Creation, CustomTank,
+            RetiredScraper;
 
         // ---------------------------------------------------------------- custom tanks (Glass Act)
         /// <summary>Sizes come in 5 cm steps. The limits are only what fits through the shop and under its ceiling.</summary>
@@ -481,16 +557,25 @@ namespace TF
             if (land && viv > 0)
             {
                 uint S5(float v, uint n) => (uint)Mathf.Clamp(Mathf.RoundToInt((v - LandMin) / LandStep), 0, (int)n - 1);
-                uint v5 = (uint)Mathf.Clamp(viv - 1, 0, (int)VivK - 1); v5 = v5 * LandB + (bg < BackArt.Land || bg > BackArt.SavannaPic ? 0u : (uint)Mathf.Clamp(bg - BackArt.Land + 1, 0, (int)LandB - 1));
-                v5 = v5 * PackS + (uint)Mathf.Clamp(stand, 0, 4); v5 = v5 * PackF + (uint)Mathf.Clamp(frame, 0, 6); v5 = v5 * LandD + S5(Mathf.Max(d, VivD), LandD); v5 = v5 * LandH + S5(Mathf.Max(h, VivH), LandH); v5 = v5 * LandW + S5(Mathf.Max(w, VivW), LandW);
+                uint v5 = (uint)Mathf.Clamp(viv - 1, 0, (int)VivK - 1);
+                v5 = v5 * LandB + (bg < BackArt.Land || bg > BackArt.SavannaPic ? 0u : (uint)Mathf.Clamp(bg - BackArt.Land + 1, 0, (int)LandB - 1));
+                v5 = v5 * PackS + (uint)Mathf.Clamp(stand, 0, 4);
+                v5 = v5 * PackF + (uint)Mathf.Clamp(frame, 0, 6);
+                v5 = v5 * LandD + S5(Mathf.Max(d, VivD), LandD);
+                v5 = v5 * LandH + S5(Mathf.Max(h, VivH), LandH);
+                v5 = v5 * LandW + S5(Mathf.Max(w, VivW), LandW);
                 return (int)(v5 | 1u << 28);
             }
             if (land)
             {
                 uint S2(float v, uint n) => (uint)Mathf.Clamp(Mathf.RoundToInt((v - LandMin) / LandStep), 0, (int)n - 1);
                 uint v4 = bg < BackArt.Land || bg > BackArt.SavannaPic ? 0u : (uint)Mathf.Clamp(bg - BackArt.Land + 1, 0, (int)LandB - 1);
-                v4 = v4 * PackShapes + (uint)Mathf.Clamp(shape, 0, TankShape.Count - 1); v4 = v4 * PackS + (uint)Mathf.Clamp(stand, 0, 4); v4 = v4 * PackF + (uint)Mathf.Clamp(frame, 0, 6);
-                v4 = v4 * LandD + S2(d, LandD); v4 = v4 * LandH + S2(h, LandH); v4 = v4 * LandW + S2(w, LandW);
+                v4 = v4 * PackShapes + (uint)Mathf.Clamp(shape, 0, TankShape.Count - 1);
+                v4 = v4 * PackS + (uint)Mathf.Clamp(stand, 0, 4);
+                v4 = v4 * PackF + (uint)Mathf.Clamp(frame, 0, 6);
+                v4 = v4 * LandD + S2(d, LandD);
+                v4 = v4 * LandH + S2(h, LandH);
+                v4 = v4 * LandW + S2(w, LandW);
                 return (int)(v4 | 1u << 29);
             }
             uint St(float v, float min, uint n) => (uint)Mathf.Clamp(Mathf.RoundToInt((v - min) / CustomStep), 0, (int)n - 1);
@@ -504,12 +589,16 @@ namespace TF
             return unchecked((int)(v3 | 0x80000000u));
         }
 
-        // terrariums: 10 cm steps from 30 cm, bare glass or one of the land walls (room for 47 of them). Bit 29 without bit 30 and 31 marks them.
-        public const float LandMin = 0.3f, LandStep = 0.1f; const uint LandW = 58, LandH = 23, LandD = 28, LandB = 48;
+        // terrariums: 10 cm steps from 30 cm, bare glass or one of the land walls (room for 47 of them). Bit 29 without bit 30 and 31 marks
+        // them.
+        public const float LandMin = 0.3f, LandStep = 0.1f;
+        const uint LandW = 58, LandH = 23, LandD = 28, LandB = 48;
         public static bool IsLandSpec(int packed) => packed > 0 && (packed & 1 << 30) == 0 && (packed & 1 << 29) != 0;
-        /// <summary>Vivariums (fifth format): like a terrarium, straight panes only, with one of the four shores (VivShape) in place of the shape. Bit 28 without the three above it.</summary>
+        /// <summary>Vivariums (fifth format): like a terrarium, straight panes only, with one of the four shores (VivShape) in place of the
+        /// shape. Bit 28 without the three above it.</summary>
         public static bool IsVivSpec(int packed) => packed > 0 && packed >> 28 == 1;
-        public const float VivW = 0.6f, VivH = 0.4f, VivD = 0.4f; const uint VivK = 4;
+        public const float VivW = 0.6f, VivH = 0.4f, VivD = 0.4f;
+        const uint VivK = 4;
         public static int VivOf(int packed) => IsVivSpec(packed) ? 1 + (int)((uint)(packed & 0xfffffff) / (LandW * LandH * LandD * PackF * PackS * LandB) % VivK) : 0;
 
         public static void UnpackSpec(int packed, out float w, out float h, out float d, out int frame, out int stand, out int bg, out int shape)
@@ -517,35 +606,80 @@ namespace TF
             if (packed < 0)
             {
                 uint v3 = unchecked((uint)packed) & 0x7fffffffu;
-                uint Next(uint n) { uint r = v3 % n; v3 /= n; return r; }
-                w = CustomWMin + Next(PackW) * CustomStep; h = CustomHMin + Next(PackH) * CustomStep; d = CustomDMin + Next(PackD) * CustomStep;
-                frame = (int)Next(PackF); stand = (int)Next(PackS); shape = Mathf.Min((int)Next(PackShapes), TankShape.Count - 1); bg = Mathf.Min((int)v3, BackArt.Count - 1);
+                uint Next(uint n)
+                {
+                    uint r = v3 % n;
+                    v3 /= n;
+                    return r;
+                }
+                w = CustomWMin + Next(PackW) * CustomStep;
+                h = CustomHMin + Next(PackH) * CustomStep;
+                d = CustomDMin + Next(PackD) * CustomStep;
+                frame = (int)Next(PackF);
+                stand = (int)Next(PackS);
+                shape = Mathf.Min((int)Next(PackShapes), TankShape.Count - 1);
+                bg = Mathf.Min((int)v3, BackArt.Count - 1);
             }
             else if (IsVivSpec(packed))
             {
-                uint v5 = (uint)packed & 0xfffffffu; uint Nv(uint n) { uint r = v5 % n; v5 /= n; return r; }
-                w = LandMin + Nv(LandW) * LandStep; h = LandMin + Nv(LandH) * LandStep; d = LandMin + Nv(LandD) * LandStep; frame = (int)Nv(PackF); stand = (int)Nv(PackS); shape = 0; int wl = (int)Nv(LandB); bg = wl == 0 ? 0 : Mathf.Min(BackArt.Land - 1 + wl, BackArt.Count - 1);
+                uint v5 = (uint)packed & 0xfffffffu;
+                uint Nv(uint n)
+                {
+                    uint r = v5 % n;
+                    v5 /= n;
+                    return r;
+                }
+                w = LandMin + Nv(LandW) * LandStep;
+                h = LandMin + Nv(LandH) * LandStep;
+                d = LandMin + Nv(LandD) * LandStep;
+                frame = (int)Nv(PackF);
+                stand = (int)Nv(PackS);
+                shape = 0;
+                int wl = (int)Nv(LandB);
+                bg = wl == 0 ? 0 : Mathf.Min(BackArt.Land - 1 + wl, BackArt.Count - 1);
             }
             else if (IsLandSpec(packed))
             {
-                uint v4 = (uint)packed & 0x1fffffffu; uint Nx(uint n) { uint r = v4 % n; v4 /= n; return r; }
-                w = LandMin + Nx(LandW) * LandStep; h = LandMin + Nx(LandH) * LandStep; d = LandMin + Nx(LandD) * LandStep;
-                frame = (int)Nx(PackF); stand = (int)Nx(PackS); shape = Mathf.Min((int)Nx(PackShapes), TankShape.Count - 1); bg = v4 == 0 ? 0 : Mathf.Min(BackArt.Land - 1 + (int)v4, BackArt.Count - 1);
+                uint v4 = (uint)packed & 0x1fffffffu;
+                uint Nx(uint n)
+                {
+                    uint r = v4 % n;
+                    v4 /= n;
+                    return r;
+                }
+                w = LandMin + Nx(LandW) * LandStep;
+                h = LandMin + Nx(LandH) * LandStep;
+                d = LandMin + Nx(LandD) * LandStep;
+                frame = (int)Nx(PackF);
+                stand = (int)Nx(PackS);
+                shape = Mathf.Min((int)Nx(PackShapes), TankShape.Count - 1);
+                bg = v4 == 0 ? 0 : Mathf.Min(BackArt.Land - 1 + (int)v4, BackArt.Count - 1);
             }
             else if ((packed & 1 << 30) != 0)
             {
-                w = CustomBase + (packed & 127) * CustomStep; h = CustomBase + (packed >> 7 & 63) * CustomStep; d = CustomBase + (packed >> 13 & 63) * CustomStep;
+                w = CustomBase + (packed & 127) * CustomStep;
+                h = CustomBase + (packed >> 7 & 63) * CustomStep;
+                d = CustomBase + (packed >> 13 & 63) * CustomStep;
                 frame = Mathf.Clamp(packed >> 19 & 7, 0, 6);
-                int sb = Mathf.Clamp(packed >> 22 & 31, 0, 29); stand = sb / 6; bg = sb % 6;
+                int sb = Mathf.Clamp(packed >> 22 & 31, 0, 29);
+                stand = sb / 6;
+                bg = sb % 6;
                 shape = Mathf.Clamp(packed >> 27 & 7, 0, TankShape.Count - 1);
             }
             else
             {
                 // first format (2026-12-17 morning): 10 cm / 5 cm steps from 60 x 40 x 35 cm
-                w = 0.6f + Mathf.Clamp(packed & 31, 0, 18) * 0.1f; h = 0.4f + Mathf.Clamp(packed >> 5 & 15, 0, 10) * 0.05f; d = 0.35f + Mathf.Clamp(packed >> 9 & 15, 0, 9) * 0.05f;
-                frame = Mathf.Clamp(packed >> 13 & 7, 0, 6); stand = Mathf.Clamp(packed >> 16 & 7, 0, 4); bg = Mathf.Clamp(packed >> 19 & 7, 0, 5); shape = 0;
+                w = 0.6f + Mathf.Clamp(packed & 31, 0, 18) * 0.1f;
+                h = 0.4f + Mathf.Clamp(packed >> 5 & 15, 0, 10) * 0.05f;
+                d = 0.35f + Mathf.Clamp(packed >> 9 & 15, 0, 9) * 0.05f;
+                frame = Mathf.Clamp(packed >> 13 & 7, 0, 6);
+                stand = Mathf.Clamp(packed >> 16 & 7, 0, 4);
+                bg = Mathf.Clamp(packed >> 19 & 7, 0, 5);
+                shape = 0;
             }
-            w = Mathf.Clamp(w, CustomWMin, CustomWMax); h = Mathf.Clamp(h, CustomHMin, CustomHMax); d = Mathf.Clamp(d, CustomDMin, CustomDMax);
+            w = Mathf.Clamp(w, CustomWMin, CustomWMax);
+            h = Mathf.Clamp(h, CustomHMin, CustomHMax);
+            d = Mathf.Clamp(d, CustomDMin, CustomDMax);
         }
 
         public static TankSpec CustomSpec(int packed, int seed)
@@ -553,11 +687,21 @@ namespace TF
             UnpackSpec(packed, out float w, out float h, out float d, out int frame, out int stand, out int bg, out int shape);
             var s = new TankSpec { seed = seed };
             s.size = new Vector3(w, h, d);
-            s.frame = frame; s.stand = stand; s.background = bg; s.shape = shape;
+            s.frame = frame;
+            s.stand = stand;
+            s.background = bg;
+            s.shape = shape;
             float sh = stand == 0 ? 0f : stand == 4 ? 0.5f : stand == 3 ? 0.62f : 0.72f;
-            s.standHeight = stand == 0 ? 0f : Mathf.Clamp(3.25f - h - 0.06f, 0.25f, sh); // tall tanks get a lower stand: the shop ceiling is 3.4 m
-            s.water = Water.Fresh; s.substrate = 0;
-            if (IsLandSpec(packed) || IsVivSpec(packed)) { s.water = Water.Land; s.substrate = TerraSets.FloorFor(bg); s.viv = VivOf(packed); }
+            // tall tanks get a lower stand: the shop ceiling is 3.4 m
+            s.standHeight = stand == 0 ? 0f : Mathf.Clamp(3.25f - h - 0.06f, 0.25f, sh);
+            s.water = Water.Fresh;
+            s.substrate = 0;
+            if (IsLandSpec(packed) || IsVivSpec(packed))
+            {
+                s.water = Water.Land;
+                s.substrate = TerraSets.FloorFor(bg);
+                s.viv = VivOf(packed);
+            }
             return s;
         }
 
@@ -587,24 +731,126 @@ namespace TF
         {
             var s = CustomSpec(packed, 1);
             string shape = s.shape == 0 ? "" : TankShape.Names[s.shape] + " ";
-            return Mathf.RoundToInt(s.size.x * 100) + "x" + Mathf.RoundToInt(s.size.y * 100) + "x" + Mathf.RoundToInt(s.size.z * 100) + " cm " + shape + FrameNames[s.frame] + (s.viv > 0 ? " vivarium" : s.water == Water.Land ? " terrarium" : " tank");
+            return Mathf.RoundToInt(s.size.x * 100) + "x" + Mathf.RoundToInt(s.size.y * 100) + "x" + Mathf.RoundToInt(s.size.z * 100) + " cm " + shape + FrameNames[s.frame]
+                + (s.viv > 0 ? " vivarium" : s.water == Water.Land ? " terrarium" : " tank");
         }
+
         public static bool IsJunk(int id) => id == Boot || id == Can || id == Sock || id == Droppings || id == ShedSkin;
 
         public static TankSpec TankSpecFor(int item, int seed)
         {
             var s = new TankSpec { seed = seed };
-            if (item == TankNano) { s.size = new Vector3(0.6f, 0.45f, 0.4f); s.frame = 6; s.stand = 2; s.standHeight = 0.8f; s.substrate = 1; s.background = 1; }
-            else if (item == TankBig) { s.size = new Vector3(1.8f, 0.7f, 0.6f); s.frame = 2; s.stand = 1; s.standHeight = 0.6f; s.substrate = 0; s.background = 2; }
-            else if (item == TankTerra) { s.size = new Vector3(0.6f, 0.45f, 0.45f); s.frame = 0; s.stand = 2; s.standHeight = 0.8f; s.substrate = FloorArt.Coco; s.background = BackArt.Cork; s.water = Water.Land; }
-            else if (item == TankDesert) { s.size = new Vector3(1.2f, 0.5f, 0.55f); s.frame = 1; s.stand = 1; s.standHeight = 0.7f; s.substrate = FloorArt.Desert; s.background = BackArt.Ledges; s.water = Water.Land; }
-            else if (item == TankRain) { s.size = new Vector3(0.7f, 1.0f, 0.55f); s.frame = 0; s.stand = 1; s.standHeight = 0.6f; s.substrate = FloorArt.Forest; s.background = BackArt.JungleWall; s.water = Water.Land; }
-            else if (item == TankPalace) { s.size = new Vector3(1.8f, 0.95f, 0.7f); s.frame = 1; s.stand = 1; s.standHeight = 0.55f; s.substrate = FloorArt.Sphagnum; s.background = BackArt.LostCity; s.water = Water.Land; }
-            else if (item == TankBrook) { s.size = new Vector3(0.9f, 0.6f, 0.5f); s.frame = 0; s.stand = 1; s.standHeight = 0.7f; s.substrate = FloorArt.Forest; s.background = BackArt.TreeFern; s.water = Water.Land; s.viv = VivShape.Front; }
-            else if (item == TankSwamp) { s.size = new Vector3(1.2f, 0.65f, 0.55f); s.frame = 1; s.stand = 1; s.standHeight = 0.68f; s.substrate = FloorArt.Mud; s.background = BackArt.Fig; s.water = Water.Land; s.viv = VivShape.Side; s.brack = true; }
-            else if (item == TankShores) { s.size = new Vector3(2.0f, 1.0f, 0.75f); s.frame = 0; s.stand = 1; s.standHeight = 0.5f; s.substrate = FloorArt.Forest; s.background = BackArt.JungleWall; s.water = Water.Land; s.viv = VivShape.Valley; }
-            else if (item == TankReef) { s.size = new Vector3(2.0f, 0.8f, 0.7f); s.frame = 5; s.stand = 3; s.standHeight = 0.55f; s.substrate = 4; s.background = 3; s.water = Water.Salt; }
-            else { s.size = new Vector3(1.1f, 0.55f, 0.45f); s.frame = 0; s.stand = 1; s.standHeight = 0.72f; s.substrate = 0; s.background = 1; }
+            if (item == TankNano)
+            {
+                s.size = new Vector3(0.6f, 0.45f, 0.4f);
+                s.frame = 6;
+                s.stand = 2;
+                s.standHeight = 0.8f;
+                s.substrate = 1;
+                s.background = 1;
+            }
+            else if (item == TankBig)
+            {
+                s.size = new Vector3(1.8f, 0.7f, 0.6f);
+                s.frame = 2;
+                s.stand = 1;
+                s.standHeight = 0.6f;
+                s.substrate = 0;
+                s.background = 2;
+            }
+            else if (item == TankTerra)
+            {
+                s.size = new Vector3(0.6f, 0.45f, 0.45f);
+                s.frame = 0;
+                s.stand = 2;
+                s.standHeight = 0.8f;
+                s.substrate = FloorArt.Coco;
+                s.background = BackArt.Cork;
+                s.water = Water.Land;
+            }
+            else if (item == TankDesert)
+            {
+                s.size = new Vector3(1.2f, 0.5f, 0.55f);
+                s.frame = 1;
+                s.stand = 1;
+                s.standHeight = 0.7f;
+                s.substrate = FloorArt.Desert;
+                s.background = BackArt.Ledges;
+                s.water = Water.Land;
+            }
+            else if (item == TankRain)
+            {
+                s.size = new Vector3(0.7f, 1.0f, 0.55f);
+                s.frame = 0;
+                s.stand = 1;
+                s.standHeight = 0.6f;
+                s.substrate = FloorArt.Forest;
+                s.background = BackArt.JungleWall;
+                s.water = Water.Land;
+            }
+            else if (item == TankPalace)
+            {
+                s.size = new Vector3(1.8f, 0.95f, 0.7f);
+                s.frame = 1;
+                s.stand = 1;
+                s.standHeight = 0.55f;
+                s.substrate = FloorArt.Sphagnum;
+                s.background = BackArt.LostCity;
+                s.water = Water.Land;
+            }
+            else if (item == TankBrook)
+            {
+                s.size = new Vector3(0.9f, 0.6f, 0.5f);
+                s.frame = 0;
+                s.stand = 1;
+                s.standHeight = 0.7f;
+                s.substrate = FloorArt.Forest;
+                s.background = BackArt.TreeFern;
+                s.water = Water.Land;
+                s.viv = VivShape.Front;
+            }
+            else if (item == TankSwamp)
+            {
+                s.size = new Vector3(1.2f, 0.65f, 0.55f);
+                s.frame = 1;
+                s.stand = 1;
+                s.standHeight = 0.68f;
+                s.substrate = FloorArt.Mud;
+                s.background = BackArt.Fig;
+                s.water = Water.Land;
+                s.viv = VivShape.Side;
+                s.brack = true;
+            }
+            else if (item == TankShores)
+            {
+                s.size = new Vector3(2.0f, 1.0f, 0.75f);
+                s.frame = 0;
+                s.stand = 1;
+                s.standHeight = 0.5f;
+                s.substrate = FloorArt.Forest;
+                s.background = BackArt.JungleWall;
+                s.water = Water.Land;
+                s.viv = VivShape.Valley;
+            }
+            else if (item == TankReef)
+            {
+                s.size = new Vector3(2.0f, 0.8f, 0.7f);
+                s.frame = 5;
+                s.stand = 3;
+                s.standHeight = 0.55f;
+                s.substrate = 4;
+                s.background = 3;
+                s.water = Water.Salt;
+            }
+            else
+            {
+                s.size = new Vector3(1.1f, 0.55f, 0.45f);
+                s.frame = 0;
+                s.stand = 1;
+                s.standHeight = 0.72f;
+                s.substrate = 0;
+                s.background = 1;
+            }
             return s;
         }
 
@@ -621,18 +867,30 @@ namespace TF
         }
 
         /// <summary>What a device is called in a list: terrarium gear has its own words.</summary>
-        public static string EquipName(ItemDef d) => !d.land ? d.equip.ToString() : d.equip == EquipType.Heater ? "Heat" : d.equip == EquipType.Light ? "UV light" : d.equip == EquipType.AirPump ? "Pump" : "Rain";
-        /// <summary>Terrarium gear: heat (Heater), ultraviolet light (Light), rain and fog (Filter), the pump of a vivarium's pool (AirPump).</summary>
+        public static string EquipName(ItemDef d) => !d.land ? d.equip.ToString()
+            : d.equip == EquipType.Heater ? "Heat"
+            : d.equip == EquipType.Light ? "UV light"
+            : d.equip == EquipType.AirPump ? "Pump"
+            : "Rain";
+
+        /// <summary>Terrarium gear: heat (Heater), ultraviolet light (Light), rain and fog (Filter), the pump of a vivarium's pool
+        /// (AirPump).</summary>
         public static ItemDef LandEquip(EquipType t, int tier)
         {
-            ItemDef any = null; foreach (var d in All) if (d.cat == ItemCat.Equipment && d.equip == t && d.land) { if (d.tier == tier) return d; if (any == null) any = d; }
+            ItemDef any = null;
+            foreach (var d in All) if (d.cat == ItemCat.Equipment && d.equip == t && d.land)
+            {
+                if (d.tier == tier) return d;
+                if (any == null) any = d;
+            }
             return any;
         }
 
         /// <summary>Outdoor gear for a garden pond: the best pond model up to that tier (ponds only take Filter / AirPump).</summary>
         public static ItemDef PondEquip(EquipType t, int tier)
         {
-            ItemDef best = null; int bs = int.MinValue;
+            ItemDef best = null;
+            int bs = int.MinValue;
             foreach (var d in All)
             {
                 if (d.cat != ItemCat.Equipment || d.equip != t || !d.pond) continue;
@@ -642,7 +900,8 @@ namespace TF
             return best;
         }
 
-        public static readonly string[] ToolNames = { "Hands", "Fish Net", "Sponge", "Gravel Vac", "Algae Brush", "Siphon Hose", "Pressure Washer", "Shrink Ray", "Tiny Pickaxe", "Mop", "Spray Bottle" };
+        public static readonly string[] ToolNames = { "Hands", "Fish Net", "Sponge", "Gravel Vac", "Algae Brush", "Siphon Hose", "Pressure Washer", "Shrink Ray", "Tiny Pickaxe", "Mop",
+            "Spray Bottle" };
         public static readonly string[] ToolHints =
         {
             // (keys in [brackets] so In.Prompt can rename them for a gamepad)

@@ -57,7 +57,8 @@ namespace TF
             foreach (var f in t.GetComponentsInChildren<MeshFilter>(true))
             {
                 var p = root.InverseTransformPoint(f.transform.position) * 100f;
-                var h = Mix(Mix(Mix(PrintOf(f.sharedMesh), (uint)Mathf.RoundToInt(p.x)), (uint)Mathf.RoundToInt(p.y)), (uint)Mathf.RoundToInt(p.z));
+                var h = Mix(Mix(Mix(PrintOf(f.sharedMesh), (uint)Mathf.RoundToInt(p.x)), (uint)Mathf.RoundToInt(p.y)),
+                    (uint)Mathf.RoundToInt(p.z));
                 sum += h;
             }
             foreach (var c in t.GetComponentsInChildren<BoxCollider>(true)) sum += Mix(Mix(2166136261u, c.size), c.center);
@@ -84,7 +85,8 @@ namespace TF
             {
                 Print("model " + m, () => PrintOf(PropArt.Get(m)));
                 Print("model " + m + " broken", () => PrintOf(PropArt.Get(m, true)));
-                if (PropArt.HasLid(m)) Print("model " + m + " lid", () => PrintOf(PropArt.ChestLid(m, false)) + PrintOf(PropArt.ChestBody(m, false)));
+                if (PropArt.HasLid(m))
+                    Print("model " + m + " lid", () => PrintOf(PropArt.ChestLid(m, false)) + PrintOf(PropArt.ChestBody(m, false)));
             }
             yield return null;
             foreach (PieceKind k in Enum.GetValues(typeof(PieceKind)))
@@ -101,7 +103,8 @@ namespace TF
             for (int i = 0; i < CharArt.PlayerCount + 40; i++)
             {
                 var on = new GameObject("Body");
-                CharArt.Build(on.transform, i < CharArt.PlayerCount ? CharArt.PlayerLook(i) : CharArt.NpcLook(i - CharArt.PlayerCount, i * 7), 0);
+                CharArt.Build(on.transform, i < CharArt.PlayerCount ? CharArt.PlayerLook(i)
+                    : CharArt.NpcLook(i - CharArt.PlayerCount, i * 7), 0);
                 Print("body " + i, on);
                 if (i % 10 == 0) yield return null;
             }
@@ -136,7 +139,8 @@ namespace TF
             }
             Print("sound music", () => PrintOf(Music.Loop(0)) + PrintOf(Music.Loop(6)));
             yield return null;
-            foreach (string g in (string[])typeof(IconPainter).GetField("All", BindingFlags.NonPublic | BindingFlags.Static | BindingFlags.Public).GetValue(null))
+            foreach (string g in (string[])typeof(IconPainter).GetField("All",
+                BindingFlags.NonPublic | BindingFlags.Static | BindingFlags.Public).GetValue(null))
                 Print("icon " + g, () => PrintOf(IconPainter.Glyph(g).texture));
             foreach (var s in RadioDB.Songs) Print("cover " + s.title, () => PrintOf(IconPainter.Cover(s).texture));
         }
@@ -146,7 +150,11 @@ namespace TF
             var root = World.I.root;
             foreach (Transform c in root)
             {
-                if (c.name != "Town") { Print("place " + loc.ToString("00") + " " + c.name, () => PrintOf(c, root)); continue; }
+                if (c.name != "Town")
+                {
+                    Print("place " + loc.ToString("00") + " " + c.name, () => PrintOf(c, root));
+                    continue;
+                }
                 foreach (Transform d in c) Print("place " + loc.ToString("00") + " Town/" + d.name, () => PrintOf(d, root));
             }
         }

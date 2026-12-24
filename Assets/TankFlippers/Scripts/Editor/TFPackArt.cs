@@ -37,7 +37,9 @@ namespace TF
             AssetDatabase.SaveAssets();
             AssetDatabase.Refresh();
             Debug.Log("[TFPackArt]\n" + string.Join("\n", rep));
-            if (!Application.isBatchMode && !quiet) EditorUtility.DisplayDialog("Asset packs", string.Join("\n", rep.Take(40)) + "\n\nThese files stay on this PC (git-ignored). Build the game to use them.", "OK");
+            if (!Application.isBatchMode && !quiet)
+                EditorUtility.DisplayDialog("Asset packs",
+                    string.Join("\n", rep.Take(40)) + "\n\nThese files stay on this PC (git-ignored). Build the game to use them.", "OK");
         }
 
         // ------------------------------------------------------------------ automatic bake
@@ -45,10 +47,12 @@ namespace TF
         const int BakeVersion = 3;
         static string StampPath => Out + "/bake.txt";
 
-        static bool HasFolder(string part) => Directory.GetDirectories("Assets").Any(d => Path.GetFileName(d).IndexOf(part, StringComparison.OrdinalIgnoreCase) >= 0);
+        static bool HasFolder(string part) =>
+            Directory.GetDirectories("Assets").Any(d => Path.GetFileName(d).IndexOf(part, StringComparison.OrdinalIgnoreCase) >= 0);
 
         /// <summary>Which packs this editor has and which bake made the art: when it differs from the stamp the art is stale.</summary>
-        static string Stamp() => "v" + BakeVersion + " cars=" + HasFolder("VEHICLE TOON") + " nature=" + HasFolder("Pandazole") + " ocean=" + (OceanPrefabs().Count > 0);
+        static string Stamp() => "v" + BakeVersion + " cars=" + HasFolder("VEHICLE TOON") + " nature=" + HasFolder("Pandazole") + " ocean="
+            + (OceanPrefabs().Count > 0);
 
         /// <summary>Opening the project (or importing a pack) bakes the packs by itself, so nobody has to find the menu.</summary>
         [InitializeOnLoadMethod]
@@ -57,13 +61,19 @@ namespace TF
             if (Application.isBatchMode) return;
             EditorApplication.delayCall += () =>
             {
-                if (EditorApplication.isPlayingOrWillChangePlaymode || EditorApplication.isCompiling || EditorApplication.isUpdating) return;
+                if (EditorApplication.isPlayingOrWillChangePlaymode || EditorApplication.isCompiling || EditorApplication.isUpdating)
+                    return;
                 bool any = HasFolder("VEHICLE TOON") || HasFolder("Pandazole") || OceanPrefabs().Count > 0;
                 string old = File.Exists(StampPath) ? File.ReadAllText(StampPath).Trim() : "";
                 if (!any && old.Length == 0) return;
                 if (old == Stamp()) return;
-                Debug.Log("[TFPackArt] asset packs changed (" + (old.Length == 0 ? "first bake" : old) + " -> " + Stamp() + "): baking them into the game's look");
-                try { EditorUtility.DisplayProgressBar("Tank Flippers", "Baking the Asset Store packs into the game's toon look...", 0.5f); Bake(quiet: true); }
+                Debug.Log("[TFPackArt] asset packs changed (" + (old.Length == 0 ? "first bake" : old) + " -> " + Stamp()
+                    + "): baking them into the game's look");
+                try
+                {
+                    EditorUtility.DisplayProgressBar("Tank Flippers", "Baking the Asset Store packs into the game's toon look...", 0.5f);
+                    Bake(quiet: true);
+                }
                 finally { EditorUtility.ClearProgressBar(); }
             };
         }
@@ -82,13 +92,21 @@ namespace TF
             public readonly List<Vector3> n = new List<Vector3>();
             public readonly List<Color32> c = new List<Color32>();
             public int Count => v.Count;
-            public void Add(Geo o) { v.AddRange(o.v); n.AddRange(o.n); c.AddRange(o.c); }
+
+            public void Add(Geo o)
+            {
+                v.AddRange(o.v);
+                n.AddRange(o.n);
+                c.AddRange(o.c);
+            }
+
             public Bounds Bounds()
             {
                 var b = new Bounds(v.Count > 0 ? v[0] : Vector3.zero, Vector3.zero);
                 foreach (var p in v) b.Encapsulate(p);
                 return b;
             }
+
             public Geo Moved(Matrix4x4 m)
             {
                 var g = new Geo();
@@ -104,10 +122,14 @@ namespace TF
                     }
                 return g;
             }
+
             public Mesh ToMesh(string name)
             {
-                var m = new Mesh { name = name, indexFormat = v.Count > 65000 ? UnityEngine.Rendering.IndexFormat.UInt32 : UnityEngine.Rendering.IndexFormat.UInt16 };
-                m.SetVertices(v); m.SetNormals(n); m.SetColors(c);
+                var m = new Mesh { name = name, indexFormat = v.Count > 65000 ? UnityEngine.Rendering.IndexFormat.UInt32
+                    : UnityEngine.Rendering.IndexFormat.UInt16 };
+                m.SetVertices(v);
+                m.SetNormals(n);
+                m.SetColors(c);
                 var t = new int[v.Count];
                 for (int i = 0; i < t.Length; i++) t[i] = i;
                 m.SetTriangles(t, 0);
@@ -116,7 +138,8 @@ namespace TF
             }
         }
 
-        static readonly Dictionary<Texture2D, (Color[] px, int w, int h)> pixelCache = new Dictionary<Texture2D, (Color[] px, int w, int h)>();
+        static readonly Dictionary<Texture2D, (Color[] px, int w, int h)> pixelCache =
+            new Dictionary<Texture2D, (Color[] px, int w, int h)>();
 
         /// <summary>The prefab's LOD0 meshes (those `take` accepts) in prefab-root space, one vertex per triangle corner.
         /// `faceColour`: one texture sample per triangle (palette textures, where a corner may sit on a swatch edge);
@@ -136,11 +159,15 @@ namespace TF
                 var toRoot = root.worldToLocalMatrix * mf.transform.localToWorldMatrix;
                 var nm = toRoot.inverse.transpose;
                 bool flip = toRoot.determinant < 0;
-                var v = mesh.vertices; var nn = mesh.normals; var uv = mesh.uv; var vc = mesh.colors;
+                var v = mesh.vertices;
+                var nn = mesh.normals;
+                var uv = mesh.uv;
+                var vc = mesh.colors;
                 for (int s = 0; s < mesh.subMeshCount; s++)
                 {
                     var mat = s < mats.Length ? mats[s] : (mats.Length > 0 ? mats[mats.Length - 1] : null);
-                    Texture2D tex = null; Color tint = Color.white;
+                    Texture2D tex = null;
+                    Color tint = Color.white;
                     if (mat != null)
                     {
                         if (mat.HasProperty("_BaseMap")) tex = mat.GetTexture("_BaseMap") as Texture2D;
@@ -149,11 +176,16 @@ namespace TF
                         else if (mat.HasProperty("_Color")) tint = mat.GetColor("_Color");
                     }
                     (Color[] px, int w, int h) pix = default;
-                    if (tex != null && !pixelCache.TryGetValue(tex, out pix)) { pix = Pixels(tex); pixelCache[tex] = pix; }
+                    if (tex != null && !pixelCache.TryGetValue(tex, out pix))
+                    {
+                        pix = Pixels(tex);
+                        pixelCache[tex] = pix;
+                    }
                     Color Sample(Vector2 u)
                     {
                         if (pix.px == null) return Color.white;
-                        int x = Mathf.Clamp((int)(Mathf.Repeat(u.x, 1f) * pix.w), 0, pix.w - 1), y = Mathf.Clamp((int)(Mathf.Repeat(u.y, 1f) * pix.h), 0, pix.h - 1);
+                        int x = Mathf.Clamp((int)(Mathf.Repeat(u.x, 1f) * pix.w), 0, pix.w - 1),
+                            y = Mathf.Clamp((int)(Mathf.Repeat(u.y, 1f) * pix.h), 0, pix.h - 1);
                         return pix.px[y * pix.w + x];
                     }
                     var idx = mesh.GetTriangles(s);
@@ -190,17 +222,21 @@ namespace TF
             var ti = AssetImporter.GetAtPath(AssetDatabase.GetAssetPath(tex)) as TextureImporter;
             if (ti != null && !ti.isReadable)
             {
-                ti.isReadable = true; ti.SaveAndReimport();
+                ti.isReadable = true;
+                ti.SaveAndReimport();
                 tex = AssetDatabase.LoadAssetAtPath<Texture2D>(AssetDatabase.GetAssetPath(tex));
                 if (tex != null && tex.isReadable) return (tex.GetPixels(), tex.width, tex.height);
             }
             int w = tex.width, h = tex.height;
             var rt = RenderTexture.GetTemporary(w, h, 0, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB);
             Graphics.Blit(tex, rt);
-            var prev = RenderTexture.active; RenderTexture.active = rt;
+            var prev = RenderTexture.active;
+            RenderTexture.active = rt;
             var t2 = new Texture2D(w, h, TextureFormat.RGBA32, false);
-            t2.ReadPixels(new Rect(0, 0, w, h), 0, 0); t2.Apply();
-            RenderTexture.active = prev; RenderTexture.ReleaseTemporary(rt);
+            t2.ReadPixels(new Rect(0, 0, w, h), 0, 0);
+            t2.Apply();
+            RenderTexture.active = prev;
+            RenderTexture.ReleaseTemporary(rt);
             var px = t2.GetPixels();
             UnityEngine.Object.DestroyImmediate(t2);
             return (px, w, h);
@@ -215,7 +251,8 @@ namespace TF
                 Color.RGBToHSV(c, out float h, out float s, out float v);
                 s = Mathf.Clamp01(s * sat);
                 v = Mathf.Clamp01(v + (1f - v) * lift);
-                var o = Color.HSVToRGB(h, s, v); o.a = 1f;
+                var o = Color.HSVToRGB(h, s, v);
+                o.a = 1f;
                 g.c[i] = o;
             }
         }
@@ -236,19 +273,26 @@ namespace TF
             .OrderBy(p => p, StringComparer.OrdinalIgnoreCase)
             .ToList();
 
-        static float Median(List<float> l) { if (l.Count == 0) return 0; var s = l.OrderBy(x => x).ToList(); return s[s.Count / 2]; }
+        static float Median(List<float> l)
+        {
+            if (l.Count == 0) return 0;
+            var s = l.OrderBy(x => x).ToList();
+            return s[s.Count / 2];
+        }
 
         // ------------------------------------------------------------------ cars
         static bool IsWheel(MeshFilter mf)
         {
             string n = mf.gameObject.name;
             var p = mf.transform.parent;
-            return (n.Length >= 3 && n[0] == 'W' && (n[1] == 'F' || n[1] == 'R')) || (p != null && p.name.IndexOf("wheel", StringComparison.OrdinalIgnoreCase) >= 0);
+            return (n.Length >= 3 && n[0] == 'W' && (n[1] == 'F' || n[1] == 'R'))
+                || (p != null && p.name.IndexOf("wheel", StringComparison.OrdinalIgnoreCase) >= 0);
         }
 
         static void Cars(List<string> rep)
         {
-            var list = Prefabs("VEHICLE TOON PACK").Where(p => Path.GetFileNameWithoutExtension(p).StartsWith("CAR", StringComparison.OrdinalIgnoreCase)).ToList();
+            var list = Prefabs("VEHICLE TOON PACK")
+                .Where(p => Path.GetFileNameWithoutExtension(p).StartsWith("CAR", StringComparison.OrdinalIgnoreCase)).ToList();
             if (list.Count == 0) { rep.Add("vehicle pack: not imported (keeps the procedural cars)"); return; }
             var cars = new List<(string name, Geo body, Geo[] wheels)>();
             foreach (var p in list)
@@ -261,7 +305,11 @@ namespace TF
                 var wheels = names.Select(wn => Gather(prefab, mf => mf.gameObject.name == wn, true)).ToArray();
                 var front = names.Select((n, i) => (n, i)).Where(x => x.n.Length > 1 && x.n[1] == 'F').Select(x => x.i).ToList();
                 var rear = names.Select((n, i) => (n, i)).Where(x => x.n.Length > 1 && x.n[1] == 'R').Select(x => x.i).ToList();
-                if (body.Count == 0 || wheels.Length < 4 || wheels.Any(w => w.Count == 0) || front.Count == 0 || rear.Count == 0) { rep.Add(Path.GetFileName(p) + ": unexpected layout, skipped"); continue; }
+                if (body.Count == 0 || wheels.Length < 4 || wheels.Any(w => w.Count == 0) || front.Count == 0 || rear.Count == 0)
+                {
+                    rep.Add(Path.GetFileName(p) + ": unexpected layout, skipped");
+                    continue;
+                }
                 // front = +z: the pack's front wheels may sit on either end
                 float fz = front.Average(i => wheels[i].Bounds().center.z), rz = rear.Average(i => wheels[i].Bounds().center.z);
                 if (fz < rz)
@@ -287,13 +335,16 @@ namespace TF
                 var stretch = Matrix4x4.Scale(new Vector3(1, 1, CarStretch));
                 var body = body0.Moved(stretch * m);
                 Stylise(body, 1.08f, 0.04f);
-                var full = new Geo(); full.Add(body);
-                var centres = new Vector3[wheels0.Length]; float rad = 0;
+                var full = new Geo();
+                full.Add(body);
+                var centres = new Vector3[wheels0.Length];
+                float rad = 0;
                 for (int i = 0; i < wheels0.Length; i++)
                 {
                     var w = wheels0[i].Moved(m);
                     var wb = w.Bounds();
-                    var c = wb.center; c.z *= CarStretch;
+                    var c = wb.center;
+                    c.z *= CarStretch;
                     w = w.Moved(Matrix4x4.Translate(new Vector3(0, 0, c.z - wb.center.z)));
                     Stylise(w, 1f, 0.02f);
                     full.Add(w);
@@ -304,10 +355,12 @@ namespace TF
                 Save(body.ToMesh(name + "_Body"), "Cars", name + "_Body");
                 Save(full.ToMesh(name), "Cars", name);
                 var fb = full.Bounds();
-                info.Append(name).Append(' ').Append(F(fb.size.z)).Append(' ').Append(F(fb.size.x)).Append(' ').Append(F(fb.size.y)).Append(' ').Append(F(rad)).Append(' ').Append(centres.Length);
+                info.Append(name).Append(' ').Append(F(fb.size.z)).Append(' ').Append(F(fb.size.x)).Append(' ').Append(F(fb.size.y))
+                    .Append(' ').Append(F(rad)).Append(' ').Append(centres.Length);
                 foreach (var c in centres) info.Append(' ').Append(F(c.x)).Append(' ').Append(F(c.y)).Append(' ').Append(F(c.z));
                 info.AppendLine();
-                rep.Add(name + ": " + F(fb.size.z) + " x " + F(fb.size.x) + " x " + F(fb.size.y) + " m, " + centres.Length + " wheels, " + full.Count + " verts");
+                rep.Add(name + ": " + F(fb.size.z) + " x " + F(fb.size.x) + " x " + F(fb.size.y) + " m, " + centres.Length + " wheels, "
+                    + full.Count + " verts");
             }
             File.WriteAllText(Out + "/Cars/cars.txt", info.ToString());
             AssetDatabase.ImportAsset(Out + "/Cars/cars.txt");
@@ -337,9 +390,14 @@ namespace TF
         static void Nature(List<string> rep)
         {
             var all = Prefabs("Pandazole").Where(p => p.IndexOf("/Prefabs/", StringComparison.OrdinalIgnoreCase) >= 0).ToList();
-            if (all.Count == 0) { rep.Add("nature pack: not imported (keeps the procedural trees and plants)"); return; }
+            if (all.Count == 0)
+            {
+                rep.Add("nature pack: not imported (keeps the procedural trees and plants)");
+                return;
+            }
             float treeScale = 1f;
-            int total = 0; long verts = 0;
+            int total = 0;
+            long verts = 0;
             foreach (var (prefix, must, target) in NatureFams)
             {
                 var files = all.Where(p =>
@@ -350,7 +408,10 @@ namespace TF
                     return must == null || f.EndsWith(must, StringComparison.OrdinalIgnoreCase);
                 }).ToList();
                 if (files.Count == 0) continue;
-                var geos = files.Select(p => (Path.GetFileNameWithoutExtension(p), Gather(AssetDatabase.LoadAssetAtPath<GameObject>(p), null, false))).Where(x => x.Item2.Count > 0).ToList();
+                var geos =
+                    files.Select(
+                        p => (Path.GetFileNameWithoutExtension(p), Gather(AssetDatabase.LoadAssetAtPath<GameObject>(p), null, false)))
+                        .Where(x => x.Item2.Count > 0).ToList();
                 float nativeH = Median(geos.Select(x => x.Item2.Bounds().size.y).ToList());
                 float s = target > 0 ? target / Mathf.Max(nativeH, 1e-4f) : treeScale;
                 if (prefix == "Tree_" && must == "_Spring") treeScale = s;
@@ -364,16 +425,20 @@ namespace TF
                     Stylise(g, 1.06f, 0.03f);
                     Save(g.ToMesh(name), "Nature", name);
                     heights.Add(b.size.y * s);
-                    total++; verts += g.Count;
+                    total++;
+                    verts += g.Count;
                 }
-                rep.Add(prefix + (must ?? "") + ": " + geos.Count + " models, height " + F(heights.Min()) + "-" + F(heights.Max()) + " m (median " + F(Median(heights)) + "), native median " + F(nativeH) + ", ~" + (verts / Math.Max(1, total)) + " verts each so far");
+                rep.Add(prefix + (must ?? "") + ": " + geos.Count + " models, height " + F(heights.Min()) + "-" + F(heights.Max())
+                    + " m (median " + F(Median(heights)) + "), native median " + F(nativeH) + ", ~" + (verts / Math.Max(1, total))
+                    + " verts each so far");
             }
             rep.Add("nature: " + total + " models baked");
         }
 
         // ------------------------------------------------------------------ ocean (decor for the fish tanks)
         // words that mark a prefab as part of an ocean / ship pack (any Asset Store folder but the two above)
-        static readonly string[] OceanWords = { "ocean", "sea", "ship", "boat", "pirate", "marine", "underwater", "nautic", "sail", "galleon", "wreck", "island", "beach" };
+        static readonly string[] OceanWords = { "ocean", "sea", "ship", "boat", "pirate", "marine", "underwater", "nautic", "sail",
+            "galleon", "wreck", "island", "beach" };
         // which decor each pack model becomes. size 0: it replaces a procedural model and is fitted evenly into that
         // model's bounds (turned 90 degrees if that fits better). size > 0: its own decor item, its longest side = size (m),
         // small enough for a standard tank. The procedural fallbacks in PropArt have about the same proportions.
@@ -382,7 +447,8 @@ namespace TF
             (PM.ShipWreck, "CrashedShip", 0), (PM.TreasureChest, "Chest", 0), (PM.Anemone, "Anemone", 0),
             (PM.PirateShip, "PirateShip", 0.32f), (PM.Submarine, "Submarine", 0.22f), (PM.SeaMine, "SeaMine", 0.2f),
             (PM.SeaBase, "UnderwaterBase", 0.3f), (PM.OldChest, "ChestOld", 0.125f), (PM.Rowboat, "SmallBoat", 0.26f),
-            (PM.Buoy, "Buoy", 0.16f), (PM.ReefCoral, "Coral", 0.26f), (PM.CoralSprig, "SmallCoral", 0.14f), (PM.SeaGrass, "LongPlant", 0.24f),
+            (PM.Buoy, "Buoy", 0.16f), (PM.ReefCoral, "Coral", 0.26f), (PM.CoralSprig, "SmallCoral", 0.14f),
+            (PM.SeaGrass, "LongPlant", 0.24f),
         };
         // older ocean packs without those names: words in the prefab name, fitted into these models
         static readonly (PM m, string[] words)[] OceanMap =
@@ -394,8 +460,10 @@ namespace TF
         };
 
         public static List<string> OceanPrefabs() => AssetDatabase.FindAssets("t:Prefab").Select(AssetDatabase.GUIDToAssetPath)
-            .Where(p => p.StartsWith("Assets/") && !p.StartsWith("Assets/TankFlippers") && p.IndexOf("Pandazole", StringComparison.OrdinalIgnoreCase) < 0
-                && p.IndexOf("VEHICLE TOON", StringComparison.OrdinalIgnoreCase) < 0 && p.IndexOf("TextMesh Pro", StringComparison.OrdinalIgnoreCase) < 0
+            .Where(p => p.StartsWith("Assets/") && !p.StartsWith("Assets/TankFlippers")
+                && p.IndexOf("Pandazole", StringComparison.OrdinalIgnoreCase) < 0
+                && p.IndexOf("VEHICLE TOON", StringComparison.OrdinalIgnoreCase) < 0
+                && p.IndexOf("TextMesh Pro", StringComparison.OrdinalIgnoreCase) < 0
                 && OceanWords.Any(w => p.IndexOf(w, StringComparison.OrdinalIgnoreCase) >= 0))
             .OrderBy(p => p, StringComparer.OrdinalIgnoreCase).ToList();
 
@@ -412,14 +480,17 @@ namespace TF
                 geos[p] = g;
                 var b = g.Bounds();
                 float s = 0.32f / Mathf.Max(0.001f, Mathf.Max(b.size.x, Mathf.Max(b.size.y, b.size.z)));
-                var fitted = g.Moved(Matrix4x4.Scale(Vector3.one * s) * Matrix4x4.Translate(new Vector3(-b.center.x, -b.min.y, -b.center.z)));
+                var fitted =
+                    g.Moved(Matrix4x4.Scale(Vector3.one * s) * Matrix4x4.Translate(new Vector3(-b.center.x, -b.min.y, -b.center.z)));
                 Stylise(fitted, 1.08f, 0.04f);
-                string name = "Ocean_" + new string(Path.GetFileNameWithoutExtension(p).Select(ch => char.IsLetterOrDigit(ch) ? ch : '_').ToArray());
+                string name = "Ocean_" + new string(Path.GetFileNameWithoutExtension(p).Select(ch => char.IsLetterOrDigit(ch) ? ch : '_')
+                    .ToArray());
                 Save(fitted.ToMesh(name), "Ocean", name);
             }
             rep.Add("ocean pack: " + geos.Count + " models (PackArt/Ocean)");
             var done = new HashSet<PM>();
-            string Find(Func<string, bool> ok) => geos.Keys.Where(p => ok(Path.GetFileNameWithoutExtension(p))).OrderByDescending(p => geos[p].Count).FirstOrDefault();
+            string Find(Func<string, bool> ok) => geos.Keys.Where(p => ok(Path.GetFileNameWithoutExtension(p)))
+                .OrderByDescending(p => geos[p].Count).FirstOrDefault();
             foreach (var (m, prefab, size) in OceanItems)
             {
                 string pick = Find(n => n.Equals(prefab, StringComparison.OrdinalIgnoreCase));
@@ -433,7 +504,8 @@ namespace TF
                 if (done.Contains(m)) continue;
                 string pick = Find(n => words.Any(w => n.IndexOf(w, StringComparison.OrdinalIgnoreCase) >= 0));
                 if (pick == null) continue;
-                rep.Add(m + " <- " + Path.GetFileNameWithoutExtension(pick) + " (scaled x" + F(SaveFitted(m, geos[pick])) + " to fit the tank)");
+                rep.Add(m + " <- " + Path.GetFileNameWithoutExtension(pick) + " (scaled x" + F(SaveFitted(m, geos[pick]))
+                    + " to fit the tank)");
             }
         }
 
@@ -454,9 +526,16 @@ namespace TF
             var fit = PropArt.Get(m).bounds;
             var b = g.Bounds();
             // turn it 90 degrees if its long side then lines up with the box's
-            if ((b.size.x > b.size.z) != (fit.size.x > fit.size.z)) { g = g.Moved(Matrix4x4.Rotate(Quaternion.Euler(0, 90, 0))); b = g.Bounds(); }
-            float s = Mathf.Min(fit.size.x / Mathf.Max(1e-4f, b.size.x), Mathf.Min(fit.size.y / Mathf.Max(1e-4f, b.size.y), fit.size.z / Mathf.Max(1e-4f, b.size.z)));
-            var fitted = g.Moved(Matrix4x4.Translate(new Vector3(fit.center.x, fit.min.y, fit.center.z)) * Matrix4x4.Scale(Vector3.one * s) * Matrix4x4.Translate(new Vector3(-b.center.x, -b.min.y, -b.center.z)));
+            if ((b.size.x > b.size.z) != (fit.size.x > fit.size.z))
+            {
+                g = g.Moved(Matrix4x4.Rotate(Quaternion.Euler(0, 90, 0)));
+                b = g.Bounds();
+            }
+            float s = Mathf.Min(fit.size.x / Mathf.Max(1e-4f, b.size.x),
+                Mathf.Min(fit.size.y / Mathf.Max(1e-4f, b.size.y), fit.size.z / Mathf.Max(1e-4f, b.size.z)));
+            var fitted =
+                g.Moved(Matrix4x4.Translate(new Vector3(fit.center.x, fit.min.y, fit.center.z)) * Matrix4x4.Scale(Vector3.one * s)
+                    * Matrix4x4.Translate(new Vector3(-b.center.x, -b.min.y, -b.center.z)));
             Stylise(fitted, 1.08f, 0.04f);
             var mesh = fitted.ToMesh(m.ToString());
             mesh.bounds = fit;

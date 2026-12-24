@@ -1,19 +1,43 @@
 namespace TF
 {
-    /// <summary>The pieces of the aquascapes as things to buy (models: Tools/blender/s_scapes.py, s_plants.py; the finished pictures: Game/Scapes.cs).</summary>
+    /// <summary>The pieces of the aquascapes as things to buy (models: Tools/blender/s_scapes.py, s_plants.py; the finished pictures:
+    /// Game/Scapes.cs).</summary>
     public static class ScapeItems
     {
-        public struct Row { public PM m; public string name, desc, theme; public int price, level, beauty; public bool plant, land; public Water water; }
-        static Row S(PM m, string n, int p, int lv, int b, string d, string th = "nature") => new Row { m = m, name = n, price = p, level = lv, beauty = b, desc = d, theme = th };
-        static Row F(PM m, string n, int p, int lv, int b, string d, string th = "nature") { var r = S(m, n, p, lv, b, d, th); r.plant = true; r.water = Water.Fresh; return r; }
-        static Row L(PM m, string n, int p, int lv, int b, string d, string th = "tropic") { var r = S(m, n, p, lv, b, d, th); r.land = true; return r; }
+        public struct Row
+        {
+            public PM m;
+            public string name, desc, theme;
+            public int price, level, beauty;
+            public bool plant, land;
+            public Water water;
+        }
+
+        static Row S(PM m, string n, int p, int lv, int b, string d, string th = "nature") =>
+            new Row { m = m, name = n, price = p, level = lv, beauty = b, desc = d, theme = th };
+
+        static Row F(PM m, string n, int p, int lv, int b, string d, string th = "nature")
+        {
+            var r = S(m, n, p, lv, b, d, th);
+            r.plant = true;
+            r.water = Water.Fresh;
+            return r;
+        }
+
+        static Row L(PM m, string n, int p, int lv, int b, string d, string th = "tropic")
+        {
+            var r = S(m, n, p, lv, b, d, th);
+            r.land = true;
+            return r;
+        }
 
         /// <summary>In the order of the PM values. Saved by position: new ones go at the END (with their own loop in ItemDB).</summary>
         public static readonly Row[] All =
         {
             S(PM.S_ZenStones, "Garden Stones", 34, 0, 5, "Flat, grey and at peace with themselves.", "zen"),
             S(PM.S_ZenUpright, "Standing Stones", 38, 1, 5, "Three friends who stopped talking a thousand years ago.", "zen"),
-            S(PM.S_ZenBranch, "Reaching Branch", 62, 1, 7, "Seventy centimetres of dark driftwood, pointing at something important.", "zen"),
+            S(PM.S_ZenBranch, "Reaching Branch", 62, 1, 7, "Seventy centimetres of dark driftwood, pointing at something important.",
+                "zen"),
             S(PM.S_ZenStump, "Bent Stump", 44, 1, 5, "It grew round a problem instead of through it.", "zen"),
             S(PM.S_MossIsland, "Moss Island", 24, 0, 4, "Four little hills of moss. Fits wherever something is missing.", "zen"),
             S(PM.S_ArchLeft, "Rooted Hill, Left", 78, 3, 7, "Stones held together by roots. Or the other way round."),
@@ -36,7 +60,8 @@ namespace TF
             S(PM.S_Boulders, "Cracked Boulders", 42, 0, 5, "Round, green-grey and older than the tank, the house and the street."),
             S(PM.S_Stones, "Loose Stones", 14, 0, 2, "A handful of stones that look as if nobody put them there."),
             S(PM.S_JungleRoot, "Jungle Root", 92, 3, 9, "A mighty root with a grass wig. Do not mention the wig."),
-            S(PM.S_PotShelf, "Windowsill Shelf", 68, 2, 7, "Three pots on a board above the water. The fish get the shade, you get the leaves.", "goofy"),
+            S(PM.S_PotShelf, "Windowsill Shelf", 68, 2, 7,
+                "Three pots on a board above the water. The fish get the shade, you get the leaves.", "goofy"),
             S(PM.S_MarshTangle, "Marsh Tangle", 74, 2, 8, "A bit of swamp to go: roots, ferns and mystery."),
             S(PM.S_RootKnot, "Red Root Knot", 128, 4, 11, "A knot of roots with a red moss hairdo. The barber is a snail."),
             S(PM.S_LeafBush, "Leafy Bush", 46, 1, 6, "So green it hums."),
@@ -49,7 +74,8 @@ namespace TF
 
             L(PM.S_SlateWallL, "Canyon Side, Left", 92, 3, 9, "Wet slate and wild moss for the left pane."),
             L(PM.S_SlateWallR, "Canyon Side, Right", 92, 3, 9, "Wet slate and wild moss for the right pane."),
-            L(PM.S_SlateBridge, "Slate Bridge", 84, 3, 8, "Stacked by hand, held by moss and optimism. Dark underneath: prime real estate."),
+            L(PM.S_SlateBridge, "Slate Bridge", 84, 3, 8,
+                "Stacked by hand, held by moss and optimism. Dark underneath: prime real estate."),
             L(PM.S_SlatePool, "Slate Pool", 46, 2, 6, "A black little pool between stones. Frogs charge admission."),
             L(PM.S_RootTrunk, "Fallen Trunk", 96, 3, 9, "Bleached driftwood that came down in a storm and stayed."),
             L(PM.S_RootWall, "Peat Bank", 82, 3, 8, "Earth, bark and moss, stacked against the back wall."),

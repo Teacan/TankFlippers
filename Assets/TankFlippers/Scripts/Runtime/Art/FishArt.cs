@@ -23,7 +23,10 @@ namespace TF
         public static FishVisual Get(FishSpecies s)
         {
             if (cache.TryGetValue(s.id, out var v)) return v;
-            v = s.critter != null ? new FishVisual { mesh = CritterArt.Still(s.critter), body = CritterArt.Mat(s.critter), parts = CritterArt.Mat(s.critter) } : s.blend != null ? Modelled(s) : Build(s);
+            v = s.critter != null ? new FishVisual { mesh = CritterArt.Still(s.critter), body = CritterArt.Mat(s.critter),
+                parts = CritterArt.Mat(s.critter) }
+                : s.blend != null ? Modelled(s)
+                : Build(s);
             cache[s.id] = v;
             return v;
         }
@@ -31,8 +34,13 @@ namespace TF
         /// <summary>A fish from Blender: the shader bends it like the others (a shrimp only paddles).</summary>
         static FishVisual Modelled(FishSpecies s)
         {
-            var t = BlendArt.Tex(string.IsNullOrEmpty(s.skin) ? s.blend : s.blend + "_" + s.skin); if (t == null) t = BlendArt.Tex(s.blend); var m = Mats.Toon(Color.white, t, false, 0.18f, 0.3f, "poolfish"); bool shrimp = s.blend == "CherryShrimp";
-            return new FishVisual { mesh = BlendArt.Mesh(s.blend), body = m, parts = m, swimAmp = shrimp ? 0.012f : s.blend == "SilverMono" || s.blend == "MarbledHatchetfish" ? 0.035f : 0.05f, swimFreq = 5.5f, flap = 0f };
+            var t = BlendArt.Tex(string.IsNullOrEmpty(s.skin) ? s.blend : s.blend + "_" + s.skin);
+            if (t == null) t = BlendArt.Tex(s.blend);
+            var m = Mats.Toon(Color.white, t, false, 0.18f, 0.3f, "poolfish");
+            bool shrimp = s.blend == "CherryShrimp";
+            return new FishVisual { mesh = BlendArt.Mesh(s.blend), body = m, parts = m, swimAmp = shrimp ? 0.012f
+                : s.blend == "SilverMono" || s.blend == "MarbledHatchetfish" ? 0.035f
+                : 0.05f, swimFreq = 5.5f, flap = 0f };
         }
 
         // ------------------------------------------------------------------ body model
@@ -118,20 +126,42 @@ namespace TF
             m.peak = Mathf.Clamp(s.peak, 0.25f, 0.8f);
             m.nose = s.nose;
             m.ped = 0.2f;
-            m.eTop = 2f; m.eBot = 2f;
+            m.eTop = 2f;
+            m.eBot = 2f;
             m.bellyScale = s.behave == Behave.Bottom ? 0.75f : 1f;
             switch (s.body)
             {
                 case Body.Eel: m.ped = 0.45f; m.peak = 0.6f; break;
-                case Body.Ray: m.ray = true; m.H = s.height * 0.5f; m.W = s.width * 0.5f; break;
+                case Body.Ray:
+                    m.ray = true;
+                    m.H = s.height * 0.5f;
+                    m.W = s.width * 0.5f;
+                    break;
                 case Body.Round: m.ped = 0.18f; break;
-                case Body.Box: m.eTop = 7f; m.eBot = 7f; m.ped = 0.3f; m.nose = 1f; m.peak = 0.5f; break;
+                case Body.Box:
+                    m.eTop = 7f;
+                    m.eBot = 7f;
+                    m.ped = 0.3f;
+                    m.nose = 1f;
+                    m.peak = 0.5f;
+                    break;
                 case Body.Blob: m.ped = 0.25f; m.bellyScale = 1.15f; break;
                 case Body.Shark: m.ped = 0.12f; break;
                 case Body.Disc: m.ped = 0.14f; break;
-                case Body.Bread: m.eTop = 2.3f; m.eBot = 9f; m.ped = 0.55f; m.peak = 0.5f; m.nose = 1f; break;
+                case Body.Bread:
+                    m.eTop = 2.3f;
+                    m.eBot = 9f;
+                    m.ped = 0.55f;
+                    m.peak = 0.5f;
+                    m.nose = 1f;
+                    break;
                 case Body.Axolotl: m.ped = 0.35f; m.eBot = 3f; break;
-                case Body.Banana: m.ped = 0.35f; m.peak = 0.5f; m.nose = 0.3f; m.bend = 1f; break;
+                case Body.Banana:
+                    m.ped = 0.35f;
+                    m.peak = 0.5f;
+                    m.nose = 0.3f;
+                    m.bend = 1f;
+                    break;
             }
             return m;
         }
@@ -169,7 +199,12 @@ namespace TF
             var tex = BodyTexture(s);
             vis.body = Mats.Toon(Color.white, tex, false, 0.35f, 0.12f, "fish" + s.id);
             vis.parts = Mats.VertexCullOff;
-            vis.swimAmp = s.body == Body.Eel ? 0.09f : s.body == Body.Ray ? 0.015f : s.body == Body.Round || s.body == Body.Box ? 0.03f : s.body == Body.Rock ? 0f : s.body == Body.Seahorse ? 0.015f : 0.055f;
+            vis.swimAmp = s.body == Body.Eel ? 0.09f
+                : s.body == Body.Ray ? 0.015f
+                : s.body == Body.Round || s.body == Body.Box ? 0.03f
+                : s.body == Body.Rock ? 0f
+                : s.body == Body.Seahorse ? 0.015f
+                : 0.055f;
             vis.swimFreq = s.body == Body.Eel ? 11f : 5.5f;
             vis.flap = s.body == Body.Ray ? 0.12f : 0f;
             return vis;
@@ -239,9 +274,11 @@ namespace TF
             {
                 float t = (float)i / n; // 0 = tail tip, 1 = neck
                 float y = Mathf.Lerp(-0.55f, 0.32f, t);
-                float z = -0.18f * Mathf.Sin(t * Mathf.PI * 1.2f) + (t < 0.25f ? 0.25f * Mathf.Pow(1 - t / 0.25f, 2) * Mathf.Sin((1 - t / 0.25f) * 4f) : 0);
+                float z = -0.18f * Mathf.Sin(t * Mathf.PI * 1.2f)
+                    + (t < 0.25f ? 0.25f * Mathf.Pow(1 - t / 0.25f, 2) * Mathf.Sin((1 - t / 0.25f) * 4f) : 0);
                 path.Add(new Vector3(0, y, z));
-                float r = t < 0.3f ? Mathf.Lerp(0.015f, 0.06f, t / 0.3f) : Mathf.Lerp(0.06f, 0.13f, Mathf.Sin((t - 0.3f) / 0.7f * Mathf.PI * 0.85f));
+                float r = t < 0.3f ? Mathf.Lerp(0.015f, 0.06f, t / 0.3f)
+                    : Mathf.Lerp(0.06f, 0.13f, Mathf.Sin((t - 0.3f) / 0.7f * Mathf.PI * 0.85f));
                 if (t > 0.9f) r *= Mathf.Lerp(1f, 0.7f, (t - 0.9f) / 0.1f);
                 rad.Add(r);
             }
@@ -253,7 +290,8 @@ namespace TF
             mb.Sub(1);
             Color32 bc = s.c1, dc = s.c3;
             // snout
-            var sp = new List<Vector3> { head + new Vector3(0, 0, 0.05f), head + new Vector3(0, -0.02f, 0.14f), head + new Vector3(0, -0.04f, 0.24f) };
+            var sp = new List<Vector3> { head + new Vector3(0, 0, 0.05f), head + new Vector3(0, -0.02f, 0.14f),
+                head + new Vector3(0, -0.04f, 0.24f) };
             mb.Tube(sp, new List<float> { 0.045f, 0.03f, 0.03f }, 10, bc);
             // crown
             for (int i = 0; i < 4; i++) mb.Cone(head + new Vector3(0, 0.08f, -0.02f - i * 0.025f), 0.05f, 0.018f, 6, dc);
@@ -316,7 +354,8 @@ namespace TF
             if (s.body == Body.Ray)
             {
                 // whip tail
-                var path = new List<Vector3>(); var rad = new List<float>();
+                var path = new List<Vector3>();
+                var rad = new List<float>();
                 float L = 0.6f * s.tailSize;
                 for (int i = 0; i <= 10; i++)
                 {
@@ -342,47 +381,56 @@ namespace TF
                     case Tail.Fork:
                         {
                             float fork = 1f - 0.6f * Mathf.Pow(1 - Mathf.Abs(ang), 2f);
-                            y = ang * h * 1.05f; z = -L2 * fork * (0.6f + 0.4f * Mathf.Abs(ang));
+                            y = ang * h * 1.05f;
+                            z = -L2 * fork * (0.6f + 0.4f * Mathf.Abs(ang));
                             break;
                         }
                     case Tail.Crescent:
                         {
                             float fork = 1f - 0.75f * Mathf.Pow(1 - Mathf.Abs(ang), 1.5f);
-                            y = ang * h * 1.3f; z = -L2 * fork;
+                            y = ang * h * 1.3f;
+                            z = -L2 * fork;
                             break;
                         }
                     case Tail.Lyre:
                         {
                             float fork = 1f - 0.65f * Mathf.Pow(1 - Mathf.Abs(ang), 2f);
                             float tip = Mathf.Pow(Mathf.Abs(ang), 6f) * 0.9f;
-                            y = ang * h * 1.15f; z = -L2 * (fork + tip);
+                            y = ang * h * 1.15f;
+                            z = -L2 * (fork + tip);
                             break;
                         }
                     case Tail.Round:
-                        y = ang * h * 0.9f; z = -L2 * 0.85f * Mathf.Sqrt(Mathf.Max(0, 1 - ang * ang * 0.6f));
+                        y = ang * h * 0.9f;
+                        z = -L2 * 0.85f * Mathf.Sqrt(Mathf.Max(0, 1 - ang * ang * 0.6f));
                         break;
                     case Tail.Fan:
-                        y = ang * h * 1.5f; z = -L2 * 1.1f * Mathf.Sqrt(Mathf.Max(0, 1 - ang * ang * 0.4f));
+                        y = ang * h * 1.5f;
+                        z = -L2 * 1.1f * Mathf.Sqrt(Mathf.Max(0, 1 - ang * ang * 0.4f));
                         break;
                     case Tail.Veil:
                         {
-                            y = ang * h * 1.3f - (1 - Mathf.Abs(ang)) * 0.1f; z = -L2 * 1.5f * (0.8f + 0.2f * Mathf.Sin(a * 9f)) * Mathf.Sqrt(Mathf.Max(0, 1 - ang * ang * 0.3f));
+                            y = ang * h * 1.3f - (1 - Mathf.Abs(ang)) * 0.1f;
+                            z = -L2 * 1.5f * (0.8f + 0.2f * Mathf.Sin(a * 9f)) * Mathf.Sqrt(Mathf.Max(0, 1 - ang * ang * 0.3f));
                             y -= Mathf.Abs(z) * 0.25f; // droop
                             break;
                         }
                     case Tail.Sword:
                         {
-                            y = ang * h * 0.9f; z = -L2 * 0.8f * Mathf.Sqrt(Mathf.Max(0, 1 - ang * ang * 0.6f));
+                            y = ang * h * 0.9f;
+                            z = -L2 * 0.8f * Mathf.Sqrt(Mathf.Max(0, 1 - ang * ang * 0.6f));
                             if (ang < -0.6f) z -= L2 * 1.4f * Mathf.Pow((-ang - 0.6f) / 0.4f, 0.8f);
                             break;
                         }
                     case Tail.Point:
-                        y = ang * h * 0.6f; z = -L2 * 1.2f * (1 - Mathf.Abs(ang));
+                        y = ang * h * 0.6f;
+                        z = -L2 * 1.2f * (1 - Mathf.Abs(ang));
                         break;
                     case Tail.Shark:
                         {
                             float up = ang > 0 ? 1.6f : 0.8f;
-                            y = ang * h * up; z = -L2 * (ang > 0 ? 1.4f : 0.7f) * (1 - 0.6f * Mathf.Pow(1 - Mathf.Abs(ang), 2));
+                            y = ang * h * up;
+                            z = -L2 * (ang > 0 ? 1.4f : 0.7f) * (1 - 0.6f * Mathf.Pow(1 - Mathf.Abs(ang), 2));
                             if (ang > 0) z -= ang * 0.05f;
                             break;
                         }
@@ -412,13 +460,42 @@ namespace TF
             float t0, t1, hMul;
             switch (s.dorsal)
             {
-                case Dorsal.Small: t0 = 0.38f; t1 = 0.6f; hMul = 0.6f; break;
-                case Dorsal.Tall: t0 = 0.4f; t1 = 0.62f; hMul = 1.2f; break;
-                case Dorsal.Sail: t0 = 0.28f; t1 = 0.72f; hMul = 1.2f; break;
-                case Dorsal.Spiky: t0 = 0.25f; t1 = 0.7f; hMul = 1.1f; break;
-                case Dorsal.Long: t0 = 0.15f; t1 = 0.68f; hMul = 0.7f; break;
-                case Dorsal.Streamer: t0 = 0.3f; t1 = 0.62f; hMul = 1.5f; break;
-                default: t0 = 0.05f; t1 = 0.7f; hMul = 0.35f; break; // eel ridge
+                case Dorsal.Small:
+                    t0 = 0.38f;
+                    t1 = 0.6f;
+                    hMul = 0.6f;
+                    break;
+                case Dorsal.Tall:
+                    t0 = 0.4f;
+                    t1 = 0.62f;
+                    hMul = 1.2f;
+                    break;
+                case Dorsal.Sail:
+                    t0 = 0.28f;
+                    t1 = 0.72f;
+                    hMul = 1.2f;
+                    break;
+                case Dorsal.Spiky:
+                    t0 = 0.25f;
+                    t1 = 0.7f;
+                    hMul = 1.1f;
+                    break;
+                case Dorsal.Long:
+                    t0 = 0.15f;
+                    t1 = 0.68f;
+                    hMul = 0.7f;
+                    break;
+                case Dorsal.Streamer:
+                    t0 = 0.3f;
+                    t1 = 0.62f;
+                    hMul = 1.5f;
+                    break;
+                // eel ridge
+                default:
+                    t0 = 0.05f;
+                    t1 = 0.7f;
+                    hMul = 0.35f;
+                    break;
             }
             hMul *= s.dorsalSize;
             int N = 16;
@@ -443,16 +520,19 @@ namespace TF
                 }
                 // sweep back
                 Vector3 tp = b + new Vector3(0, hh * shape, -hh * shape * 0.45f);
-                top.Add(tp); bas.Add(b);
+                top.Add(tp);
+                bas.Add(b);
             }
-            var ci = new List<Color32>(); var co = new List<Color32>();
+            var ci = new List<Color32>();
+            var co = new List<Color32>();
             for (int i = 0; i <= N; i++) { ci.Add(inner); co.Add(outer); }
             mb.Strip(bas, top, ci, co);
             if (s.dorsal == Dorsal.Streamer)
             {
                 // long trailing filament from fin tip
                 Vector3 tip = top[N * 2 / 3];
-                var path = new List<Vector3>(); var rad = new List<float>();
+                var path = new List<Vector3>();
+                var rad = new List<float>();
                 for (int i = 0; i <= 8; i++)
                 {
                     float a = i / 8f;
@@ -472,7 +552,8 @@ namespace TF
             // anal fin (bottom)
             if (s.body != Body.Eel && s.body != Body.Ray && s.body != Body.Bread && s.body != Body.Box)
             {
-                var ab = new List<Vector3>(); var at = new List<Vector3>();
+                var ab = new List<Vector3>();
+                var at = new List<Vector3>();
                 int M = 8;
                 float aHMul = s.body == Body.Disc ? hMul * 0.9f : hMul * 0.45f;
                 for (int i = 0; i <= M; i++)
@@ -481,9 +562,11 @@ namespace TF
                     float t = Mathf.Lerp(0.18f, 0.42f, a);
                     Vector3 b = bm.S(t, Mathf.PI) + new Vector3(0, 0.005f, 0);
                     float hh = Mathf.Max(bm.H, 0.06f) * aHMul * Mathf.Pow(Mathf.Max(0f, Mathf.Sin(a * Mathf.PI)), 0.7f);
-                    ab.Add(b); at.Add(b + new Vector3(0, -hh, -hh * 0.4f));
+                    ab.Add(b);
+                    at.Add(b + new Vector3(0, -hh, -hh * 0.4f));
                 }
-                var c1 = new List<Color32>(); var c2 = new List<Color32>();
+                var c1 = new List<Color32>();
+                var c2 = new List<Color32>();
                 for (int i = 0; i <= M; i++) { c1.Add(inner); c2.Add(outer); }
                 mb.Strip(ab, at, c1, c2);
             }
@@ -536,7 +619,11 @@ namespace TF
         {
             Color32 white = new Color32(250, 250, 245, 255);
             Color32 pupil = s.Has(Feat.Barreleye) ? Mats.Glow(new Color32(60, 255, 120, 255)) : new Color32(12, 12, 18, 255);
-            if (s.name == "Void Tetra") { white = new Color32(5, 5, 8, 255); pupil = Mats.Glow(new Color32(255, 255, 255, 255)); }
+            if (s.name == "Void Tetra")
+            {
+                white = new Color32(5, 5, 8, 255);
+                pupil = Mats.Glow(new Color32(255, 255, 255, 255));
+            }
             if (s.cat == FishCat.Horror && s.name != "Void Tetra" && !s.Has(Feat.Barreleye)) white = new Color32(230, 220, 120, 255);
             mb.Sphere(pos, r, white, 8, 12);
             if (googly)
@@ -585,7 +672,8 @@ namespace TF
             float mr = Mathf.Max(0.012f, Mathf.Min(bm.H, 0.15f) * 0.18f);
             if (s.Has(Feat.TubeSnout))
             {
-                var path = new List<Vector3> { tip + new Vector3(0, 0, -0.04f), tip + new Vector3(0, -0.01f, 0.06f), tip + new Vector3(0, -0.02f, 0.13f) };
+                var path = new List<Vector3> { tip + new Vector3(0, 0, -0.04f), tip + new Vector3(0, -0.01f, 0.06f),
+                    tip + new Vector3(0, -0.02f, 0.13f) };
                 mb.Tube(path, new List<float> { mr * 1.5f, mr * 0.9f, mr * 0.8f }, 10, (Color32)s.c1);
                 tip = path[2];
             }
@@ -619,7 +707,8 @@ namespace TF
                     {
                         float a = i / 10f * Mathf.PI * 2 + ring * 0.3f;
                         float rr = mr * (1.7f - ring * 0.7f);
-                        mb.Cone(new Vector3(Mathf.Cos(a) * rr, 0, Mathf.Sin(a) * rr), mr * 0.5f, mr * 0.18f, 4, new Color32(240, 230, 200, 255));
+                        mb.Cone(new Vector3(Mathf.Cos(a) * rr, 0, Mathf.Sin(a) * rr), mr * 0.5f, mr * 0.18f, 4,
+                            new Color32(240, 230, 200, 255));
                     }
                 mb.Pop();
             }
@@ -634,7 +723,8 @@ namespace TF
                 for (int i = 0; i < 6; i++)
                 {
                     float x = (i - 2.5f) * lr * 0.38f;
-                    mb.RoundBox(new Vector3(x, 0, lr * 0.45f), new Vector3(lr * 0.34f, lr * 0.5f, lr * 0.25f), lr * 0.06f, new Color32(250, 248, 238, 255), 1);
+                    mb.RoundBox(new Vector3(x, 0, lr * 0.45f), new Vector3(lr * 0.34f, lr * 0.5f, lr * 0.25f), lr * 0.06f,
+                        new Color32(250, 248, 238, 255), 1);
                 }
                 mb.Pop();
             }
@@ -643,7 +733,8 @@ namespace TF
                 Color32 mc = new Color32(40, 20, 30, 255);
                 mb.Sphere(tip + new Vector3(0, -mr * 0.4f, -mr * 0.3f), new Vector3(mr * 1.3f, mr * 0.55f, mr * 0.8f), 6, 10, mc);
                 if (s.Has(Feat.Underbite))
-                    mb.Sphere(tip + new Vector3(0, -mr * 0.95f, mr * 0.05f), new Vector3(mr * 1.4f, mr * 0.5f, mr * 1f), 6, 10, Mats.Shade((Color32)s.belly, 0.95f));
+                    mb.Sphere(tip + new Vector3(0, -mr * 0.95f, mr * 0.05f), new Vector3(mr * 1.4f, mr * 0.5f, mr * 1f), 6, 10,
+                        Mats.Shade((Color32)s.belly, 0.95f));
                 if (s.Has(Feat.Teeth))
                 {
                     for (int i = 0; i < 7; i++)
@@ -657,16 +748,20 @@ namespace TF
                 }
                 if (s.Has(Feat.SadFace))
                 {
-                    var path = new List<Vector3>(); var rad = new List<float>();
+                    var path = new List<Vector3>();
+                    var rad = new List<float>();
                     for (int i = 0; i <= 8; i++)
                     {
                         float a = (i / 8f - 0.5f) * 2f;
-                        path.Add(tip + new Vector3(a * mr * 2.4f, -mr * 1.4f - Mathf.Abs(a) * a * 0f - (1 - a * a) * -mr * 0.8f, -mr * 0.6f - a * a * mr * 0.8f));
+                        path.Add(tip
+                            + new Vector3(a * mr * 2.4f, -mr * 1.4f - Mathf.Abs(a) * a * 0f - (1 - a * a) * -mr * 0.8f, -mr * 0.6f
+                                - a * a * mr * 0.8f));
                         rad.Add(mr * 0.22f);
                     }
                     mb.Tube(path, rad, 5, new Color32(120, 50, 60, 255));
                     // droopy nose
-                    mb.Sphere(tip + new Vector3(0, mr * 0.2f, mr * 0.4f), new Vector3(mr * 2f, mr * 2.4f, mr * 1.8f), 8, 10, Mats.Shade((Color32)s.c1, 1.05f));
+                    mb.Sphere(tip + new Vector3(0, mr * 0.2f, mr * 0.4f), new Vector3(mr * 2f, mr * 2.4f, mr * 1.8f), 8, 10,
+                        Mats.Shade((Color32)s.c1, 1.05f));
                 }
             }
             // gill line
@@ -675,7 +770,8 @@ namespace TF
                 Color32 gc = Mats.Shade((Color32)s.c1, 0.65f);
                 for (int side = -1; side <= 1; side += 2)
                 {
-                    var path = new List<Vector3>(); var rad = new List<float>();
+                    var path = new List<Vector3>();
+                    var rad = new List<float>();
                     float tg = tEye - 0.1f;
                     for (int i = 0; i <= 6; i++)
                     {
@@ -690,7 +786,9 @@ namespace TF
                     {
                         for (int k = 1; k <= 3; k++)
                         {
-                            for (int i = 0; i < path.Count; i++) path[i] = bm.S(tg - 0.03f * k, side > 0 ? Mathf.Lerp(0.35f, 0.75f, i / 6f) * Mathf.PI : Mathf.PI * 2 - Mathf.Lerp(0.35f, 0.75f, i / 6f) * Mathf.PI) * 1.01f;
+                            for (int i = 0; i < path.Count; i++)
+                                path[i] = bm.S(tg - 0.03f * k, side > 0 ? Mathf.Lerp(0.35f, 0.75f, i / 6f) * Mathf.PI
+                                    : Mathf.PI * 2 - Mathf.Lerp(0.35f, 0.75f, i / 6f) * Mathf.PI) * 1.01f;
                             mb.Tube(path, rad, 4, gc, false);
                         }
                     }
@@ -710,12 +808,15 @@ namespace TF
                 for (int side = -1; side <= 1; side += 2)
                     for (int k = 0; k < 2; k++)
                     {
-                        var path = new List<Vector3>(); var rad = new List<float>();
+                        var path = new List<Vector3>();
+                        var rad = new List<float>();
                         float len = 0.18f + k * 0.08f;
                         for (int i = 0; i <= 8; i++)
                         {
                             float a = i / 8f;
-                            path.Add(tip + new Vector3(side * (0.02f + a * len * 0.6f), -0.02f - a * len * 0.5f - k * 0.01f, -0.02f - a * len * 0.4f + Mathf.Sin(a * 3) * 0.02f));
+                            path.Add(tip
+                                + new Vector3(side * (0.02f + a * len * 0.6f), -0.02f - a * len * 0.5f - k * 0.01f, -0.02f - a * len * 0.4f
+                                    + Mathf.Sin(a * 3) * 0.02f));
                             rad.Add(Mathf.Lerp(0.006f, 0.002f, a));
                         }
                         mb.Tube(path, rad, 4, wc, false);
@@ -723,7 +824,8 @@ namespace TF
             }
             if (s.Has(Feat.Lure))
             {
-                var path = new List<Vector3>(); var rad = new List<float>();
+                var path = new List<Vector3>();
+                var rad = new List<float>();
                 for (int i = 0; i <= 10; i++)
                 {
                     float a = i / 10f;
@@ -752,7 +854,8 @@ namespace TF
                 Vector3 hp = s.name == "Goblin Shark" ? tip + new Vector3(0, 0.01f, -0.02f) : bm.S(0.88f, 0) + new Vector3(0, -0.01f, 0);
                 Quaternion q = s.name == "Goblin Shark" ? Quaternion.Euler(80, 0, 0) : Quaternion.Euler(35, 0, 0);
                 mb.Push(hp, q);
-                mb.Cone(Vector3.zero, s.name == "Goblin Shark" ? 0.22f : 0.16f, 0.035f, 10, s.name == "Goblin Shark" ? (Color32)s.c2 : new Color32(255, 240, 250, 255));
+                mb.Cone(Vector3.zero, s.name == "Goblin Shark" ? 0.22f
+                    : 0.16f, 0.035f, 10, s.name == "Goblin Shark" ? (Color32)s.c2 : new Color32(255, 240, 250, 255));
                 mb.Pop();
             }
             if (s.Has(Feat.Hammer))
@@ -778,8 +881,14 @@ namespace TF
                 mb.Push(p + n * 0.045f, Quaternion.LookRotation(n) * Quaternion.Euler(90, 0, 0));
                 mb.Torus(Vector3.zero, 0.045f, 0.006f, 20, 5, new Color32(240, 200, 60, 255));
                 mb.Pop();
-                var chain = new List<Vector3>(); var cr = new List<float>();
-                for (int i = 0; i <= 8; i++) { float a = i / 8f; chain.Add(p + n * 0.04f + new Vector3(0.01f, -a * 0.12f - Mathf.Sin(a * 3f) * 0.02f, -a * 0.12f)); cr.Add(0.003f); }
+                var chain = new List<Vector3>();
+                var cr = new List<float>();
+                for (int i = 0; i <= 8; i++)
+                {
+                    float a = i / 8f;
+                    chain.Add(p + n * 0.04f + new Vector3(0.01f, -a * 0.12f - Mathf.Sin(a * 3f) * 0.02f, -a * 0.12f));
+                    cr.Add(0.003f);
+                }
                 mb.Tube(chain, cr, 4, new Color32(240, 200, 60, 255));
             }
             if (s.Has(Feat.Mustache))
@@ -787,12 +896,15 @@ namespace TF
                 Color32 mc = new Color32(40, 30, 25, 255);
                 for (int side = -1; side <= 1; side += 2)
                 {
-                    var path = new List<Vector3>(); var rad = new List<float>();
+                    var path = new List<Vector3>();
+                    var rad = new List<float>();
                     for (int i = 0; i <= 12; i++)
                     {
                         float a = i / 12f;
                         float curl = a > 0.6f ? (a - 0.6f) / 0.4f : 0;
-                        path.Add(tip + new Vector3(side * (0.01f + a * 0.1f - curl * curl * 0.03f), -0.005f + curl * 0.05f * curl + Mathf.Sin(curl * 3f) * 0.02f, -0.015f - a * 0.03f));
+                        path.Add(tip
+                            + new Vector3(side * (0.01f + a * 0.1f - curl * curl * 0.03f), -0.005f + curl * 0.05f * curl
+                                + Mathf.Sin(curl * 3f) * 0.02f, -0.015f - a * 0.03f));
                         rad.Add(Mathf.Lerp(0.016f, 0.005f, a));
                     }
                     mb.Tube(path, rad, 6, mc);
@@ -808,7 +920,8 @@ namespace TF
                     float a = i / 6f * Mathf.PI * 2;
                     Vector3 p = b + new Vector3(Mathf.Cos(a) * 0.072f, 0.045f, Mathf.Sin(a) * 0.072f);
                     mb.Cone(p, 0.05f, 0.018f, 4, gold);
-                    mb.Sphere(p + new Vector3(0, 0.052f, 0), 0.01f, Mats.Glow(i % 2 == 0 ? new Color32(255, 60, 80, 255) : new Color32(60, 160, 255, 255)), 4, 6);
+                    mb.Sphere(p + new Vector3(0, 0.052f, 0), 0.01f,
+                        Mats.Glow(i % 2 == 0 ? new Color32(255, 60, 80, 255) : new Color32(60, 160, 255, 255)), 4, 6);
                 }
             }
             if (s.Has(Feat.Sunglasses))
@@ -823,7 +936,8 @@ namespace TF
                 mb.Push(r + new Vector3(-0.015f, 0, 0.01f), Quaternion.Euler(0, 0, 90));
                 mb.Cylinder(Vector3.zero, 0.01f, rr, rr, 14, gc);
                 mb.Pop();
-                var bridge = new List<Vector3> { l + new Vector3(0, rr * 0.4f, 0.02f), new Vector3(0, l.y + rr * 0.9f, l.z + 0.05f), r + new Vector3(0, rr * 0.4f, 0.02f) };
+                var bridge = new List<Vector3> { l + new Vector3(0, rr * 0.4f, 0.02f), new Vector3(0, l.y + rr * 0.9f, l.z + 0.05f),
+                    r + new Vector3(0, rr * 0.4f, 0.02f) };
                 mb.Tube(bridge, new List<float> { 0.006f, 0.006f, 0.006f }, 4, gc);
             }
             if (s.Has(Feat.PartyHat))
@@ -835,7 +949,8 @@ namespace TF
                 {
                     float y0 = i / (float)stripes * 0.22f, y1 = (i + 1) / (float)stripes * 0.22f;
                     float r0 = Mathf.Lerp(0.08f, 0.005f, y0 / 0.22f), r1 = Mathf.Lerp(0.08f, 0.005f, y1 / 0.22f);
-                    mb.Cylinder(new Vector3(0, y0, 0), y1 - y0, r0, r1, 14, i % 2 == 0 ? new Color32(255, 70, 160, 255) : new Color32(60, 220, 255, 255), false);
+                    mb.Cylinder(new Vector3(0, y0, 0), y1 - y0, r0, r1, 14, i % 2 == 0 ? new Color32(255, 70, 160, 255)
+                        : new Color32(60, 220, 255, 255), false);
                 }
                 mb.Sphere(new Vector3(0, 0.23f, 0), 0.025f, new Color32(255, 230, 60, 255), 6, 8);
                 mb.Pop();
@@ -850,7 +965,9 @@ namespace TF
                 Color32 tc = new Color32(200, 30, 50, 255);
                 if (s.Has(Feat.Tie))
                 {
-                    var o = new List<Vector3> { throat + new Vector3(0, 0, 0.02f), throat + new Vector3(0, -0.03f, -0.03f), throat + new Vector3(0, -0.12f, -0.12f), throat + new Vector3(0, -0.09f, -0.16f), throat + new Vector3(0, -0.02f, -0.06f), throat + new Vector3(0, 0, -0.01f) };
+                    var o = new List<Vector3> { throat + new Vector3(0, 0, 0.02f), throat + new Vector3(0, -0.03f, -0.03f),
+                        throat + new Vector3(0, -0.12f, -0.12f), throat + new Vector3(0, -0.09f, -0.16f),
+                        throat + new Vector3(0, -0.02f, -0.06f), throat + new Vector3(0, 0, -0.01f) };
                     mb.FlatFan(o, throat + new Vector3(0, -0.04f, -0.06f), tc, Mats.Shade(tc, 0.8f), Vector3.right);
                     mb.Sphere(throat + new Vector3(0, -0.01f, 0), 0.02f, tc, 5, 8);
                 }
@@ -895,10 +1012,16 @@ namespace TF
                     {
                         Vector3 b = bm.S(0.78f, side > 0 ? Mathf.PI * (0.3f + k * 0.13f) : Mathf.PI * 2 - Mathf.PI * (0.3f + k * 0.13f));
                         Vector3 d = new Vector3(side * 0.7f, 0.6f - k * 0.45f, -0.5f).normalized;
-                        var path = new List<Vector3>(); var rad = new List<float>();
-                        for (int i = 0; i <= 5; i++) { path.Add(b + d * i * 0.022f + Vector3.up * Mathf.Sin(i * 0.6f) * 0.01f); rad.Add(0.01f); }
+                        var path = new List<Vector3>();
+                        var rad = new List<float>();
+                        for (int i = 0; i <= 5; i++)
+                        {
+                            path.Add(b + d * i * 0.022f + Vector3.up * Mathf.Sin(i * 0.6f) * 0.01f);
+                            rad.Add(0.01f);
+                        }
                         mb.Tube(path, rad, 5, gc);
-                        for (int i = 1; i <= 5; i++) mb.Sphere(path[i] + Vector3.Cross(d, Vector3.forward).normalized * 0.01f, 0.012f, Mats.Shade(gc, 1.1f), 4, 6);
+                        for (int i = 1; i <= 5; i++)
+                            mb.Sphere(path[i] + Vector3.Cross(d, Vector3.forward).normalized * 0.01f, 0.012f, Mats.Shade(gc, 1.1f), 4, 6);
                     }
             }
             if (s.Has(Feat.Tentacles))
@@ -908,11 +1031,13 @@ namespace TF
                 {
                     float a = (k / 6f - 0.5f) * 2.2f;
                     Vector3 b = tip + new Vector3(Mathf.Sin(a) * 0.12f, -0.06f - Mathf.Abs(a) * 0.02f, -0.06f);
-                    var path = new List<Vector3>(); var rad = new List<float>();
+                    var path = new List<Vector3>();
+                    var rad = new List<float>();
                     for (int i = 0; i <= 10; i++)
                     {
                         float t = i / 10f;
-                        path.Add(b + new Vector3(Mathf.Sin(a) * t * 0.08f + Mathf.Sin(t * 5 + k) * 0.025f, -t * 0.32f, t * 0.08f + Mathf.Cos(t * 4 + k) * 0.02f));
+                        path.Add(b + new Vector3(Mathf.Sin(a) * t * 0.08f + Mathf.Sin(t * 5 + k) * 0.025f, -t * 0.32f,
+                            t * 0.08f + Mathf.Cos(t * 4 + k) * 0.02f));
                         rad.Add(Mathf.Lerp(0.03f, 0.004f, t));
                     }
                     mb.Tube(path, rad, 6, tc);
@@ -956,7 +1081,8 @@ namespace TF
         public static Texture2D BodyTexture(FishSpecies s)
         {
             const int W = 256, H = 128;
-            var tex = new Texture2D(W, H, TextureFormat.RGBA32, true) { name = "fishTex_" + s.id, wrapMode = TextureWrapMode.Clamp, filterMode = FilterMode.Bilinear, anisoLevel = 2 };
+            var tex = new Texture2D(W, H, TextureFormat.RGBA32, true) { name = "fishTex_" + s.id, wrapMode = TextureWrapMode.Clamp,
+                filterMode = FilterMode.Bilinear, anisoLevel = 2 };
             var px = new Color[W * H];
             int seed = s.id * 17;
             float ps = s.patScale;
@@ -1033,7 +1159,8 @@ namespace TF
                             {
                                 float lineY = 0.18f;
                                 float d = Mathf.Abs(hy - lineY);
-                                if (d < 0.11f * ps + 0.04f && u > 0.25f && u < 0.95f) c = Color.Lerp(s.c2, Color.white, 0.15f * (1 - d * 8));
+                                if (d < 0.11f * ps + 0.04f && u > 0.25f && u < 0.95f)
+                                    c = Color.Lerp(s.c2, Color.white, 0.15f * (1 - d * 8));
                                 if (hy < 0.0f && u < 0.55f && s.c3 != Color.black) c = Color.Lerp(c, s.c3, 0.85f);
                                 break;
                             }
@@ -1132,7 +1259,8 @@ namespace TF
                                 c = tone < 0.33f ? s.c1 : tone < 0.66f ? s.c2 : Color.Lerp(s.c1, s.c3, 0.6f);
                                 bool seam = p1 < 0.025f || Mathf.Abs(hy - 0.2f) < 0.02f;
                                 if (seam) c = new Color(0.15f, 0.08f, 0.08f);
-                                bool cross = (p1 < 0.06f && Mathf.Repeat(hy * 18f, 1f) < 0.25f) || (Mathf.Abs(hy - 0.2f) < 0.06f && Mathf.Repeat(u * 60f, 1f) < 0.2f);
+                                bool cross = (p1 < 0.06f && Mathf.Repeat(hy * 18f, 1f) < 0.25f)
+                                    || (Mathf.Abs(hy - 0.2f) < 0.06f && Mathf.Repeat(u * 60f, 1f) < 0.2f);
                                 if (cross) c = new Color(0.2f, 0.1f, 0.1f);
                                 break;
                             }
@@ -1151,13 +1279,15 @@ namespace TF
                                 if (p1 > 0.58f) c = Color.Lerp(c, s.c2, 0.85f);
                                 float ex = (u - 0.1f) * 3f, ey = hy - 0.35f;
                                 float d = ex * ex + ey * ey;
-                                if (d < 0.04f) c = s.c3; else if (d < 0.07f) c = s.c2;
+                                if (d < 0.04f) c = s.c3;
+                                else if (d < 0.07f) c = s.c2;
                                 break;
                             }
                         case Pattern.Waffle:
                             {
                                 float gu = Mathf.Repeat(u * 10f, 1f), gv = Mathf.Repeat((sx + 1) * 6f, 1f);
-                                if (gu < 0.18f || gv < 0.18f) c = s.c2; else c = Color.Lerp(s.c1, s.c3, 0.15f);
+                                if (gu < 0.18f || gv < 0.18f) c = s.c2;
+                                else c = Color.Lerp(s.c1, s.c3, 0.15f);
                                 break;
                             }
                         case Pattern.Speckle:

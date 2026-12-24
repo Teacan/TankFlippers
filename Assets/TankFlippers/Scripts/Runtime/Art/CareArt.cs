@@ -11,6 +11,7 @@ namespace TF
         enum Sym { Fish, Drop, Cross, Leaf, Bubbles, Shrimp, Disc, Star, Bug, Salt, Sponge }
 
         struct Look { public Color32 brand, accent, card; public Sym sym; }
+
         static Look Of(PM m)
         {
             Look L(string b, string a, string c, Sym s) => new Look { brand = C(b), accent = C(a), card = C(c), sym = s };
@@ -42,20 +43,51 @@ namespace TF
         }
 
         public static bool Is(PM m) => m >= PM.CareFlakes && m <= PM.CareVitamins || m >= PM.CareCrickets && m <= PM.CareRepti;
+
         /// <summary>The terrarium trays: the tub on them and the picture on the card are Blender models.</summary>
         static bool Land(PM m, out string tub, out string pic, out float s)
         {
             switch (m)
             {
-                case PM.CareCrickets: tub = "TFoodCrickets"; pic = "TCricket"; s = 1.25f; return true;
-                case PM.CareWorms: tub = "TFoodWorms"; pic = "TWorm"; s = 2f; return true;
-                case PM.CareSalad: tub = "TFoodSalad"; pic = "TGreens"; s = 1.7f; return true;
-                case PM.CareMice: tub = "TFoodMice"; pic = "TMouseCookie"; s = 0.95f; return true;
-                case PM.CareNectar: tub = "TFoodNectar"; pic = "TBerry"; s = 2.4f; return true;
-                case PM.CareCalcium: tub = "TCalcium"; pic = null; s = 1; return true;
-                case PM.CareRepti: tub = "TReptiTonic"; pic = null; s = 1; return true;
+                case PM.CareCrickets:
+                    tub = "TFoodCrickets";
+                    pic = "TCricket";
+                    s = 1.25f;
+                    return true;
+                case PM.CareWorms:
+                    tub = "TFoodWorms";
+                    pic = "TWorm";
+                    s = 2f;
+                    return true;
+                case PM.CareSalad:
+                    tub = "TFoodSalad";
+                    pic = "TGreens";
+                    s = 1.7f;
+                    return true;
+                case PM.CareMice:
+                    tub = "TFoodMice";
+                    pic = "TMouseCookie";
+                    s = 0.95f;
+                    return true;
+                case PM.CareNectar:
+                    tub = "TFoodNectar";
+                    pic = "TBerry";
+                    s = 2.4f;
+                    return true;
+                case PM.CareCalcium:
+                    tub = "TCalcium";
+                    pic = null;
+                    s = 1;
+                    return true;
+                case PM.CareRepti:
+                    tub = "TReptiTonic";
+                    pic = null;
+                    s = 1;
+                    return true;
             }
-            tub = pic = null; s = 1; return false;
+            tub = pic = null;
+            s = 1;
+            return false;
         }
 
         public const float W = 0.27f, D = 0.19f, H = 0.225f;
@@ -67,7 +99,8 @@ namespace TF
             n = Mathf.Clamp(n, 0, 6);
             int key = (int)m * 8 + n;
             if (cache.TryGetValue(key, out var mesh) && mesh != null) return mesh;
-            var mb = new MB(); Build(mb, m, n);
+            var mb = new MB();
+            Build(mb, m, n);
             mesh = mb.ToMesh(m + "_" + n);
             mesh.bounds = new Bounds(new Vector3(0, H * 0.5f, 0), new Vector3(W, H, D));
             cache[key] = mesh;
@@ -76,7 +109,8 @@ namespace TF
 
         public static void Build(MB mb, PM m, int n)
         {
-            var l = Of(m); Color32 inC = C("e2bd8a"), rim = Mats.Shade(l.brand, 0.82f);
+            var l = Of(m);
+            Color32 inC = C("e2bd8a"), rim = Mats.Shade(l.brand, 0.82f);
             const float t = 0.008f;
             mb.Box(new Vector3(0, 0.0075f, 0), new Vector3(W - t * 1.6f, 0.011f, D - t * 1.6f), inC); // (inside the walls: no shared faces)
             // sides slope down to the low front lip
@@ -84,26 +118,58 @@ namespace TF
             {
                 float x0 = s * (W * 0.5f - t), x1 = s * W * 0.5f;
                 Vector3 P(float x, float y, float z) => new Vector3(x, y, z);
-                float zb = -D * 0.5f, zf = D * 0.5f; const float yb = 0.085f, yf = 0.042f;
-                Vector3 a = P(x1, 0, zb), b = P(x1, 0, zf), c = P(x1, yf, zf), d = P(x1, yb, zb), e = P(x0, 0, zb), f = P(x0, 0, zf), g = P(x0, yf, zf), h = P(x0, yb, zb);
-                if (s > 0) { mb.QuadFace(b, a, d, c, l.brand); mb.QuadFace(e, f, g, h, inC); mb.QuadFace(g, c, d, h, rim); }
-                else { mb.QuadFace(a, b, c, d, l.brand); mb.QuadFace(f, e, h, g, inC); mb.QuadFace(c, g, h, d, rim); }
+                float zb = -D * 0.5f, zf = D * 0.5f;
+                const float yb = 0.085f, yf = 0.042f;
+                Vector3 a = P(x1, 0, zb), b = P(x1, 0, zf), c = P(x1, yf, zf), d = P(x1, yb, zb), e = P(x0, 0, zb), f = P(x0, 0, zf),
+                    g = P(x0, yf, zf), h = P(x0, yb, zb);
+                if (s > 0)
+                {
+                    mb.QuadFace(b, a, d, c, l.brand);
+                    mb.QuadFace(e, f, g, h, inC);
+                    mb.QuadFace(g, c, d, h, rim);
+                }
+                else
+                {
+                    mb.QuadFace(a, b, c, d, l.brand);
+                    mb.QuadFace(f, e, h, g, inC);
+                    mb.QuadFace(c, g, h, d, rim);
+                }
             }
             mb.Box(new Vector3(0, 0.021f, D * 0.5f - t * 0.5f), new Vector3(W, 0.042f, t), l.brand);
             mb.Box(new Vector3(0, 0.021f, D * 0.5f + 0.0004f), new Vector3(W * 0.62f, 0.018f, 0.001f), l.accent);
             // the back card: a rounded board with a sun-ray disc and the picture
-            var o = new List<Vector2>(); float hw = W * 0.5f - 0.0015f, top = H - 0.0005f; const float r = 0.045f;
-            o.Add(new Vector2(-hw, 0)); o.Add(new Vector2(hw, 0));
-            for (int i = 0; i <= 6; i++) { float a = i / 6f * Mathf.PI * 0.5f; o.Add(new Vector2(hw - r + Mathf.Cos(a) * r, top - r + Mathf.Sin(a) * r)); }
-            for (int i = 0; i <= 6; i++) { float a = Mathf.PI * 0.5f + i / 6f * Mathf.PI * 0.5f; o.Add(new Vector2(-hw + r + Mathf.Cos(a) * r, top - r + Mathf.Sin(a) * r)); }
+            var o = new List<Vector2>();
+            float hw = W * 0.5f - 0.0015f, top = H - 0.0005f;
+            const float r = 0.045f;
+            o.Add(new Vector2(-hw, 0));
+            o.Add(new Vector2(hw, 0));
+            for (int i = 0; i <= 6; i++)
+            {
+                float a = i / 6f * Mathf.PI * 0.5f;
+                o.Add(new Vector2(hw - r + Mathf.Cos(a) * r, top - r + Mathf.Sin(a) * r));
+            }
+            for (int i = 0; i <= 6; i++)
+            {
+                float a = Mathf.PI * 0.5f + i / 6f * Mathf.PI * 0.5f;
+                o.Add(new Vector2(-hw + r + Mathf.Cos(a) * r, top - r + Mathf.Sin(a) * r));
+            }
             ShelfArt.Slab(mb, o, new Vector2(0, 0.11f), -D * 0.5f, -D * 0.5f + t, l.card, rim);
             float cz = -D * 0.5f + t;
             mb.Sphere(new Vector3(0, 0.172f, cz), new Vector3(0.044f, 0.044f, 0.003f), l.accent, 6, 24);
-            if (Land(m, out _, out var pic, out float ps) && pic != null) { var pb = BlendArt.Mesh(pic).bounds; mb.Push(new Vector3(0, 0.172f, cz + 0.004f), Quaternion.Euler(0, 0, 28f) * Quaternion.Euler(90, 0, 0) * Quaternion.Euler(0, 90f, 0)); BlendArt.Put(mb, pic, -new Vector3(pb.center.x, pb.min.y, pb.center.z) * ps, Quaternion.identity, ps); mb.Pop(); }
-            else Symbol(mb, l.sym, new Vector3(0, 0.172f, cz + 0.004f), 0.03f, l.sym == Sym.Cross ? l.accent : l.brand, l.sym == Sym.Cross ? C("e23d48") : l.card);
+            if (Land(m, out _, out var pic, out float ps) && pic != null)
+            {
+                var pb = BlendArt.Mesh(pic).bounds;
+                mb.Push(new Vector3(0, 0.172f, cz + 0.004f),
+                    Quaternion.Euler(0, 0, 28f) * Quaternion.Euler(90, 0, 0) * Quaternion.Euler(0, 90f, 0));
+                BlendArt.Put(mb, pic, -new Vector3(pb.center.x, pb.min.y, pb.center.z) * ps, Quaternion.identity, ps);
+                mb.Pop();
+            }
+            else Symbol(mb, l.sym, new Vector3(0, 0.172f, cz + 0.004f), 0.03f, l.sym == Sym.Cross ? l.accent
+                : l.brand, l.sym == Sym.Cross ? C("e23d48") : l.card);
             for (int i = 0; i < n; i++)
             {
-                mb.Push(new Vector3((i % 3 - 1) * 0.083f, 0.012f, i < 3 ? -0.044f : 0.04f), Quaternion.Euler(0, ((i * 37) % 13 - 6) * 1.2f, 0));
+                mb.Push(new Vector3((i % 3 - 1) * 0.083f, 0.012f, i < 3 ? -0.044f : 0.04f),
+                    Quaternion.Euler(0, ((i * 37) % 13 - 6) * 1.2f, 0));
                 Unit(mb, m, l, i);
                 mb.Pop();
             }
@@ -113,44 +179,93 @@ namespace TF
         static void Symbol(MB mb, Sym s, Vector3 p, float r, Color32 c, Color32 c2)
         {
             Vector3 F(float x, float y, float z = 0.12f) => new Vector3(x * r, y * r, z * r);
-            void E(float x, float y, float rx, float ry, Color32 col, float z = 0f, float rz = 0.16f) => mb.Sphere(p + new Vector3(x * r, y * r, z * r), F(rx, ry, rz), col, 6, 14);
-            void Bar(float x, float y, float w, float h, float ang, Color32 col) { mb.Push(p + new Vector3(x * r, y * r, 0), Quaternion.Euler(0, 0, ang)); mb.RoundBox(Vector3.zero, new Vector3(w * r, h * r, 0.2f * r), 0.06f * r, col, 1); mb.Pop(); }
+            void E(float x, float y, float rx, float ry, Color32 col, float z = 0f, float rz = 0.16f) =>
+                mb.Sphere(p + new Vector3(x * r, y * r, z * r), F(rx, ry, rz), col, 6, 14);
+            void Bar(float x, float y, float w, float h, float ang, Color32 col)
+            {
+                mb.Push(p + new Vector3(x * r, y * r, 0), Quaternion.Euler(0, 0, ang));
+                mb.RoundBox(Vector3.zero, new Vector3(w * r, h * r, 0.2f * r), 0.06f * r, col, 1);
+                mb.Pop();
+            }
             switch (s)
             {
                 case Sym.Fish:
-                    E(0.12f, 0, 0.72f, 0.5f, c); E(-0.72f, 0.3f, 0.3f, 0.34f, c); E(-0.72f, -0.3f, 0.3f, 0.34f, c);
-                    E(0.42f, 0.14f, 0.15f, 0.15f, C("ffffff"), 0.12f); E(0.46f, 0.14f, 0.075f, 0.075f, C("20262e"), 0.26f); E(0.02f, -0.06f, 0.24f, 0.15f, c2, 0.12f);
+                    E(0.12f, 0, 0.72f, 0.5f, c);
+                    E(-0.72f, 0.3f, 0.3f, 0.34f, c);
+                    E(-0.72f, -0.3f, 0.3f, 0.34f, c);
+                    E(0.42f, 0.14f, 0.15f, 0.15f, C("ffffff"), 0.12f);
+                    E(0.46f, 0.14f, 0.075f, 0.075f, C("20262e"), 0.26f);
+                    E(0.02f, -0.06f, 0.24f, 0.15f, c2, 0.12f);
                     break;
                 case Sym.Drop:
-                    E(0, -0.22f, 0.56f, 0.56f, c); E(0, 0.24f, 0.33f, 0.42f, c); E(0, 0.58f, 0.14f, 0.32f, c); E(-0.2f, -0.24f, 0.13f, 0.22f, C("ffffff"), 0.12f);
+                    E(0, -0.22f, 0.56f, 0.56f, c);
+                    E(0, 0.24f, 0.33f, 0.42f, c);
+                    E(0, 0.58f, 0.14f, 0.32f, c);
+                    E(-0.2f, -0.24f, 0.13f, 0.22f, C("ffffff"), 0.12f);
                     break;
                 case Sym.Cross: Bar(0, 0, 1.5f, 0.5f, 0, c2); Bar(0, 0, 0.5f, 1.5f, 0, c2); break;
                 case Sym.Leaf:
-                    E(-0.3f, 0.1f, 0.42f, 0.62f, c); E(0.32f, -0.05f, 0.42f, 0.55f, c); Bar(0, -0.45f, 0.12f, 0.9f, 0, c2);
+                    E(-0.3f, 0.1f, 0.42f, 0.62f, c);
+                    E(0.32f, -0.05f, 0.42f, 0.55f, c);
+                    Bar(0, -0.45f, 0.12f, 0.9f, 0, c2);
                     break;
                 case Sym.Bubbles:
-                    E(-0.3f, -0.3f, 0.45f, 0.45f, c); E(0.4f, 0.05f, 0.32f, 0.32f, c); E(-0.1f, 0.55f, 0.22f, 0.22f, c);
-                    E(-0.42f, -0.18f, 0.1f, 0.14f, C("ffffff"), 0.14f); E(0.32f, 0.14f, 0.07f, 0.1f, C("ffffff"), 0.14f);
+                    E(-0.3f, -0.3f, 0.45f, 0.45f, c);
+                    E(0.4f, 0.05f, 0.32f, 0.32f, c);
+                    E(-0.1f, 0.55f, 0.22f, 0.22f, c);
+                    E(-0.42f, -0.18f, 0.1f, 0.14f, C("ffffff"), 0.14f);
+                    E(0.32f, 0.14f, 0.07f, 0.1f, C("ffffff"), 0.14f);
                     break;
                 case Sym.Shrimp:
-                    mb.Push(p, Quaternion.Euler(-90, 0, 0)); mb.Torus(new Vector3(0, 0, 0), 0.5f * r, 0.2f * r, 18, 8, C("ff8f7c"), 0.72f); mb.Pop();
-                    E(0.52f, 0.06f, 0.26f, 0.22f, C("ff7a68")); E(0.58f, 0.12f, 0.07f, 0.07f, C("20262e"), 0.2f); E(-0.02f, 0.5f, 0.05f, 0.05f, c);
+                    mb.Push(p, Quaternion.Euler(-90, 0, 0));
+                    mb.Torus(new Vector3(0, 0, 0), 0.5f * r, 0.2f * r, 18, 8, C("ff8f7c"), 0.72f);
+                    mb.Pop();
+                    E(0.52f, 0.06f, 0.26f, 0.22f, C("ff7a68"));
+                    E(0.58f, 0.12f, 0.07f, 0.07f, C("20262e"), 0.2f);
+                    E(-0.02f, 0.5f, 0.05f, 0.05f, c);
                     break;
-                case Sym.Disc: E(0, 0, 0.75f, 0.75f, c); E(0, 0, 0.5f, 0.5f, c2, 0.06f); E(0, 0, 0.26f, 0.26f, c, 0.12f); break;
-                case Sym.Star: for (int i = 0; i < 3; i++) Bar(0, 0, 1.7f, 0.42f, i * 60 + 30, c); E(0, 0, 0.4f, 0.4f, c2, 0.08f); break;
+                case Sym.Disc:
+                    E(0, 0, 0.75f, 0.75f, c);
+                    E(0, 0, 0.5f, 0.5f, c2, 0.06f);
+                    E(0, 0, 0.26f, 0.26f, c, 0.12f);
+                    break;
+                case Sym.Star:
+                    for (int i = 0; i < 3; i++) Bar(0, 0, 1.7f, 0.42f, i * 60 + 30, c);
+                    E(0, 0, 0.4f, 0.4f, c2, 0.08f);
+                    break;
                 case Sym.Bug:
-                    E(0, 0, 0.7f, 0.5f, c); E(-0.22f, 0.1f, 0.13f, 0.15f, C("ffffff"), 0.14f); E(0.22f, 0.1f, 0.13f, 0.15f, C("ffffff"), 0.14f);
-                    E(-0.2f, 0.1f, 0.06f, 0.07f, C("20262e"), 0.28f); E(0.24f, 0.1f, 0.06f, 0.07f, C("20262e"), 0.28f);
-                    for (int i = 0; i < 6; i++) { float a = i * 60f + 30; Bar(Mathf.Cos(a * Mathf.Deg2Rad) * 0.8f, Mathf.Sin(a * Mathf.Deg2Rad) * 0.62f, 0.34f, 0.12f, a, c); }
+                    E(0, 0, 0.7f, 0.5f, c);
+                    E(-0.22f, 0.1f, 0.13f, 0.15f, C("ffffff"), 0.14f);
+                    E(0.22f, 0.1f, 0.13f, 0.15f, C("ffffff"), 0.14f);
+                    E(-0.2f, 0.1f, 0.06f, 0.07f, C("20262e"), 0.28f);
+                    E(0.24f, 0.1f, 0.06f, 0.07f, C("20262e"), 0.28f);
+                    for (int i = 0; i < 6; i++)
+                    {
+                        float a = i * 60f + 30;
+                        Bar(Mathf.Cos(a * Mathf.Deg2Rad) * 0.8f, Mathf.Sin(a * Mathf.Deg2Rad) * 0.62f, 0.34f, 0.12f, a, c);
+                    }
                     break;
-                case Sym.Salt: Bar(-0.25f, 0.1f, 0.7f, 0.7f, 20, c); Bar(0.42f, -0.35f, 0.42f, 0.42f, -15, c); Bar(0.4f, 0.45f, 0.3f, 0.3f, 40, c); break;
-                case Sym.Sponge: Bar(0, 0, 1.5f, 0.95f, -8, C("ffd23f")); E(-0.35f, 0.15f, 0.12f, 0.12f, C("d89a1c"), 0.1f); E(0.2f, -0.12f, 0.16f, 0.14f, C("d89a1c"), 0.1f); E(0.42f, 0.2f, 0.09f, 0.09f, C("d89a1c"), 0.1f); break;
+                case Sym.Salt:
+                    Bar(-0.25f, 0.1f, 0.7f, 0.7f, 20, c);
+                    Bar(0.42f, -0.35f, 0.42f, 0.42f, -15, c);
+                    Bar(0.4f, 0.45f, 0.3f, 0.3f, 40, c);
+                    break;
+                case Sym.Sponge:
+                    Bar(0, 0, 1.5f, 0.95f, -8, C("ffd23f"));
+                    E(-0.35f, 0.15f, 0.12f, 0.12f, C("d89a1c"), 0.1f);
+                    E(0.2f, -0.12f, 0.16f, 0.14f, C("d89a1c"), 0.1f);
+                    E(0.42f, 0.2f, 0.09f, 0.09f, C("d89a1c"), 0.1f);
+                    break;
             }
         }
 
         static void Unit(MB mb, PM m, Look l, int i)
         {
-            if (Land(m, out var tub, out _, out _)) { BlendArt.Put(mb, tub, Vector3.zero, Quaternion.Euler(0, (i * 37 % 5 - 2) * 4f, 0), 0.98f); return; }
+            if (Land(m, out var tub, out _, out _))
+            {
+                BlendArt.Put(mb, tub, Vector3.zero, Quaternion.Euler(0, (i * 37 % 5 - 2) * 4f, 0), 0.98f);
+                return;
+            }
             Color32 white = C("ffffff");
             void Can(float h, float r, Color32 body, Color32 lid)
             {
@@ -161,12 +276,15 @@ namespace TF
             }
             void Bottle(float h, float r, Color32 glass, Color32 cap, bool dropper)
             {
-                mb.Lathe(new[] { new Vector2(0.001f, 0), new Vector2(r * 0.92f, 0), new Vector2(r, 0.004f), new Vector2(r, h * 0.6f), new Vector2(r * 0.86f, h * 0.7f), new Vector2(r * 0.42f, h * 0.79f), new Vector2(r * 0.42f, h * 0.84f) }, 18, glass);
+                mb.Lathe(new[] { new Vector2(0.001f, 0), new Vector2(r * 0.92f, 0), new Vector2(r, 0.004f), new Vector2(r, h * 0.6f),
+                    new Vector2(r * 0.86f, h * 0.7f), new Vector2(r * 0.42f, h * 0.79f), new Vector2(r * 0.42f, h * 0.84f) }, 18, glass);
                 mb.Cylinder(new Vector3(0, h * 0.13f, 0), h * 0.42f, r + 0.0008f, r + 0.0008f, 18, l.accent, false);
                 mb.Cylinder(new Vector3(0, h * 0.8f, 0), h * 0.12f, r * 0.52f, r * 0.48f, 14, cap);
-                if (dropper) mb.Sphere(new Vector3(0, h * 0.96f, 0), new Vector3(r * 0.36f, h * 0.09f, r * 0.36f), Mats.Shade(cap, 0.8f), 8, 12);
+                if (dropper)
+                    mb.Sphere(new Vector3(0, h * 0.96f, 0), new Vector3(r * 0.36f, h * 0.09f, r * 0.36f), Mats.Shade(cap, 0.8f), 8, 12);
                 else mb.Cylinder(new Vector3(0, h * 0.92f, 0), h * 0.05f, r * 0.3f, r * 0.16f, 12, cap);
-                Symbol(mb, l.sym, new Vector3(0, h * 0.34f, r), r * 0.6f, l.sym == Sym.Cross ? white : l.brand, l.sym == Sym.Cross ? l.accent : l.card);
+                Symbol(mb, l.sym, new Vector3(0, h * 0.34f, r), r * 0.6f, l.sym == Sym.Cross ? white
+                    : l.brand, l.sym == Sym.Cross ? l.accent : l.card);
             }
             void Bag(float w, float h, Color32 col, Color32 top)
             {
@@ -190,9 +308,17 @@ namespace TF
                 case PM.CareTest:
                     mb.RoundBox(new Vector3(0, 0.044f, 0), new Vector3(0.074f, 0.088f, 0.05f), 0.005f, l.brand, 1);
                     mb.Box(new Vector3(0, 0.055f, 0.0252f), new Vector3(0.062f, 0.05f, 0.001f), white);
-                    { string[] cs = { "ff6a5a", "ffb23a", "f7e04a", "7ed35a", "3fb8c8" }; for (int k = 0; k < 5; k++) mb.Box(new Vector3((k - 2) * 0.0118f, 0.016f, 0.0252f), new Vector3(0.0105f, 0.014f, 0.0016f), C(cs[k])); }
+                    {
+                        string[] cs = { "ff6a5a", "ffb23a", "f7e04a", "7ed35a", "3fb8c8" };
+                        for (int k = 0; k < 5; k++)
+                            mb.Box(new Vector3((k - 2) * 0.0118f, 0.016f, 0.0252f), new Vector3(0.0105f, 0.014f, 0.0016f), C(cs[k]));
+                    }
                     Symbol(mb, Sym.Drop, new Vector3(0, 0.055f, 0.026f), 0.019f, l.brand, l.card);
-                    foreach (var x in new[] { -0.018f, 0.018f }) { mb.Cylinder(new Vector3(x, 0.088f, 0), 0.02f, 0.0075f, 0.0075f, 10, C("dff4ff")); mb.Cylinder(new Vector3(x, 0.104f, 0), 0.01f, 0.009f, 0.009f, 10, x < 0 ? C("ff6a5a") : C("3fb8c8")); }
+                    foreach (var x in new[] { -0.018f, 0.018f })
+                    {
+                        mb.Cylinder(new Vector3(x, 0.088f, 0), 0.02f, 0.0075f, 0.0075f, 10, C("dff4ff"));
+                        mb.Cylinder(new Vector3(x, 0.104f, 0), 0.01f, 0.009f, 0.009f, 10, x < 0 ? C("ff6a5a") : C("3fb8c8"));
+                    }
                     break;
                 case PM.CareSponges:
                     mb.RoundBox(new Vector3(0, 0.044f, -0.012f), new Vector3(0.066f, 0.088f, 0.022f), 0.006f, C("ffd23f"), 1);
@@ -223,10 +349,13 @@ namespace TF
                     mb.Box(new Vector3(0, 0.043f, 0), new Vector3(0.062f, 0.086f, 0.05f), l.brand);
                     mb.Box(new Vector3(0, 0.043f, 0.0002f), new Vector3(0.0625f, 0.05f, 0.0505f), l.accent);
                     {
-                        Vector3 a = new Vector3(-0.031f, 0.086f, 0.025f), b = new Vector3(0.031f, 0.086f, 0.025f), c = new Vector3(0.031f, 0.108f, 0), d = new Vector3(-0.031f, 0.108f, 0);
+                        Vector3 a = new Vector3(-0.031f, 0.086f, 0.025f), b = new Vector3(0.031f, 0.086f, 0.025f),
+                            c = new Vector3(0.031f, 0.108f, 0), d = new Vector3(-0.031f, 0.108f, 0);
                         Vector3 e = new Vector3(-0.031f, 0.086f, -0.025f), f = new Vector3(0.031f, 0.086f, -0.025f);
-                        mb.QuadFace(a, b, c, d, l.brand); mb.QuadFace(f, e, d, c, l.brand);
-                        mb.QuadFace(e, a, d, d, l.brand); mb.QuadFace(b, f, c, c, l.brand);
+                        mb.QuadFace(a, b, c, d, l.brand);
+                        mb.QuadFace(f, e, d, c, l.brand);
+                        mb.QuadFace(e, a, d, d, l.brand);
+                        mb.QuadFace(b, f, c, c, l.brand);
                     }
                     mb.Box(new Vector3(0, 0.113f, 0), new Vector3(0.062f, 0.016f, 0.005f), Mats.Shade(l.brand, 0.85f));
                     Symbol(mb, Sym.Salt, new Vector3(0, 0.043f, 0.026f), 0.018f, l.brand, l.card);

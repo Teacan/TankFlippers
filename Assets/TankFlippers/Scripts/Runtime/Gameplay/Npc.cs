@@ -28,18 +28,27 @@ namespace TF
             go.transform.position = pos;
             go.transform.rotation = Quaternion.Euler(0, yaw, 0);
             var n = go.AddComponent<Npc>();
-            n.id = id; n.kind = kind; n.look = look; n.npcName = name; n.goal = pos;
+            n.id = id;
+            n.kind = kind;
+            n.look = look;
+            n.npcName = name;
+            n.goal = pos;
             n.rig = CharArt.Build(go.transform, CharArt.NpcLook(look, id * 31 + (kind == 1 ? Random.Range(0, 1000) : 0)), Layers.Default);
             var col = go.AddComponent<CapsuleCollider>();
-            col.center = new Vector3(0, 0.9f, 0); col.height = 1.8f; col.radius = 0.3f;
+            col.center = new Vector3(0, 0.9f, 0);
+            col.height = 1.8f;
+            col.radius = 0.3f;
             go.layer = Layers.Npc;
-            var it = go.AddComponent<Interact>(); it.kind = IK.Customer; it.id = id;
+            var it = go.AddComponent<Interact>();
+            it.kind = IK.Customer;
+            it.id = id;
             // name tag + speech bubble
             n.nameTag = MakeText(go.transform, new Vector3(0, n.rig.height + 0.35f, 0), 1.6f, new Color(1, 1, 1, 0.85f));
             n.nameTag.text = name;
             // the speech bubble grows upwards from above the watch eye, so a shout never sits behind it
             n.bubble = MakeText(go.transform, new Vector3(0, n.rig.height + 0.8f, 0), 2.2f, Color.white);
-            n.bubble.alignment = TextAlignmentOptions.Bottom; n.bubble.rectTransform.pivot = new Vector2(0.5f, 0);
+            n.bubble.alignment = TextAlignmentOptions.Bottom;
+            n.bubble.rectTransform.pivot = new Vector2(0.5f, 0);
             n.bubble.text = "";
             // "watching" eye icon
             var mb = new MB();
@@ -101,17 +110,25 @@ namespace TF
 
         public void React(NpcHit kind, Vector3 dir, Face f, string line)
         {
-            face = f; reactT = 2.2f;
+            face = f;
+            reactT = 2.2f;
             if (!string.IsNullOrEmpty(line)) Say(line);
             if (f == Face.Angry || f == Face.Dizzy) mood = 3;
-            if (kind == NpcHit.Spray || kind == NpcHit.Wash) { wet = Mathf.Min(1f, wet + (kind == NpcHit.Wash ? 0.7f : 0.45f)); dripT = 0; }
+            if (kind == NpcHit.Spray || kind == NpcHit.Wash)
+            {
+                wet = Mathf.Min(1f, wet + (kind == NpcHit.Wash ? 0.7f : 0.45f));
+                dripT = 0;
+            }
             if (rig != null)
             {
-                rig.react = (int)kind; rig.reactAge = 0;
+                rig.react = (int)kind;
+                rig.reactAge = 0;
                 // where the hit came from, in the rig's frame (dir points from the crew member at the NPC)
-                var from = rig.transform.InverseTransformDirection(-dir); from.y = 0;
+                var from = rig.transform.InverseTransformDirection(-dir);
+                from.y = 0;
                 rig.reactFrom = from.sqrMagnitude > 1e-4f ? from.normalized : Vector3.forward;
-                if (kind == NpcHit.Bonk) Fx.Stars(rig.head != null ? rig.head.position + Vector3.up * 0.2f : transform.position + Vector3.up * 1.9f, 10);
+                if (kind == NpcHit.Bonk)
+                    Fx.Stars(rig.head != null ? rig.head.position + Vector3.up * 0.2f : transform.position + Vector3.up * 1.9f, 10);
             }
         }
 
@@ -138,7 +155,9 @@ namespace TF
             {
                 dripT = Mathf.Lerp(0.5f, 0.08f, wet);
                 float h = rig.height;
-                var p = transform.position + transform.rotation * new Vector3(Random.Range(-0.22f, 0.22f), Random.Range(0.5f, 1f) * h, Random.Range(-0.12f, 0.15f));
+                var p = transform.position
+                    + transform.rotation * new Vector3(Random.Range(-0.22f, 0.22f), Random.Range(0.5f, 1f) * h,
+                        Random.Range(-0.12f, 0.15f));
                 Fx.Drip(p, new Color(0.6f, 0.85f, 1f, 0.8f), 1);
             }
             if (face == Face.Sputter && reactT > 0 && rig.head != null && (spitT -= dt) <= 0)
@@ -175,7 +194,8 @@ namespace TF
                         float b = i / 10f * Mathf.PI * 2f, r = i % 2 == 0 ? 0.05f : 0.022f;
                         pts.Add(c + Quaternion.Euler(0, -a * Mathf.Rad2Deg + 90f, 0) * new Vector3(Mathf.Sin(b) * r, Mathf.Cos(b) * r, 0));
                     }
-                    mb.FlatFan(pts, c, Mats.Glow(new Color32(255, 250, 200, 255)), Mats.Glow(new Color32(255, 200, 40, 255)), Vector3.forward);
+                    mb.FlatFan(pts, c, Mats.Glow(new Color32(255, 250, 200, 255)), Mats.Glow(new Color32(255, 200, 40, 255)),
+                        Vector3.forward);
                 }
                 starMesh = mb.ToMesh("dizzy_stars");
             }
@@ -184,13 +204,17 @@ namespace TF
         }
 
         readonly System.Collections.Generic.List<Vector3> path = new System.Collections.Generic.List<Vector3>();
-        Vector3 pathGoal = Vector3.positiveInfinity; float pathRetry;
+        Vector3 pathGoal = Vector3.positiveInfinity;
+        float pathRetry;
         static Vector3 Flat(Vector3 v) { v.y = 0; return v; }
 
         // ------------------------------------------------------------------ manners: they never push a player about
         const float Personal = 0.85f; // closer than this to a player and they make room
-        float excuseCd, asideT; Vector3 asideDir; int roundSide;
-        static readonly string[] Excuses = { "Oh, excuse me!", "Don't mind me.", "Sorry, sorry!", "After you!", "Oops, in your way.", "I'll just... over here." };
+        float excuseCd, asideT;
+        Vector3 asideDir;
+        int roundSide;
+        static readonly string[] Excuses = { "Oh, excuse me!", "Don't mind me.", "Sorry, sorry!", "After you!", "Oops, in your way.",
+            "I'll just... over here." };
 
         /// <summary>A player on this NPC's floor who takes up room (not tiny, not in the van).</summary>
         static bool InTheWay(NetPlayer np, Vector3 pos, out Vector3 d)
@@ -206,9 +230,16 @@ namespace TF
         /// <summary>The direction to walk in: straight on, or round a player who stands in the way. Zero = wait.</summary>
         Vector3 Around(Vector3 pos, Vector3 dir)
         {
-            NetPlayer block = null; Vector3 bd = Vector3.zero; float near = 1.35f;
+            NetPlayer block = null;
+            Vector3 bd = Vector3.zero;
+            float near = 1.35f;
             foreach (var np in NetPlayer.All)
-                if (InTheWay(np, pos, out var d) && d.magnitude < near && Vector3.Dot(d.normalized, dir) > 0.35f) { near = d.magnitude; block = np; bd = d; }
+                if (InTheWay(np, pos, out var d) && d.magnitude < near && Vector3.Dot(d.normalized, dir) > 0.35f)
+                {
+                    near = d.magnitude;
+                    block = np;
+                    bd = d;
+                }
             if (block == null) { roundSide = 0; return dir; }
             var side = Vector3.Cross(Vector3.up, bd.normalized);
             if (roundSide == 0) roundSide = Vector3.Dot(side, dir) >= 0 ? 1 : -1;
@@ -225,12 +256,23 @@ namespace TF
         /// <summary>A player walks right up to (or into) them: they take a step out of the way. Returns the speed walked at.</summary>
         float StepAside(float dt)
         {
-            excuseCd -= dt; asideT -= dt;
-            Vector3 away = Vector3.zero; float near = Personal;
+            excuseCd -= dt;
+            asideT -= dt;
+            Vector3 away = Vector3.zero;
+            float near = Personal;
             foreach (var np in NetPlayer.All)
-                if (InTheWay(np, transform.position, out var d) && d.magnitude < near) { near = d.magnitude; away = d.sqrMagnitude > 1e-4f ? -d.normalized : transform.right; }
-            if (near >= Personal) { if (asideT < -0.2f) asideDir = Vector3.zero; return 0; }
-            if (asideDir == Vector3.zero || Vector3.Dot(asideDir, away) < 0.1f || !NavGrid.Clear(transform.position, transform.position + asideDir * 0.3f))
+                if (InTheWay(np, transform.position, out var d) && d.magnitude < near)
+                {
+                    near = d.magnitude;
+                    away = d.sqrMagnitude > 1e-4f ? -d.normalized : transform.right;
+                }
+            if (near >= Personal)
+            {
+                if (asideT < -0.2f) asideDir = Vector3.zero;
+                return 0;
+            }
+            if (asideDir == Vector3.zero || Vector3.Dot(asideDir, away) < 0.1f
+                || !NavGrid.Clear(transform.position, transform.position + asideDir * 0.3f))
             {
                 // straight back if there's room, else off to a side
                 asideDir = Vector3.zero;
@@ -241,7 +283,8 @@ namespace TF
                 }
                 if (asideDir == Vector3.zero) return 0; // boxed in: the player simply squeezes past
             }
-            asideT = 0.3f; pathGoal = Vector3.positiveInfinity;
+            asideT = 0.3f;
+            pathGoal = Vector3.positiveInfinity;
             float v = Mathf.Lerp(0.8f, 3.2f, Mathf.InverseLerp(Personal, 0.35f, near));
             transform.position += asideDir * v * dt;
             if (excuseCd <= 0 && near < 0.6f && bubbleT <= 0 && mood != 3)
@@ -255,7 +298,11 @@ namespace TF
         void Update()
         {
             float dt = Time.deltaTime;
-            if (reactT > 0) { reactT -= dt; if (reactT <= 0) face = Face.Neutral; }
+            if (reactT > 0)
+            {
+                reactT -= dt;
+                if (reactT <= 0) face = Face.Neutral;
+            }
             if (rig != null)
             {
                 rig.expr = (int)face;
@@ -266,17 +313,24 @@ namespace TF
             // walk round walls and furniture: a path is planned whenever the goal changes
             if ((goal - pathGoal).sqrMagnitude > 0.0001f || pathRetry > 0 && (pathRetry -= dt) <= 0)
             {
-                pathGoal = goal; pathRetry = 0;
+                pathGoal = goal;
+                pathRetry = 0;
                 if (!NavGrid.Find(pos, goal, path))
                 {
-                    path.Clear(); pathRetry = 1.5f;
+                    path.Clear();
+                    pathRetry = 1.5f;
                     // spawned or pushed into the furniture: step out to the nearest free spot first, then plan again
-                    if (NavGrid.Stuck(pos)) { var o = NavGrid.FreeSpot(pos, 2f); if ((o - pos).sqrMagnitude > 0.0001f) { path.Add(o); pathRetry = 0.6f; } }
+                    if (NavGrid.Stuck(pos))
+                    {
+                        var o = NavGrid.FreeSpot(pos, 2f);
+                        if ((o - pos).sqrMagnitude > 0.0001f) { path.Add(o); pathRetry = 0.6f; }
+                    }
                 }
             }
             while (path.Count > 1 && Flat(path[0] - pos).magnitude < 0.12f) path.RemoveAt(0);
             var next = path.Count > 0 ? path[0] : pos;
-            var to = next - pos; to.y = 0;
+            var to = next - pos;
+            to.y = 0;
             float speed = 0;
             if (to.magnitude > 0.08f && reactT < 1.1f) // stand still for the first second of a reaction
             {
@@ -293,7 +347,8 @@ namespace TF
             pos = transform.position;
             rig.speed = speed;
             // look at nearest player when watching or angry
-            Transform target = null; float best = 12f;
+            Transform target = null;
+            float best = 12f;
             foreach (var np in NetPlayer.All)
             {
                 float d = Vector3.Distance(np.transform.position, pos);
@@ -302,12 +357,15 @@ namespace TF
             bool watching = mood == 1 || mood == 3;
             if (target != null && (watching || best < 2.5f || mood == 2))
             {
-                rig.hasLook = true; rig.lookAt = target.position + Vector3.up * 1.5f;
+                rig.hasLook = true;
+                rig.lookAt = target.position + Vector3.up * 1.5f;
                 if (mood == 2 && World.I != null) { rig.hasLook = false; }
                 if (watching && speed == 0)
                 {
-                    var d = target.position - pos; d.y = 0;
-                    if (d.sqrMagnitude > 0.01f) transform.rotation = Quaternion.Slerp(transform.rotation, Quaternion.LookRotation(d), 1 - Mathf.Exp(-4 * dt));
+                    var d = target.position - pos;
+                    d.y = 0;
+                    if (d.sqrMagnitude > 0.01f)
+                        transform.rotation = Quaternion.Slerp(transform.rotation, Quaternion.LookRotation(d), 1 - Mathf.Exp(-4 * dt));
                 }
             }
             else rig.hasLook = false;

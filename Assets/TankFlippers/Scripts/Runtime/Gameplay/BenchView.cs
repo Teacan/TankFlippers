@@ -12,10 +12,19 @@ namespace TF
 
         class PV
         {
-            public GameObject go; public Transform t; public MeshRenderer mr; public MaterialPropertyBlock mpb;
-            public MeshFilter grimeMf; public GameObject dmg; public Transform pad;
-            public PieceKind kind; public byte state = 255; public int grimeLevel = -1;
-            public Vector3 from; public Quaternion rfrom; public float flyT = 1f, flyDur = 0.5f, arc, spin;
+            public GameObject go;
+            public Transform t;
+            public MeshRenderer mr;
+            public MaterialPropertyBlock mpb;
+            public MeshFilter grimeMf;
+            public GameObject dmg;
+            public Transform pad;
+            public PieceKind kind;
+            public byte state = 255;
+            public int grimeLevel = -1;
+            public Vector3 from;
+            public Quaternion rfrom;
+            public float flyT = 1f, flyDur = 0.5f, arc, spin;
             public float pred = 2f, predT, fxT;
             public bool landSound;
             public Bounds bounds;
@@ -23,10 +32,13 @@ namespace TF
 
         readonly List<PV> list = new List<PV>();
         World w;
-        int propId = -1; EquipType eq; byte fails;
+        int propId = -1;
+        EquipType eq;
+        byte fails;
         /// <summary>Set by the worker every frame: the piece under the hand and the one to fit next (glows).</summary>
         public int hover = -1, hint = -1;
-        int jiggleIdx = -1; float jiggleK;
+        int jiggleIdx = -1;
+        float jiggleK;
 
         public static void Ensure(World w)
         {
@@ -56,7 +68,9 @@ namespace TF
             if (i < 0 || i >= list.Count) return;
             var p = list[i];
             float cur = Dirt(i);
-            p.pred = Mathf.Max(0, cur - amount); p.predT = 3f; // held until the server's number catches up (see Update)
+            // held until the server's number catches up (see Update)
+            p.pred = Mathf.Max(0, cur - amount);
+            p.predT = 3f;
         }
 
         public float Dirt(int i)
@@ -92,18 +106,51 @@ namespace TF
             }
             for (int i = 0; i < list.Count; i++)
             {
-                var pc = b.pieces[i]; var p = list[i];
+                var pc = b.pieces[i];
+                var p = list[i];
                 if (pc.state == p.state) continue;
                 byte was = p.state;
                 p.state = pc.state;
                 Target(i, out var to, out var rto);
-                if (was == 255) { p.t.SetPositionAndRotation(WP(to), WR(rto)); p.flyT = 1f; continue; }
-                p.from = p.t.position; p.rfrom = p.t.rotation; p.flyT = 0f; p.spin = 0f; p.landSound = true;
-                if (was == Bench.Scrapped && pc.state == Bench.OnMat) { p.from = WP(Bench.Kit + Vector3.up * 0.08f); p.rfrom = WR(Quaternion.Euler(0, 40, 0)); p.flyDur = 0.55f; p.arc = 0.18f; p.t.localScale = Vector3.one; }
-                else if (was == Bench.Fitted && pc.state == Bench.OnMat) { p.flyDur = 0.85f; p.arc = 0.42f; p.spin = 540f * (i % 2 == 0 ? 1 : -1); }
-                else if (pc.state == Bench.Scrapped) { p.flyDur = 0.5f; p.arc = 0.26f; p.spin = 260f; p.landSound = false; }
+                if (was == 255)
+                {
+                    p.t.SetPositionAndRotation(WP(to), WR(rto));
+                    p.flyT = 1f;
+                    continue;
+                }
+                p.from = p.t.position;
+                p.rfrom = p.t.rotation;
+                p.flyT = 0f;
+                p.spin = 0f;
+                p.landSound = true;
+                if (was == Bench.Scrapped && pc.state == Bench.OnMat)
+                {
+                    p.from = WP(Bench.Kit + Vector3.up * 0.08f);
+                    p.rfrom = WR(Quaternion.Euler(0, 40, 0));
+                    p.flyDur = 0.55f;
+                    p.arc = 0.18f;
+                    p.t.localScale = Vector3.one;
+                }
+                else if (was == Bench.Fitted && pc.state == Bench.OnMat)
+                {
+                    p.flyDur = 0.85f;
+                    p.arc = 0.42f;
+                    p.spin = 540f * (i % 2 == 0 ? 1 : -1);
+                }
+                else if (pc.state == Bench.Scrapped)
+                {
+                    p.flyDur = 0.5f;
+                    p.arc = 0.26f;
+                    p.spin = 260f;
+                    p.landSound = false;
+                }
                 else if (pc.state == Bench.Fitted) { p.flyDur = 0.34f; p.arc = 0.1f; }
-                else { p.flyDur = 0.55f; p.arc = 0.22f; Sfx.At(SfxId.Whoosh, p.from, 0.35f); }
+                else
+                {
+                    p.flyDur = 0.55f;
+                    p.arc = 0.22f;
+                    Sfx.At(SfxId.Whoosh, p.from, 0.35f);
+                }
             }
         }
 
@@ -131,7 +178,8 @@ namespace TF
 
         void Target(int i, out Vector3 pos, out Quaternion rot)
         {
-            var b = w.bench; var pc = b.pieces[i];
+            var b = w.bench;
+            var pc = b.pieces[i];
             var lay = Bench.Layout(eq);
             var def = lay[Mathf.Min(i, lay.Length - 1)];
             switch (pc.state)
@@ -144,10 +192,12 @@ namespace TF
                         return;
                     }
                 case Bench.Scrapped:
-                    pos = Bench.Scrap + new Vector3(((i * 13) % 7 - 3) * 0.012f, 0.03f, 0); rot = Quaternion.Euler(0, i * 50f, 20f);
+                    pos = Bench.Scrap + new Vector3(((i * 13) % 7 - 3) * 0.012f, 0.03f, 0);
+                    rot = Quaternion.Euler(0, i * 50f, 20f);
                     return;
                 default:
-                    pos = Bench.Device + def.at; rot = Quaternion.Euler(def.euler);
+                    pos = Bench.Device + def.at;
+                    rot = Quaternion.Euler(def.euler);
                     return;
             }
         }
@@ -161,9 +211,11 @@ namespace TF
             float dt = Time.deltaTime;
             for (int i = 0; i < list.Count && i < b.pieces.Count; i++)
             {
-                var p = list[i]; var pc = b.pieces[i];
+                var p = list[i];
+                var pc = b.pieces[i];
                 Target(i, out var tl, out var rl);
-                var to = WP(tl); var rto = WR(rl);
+                var to = WP(tl);
+                var rto = WR(rl);
                 if (p.flyT < 1f)
                 {
                     p.flyT = Mathf.Min(1f, p.flyT + dt / p.flyDur);
@@ -175,7 +227,12 @@ namespace TF
                     if (p.flyT >= 1f)
                     {
                         if (pc.state == Bench.Scrapped) p.go.SetActive(false);
-                        else if (p.landSound) { Sfx.At(SfxId.Clack, to, 0.45f); Fx.Dust(to, Vector3.up, new Color(0.7f, 0.66f, 0.6f), 3); if (pc.fresh && pc.state == Bench.OnMat) Fx.Sparkle(to + Vector3.up * 0.03f, 6); }
+                        else if (p.landSound)
+                        {
+                            Sfx.At(SfxId.Clack, to, 0.45f);
+                            Fx.Dust(to, Vector3.up, new Color(0.7f, 0.66f, 0.6f), 3);
+                            if (pc.fresh && pc.state == Bench.OnMat) Fx.Sparkle(to + Vector3.up * 0.03f, 6);
+                        }
                     }
                 }
                 else
@@ -198,7 +255,11 @@ namespace TF
                 if (p.predT > 0 && pc.dirt <= p.pred + 0.005f) p.predT = 0; // the server caught up: no snap back to old grime
                 float d = Dirt(i);
                 int lvl = d < Bench.CleanDirt ? 0 : Mathf.Clamp(Mathf.CeilToInt(d * 6f), 1, 6);
-                if (lvl != p.grimeLevel) { p.grimeLevel = lvl; p.grimeMf.sharedMesh = lvl == 0 ? null : GrimeAt(p.kind, lvl); }
+                if (lvl != p.grimeLevel)
+                {
+                    p.grimeLevel = lvl;
+                    p.grimeMf.sharedMesh = lvl == 0 ? null : GrimeAt(p.kind, lvl);
+                }
                 bool reveal = pc.bad && d <= Bench.RevealDirt && pc.state != Bench.Scrapped;
                 if (p.dmg.activeSelf != reveal) p.dmg.SetActive(reveal);
                 float hl = i == hover ? 0.75f : i == hint ? 0.3f + 0.25f * Mathf.Sin(Time.time * 6f) : 0f;
@@ -214,7 +275,12 @@ namespace TF
                     if (p.fxT <= 0)
                     {
                         var at = p.t.TransformPoint(p.bounds.center + Vector3.up * p.bounds.extents.y);
-                        if (Bench.Sparky(p.kind)) { Fx.Sparkle(at, 3); Sfx.At(SfxId.Click, at, 0.25f); p.fxT = 0.7f + Random.value * 0.9f; }
+                        if (Bench.Sparky(p.kind))
+                        {
+                            Fx.Sparkle(at, 3);
+                            Sfx.At(SfxId.Click, at, 0.25f);
+                            p.fxT = 0.7f + Random.value * 0.9f;
+                        }
                         else p.fxT = 99f;
                         if (Bench.Look(p.kind) == DefectLook.Scorch) Fx.Smoke(at, 1);
                     }
@@ -232,6 +298,7 @@ namespace TF
         }
 
         static readonly Dictionary<int, Mesh> grimeLv = new Dictionary<int, Mesh>();
+
         /// <summary>The gunk mesh shrunk to a dirt level (1..6): each blob shrinks about its own middle.</summary>
         static Mesh GrimeAt(PieceKind k, int lvl)
         {
@@ -239,20 +306,48 @@ namespace TF
             if (grimeLv.TryGetValue(key, out var m)) return m;
             var full = BenchArt.Grime(k);
             if (lvl >= 6) { grimeLv[key] = full; return full; }
-            var v = full.vertices; var tr = full.triangles;
-            var cols = full.colors32; var nrm = full.normals;
+            var v = full.vertices;
+            var tr = full.triangles;
+            var cols = full.colors32;
+            var nrm = full.normals;
             // blobs are separate sphere islands: shrink each island toward its centroid
-            var island = new int[v.Length]; for (int i = 0; i < island.Length; i++) island[i] = -1;
-            var parent = new int[v.Length]; for (int i = 0; i < parent.Length; i++) parent[i] = i;
-            int Find(int x) { while (parent[x] != x) { parent[x] = parent[parent[x]]; x = parent[x]; } return x; }
-            for (int t = 0; t < tr.Length; t += 3) { int a = Find(tr[t]), b2 = Find(tr[t + 1]), c = Find(tr[t + 2]); parent[b2] = a; parent[Find(c)] = a; }
-            var sum = new Dictionary<int, Vector3>(); var cnt = new Dictionary<int, int>();
-            for (int i = 0; i < v.Length; i++) { int r = Find(i); sum[r] = (sum.TryGetValue(r, out var s0) ? s0 : Vector3.zero) + v[i]; cnt[r] = (cnt.TryGetValue(r, out var c0) ? c0 : 0) + 1; }
+            var island = new int[v.Length];
+            for (int i = 0; i < island.Length; i++) island[i] = -1;
+            var parent = new int[v.Length];
+            for (int i = 0; i < parent.Length; i++) parent[i] = i;
+            int Find(int x)
+            {
+                while (parent[x] != x) { parent[x] = parent[parent[x]]; x = parent[x]; }
+                return x;
+            }
+            for (int t = 0; t < tr.Length; t += 3)
+            {
+                int a = Find(tr[t]), b2 = Find(tr[t + 1]), c = Find(tr[t + 2]);
+                parent[b2] = a;
+                parent[Find(c)] = a;
+            }
+            var sum = new Dictionary<int, Vector3>();
+            var cnt = new Dictionary<int, int>();
+            for (int i = 0; i < v.Length; i++)
+            {
+                int r = Find(i);
+                sum[r] = (sum.TryGetValue(r, out var s0) ? s0 : Vector3.zero) + v[i];
+                cnt[r] = (cnt.TryGetValue(r, out var c0) ? c0 : 0) + 1;
+            }
             float k2 = Mathf.Lerp(0.3f, 1f, lvl / 6f);
             var nv = new Vector3[v.Length];
-            for (int i = 0; i < v.Length; i++) { int r = Find(i); var c = sum[r] / cnt[r]; nv[i] = c + (v[i] - c) * k2; }
+            for (int i = 0; i < v.Length; i++)
+            {
+                int r = Find(i);
+                var c = sum[r] / cnt[r];
+                nv[i] = c + (v[i] - c) * k2;
+            }
             m = new Mesh { name = "grime_" + k + "_" + lvl };
-            m.vertices = nv; m.normals = nrm; m.colors32 = cols; m.triangles = tr; m.RecalculateBounds();
+            m.vertices = nv;
+            m.normals = nrm;
+            m.colors32 = cols;
+            m.triangles = tr;
+            m.RecalculateBounds();
             grimeLv[key] = m;
             return m;
         }
@@ -261,17 +356,26 @@ namespace TF
         /// <paramref name="pad"/> is true for the glowing spot of a missing piece.</summary>
         public int Pick(Ray ray, out Vector3 hit, out bool pad)
         {
-            hit = Vector3.zero; pad = false;
-            int best = -1; float bestD = 99f;
+            hit = Vector3.zero;
+            pad = false;
+            int best = -1;
+            float bestD = 99f;
             var b = w.bench;
             for (int i = 0; i < list.Count && i < b.pieces.Count; i++)
             {
-                var p = list[i]; var pc = b.pieces[i];
+                var p = list[i];
+                var pc = b.pieces[i];
                 if (pc.state == Bench.Scrapped)
                 {
                     if (p.flyT < 1f) continue;
                     var c = WP(Bench.Slot(i));
-                    if (TestBox(ray, c + Vector3.up * 0.015f, w.BenchRot, new Vector3(0.17f, 0.04f, 0.17f), out float dp) && dp < bestD) { bestD = dp; best = i; pad = true; hit = ray.GetPoint(dp); }
+                    if (TestBox(ray, c + Vector3.up * 0.015f, w.BenchRot, new Vector3(0.17f, 0.04f, 0.17f), out float dp) && dp < bestD)
+                    {
+                        bestD = dp;
+                        best = i;
+                        pad = true;
+                        hit = ray.GetPoint(dp);
+                    }
                     continue;
                 }
                 var bd = p.bounds;
@@ -281,12 +385,23 @@ namespace TF
                     // pieces inside the device lose to the ones on top of it
                     bool inside = pc.state != Bench.OnMat && i > 0 && Bench.TopPiece(b) >= 0 && i != Bench.TopPiece(b);
                     if (inside && best >= 0) continue;
-                    bestD = d; best = i; pad = false; hit = ray.GetPoint(d);
+                    bestD = d;
+                    best = i;
+                    pad = false;
+                    hit = ray.GetPoint(d);
                 }
             }
             if (best >= 0) return best;
-            if (TestBox(ray, WP(Bench.Kit + Vector3.up * Bench.KitSize.y * 0.5f), w.BenchRot, Bench.KitSize, out float dk)) { hit = ray.GetPoint(dk); return -2; }
-            if (TestBox(ray, WP(Bench.Scrap + Vector3.up * Bench.ScrapSize.y * 0.5f), w.BenchRot, Bench.ScrapSize, out float ds)) { hit = ray.GetPoint(ds); return -3; }
+            if (TestBox(ray, WP(Bench.Kit + Vector3.up * Bench.KitSize.y * 0.5f), w.BenchRot, Bench.KitSize, out float dk))
+            {
+                hit = ray.GetPoint(dk);
+                return -2;
+            }
+            if (TestBox(ray, WP(Bench.Scrap + Vector3.up * Bench.ScrapSize.y * 0.5f), w.BenchRot, Bench.ScrapSize, out float ds))
+            {
+                hit = ray.GetPoint(ds);
+                return -3;
+            }
             return -1;
         }
 
@@ -298,6 +413,7 @@ namespace TF
         }
 
         /// <summary>World centre of piece <paramref name="i"/> (for effects and tests).</summary>
-        public Vector3 PieceCentre(int i) => i >= 0 && i < list.Count ? list[i].t.TransformPoint(list[i].bounds.center) : transform.position;
+        public Vector3 PieceCentre(int i) => i >= 0 && i < list.Count ? list[i].t.TransformPoint(list[i].bounds.center)
+            : transform.position;
     }
 }

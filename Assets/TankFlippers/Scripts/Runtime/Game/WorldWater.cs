@@ -5,7 +5,13 @@ namespace TF
 {
     /// <summary>Spilled water lying on the floor. Server state, replicated with <see cref="Op.Puddle"/>; positions are
     /// root-local, like floor fish.</summary>
-    public class PuddleRt { public int id; public Vector3 pos; public float litres, sentL; public PuddleView v; }
+    public class PuddleRt
+    {
+        public int id;
+        public Vector3 pos;
+        public float litres, sentL;
+        public PuddleView v;
+    }
 
     /// <summary>Loose water: puddles (spills, overflowing tanks, thrown buckets and bags, mopped up with the mop), the fish
     /// bucket's own water (it starts empty: scoop it from a tank or fill it from a trailer hose) and what happens when
@@ -25,8 +31,22 @@ namespace TF
         const int MaxPuddles = 24;
 
         public static float PuddleRadius(float l) => Mathf.Clamp(0.16f + Mathf.Sqrt(Mathf.Max(0f, l)) * 0.24f, 0.16f, 1.9f);
-        public static float TankLitres(TankRt t) { if (t.Viv) return t.v.PoolLitres; var s = t.v.spec.size; float k = t.v.K; return Mathf.Max(1f, s.x * s.y * 0.92f * s.z * k * k * k * 1000f); }
-        public float WetLitres() { float l = 0; foreach (var p in puddles.Values) l += p.litres; return l; }
+
+        public static float TankLitres(TankRt t)
+        {
+            if (t.Viv) return t.v.PoolLitres;
+            var s = t.v.spec.size;
+            float k = t.v.K;
+            return Mathf.Max(1f, s.x * s.y * 0.92f * s.z * k * k * k * 1000f);
+        }
+
+        public float WetLitres()
+        {
+            float l = 0;
+            foreach (var p in puddles.Values) l += p.litres;
+            return l;
+        }
+
         public static int BucketPct(PropRt b) => Mathf.Clamp(b.count, 0, 100);
         public static Water BucketType(PropRt b) => b.content <= 0 || b.content > (int)Water.Brackish ? Water.Fresh : (Water)b.content;
         static Water Mix(Water a, Water b) => a == Water.None ? b : b == Water.None ? a : a == b ? a : Water.Brackish;
@@ -34,13 +54,17 @@ namespace TF
         // ------------------------------------------------------------------ apply (everyone)
         void ApplyPuddle(R r)
         {
-            byte sub = r.B(); int id = r.I();
+            byte sub = r.B();
+            int id = r.I();
             if (sub == 0)
             {
-                var pos = r.V(); float l = r.F();
+                var pos = r.V();
+                float l = r.F();
                 if (!synced || root == null) return;
                 if (!puddles.TryGetValue(id, out var p)) { p = new PuddleRt { id = id }; puddles[id] = p; }
-                p.pos = pos; p.litres = l; p.sentL = l;
+                p.pos = pos;
+                p.litres = l;
+                p.sentL = l;
                 if (p.v == null) p.v = PuddleView.Create(root, id);
                 p.v.Set(pos, PuddleRadius(l));
                 if (id >= nextPuddleId) nextPuddleId = id + 1;
@@ -63,7 +87,8 @@ namespace TF
         {
             if (root == null) return null;
             var lp = ToLocalRoot(world);
-            PuddleRt best = null; float bd = float.MaxValue;
+            PuddleRt best = null;
+            float bd = float.MaxValue;
             foreach (var p in puddles.Values)
             {
                 if (Mathf.Abs(p.pos.y - lp.y) > 0.35f) continue;
@@ -79,9 +104,12 @@ namespace TF
         {
             if (litres < 0.05f || root == null) return;
             var at = world;
-            if (Physics.Raycast(world + Vector3.up * 0.4f, Vector3.down, out var hit, 30f, Layers.M(Layers.Default), QueryTriggerInteraction.Ignore)) at = hit.point;
+            if (Physics.Raycast(world + Vector3.up * 0.4f, Vector3.down, out var hit, 30f, Layers.M(Layers.Default),
+                QueryTriggerInteraction.Ignore))
+                at = hit.point;
             var lp = ToLocalRoot(at);
-            PuddleRt best = null; float bd = float.MaxValue;
+            PuddleRt best = null;
+            float bd = float.MaxValue;
             foreach (var p in puddles.Values)
             {
                 if (Mathf.Abs(p.pos.y - lp.y) > 0.25f) continue;
@@ -89,7 +117,11 @@ namespace TF
                 if (d < PuddleRadius(p.litres) + 0.25f && d < bd) { bd = d; best = p; }
             }
             if (best == null && puddles.Count >= MaxPuddles)
-                foreach (var p in puddles.Values) { float d = (p.pos - lp).sqrMagnitude; if (d < bd) { bd = d; best = p; } }
+                foreach (var p in puddles.Values)
+                {
+                    float d = (p.pos - lp).sqrMagnitude;
+                    if (d < bd) { bd = d; best = p; }
+                }
             if (best != null)
             {
                 float l = Mathf.Min(MaxPuddleL, best.litres + litres);
@@ -106,14 +138,18 @@ namespace TF
             RunSpills();
             puddleTick += dt;
             if (puddleTick < 2f) return;
-            float step = puddleTick; puddleTick = 0;
+            float step = puddleTick;
+            puddleTick = 0;
             if (puddles.Count == 0) return;
             List<PuddleRt> gone = null;
             foreach (var p in puddles.Values)
             {
                 p.litres -= step * (0.004f + p.litres * 0.0012f);
                 if (p.litres <= 0.05f) (gone ??= new List<PuddleRt>()).Add(p);
-                else if (Mathf.Abs(PuddleRadius(p.litres) - PuddleRadius(p.sentL)) > 0.03f) { E(Op.Puddle).B(0).I(p.id).V(p.pos).F(p.litres); }
+                else if (Mathf.Abs(PuddleRadius(p.litres) - PuddleRadius(p.sentL)) > 0.03f)
+                {
+                    E(Op.Puddle).B(0).I(p.id).V(p.pos).F(p.litres);
+                }
             }
             if (gone != null) foreach (var p in gone) E(Op.Puddle).B(1).I(p.id);
             Commit();
@@ -122,7 +158,8 @@ namespace TF
         /// <summary>Mopping: take up to <paramref name="amount"/> litres out of a puddle.</summary>
         void MopCmd(ulong from, R r)
         {
-            int id = r.I(); float amount = Mathf.Clamp(r.F(), 0f, 0.6f);
+            int id = r.I();
+            float amount = Mathf.Clamp(r.F(), 0f, 0.6f);
             var np = NetPlayer.Get(from);
             if (np == null || !puddles.TryGetValue(id, out var p) || root == null) return;
             var wp = root.TransformPoint(p.pos);
@@ -140,7 +177,9 @@ namespace TF
         }
 
         bool NearTank(NetPlayer np, TankRt t) =>
-            np != null && t.v != null && Vector3.Distance(np.transform.position, t.v.transform.position) <= Mathf.Max(t.v.spec.size.x, t.v.spec.size.z) * 0.5f + 2.5f;
+            np != null && t.v != null
+                && Vector3.Distance(np.transform.position, t.v.transform.position) <= Mathf.Max(t.v.spec.size.x, t.v.spec.size.z) * 0.5f
+                    + 2.5f;
 
         /// <summary>Pour litres of water into a tank: mixes the water type like the hoses do, and what doesn't fit runs
         /// over the rim onto the floor (in a vivarium: into the bank).</summary>
@@ -181,14 +220,16 @@ namespace TF
             f.a.pos = lp;
             if (locId == 0) { f.stolen = false; f.a.owned = false; }
             S_MoveFish(f, FC.Tank, t.id, lp);
-            if (f.a.sp.water != t.Wet && f.a.sp.water != Water.None) S_Toast(f.a.sp.name + " is a " + f.a.sp.water + "water fish! Wrong tank!", ToastKind.Warn, from);
+            if (f.a.sp.water != t.Wet && f.a.sp.water != Water.None)
+                S_Toast(f.a.sp.name + " is a " + f.a.sp.water + "water fish! Wrong tank!", ToastKind.Warn, from);
         }
 
         /// <summary>A setup job's fish belong to the client from the moment they leave the bag (counted, fined if they die).</summary>
         void MarkSetupFish(FishRt f)
         {
             if (f == null || Meta.I.job == null || !Meta.I.job.Setup || locId != Meta.I.job.loc) return;
-            jobFish.Add(f.a.uid); jobFishCaught.Add(f.a.uid);
+            jobFish.Add(f.a.uid);
+            jobFishCaught.Add(f.a.uid);
         }
 
         /// <summary>Whenever fish are put back into the bucket by the game (a player left, got caught, a save loaded),
@@ -198,13 +239,15 @@ namespace TF
         void BucketWaterFor(PropRt b)
         {
             if (b == null || BucketPct(b) >= 60) return;
-            E(Op.PropContent).I(b.id).I(b.content > 0 ? b.content : (int)Water.Fresh).I(60); Commit();
+            E(Op.PropContent).I(b.id).I(b.content > 0 ? b.content : (int)Water.Fresh).I(60);
+            Commit();
         }
 
         /// <summary>Cmd.Bucket: 0 scoop from a tank, 1 pour into a tank, 2 fill from a trailer hose, 3 tip it out.</summary>
         void BucketCmd(ulong from, R r)
         {
-            byte sub = r.B(); int bid = r.I(), target = r.I();
+            byte sub = r.B();
+            int bid = r.I(), target = r.I();
             var np = NetPlayer.Get(from);
             if (np == null || !props.TryGetValue(bid, out var b)) return;
             if (b.def.model == PM.TCarrier) { CarrierCmd(from, np, b, sub, target); return; }
@@ -216,31 +259,52 @@ namespace TF
                     {
                         if (b.holder != from || !tanks.TryGetValue(target, out var t) || !NearTank(np, t) || t.Dry) return;
                         if (pct >= 100) { S_Toast("The bucket is already full.", ToastKind.Info, from); return; }
-                        if (t.level < 0.08f) { S_Toast("Not enough water in there to scoop.", ToastKind.Info, from); return; }
+                        if (t.level < 0.08f)
+                        {
+                            S_Toast("Not enough water in there to scoop.", ToastKind.Info, from);
+                            return;
+                        }
                         float tl = TankLitres(t);
                         float take = Mathf.Min((100 - pct) / 100f * BucketLitres, (t.level - 0.05f) * tl);
                         if (take <= 0.05f) return;
-                        t.level = Mathf.Clamp01(t.level - take / tl); S_Water(t);
+                        t.level = Mathf.Clamp01(t.level - take / tl);
+                        S_Water(t);
                         int n = Mathf.Clamp(pct + Mathf.CeilToInt(take / BucketLitres * 100f), 0, 100);
                         var type = pct <= 2 ? t.Wet : Mix(BucketType(b), t.Wet);
                         if (type == Water.None) type = Water.Fresh;
-                        E(Op.PropContent).I(b.id).I((int)type).I(n); Commit();
+                        E(Op.PropContent).I(b.id).I((int)type).I(n);
+                        Commit();
                         S_Sound(SfxId.Splash, b.T.position);
                         S_Fx(8, SurfaceOf(t), Vector3.up);
-                        S_Toast("Scooped " + Mathf.Max(1, Mathf.RoundToInt(take)) + " L of " + type.ToString().ToLower() + " water into the bucket.", ToastKind.Good, from);
+                        S_Toast("Scooped " + Mathf.Max(1, Mathf.RoundToInt(take)) + " L of " + type.ToString().ToLower()
+                            + " water into the bucket.", ToastKind.Good, from);
                         break;
                     }
                 case 1: // pour the bucket into a tank: the water and any fish in it go in
                     {
                         if (b.holder != from || !tanks.TryGetValue(target, out var t) || !NearTank(np, t)) return;
-                        if (t.Dry) { S_Toast("That's a terrarium! Don't flood the poor things.", ToastKind.Warn, from); return; }
-                        var inB = FishIn(FC.Bucket, b.id); if (t.Viv && inB.Find(f => TooBig(f.a.sp)) is FishRt big) { S_Toast(Refuses(big.a.sp, t), ToastKind.Warn, from); return; }
+                        if (t.Dry)
+                        {
+                            S_Toast("That's a terrarium! Don't flood the poor things.", ToastKind.Warn, from);
+                            return;
+                        }
+                        var inB = FishIn(FC.Bucket, b.id);
+                        if (t.Viv && inB.Find(f => TooBig(f.a.sp)) is FishRt big)
+                        {
+                            S_Toast(Refuses(big.a.sp, t), ToastKind.Warn, from);
+                            return;
+                        }
                         float litres = pct / 100f * BucketLitres;
-                        if (litres < 0.2f && inB.Count == 0) { S_Toast("The bucket is empty.", ToastKind.Info, from); return; }
+                        if (litres < 0.2f && inB.Count == 0)
+                        {
+                            S_Toast("The bucket is empty.", ToastKind.Info, from);
+                            return;
+                        }
                         if (litres >= 0.2f) AddWater(t, BucketType(b), litres, from);
                         foreach (var f in inB) FishToTank(f, t, from);
                         if (inB.Count > 0 && t.level < 0.3f) S_Toast("Not much water in there for the fish!", ToastKind.Warn, from);
-                        E(Op.PropContent).I(b.id).I(b.content).I(0); Commit();
+                        E(Op.PropContent).I(b.id).I(b.content).I(0);
+                        Commit();
                         S_Fx(0, SurfaceOf(t), Vector3.up);
                         S_Sound(SfxId.Splash, t.v.transform.position);
                         break;
@@ -253,8 +317,10 @@ namespace TF
                         var type = target == 1 ? Water.Salt : Water.Fresh;
                         var nt = pct <= 2 ? type : Mix(BucketType(b), type);
                         int n = Mathf.Min(100, pct + 10);
-                        if (nt == Water.Brackish && BucketType(b) != Water.Brackish) S_Toast("Fresh and salt in one bucket: that's brackish water now.", ToastKind.Warn, from);
-                        E(Op.PropContent).I(b.id).I((int)nt).I(n); Commit();
+                        if (nt == Water.Brackish && BucketType(b) != Water.Brackish)
+                            S_Toast("Fresh and salt in one bucket: that's brackish water now.", ToastKind.Warn, from);
+                        E(Op.PropContent).I(b.id).I((int)nt).I(n);
+                        Commit();
                         if (n >= 100) S_Toast("Bucket full of " + nt.ToString().ToLower() + " water.", ToastKind.Good, from);
                         break;
                     }
@@ -265,9 +331,12 @@ namespace TF
                         var inB = FishIn(FC.Bucket, b.id);
                         if (litres < 0.2f && inB.Count == 0) return;
                         var at = b.T.position + np.transform.forward * 0.35f;
-                        foreach (var f in inB) S_MoveFish(f, FC.Floor, 0, ToLocalRoot(at + new Vector3(Random.Range(-0.15f, 0.15f), 0.1f, Random.Range(-0.15f, 0.15f))));
+                        foreach (var f in inB)
+                            S_MoveFish(f, FC.Floor, 0,
+                                ToLocalRoot(at + new Vector3(Random.Range(-0.15f, 0.15f), 0.1f, Random.Range(-0.15f, 0.15f))));
                         S_Puddle(at, litres);
-                        E(Op.PropContent).I(b.id).I(b.content).I(0); Commit();
+                        E(Op.PropContent).I(b.id).I(b.content).I(0);
+                        Commit();
                         S_Fx(0, at, Vector3.up);
                         S_Sound(SfxId.Splash, at);
                         if (inB.Count > 0) S_Toast("SPLOSH! The fish are flopping on the floor: net them up!", ToastKind.Warn, from);
@@ -296,7 +365,10 @@ namespace TF
 
         TankRt WaterTankAt(Vector3 world)
         {
-            foreach (var t in tanks.Values) if (t.v != null && t.level > 0.1f && t.v.InsideTank(world, 0.04f) && (!t.Viv || t.v.Depth(t.v.WorldToLocal(world).x, t.v.WorldToLocal(world).z) > 0.02f)) return t;
+            foreach (var t in tanks.Values)
+                if (t.v != null && t.level > 0.1f && t.v.InsideTank(world, 0.04f)
+                    && (!t.Viv || t.v.Depth(t.v.WorldToLocal(world).x, t.v.WorldToLocal(world).z) > 0.02f))
+                    return t;
             return null;
         }
 
@@ -321,14 +393,18 @@ namespace TF
                 }
                 else
                 {
-                    foreach (var f in inB) S_MoveFish(f, FC.Floor, 0, ToLocalRoot(at + new Vector3(Random.Range(-0.25f, 0.25f), 0.15f, Random.Range(-0.25f, 0.25f))));
+                    foreach (var f in inB)
+                        S_MoveFish(f, FC.Floor, 0,
+                            ToLocalRoot(at + new Vector3(Random.Range(-0.25f, 0.25f), 0.15f, Random.Range(-0.25f, 0.25f))));
                     S_Puddle(at, litres);
                 }
-                E(Op.PropContent).I(p.id).I(p.content).I(0); Commit();
+                E(Op.PropContent).I(p.id).I(p.content).I(0);
+                Commit();
             }
             else
             {
-                nFish = Mathf.Max(1, p.count); int sp = p.content;
+                nFish = Mathf.Max(1, p.count);
+                int sp = p.content;
                 S_RemoveProp(p);
                 for (int i = 0; i < nFish; i++)
                 {
@@ -338,7 +414,8 @@ namespace TF
                         var lp = DropSpot(tank, FishDB.Get(sp), Vector3.zero);
                         f = S_SpawnFish(sp, FC.Tank, tank.id, lp, 0, false, false);
                     }
-                    else f = S_SpawnFish(sp, FC.Floor, 0, ToLocalRoot(at + new Vector3(Random.Range(-0.2f, 0.2f), 0.12f, Random.Range(-0.2f, 0.2f))), 0, false, false);
+                    else f = S_SpawnFish(sp, FC.Floor, 0,
+                        ToLocalRoot(at + new Vector3(Random.Range(-0.2f, 0.2f), 0.12f, Random.Range(-0.2f, 0.2f))), 0, false, false);
                     MarkSetupFish(f);
                 }
                 if (tank == null) S_Puddle(at, 1.2f);
@@ -347,8 +424,11 @@ namespace TF
             S_Fx(0, at + Vector3.up * 0.1f, Vector3.up);
             S_Fx(8, at + Vector3.up * 0.2f, Vector3.up);
             S_Sound(SfxId.Splash, at);
-            if (tank != null) S_Toast(nFish > 0 ? "SPLASH! Straight into the tank. Nice shot!" : "SPLASH! Right into the tank.", ToastKind.Good);
-            else if (nFish > 0) S_Toast((p.def.model == PM.FishBag ? "The bag burst! " : "SPLOSH! ") + nFish + (nFish == 1 ? " fish is" : " fish are") + " flopping on the floor: net " + (nFish == 1 ? "it" : "them") + " up, quick!", ToastKind.Warn);
+            if (tank != null)
+                S_Toast(nFish > 0 ? "SPLASH! Straight into the tank. Nice shot!" : "SPLASH! Right into the tank.", ToastKind.Good);
+            else if (nFish > 0)
+                S_Toast((p.def.model == PM.FishBag ? "The bag burst! " : "SPLOSH! ") + nFish + (nFish == 1 ? " fish is" : " fish are")
+                    + " flopping on the floor: net " + (nFish == 1 ? "it" : "them") + " up, quick!", ToastKind.Warn);
             else if (person) S_Toast("SPLOSH! Somebody's soaked.", ToastKind.Info);
         }
 

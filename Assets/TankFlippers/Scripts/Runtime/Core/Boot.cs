@@ -127,19 +127,28 @@ namespace TF
             SkyMat.SetColor("_BottomColor", bottom);
             SkyMat.SetFloat("_CloudAmount", clouds);
             SkyMat.SetFloat("_Stars", stars);
-            SkyMat.SetFloat("_SunSize", stars > 0.5f ? 0.0016f : 0.035f); // (at night the disc is the moon: always as far away as the stars)
+            // (at night the disc is the moon: always as far away as the stars)
+            SkyMat.SetFloat("_SunSize", stars > 0.5f ? 0.0016f : 0.035f);
             RenderSettings.skybox = SkyMat;
             Cam.clearFlags = CameraClearFlags.Skybox;
         }
 
-        static float baseSun = 1.25f; static Color baseSky = Color.gray, baseGround = Color.gray; static float dim = 1f;
+        static float baseSun = 1.25f;
+        static Color baseSky = Color.gray, baseGround = Color.gray;
+        static float dim = 1f;
         /// <summary>1 = room lights on, 0 = switched off.</summary>
         public static float RoomLight => dim;
+
         public static void SetLighting(Color sunCol, float sunInt, Vector3 sunEuler, Color ambSky, Color ambGround)
         {
-            baseSun = sunInt; baseSky = ambSky; baseGround = ambGround; dim = 1f;
+            baseSun = sunInt;
+            baseSky = ambSky;
+            baseGround = ambGround;
+            dim = 1f;
             Shader.SetGlobalFloat("_TF_RoomLight", 1f);
-            Sun.color = sunCol; Sun.intensity = sunInt; Sun.transform.rotation = Quaternion.Euler(sunEuler);
+            Sun.color = sunCol;
+            Sun.intensity = sunInt;
+            Sun.transform.rotation = Quaternion.Euler(sunEuler);
             Mats.SetAmbient(ambSky, ambGround);
             RenderSettings.ambientLight = Color.Lerp(ambSky, ambGround, 0.5f);
         }
@@ -176,8 +185,11 @@ namespace TF
             if (Offscreen.On)
             {
                 // no window: this frame is drawn at full size, then saved
-                Offscreen.Aim(true); yield return null;
-                Offscreen.Draw(); Offscreen.Save(p); Offscreen.Aim(false);
+                Offscreen.Aim(true);
+                yield return null;
+                Offscreen.Draw();
+                Offscreen.Save(p);
+                Offscreen.Aim(false);
                 Debug.Log("[TF] Screenshot " + p);
                 yield return null;
                 yield break;

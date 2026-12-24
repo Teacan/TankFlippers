@@ -21,17 +21,24 @@ namespace TF
         /// <summary>A person can walk straight from a to b (nothing solid in the way, flat ground).</summary>
         public static bool Clear(Vector3 a, Vector3 b)
         {
-            var d = b - a; d.y = 0;
+            var d = b - a;
+            d.y = 0;
             float len = d.magnitude;
             if (len < 0.01f) return true;
-            var p1 = a + Vector3.up * (0.32f + Radius); var p2 = a + Vector3.up * 1.5f;
+            var p1 = a + Vector3.up * (0.32f + Radius);
+            var p2 = a + Vector3.up * 1.5f;
             return !Physics.CapsuleCast(p1, p2, Radius - 0.02f, d / len, len, Layers.World, QueryTriggerInteraction.Ignore);
         }
 
         static bool Free(int x, int z, float y)
         {
             int loc = World.I != null ? World.I.epoch : -1; // a new epoch = a freshly built location
-            if (loc != cacheLoc || Mathf.Abs(y - cacheY) > 0.2f) { free.Clear(); cacheLoc = loc; cacheY = y; }
+            if (loc != cacheLoc || Mathf.Abs(y - cacheY) > 0.2f)
+            {
+                free.Clear();
+                cacheLoc = loc;
+                cacheY = y;
+            }
             long k = Key(x, z);
             if (free.TryGetValue(k, out var f)) return f;
             f = FitsAt(new Vector3(x * Cell, y, z * Cell), y);
@@ -42,7 +49,8 @@ namespace TF
         /// <summary>A person fits at <paramref name="c"/> (nothing solid round them, a floor under them at height y).</summary>
         static bool FitsAt(Vector3 c, float y)
         {
-            return !Physics.CheckCapsule(c + Vector3.up * (0.32f + Radius), c + Vector3.up * 1.5f, Radius, Layers.World, QueryTriggerInteraction.Ignore)
+            return !Physics.CheckCapsule(c + Vector3.up * (0.32f + Radius), c + Vector3.up * 1.5f, Radius, Layers.World,
+                QueryTriggerInteraction.Ignore)
                 && Physics.Raycast(c + Vector3.up * 0.3f, Vector3.down, out var g, 0.7f, Layers.World, QueryTriggerInteraction.Ignore)
                 && Mathf.Abs(g.point.y - y) < 0.2f;
         }
@@ -58,7 +66,8 @@ namespace TF
             int cx = Mathf.RoundToInt(p.x / Cell), cz = Mathf.RoundToInt(p.z / Cell), rings = Mathf.CeilToInt(maxR / Cell);
             for (int r = 1; r <= rings; r++)
             {
-                float best = float.MaxValue; var bp = p;
+                float best = float.MaxValue;
+                var bp = p;
                 for (int dx = -r; dx <= r; dx++)
                     for (int dz = -r; dz <= r; dz++)
                     {
@@ -88,14 +97,22 @@ namespace TF
             var g = new Dictionary<long, float>();
             var came = new Dictionary<long, long>();
             long start = Key(sx, sz), goal = Key(gx, gz);
-            g[start] = 0; open.Add((H(sx, sz, gx, gz), start));
-            long best = start; float bestH = H(sx, sz, gx, gz);
+            g[start] = 0;
+            open.Add((H(sx, sz, gx, gz), start));
+            long best = start;
+            float bestH = H(sx, sz, gx, gz);
             int expand = 0;
             while (open.Count > 0 && expand++ < 5000)
             {
-                var cur = open.Min; open.Remove(cur);
+                var cur = open.Min;
+                open.Remove(cur);
                 long k = cur.k;
-                if (k == goal) { best = k; bestH = 0; break; }
+                if (k == goal)
+                {
+                    best = k;
+                    bestH = 0;
+                    break;
+                }
                 int x = (int)(k >> 32), z = (int)(uint)k;
                 float hk = H(x, z, gx, gz);
                 if (hk < bestH) { bestH = hk; best = k; }
@@ -113,7 +130,8 @@ namespace TF
                             if (old <= ng) continue;
                             open.Remove((old + H(nx, nz, gx, gz), nk));
                         }
-                        g[nk] = ng; came[nk] = k;
+                        g[nk] = ng;
+                        came[nk] = k;
                         open.Add((ng + H(nx, nz, gx, gz), nk));
                     }
             }
@@ -128,7 +146,9 @@ namespace TF
             {
                 int far = i;
                 for (int j = tmp.Count - 1; j > i; j--) if (Clear(at, tmp[j])) { far = j; break; }
-                path.Add(tmp[far]); at = tmp[far]; i = far;
+                path.Add(tmp[far]);
+                at = tmp[far];
+                i = far;
             }
             return path.Count > 0;
         }

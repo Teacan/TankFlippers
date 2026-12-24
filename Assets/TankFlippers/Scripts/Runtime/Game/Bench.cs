@@ -55,20 +55,27 @@ namespace TF
         const float Reach = 3.5f;
 
         public struct PieceDef { public PieceKind k; public Vector3 at; public Vector3 euler; }
-        static PieceDef P(PieceKind k, float x, float y, float z, float rx = 0, float ry = 0, float rz = 0) => new PieceDef { k = k, at = new Vector3(x, y, z), euler = new Vector3(rx, ry, rz) };
+        static PieceDef P(PieceKind k, float x, float y, float z, float rx = 0, float ry = 0, float rz = 0) =>
+            new PieceDef { k = k, at = new Vector3(x, y, z), euler = new Vector3(rx, ry, rz) };
 
         static readonly Dictionary<EquipType, PieceDef[]> layouts = new Dictionary<EquipType, PieceDef[]>
         {
-            { EquipType.Filter, new[] { P(PieceKind.FilterBox, 0, 0, 0), P(PieceKind.Motor, 0, 0.012f, 0), P(PieceKind.Impeller, 0, 0.058f, 0),
-                P(PieceKind.Sponge, 0, 0.088f, 0), P(PieceKind.Seal, 0, 0.165f, 0), P(PieceKind.IntakeTube, -0.08f, 0, 0.1f, -90), P(PieceKind.Lid, 0, 0.172f, 0) } },
-            { EquipType.Heater, new[] { P(PieceKind.GlassTube, 0, 0, 0), P(PieceKind.Coil, 0.02f, 0.01f, 0), P(PieceKind.Thermostat, -0.08f, 0.016f, 0),
-                P(PieceKind.SuctionCups, 0, 0.01f, -0.04f), P(PieceKind.HeaterCap, 0.165f, 0, 0), P(PieceKind.Cable, 0.27f, 0, 0) } },
-            { EquipType.Light, new[] { P(PieceKind.LightBar, 0, 0, 0), P(PieceKind.Board, 0, 0.005f, 0), P(PieceKind.LedStrip, 0, 0.013f, 0),
-                P(PieceKind.Lens, 0, 0.032f, 0), P(PieceKind.Cable, 0.23f, 0, 0) } },
-            { EquipType.AirPump, new[] { P(PieceKind.PumpBox, 0, 0, 0), P(PieceKind.Magnet, -0.035f, 0.008f, 0), P(PieceKind.Diaphragm, 0.035f, 0.008f, 0),
-                P(PieceKind.Valve, 0.035f, 0.02f, 0), P(PieceKind.PumpLid, 0, 0.064f, 0), P(PieceKind.Cable, 0.15f, 0, 0) } },
-            { EquipType.Skimmer, new[] { P(PieceKind.SkimBody, 0, 0, 0), P(PieceKind.Motor, 0.11f, 0, 0), P(PieceKind.Impeller, 0.11f, 0.046f, 0),
-                P(PieceKind.Seal, 0, 0.222f, 0), P(PieceKind.SkimCup, 0, 0.228f, 0), P(PieceKind.IntakeTube, -0.1f, 0, 0, -90) } },
+            { EquipType.Filter,
+                new[] { P(PieceKind.FilterBox, 0, 0, 0), P(PieceKind.Motor, 0, 0.012f, 0), P(PieceKind.Impeller, 0, 0.058f, 0),
+                    P(PieceKind.Sponge, 0, 0.088f, 0), P(PieceKind.Seal, 0, 0.165f, 0), P(PieceKind.IntakeTube, -0.08f, 0, 0.1f, -90),
+                    P(PieceKind.Lid, 0, 0.172f, 0) } },
+            { EquipType.Heater,
+                new[] { P(PieceKind.GlassTube, 0, 0, 0), P(PieceKind.Coil, 0.02f, 0.01f, 0), P(PieceKind.Thermostat, -0.08f, 0.016f, 0),
+                    P(PieceKind.SuctionCups, 0, 0.01f, -0.04f), P(PieceKind.HeaterCap, 0.165f, 0, 0), P(PieceKind.Cable, 0.27f, 0, 0) } },
+            { EquipType.Light,
+                new[] { P(PieceKind.LightBar, 0, 0, 0), P(PieceKind.Board, 0, 0.005f, 0), P(PieceKind.LedStrip, 0, 0.013f, 0),
+                    P(PieceKind.Lens, 0, 0.032f, 0), P(PieceKind.Cable, 0.23f, 0, 0) } },
+            { EquipType.AirPump,
+                new[] { P(PieceKind.PumpBox, 0, 0, 0), P(PieceKind.Magnet, -0.035f, 0.008f, 0), P(PieceKind.Diaphragm, 0.035f, 0.008f, 0),
+                    P(PieceKind.Valve, 0.035f, 0.02f, 0), P(PieceKind.PumpLid, 0, 0.064f, 0), P(PieceKind.Cable, 0.15f, 0, 0) } },
+            { EquipType.Skimmer,
+                new[] { P(PieceKind.SkimBody, 0, 0, 0), P(PieceKind.Motor, 0.11f, 0, 0), P(PieceKind.Impeller, 0.11f, 0.046f, 0),
+                    P(PieceKind.Seal, 0, 0.222f, 0), P(PieceKind.SkimCup, 0, 0.228f, 0), P(PieceKind.IntakeTube, -0.1f, 0, 0, -90) } },
         };
 
         public static PieceDef[] Layout(EquipType t) => layouts.TryGetValue(t, out var l) ? l : layouts[EquipType.Filter];
@@ -142,14 +149,17 @@ namespace TF
         {
             switch (k)
             {
-                case PieceKind.Motor: case PieceKind.Coil: case PieceKind.Thermostat: case PieceKind.Board: case PieceKind.LedStrip: return DefectLook.Scorch;
-                case PieceKind.Sponge: case PieceKind.Seal: case PieceKind.SuctionCups: case PieceKind.Cable: case PieceKind.Diaphragm: return DefectLook.Tear;
+                case PieceKind.Motor: case PieceKind.Coil: case PieceKind.Thermostat: case PieceKind.Board: case PieceKind.LedStrip:
+                    return DefectLook.Scorch;
+                case PieceKind.Sponge: case PieceKind.Seal: case PieceKind.SuctionCups: case PieceKind.Cable: case PieceKind.Diaphragm:
+                    return DefectLook.Tear;
             }
             return DefectLook.Crack;
         }
 
         /// <summary>Electrical pieces spark when they're bad.</summary>
-        public static bool Sparky(PieceKind k) => k == PieceKind.Motor || k == PieceKind.Board || k == PieceKind.Cable || k == PieceKind.Coil || k == PieceKind.Thermostat || k == PieceKind.LedStrip;
+        public static bool Sparky(PieceKind k) => k == PieceKind.Motor || k == PieceKind.Board || k == PieceKind.Cable
+            || k == PieceKind.Coil || k == PieceKind.Thermostat || k == PieceKind.LedStrip;
 
         // ------------------------------------------------------------------ rules (pure: server and client prompts agree)
         /// <summary>The piece the next unscrew takes off (-1 = all off).</summary>
@@ -174,8 +184,13 @@ namespace TF
 
         public static int Grimiest(BenchState b)
         {
-            int best = -1; float d = CleanDirt;
-            for (int i = 0; i < b.pieces.Count; i++) if (b.pieces[i].state != Scrapped && b.pieces[i].dirt > d) { d = b.pieces[i].dirt; best = i; }
+            int best = -1;
+            float d = CleanDirt;
+            for (int i = 0; i < b.pieces.Count; i++) if (b.pieces[i].state != Scrapped && b.pieces[i].dirt > d)
+            {
+                d = b.pieces[i].dirt;
+                best = i;
+            }
             return best;
         }
 
@@ -193,7 +208,8 @@ namespace TF
         public static float Clean01(BenchState b)
         {
             if (b.pieces.Count == 0) return 1f;
-            float s = 0; int n = 0;
+            float s = 0;
+            int n = 0;
             foreach (var p in b.pieces) if (p.state != Scrapped) { s += 1f - Mathf.Clamp01(p.dirt / 0.9f); n++; }
             return n > 0 ? s / n : 1f;
         }
