@@ -216,7 +216,7 @@ namespace TF
             for (int i = 0; i < add; i++) SpawnMess(t, srng);
         }
 
-        PropRt SpawnMess(TankRt t, System.Random rng)
+        internal PropRt SpawnMess(TankRt t, System.Random rng)
         {
             bool shed = false;
             foreach (var f in fish.Values)

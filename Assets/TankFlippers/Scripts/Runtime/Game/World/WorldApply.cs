@@ -242,6 +242,7 @@ namespace TF
                 p.flying = false;
                 if (h != NoOne)
                 {
+                    if (tanks.TryGetValue(p.tank, out var t) && t.Land && t.v != null) t.v.HoldLid(0.8f);
                     p.tank = -1;
                     p.slot = -1;
                     p.T.SetParent(root, true);

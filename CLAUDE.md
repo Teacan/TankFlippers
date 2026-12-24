@@ -96,7 +96,7 @@ Tools/run.sh -tf_test backs            # every backdrop in a home tank (bk_*, bc
 Tools/run.sh -tf_test tour -tf_clean 1 # every tank of every place wiped clean, one picture each (tk_LL_N)
 TF_MODE=back Tools/lan.sh              # two players: the client puts a backdrop up and scrubs it: BACKHOST OK, BACKJOIN OK, identical "sums"
 Tools/run.sh -tf_test terra            # a terrarium from the box to the first night: gear, decor, animals, climate, food, spray bottle, net, carrier, droppings, save, phone, designer (te*): TERRA OK (shop) / FAIL
-                                       # -tf_what job | setup (-tf_loc N -tf_biome 0..2: a whole terrarium job, tj*), store (Scales & Tails, st*), animals (an_NN, -tf_from -tf_to), sets (every wall and floor), items, sizes,
+                                       # -tf_what mess (droppings and rubbish by hand, crosshair and [E], in tanks of every height, tm*), job | setup (-tf_loc N -tf_biome 0..2: a whole terrarium job, tj*), store (Scales & Tails, st*), animals (an_NN, -tf_from -tf_to), sets (every wall and floor), items, sizes,
                                        # old (-tf_slot N: does a copy of an older save still load)
 TF_MODE=terra Tools/lan.sh             # two players: the client lets animals in, sprays, feeds, wipes: TERRAHOST OK, TERRAJOIN OK, identical "sums"
 Tools/run.sh -tf_test scape            # the 16 finished aquascapes, front + side (sc_NN, sd_NN; -tf_from -tf_to), build time, triangles: SCAPE OK (pics) / FAIL
@@ -472,6 +472,7 @@ Tests/               the automated tests (TestBot + one file per subject)
   (`(uint)packed % n`), never `packed * k`. The tank shape rides in the high nibble of the spec's frame byte
   (`World.WriteSpec`), so old saves read as shape 0.
 * Automated tests ignore real Esc / pad Start (except `pad`): someone using the PC must not pause a test run.
+* Empty hands stop at the glass (looking at a tank = feed / move it). Whatever a player must take out of a tank needs a way through (`PlayerTools.JunkNear`), and a test that aims and presses [E]: a `Cmd.Hold` from a test works on everything.
 * Glass and water are transparent with ZWrite Off: anything inside a tank is only seen through them, so keep backdrops and
   rock walls high-contrast and clean water clear, or they vanish into the haze.
 * Shrunk players have their capsule collider switched off (a carried friend in front of the camera ate the aim ray at the

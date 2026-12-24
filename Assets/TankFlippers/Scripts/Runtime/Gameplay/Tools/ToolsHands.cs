@@ -72,6 +72,7 @@ namespace TF
         void EmptyHands(float dt, bool reelHandled, World world)
         {
             if (marker.gameObject.activeSelf) marker.gameObject.SetActive(false);
+            if (aimTank != null && aimTank.Land && Time.time > whiffAt) ShowDroppings(world, aimTank);
             if (aimProp != null && aimProp.holder == World.NoOne && aimProp.def.model == PM.CleanTable)
             {
                 LookAtTable(dt, world);
@@ -125,6 +126,20 @@ namespace TF
             }
             if (aimTank != null) LookAtTank(dt, world);
             else moveHoldT = 0;
+        }
+
+        float whiffAt;
+
+        /// <summary>Droppings are small and brown, and so is the floor: they smell visibly while you look for them.</summary>
+        void ShowDroppings(World world, TankRt t)
+        {
+            whiffAt = Time.time + 0.32f;
+            foreach (var p in world.props.Values)
+            {
+                if (p.tank != t.id || !ItemDB.IsJunk(p.def.id)) continue;
+                var b = p.v.col.bounds;
+                Fx.Whiff(b.center + Vector3.up * b.extents.y);
+            }
         }
 
         /// <summary>Where the thing in your hand would stand (ignores glass, so it can go into a tank), and putting it there or throwing
@@ -641,6 +656,7 @@ namespace TF
         {
             cardTank = t;
             if (t.v.spec.Pond && t.level < 0.2f && !t.v.LocalInPond) return "Drained: climb in to scrub the walls (steps in the corner)";
+            if (t.Land && World.I.Mess(t.id) > 0) return "Droppings: look at them and press [E], then off to the trash can";
             return "";
         }
     }

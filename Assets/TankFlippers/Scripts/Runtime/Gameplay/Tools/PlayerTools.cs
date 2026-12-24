@@ -334,6 +334,25 @@ namespace TF
             }
         }
 
+        /// <summary>Droppings, shed skins, old boots: empty hands get them out of a tank although the pane is in front (no way down to
+        /// the floor over the rim of a tall one). Small things, so a near miss counts.</summary>
+        static PropRt JunkNear(World world, TankRt t, in Aim aim)
+        {
+            PropRt best = null;
+            float bestMiss = 1f;
+            foreach (var p in world.props.Values)
+            {
+                if (p.tank != t.id || p.holder != World.NoOne || !ItemDB.IsJunk(p.def.id) || p.v == null) continue;
+                var b = p.v.col.bounds;
+                float along = Vector3.Dot(b.center - aim.origin, aim.dir);
+                if (along <= 0 || along > aim.reach) continue;
+                // 0 = right in the middle, 1 = just beside it
+                float miss = Vector3.Distance(aim.origin + aim.dir * along, b.center) / (b.extents.magnitude + 0.025f);
+                if (miss < bestMiss) { bestMiss = miss; best = p; }
+            }
+            return best;
+        }
+
         void LookAtNothing()
         {
             targetName = "";
@@ -437,6 +456,7 @@ namespace TF
             aimNpc = main.collider.GetComponentInParent<Npc>();
             if (aimTank == null && aim.hitN) aimTank = world.TankOf(aim.hn.collider);
             if (aimProp == null && aim.hitN && tool != ToolId.Hands) aimProp = world.PropAt(aim.hn.collider);
+            if (aimProp == null && aimTank != null && tool == ToolId.Hands && Held == null) aimProp = JunkNear(world, aimTank, aim);
             if (aimProp != null && aimProp.tank >= 0 && aimTank == null) world.tanks.TryGetValue(aimProp.tank, out aimTank);
             // something lying on a station (the pump you just repaired on the bench, a box on a counter) sits inside
             // the station's box collider: the ray meets the station first, but the thing is what you look at

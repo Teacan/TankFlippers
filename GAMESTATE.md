@@ -1,9 +1,10 @@
 # Tank Flippers: Game State and Roadmap
 
-_Last updated: 2026-12-24 (the whole code tidied up, nothing changed in the game)._ **Update this file every time you push** (move items, add the date).
+_Last updated: 2026-12-25 (droppings and rubbish can be picked out of a tank by hand)._ **Update this file every time you push** (move items, add the date).
 
 | Date | What came in (details in section 3) |
 | --- | --- |
+| 2026-12-25 | Droppings, shed skins and rubbish can be picked out of a tank by hand, and you can see where they lie. |
 | 2026-12-24 | Code clean-up. Dirt on leaves can be scrubbed off. A high five you can see. Performance measured and improved. The van's lettering. Vivariums. Aquascapes. |
 | 2026-12-23 | Terrariums. Owner playtest, 9 points. New HUD and menus, tests without a window. Tank backdrops and floors. Flipper FM. Owner round 11. The street crew. |
 | 2026-12-22 | Eight heroes. Solo start in the editor fixed. Owner rounds 9 and 10: terraced town, ocean park, a real zoo, doors. |
@@ -745,6 +746,12 @@ Research with sources, who lives with whom, and the design: [`docs/VIVARIUMS.md`
 * ✅ Older saves load (format unchanged); co-op version **TF-1.0.11**: every player needs the new build.
 * Tests: `viv` (pics, shop, job, setup, store), `scape -tf_what job -tf_from 16`, and with two players `TF_MODE=viv Tools/lan.sh`. Run again after it, all OK: `scape` job, `terra` shop and job, `saveload`, `shop`, `zfight`, `hud`, `water`, `tanklife`, `play`, and copies of older saves.
 * 🟡 Judged from still pictures and logs: how the animals' swimming and diving looks in motion needs a human eye.
+
+### Droppings can be picked up (owner, 2026-12-25: "how do I get rid of the animals' droppings?")
+* ✅ **You couldn't.** Empty hands stopped at the pane, and no spot in front of a tank lets you look over the rim down to the floor (0 of 9 spots, any height). The tests had never noticed: they took the droppings out by command. Now empty hands
+  take droppings, shed skins and rubbish (old boots, cans, socks in aquariums) through the front: look at it, [E], then [E] at the trash can (`PlayerTools.JunkNear`; a near miss counts, decor in front doesn't matter). The lid swings up.
+* ✅ **You can find them:** 2 cm of brown on a brown floor was as good as invisible. While you look at a terrarium with empty hands, a little green whiff rises from each (`Fx.Whiff`), and the hint says what to do.
+* ✅ Test: `-tf_test terra -tf_what mess` (an aquarium, three heights of terrarium, a vivarium; aimed and pressed like a player). Saves and co-op version stay (TF-1.0.13).
 
 ### Dirt on leaves (found 2026-12-24 while testing the clean-up)
 * ✅ **Twelve aquascape pieces could never be scrubbed clean** (the Jungle Root stayed two thirds dirty): tools go through leaves to the wood, but the leaves got dirty too, however far out they hang. Now they get dirty only as

@@ -6,7 +6,7 @@ namespace TF
     /// <summary>Particle effects built in code (pooled one-shot emitters + persistent systems).</summary>
     public static class Fx
     {
-        static ParticleSystem sparkle, splash, foam, bubble, dust, spray, smoke, hearts, coins, drip, suds, run, ring, bits, suck, glint,
+        static ParticleSystem sparkle, splash, foam, bubble, dust, spray, smoke, whiff, hearts, coins, drip, suds, run, ring, bits, suck, glint,
             mist, rainbow;
         static Transform root;
 
@@ -117,6 +117,10 @@ namespace TF
             }
             SizeOverLife(smoke, 0.5f, 2f);
             ColorOverLife(smoke);
+
+            whiff = Make("Whiff", Tex.SoftCircle, false, root);
+            SizeOverLife(whiff, 0.6f, 2.2f);
+            ColorOverLife(whiff);
 
             hearts = Make("Stars", Tex.Sparkle, true, root);
             {
@@ -412,6 +416,14 @@ namespace TF
         {
             Init();
             for (int i = 0; i < k; i++) Put(mist, p, (dir + Random.insideUnitSphere * 0.8f) * Random.Range(0.25f, 0.8f) * Scale, -1f);
+        }
+
+        /// <summary>A little green cloud rising from something that smells.</summary>
+        public static void Whiff(Vector3 p)
+        {
+            Init();
+            var drift = new Vector3(Random.Range(-0.012f, 0.012f), Random.Range(0.045f, 0.07f), Random.Range(-0.012f, 0.012f));
+            Put(whiff, p, drift, Random.Range(0.016f, 0.024f), new Color(0.66f, 0.9f, 0.25f, 0.75f), Random.Range(1.1f, 1.6f));
         }
 
         public static void Rainbow(Vector3 p, float size) { Init(); Put(rainbow, p, Vector3.up * 0.03f, size); }

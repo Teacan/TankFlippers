@@ -5,7 +5,7 @@ using UnityEngine;
 namespace TF
 {
     // -tf_test terra: everything about terrariums. -tf_what animals | sets | items (pictures, no game session), shop | job | setup | store
-    // (in the game).
+    // | mess (in the game).
     public static partial class TestBot
     {
         public static IEnumerator Terra(Transform world)
@@ -52,6 +52,7 @@ namespace TF
             if (what == "store") yield return TerraStore();
             else if (what == "job") yield return TerraJob(false);
             else if (what == "setup") yield return TerraJob(true);
+            else if (what == "mess") yield return TerraMess();
             else yield return TerraShop();
             Log(backsOk ? "TERRA OK (" + what + ")" : "TERRA FAIL (" + what + ")");
             Session.Leave(false);
@@ -284,6 +285,121 @@ namespace TF
             }
         }
 
+        /// <summary>Droppings in terrariums of every height, in a vivarium, and rubbish in an aquarium: can all of it be picked
+        /// up?</summary>
+        static IEnumerator TerraMess()
+        {
+            var w = World.I;
+            var fresh = FirstTank();
+            var at = fresh.v.transform.position;
+            float yaw = fresh.v.transform.eulerAngles.y;
+            foreach (float x in new[] { -0.25f, 0.2f })
+            {
+                var lp = new Vector3(x * fresh.v.spec.size.x, fresh.v.baseY + 0.02f, -0.02f);
+                w.S_SpawnProp(x < 0 ? ItemDB.Boot : ItemDB.Can, fresh.v.LocalToWorld(lp), fresh.v.transform.rotation, false, fresh.id, -1);
+            }
+            w.Flush();
+            yield return PickUpMess(fresh, "tm0");
+            var rng = new System.Random(4);
+            int k = 0;
+            foreach (var s in new[] { new Vector3(0.6f, 0.4f, 0.4f), new Vector3(1.2f, 0.7f, 0.6f), new Vector3(0.8f, 1.2f, 0.6f),
+                Vector3.zero })
+            {
+                k++;
+                foreach (var old in new List<TankRt>(w.tanks.Values)) if ((old.v.transform.position - at).magnitude < 0.6f)
+                {
+                    foreach (var f in new List<FishRt>(w.fish.Values)) if (f.c == FC.Tank && f.cid == old.id) w.S_RemoveFish(f);
+                    foreach (var p in new List<PropRt>(w.props.Values)) if (p.tank == old.id) w.S_RemoveProp(p);
+                    int oid = old.id;
+                    Cmd(x => x.B(TF.Cmd.SellTank).I(oid));
+                    yield return new WaitForSeconds(0.4f);
+                }
+                var viv = Scapes.All[16];
+                var spec = s == Vector3.zero ? viv.Spec(new TankSpec { standHeight = 0.75f, seed = 5 })
+                    : ItemDB.CustomSpec(ItemDB.PackSpec(s.x, s.y, s.z, 0, 1, BackArt.TreeFern, 0, true), 1);
+                var t = w.S_SpawnTank(spec, w.root.InverseTransformPoint(at), yaw - w.root.eulerAngles.y, s == Vector3.zero ? 0.95f : 0, 0,
+                    Water.Land, 5, 0, true);
+                if (s == Vector3.zero) w.S_Scape(t, viv, 0, rng, false);
+                for (int i = 0; i < 4; i++) w.SpawnMess(t, rng);
+                w.Flush();
+                yield return new WaitForSeconds(0.4f);
+                Log("tank " + spec.size.ToString("0.00") + (spec.viv > 0 ? " " + viv.name : ""));
+                yield return PickUpMess(t, "tm" + k);
+            }
+        }
+
+        /// <summary>By hand, with the crosshair and [E]: every dropping out of the tank and into the trash can.</summary>
+        static IEnumerator PickUpMess(TankRt t, string shot)
+        {
+            var w = World.I;
+            var pt = PlayerTools.I;
+            yield return HandsFree();
+            pt.SetTool(ToolId.Hands);
+            int all = w.Mess(t.id);
+            for (int n = 1; n <= all; n++)
+            {
+                var p = FindProp(x => x.tank == t.id && ItemDB.IsJunk(x.def.id));
+                if (p == null) break;
+                string name = p.def.name + " " + n + " of " + all;
+                var c = p.v.col.bounds.center;
+                var lp = t.v.WorldToLocal(c);
+                int above = 0, spots = 0;
+                foreach (float far in new[] { 0.35f, 0.5f, 0.8f }) foreach (float side in new[] { -0.3f, 0f, 0.3f })
+                {
+                    var eye = t.v.transform.TransformPoint(new Vector3(lp.x + side, 0, t.v.spec.size.z * 0.5f + far));
+                    eye.y = w.root.position.y + NetPlayer.EyeH;
+                    spots++;
+                    if (!Physics.Linecast(eye, c, 1 << Layers.Glass, QueryTriggerInteraction.Ignore)) above++;
+                }
+                var stand = t.v.transform.TransformPoint(new Vector3(lp.x, 0, t.v.spec.size.z * 0.5f + 0.6f));
+                stand.y = w.root.position.y;
+                yield return LookFrom(stand, c + t.v.transform.right * 0.3f);
+                string beside = pt.prompt;
+                // (from where the eye really is: things on the floor can push you aside a little)
+                var body = PlayerController.I.transform.position;
+                yield return LookFrom(body, c - (PlayerController.Cam.transform.position - body - Vector3.up * NetPlayer.EyeH));
+                string prompt = pt.prompt;
+                var at0 = pt.aimProp != null ? pt.aimProp.v.col.bounds.center : c;
+                if (n == 1)
+                {
+                    yield return new WaitForSeconds(1f);
+                    yield return Boot.Shot(shot + "_pickup");
+                }
+                yield return PressKey(UnityEngine.InputSystem.Key.E);
+                // (two can lie side by side: either will do)
+                var got = w.HeldBy(NetBoot.LocalId);
+                bool held = got != null && ItemDB.IsJunk(got.def.id);
+                if (held && got != p) name += ", took its neighbour " + Mathf.RoundToInt(Vector3.Distance(at0, c) * 100) + " cm away";
+                Bk(name + ": free of the glass from " + above + " of " + spots + " spots, beside it '" + beside + "', on it '" + prompt
+                    + "'",
+                    held && prompt.Contains("Pick up"));
+                if (!held) continue;
+                if (n > 1)
+                {
+                    w.S_RemoveProp(got);
+                    yield return null;
+                    continue;
+                }
+                Interact can = null;
+                foreach (var s in Object.FindObjectsByType<Interact>()) if (s.enabled && s.kind == IK.Trash) can = s;
+                if (can == null) { Bk("no trash can here", false); yield break; }
+                var at = can.GetComponentInChildren<Collider>().bounds.center;
+                yield return LookFrom(Flat(at) + Vector3.up * w.root.position.y + w.root.forward * 1.1f, at);
+                string bin = pt.prompt;
+                yield return Boot.Shot(shot + "_trash");
+                yield return PressKey(UnityEngine.InputSystem.Key.E);
+                Bk("trash can: '" + bin + "', gone " + !w.props.ContainsKey(got.id), !w.props.ContainsKey(got.id));
+            }
+            Bk("nothing left to pick up", w.Mess(t.id) == 0);
+        }
+
+        static IEnumerator PressKey(UnityEngine.InputSystem.Key k)
+        {
+            In.FakeKey = k;
+            In.FakeKeyFrame = Time.frameCount + 1;
+            yield return new WaitForSeconds(0.4f);
+        }
+
         /// <summary>A terrarium in the shop from the box to the first night: set up, floor, wall, lamp, rain, decor, animals, climate,
         /// food, spray bottle, net, carrier, droppings, save and load, phone and designer pages.</summary>
         static IEnumerator TerraShop()
@@ -453,6 +569,7 @@ namespace TF
             yield return FaceTank(t, 0.7f, -0.12f);
             yield return new WaitForSeconds(0.3f);
             yield return Boot.Shot("te14_morning");
+            yield return PickUpMess(t, "te14");
             // save and load
             string S()
             {

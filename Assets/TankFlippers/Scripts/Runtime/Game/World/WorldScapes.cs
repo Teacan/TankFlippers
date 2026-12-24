@@ -9,7 +9,7 @@ namespace TF
         readonly HashSet<int> scapeSeen = new HashSet<int>();
 
         /// <summary>Server: puts every piece of a finished scape into a tank, as part of the job.</summary>
-        void S_Scape(TankRt t, ScapeDef s, byte dirt, System.Random rng, bool job = true)
+        internal void S_Scape(TankRt t, ScapeDef s, byte dirt, System.Random rng, bool job = true)
         {
             for (int i = 0; i < s.parts.Length; i++)
             {
