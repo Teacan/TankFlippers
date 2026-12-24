@@ -1,0 +1,105 @@
+using System.Collections;
+using UnityEngine;
+
+namespace TF
+{
+    /// <summary>Automated play-throughs used for screenshots and smoke tests (-tf_test title|play|host|join).</summary>
+    public static partial class TestBot
+    {
+        static void Log(string s) => Debug.Log("[TFTest] " + s);
+
+        static void Cmd(System.Action<W> f)
+        {
+            var w = new W();
+            f(w);
+            NetGame.I.Cmd(w.ToArray());
+        }
+
+        /// <summary>The character a test plays: -tf_char N, or the test's own default.</summary>
+        static int TestChar(int def) => CharArt.Clamp(int.Parse(Boot.Arg("char", def.ToString())));
+
+        static IEnumerator WaitGame(float timeout = 20)
+        {
+            float t = 0;
+            while ((World.I == null || NetPlayer.Local == null || World.I.info == null || PlayerTools.I == null) && t < timeout)
+            {
+                t += Time.deltaTime;
+                yield return null;
+            }
+            yield return new WaitForSeconds(1.2f);
+            HUD.CloseAllPopups();
+        }
+
+        static IEnumerator LookFrom(Vector3 pos, Vector3 target)
+        {
+            var d = target - (pos + Vector3.up * NetPlayer.EyeH);
+            float yaw = Mathf.Atan2(d.x, d.z) * Mathf.Rad2Deg;
+            float pitch = -Mathf.Atan2(d.y, new Vector2(d.x, d.z).magnitude) * Mathf.Rad2Deg;
+            PlayerController.I.Teleport(pos, yaw, pitch);
+            yield return new WaitForSeconds(0.4f);
+        }
+
+        static TankRt FirstTank()
+        {
+            foreach (var t in World.I.tanks.Values) return t;
+            return null;
+        }
+
+        /// <summary>Walk to the water trailer and take a hose off its reel (0 fresh, 1 salt).</summary>
+        static IEnumerator GrabHose(int idx)
+        {
+            var reel = World.I.root.TransformPoint(World.I.info.hoseReels[idx]);
+            var stand = reel + World.I.root.TransformDirection(Quaternion.Euler(0, World.I.info.trailerYaw, 0) * Vector3.right) * 1.4f;
+            stand.y = World.I.root.position.y;
+            if (Physics.Raycast(stand + Vector3.up * 2, Vector3.down, out var hit, 5, Layers.Solid, QueryTriggerInteraction.Ignore))
+                stand.y = hit.point.y + 0.02f;
+            yield return LookFrom(stand, reel);
+            Cmd(w => w.B(TF.Cmd.HoseGrab).B((byte)idx));
+            yield return new WaitForSeconds(0.5f);
+            Log("hose " + idx + " holder " + World.I.hoseHolder[idx] + " (me " + NetBoot.LocalId + ")");
+        }
+
+        /// <summary>Stand in front of a tank, looking at it.</summary>
+        static IEnumerator FaceTank(TankRt t, float dist = 1.1f, float height = 0.25f, float side = 0)
+        {
+            var tv = t.v;
+            var front = tv.transform.TransformPoint(new Vector3(side, 0, tv.spec.size.z * 0.5f + dist));
+            front.y = World.I.root.position.y;
+            if (Physics.Raycast(front + Vector3.up * 2, Vector3.down, out var hit, 5, Layers.Solid, QueryTriggerInteraction.Ignore))
+                front.y = hit.point.y + 0.02f;
+            var target = tv.transform.TransformPoint(new Vector3(side * 0.5f, tv.glassBottom + tv.spec.size.y * 0.5f + height, 0));
+            yield return LookFrom(front, target);
+        }
+
+        static Vector3 Flat(Vector3 v) { v.y = 0; return v; }
+
+        /// <summary>Dirt visibility: prop masks, faint dirt film and the near-done outline (-tf_test dirt).</summary>
+        /// <summary>Straight to a job at a location (helper for the picture and scan tests).</summary>
+        public static IEnumerator GoTo(int loc)
+        {
+            Meta.I.board.Insert(0, Jobs.Make(loc, new System.Random(5 + loc), Meta.I.Level));
+            Cmd(w => w.B(TF.Cmd.AcceptJob).I(0));
+            yield return new WaitForSeconds(0.3f);
+            Cmd(w => w.B(TF.Cmd.Travel).I(1));
+            yield return new WaitForSeconds(2.5f);
+            HUD.CloseAllPopups();
+        }
+
+        static string V2(Vector3 v) => "(" + v.x.ToString("F2") + ", " + v.z.ToString("F2") + ")";
+
+        static PropRt FindProp(System.Func<PropRt, bool> f)
+        {
+            foreach (var p in World.I.props.Values) if (f(p)) return p;
+            return null;
+        }
+
+        static IEnumerator Finish(string verdict)
+        {
+            Log(verdict);
+            HUD.CloseAllPopups();
+            Session.Leave(false);
+            yield return new WaitForSeconds(1f);
+            Application.Quit();
+        }
+    }
+}

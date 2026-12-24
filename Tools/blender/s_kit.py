@@ -193,7 +193,7 @@ def hull(P, T, tris=520):
     return np.clip(V_, P.min(0), P.max(0)), t[:, ::-1] if vol < 0 else t
 
 def write2(name, P, T, N, C, UV, SL):
-    """Resources/Scape/<name>.bytes (TFM2): packed positions, normals, colours, material and uv; read by Art/BlendArt.cs."""
+    """Resources/Scape/<name>.bytes (TFM2): packed positions, normals, colours, material and uv; read by Art/Kit/BlendArt.cs."""
     HP, HT = hull(P, T); F = V(-1, 1, -1); HP = HP[:, [0, 2, 1]] * F; P, N = P[:, [0, 2, 1]] * F, N[:, [0, 2, 1]] * F; n = len(P); lo, hi = P.min(0), P.max(0); q = np.round((P - lo) / np.maximum(hi - lo, 1e-6) * 65535); assert UV.min() > -1e-3 and UV.max() < 16, (name, UV.min(), UV.max())
     open(os.path.join(SOUT, name + ".bytes"), "wb").write(b"TFM2" + struct.pack("<II6f", n, len(T), *lo, *hi) + q.astype("<u2").tobytes() + np.clip(np.round(N * 127), -127, 127).astype("i1").tobytes() + (np.clip(C, 0, 1) * 255 + 0.5).astype("u1").tobytes() + SL.astype("u1").tobytes() + np.clip(np.round(UV * 4096), 0, 65535).astype("<u2").tobytes() + T.astype("<u2" if n < 65535 else "<u4").tobytes() + struct.pack("<II", len(HP), len(HT)) + np.round((HP - lo) / np.maximum(hi - lo, 1e-6) * 65535).astype("<u2").tobytes() + HT.astype("<u2").tobytes())
 

@@ -1,4 +1,4 @@
-"""A whole vivarium from the front: the bank as the game shapes it (Art/VivView.cs, VivShape), its pool, and every piece where Game/Scapes.cs puts it.
+"""A whole vivarium from the front: the bank as the game shapes it (Art/Tanks/VivView.cs, VivShape), its pool, and every piece where Game/Scapes.cs puts it.
 picture("x.png", size, kind, brack, parts) with parts = [(piece, x right, y away, yaw)]; `plan` = the same from above."""
 import bpy, math, os, numpy as np
 from mathutils import Vector

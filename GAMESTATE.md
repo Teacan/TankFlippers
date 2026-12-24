@@ -1,6 +1,16 @@
 # Tank Flippers: Game State and Roadmap
 
-_Last updated: 2026-12-24 (a high five you can see: hands up, a step together, palm on palm. Before that, measured and made faster: what can't be seen isn't drawn, cheaper ink lines, low levels that really are light. Before that, the van's lettering in a free field of its own, signs that stay on their boards; vivariums: land and water in one tank, 15 animals of the shore and 6 for the pool that live together the way they do with real keepers, 28 new pieces, nine finished ones, all from Blender. Before that, aquascapes: 75 realistic pieces from Blender that build 16 finished tanks, for the player and as cleaning jobs. Before that, terrariums: 68 animals, a climate to look after, a new store and jobs, every model made in Blender. Before that, owner playtest, 9 points: trips take 0.1 s instead of 2.5 s, a lake five times the size with a fishing rod minigame, a loot shelf on the van, revving. Before that, new look for the HUD, the menus and the phone; tests without a window. Before that, tank backdrops and floors: 24 of each, modelled after real aquariums. Before that, new music: Flipper FM, a radio with ten songs made in FL Studio, four stations, the same song for the whole crew. Before that, owner round 11, part 3: every hand tool rebuilt and lively effects at work. Part 2: shelves you buy and stock with fish care, wallpapers and floors. Part 1: sponge and magnet rework, dirt glow as a perk, polite NPCs, feeding you can see, gravel made of real stones, no more flickering surfaces. Before that, four more player characters, the street crew: Spike, Dusa, Duke and Lou, so there are twelve; the title screen is a crew photo. Before that, eight new goofy player characters and a new character select; before that, solo start in the Unity editor fixed: the world stayed empty after pressing Play. Before that, owner round 10: every building in town stands level on its own plot, streets join without gaps, doors swing open and shut, Wildwood Zoo is a real zoo with nine enclosures and 64 animals. Before that, owner round 9: the town now climbs a mountainside on terraces, Sea Life Bay is an ocean park with five giant tanks; the cloud session's rounds 7 and 8 have now run in Unity. Before that, owner round 8: a real landscape round the town (hills, snow-capped mountains, far forests, a walkable forest hill with the Wildwood Trail up to a lookout deck); bigger jobs later in the career: Castellane Manor, Wildwood Zoo and Sea Life Bay with a 14 m ocean tank and a catwalk; real pebble gravel and a decorate view (zoom, the glass fades, place and turn decor on the gravel); walls that reach the ceiling with skirting, panelling and cornices; houses with a kitchen, bathroom and bedroom wing and residents that roam instead of standing in furniture; heists as break-ins (pick or kick doors, a doorbell lures residents out, a bucket for everyone); hotbar icons drawn from the real tools; a sponge stroke stays on its pane. Before that, owner playtest round 7, 29 points: van passengers sit in their seats, a fade instead of a freeze at the driveways, a loading zone at every job, the cleaning-table case rides along; shoppers browse from the front, starter tanks get pumps and filters, display tanks move on a 25 cm grid; slower progression, weaker starter tools, cleaning done at 80% with a spotless bonus; vac no longer drags you, a smaller net that reaches the gravel and holds what it says, bench fixes, cleaning sounds; Magnet Sponge, the pressure washer tops tanks up; empty buckets, spills, bursting see-through fish bags, overflowing tanks and a mop; shrunk on a tank you swim, [RMB] throws a carried tiny friend; natural garden ponds, outdoor pond gear, a loot bucket on heists; tiny divers drive the decor cars, subs, UFOs and boats, treasure chests open. Before that, 2026-12-18: stray glass slivers in the shop fixed; carrying: boxes and big things in both hands on their sides, the bucket, the suitcase, gravel sacks and fish bags in one fist by the handle (and they swing), small decor, plants and gear on the cupped palm with the fingers round them, the same grips on other players; owner round 6: the day jobs now happen in the town itself, in a new district Harbour Heights with a seafront: drive the van into the client's driveway (a beacon shows the way) or quick travel as before, drive back into the shop's driveway to finish; the fish bucket waits at the van; traffic no longer drives through other cars or the van; tiny divers stay in the tank, get a pickaxe (and a Mini Drill upgrade) that hacks lime crust off in chunks, and their tools are hand-sized and sit on the glass; the Ocean Assets pack is baked into 10 new tank decor items (pirate ship, submarine, sea mine, underwater base, sea chest, rowboat, buoy, corals, sea grass) and packs bake themselves when the editor opens the project; multiplayer over Hamachi / Tailscale / Tailscale: joining failed with MaxConnectionAttempts, so the game now lists the host's LAN / Hamachi / Tailscale addresses, has an ALLOW IN FIREWALL button, finds Hamachi hosts in the Join list, explains a failed join, and solo games turn joiners away; owner round 5: Asset Store packs the owner bought, baked into the game's own toon look: the Vehicle Toon Pack drives the traffic (rolling, steering wheels) and fills the car parks, the Pandazole nature pack replaces every tree, flower and lawn and fills the town with bushes, wildflowers, mushrooms and logs; the ocean pack with the ship is waiting to be downloaded; owner round 4: tiny divers take sponge / scraper / brush / gravel vac into the tank, a real underwater look (fog, caustics, light shafts, the surface from below, low-pass sound), swim animations in first and third person, 13 new crystal / mineral / shell / coral / rock decor items and an optional Pandazole pack importer; owner round 3: outline flicker fixed (stable edge detection + SMAA, the Outline option works again), stone backdrops are real 3D rock walls, repairs happen hands-on at the shop's repair bench (take apart, scrub, scrap, replace, put back together) and Sparky's sells Spare Parts Kits instead of repairing; shrink ray: zap a friend (or yourself when solo), carry them to a tank, they swim inside and scrub, pull snails and chip lime crust that grows over time; town round 2: the town is now a street grid with traffic-light crossings, a roundabout and a curvy ring road, cars turn and obey the lights, the van no longer gets stuck when a car clips the trailer, custom tanks have free sizes and 8 shapes; town update: a whole town around the shop with traffic, pedestrians, a park and three stores you drive to in the van: Reef & Ripple fish store, Sparky's Spares electronics + repair, Glass Act custom tanks; local Unity run: the cloud session's code compiles and every test passes, new `pad` test, culture, NPC label and trophy-dot fixes; cloud session: tool hint, name tags, hand-mode dead zone, host-quit message, four new tests, trophies + career stats, controller support; before that the owner feedback round: bubbles, bonk, glass aim, shop back door, visible dirt, Fishdex collected, put-back rule, human arms, in-hand cleaning, customer faces and reactions, backyard ponds, round-2 bug batch, cleaning feel, fish life, lighting, perks, plant effects, gravel swap, workshop: cleaning table, Decor Studio, shelves, FishBay, setup jobs, night jobs: lake poaching and the fish heist; visual polish pass: house exteriors, yards and streets, phone redesign, characters, van, paintings, hedges). Round 2 is complete._ **Update this file every time you push** (move items, add the date).
+_Last updated: 2026-12-24 (the whole code tidied up, nothing changed in the game)._ **Update this file every time you push** (move items, add the date).
+
+| Date | What came in (details in section 3) |
+| --- | --- |
+| 2026-12-24 | Code clean-up. A high five you can see. Performance measured and improved. The van's lettering. Vivariums. Aquascapes. |
+| 2026-12-23 | Terrariums. Owner playtest, 9 points. New HUD and menus, tests without a window. Tank backdrops and floors. Flipper FM. Owner round 11. The street crew. |
+| 2026-12-22 | Eight heroes. Solo start in the editor fixed. Owner rounds 9 and 10: terraced town, ocean park, a real zoo, doors. |
+| 2026-12-21 | Owner rounds 7 and 8: relief and forest, big venues, decorate view, break-ins, water on the floor, drivable decor. |
+| 2026-12-18 | Jobs in the town, carrying with real hands, Asset Store packs. |
+| 2026-12-17 | The town and its stores, joining over Hamachi / Tailscale, shrink ray, repair bench, diving, gamepad, trophies, visual polish. |
+| 2026-12-16 | Owner rounds 1 and 2: cleaning feel, workshop, FishBay, setup and night jobs. |
 
 Legend: ✅ done and verified in an automated run · 🟡 implemented, needs more testing or polish · ⬜ planned
 
@@ -32,7 +42,7 @@ Legend: ✅ done and verified in an automated run · 🟡 implemented, needs mor
 * ✅ Procedural art pipeline: `MB` mesh builder; fish, props, characters, tools, rooms and tanks are all generated meshes.
 * ✅ Custom URP shaders: toon (rim, band shading, dirt volumes, highlight pulse, viewmodel depth squash),
   glass (layered dirt), water (murk and level), outline (fullscreen, resolution-scaled), particles, sky.
-* ✅ Synthesized sound effects (`Audio.cs`), generated at startup. Music: ten songs made in FL Studio on the radio (`Radio.cs`, `Tools/music`).
+* ✅ Synthesized sound effects (`Sfx.cs`), generated at startup. Music: ten songs made in FL Studio on the radio (`Radio.cs`, `Tools/music`).
 * ✅ Options: resolution (1080p / 1440p / 4K / 900p / 720p), display mode, quality, outline, FOV,
   sensitivity, head bob, screen shake, UI scale, volumes. Saved in PlayerPrefs.
 * ✅ Save slots (host-owned, `persistentDataPath/slotN.tfsave`) with autosave.
@@ -166,14 +176,14 @@ Legend: ✅ done and verified in an automated run · 🟡 implemented, needs mor
    Items lost for good (fell out of the world) are fined at payout (1.5 × price + $10 each).
    The list is a network-only tail on `Op.Meta` (`World.jobOut`). Test: `-tf_test putback` (slot 4) prints
    BLOCKED OK, PUTBACK OK, REPLACE OK.
-8. ✅ In-hand cleaning (`Gameplay/ToolsInspect.cs`): hold a dirty object and press **F**. It comes up close
+8. ✅ In-hand cleaning (`Gameplay/Tools/ToolsInspect.cs`): hold a dirty object and press **F**. It comes up close
    (slight zoom, no walking), the left hand holds it from below and re-grips smoothly as it turns, a small hand
    scrub brush sits in the right fist. **RMB + mouse** turns it, the mouse moves the brush, **LMB** scrubs (the brush
    sticks to the object and slides along edges instead of slipping off), **wheel** zooms, **F / E / Esc** done,
    **G** drops. Hits use the real mesh triangles (`MeshRay`), not the box collider, so every spot is reachable.
    Scrubbing in hand is the strongest way to clean decor. The HUD moves the name/bar up and the prompts down
    while inspecting. Test: `-tf_test handclean` prints HANDCLEAN OK (e.g. 0 → 0.78 → turned → 0.84).
-9. ✅ Human arms (`Art/ArmRig.cs`): shoulder → elbow → wrist two-bone IK, a shirt sleeve with a rolled-up cuff
+9. ✅ Human arms (`Art/Characters/ArmRig.cs`): shoulder → elbow → wrist two-bone IK, a shirt sleeve with a rolled-up cuff
    at the elbow, a bare tapered forearm and a hand whose fingers ease open / closed (hand meshes cached per
    quantized pose). Used by the world tools (sponge / magnet: palm flat on the back, fingers over the edge;
    poles: a fist at a comfortable spot on the handle) and by every first-person viewmodel (tools only place a
@@ -318,8 +328,8 @@ loads an existing slot without deleting it and logs the shop layout; the `shop` 
       confiscated, you pay a fine of $250 plus their value, and interest drops to 30. It cools by 18 each night. A
       hot flag per fish is saved (`ShopFormat` 4) and replicated.
     * Net: `Op.Night` (37) for boats, ranger, spots and alarm state, in the late-join snapshot. `Cmd.Night/Unboard/Poach`
-      (52–54) and `IK.Boat`. Server logic is in `Game/WorldNight.cs`; boats, searchlight and night HUD are in
-      `Gameplay/NightView.cs`. Test: `-tf_test night` (q00..q14).
+      (52–54) and `IK.Boat`. Server logic is in `Game/World/WorldNight.cs`; boats, searchlight and night HUD are in
+      `Gameplay/Views/NightView.cs`. Test: `-tf_test night` (q00..q14).
 
 Also fixed in the workshop batch (2026-12-17): the gravel bags had been inserted in the middle of ItemDB, which
 shifted the ids of the bucket, package and junk (older saves would have loaded the bucket as a gravel bag); new
@@ -328,7 +338,7 @@ down where you stood and saved.
 
 ### Visual polish pass (owner request 2026-12-17: "polish the visuals: phone, characters, objects, environment, houses")
 1. ✅ House exteriors (2026-12-17): every building now has a real outside instead of the inside wallpaper:
-   `Art/HouseArt.cs` builds the skin from an `ExtStyle` (siding, brick, stucco, boards or corrugated metal; gable, hip,
+   `Art/Places/HouseArt.cs` builds the skin from an `ExtStyle` (siding, brick, stucco, boards or corrugated metal; gable, hip,
    gambrel or flat roofs with shingles, clay tiles or metal), with plinth, corner boards, cornice, gutters and
    downspouts, framed windows with sills, shutters, window boxes and striped awnings, door canopies or a columned
    portico, porch lights, house numbers, chimneys and rooftop AC units. Each location has its own style (Edna's pink
@@ -340,7 +350,7 @@ down where you stood and saved.
    at night). Across the road: neighbour houses (residential), a crop field with silos and hay bales (rural), or a
    beach and sea (coastal). Grass tufts are unlit so the outline pass no longer inks them black. Tour test:
    `-tf_test tour -tf_ext 1` adds street, corner and across-the-road shots.
-3. ✅ Phone redesign (2026-12-17): `UI/IconPainter.cs` rasterises vector (SDF) art: a drawn glyph per app on a
+3. ✅ Phone redesign (2026-12-17): `UI/Kit/IconPainter.cs` rasterises vector (SDF) art: a drawn glyph per app on a
    shaded squircle, soft drop shadows, wallpaper waves. The case takes the player's colour, with side buttons, a rim
    light, a camera notch and a glass sheen. The home screen has a big clock, the weekday, and a widget with money,
    level, XP and today's job. The status bar has drawn signal and battery icons. App headers take the app's colour
@@ -353,7 +363,7 @@ down where you stood and saved.
    and a contrast stripe (Coral). Lab coats are a second loft that hangs open; aprons have straps and ties. Idle arms
    hang slightly away from the hips and breathe. New gallery: `-tf_test chars` (ch0..ch6: all looks, front, side,
    three-quarter, close-up, walking).
-5. ✅ Van (2026-12-17): `Art/VanArt.cs` replaces the stacked boxes with an extruded side profile (sloped windshield,
+5. ✅ Van (2026-12-17): `Art/Places/VanArt.cs` replaces the stacked boxes with an extruded side profile (sloped windshield,
    short hood, bevelled edges), tinted glass with sheen, door seams and handles, mirrors, wipers, a grille with chrome
    bars, round headlights, indicators, bumpers and plates, split rear doors with tall tail lights, wheel wells,
    detailed wheels (sidewall, steel rim, lug nuts), a roof rack with ladder and hose reel, the shop logo badge, a
@@ -367,17 +377,17 @@ down where you stood and saved.
 
 Verified on 2026-12-17 with the new `-tf_test town` (TOWN OK, screenshots t01..t16) and the full regression run below.
 
-* ✅ **Town** (`Game/Town.cs`, art in `Art/TownArt.cs`): the shop now sits on Main Street, a 280 m long two-lane road with
+* ✅ **Town** (`Game/Places/Town.cs`, art in `Art/Places/TownArt.cs`): the shop now sits on Main Street, a 280 m long two-lane road with
   sidewalks, kerbs, crosswalks and a roundabout with a fish statue at each end. Neighbours on both sides (bubble tea house,
   laundromat, bakery, diner, barbers, bookshop, bait & tackle, post office, apartments, houses with yards, mailboxes and
   parked cars), a Mega Mart with a car park, a gas station, Guppy Park (fountain with a spitting fish, playground, flower
   beds, benches), street lamps, hydrants, bus stops, bike racks, billboards, street trees, a forest belt and hills.
   Decor is batched into a few big meshes; colliders are plain boxes; invisible walls keep everyone in town.
-* ✅ **Street life** (`Gameplay/TownView.cs`, simulated on every peer, not replicated): 9 cars drive the loop, brake for
+* ✅ **Street life** (`Gameplay/Views/TownView.cs`, simulated on every peer, not replicated): 9 cars drive the loop, brake for
   each other, players and the van, and honk when blocked; 16 pedestrians stroll the sidewalks and the park, stop for you,
   chat in speech bubbles, jump when you honk and go flying ("My hip!") when the van hits them; shopkeepers greet you,
   wave and look at you. Store display tanks only simulate fish within 50 m of the camera.
-* ✅ **Drivable van** (`Gameplay/VanDrive.cs`, in town only): [F] at the van gets in (driver first, up to 3 passengers),
+* ✅ **Drivable van** (`Gameplay/Player/VanDrive.cs`, in town only): [F] at the van gets in (driver first, up to 3 passengers),
   [W]/[S] drive and reverse, [A]/[D] steer, [Shift] boost, [Space] handbrake drift with tyre smoke, [LMB] honk, [F] get out
   (when slow). Chase camera with mouse orbit and wall avoidance; the water trailer follows on its hitch (jackknife clamp).
   Box collision with slide-along, crash thud + camera shake. The driver streams the pose (`Cmd.VanPose`, server
@@ -420,7 +430,7 @@ the new `-tf_test shapes` (SHAPES OK, z01..z06 + zs0..zs7) and the regression ru
   trailer, or anything the van spawned against, no longer pins it: driving away is always allowed. Traffic now also
   brakes for three points along the trailer (`VanDrive.TrailerPoint`). Test: a box is dropped over the trailer, the van
   must drive out (10.8 m in the run), then reversing into a box behind must still stop it (0.64 m).
-* ✅ **The town is a real street grid** (`Game/RoadNet.cs` + `Game/Town.cs`), about 320 × 165 m: Main Street crossed by
+* ✅ **The town is a real street grid** (`Game/Places/RoadNet.cs` + `Game/Places/Town.cs`), about 320 × 165 m: Main Street crossed by
   six avenues, two crossings with **traffic lights** (poles with arms, lit lenses switched by `RoadNet.LightState`, 22 s
   cycle with amber), **T-junctions** with give-way lines where the avenues meet the ring, a **roundabout** with the fish
   statue, and a **ring road with rounded corners, an S-bend in the east and a bump round the north park**. Junction
@@ -433,7 +443,7 @@ the new `-tf_test shapes` (SHAPES OK, z01..z06 + zs0..zs7) and the regression ru
   on (never a U-turn), turn on Bezier paths (arcs round the roundabout), stop at red, go on amber only when too close to
   stop, give way to cars on the roundabout and on the main road at T-junctions, keep their distance, slow for junctions,
   squeeze through a jam after 5 s. Pedestrians (26) walk the sidewalks of the whole grid, a third near the shop.
-* ✅ **Custom tanks: free sizes and shapes** (`Art/TankShape.cs`, `UI/TankBuilderUI.cs`): sliders in 5 cm steps,
+* ✅ **Custom tanks: free sizes and shapes** (`Art/Tanks/TankShape.cs`, `UI/Menus/TankBuilderUI.cs`): sliders in 5 cm steps,
   width 30–600 cm, height 25–250 cm, depth 25–300 cm (no level gate). Eight shapes: Classic, Bow Front, Round,
   Hexagon, Octagon, Capsule, Diamond, Triangle. The glass, frame rails, stand, water body and backdrop follow the
   outline; bent glass is one pane whose dirt is "unrolled" along its length (`DirtSurface.mapper`), so sponges and
@@ -458,7 +468,7 @@ the new `-tf_test shapes` (SHAPES OK, z01..z06 + zs0..zs7) and the regression ru
   and sticks up to 30 cm into the tank; fish swim in front of it (`backInset` shrinks the swim bounds). The back glass grows no
   algae behind it. Clean fresh / salt water is clearer (alpha 0.42 deep) so the rocks keep their colour. Checked in `shapes`
   (z07–z09).
-* ✅ **Repair bench** (`Game/Bench.cs`, `Game/WorldBench.cs`, `Gameplay/BenchView.cs`, `Gameplay/ToolsBench.cs`, `Art/BenchArt.cs`).
+* ✅ **Repair bench** (`Game/Bench.cs`, `Game/World/WorldBench.cs`, `Gameplay/Views/BenchView.cs`, `Gameplay/Tools/ToolsBench.cs`, `Art/Props/BenchArt.cs`).
   Put any equipment on the shop's repair bench ([E]); the view leans over the mat and the mouse moves your hand.
   [Hold LMB] on the device unscrews its pieces one by one (lid, tube, seal, sponge, impeller, motor …; 5–7 per device, five
   device layouts), they fly onto the mat. [Hold LMB] + rub scrubs a piece; the gunk shrinks blob by blob. Once clean, the
@@ -470,7 +480,7 @@ the new `-tf_test shapes` (SHAPES OK, z01..z06 + zs0..zs7) and the regression ru
   (filter, heater, light, air pump, a service): BENCH OK; `shop` repairs its broken filter this way.
 * ✅ Sparky's **repair service is gone**: the desk is now a parts counter selling Spare Parts Kits. The old timing minigame
   is removed.
-* ✅ **Shrink ray + tiny diver** (`Game/WorldTiny.cs`, `Gameplay/ToolsShrink.cs`, `Art/ShrinkBeam.cs`, `Art/GrowthView.cs`,
+* ✅ **Shrink ray + tiny diver** (`Game/World/WorldTiny.cs`, `Gameplay/Tools/ToolsShrink.cs`, `Art/Tools/ShrinkBeam.cs`, `Art/Tanks/GrowthView.cs`,
   tiny modes in `PlayerController`, scaling in `NetPlayer`). New tool 9 "Shrink Ray" (retro ray gun, everyone has it).
   [LMB] zaps another player down to 7 % size (zap again to undo; a tiny player can also [Hold R] to grow back). [E] picks a
   tiny player up (they sit on your palm and see the world from there), [E] at a tank with water drops them in, [G] puts
@@ -495,7 +505,7 @@ the new `-tf_test shapes` (SHAPES OK, z01..z06 + zs0..zs7) and the regression ru
   chips crust twice as fast as hands; brush = glass, decor and gravel, good on both growths; gravel vac = gravel only and
   sucks snails up. Tool tiers scale the strength. The view model shows the tool (scaled with the player) and rubs in
   small circles while working; the scrub / vac loop sounds play.
-* ✅ **Underwater look** (`Art/Underwater.cs`, `Resources/Shaders/TF_Underwater.shader`). A full-screen pass added to the
+* ✅ **Underwater look** (`Art/Tanks/Underwater.cs`, `Resources/Shaders/TF_Underwater.shader`). A full-screen pass added to the
   URP renderer **at runtime** (the renderer asset in the repo is unchanged; the editor removes it again on exit) and
   switched on only while the local player is under water in a tank. Worked out in tank space (world→tank matrix + water
   box): depth fog only over the in-water part of each view ray, coloured from that tank's water (fresh teal, salt blue,
@@ -534,7 +544,7 @@ the new `-tf_test shapes` (SHAPES OK, z01..z06 + zs0..zs7) and the regression ru
   baked into its vertex colour (palette textures: one sample per triangle), a touch more saturation, one vertex per
   corner. So the models use the game's own toon material and outline and look like everything else. Output:
   `Resources/PackArt/{Cars,Nature,Ocean,Props}` (git-ignored like the packs: Asset Store EULA). It also runs the
-  Pandazole decor importer. Runtime access: `Art/PackArt.cs` (`Get`, `Family`, `Pick`, `Cars`), `Art/NatureArt.cs`.
+  Pandazole decor importer. Runtime access: `Art/Kit/PackArt.cs` (`Get`, `Family`, `Pick`, `Cars`), `Art/Places/NatureArt.cs`.
 * ✅ **Cars (Vehicle Toon Pack, 13 vehicles).** Scaled as one set (the median car 1.9 m wide, a bit longer, wheels stay
   round), front = +z found from the wheel names, each wheel baked on its own (`cars.txt` lists sizes and wheel centres).
   Traffic (`TownView`) rolls the wheels with the distance driven and steers the front ones into bends. Plain cars
@@ -601,7 +611,7 @@ the new `-tf_test shapes` (SHAPES OK, z01..z06 + zs0..zs7) and the regression ru
 * Test: new `-tf_test windows` checks that every pane lies on its own room (fails with the old code, WINDOWS OK now).
 
 ### Carrying with real hands (owner request 2026-12-18: "normalise the hand movement: a box with 2 hands, a bucket with 1 hand, and the hand grips the items correctly")
-* ✅ **Three carry styles** (`Gameplay/Carry.cs`), picked per item from its measured shape: **two hands** for boxes, tank
+* ✅ **Three carry styles** (`Gameplay/Player/Carry.cs`), picked per item from its measured shape: **two hands** for boxes, tank
   boxes and anything wider than 34 cm, taller than 42 cm or bulky (palms flat on the two sides that run across your
   view, near your side, thumbs over the top edge); **one fist round the handle** for the fish bucket (the bail's grip),
   the cleaning-table suitcase, gravel sacks (the tied neck) and fish bags (the knot); **the cupped palm** for small
@@ -622,7 +632,7 @@ the new `-tf_test shapes` (SHAPES OK, z01..z06 + zs0..zs7) and the regression ru
   `shop`, `workshop`, `play`, `Tools/lan.sh` OK.
 
 ### The street crew (owner request 2026-12-23: "here is a moodboard for chars, derive 4 more from it that fit the game, the concept and the style")
-* ✅ Four more playable characters (`Art/HeroesStreet.cs`, ids 8–11). From the owner's moodboard come the mood, the fashion and the
+* ✅ Four more playable characters (`Art/Characters/HeroesStreet.cs`, ids 8–11). From the owner's moodboard come the mood, the fashion and the
   silhouettes (streetwear, baggy trousers, huge shoes, animal heads, bored faces); the characters themselves are our own:
   * **Spike Urchin:** a street urchin, literally. Spines that stand on end when he is startled, a doughnut and a parking ticket stuck
     in them, a skateboard on his back, one fang.
@@ -645,8 +655,8 @@ the new `-tf_test shapes` (SHAPES OK, z01..z06 + zs0..zs7) and the regression ru
 * Checked: two editor starts in a row, two Plays each. Without the fix the second start fails, with it all pass. `lan.sh` OK.
 
 ### Eight heroes (owner request 2026-12-22: "rework the models so they fit the game better, keep the chars goofy, and make 4 more so there is more choice with 4 players")
-* ✅ The four old players are rebuilt from scratch in a chunky cartoon style of their own (`Art/HeroArt.cs` = the kit,
-  `Art/Heroes.cs` = one builder per character, `Art/HeroRig.cs` = moving parts). The names, order and ideas are the old ones:
+* ✅ The four old players are rebuilt from scratch in a chunky cartoon style of their own (`Art/Characters/HeroArt.cs` = the kit,
+  `Art/Characters/Heroes.cs` = one builder per character, `Art/Characters/HeroRig.cs` = moving parts). The names, order and ideas are the old ones:
   * **Finn Waddle:** lanky surfer, slouchy beanie, zinc on the nose, socks in sandals.
   * **Coral Reyes:** punk diver with a coral mohawk, mask on the forehead, air tank, flippers.
   * **Gus "Barnacle" Bob:** a barrel in an oilskin, huge beard, a pipe that blows bubbles, barnacles on his hat.
@@ -675,16 +685,16 @@ the new `-tf_test shapes` (SHAPES OK, z01..z06 + zs0..zs7) and the regression ru
   Saves were not damaged.
 
 ### Owner round 10 (2026-12-22: "the terrain doesn't quite work, houses are partly crooked and don't fit", "the zoo is not a real zoo", "doors are broken and streets don't quite join")
-* ✅ **Buildings fit the land** (`Game/Lots.cs`). The town is planned plot by plot before anything is built: each spot tries a
+* ✅ **Buildings fit the land** (`Game/Places/Lots.cs`). The town is planned plot by plot before anything is built: each spot tries a
   shop or flats where the street is level enough, else a house; the plot gets its own level pad in the relief, neighbours on
   one level share a terrace, and height differences are taken up by step walls. The `look` test measures every plot: of 173
   buildings 85 stood crooked, sank in or hung over; now 0 of 123.
-* ✅ **Streets join** (`Game/Junctions.cs`): crossings and the roundabout are drawn from the real ends of the roads that meet
+* ✅ **Streets join** (`Game/Places/Junctions.cs`): crossings and the roundabout are drawn from the real ends of the roads that meet
   there (width, height, direction), so there are no gaps, steps or overlaps; kerbs and sidewalks run round the corners.
-* ✅ **Doors work** (`Gameplay/AutoDoor.cs`): the flat leaf glued over every doorway is gone. A real door hangs in each one and
+* ✅ **Doors work** (`Gameplay/Views/AutoDoor.cs`): the flat leaf glued over every doorway is gone. A real door hangs in each one and
   swings away from whoever comes (barns and wide shop fronts slide), then shuts again. No collider, so nobody gets stuck.
   The heist villa keeps its lockable doors.
-* ✅ **Wildwood Zoo** (loc 17; `Game/Zoo.cs`, `Art/ZooArt.cs`, `Gameplay/ZooView.cs`): a 60 × 87 m zoo with a gate (rock towers,
+* ✅ **Wildwood Zoo** (loc 17; `Game/Places/Zoo.cs`, `Art/Animals/ZooArt.cs`, `Gameplay/Views/ZooView.cs`): a 60 × 87 m zoo with a gate (rock towers,
   golden lions), ticket huts, a promenade with a topiary elephant, a ring path, snack stands, a map, signposts and info
   boards. Nine enclosures with 64 animals of 12 kinds: elephants, giraffes and zebras, flamingos, penguins (pool behind
   glass, ice floe, slide), monkeys (climbing frame, tyre swing), meerkats and giant tortoises, lions, pandas, hippos, plus
@@ -695,13 +705,13 @@ the new `-tf_test shapes` (SHAPES OK, z01..z06 + zs0..zs7) and the regression ru
 * Needs a human at the controls: whether the animals feel lively enough, the walk from the van to the tanks (about 30 m).
 
 ### Owner round 9 (2026-12-22, built on `claude/fervent-ritchie-z94dq5`, on `main` since the same day: "the town should spread over the terrain, on hilly ground or raised flat areas", "Sea Life should be a big adventure park with several really gigantic tanks, not just one big tank")
-* ✅ **The town stands on a mountainside** (`Game/Relief.cs`). Main Street with the shop is a middle terrace at height 0; the
+* ✅ **The town stands on a mountainside** (`Game/Places/Relief.cs`). Main Street with the shop is a middle terrace at height 0; the
   avenues climb to West / East Street (+5 m), North Street (+10…14 m) and **Hillcrest**, a row of plateaus at +23 and +28 m
   under the forest hill, and drop to South Street (−8 m), Harbour Heights (−21 m) and Coast Road by the sea (−36 m): 64 m
   between the top and the bottom street. Roads carry their own height profile (ramps, level crossings), houses stand on
   plinths and terraces with retaining walls, job lots and stores are level pads, the sea lies below the coast road. The van
   pitches and rolls on slopes and pulls up them, traffic, pedestrians, beacons, parcels and hoses follow the ground.
-* ✅ **Sea Life Bay Ocean Park** (`Game/Park.cs`, `Gameplay/ParkView.cs`, loc 18): a gate with lighthouses, a plaza with a
+* ✅ **Sea Life Bay Ocean Park** (`Game/Places/Park.cs`, `Gameplay/Views/ParkView.cs`, loc 18): a gate with lighthouses, a plaza with a
   whale fountain, a Ferris wheel, a carousel, kiosks and palms, and five giant tanks among nine:
   * **The Big Blue**, 36 × 11 × 14 m (5,400 m³): whale shark, mantas, hammerhead, turtles, two bait balls; a dark hall with
     jellyfish columns, a gallery all round the rim, a stair tower and a glass **lift** (`Cmd.Lift`, `Op.Lift`).
@@ -736,6 +746,15 @@ Research with sources, who lives with whom, and the design: [`docs/VIVARIUMS.md`
 * Tests: `viv` (pics, shop, job, setup, store), `scape -tf_what job -tf_from 16`, and with two players `TF_MODE=viv Tools/lan.sh`. Run again after it, all OK: `scape` job, `terra` shop and job, `saveload`, `shop`, `zfight`, `hud`, `water`, `tanklife`, `play`, and copies of older saves.
 * 🟡 Judged from still pictures and logs: how the animals' swimming and diving looks in motion needs a human eye.
 
+### Code clean-up (owner, 2026-12-24: "rework the code, make everything clearer, remove what isn't needed, make it easy to read")
+* ✅ **Gone:** about 40 methods, 65 fields, 70 local variables and 40 parameters nobody used, unused `using` lines, three command numbers without a command, Unity's sample scene, an empty folder.
+* ✅ **One layout everywhere:** one statement per line, braces on their own line, at most 140 columns (`.editorconfig`). Before that, up to 300 columns and five statements in a line.
+* ✅ **Big files split by subject and sorted into folders** (`Game/World`, `Game/Places`, `Gameplay/Tools`, `Art/Tanks`, `UI/Hud`, `Tests`, …; map in `CLAUDE.md`). The tests, once a file of 5600 lines, are sorted by subject.
+* ✅ **Long methods taken apart:** a command, an event, a model, a tool, a wallpaper pattern, a pen of the zoo is its own method with a name; the big switches are tables of contents. `HandsUpdate` went from 495 lines to 60, `CleanUpdate` from 420 to 67.
+* ✅ **Nothing changed in the game.** Checked three ways: every method compared with the old build (compiled code), a fingerprint of 1558 models, textures, icons and sounds and of 2556 parts of all places (`-tf_test print`, new), and the test runs.
+  The fingerprint paid for itself at once: splitting the record sleeves had turned all ten blank. Saves and co-op version (**TF-1.0.12**) are unchanged.
+* Left long on purpose: lists of data, code that paints one picture or builds one model from top to bottom (sections have headings), test scripts.
+
 ### A high five you can see (owner, 2026-12-24: "the high five interaction between 2 players isn't visible")
 What was wrong, seen with two players: whoever pressed [H] second never raised a hand (up and down again in the same frame, so nobody saw it), two who pressed at the same moment got nothing at all, with a tool in the hand
 your own hand was not shown, and nothing ever clapped: one arm pointed at the ceiling while stars came out between the two, behind the name label.
@@ -760,7 +779,7 @@ New test `perf` (no window): the world camera draws as fast as it can. All numbe
 * ✅ **What can't be seen isn't drawn** (`Core/Sight.cs`): from inside a room only what a door or window lets through, from outside nothing that stands behind a wall, and nothing that would be a few dots. Before, the whole
   town (4,260 objects) was drawn behind the shop's wallpaper, three times over. The test compares every view with and without: town, a full shop and all 16 job places, 488 views, no visible difference.
 * ✅ **No shadows from where no sun gets in:** what stands in a tank or on a shelf that the sun can't reach isn't drawn into the shadow map.
-* ✅ **The ink lines cost half** (`Art/Ink.cs`): same picture (0.02 % of the pixels differ), two small steps instead of 66 samples per pixel and a copy of the picture.
+* ✅ **The ink lines cost half** (`Art/Kit/Ink.cs`): same picture (0.02 % of the pixels differ), two small steps instead of 66 samples per pixel and a copy of the picture.
 * ✅ **The quality levels mean something now:** Low draws the world at 80 % (the interface stays sharp), without corner shade and with one shadow step; Medium has the corner shade at half size. Before, Low saved only 19 %.
 * The street and the pieces built round the town's middle were one mesh of 340 m each; they are cut into 48 m cells (`MB.Cells`).
 * ✅ Checked again after it: `loadtime`, `play`, `tanklife`, `town`, `terra`, `saveload`, `park`, `night`, `shrink`, `decorate`, `outline` (0.31 % of the pixels flip), `move`, `heist`, `scape` (job), `viv` (shop), and two players with
@@ -815,7 +834,7 @@ Research, sources and design: [`docs/TERRARIUMS.md`](docs/TERRARIUMS.md). Models
 2. ✅ **Figures as tall as their camera.** The camera is at 1.5 m (`NetPlayer.EyeH`, was 1.62), the chibi heroes are scaled up towards it
    (`CharRig.size / sizeK / Fit`); in a van seat, on a ride and in the menu's class photo they keep their old size.
 3. ✅ **Loading.** Every trip built the whole town again (5.3 million vertices, 2.3 to 2.9 s of frozen picture) and nothing ever freed the
-   old meshes (+200 MB a trip). Now the town is built once and kept (`Game/TownKeep.cs`), the walkers too (`Folk`), old meshes are freed
+   old meshes (+200 MB a trip). Now the town is built once and kept (`Game/Places/TownKeep.cs`), the walkers too (`Folk`), old meshes are freed
    after each trip, and the phone's quick travel fades the screen first like driving does. Measured (`-tf_test loadtime`): a trip freezes
    the picture for about 0.1 s (up to 0.9 s the first time you see a big job), memory stays level. The title screen builds the town in
    small steps while you are in the menu, so starting a game takes 1 s instead of 6. Longest hitch in the menu meanwhile: 0.33 s.
@@ -823,9 +842,9 @@ Research, sources and design: [`docs/TERRARIUMS.md`](docs/TERRARIUMS.md). Models
 5. ✅ **Light bars** end at the glass on every size and shape (`TankView.LightScale`).
 6. ✅ **Revving:** gas and brake together ([W] + [Space] or [W] + [S]): the van squats, howls into the limiter, smokes, and shoots off when
    you let go of the brake; backfires when you let go of the gas. Everybody sees and hears it (flag bit 32 of the player state).
-7. ✅ **Price cards:** one readable card for every shelf (`Gameplay/PriceCard.cs`): own shelves, the sale shelf, the stores.
+7. ✅ **Price cards:** one readable card for every shelf (`Gameplay/Views/PriceCard.cs`): own shelves, the sale shelf, the stores.
 8. ✅ **The lake** is 132 × 92 m (was 60 × 40) with seven islands (they stop the boat and the searchlight: hide behind them), 16 bubbling spots,
-   lily pads, reeds, four boats and a beacon at the dock. **Fishing** (`Gameplay/Fishing.cs`): a rod in both hands, [Hold LMB] aims the cast,
+   lily pads, reeds, four boats and a beacon at the dock. **Fishing** (`Gameplay/Player/Fishing.cs`): a rod in both hands, [Hold LMB] aims the cast,
    the float dips, nibbles, goes under, [LMB] strikes, then keep the tension in the green zone while the fish runs. Harder fighters are
    rarer fish; a clean fight can bring two. Too tight for too long snaps the line. Everyone sees rod, line, float and the fish leaping into the boat.
 9. ✅ **Loot shelf:** at the heist a rack on the van's side holds six buckets ([E] at the van with a bucket in your hand, [E] on a bucket to take
@@ -850,13 +869,13 @@ Research, sources and recipes: [`docs/BACKDROPS.md`](docs/BACKDROPS.md).
 
 ### A prettier menu and HUD (owner request 2026-12-23: "make the menu and the HUD more visually pleasing")
 
-* ✅ **One kit** (`UI/Skin.cs`, `Glyphs.cs`): dark tank glass, bars filled with moving water, windows that are little aquariums (hood, lamp, weeds,
+* ✅ **One kit** (`UI/Kit/Skin.cs`, `Glyphs.cs`): dark tank glass, bars filled with moving water, windows that are little aquariums (hood, lamp, weeds,
   gravel), drawn icons, and every key in a text shown as a key cap (`KeyText`; pad buttons too).
 * ✅ **HUD:** level badge, money pill, day / debt / phone chips; job panel with a water bubble per task; hotbar tray; tank card with an icon per
   value; a hold ring round the crosshair; messages with an icon each on the left, big ones for trophies and level-ups; a wave washes over the screen on a trip.
   The song that is on shows small at the bottom left (owner: "to declutter the HUD"), the chat stands on top of it. A finished job drops its stars in one by one.
 * ✅ **Menus:** title behind a curtain of water; the main menu and the pause menu are plain words with one slab of colour that glides to
-  the chosen entry (`UI/MenuList.cs`; arrow keys + Enter work too). Owner: no goldfish and no text line at the logo, no candy buttons ("childish"): **buttons are flat, one
+  the chosen entry (`UI/Menus/MenuList.cs`; arrow keys + Enter work too). Owner: no goldfish and no text line at the logo, no candy buttons ("childish"): **buttons are flat, one
   accent colour, words only**. Save slots, character select, options with tabs, water sliders and switches,
   controls page made of key caps, pause, error and connection screens.
 * ✅ **Phone, radio card, night panel, tank designer** in the same look; AquaMart's eight sections are one row of icons.
@@ -890,7 +909,7 @@ Both: ten songs that rotate, on a radio.
 
 All twelve points are done. Point 4, "polish the tools, add small fitting effects while using them":
 
-* ✅ **All seven cleaning tools rebuilt** from one shared kit (`Art/ToolKit.cs`: soft lofted bodies, ribbed rubber handles, brass
+* ✅ **All seven cleaning tools rebuilt** from one shared kit (`Art/Tools/ToolKit.cs`: soft lofted bodies, ribbed rubber handles, brass
   collars, see-through tubes, one accent colour per tier: orange, cyan, gold). First-person models, the tools on the glass, the
   other players' tools and the hotbar icons come from the same parts.
   * Sponge with a scrub pad, pores and a colour per tier (yellow, pink Mega Sponge, Magnet Sponge with a horseshoe magnet and the
@@ -898,7 +917,7 @@ All twelve points are done. Point 4, "polish the tools, add small fitting effect
     hand stays above the rim. Siphon = squeeze bulb and a hose that really runs from the rim into your hand, with bulges of water
     pumping through it. Pressure washer with a pressure gauge whose needle jumps when you fire, the MK2 with twin lances. Net with
     a clear mesh bag, brush like a giant toothbrush, a proper yarn mop.
-* ✅ **Effects at work** (`Gameplay/ToolFx.cs`, the same calls for you and for everybody else's tool): soap suds that cling to the
+* ✅ **Effects at work** (`Gameplay/Tools/ToolFx.cs`, the same calls for you and for everybody else's tool): soap suds that cling to the
   pane, slide down and pop, a collar of foam round the sponge, drops running down, a glint and a squeak where the glass is already
   clean, algae flakes drifting off the brush, dirt being drawn into the vac, rings on the water round the net pole and under
   the filling jet, a net that drips when you lift it out, dirty water running out when you wring the sponge.
@@ -920,8 +939,8 @@ All twelve points are done. Point 4, "polish the tools, add small fitting effect
   Great-Uncle Barnaby sends the first shelf and a tray of Sunny Flakes after the tutorial.
 * ✅ **Wallpapers and floors** (AquaMart > Interior): 12 walls and 11 floors for the shop, 8 and 8 of their own for the back room /
   workshop, level-gated, $60 to $900. Bought once, swapped for free, saved with the shop, the same for everyone in co-op.
-* Code: `Game/Shelves.cs` + `WorldShelves.cs` (server), `Gameplay/ShelfView.cs` / `ToolsShelf.cs`, `Art/ShelfArt.cs` / `CareArt.cs`;
-  `Game/ShopLook.cs` (catalogue), `Art/LookTex.cs` (patterns). Version is now TF-1.0.7 (new items and commands).
+* Code: `Game/Shelves.cs` + `WorldShelves.cs` (server), `Gameplay/Views/ShelfView.cs` / `ToolsShelf.cs`, `Art/Props/ShelfArt.cs` / `CareArt.cs`;
+  `Game/ShopLook.cs` (catalogue), `Art/Kit/LookTex.cs` (patterns). Version is now TF-1.0.7 (new items and commands).
 * Tests (new): `care` (put up, stock, blocked spots, top up, customer, overnight, pack, save), `looks` (every wall and floor).
 
 ### Owner round 11 (2026-12-23, 12 points), part 1
@@ -947,13 +966,13 @@ All twelve points are done. Point 4, "polish the tools, add small fitting effect
 ### Owner round 8 (2026-12-21: "the world feels flat: heights, terrain, a forest", "progression from small tanks to sea life, zoos, mansions with massive tanks", "real gravel, and decorating with a zoom, fading glass, place and rotate on the gravel", "walls don't reach up and need a polished look", "the sponge must not slide off the front pane", "heists as a break-in: residents roam, break in or lure them out, a bucket", "houses with bedroom, living room, kitchen, bathroom; people stuck in objects", "icons that look like the tools"; cloud session; ran in Unity on 2026-12-22, see round 9)
 All eight points are built and on `main` since 2026-12-22 (commits f6e4435 … f3d4a9f). 🟡 = still to be judged
 by hand.
-* 🟡 **Terrain** (`Game/Terrain.cs`): the town sits in a valley. Foothills rise behind the forest belt into mountains with
+* 🟡 **Terrain** (`Game/Places/Terrain.cs`): the town sits in a valley. Foothills rise behind the forest belt into mountains with
   rock on steep faces, snow on the peaks and far forests that fade into a blue haze (camera far clip 1100 m). North of the
   town a **forest hill** is walkable up to the town limits (x −127…197, z ≤ 175): the **Wildwood Trail** starts at a fenced
   trailhead on the north avenue (signs, yellow markers) and climbs ~16 m through the wood (trees with trunks you bump into,
   boulders, logs, stumps, ferns, wildflowers) to the **Harbour View lookout** (deck, rail, benches, a coin binocular) with an
   open meadow below it, so the view over the town is clear. Slopes stay under ~30°. The van stays in the valley.
-* 🟡 **Bigger jobs later** (`Game/Venues.cs`): the level table runs to 13. **Castellane Manor** (loc 16, level 7): marble
+* 🟡 **Bigger jobs later** (`Game/Places/Venues.cs`): the level table runs to 13. **Castellane Manor** (loc 16, level 7): marble
   hall with a 6 m grand tank, a round column tank and a bow-front tank, a library gallery up a staircase, kitchen, bedroom
   and bathroom wing. **Wildwood Zoo** rainforest house (17, level 9): an 8 m flooded-forest tank, a Malawi wall tank, a hex
   pillar and an Amazon tank among jungle plants. **Sea Life Bay** (18, level 11): a 14 × 4.6 × 4 m ocean tank cleaned from

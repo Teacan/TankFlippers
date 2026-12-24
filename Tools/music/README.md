@@ -27,4 +27,4 @@ Ten songs and four station jingles, composed for Tank Flippers and produced in *
 
 **A new song:** save `projects/my_song.flp`, add `my_song=None` to `NAMES` in `make.py`, run it with `--edited my_song`, then
 add a line at the end of the real songs in `Core/RadioDB.cs` (title, artist, BPM, colours; `Real` counts them), put its number
-on the stations and paint a sleeve in `UI/CoverArt.cs`.
+on the stations and paint a sleeve in `UI/Kit/CoverArt.cs`.

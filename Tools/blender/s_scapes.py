@@ -1,5 +1,5 @@
 """The aquascapes: every piece of a scape is built where it stands in the finished picture (x right, y away from you, z up from the
-floor, metres) and then moved to its own origin. `SCAPES` = the finished pictures; `export()` writes them for the game (Game/ScapeData.cs)."""
+floor, metres) and then moved to its own origin. `SCAPES` = the finished pictures; `export()` writes them for the game (Resources/Scape, read by Game/Scapes.cs)."""
 from s_plants import *
 
 def xz(x, z, y=0.0): return V(x, y, z)

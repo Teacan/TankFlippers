@@ -5,7 +5,7 @@ apart into pieces that **fit back together into the whole picture, and also work
 references only and are not in this repo.)
 
 Models: [`Tools/blender`](../Tools/blender/README.md) (`s_*.py`, `scapes.blend`). Code: `Data/ScapeItems.cs` (the pieces as things to buy), `Game/Scapes.cs` (the finished
-pictures, what belongs together, jobs), `Game/WorldScapes.cs` (placing them, the reward), `Art/NatArt.cs` + `Resources/Shaders/TF_Natural.*` (the natural look), `Core/TestScape.cs`.
+pictures, what belongs together, jobs), `Game/World/WorldScapes.cs` (placing them, the reward), `Art/Props/NatArt.cs` + `Resources/Shaders/TF_Natural.*` (the natural look), `Tests/TestScape.cs`.
 
 ![All sixteen](img/aquascapes.jpg)
 

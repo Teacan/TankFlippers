@@ -57,7 +57,7 @@ Animals of the shore, pool fish and 28 pieces for land and water ([`docs/VIVARIU
 |---|---|
 | `v_crabs.py`, `v_shore.py`, `v_fish.py` | vampire and fiddler crabs, Count Crabula / newt, toad, mudskipper, water dragon, basilisk, caiman, gecko, boa, turtles, the Loch Mess / five small fish and a shrimp; each file ends with `ALL` (call them to rebuild and export) |
 | `v_stage.py` | a little set with light and ground for portraits |
-| `s_vivarium.py` | waterfalls, mangroves, basking logs, bank and floating plants (the path of the water down a fall is copied into `Art/FallView.cs`) |
+| `s_vivarium.py` | waterfalls, mangroves, basking logs, bank and floating plants (the path of the water down a fall is copied into `Art/Tanks/FallView.cs`) |
 | `s_banks.py` | the game's own bank (`VivShape`) in Python: `picture(file, size, kind, brack, parts, …)` renders a whole vivarium. Lay one out here, then copy the numbers into `Game/Scapes.cs` |
 
 `p_gear.py` has the pool pump and the stream machine. Saved to `vivarium.blend`; scrub it like the others.

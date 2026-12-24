@@ -1,5 +1,5 @@
 """Aquascape materials: repeating pictures of stone, wood and soil (colour + height in the alpha channel) -> Resources/Scape/N_*.png.
-The game makes the normal maps from the heights (Art/NatArt.cs). Order = the layer in the shader (TF_Natural.hlsl): see SOLIDS."""
+The game makes the normal maps from the heights (Art/Props/NatArt.cs). Order = the layer in the shader (TF_Natural.hlsl): see SOLIDS."""
 from p_tiles import *
 from tflib import _h
 SOUT = os.path.join(ROOT, "Assets", "TankFlippers", "Resources", "Scape"); os.makedirs(SOUT, exist_ok=True)

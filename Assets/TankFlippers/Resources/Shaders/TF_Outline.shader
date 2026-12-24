@@ -97,7 +97,7 @@ Shader "TF/Outline"
             ENDHLSL
         }
 
-        // ---- the same lines in two steps (Art/Ink.cs): every pixel's own edge, then the blend of nine of them
+        // ---- the same lines in two steps (Art/Kit/Ink.cs): every pixel's own edge, then the blend of nine of them
         Pass
         {
             Name "TFInkEdges"

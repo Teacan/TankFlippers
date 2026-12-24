@@ -1,8 +1,8 @@
 # Tank backdrops and floors
 
 What real aquariums use behind and under the water, and what the game made of it (2026-12-23).
-Code: `Art/BackArt.cs` (catalogue, tank glue), `Art/BackWalls.cs` (one builder per wall), `Art/BackPaint.cs` (posters),
-`Art/FloorArt.cs` (floors), `Art/Flora.cs` (moss, leaves, rocks, branches, corals), `Game/TankLooks.cs` (who has what).
+Code: `Art/Tanks/BackArt.cs` (catalogue, tank glue), `Art/Tanks/BackWalls.cs` (one builder per wall), `Art/Tanks/BackPaint.cs` (posters),
+`Art/Tanks/FloorArt.cs` (floors), `Art/Tanks/Flora.cs` (moss, leaves, rocks, branches, corals), `Game/Places/TankLooks.cs` (who has what).
 
 ## What the research found
 

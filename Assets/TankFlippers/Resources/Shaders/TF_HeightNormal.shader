@@ -1,6 +1,6 @@
 Shader "Hidden/TF/HeightNormal"
 {
-    // height (alpha) of a repeating picture -> normal map; Art/NatArt.cs runs it once at the start
+    // height (alpha) of a repeating picture -> normal map; Art/Props/NatArt.cs runs it once at the start
     Properties { _MainTex ("Picture", 2D) = "black" {} _Depth ("Depth", Float) = 6 }
     SubShader
     {

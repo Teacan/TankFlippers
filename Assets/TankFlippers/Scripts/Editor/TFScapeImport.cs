@@ -5,7 +5,7 @@ namespace TF
 {
     /// <summary>Import settings for the pictures of the aquascapes (Resources/Scape): N_* = repeating solids (alpha = height), L_* = the
     /// cut-out leaves (their mip levels keep their coverage, or distant moss would go bald). All of one kind must have the same size and
-    /// format: Art/NatArt.cs stacks them into arrays.</summary>
+    /// format: Art/Props/NatArt.cs stacks them into arrays.</summary>
     public class TFScapeImport : AssetPostprocessor
     {
         void OnPreprocessTexture()

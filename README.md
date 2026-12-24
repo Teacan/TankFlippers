@@ -152,13 +152,14 @@ Assets/
     Resources/NetPrefabs/           TF_Game, TF_Player (created by TFSetup)
     Scripts/Editor/                 TFSetup (setup + build), NetPrefabs
     Scripts/Runtime/
-      Core/       GameRoot, Boot, Session, Options, Audio, Radio (+RadioDB), Layers, Showcase, TestBot
-      Net/        NetBoot (transport, LAN discovery), NetGame, NetPlayer, Wire
-      Game/       World (+Server, +Net), Meta, Jobs (+Story), Locations
-      Gameplay/   Player, Tools, WorldTool, Hoses, DirtSurface, FishSim, FishView, PropView, Npc
-      Data/       FishDB (97 species), ItemDB (items, tools, tanks)
-      Art/        MB (mesh builder), Mats, Tex, FishArt, PropArt, EnvArt, CharArt, BodyArt, ToolArt, GearArt, TankView, Fx
-      UI/         Skin (the look: glass, water, key caps, windows), Glyphs, UIKit, HUD, Phone, Menus, Icons
+      Core/       start, options, sessions (host / join / save slots), sound and radio
+      Net/        NetBoot (transport, LAN discovery), NetGame, NetPlayer, Wire (binary format)
+      Data/       the lists: fish, terrarium animals, items, plants, who gets along with whom
+      Game/       jobs, progress, shop rules; World/ = the running world, Places/ = every location and the town
+      Gameplay/   Player/ (movement, input, carrying, van), Tools/ (every tool), Animals/ (how they move), Views/
+      Art/        everything drawn in code: Kit/ (mesh builder, materials), Animals/, Characters/, Places/, Props/, Tanks/, Tools/
+      UI/         Kit/ (the look and its parts), Hud/, Menus/, Phone/
+      Tests/      the automated tests, one file per subject
 Tools/            build.sh, run.sh, seq.sh, lan.sh (automated build and screenshot tests, no window opens, Git Bash)
 Tools/music/      FL Studio projects and scores of the radio's songs, make.py renders them into the game
 CLAUDE.md         working guide for AI agents / contributors

@@ -1,9 +1,9 @@
 # Terrariums
 
 Which animals live in terrariums, what they need, what stands in there with them, and what the game made of it (2026-12-23).
-Models: [`Tools/blender`](../Tools/blender/README.md). Code: `Data/CritterDB.cs` (animals), `Gameplay/CritterSim.cs` (how they move), `CritterView.cs` (drawing them),
-`Game/WorldTerra.cs` (climate, carrier, droppings), `Art/TerraView.cs` (glass box, lid, doors, lamps), `Game/TownTerra.cs` (the store, `TerraSets` = what goes together),
-`Game/JobsTerra.cs` (jobs), `Gameplay/ToolsTerra.cs` (spray bottle, carrier).
+Models: [`Tools/blender`](../Tools/blender/README.md). Code: `Data/CritterDB.cs` (animals), `Gameplay/Animals/CritterSim.cs` (how they move), `CritterView.cs` (drawing them),
+`Game/World/WorldTerra.cs` (climate, carrier, droppings), `Art/Tanks/TerraView.cs` (glass box, lid, doors, lamps), `Game/Places/TownTerra.cs` (the store, `TerraSets` = what goes together),
+`Game/JobsTerra.cs` (jobs), `Gameplay/Tools/ToolsTerra.cs` (spray bottle, carrier).
 
 ## What the research found
 

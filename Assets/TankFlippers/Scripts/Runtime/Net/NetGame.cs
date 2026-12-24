@@ -18,14 +18,8 @@ namespace TF
         public override void OnNetworkSpawn()
         {
             I = this;
-            if (IsServer)
-            {
-                NetworkManager.OnClientDisconnectCallback += OnClientLeft;
-            }
-            else
-            {
-                HelloRpc(NetBoot.Version);
-            }
+            if (IsServer) NetworkManager.OnClientDisconnectCallback += OnClientLeft;
+            else HelloRpc(NetBoot.Version);
             OnReady?.Invoke();
         }
 

@@ -1,9 +1,9 @@
 # Vivariums
 
 Half land, half water, one roof: which animals really share such a tank, what the tank needs, and what the game made of it (2026-12-24).
-Models: [`Tools/blender`](../Tools/blender/README.md) (`v_*.py` animals, `s_vivarium.py` pieces, `s_banks.py` whole layouts). Code: `Art/VivView.cs` (bank and pool, `VivShape`),
-`Art/FallView.cs` (running waterfalls), `Data/Community.cs` (who gets along), `Game/WorldViv.cs` (pool, pump, harmony), `Game/Scapes.cs` (the nine finished ones),
-`Game/JobsTerra.cs` (`MakeViv`), `Game/TownTerra.cs` (`VivDisplay`, the two in Scales & Tails). A plain, dry terrarium: [`TERRARIUMS.md`](TERRARIUMS.md).
+Models: [`Tools/blender`](../Tools/blender/README.md) (`v_*.py` animals, `s_vivarium.py` pieces, `s_banks.py` whole layouts). Code: `Art/Tanks/VivView.cs` (bank and pool, `VivShape`),
+`Art/Tanks/FallView.cs` (running waterfalls), `Data/Community.cs` (who gets along), `Game/World/WorldViv.cs` (pool, pump, harmony), `Game/Scapes.cs` (the nine finished ones),
+`Game/JobsTerra.cs` (`MakeViv`), `Game/Places/TownTerra.cs` (`VivDisplay`, the two in Scales & Tails). A plain, dry terrarium: [`TERRARIUMS.md`](TERRARIUMS.md).
 
 ## What the research found
 

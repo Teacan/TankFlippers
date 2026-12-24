@@ -417,13 +417,13 @@ namespace TF
                     case ToolId.Sponge: remoteWt.PoseSurface(p, n, 0.4f + Mathf.Sin(Time.time * 20f) * 0.1f); break;
                     case ToolId.Brush: remoteWt.PoseHandBrush(p, n, eye, 0.6f); break;
                     case ToolId.GravelVac:
-                        {
-                            var toEye = eye - p;
-                            toEye.y = 0;
-                            var ax = (Vector3.up + (toEye.sqrMagnitude > 1e-6f ? toEye.normalized : Vector3.back) * 0.6f).normalized;
-                            remoteWt.PosePole(p + Vector3.down * 0.012f * scale, n, ax, Vector3.zero, 0.55f);
-                            break;
-                        }
+                    {
+                        var toEye = eye - p;
+                        toEye.y = 0;
+                        var ax = (Vector3.up + (toEye.sqrMagnitude > 1e-6f ? toEye.normalized : Vector3.back) * 0.6f).normalized;
+                        remoteWt.PosePole(p + Vector3.down * 0.012f * scale, n, ax, Vector3.zero, 0.55f);
+                        break;
+                    }
                     default: remoteWt.Show(false); return false;
                 }
                 worldNetBag = null;
@@ -452,45 +452,45 @@ namespace TF
                             && (hit.point - p).sqrMagnitude < 0.09f);
                     break;
                 case ToolId.Net:
-                    {
-                        var pd = WorldTool.PoleDir(tv, p, eye, out float len);
-                        remoteWt.PosePole(p, Vector3.up, pd, aimVel.sqrMagnitude > 0.01f ? aimVel : Aim, len);
-                        break;
-                    }
+                {
+                    var pd = WorldTool.PoleDir(tv, p, eye, out float len);
+                    remoteWt.PosePole(p, Vector3.up, pd, aimVel.sqrMagnitude > 0.01f ? aimVel : Aim, len);
+                    break;
+                }
                 case ToolId.Mop:
-                    {
-                        // the head flat on the floor at the aim point, the handle up to their hands
-                        var hands = transform.position + Vector3.up * 1.05f + transform.right * 0.18f;
-                        var pd = (hands - p).normalized;
-                        float len = Mathf.Clamp(Vector3.Distance(hands, p) + 0.25f, 1.1f, 1.6f);
-                        remoteWt.PoseMop(p, pd, aimVel.sqrMagnitude > 0.01f ? aimVel : Aim, len, Mathf.Sin(Time.time * 9f) * 6f);
-                        break;
-                    }
+                {
+                    // the head flat on the floor at the aim point, the handle up to their hands
+                    var hands = transform.position + Vector3.up * 1.05f + transform.right * 0.18f;
+                    var pd = (hands - p).normalized;
+                    float len = Mathf.Clamp(Vector3.Distance(hands, p) + 0.25f, 1.1f, 1.6f);
+                    remoteWt.PoseMop(p, pd, aimVel.sqrMagnitude > 0.01f ? aimVel : Aim, len, Mathf.Sin(Time.time * 9f) * 6f);
+                    break;
+                }
                 case ToolId.Hose:
+                {
+                    float up = tv != null ? tv.LocalToWorld(new Vector3(0, tv.glassBottom + tv.Inner.y + 0.02f, 0)).y - p.y : 0.5f;
+                    var toUser = transform.position - p;
+                    toUser.y = 0;
+                    remoteWt.PosePole(p, Vector3.up, Vector3.up, -toUser, Mathf.Max(0.1f, up));
+                    var floor = transform.position + (p - transform.position) * 0.4f;
+                    floor.y = transform.position.y + 0.02f;
+                    remoteWt.PoseTail(floor, toUser.sqrMagnitude > 1e-4f ? toUser.normalized : Vector3.back);
+                    break;
+                }
+                default:
+                {
+                    var pd = WorldTool.PoleDir(tv, p, eye, out float len);
+                    remoteWt.PosePole(p, n, pd, Vector3.zero, len);
+                    if ((ToolId)tool == ToolId.GravelVac)
                     {
-                        float up = tv != null ? tv.LocalToWorld(new Vector3(0, tv.glassBottom + tv.Inner.y + 0.02f, 0)).y - p.y : 0.5f;
-                        var toUser = transform.position - p;
+                        var toUser = eye - p;
                         toUser.y = 0;
-                        remoteWt.PosePole(p, Vector3.up, Vector3.up, -toUser, Mathf.Max(0.1f, up));
-                        var floor = transform.position + (p - transform.position) * 0.4f;
+                        var floor = transform.position + (p - transform.position) * 0.35f;
                         floor.y = transform.position.y + 0.02f;
                         remoteWt.PoseTail(floor, toUser.sqrMagnitude > 1e-4f ? toUser.normalized : Vector3.back);
-                        break;
                     }
-                default:
-                    {
-                        var pd = WorldTool.PoleDir(tv, p, eye, out float len);
-                        remoteWt.PosePole(p, n, pd, Vector3.zero, len);
-                        if ((ToolId)tool == ToolId.GravelVac)
-                        {
-                            var toUser = eye - p;
-                            toUser.y = 0;
-                            var floor = transform.position + (p - transform.position) * 0.35f;
-                            floor.y = transform.position.y + 0.02f;
-                            remoteWt.PoseTail(floor, toUser.sqrMagnitude > 1e-4f ? toUser.normalized : Vector3.back);
-                        }
-                        break;
-                    }
+                    break;
+                }
             }
             worldNetBag = (ToolId)tool == ToolId.Net ? remoteWt.bag : null;
             // the same suds, flakes and whirling stones as in their own view
@@ -532,7 +532,7 @@ namespace TF
             int i = buf.Count - 1;
             while (i > 0 && buf[i - 1].t > rt) i--;
             Snap a, b;
-            if (i == 0) { a = b = buf[0]; }
+            if (i == 0) a = b = buf[0];
             else { a = buf[i - 1]; b = buf[i]; }
             float k = b.t > a.t ? Mathf.Clamp01((rt - a.t) / (b.t - a.t)) : 1f;
             if (rt > buf[buf.Count - 1].t) { a = b = buf[buf.Count - 1]; k = 1; }

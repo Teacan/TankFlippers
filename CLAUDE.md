@@ -53,6 +53,8 @@ Tools/run.sh -tf_test angling          # the lake: size, islands, spots, four bo
 TF_MODE=lake TF_TIMEOUT=170 Tools/lan.sh  # two players: the guest watches the host fish (rod, line, leaping fish), then both stow a bucket at the villa: LAKELAN HOST OK, LAKELAN JOIN OK
 Tools/run.sh -tf_test rack             # heist: three buckets on the van's loot shelf, one down again, all fish come home (h01..h03): RACK OK / FAIL
 Tools/run.sh -tf_test feedback         # sponge from inside, crust in corners, light bars, eye heights, price cards, revving (f01..f07): FEEDBACK OK / FAIL
+Tools/run.sh -tf_test print            # a fingerprint of everything made in code (models, tools, bodies, fish, tanks, icons, sounds) in print.txt; -tf_what places = every location. Compare the file before and
+                                       # after a clean-up: same lines = nothing changed (people, animals, cars and what they stand next to differ from run to run): PRINT OK
 Tools/run.sh -tf_test loadtime         # title warm-up, start of a game, 8 trips: ms frozen, meshes and MB after each ("[TF] Load" lines = where the time went)
 Tools/run.sh -tf_test tour             # visit every day job + venue (-tf_from 1 -tf_to 18, night worlds skipped), 2 shots each; -tf_ext 1 = street/corner/across/van shots
 Tools/run.sh -tf_test houses           # back wings (kitchen, bathroom, bedroom) of Edna, Dorm, Pembertons, Villa; residents roam, never in furniture (hs..): HOUSES OK / FAIL
@@ -136,9 +138,34 @@ Tools/run.sh -tf_test netui            # host addresses (pause, Crew app) + join
 * `build.sh` prints `error CS…` lines; `run.sh` prints `[TFTest]` log lines, exceptions and errors.
 * Launch args (`Boot.Arg`): `-tf_test <mode>`, `-tf_shotdir <dir>`, `-tf_shotname`, `-tf_char <0-11>` (works in every test),
   `-tf_joindelay <s>`, `-tf_page <n>`, `-tf_dirty <0-1>`. Explicit `-screen-width` skips saved display options.
-* Add new automated checks to `Scripts/Runtime/Core/TestBot.cs` and a `case` in `GameRoot.Start`.
-  Helpers: `WaitGame`, `LookFrom`, `FaceTank`, `FirstTank`, `FindProp`, `Cmd(w => …)`, `Boot.Shot(name)`,
+* Automated checks live in `Scripts/Runtime/Tests/` (one file per subject, all parts of `TestBot`): put a new one into the file it belongs to
+  and add a `case` in `GameRoot.Start`. Helpers (`TestBot.cs`): `WaitGame`, `LookFrom`, `FaceTank`, `FirstTank`, `FindProp`, `Cmd(w => …)`, `Boot.Shot(name)`,
   `In.FakeLMB/FakeRMB` (hold mouse buttons), `HUD.CloseAllPopups()`, `Phone.I.GoPublic(appIndex)`.
+
+## Where things are, and how the code is written
+`Assets/TankFlippers/Scripts/Runtime/`, one folder per subject; a class that got too big is `partial`, one file per theme, and every file starts with a line that says what is in it.
+```
+Core/                start (GameRoot, Boot), options, sessions, sound (Sfx, Music, Radio), pictures without a window (Offscreen), what isn't drawn (Sight)
+Net/                 NetBoot, NetGame, NetPlayer, NetHelp, Wire (the binary format)
+Data/                the lists: FishDB, CritterDB, ItemDB (+ ItemDef, CustomTanks, ScapeItems, VivItems), Plants, Community, FishBay
+Game/                rules without a world: Jobs, Meta (the save), Scapes, Shelves, ShopLook, Trophies, Workshop, Bench
+Game/World/          the running world. World = state, WorldTypes (ops + runtime types), WorldApply (events), WorldCommands (what players ask for), WorldServer (server tick),
+                     WorldJobs, WorldSave, WorldSpawn, WorldCatch, WorldStations, WorldLoading, and one file per mechanic (WorldWater, WorldTiny, WorldTerra, WorldHeist, …)
+Game/Places/         everything you can walk through: Locations (the list), ShopPlace, JobPlaces, Houses, Ponds, Venues, Zoo, Park, MoonLake; the town (Town, TownStreets, Stores, RoadNet, Lots, Relief, Terrain, …)
+Gameplay/Player/     In (input), PlayerController, CamShake, Carry, HighFive, Fishing, VanDrive, Rides
+Gameplay/Tools/      PlayerTools (aim, prompts, one frame) and its parts: ToolsHands, ToolsClean, ToolsWater, ToolsNet, ToolsStations, …; WorldTool, ViewModel, Hoses, DirtSurface
+Gameplay/Animals/    FishSim, CritterSim, TerraMap, their views, Npc + NavGrid
+Gameplay/Views/      things that move or change by themselves: props, puddles, shelves, town traffic, park, zoo, night
+Art/                 Kit (MB mesh builder, Mats, Tex, LookTex, Fx, Ink), Animals, Characters, Places, Props, Tanks, Tools
+UI/                  Kit (Skin, UIKit, icons), Hud, Menus, Phone
+Tests/               the automated tests (TestBot + one file per subject)
+```
+* **Layout** (`.editorconfig`): 4 spaces, braces on their own line, **one statement per line, at most 140 columns** (200 in data tables like `ItemDB`). Two short statements that belong together may share a line inside one pair of braces.
+* **Big switches are tables of contents:** the `case` only calls a method (`OnHold(…)` for a command, `ApplyTankSpawn(…)` for an event, `BuildBucket(…)` for a model). Write new ones the same way.
+* **A long method gets split where its section comments are:** name the part after what it does, one `<summary>` line if the name doesn't say it all. Values that travel together are a small struct
+  (`PlayerTools.Aim` = what the crosshair ray met, `Touch` = what a cleaning tool touches).
+* New file: put it into the folder of its subject and commit the `.meta` that Unity makes. `GameRoot`, `NetGame` and `NetPlayer` are referenced by the scene / prefabs: keep their names and `.meta` files.
+* `git config blame.ignoreRevsFile .git-blame-ignore-revs` makes `git blame` skip the commit that only changed the layout.
 
 ## Architecture in one page
 * **One scene** (`Assets/Scenes/Main.unity`) with one GameObject running `GameRoot`. Everything else
@@ -152,7 +179,7 @@ Tools/run.sh -tf_test netui            # host addresses (pause, Crew app) + join
   in `Resources/Music` (streamed, import settings by `Editor/TFMusicImport`), their FL Studio projects and scores in `Tools/music`
   (README there: how to change or add a song). The old synthesized loops (`Music.Loop`) are the hold-music station.
   `Radio.Beats / Pulse / Bar(i, n)` = beat clock and spectrum for anything that should move to the music (boombox
-  `Gameplay/RadioProp.cs`, the dance emote, `EqBars`). UI: `UI/RadioCard.cs` (now playing), `UI/PhoneRadio.cs`, sleeves in `UI/CoverArt.cs`.
+  `Gameplay/Views/RadioProp.cs`, the dance emote, `EqBars`). UI: `UI/Kit/RadioCard.cs` (now playing), `UI/Phone/PhoneRadio.cs`, sleeves in `UI/Kit/CoverArt.cs`.
 * **Session** (`Core/Session.cs`): host / join / leave, save slots (`persistentDataPath/slotN.tfsave`), autosave.
   Solo play = a host bound to localhost.
 * **Networking** (`Net/`): `NetBoot` owns the NetworkManager and Unity Transport (game port **47770**,
@@ -160,35 +187,35 @@ Tools/run.sh -tf_test netui            # host addresses (pause, Crew app) + join
   broadcasts, the readable join error and the elevated firewall rule. `NetGame` is the single replicated object; `NetPlayer` is one per player
   (owner-simulated movement, 20 Hz unreliable).
   * **Server-authoritative, event-sourced world.** Clients send commands: `NetGame.I.Cmd(bytes)` with a
-    `Cmd.*` byte (defined at the top of `Game/WorldServer.cs`). The server handles them in
-    `World.HandleCmd`, writes events with `E(Op.X)…`, and `Commit()` applies them locally. `Flush()` broadcasts
+    `Cmd.*` byte (defined at the top of `Game/World/WorldServer.cs`). The server handles them in
+    `World.HandleOne` (`WorldCommands.cs`, one `On…` method per command), writes events with `E(Op.X)…`, and `Commit()` applies them locally. `Flush()` broadcasts
     them to clients, which apply the *same* code path (`World.Apply(op, r)`).
   * Late join: snapshot chunks (`SnapBegin … SnapEnd`). `Meta` (money, xp, day, dex, job, board…) is sent
     whole via `Op.Meta`.
   * Binary format: `Wire.cs` `W`/`R` (`B, Bo, S, U16, I, L, U, F, V, Q, Str, Bytes`). **Reads must mirror writes exactly.**
   * **Dirt** is not event-sourced per pixel: strokes (`Cmd.Strokes`) are applied locally at once (prediction)
     and relayed. Strokes are commutative; every 4 s checksums are compared and drifted surfaces are re-sent (`DirtSnap`).
-* **World state** (`Game/World*.cs`): `tanks` (`TankRt` → `TankView`), `props` (`PropRt` → `PropView`), `fish`
+* **World state** (`Game/World/World*.cs`): `tanks` (`TankRt` → `TankView`), `props` (`PropRt` → `PropView`), `fish`
   (`FishRt` → `FishView`, container `FC`: Tank, Bucket, Net, Pocket, Floor, Bag, Gone), `npcs`.
-  `World.cs` holds state + apply, `WorldServer.cs` holds commands, jobs, payout, shop and stations,
-  `WorldNet.cs` holds ticking, sync and checksums.
-* **Town** (`Game/Town.cs` builds it, called from `Locations.Shop`; `Game/WorldTown.cs` = van seats / pose / cargo, store
-  purchases, repair desk, custom orders; `Gameplay/VanDrive.cs` = driving + chase cam; `Gameplay/TownView.cs` = per-client
-  traffic, pedestrians, keepers, price tags, build bay; `UI/TankBuilderUI.cs` = custom-tank designer). `LocInfo.town` is
+  `World.cs` holds the state, `WorldApply.cs` the events, `WorldCommands.cs` the commands, `WorldServer.cs` the server tick, `WorldJobs.cs` jobs and
+  payout, `WorldStations.cs` the shop's stations, `WorldSave.cs` the save, `WorldNet.cs` sync and NPCs.
+* **Town** (`Game/Places/Town.cs` builds it, called from `Locations.Shop`; `Game/World/WorldTown.cs` = van seats / pose / cargo, store
+  purchases, repair desk, custom orders; `Gameplay/Player/VanDrive.cs` = driving + chase cam; `Gameplay/Views/TownView.cs` = per-client
+  traffic, pedestrians, keepers, price tags, build bay; `UI/Menus/TankBuilderUI.cs` = custom-tank designer). `LocInfo.town` is
   true at loc 0 only. Store shelves/tanks are `Interact` IK.StoreItem / IK.StoreFish with `id` = index into
   `info.storeSlots`. Custom tanks are `ItemDB.CustomTank` boxes whose `content` is a packed spec (`ItemDB.PackSpec`).
   Van seat 0 = driver; the driver streams `Cmd.VanPose`, peers read `World.vanPos/vanYaw` (`Op.Van`).
-  * **Road network** (`Game/RoadNet.cs`, `LocInfo.roads`): nodes (crossings with `lights`, roundabouts with `round` radius)
+  * **Road network** (`Game/Places/RoadNet.cs`, `LocInfo.roads`): nodes (crossings with `lights`, roundabouts with `round` radius)
     and edges (polylines). `Lane(edge, fwd)` = the right-hand lane, `Turn(node, …)` = the path through a junction,
     `LightState(node, ns, t)` = the shared light cycle. `Town.Streets` draws asphalt and kerbs from it,
-    `Game/Junctions.cs` the crossings and the roundabout from the real road ends. `Game/Lots.cs`: `PlanLots` picks the plots
+    `Game/Places/Junctions.cs` the crossings and the roundabout from the real road ends. `Game/Places/Lots.cs`: `PlanLots` picks the plots
     BEFORE the relief is final (every plot becomes a level pad), `Buildings` builds on them, `BuildStepWall` closes height
     steps (rects in `taken` must stay free; `keepFree` for bus stops / store fronts). Check changes with `-tf_test look`;
     `Locations.LightHeads` places the light poles (art in Town, lit lenses in `TownView`).
-  * **Tank shapes** (`Art/TankShape.cs`, `TankSpec.shape`): outlines grow outward from the inner box `spec.size`, so
+  * **Tank shapes** (`Art/Tanks/TankShape.cs`, `TankSpec.shape`): outlines grow outward from the inner box `spec.size`, so
     fish, gravel, decor and pane ids are unchanged; only meshes follow the outline. Bent panes set
     `DirtSurface.mapper` (world point → unrolled pane coordinate) and the glass shader then uses the mesh UV.
-* **Jobs in town** (`Game/Sites.cs`): the day jobs 1–13 stand on lots in Harbour Heights (south of the ring road:
+* **Jobs in town** (`Game/Places/Sites.cs`): the day jobs 1–13 stand on lots in Harbour Heights (south of the ring road:
   Harbour Road, Coast Road, the sea). At the shop the town builds every site as scenery (`BuildScenerySite`: a
   `Scenery` root, the job's own builder with `Scenic` set: no `Lights`, point lights, van, light switch or `Interact`).
   At a job, `BuildJobInTown` builds the job at the origin as always and the shop + town + other sites under a
@@ -199,92 +226,91 @@ Tools/run.sh -tf_test netui            # host addresses (pause, Crew app) + join
   van [E] still quick-travel. `TownView.Beacon` marks where to drive. `World.AtShop` (= in town at loc 0) guards cargo,
   stores, the parts counter and custom orders; `InTown` alone only means the van drives. `-tf_townjobs 0` = old worlds.
   Night jobs (14, 15) stay separate worlds. The **big venues** (16 Castellane Manor, 17 Wildwood Zoo, 18 Sea Life Bay;
-  `Locations.IsVenue`, 16 and the zoo's Rainforest House built in `Game/Venues.cs`, the zoo grounds in `Game/Zoo.cs`, 18 in `Game/Park.cs`) are day jobs on wide lots on Coast Road (`SiteHW` = the lot's half width).
-  `Venues.cs` helpers: `Slab` (a raised floor), `Catwalk` (grating on **PlayerBlock**: players stand on it, aim rays, props
-  and fish pass through), `Stairs` (steps + a smooth player ramp), `Rail`. `Locations.Massive(18)` jobs never drain. Venue
+  `Locations.IsVenue`, 16 and the zoo's Rainforest House built in `Game/Places/Venues.cs`, the zoo grounds in `Game/Places/Zoo.cs`, 18 in `Game/Places/Park.cs`) are day jobs on wide lots on Coast Road (`SiteHW` = the lot's half width).
+  `Venues.cs` helpers: `Slab` (a raised floor), `Stairs` (steps + a smooth player ramp), `Rail`. `Locations.Massive(18)` jobs never drain. Venue
   visitors (`WorldNet`, NPC kind 1) wander between tanks. Big tanks: `TankView.DistTo` (distance to the glass, used by the
   net), `DeepReach` (extra brush / vac reach in tall tanks), `PlayerTools.VolMul` (hoses and siphons move litres).
-* **Zoo** (loc 17): `Game/Zoo.cs` builds gate, paths and pens (fence helpers `LogFence` / `GlassFence` / `RockWall` carry
-  colliders up to 5 m), `Art/ZooArt.cs` makes the animals (`Build(kind)` = a rig with moving parts, `Statue` = baked into a
-  mesh; coats are small painted textures), `Gameplay/ZooView.cs` moves them on every peer for itself (`Add(kind, mode,
+* **Zoo** (loc 17): `Game/Places/Zoo.cs` builds gate, paths and pens (fence helpers `LogFence` / `GlassFence` / `RockWall` carry
+  colliders up to 5 m), `Art/Animals/ZooArt.cs` makes the animals (`Build(kind)` = a rig with moving parts, `Statue` = baked into a
+  mesh; coats are small painted textures), `Gameplay/Views/ZooView.cs` moves them on every peer for itself (`Add(kind, mode,
   area, …)`; not networked, nothing in the game may depend on where an animal is).
-* **Doors** (`Gameplay/AutoDoor.cs`): `AutoDoor.Hang(...)` in a doorway; `HouseArt.Exterior` does it for every building
+* **Doors** (`Gameplay/Views/AutoDoor.cs`): `AutoDoor.Hang(...)` in a doorway; `HouseArt.Exterior` does it for every building
   (`ExtStyle.doorLeaf = false` for an open arch). They open for players and NPCs near by, have no collider and are local.
-* **Ocean park** (loc 18; `Game/Park.cs` builds it, `Gameplay/ParkView.cs` animates it on every peer: big swimmers, rides,
+* **Ocean park** (loc 18; `Game/Places/Park.cs` builds it, `Gameplay/Views/ParkView.cs` animates it on every peer: big swimmers, rides,
   lift cabins, hall lighting). A **giant tank** is an ordinary tank with `TankSpec.big` = K: the `TankView` is built at normal
   size and scaled by K, so all tank-local code (dirt, fish, decor, growths) is unchanged. Use `spec.WorldSize`, `v.RimWorld`,
   `v.FrontPoint`, `World.TankLitres`; anything measured in metres next to a giant has to be divided by `v.K`. `TankSlot.title /
   fish / fishN / decor` set it up, `TankRt.show` = clean show tank (not part of the job), `Jobs.ParkToday(seed)` = today's
-  tank. Outside work: `Gameplay/ToolsGiant.cs` (pole tools, [E] dive in). Inside: the shrink diver's code at full size
+  tank. Outside work: `Gameplay/Tools/ToolsGiant.cs` (pole tools, [E] dive in). Inside: the shrink diver's code at full size
   (`World.BigDiver`, `Cmd.Tiny` sub 12 in, sub 5 out). Lifts: `LocInfo.lifts`, `Cmd.Lift` (67), `Op.Lift` (45).
-* **Relief** (`Game/Relief.cs`, part of `Locations`): the town is NOT flat. `LandH` / `LandY` give the ground height, road
+* **Relief** (`Game/Places/Relief.cs`, part of `Locations`): the town is NOT flat. `LandH` / `LandY` give the ground height, road
   edges carry `RoadNet.Grade` profiles, level lots are `Pad`s (stores, park, job lots via `SiteLotTown`), terrace heights are
   the `H…` constants. Never assume y = 0 in town space: use `Locations.GroundY(info, root, p)` for walkers, cargo and props.
-* **Terrain** (`Game/Terrain.cs`, part of `Locations`): a 5 m height lattice round the town (`LandH` = the analytic height,
+* **Terrain** (`Game/Places/Terrain.cs`, part of `Locations`): a 5 m height lattice round the town (`LandH` = the analytic height,
   `LandMeshH` = the rendered triangle height, `LandY` = where to stand things: **always place on `LandY`**, never `LandH`).
   The town area (terraces, see Relief) is x −153…223; the walkable forest hill is x `HillX0`…`HillX1`, z 100…`HillZ1`
   (175) with a `LandCollider`; the town walls round it are 120 m tall. `TrailCtl` / `TrailDist` = the Wildwood Trail,
   `InView` = the open meadow below the `Lookout` deck, `HillWood` places the hill's trees, rocks and logs from its own seed.
   Far mountains, rock, snow and haze are vertex colours (no fog). The camera's far clip is 1100 m.
-* **Heists** (`Game/WorldHeist.cs` server, `Gameplay/ToolsHeist.cs` client): `info.heistDoors` with states DoorLocked / Open
+* **Heists** (`Game/World/WorldHeist.cs` server, `Gameplay/Tools/ToolsHeist.cs` client): `info.heistDoors` with states DoorLocked / Open
   / Broken / Shut (`Op.Night` sub 4), residents (Lady Goldfinch, Jenkins) as roaming NPCs that lock doors, answer the
   doorbell and call the police when they see a player inside (or outside with their fish) or a broken door. `Cmd.Heist` (66).
   Tests set `World.heistBlind` to sneak past.
-* **Decorate view** (`Gameplay/ToolsDecorate.cs`): a held decoration aimed into a tank zooms the camera, fades the panes and
+* **Decorate view** (`Gameplay/Tools/ToolsDecorate.cs`): a held decoration aimed into a tank zooms the camera, fades the panes and
   stands the piece on the gravel; [Q/R] / [Scroll] turn it, [LMB] places. The gravel is a pebble mesh (`TankView.Pebble`).
   `In.FakeHold` (a `Key`) holds a key in tests.
-* **Locations** (`Game/Locations.cs`): `Defs` (16 `LocDef`s: 0 the shop, 1–13 day jobs, 14–15 night jobs) plus a builder per location (`Shop`, `Edna`, `Dorm`, …)
+* **Locations** (`Game/Places/Locations.cs`): `Defs` (16 `LocDef`s: 0 the shop, 1–13 day jobs, 14–15 night jobs) plus a builder per location (`Shop`, `Edna`, `Dorm`, …)
   that builds rooms deterministically from a seed on every peer and fills a `LocInfo` (spawns, van, tank
   slots, stations, delivery / sell / bench positions). Use the `Room(...)` wrapper (records footprints so outdoor
   trees skip interiors). `Label(...)` world text is rotated yaw + 180 (TMP faces −Z).
 * **Jobs** (`Game/Jobs.cs`): `Jobs.GenerateBoard` (level-gated; tutorial = 1 job), `Task` enum in `Meta.cs`,
-  progress evaluated in `WorldServer.EvaluateTasks`, payout in `FinishJob`. `Story` sends phone messages.
+  progress evaluated in `World.EvaluateTasks`, payout in `FinishJob` (both `WorldJobs.cs`). `Story` sends phone messages.
 * **Data:** `FishDB` (species via `N(name, latin, water, rarity, flavour, blurb)`, price by rarity, weighted
   random pick), `ItemDB` (items: category, price, level `rep`, model `PM`, equipment type, water).
-* **Shelves and care** (`Game/Shelves.cs` = spots, sizes, `SlotAt`; `Game/WorldShelves.cs` = server; `Gameplay/ShelfView.cs`,
+* **Shelves and care** (`Game/Shelves.cs` = spots, sizes, `SlotAt`; `Game/World/WorldShelves.cs` = server; `Gameplay/Views/ShelfView.cs`,
   `ToolsShelf.cs`): a standing shelf is a prop, its spots are numbered by `Shelves.SlotNo` and its shelf code is `CodeBase + prop id` (the built-in gear shelves keep the
   low ones). Care articles (`ItemCat.Care`, `ItemDef.use / units / markup`) are trays, `count` = pieces left. The server refuses
   shelving from more than 5 m away: tests must walk there first.
-* **Tank backdrops and floors** ([`docs/BACKDROPS.md`](docs/BACKDROPS.md)): `Art/BackArt.cs` / `FloorArt.cs` = the catalogues (saved by position: new ones at the
-  END), `BackWalls.cs` one builder per wall, `Game/TankLooks.cs` which place has what. `TankView.SetBackdrop` swaps one; `Cmd.Backdrop` 72 / `Op.Backdrop` 47. A sculpted
+* **Tank backdrops and floors** ([`docs/BACKDROPS.md`](docs/BACKDROPS.md)): `Art/Tanks/BackArt.cs` / `FloorArt.cs` = the catalogues (saved by position: new ones at the
+  END), `BackWalls.cs` one builder per wall, `Game/Places/TankLooks.cs` which place has what. `TankView.SetBackdrop` swaps one; `Cmd.Backdrop` 72 / `Op.Backdrop` 47. A sculpted
   wall is surface 5 of its tank (`TankView.backDirt`, algae only) and counts as the inside of the back pane. `TankView.BackZ` = how far it sticks out: decor,
   fish, divers and the siphon stay in front of it. Setup jobs start with bare glass and bring the backdrop as a panel. Materials: `Mats.Lamplit`
   (walls) and `Mats.Bed` (floors) cap the light (`_LightMax`), or the tank lamp burns them white.
 * **Terrariums** ([`docs/TERRARIUMS.md`](docs/TERRARIUMS.md)): a terrarium is an ordinary tank with `Water.Land` (`TankRt.Land`, level 0): same glass, dirt, floor, backdrop, decor, shop and
-  save code. `Data/CritterDB.cs` = the animals (`FishSpecies.critter` != null; appended to `FishDB`), `Gameplay/CritterSim.cs` = how they move (server; `TerraMap` = where
-  one can walk, climb, hide), `CritterView` / `Art/CritterArt.cs` = rigs and gaits, `Art/TerraView.cs` = doors, mesh lid, lamp, `Game/WorldTerra.cs` = climate (`Op.Climate` 48, `Cmd.Mist` 73),
-  carrier (the bucket for animals: `World.BoxFor`), droppings, `Game/JobsTerra.cs` = jobs (`JobOffer.water == Land`, `Task.Climate`), `Game/TownTerra.cs` = the store Scales & Tails and `TerraSets`
+  save code. `Data/CritterDB.cs` = the animals (`FishSpecies.critter` != null; appended to `FishDB`), `Gameplay/Animals/CritterSim.cs` = how they move (server; `TerraMap` = where
+  one can walk, climb, hide), `CritterView` / `Art/Animals/CritterArt.cs` = rigs and gaits, `Art/Tanks/TerraView.cs` = doors, mesh lid, lamp, `Game/World/WorldTerra.cs` = climate (`Op.Climate` 48, `Cmd.Mist` 73),
+  carrier (the bucket for animals: `World.BoxFor`), droppings, `Game/JobsTerra.cs` = jobs (`JobOffer.water == Land`, `Task.Climate`), `Game/Places/TownTerra.cs` = the store Scales & Tails and `TerraSets`
   (which floors, walls and decor go with which `Biome`). Gear slots: Heater = heat lamp, Light = UV, Filter = rain (`ItemDB.LandEquip`). Items for terrariums carry `.Ld()` (`ItemDef.land`): filter
   them out of every pool meant for aquariums. Models: `BlendArt.Mesh(name)` / `BlendArt.Put(mb, name, …)` from `Resources/Terra`. New tool: `ToolId.Mister`.
 * **Aquascapes** ([`docs/AQUASCAPES.md`](docs/AQUASCAPES.md)): 75 realistic pieces (`PM.S_*`, `PropArt.IsNatural`) from Blender (`Resources/Scape/*.bytes`) with their own shader (`TF_Natural`, material `NatArt.Mat`; the mesh's UV says
   which texture slice a triangle wears, > 31 = a leaf). `Game/Scapes.cs` = the 16 finished pictures (`ScapeDef`: tank, floor, wall, `parts`, `set` = signature pieces) and everything that reads them: `Snap` (building), `Complete` (reward),
   `Keep` (stone stays inside the glass; leaves are cut by the shader: `DirtSurface.Glass`), `Reachable` (dirt only where a player can see it), `For(job)` / `Dress` (jobs: `Scapes.JobBit` in `JobOffer.tasks`). `World.S_Scape` puts one into a tank. Positions are seen from the front: x right, y away.
 * **Vivariums** ([`docs/VIVARIUMS.md`](docs/VIVARIUMS.md)): a terrarium with a pool: `Water.Land` **and** `TankSpec.viv` > 0 (1 pool in front, 2 at the side, 3 stream, 4 island; `spec.brack` = brackish). `TankRt.Land` = has land,
-  `Viv` = has a pool too, `Dry` = a terrarium without one, `Wet` = the water in it: `t.type` stays `Water.Land`, so ask `Wet` / `Dry` before you treat `level` or `murk`. The ground is `VivShape` (`Art/VivView.cs`; the same
+  `Viv` = has a pool too, `Dry` = a terrarium without one, `Wet` = the water in it: `t.type` stays `Water.Land`, so ask `Wet` / `Dry` before you treat `level` or `murk`. The ground is `VivShape` (`Art/Tanks/VivView.cs`; the same
   numbers in `Tools/blender/s_banks.py`): stand things on `TankView.BedY(x, z)` / `StandY`, the surface is `FloatLocal`, `PoolDeep` = the deepest spot. Pool fish: `CritterSim.StepPool`; land animals: `Critter.water` (0 stays dry, 1 walks
-  through, 2 swims, 3 runs across) and `Critter.pool` (the water it needs); `FishAgent.wet` 5 swims, 6 runs on water, 7 hangs over a branch (`TerraMap.perches`). Who gets along: `Data/Community.cs`; server: `Game/WorldViv.cs` (pump, harmony).
-  Pump = `EquipType.AirPump` with `.Ld()`; `Art/FallView.cs` = the running water. Finished ones: `Scapes.All` with `viv` > 0 (`ScapeDef.fish` = the tenants), jobs `TerraJobs.MakeViv` (`Scapes.VivBit`, `JobOffer.Viv`).
+  through, 2 swims, 3 runs across) and `Critter.pool` (the water it needs); `FishAgent.wet` 5 swims, 6 runs on water, 7 hangs over a branch (`TerraMap.perches`). Who gets along: `Data/Community.cs`; server: `Game/World/WorldViv.cs` (pump, harmony).
+  Pump = `EquipType.AirPump` with `.Ld()`; `Art/Tanks/FallView.cs` = the running water. Finished ones: `Scapes.All` with `viv` > 0 (`ScapeDef.fish` = the tenants), jobs `TerraJobs.MakeViv` (`Scapes.VivBit`, `JobOffer.Viv`).
 * **What isn't drawn** (`Core/Sight.cs`): right before the world camera draws, everything of the town, the walkers, cars and tanks is checked: behind a wall (`RoomWalls`, made by `EnvArt.Room`: walls with their openings), not to be seen
   through any door or window of the room you are in, or only a few dots big → `Renderer.forceRenderingOff` / `ShadowsOnly`. Never use these two on such renderers for anything else. A new hole in a wall must be in `openings` / `windows` of `Room(...)`,
   or what is behind it disappears. Things added to the town after it was built are always drawn (`Sight.Learn` runs once); new moving things: `Sight.Add`. A wall without a `Room` hides nothing. `Sight.On = false` = everything is drawn.
-* **Quality levels** are set in `Options.ApplyDisplay` (world size, edge smoothing, shadows, `InkFeature.Shade` = corner shade; its settings come from the post volume since URP 17.7, not from the renderer feature). `Art/Ink.cs` takes the place of the
+* **Quality levels** are set in `Options.ApplyDisplay` (world size, edge smoothing, shadows, `InkFeature.Shade` = corner shade; its settings come from the post volume since URP 17.7, not from the renderer feature). `Art/Kit/Ink.cs` takes the place of the
   asset's "TF Outline" while the game runs (passes 1 and 2 of `TF_Outline.shader`; pass 0 is the old way, still used in the editor's scene view): change the line's maths in both.
-* **The town is kept between trips** (`Game/TownKeep.cs`): `BuildTown` (Town.cs, in small steps with `yield return`) runs once, behind the title
+* **The town is kept between trips** (`Game/Places/TownKeep.cs`): `BuildTown` (Town.cs, in small steps with `yield return`) runs once, behind the title
   screen (`Locations.Warm`) or on the first load, under its own root "Town". `Town(root, info)` then only moves it under the new location, hides
   the active job's lot, and switches stations and lights off at a job (`Interact.enabled`, so check that when you look for an `Interact`).
   Anything in the town that depends on the save game must be set there (like the sign with the shop's name), and nothing may
   change or destroy its objects during play. `Folk` keeps the walkers and shopkeepers. After a trip `World.Tidy` frees unused meshes.
-* **Night fishing** (`Gameplay/Fishing.cs`, a part of `NightView`): the minigame runs on the angler's screen; `Cmd.FishLine` 91 → `Op.Night` 6 shows
+* **Night fishing** (`Gameplay/Player/Fishing.cs`, a part of `NightView`): the minigame runs on the angler's screen; `Cmd.FishLine` 91 → `Op.Night` 6 shows
   the line to the others, `Cmd.Poach` {spot, tier, quality} asks for the catch → `Op.Night` 7 (the leap). `World.OnLake` keeps boats off shore and islands.
-* **Shop looks** (`Game/ShopLook.cs` catalogue, `Art/LookTex.cs` patterns, `Meta.look / lookOwned`, `Cmd.Look` 71): four parts
+* **Shop looks** (`Game/ShopLook.cs` catalogue, `Art/Kit/LookTex.cs` patterns, `Meta.look / lookOwned`, `Cmd.Look` 71): four parts
   (shop wall, shop floor, back wall, back floor); `ShopLooks.Refresh` repaints the built rooms on every peer. New looks go at the
   END of their part's list (saved by position).
 * **Trophies** (`Game/Trophies.cs`): derived from `Meta` (+ `Meta.stats`, bumped on the server with `S_Stat(Stat.X)`);
   new `Stat` values go at the END of the enum (saved by position).
 * **Gamepad:** `In` maps pad buttons onto keys (`In.Pad`), `In.Prompt` renames "[E]" etc. while the pad is in use,
-  `UI/PadCursor.cs` moves the cursor in menus / phone and plays rumble (`PadCursor.Rumble`, fed by `CamShake.Add`).
-* **Gameplay:** `Player.cs` (`In` input helpers: `In.Down(Key.X)`, `In.LMB`, `In.Blocked` when UI is open;
-  `PlayerController`), `Tools.cs` (`PlayerTools`: aiming, prompts, all tool logic, stations, viewmodel),
+  `UI/Kit/PadCursor.cs` moves the cursor in menus / phone and plays rumble (`PadCursor.Rumble`, fed by `CamShake.Add`).
+* **Gameplay:** `In.cs` (input helpers: `In.Down(Key.X)`, `In.LMB`, `In.Blocked` when UI is open), `PlayerController.cs`,
+  `PlayerTools.cs` (aiming, prompts, one frame of whatever is in hand) with one `Tools….cs` per tool or station, `ViewModel.cs`,
   `DirtSurface` (3D dirt texture per surface; IDs `1000 + tank*8 + pane` for glass (4 = the floor, 5 = the back wall), `1000000 + propId` for props).
   * **Hand mode:** while LMB holds a contact tool / the net, `PlayerController.LookFilter` hands the mouse delta
     to `PlayerTools` (`handOff`) so the mouse moves the tool, not the camera. `HandDir` is the aim ray.
@@ -293,60 +319,60 @@ Tools/run.sh -tf_test netui            # host addresses (pause, Crew app) + join
     (`PoseArm`). Remote players get the same rig from `NetPlayer.UpdateRemoteWorldTool` (AimPoint +
     `toolEngaged` flag bit 16). Contact-tool art convention (`GearArt`): origin = contact point, +z into the
     surface, +y up the handle.
-  * **Tool looks and effects:** `Art/ToolKit.cs` has the shared parts (`Loft`, `Soft`, `Handle`, `ClearTube`, `Accent(tier)`); `GearArt`
+  * **Tool looks and effects:** `Art/Tools/ToolKit.cs` has the shared parts (`Loft`, `Soft`, `Handle`, `ClearTube`, `Accent(tier)`); `GearArt`
     builds the tools once for the world and `ToolArt` places the same parts in the hand. See-through parts go into a second
-    `MB clear` drawn with `Mats.Clear` (world, before the tank's water) or `Mats.ClearVm` (in the hand). `Gameplay/ToolFx.cs`
+    `MB clear` drawn with `Mats.Clear` (world, before the tank's water) or `Mats.ClearVm` (in the hand). `Gameplay/Tools/ToolFx.cs`
     `Work(...)` = what a contact tool does per frame, `Impact` = where a jet lands; `Jet.Set(from, bend, to, …)` every frame it runs.
     Call them for the local tool **and** in `NetPlayer.UpdateRemoteWorldTool / UpdateRemoteFx`, so co-op players see the same.
   * **Water trailer hoses** (`Hoses.cs`): `Cmd.HoseGrab/HoseDrop` (40/41) set `World.hoseHolder[i]` via `Op.Hose` (31).
     Every peer traces the hose itself from the holder's position (floor crumbs + string-pulling) and the holder is
     leashed with `PlayerController.SetLeash`. While carrying, `np.tool = 20 + idx` and the viewmodel is the nozzle
     gun `(ToolId)20/21`. The server only accepts a positive `Cmd.Water` from the holder of the matching hose.
-  * **Shrink ray / tiny divers** (`Game/WorldTiny.cs`, `Gameplay/ToolsShrink.cs`): `World.tiny[id]` = TinyRt state
+  * **Shrink ray / tiny divers** (`Game/World/WorldTiny.cs`, `Gameplay/Tools/ToolsShrink.cs`): `World.tiny[id]` = TinyRt state
     (1 floor, 2 carried by `holder`, 3 swimming in `tank`), set only by the server (`Cmd.Tiny` 62 sub-actions, `Op.Tiny` 40).
     Every peer scales the body (`NetPlayer.scale`, log-space animation) and places carried players at
     `NetPlayer.HoldPoint(holder)`; the tiny owner runs `PlayerController.Swim` (cc off, clamped inside the glass) and
     `PlayerTools.TinyUpdate` instead of tools. Snails / crust = `World.growths` (`GrowthRt`, `Op.Growth` 41: 0 spawn, 1 size,
     2 remove), drawn by `GrowthView` (no colliders: picked by a ray-sphere test). `Fx.Scale` shrinks particle bursts.
-    In a tank the diver keeps `TinyToolOk` tools (`TinyStats` per tool). `Art/Underwater.cs` adds a
+    In a tank the diver keeps `TinyToolOk` tools (`TinyStats` per tool). `Art/Tanks/Underwater.cs` adds a
     `FullScreenPassRendererFeature` (TF_Underwater shader) to the renderer **at runtime** and enables it only while the
     local player is under water; it gets the tank's world→local matrix and water box as `_UW_*` globals.
-  * **Drivable decor** (`Game/WorldRide.cs`, `Gameplay/Rides.cs`): a tiny diver boards decor whose `Rides.KindOf(PropRt)`
+  * **Drivable decor** (`Game/World/WorldRide.cs`, `Gameplay/Player/Rides.cs`): a tiny diver boards decor whose `Rides.KindOf(PropRt)`
     is not None (model in `KindOf(PM)`: Ground car, Fly sub / UFO, Float boats / duck / tub; collider radius 4.5–25 cm)
     with `Cmd.Tiny` sub 9 (a = prop id); 10 gets out (+ `V pos`, `Q rot`: the parked pose), 11 honks (PlayFx kind 10,
     PM in `d.x`). The server only keeps `World.rides` (player → prop, `Op.Ride` 44, in the tiny snapshot) and ends a ride
     in `S_Tiny` when the rider leaves the tank. The rider's client simulates in tank-local space and places the prop
     every frame (`seatW − frame*seat`); peers place it from the rider's position and `holdYaw`. A Float vehicle parked
     on the surface has `count` 1 and `Rides.Afloat` keeps it on the water level; picking it up resets it.
-  * **Chests** (`Gameplay/ChestView.cs`, `PropArt.ChestBody/ChestLid/ChestHinge`): the lid is a child mesh (the body
+  * **Chests** (`Gameplay/Views/ChestView.cs`, `PropArt.ChestBody/ChestLid/ChestHinge`): the lid is a child mesh (the body
     keeps the full model's bounds, so collider and dirt map are unchanged). `count` 0 = ajar (as bought), 1 open,
     2 shut; `Cmd.Chest` (65) toggles it (full size: [F] within 3.2 m; tiny diver in the same tank: [E] within 0.3 m).
-  * **Water on the floor** (`Game/WorldWater.cs`, `PuddleView`, `ToolsMop`, `BagView`): a bucket's `count` = percent
+  * **Water on the floor** (`Game/World/WorldWater.cs`, `PuddleView`, `ToolsMop`, `BagView`): a bucket's `count` = percent
     full, `content` = water type; `Cmd.Bucket` (63) scoops / pours, `Cmd.Mop` (64) wipes. Puddles are server state
     (`Op.Puddle` 43, root-local). Thrown buckets spill, thrown fish bags burst, overfull tanks overflow.
-  * **Moving tanks** (`Game/WorldMove.cs`, `Gameplay/ToolsMove.cs`): [Hold F] on a display tank shows a ghost snapped to
+  * **Moving tanks** (`Game/World/WorldMove.cs`, `Gameplay/Tools/ToolsMove.cs`): [Hold F] on a display tank shows a ghost snapped to
     `World.Grid` (25 cm); `Cmd.PlaceTank` (32: id, pos, yaw) → server check → `Op.TankMove` (42). Floor drops snap to
     the grid too ([V]).
   * **Loading zone:** `LocInfo.hasLoadZone / loadZone / loadZoneYaw` (jobs 1–13, found on the built level). Job
     deliveries and van cargo land there.
   * **Balance:** cleaning tasks are done at `Jobs.CleanDone` (0.8); all of them at `Jobs.Spotless` (0.97) pays the
-    spotless bonus (`WorldServer.JobSpotless`). Pond gear has `ItemDef.pond` (`.Pd()`): ponds take only pond gear.
+    spotless bonus (`World.JobSpotless`). Pond gear has `ItemDef.pond` (`.Pd()`): ponds take only pond gear.
     Unreachable dirt cells (behind pond steps) are cleared with `DirtSurface.MaskOut`.
   * **Pandazole decor (optional):** `Scripts/Editor/TFPandazole.cs` bakes prefabs of a locally imported Asset Store
     pack into `Resources/Pandazole/<PM>.asset` meshes, fitted to the procedural model's bounds; `PropArt.Get` prefers
     them. Both the pack and the baked meshes are git-ignored (EULA): never commit them.
   * **Asset Store packs (optional):** `Scripts/Editor/TFPackArt.cs` bakes the Vehicle Toon Pack, the Pandazole nature
-    models and an ocean pack into vertex-coloured meshes under `Resources/PackArt/` (git-ignored). `Art/PackArt.cs`
-    loads them (`Get`, `Family`, `Pick`, `Cars` with wheel positions, `Painted` recolours a car body), `Art/NatureArt.cs`
+    models and an ocean pack into vertex-coloured meshes under `Resources/PackArt/` (git-ignored). `Art/Kit/PackArt.cs`
+    loads them (`Get`, `Family`, `Pick`, `Cars` with wheel positions, `Painted` recolours a car body), `Art/Places/NatureArt.cs`
     has the hand-picked tree / bush / grass / flower sets. Every caller keeps a procedural fallback.
-  * **Carrying** (`Gameplay/Carry.cs`): every held prop gets a `CarryStyle` (Two hands on its sides, a Handle fist,
+  * **Carrying** (`Gameplay/Player/Carry.cs`): every held prop gets a `CarryStyle` (Two hands on its sides, a Handle fist,
     or the Palm under it) from its measured shape (`Carry.Of`, cached per prop: bounds, handle point for bucket / case /
     sacks / fish bag, the palm support spot and side grips found by `MeshRay` on the real mesh). `NetPlayer.HoldPoint`
     → `Carry.FirstPerson` (owner, in view) or `Carry.ThirdPerson` (everyone else: from the rig's shoulders). First
     person, `ViewModel.UpdateCarry` poses two world-layer `ArmRig`s onto the prop's *actual* transform (it trails the
     hold pose, the hands stay on it); remote rigs aim their straight arms with `Carry.ArmRot` (`CharRig.armOverrideL`,
     `palmR/L`, `fistR` markers). Handle items swing (`Carry.Swing`). `Carry.ShowSelf` (tests) shows your own carry.
-  * **High five** (`Gameplay/HighFive.cs`): [H] = `np.emote` 3 (hand up). A player whose hand is up and who sees another one up near by sends `Cmd.HighFive`; the server answers with one `Op.HighFive` 49 (both may ask), and every
+  * **High five** (`Gameplay/Player/HighFive.cs`): [H] = `np.emote` 3 (hand up). A player whose hand is up and who sees another one up near by sends `Cmd.HighFive`; the server answers with one `Op.HighFive` 49 (both may ask), and every
     peer runs the same clap on both bodies (`NetPlayer.fiveT` seconds, `fiveUp` 0..1, `fiveLeft` = the right hand is busy). `HighFive.Point` = where the palms meet; `Arm` turns and stretches the rig's straight arm
     there (after everything else in `CharRig.LateUpdate`, `rig.owner` = the player), `ViewModel.UpdateFive` your own; `PlayerController.FiveStep / FiveLook` move and turn you. `HighFive.Hold` freezes it for a picture.
   * **Net minigame:** `NetUpdate` dips the hoop into the tank (`np.NetInWorld`, `worldNetBag`), the client sends
@@ -379,10 +405,10 @@ Tools/run.sh -tf_test netui            # host addresses (pause, Crew app) + join
 * **New fish:** add an `N(...)` line in `FishDB`. Appearance is derived from name / flavour / rarity in `FishArt`
   (check it with `-tf_test fish`).
 * **New item / decor / equipment:** add to `ItemDB` (+ a `PM` model and a builder in `PropArt`). AquaMart lists it automatically by category.
-* **New command:** add a `Cmd` const (unique byte), a `case` in `World.HandleCmd` (validate everything, since
-  clients may lie), and send it with `NetGame.I.Cmd(new W().B(Cmd.X)…ToArray())`.
+* **New command:** add a `Cmd` const (unique byte), a `case` in `World.HandleOne` that calls your `On…` method in `WorldCommands.cs` (or in the file of
+  your mechanic; validate everything, since clients may lie), and send it with `NetGame.I.Cmd(new W().B(Cmd.X)…ToArray())`.
 * **New replicated state:** add an `Op` const, write it on the server with `E(Op.X)…; Commit();`, read it in
-  `World.Apply`, and include it in the snapshot writer if it's persistent.
+  an `Apply…` method called from `World.Apply` (`WorldApply.cs`), and include it in the snapshot writer if it's persistent.
 * **New location:** a `LocDef` in `Defs` + a builder `case` in `Locations.Build` + tank slots / stations in `LocInfo`.
 * **New phone app:** extend `Phone.App` and add a page builder plus a home icon.
 
@@ -405,7 +431,7 @@ Tools/run.sh -tf_test netui            # host addresses (pause, Crew app) + join
 * Play must reload the scripts (`TFPlayModeReload` in `TFSetup.cs`): the static caches don't survive a second Play.
 * A renderer's materials array must not be longer than the mesh's submesh count (the extra material redraws the last
   submesh). Build the array from `mesh.subMeshCount`.
-* Venue catwalks and stair ramps are on PlayerBlock: only players collide with them. Aim rays, thrown props and fish pass
+* Stair ramps are on PlayerBlock: only players collide with them. Aim rays, thrown props and fish pass
   through, so don't rely on them to hold props.
 * Put things on the terrain with `Locations.LandY` (the mesh's own triangle height); `LandH` differs between lattice points
   and things float or sink. The hill is walled by 120 m PlayerBlock walls: keep the walkable slope under ~30°.
@@ -430,7 +456,7 @@ Tools/run.sh -tf_test netui            # host addresses (pause, Crew app) + join
 * A player can hold only one prop: a failed `Install`/`Place` leaves it in hand and blocks the next `Hold`.
 * Two cleanliness metrics: `DirtSurface.Clean01/LayerClean01` are **relative to the starting dirt** (job task
   progress). `LayerAbsClean01` / `TankView.AvgGlassAbsClean` are **absolute** (display, shop sales, saves).
-* Shop save format is versioned (`ShopFormat` in `WorldServer`; first int negative = version). Bump it and
+* Shop save format is versioned (`ShopFormat` in `WorldSave.cs`; first int negative = version). Bump it and
   keep reading old versions when you change `SaveShop`/`LoadShop`.
 * A remote player's `transform` may be moved by a van seat or a carrier's hand. Anything that should follow where they really
   are (the van follows its driver) reads `NetPlayer.NetPos`, or the two hold each other in place (`Tools/lan.sh`: VAN SYNC).

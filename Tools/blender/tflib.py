@@ -372,7 +372,7 @@ def png(path, img):
     open(path, "wb").write(b"\x89PNG\r\n\x1a\n" + ck(b"IHDR", struct.pack(">IIBBBBB", w, h, 8, 2, 0, 0, 0)) + ck(b"IDAT", zlib.compress(raw, 9)) + ck(b"IEND", b""))
 
 def write(name, P, T, N, C=None, UV=None, bones=None, BI=None, BW=None):
-    """Resources/Terra/<name>.bytes, read by Art/BlendArt.cs."""
+    """Resources/Terra/<name>.bytes, read by Art/Kit/BlendArt.cs."""
     P, N = P[:, [0, 2, 1]], N[:, [0, 2, 1]]; n = len(P); f = (1 if C is not None else 0) | (2 if UV is not None else 0) | (4 if bones else 0)
     b = [b"TFM1", struct.pack("<BII", f, n, len(T)), P.astype("<f4").tobytes(), np.clip(np.round(N * 127), -127, 127).astype("i1").tobytes()]
     if C is not None: b.append((np.clip(C, 0, 1) * 255 + 0.5).astype("u1").tobytes())
