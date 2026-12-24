@@ -84,6 +84,7 @@ namespace TF
                 keepLights.Clear(); keepLights.AddRange(roomLights.GetRange(lights0, roomLights.Count - lights0)); roomLights.RemoveRange(lights0, roomLights.Count - lights0);
                 keepStations = keep.GetComponentsInChildren<Interact>(true); keepLamps.Clear();
                 foreach (var r in keep.GetComponentsInChildren<MeshRenderer>(true)) if (r.name.Contains("Lamp") || r.name.Contains("Chandelier")) keepLamps.Add(r);
+                Sight.Learn(keep);
         }
 
         /// <summary>Puts the town under `root`: the kept one, or a new one the first time.</summary>

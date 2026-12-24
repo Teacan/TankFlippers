@@ -54,7 +54,7 @@ Everything else in the game is toon shaded with ink lines. The scapes are meant 
 * **Leaves and mosses** are cards cut from one sheet (`s_leaf.py`: 32 kinds, each drawn from its botany: java moss forks irregularly, Christmas moss in triangles, Fissidens like feathers). They take the normal of the clump they
   grow on, so a bush is lit like a bush and not like a pile of paper; light shines through; the tips move in the water.
 * **Which material** a triangle wears is in its texture coordinates (slice number × 64 + position): one mesh, one material, one draw call per piece.
-* No ink line on them (`TF_Outline` skips what the natural shader marks). 50–120 k triangles per scape.
+* No ink line on them (`TF_Outline` skips what the natural shader marks). 50–120 k triangles per scape; eight of them in one room cost 3 ms per picture on an RX 6950 XT (`-tf_test perf`).
 
 ## Adding to it
 

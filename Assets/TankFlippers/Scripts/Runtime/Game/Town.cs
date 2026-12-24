@@ -169,7 +169,7 @@ namespace TF
             yield return null; yield return Forest(root, rng); LoadProf.Mark("forest");
 
             foreach (var kv in townChunks)
-                if (kv.Value.VertCount > 0) { EnvArt.Obj("Town" + kv.Key, kv.Value, root, Vector3.zero, 0, false); yield return null; }
+                if (kv.Value.VertCount > 0) { foreach (var c in kv.Value.Cells(48f)) EnvArt.Obj("Town" + kv.Key, c, root, Vector3.zero, 0, false); yield return null; }
             townChunks = null; LoadProf.Mark("chunks");
             // the job sites on their lots (the live one, at a job, is built by the job itself)
             if (TownJobs) foreach (int sl in SiteLocs()) if (sl != activeSite) { BuildScenerySite(root, sl); LoadProf.Mark("site" + sl); yield return null; }
@@ -366,7 +366,7 @@ namespace TF
             mb.Box(new Vector3(vx - 2.4f, 0.004f, vz), new Vector3(10.2f, 0.03f, 3.0f), C("b8b4ac"));
             mb.Box(new Vector3(vx + 2.2f, 0.004f, (vz + 1.5f + z0 - 1.8f) * 0.5f), new Vector3(7.2f, 0.03f, z0 - 1.8f - vz - 1.5f), C("b8b4ac"));
             for (float x = vx - 7.3f; x < vx + 2.6f; x += 2.0f) mb.Box(new Vector3(x, 0.02f, vz), new Vector3(0.025f, 0.004f, 3.0f), joint);
-            EnvArt.Obj("Streets", mb, root, Vector3.zero, 0, false);
+            foreach (var c in mb.Cells(48f)) EnvArt.Obj("Streets", c, root, Vector3.zero, 0, false);
 
             // walkers stroll the inner half of every straight stretch of sidewalk, and through the park
             foreach (var e in net.edges)

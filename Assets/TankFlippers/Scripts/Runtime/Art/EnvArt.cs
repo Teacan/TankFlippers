@@ -68,7 +68,8 @@ namespace TF
             // walls
             var wl = st.wallLook;
             var wt = wl != null ? LookTex.Get(wl, 1024) : Tex.Wallpaper(st.wallA, st.wallB, st.wallPattern, 1);
-            var trimMb = new MB();
+            var trimMb = new MB(); var solid = root.AddComponent<RoomWalls>(); solid.roof = st.ceilingOn; solid.min = min; solid.max = new Vector3(max.x, min.y + h, max.z); // (what stands behind them isn't drawn: Sight)
+            if (st.ceilingOn) solid.sides.Add(new RoomWalls.Side { a = new Vector3(min.x, h, min.z), dir = Vector3.right, up = Vector3.forward, len = size.x, top = size.z, holes = new Vector4[0] });
             for (int w = 0; w < 4; w++)
             {
                 // wall line
@@ -86,7 +87,7 @@ namespace TF
                 var holes = new List<Vector4>();
                 if (openings != null) foreach (var o in openings) if ((int)o.x == w) holes.Add(new Vector4(len * 0.5f + o.y - o.z * 0.5f, len * 0.5f + o.y + o.z * 0.5f, 0, o.w));
                 if (windows != null) foreach (var o in windows) if ((int)o.x == w) holes.Add(new Vector4(len * 0.5f + o.y - o.z * 0.5f, len * 0.5f + o.y + o.z * 0.5f, 0.9f, 0.9f + o.w));
-                holes.Sort((p, q) => p.x.CompareTo(q.x));
+                holes.Sort((p, q) => p.x.CompareTo(q.x)); solid.sides.Add(new RoomWalls.Side { a = a, dir = dir, up = Vector3.up, len = len, top = h, low = -3f, holes = holes.ToArray() });
                 var mb = new MB();
                 float cur = 0;
                 const float T = 0.12f;

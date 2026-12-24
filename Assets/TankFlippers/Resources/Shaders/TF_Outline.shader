@@ -96,6 +96,64 @@ Shader "TF/Outline"
             }
             ENDHLSL
         }
+
+        // ---- the same lines in two steps (Art/Ink.cs): every pixel's own edge, then the blend of nine of them
+        Pass
+        {
+            Name "TFInkEdges"
+            HLSLPROGRAM
+            #pragma vertex Vert
+            #pragma fragment Frag
+            #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
+            #include "Packages/com.unity.render-pipelines.core/Runtime/Utilities/Blit.hlsl"
+            #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/DeclareDepthTexture.hlsl"
+            #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/DeclareNormalsTexture.hlsl"
+            float _OutlineThickness, _DepthSens, _NormalSens, _MaxDist, _TF_OutlineScale;
+            float EyeDepth(float2 uv) { return LinearEyeDepth(SampleSceneDepth(uv), _ZBufferParams); }
+            float Held(float j1, float j2) { return j1 * j2 > 0 ? min(abs(j1), abs(j2)) : 0; }
+
+            float Frag(Varyings input) : SV_Target
+            {
+                UNITY_SETUP_STEREO_EYE_INDEX_POST_VERTEX(input);
+                float2 uv = input.texcoord; float d0 = EyeDepth(uv);
+                [branch] if (d0 >= _MaxDist) return 0; // (both fades below are over: most of a landscape)
+                float3 n0 = SampleSceneNormals(uv); float2 px = _ScreenSize.zw * max(1.0, floor(_OutlineThickness * max(_TF_OutlineScale, 0.5)));
+                float de = 0, ne = 0; static const float2 step4[4] = { float2(1, 0), float2(-1, 0), float2(0, 1), float2(0, -1) };
+                [unroll] for (int k = 0; k < 4; k++)
+                {
+                    float2 a = uv + step4[k] * px, b = uv + step4[k] * 2.0 * px; float d1 = EyeDepth(a), d2 = EyeDepth(b);
+                    float thr = _DepthSens * min(d0, min(d1, d2)) + 0.015; de = max(de, smoothstep(thr, thr * 1.6, Held(d1 - d0, d2 - d0)));
+                    float j = min(1.0 - dot(n0, SampleSceneNormals(a)), 1.0 - dot(n0, SampleSceneNormals(b))); ne = max(ne, smoothstep(_NormalSens, _NormalSens * 1.5, j));
+                }
+                return max(de * (1.0 - smoothstep(_MaxDist * 0.6, _MaxDist, d0)), ne * (1.0 - smoothstep(_MaxDist * 0.35, _MaxDist * 0.7, d0)));
+            }
+            ENDHLSL
+        }
+        Pass
+        {
+            Name "TFInk"
+            Blend DstColor Zero, Zero One
+            HLSLPROGRAM
+            #pragma vertex Vert
+            #pragma fragment Frag
+            #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
+            #include "Packages/com.unity.render-pipelines.core/Runtime/Utilities/Blit.hlsl"
+            #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/DeclareNormalsTexture.hlsl"
+            TEXTURE2D_X(_TF_Ink);
+            float _OutlineThickness, _TF_OutlineScale; float4 _OutlineColor;
+
+            half4 Frag(Varyings input) : SV_Target
+            {
+                UNITY_SETUP_STEREO_EYE_INDEX_POST_VERTEX(input);
+                int2 p = int2(input.positionCS.xy), top = int2(_ScreenSize.xy) - 1; int s = (int)max(1.0, floor(_OutlineThickness * max(_TF_OutlineScale, 0.5)));
+                static const float w[3] = { 1, 2, 1 }; float ink = 0;
+                [unroll] for (int y = -1; y <= 1; y++) [unroll] for (int x = -1; x <= 1; x++) ink += LOAD_TEXTURE2D_X(_TF_Ink, clamp(p + int2(x, y) * s, 0, top)).r * w[x + 1] * w[y + 1];
+                float edge = saturate((ink / 16.0 - 0.14) * 1.75); if (edge <= 0) discard;
+                float plain = 1.0 - LOAD_TEXTURE2D_X(_CameraNormalsTexture, p).a; // (no ink on stones, wood and leaves that look real)
+                return half4(lerp(1.0, _OutlineColor.rgb, edge * _OutlineColor.a * plain), 1);
+            }
+            ENDHLSL
+        }
     }
     FallBack Off
 }

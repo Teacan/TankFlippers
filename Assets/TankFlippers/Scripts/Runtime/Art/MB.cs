@@ -686,6 +686,20 @@ namespace TF
             return mesh;
         }
 
+        /// <summary>One big thing in pieces of `size` metres, so that only what is in view has to be drawn. Faces that share a plane are taken care of first.</summary>
+        public List<MB> Cells(float size)
+        {
+            NoFights(); var cells = new SortedDictionary<int, MB>(); var maps = new Dictionary<int, Dictionary<int, int>>();
+            for (int s = 0; s < subs.Count; s++)
+                for (int i = 0; i + 2 < subs[s].Count; i += 3)
+                {
+                    var c = (V[subs[s][i]] + V[subs[s][i + 1]] + V[subs[s][i + 2]]) / 3f; int key = (Mathf.FloorToInt(c.x / size) + 500) * 1000 + Mathf.FloorToInt(c.z / size) + 500;
+                    if (!cells.TryGetValue(key, out var mb)) { cells[key] = mb = new MB { keepFlush = true }; maps[key] = new Dictionary<int, int>(); } var map = maps[key]; while (mb.subs.Count <= s) mb.subs.Add(new List<int>());
+                    for (int k = 0; k < 3; k++) { int v = subs[s][i + k]; if (!map.TryGetValue(v, out int n)) { map[v] = n = mb.V.Count; mb.V.Add(V[v]); mb.N.Add(N[v]); mb.UV.Add(UV[v]); mb.C.Add(C[v]); } mb.subs[s].Add(n); }
+                }
+            return new List<MB>(cells.Values);
+        }
+
         public bool HasSub(int i) => i < subs.Count && subs[i].Count > 0;
     }
 }

@@ -507,7 +507,7 @@ namespace TF
         void DoSpawnTank(int id, TankSpec spec, Vector3 pos, float yaw, float lvl, float murk, Water type, int ds, byte da, bool shop)
         {
             if (tanks.TryGetValue(id, out var old)) { UnregisterTankDirt(old); Destroy(old.v.gameObject); }
-            var tv = TankView.Build(root, spec, pos, yaw, id);
+            var tv = TankView.Build(root, spec, pos, yaw, id); Sight.Add(tv);
             var t = new TankRt { id = id, v = tv, level = lvl, murk = murk, type = type, targetLevel = lvl, shop = shop, dirtSeed = ds, dirtAmt = da, gravelOut = (spec.substrate & 64) != 0 ? 1f : 0f };
             tv.level = lvl; tv.murk = murk; tv.waterType = type;
             if (info != null) foreach (var sl in info.tankSlots) if (sl.title.Length > 0 && (sl.pos - pos).sqrMagnitude < 0.01f) tv.title = sl.title;

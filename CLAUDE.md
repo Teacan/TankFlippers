@@ -104,6 +104,8 @@ Tools/run.sh -tf_test viv              # the nine finished vivariums with everyb
                                        # -tf_what shop (from the box to a whole little world), job | setup (-tf_loc N -tf_scape 16..24), store (Scales & Tails). Where each turns up as a job: scape -tf_what job -tf_from 16
 TF_MODE=viv Tools/lan.sh               # two players: the guest fills the pool, lets crabs, fish and shrimp in, feeds them: VIVHOST OK, VIVJOIN OK, identical "sums"
 Tools/run.sh -tf_test vansign          # the lettering on the van and the water trailer, both sides: does every line stay inside its field (van_*): VAN OK / FAIL
+Tools/run.sh -tf_test perf             # ms per picture and what each part of it costs, 0-8 finished tanks, stores, street, sizes, levels (pf_*, pq_*); add -force-device-index 1 for the PC's other graphics card
+                                       # -tf_what quick | parts | tank | census | big; -tf_what sight (-tf_from -tf_to = job places) = does hiding what can't be seen show: SIGHT OK / FAIL
 Tools/run.sh -tf_test looks            # every wallpaper and floor, shop and back room, + the Interior tab (lk_*; -tf_from / -tf_to): LOOKS OK / FAIL
 Tools/run.sh -tf_test toollook -tf_what hand # every hand tool in every tier (th_*); -tf_what use = sponge, brush, vac, net at work (tu_*); water = siphon, washer, hose, mop (tw_*): TOOLLOOK OK / FAIL
 TF_MODE=tool Tools/lan.sh              # two players: the client uses every tool, the host watches (tc_*): TOOLHOST OK, identical "sums"
@@ -261,6 +263,11 @@ Tools/run.sh -tf_test netui            # host addresses (pause, Crew app) + join
   numbers in `Tools/blender/s_banks.py`): stand things on `TankView.BedY(x, z)` / `StandY`, the surface is `FloatLocal`, `PoolDeep` = the deepest spot. Pool fish: `CritterSim.StepPool`; land animals: `Critter.water` (0 stays dry, 1 walks
   through, 2 swims, 3 runs across) and `Critter.pool` (the water it needs); `FishAgent.wet` 5 swims, 6 runs on water, 7 hangs over a branch (`TerraMap.perches`). Who gets along: `Data/Community.cs`; server: `Game/WorldViv.cs` (pump, harmony).
   Pump = `EquipType.AirPump` with `.Ld()`; `Art/FallView.cs` = the running water. Finished ones: `Scapes.All` with `viv` > 0 (`ScapeDef.fish` = the tenants), jobs `TerraJobs.MakeViv` (`Scapes.VivBit`, `JobOffer.Viv`).
+* **What isn't drawn** (`Core/Sight.cs`): right before the world camera draws, everything of the town, the walkers, cars and tanks is checked: behind a wall (`RoomWalls`, made by `EnvArt.Room`: walls with their openings), not to be seen
+  through any door or window of the room you are in, or only a few dots big → `Renderer.forceRenderingOff` / `ShadowsOnly`. Never use these two on such renderers for anything else. A new hole in a wall must be in `openings` / `windows` of `Room(...)`,
+  or what is behind it disappears. Things added to the town after it was built are always drawn (`Sight.Learn` runs once); new moving things: `Sight.Add`. A wall without a `Room` hides nothing. `Sight.On = false` = everything is drawn.
+* **Quality levels** are set in `Options.ApplyDisplay` (world size, edge smoothing, shadows, `InkFeature.Shade` = corner shade; its settings come from the post volume since URP 17.7, not from the renderer feature). `Art/Ink.cs` takes the place of the
+  asset's "TF Outline" while the game runs (passes 1 and 2 of `TF_Outline.shader`; pass 0 is the old way, still used in the editor's scene view): change the line's maths in both.
 * **The town is kept between trips** (`Game/TownKeep.cs`): `BuildTown` (Town.cs, in small steps with `yield return`) runs once, behind the title
   screen (`Locations.Warm`) or on the first load, under its own root "Town". `Town(root, info)` then only moves it under the new location, hides
   the active job's lot, and switches stations and lights off at a job (`Interact.enabled`, so check that when you look for an `Interact`).

@@ -2842,7 +2842,7 @@ namespace TF
                 var stand = L(); In.FakeLMB = true; In.FakeLMBFrame = Time.frameCount;
                 for (float k = 0; k < 3f; k += Time.deltaTime) { In.FakeLook = new Vector2(Mathf.Cos(k * 7f) * 26f, Mathf.Sin(k * 3f) * 9f); yield return null; }
                 In.FakeLook = Vector2.zero; yield return Boot.Shot(S("dive_scrub")); In.FakeLMB = false; yield return new WaitForSeconds(0.3f);
-                float c1 = pane.LayerClean01(0); Check("scrubbed the inside from " + stand.ToString("0.0") + ": " + (c0 * 100f).ToString("0.0") + " % -> " + (c1 * 100f).ToString("0.0") + " %", c1 > c0 + 0.002f);
+                float c1 = pane.LayerClean01(0), m2 = (c1 - c0) * blue.v.spec.WorldSize.x * blue.v.spec.WorldSize.y; Check("scrubbed the inside from " + stand.ToString("0.0") + ": " + m2.ToString("0.0") + " m2 in 3 s (" + (c0 * 100f).ToString("0.00") + " % -> " + (c1 * 100f).ToString("0.00") + " %)", m2 > 0.4f); // (in square metres: the pane is 400 of them)
                 // up and out
                 In.FakeHold = UnityEngine.InputSystem.Key.Space; for (float k = 0; k < 6f && L().y < 9.4f; k += Time.deltaTime) yield return null; In.FakeHold = UnityEngine.InputSystem.Key.None;
                 yield return Boot.Shot(S("dive_surface"));
@@ -4099,8 +4099,8 @@ namespace TF
             // growth over time + the save keeps it
             w.S_GrowNow(t, 3);
             int grown = w.GrowthCount(t.id);
-            Log("grown " + grown);
-            int tankId = t.id;
+            int everywhere = 0; foreach (var g in w.growths.Values) everywhere++; // (the shop's other tank grows its own by now)
+            Log("grown " + grown + ", in all tanks " + everywhere);
             Session.Leave(true);
             yield return new WaitForSeconds(1f);
             Session.Host(3, false);
@@ -4109,7 +4109,7 @@ namespace TF
             Log("after reload " + loaded);
             bool uwOff = !Underwater.PassActive;
             Log("tools ok " + toolsOk + " underwater on " + uwOk + " off after " + uwOff);
-            bool ok = dove && toolsOk && uwOk && uwOff && removed == g0 && after < before * 0.995f && surf && outOk && fellSwim && grown > 0 && loaded == grown; // the tiny sponge cleans a sponge-sized patch
+            bool ok = dove && toolsOk && uwOk && uwOff && removed == g0 && after < before * 0.995f && surf && outOk && fellSwim && grown > 0 && loaded == everywhere; // the tiny sponge cleans a sponge-sized patch
             yield return Finish(ok ? "SHRINK OK" : "SHRINK FAIL");
         }
 

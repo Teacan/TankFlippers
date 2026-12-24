@@ -225,7 +225,7 @@ namespace TF
                 go.transform.SetParent(root, false);
                 go.transform.localPosition = k.pos; go.transform.localRotation = Quaternion.Euler(0, k.yaw, 0);
                 var rig = ShopKeeper(i, k.look, go.transform);
-                keepers.Add(new KeeperRt { k = k, rig = rig });
+                keepers.Add(new KeeperRt { k = k, rig = rig }); Sight.Add(go, 1f, 1.5f);
                 i++;
             }
         }
@@ -280,7 +280,7 @@ namespace TF
                 go.transform.SetParent(root, false);
                 var rig = Walker(i, go.transform);
                 var p = new Ped { rig = rig, lane = lane, s = (float)rng.NextDouble(), dir = rng.Next(2) == 0 ? -1 : 1, spd = 1.1f + (float)rng.NextDouble() * 0.5f, lat = ((float)rng.NextDouble() - 0.5f) * 0.6f, chatT = 4f + (float)rng.NextDouble() * 20f };
-                peds.Add(p);
+                peds.Add(p); Sight.Add(go, 1f, 1.6f);
             }
         }
 
@@ -438,7 +438,7 @@ namespace TF
                 // never start inside another car (on the same lane): move along until there's room
                 for (int tries = 0; tries < 12 && Crowded(c, c.path.At(c.s, out _), 0f); tries++) c.s = Mathf.Repeat(c.s + c.len + 3f, Mathf.Max(1f, c.path.len));
                 PickNext(c);
-                cars.Add(c);
+                cars.Add(c); Sight.Add(go, 0.9f, len * 0.5f + 1.1f);
                 PlaceCar(c, 1f);
             }
         }

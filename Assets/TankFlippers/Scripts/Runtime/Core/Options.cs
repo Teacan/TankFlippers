@@ -71,7 +71,7 @@ namespace TF
             var urp = UnityEngine.Rendering.GraphicsSettings.currentRenderPipeline as UnityEngine.Rendering.Universal.UniversalRenderPipelineAsset;
             if (urp != null)
             {
-                urp.renderScale = 1f;
+                urp.renderScale = Quality == 0 ? 0.8f : 1f; urp.shadowCascadeCount = Quality == 0 ? 1 : 2; // (the lowest level is for laptops without a graphics card: the interface stays sharp, only the world is drawn smaller)
                 urp.msaaSampleCount = Quality >= 2 ? 4 : Quality == 1 ? 2 : 1;
                 urp.shadowDistance = Quality >= 3 ? 60 : Quality == 2 ? 40 : Quality == 1 ? 28 : 18;
             }
@@ -87,6 +87,7 @@ namespace TF
                     cd.antialiasingQuality = Quality >= 2 ? UnityEngine.Rendering.Universal.AntialiasingQuality.High : UnityEngine.Rendering.Universal.AntialiasingQuality.Medium;
                 }
             }
+            InkFeature.Install(); InkFeature.On = Outline != 0; InkFeature.Shade(Quality == 0 ? 0 : Quality == 1 ? 1 : 2);
             Shader.SetGlobalFloat("_TF_OutlineOff", Outline != 0 ? 0f : 1f);
             Boot.UpdateOutlineScale();
             UIKit.ApplyScale();
