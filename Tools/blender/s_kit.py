@@ -6,9 +6,10 @@ from s_leaf import *
 from tflib import _h, vdb
 from mathutils.bvhtree import BVHTree
 
-TRI = {n: 1 + i for i, n in enumerate(SOLIDS)}; ALONG = {n: 16 + i for i, n in enumerate(SOLIDS)}; LEAF = {"moss": 32, "leaf": 33}
+TRI = {n: 1 + i for i, n in enumerate(SOLIDS)}; ALONG = {n: 16 + i for i, n in enumerate(SOLIDS)}; LEAF = {"moss": 32, "leaf": 33, "pond": 34}
 TILE_K = 5.0   # repeats per metre of the three-sided solids (_TileK)
 UP = V(0, 0, 1)
+def kindof(kind, cell): return kind if (kind, cell) in CELL else "pond"
 def nz(a): return a / np.maximum(np.linalg.norm(a, axis=-1, keepdims=True), 1e-12)
 def Rz(d): return rot(0, 0, d)
 def col(c, n=1): """multiplier in linear light, 1 = as painted"""; return np.tile(np.asarray(c if np.ndim(c) else (c, c, c), float), (n, 1))
@@ -108,6 +109,7 @@ class Piece:
         s.solids.append((P, T, N)); return P, T, N
     # ---- foliage
     def card(s, kind, cell, B, D, S, h, w, N, tint, dep=(0.0, 1.0), sway=0.6, bend=None, seg=1, flip=True):
+        kind = kindof(kind, cell)
         """n cut-out pictures: B = foot, D = up, S = side, h, w = size, N = the clump's normal there; bend = where the tip leans to (n, 3) in shares of h"""
         n = len(B); 
         if n == 0: return
@@ -131,6 +133,7 @@ class Piece:
         P, T, N = m; k = mask(P[T].mean(1), nz(N[T].mean(1))) > 0.5
         if k.any(): p, t, n = compact(P, T[k], N); s.put(p + n * lift, t, n, TRI[mat], tint)
     def blade(s, cell, pts, w, prof=None, up=UP, n=6, fold=0.12, tint=1.0, dep=(0.2, 1.0), sway=0.5, nmix=0.35, cn=None, twist=0.0, kind="leaf"):
+        kind = kindof(kind, cell)
         """One real leaf: a bent strip that wears its picture. cn = direction of the clump (softens the light)."""
         C = spline(pts, max(2, n // max(1, len(pts) - 1))) if len(pts) > 2 else np.linspace(V(*pts[0]), V(*pts[1]), n); m = len(C); u = np.linspace(0, 1, m); d = nz(np.gradient(C, axis=0)); x = np.cross(d, V(*up)); l = np.linalg.norm(x, axis=1, keepdims=True); x = np.where(l < 0.05, nz(np.cross(d, V(0.3, 1, 0.2))), x / np.maximum(l, 1e-9)); nn = np.cross(x, d)
         if twist: a = np.radians(twist) * u[:, None]; x, nn = x * np.cos(a) + nn * np.sin(a), nn * np.cos(a) - x * np.sin(a)
@@ -198,7 +201,7 @@ def write2(name, P, T, N, C, UV, SL):
 def _mat(sl):
     nm = "S%d" % sl; m = bpy.data.materials.get(nm)
     if m: return m
-    m = bpy.data.materials.new(nm); m.use_nodes = True; nt = m.node_tree; L = nt.links; bs = nt.nodes["Principled BSDF"]; bs.inputs["Roughness"].default_value = 0.62; bs.inputs["Specular IOR Level"].default_value = 0.3; f = os.path.join(SOUT, ("L_moss.png", "L_leaf.png")[sl - 32] if sl >= 32 else "N_%s.png" % SOLIDS[(sl - 1) if sl < 16 else sl - 16]); im = bpy.data.images.load(f, check_existing=True); t = nt.nodes.new("ShaderNodeTexImage"); t.image = im; c = nt.nodes.new("ShaderNodeVertexColor"); c.layer_name = "Col"; x = nt.nodes.new("ShaderNodeMix"); x.data_type = 'RGBA'; x.blend_type = 'MULTIPLY'; x.inputs[0].default_value = 1; x2 = nt.nodes.new("ShaderNodeMix"); x2.data_type = 'RGBA'; x2.blend_type = 'ADD'; x2.inputs[0].default_value = 1; L.new(t.outputs[0], x.inputs[6]); L.new(c.outputs[0], x.inputs[7]); L.new(x.outputs[2], x2.inputs[6]); L.new(x.outputs[2], x2.inputs[7]); L.new(x2.outputs[2], bs.inputs[0])
+    m = bpy.data.materials.new(nm); m.use_nodes = True; nt = m.node_tree; L = nt.links; bs = nt.nodes["Principled BSDF"]; bs.inputs["Roughness"].default_value = 0.62; bs.inputs["Specular IOR Level"].default_value = 0.3; f = os.path.join(SOUT, ("L_moss.png", "L_leaf.png", "L_pond.png")[sl - 32] if sl >= 32 else "N_%s.png" % SOLIDS[(sl - 1) if sl < 16 else sl - 16]); im = bpy.data.images.load(f, check_existing=True); t = nt.nodes.new("ShaderNodeTexImage"); t.image = im; c = nt.nodes.new("ShaderNodeVertexColor"); c.layer_name = "Col"; x = nt.nodes.new("ShaderNodeMix"); x.data_type = 'RGBA'; x.blend_type = 'MULTIPLY'; x.inputs[0].default_value = 1; x2 = nt.nodes.new("ShaderNodeMix"); x2.data_type = 'RGBA'; x2.blend_type = 'ADD'; x2.inputs[0].default_value = 1; L.new(t.outputs[0], x.inputs[6]); L.new(c.outputs[0], x.inputs[7]); L.new(x.outputs[2], x2.inputs[6]); L.new(x.outputs[2], x2.inputs[7]); L.new(x2.outputs[2], bs.inputs[0])
     if sl < 16: g = nt.nodes.new("ShaderNodeTexCoord"); mp = nt.nodes.new("ShaderNodeMapping"); mp.inputs["Scale"].default_value = (TILE_K,) * 3; L.new(g.outputs["Object"], mp.inputs[0]); L.new(mp.outputs[0], t.inputs[0]); t.projection = 'BOX'; t.projection_blend = 0.3; im.alpha_mode = 'CHANNEL_PACKED'
     if sl < 32: im.alpha_mode = 'CHANNEL_PACKED'; b = nt.nodes.new("ShaderNodeBump"); b.inputs["Strength"].default_value = 0.75; b.inputs["Distance"].default_value = 0.004; L.new(t.outputs[1], b.inputs["Height"]); L.new(b.outputs[0], bs.inputs["Normal"])
     else: L.new(t.outputs[1], bs.inputs["Alpha"]); m.surface_render_method = 'DITHERED'

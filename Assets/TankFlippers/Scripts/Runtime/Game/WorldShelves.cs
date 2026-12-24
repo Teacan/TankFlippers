@@ -307,15 +307,15 @@ namespace TF
             if (!tanks.TryGetValue(tid, out var t) || t.v == null || !t.shop || float.IsNaN(at.x + at.y + at.z)) return;
             var np = NetPlayer.Get(from);
             if (np == null || t.v.DistTo(np.transform.position + Vector3.up) > 4f) return;
-            if (p.def.land != t.Land) { S_Toast(t.Land ? p.def.name + " is for fish. Nobody in here has gills." : p.def.name + " is for land animals. The fish are confused.", ToastKind.Info, from); return; }
-            if (!t.Land && t.level < 0.2f) { S_Toast("There's no water in there.", ToastKind.Info, from); return; }
-            var top = t.v.LocalToWorld(new Vector3(0, t.v.WaterTopLocal, 0));
+            if (p.def.land != t.Land && !t.Viv) { S_Toast(t.Land ? p.def.name + " is for fish. Nobody in here has gills." : p.def.name + " is for land animals. The fish are confused.", ToastKind.Info, from); return; }
+            if (!p.def.land && t.level < 0.2f) { S_Toast("There's no water in there.", ToastKind.Info, from); return; }
+            var top = t.Viv && !p.def.land ? SurfaceOf(t) : t.v.LocalToWorld(new Vector3(0, t.v.WaterTopLocal, 0));
             switch (p.def.use)
             {
                 case CareUse.Feed:
                     if (CountAlive(tid) == 0) { S_Toast("Nobody home to eat it.", ToastKind.Info, from); return; }
                     if (!CanFeed(t)) { S_Toast("They're still chewing.", ToastKind.Info, from); return; }
-                    if (t.Land)
+                    if (p.def.land)
                     {
                         int fans = 0, all = 0; string who = null; foreach (var f in fish.Values) if (f.c == FC.Tank && f.cid == tid && f.a.sp.critter != null && f.a.state != FishState.Dead) { all++; if (f.a.sp.critter.diet == p.def.diet) { fans++; who = f.a.sp.name; } }
                         t.foodKind = (byte)p.def.diet; Meal(t, at, from, p.def.strength * (all == 0 ? 1f : Mathf.Lerp(0.4f, 1.5f, fans / (float)all)));
@@ -327,10 +327,10 @@ namespace TF
                 case CareUse.Heal:
                     {
                         int ill = 0;
-                        foreach (var f in fish.Values) if (f.c == FC.Tank && f.cid == tid && f.a.state != FishState.Dead && f.a.sick > 0.05f) { ill++; f.a.sick = Mathf.Max(0, f.a.sick - p.def.strength); }
+                        foreach (var f in fish.Values) if (f.c == FC.Tank && f.cid == tid && f.a.state != FishState.Dead && f.a.sick > 0.05f && (!t.Viv || f.a.sp.critter != null == p.def.land)) { ill++; f.a.sick = Mathf.Max(0, f.a.sick - p.def.strength); }
                         if (ill == 0) { S_Toast("Everyone in there is fit as a fiddle. Save it.", ToastKind.Info, from); return; }
                         S_Fx(6, top, Vector3.up); S_Sound(SfxId.Sparkle, top);
-                        S_Toast(ill + (t.Land ? (ill == 1 ? " animal feels" : " animals feel") : (ill == 1 ? " fish feels" : " fish feel")) + " better already.", ToastKind.Good, from);
+                        S_Toast(ill + (p.def.land ? (ill == 1 ? " animal feels" : " animals feel") : (ill == 1 ? " fish feels" : " fish feel")) + " better already.", ToastKind.Good, from);
                         break;
                     }
                 case CareUse.Clear:
@@ -343,7 +343,7 @@ namespace TF
                     {
                         int ill = 0; foreach (var f in fish.Values) if (f.c == FC.Tank && f.cid == tid && f.a.sick > 0.3f) ill++;
                         float glass = (t.v.AvgGlassAbsClean(0) + t.v.AvgGlassAbsClean(1)) * 0.5f;
-                        S_Popup("Water test", "Water: <b>" + (t.type == Water.Salt ? "salt" : "fresh") + "</b>, " + Mathf.RoundToInt(t.level * 100) + "% full\nClarity: <b>" + Mathf.RoundToInt((1f - t.murk) * 100) + "%</b>" + (t.murk > 0.3f ? " (Friendly Bacteria or Clear-O would help)" : "") +
+                        S_Popup("Water test", "Water: <b>" + (t.Wet == Water.Salt ? "salt" : t.Wet == Water.Brackish ? "brackish" : "fresh") + "</b>, " + Mathf.RoundToInt(t.level * 100) + "% full\nClarity: <b>" + Mathf.RoundToInt((1f - t.murk) * 100) + "%</b>" + (t.murk > 0.3f ? " (Friendly Bacteria or Clear-O would help)" : "") +
                             "\nGlass: <b>" + Mathf.RoundToInt(glass * 100) + "%</b> clean\nPoorly fish: <b>" + ill + "</b>" + (ill > 0 ? " (try Dr. Gill's Tonic)" : ""), from);
                         S_Sound(SfxId.Ding, top);
                         break;

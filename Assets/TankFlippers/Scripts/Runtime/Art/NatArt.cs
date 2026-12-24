@@ -9,7 +9,7 @@ namespace TF
     {
         /// <summary>The solids in the order of their layers (SOLIDS in s_tex.py).</summary>
         public static readonly string[] Solids = { "river", "shard", "boulder", "slate", "cork", "soil", "sand", "drift", "bark", "moss", "gravel" };
-        static readonly string[] Leaves = { "moss", "leaf" };
+        static readonly string[] Leaves = { "moss", "leaf", "pond" };
         // how deep the relief of each one looks
         static readonly float[] Depth = { 5f, 8f, 7f, 8f, 9f, 9f, 5f, 7f, 9f, 9f, 11f };
         /// <summary>Slice of a solid laid on from three sides (floors and walls wear one for the whole mesh: `Solid`).</summary>

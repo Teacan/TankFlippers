@@ -290,12 +290,14 @@ namespace TF
             {
                 if (!m.board.Exists(b => b.water == Water.Land && b != m.job)) m.board.Insert(Mathf.Min(1, m.board.Count), TerraJobs.Make(dry[Mathf.Max(0, dry.Count - 1 - rng.Next(3))], rng, level));
                 Story.Scales(m);
+                // and from level 3 on: half land, half water
+                if (level >= 3 && !m.board.Exists(b => b.Viv && b != m.job) && ((m.story & 512) == 0 || rng.NextDouble() < 0.65)) { m.board.Insert(Mathf.Min(2, m.board.Count), TerraJobs.MakeViv(dry[Mathf.Max(0, dry.Count - 1 - rng.Next(4))], rng, level)); Story.Shores(m); }
             }
             // now and then a client wants a brand-new tank set up from scratch
             if (level >= 2 && rng.NextDouble() < 0.5)
             {
                 var setupLocs = unlocked.FindAll(l => !Locations.IsPond(l) && l != 11 && !Locations.Massive(l));
-                if (setupLocs.Count > 0) { int at = setupLocs[rng.Next(setupLocs.Count)]; m.board.Insert(Mathf.Min(1, m.board.Count), TerraJobs.Can(at) && rng.NextDouble() < 0.4 ? TerraJobs.MakeSetup(at, rng, level) : MakeSetup(at, rng, level)); }
+                if (setupLocs.Count > 0) { int at = setupLocs[rng.Next(setupLocs.Count)]; m.board.Insert(Mathf.Min(1, m.board.Count), TerraJobs.Can(at) && rng.NextDouble() < 0.45 ? level >= 4 && rng.NextDouble() < 0.4 ? TerraJobs.MakeViv(at, rng, level, true) : TerraJobs.MakeSetup(at, rng, level) : MakeSetup(at, rng, level)); }
             }
             if (m.debt <= 0 && m.ended == 0) m.board.Insert(0, Make(11, rng, level));
         }
@@ -318,6 +320,13 @@ namespace TF
         {
             if ((m.story & 256) != 0) return; m.story |= 256;
             m.AddMsg("Juno (Scales & Tails)", "Hi neighbour! I run Scales & Tails, the new shop on the corner of the Mega Mart car park: terrariums, lizards, snakes, tortoises, frogs. My customers need cleaners, so I gave them your number. Three things to know: no water (put the animals into the CARRIER, not the bucket), warm them with a HEAT LAMP, and keep the damp right with your new SPRAY BOTTLE or a rain system. Every animal tells you what it wants in the Fishdex. And pick up the droppings, please.");
+        }
+
+        /// <summary>The second letter from the shop: vivariums, once, with the first job that has one.</summary>
+        public static void Shores(Meta m)
+        {
+            if ((m.story & 512) != 0) return; m.story |= 512;
+            m.AddMsg("Juno (Scales & Tails)", "It's me again! Forget what I said about no water. Some of my customers have a VIVARIUM: land on one side, a pool on the other, one roof. The rules: legs go into the CARRIER, fins go into the BUCKET, then change the pool with your hoses (mangroves want the SALT hose, the rest wants fresh). A POOL PUMP keeps it clear and makes the waterfalls run. And if you build your own: ask who gets along BEFORE you put them together. Crabs and shrimp? Friends. Newts and other people's frogs? Never. The tank card tells you who is sulking.");
         }
 
         public static void OnNewDay()

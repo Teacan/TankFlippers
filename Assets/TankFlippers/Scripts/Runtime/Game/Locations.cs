@@ -376,12 +376,26 @@ namespace TF
                     w.transform.localPosition = new Vector3(sd * VanArt.WheelX, VanArt.WheelR, wz);
                 }
             var it = go.AddComponent<Interact>(); it.kind = IK.Van;
-            Label(go.transform, "BARNABY'S BUBBLES", new Vector3(1.012f, 1.06f, 0.45f), 90, 0.3f, H("1a6a90"));
-            Label(go.transform, "BARNABY'S BUBBLES", new Vector3(-1.012f, 1.06f, 0.45f), -90, 0.3f, H("1a6a90"));
-            Label(go.transform, "aquarium cleaning · fixing · flipping", new Vector3(1.012f, 1.34f, 0.45f), 90, 0.11f, H("3a4a5a"));
-            Label(go.transform, "aquarium cleaning · fixing · flipping", new Vector3(-1.012f, 1.34f, 0.45f), -90, 0.11f, H("3a4a5a"));
+            VanLettering(go.transform);
             WaterTrailer(root, pos, yaw);
             return go;
+        }
+
+        /// <summary>The free field on each side of the van for the shop's name: between two seams, clear of handle, stripes and door track. (side, z middle, width, y bottom, y top)</summary>
+        public static readonly (float side, float z, float w, float y0, float y1)[] VanFields = { (1f, 0.43f, 0.94f, 0.92f, 1.86f), (-1f, 0.03f, 1.3f, 0.92f, 1.86f) };
+        /// <summary>The name in two lines and what we do below it, each line exactly as wide as the block, the block in the middle of its field.</summary>
+        static void VanLettering(Transform van)
+        {
+            var lines = new[] { ("BARNABY'S", "1a6a90"), ("BUBBLES", "1a6a90"), ("cleaning · fixing · flipping", "3a4a5a") };
+            foreach (var f in VanFields)
+            {
+                var t = new TextMeshPro[3]; var cap = new float[3]; float total = 0, gap = f.w * 0.075f;
+                for (int i = 0; i < 3; i++)
+                {
+                    t[i] = Label(van, lines[i].Item1, Vector3.zero, f.side * 90f, 1f, H(lines[i].Item2)); t[i].alignment = TextAlignmentOptions.Capline; cap[i] = FitLine(t[i], f.w); total += cap[i] + (i > 0 ? gap : 0);
+                }
+                float y = (f.y0 + f.y1 + total) * 0.5f; for (int i = 0; i < 3; i++) { t[i].transform.localPosition = new Vector3(f.side * 1.012f, y - cap[i] * 0.5f, f.z); y -= cap[i] + gap; }
+            }
         }
 
         // ------------------------------------------------------------------ water trailer (hitched behind the van)
@@ -400,9 +414,8 @@ namespace TF
                 float z = GearArt.TankZ(i);
                 string word = i == 0 ? "FRESH" : "SALT";
                 Color lc = i == 0 ? H("e8fff4") : H("eaf4ff");
-                Label(tr.transform, word, new Vector3(0.68f, 1.62f, z + 0.22f), 90, 0.34f, lc);
-                Label(tr.transform, word, new Vector3(-0.68f, 1.62f, z - 0.22f), -90, 0.34f, lc);
-                Label(tr.transform, i == 0 ? "~ fresh water ~" : "~ salt water ~", new Vector3(GearArt.ReelX + 0.18f, GearArt.ReelY + 0.5f, z), 90, 0.13f, GearArt.HoseColors[i] * 1.2f);
+                // the word lies round the barrel, in the field between the two upper bands
+                foreach (float s in new[] { 1f, -1f }) { var t = Label(tr.transform, word, new Vector3(s * 0.672f, 1.65f, z), s * 90f, 1f, lc); t.alignment = TextAlignmentOptions.Capline; FitLine(t, 1.02f, 0.27f); Wrap(t, 0.672f); }
                 // grab zone (separate from the trailer collider so the aim ray finds it)
                 var grab = new GameObject("HoseReel" + i);
                 grab.transform.SetParent(tr.transform, false);
@@ -418,6 +431,21 @@ namespace TF
             }
         }
 
+        /// <summary>Text as wide as "width", but its capitals no taller than "maxCap" (metres). Returns the height of the capitals.</summary>
+        static float FitLine(TextMeshPro t, float width, float maxCap = 99f)
+        {
+            float full = Mathf.Max(0.01f, t.GetPreferredValues(t.text).x), size = t.fontSize * width / full; var fi = t.font.faceInfo; float cap = fi.capLine / fi.pointSize * fi.scale * 0.1f;
+            t.fontSize = Mathf.Min(size, maxCap / Mathf.Max(0.001f, cap)); return cap * t.fontSize;
+        }
+        /// <summary>Words stay on their board: as big as planned, but never wider than "width" (the shop's name can be long).</summary>
+        public static TextMeshPro FitSign(TextMeshPro t, float width, float size) { t.fontSize = size * 10f; float w = t.GetPreferredValues(t.text).x; if (w > width) t.fontSize *= width / w; return t; }
+        /// <summary>Bends a label round an upright cylinder of this radius (its middle stays where it is).</summary>
+        static void Wrap(TextMeshPro t, float r)
+        {
+            t.OnPreRenderText += info => { for (int m = 0; m < info.materialCount; m++) { var mi = info.meshInfo[m]; for (int i = 0; i < mi.vertexCount; i++) { var p = mi.vertices[i]; float a = p.x / r; mi.vertices[i] = new Vector3(Mathf.Sin(a) * r, p.y, p.z + r - Mathf.Cos(a) * r); } } };
+            t.ForceMeshUpdate();
+        }
+        static Material labelMat;
         public static TextMeshPro Label(Transform parent, string text, Vector3 localPos, float yaw, float size, Color col, bool glow = false)
         {
             var go = new GameObject("Label");
@@ -426,6 +454,8 @@ namespace TF
             go.transform.localRotation = Quaternion.Euler(0, yaw + 180f, 0); // TMP reads from behind its +Z
             var t = go.AddComponent<TextMeshPro>();
             t.font = UIKit.Title;
+            if (labelMat == null) { labelMat = new Material(t.font.material) { name = "WorldLabel" }; labelMat.SetFloat("_CullMode", 2f); } // one-sided: no mirrored word from behind
+            t.fontSharedMaterial = labelMat;
             t.text = text;
             t.fontSize = size * 10f;
             t.alignment = TextAlignmentOptions.Center;
@@ -1187,7 +1217,7 @@ namespace TF
                 new List<Vector4> { new Vector4(0, 4.5f, 1.4f, 2.3f) }, null);
             // shop sign over the door
             var sign = EnvArt.Obj("ShopSign", EnvArt.Sign("", new Vector2(5.2f, 1.0f), C("2f8fb0"), C("ffd040")), root, new Vector3(0, 3.38f, 5.22f), 0, false);
-            Label(sign.transform, Meta.I.shopName.ToUpper(), new Vector3(0, 0.05f, 0.04f), 0, 0.6f, H("fff8e0"));
+            FitSign(Label(sign.transform, Meta.I.shopName.ToUpper(), new Vector3(0, 0.05f, 0.04f), 0, 0.6f, H("fff8e0")), 4.7f, 0.6f);
             // counter with register
             var counter = EnvArt.Obj("Counter", EnvArt.Counter(3.0f, C("2f8fb0"), C("f0e8d8")), root, new Vector3(4.6f, 0, 2.6f), -90);
             var reg = new MB();

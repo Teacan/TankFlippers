@@ -48,6 +48,8 @@ namespace TF
         public float tempC = 25f;
         /// <summary>A land animal (terrariums, CritterDB); null for a fish.</summary>
         public Critter critter;
+        /// <summary>A fish modelled in Blender (Resources/Terra, nose at z = 0.5, one unit long) instead of built from its body plan; its coat.</summary>
+        public string blend, skin;
 
         public bool Has(Feat f) => (feats & f) != 0;
 

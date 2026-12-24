@@ -761,7 +761,7 @@ namespace TF
             if (spec == -1) return;
             var s = ItemDB.CustomSpec(spec, 31);
             preview = TankView.Build(root, s, info.glassPreview + new Vector3(0, 0.15f, 0), 0, 702);
-            bool land = s.water == Water.Land; preview.SetWater(land ? 0f : 0.92f, 0, s.water);
+            bool land = s.water == Water.Land; if (s.viv == 0) preview.SetWater(land ? 0f : 0.92f, 0, s.water);
             previewScale = ModelScale(s, 3.6f, 2.4f, 2.5f);
             preview.transform.localScale = Vector3.one * previewScale;
             if (previewTag == null)
@@ -770,6 +770,7 @@ namespace TF
             }
             int ratio = Mathf.RoundToInt(1f / previewScale);
             previewTag.text = previewScale < 0.97f ? "SCALE MODEL " + (ratio >= 2 ? "1:" + ratio : "1:" + (1f / previewScale).ToString("0.0")) : "";
+            if (s.viv > 0) { Locations.VivDisplay(preview, new System.Random((int)((uint)spec % 9973u))); return; }
             if (land)
             {
                 var r = new System.Random((int)((uint)spec % 9973u)); var bio = TerraSets.OfFloor(s.substrate); var who = TerraSets.Pick(r, bio, 1, 0, 1, Mathf.Max(0.12f, s.size.x * 0.6f));

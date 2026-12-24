@@ -21,7 +21,8 @@ namespace TF
             var mb = new MB { keepFlush = true }; mb.Grid(new Vector3(0, y0, 0), new Vector2(sx - 0.004f, sz - 0.004f), nx, nz, White, Hf, (x, z) => White); mb.UVFromXZ(0);
             var l = new MB { keepFlush = true };
             // the cut through the ground behind the glass: drainage balls, then earth that gets lighter towards the top
-            const int Rows = 6; float leca = def.wet ? 0.36f : 0f;
+            float leca = def.wet ? 0.36f : 0f, high = 0; for (int i = 0; i <= 24; i++) { float q = (i / 24f - 0.5f); high = Mathf.Max(high, Mathf.Max(hf(q * sx, sz * 0.5f), Mathf.Max(hf(-sx * 0.5f, q * sz), hf(sx * 0.5f, q * sz)))); }
+            bool deep = high > 0.09f; int Rows = deep ? 2 : 6; // (a high bank, a vivarium: only a ragged edge of what lies on top; the earth below it is VivView's)
             for (int side = 0; side < 4; side++)
             {
                 float len = side < 2 ? sx : sz; int n = Mathf.Clamp(Mathf.RoundToInt(len / 0.008f), 12, 220), st = l.VertCount; var nr = side == 0 ? Vector3.forward : side == 1 ? Vector3.back : side == 2 ? Vector3.left : Vector3.right;
@@ -29,11 +30,12 @@ namespace TF
                 for (int i = 0; i <= n; i++)
                     for (int j = 0; j <= Rows; j++)
                     {
-                        var p = At(i / (float)n); float k = j / (float)Rows, h = Hf(p.x, p.y) * k, wob = Tex.Fbm(i * 0.09f + side * 5f, j * 0.6f, seed + 3, 2); var c = t.Col((i * len / n) / sc, (h + side * 0.07f) / sc);
+                        var p = At(i / (float)n); float k = j / (float)Rows, top = Hf(p.x, p.y), h = top * k, wob = Tex.Fbm(i * 0.09f + side * 5f, j * 0.6f, seed + 3, 2); var c = t.Col((i * len / n) / sc, (h + side * 0.07f) / sc);
+                        if (deep) h = top - (0.006f + 0.018f * wob) * (1f - k);
                         l.Vert(new Vector3(p.x, y0 + h, p.y), nr, p, Flora.Shade(c, (0.5f + 0.42f * k) * (0.8f + 0.4f * wob)));
                     }
                 for (int i = 0; i < n; i++) for (int j = 0; j < Rows; j++) { int a = st + i * (Rows + 1) + j, b = a + Rows + 1; l.Quad(a, b, b + 1, a + 1); }
-                if (leca > 0 && side != 1)
+                if (leca > 0 && !deep && side != 1)
                 {
                     float rad = 0.0062f * Mathf.Sqrt(sc); int m = Mathf.Clamp(Mathf.FloorToInt((len - rad * 2f) / (rad * 1.9f)), 4, 170); var cols = new[] { Mats.C32("b8704a"), Mats.C32("a05c3a"), Mats.C32("c98660"), Mats.C32("8e4e30") };
                     for (int row = 0; row < 2; row++)

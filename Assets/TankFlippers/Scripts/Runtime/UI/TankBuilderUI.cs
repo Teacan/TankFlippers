@@ -12,14 +12,14 @@ namespace TF
     {
         public static TankBuilderUI I;
         // the last design (kept between visits)
-        static float dw = 1.2f, dh = 0.55f, dd = 0.45f; static int frame = 1, stand = 1, bg = 1, shape = 0, landBg = BackArt.Cork; static bool land;
+        static float dw = 1.2f, dh = 0.55f, dd = 0.45f; static int frame = 1, stand = 1, bg = 1, shape = 0, landBg = BackArt.Cork, viv = VivShape.Front; static bool land, pool;
 
         Canvas canvas;
         TextMeshProUGUI stats, priceText, status;
         Button orderBtn;
         float refreshT;
 
-        public static int Packed => ItemDB.PackSpec(dw, dh, dd, frame, stand, land ? landBg : bg, shape, land);
+        public static int Packed => ItemDB.PackSpec(dw, dh, dd, frame, stand, land ? landBg : bg, shape, land, land && pool ? viv : 0);
         float previewT = -1;
 
         public static void Open()
@@ -62,11 +62,13 @@ namespace TF
             v.padding = new RectOffset(34, 34, 16, 26); v.spacing = 9; v.childControlHeight = true; v.childControlWidth = true; v.childForceExpandHeight = false;
             var sub = UIKit.Text(panel, "Any size, any shape. Built while you wait!", 21, new Color(0.9f, 0.98f, 1f, 0.95f), UIKit.Bold, TextAlignmentOptions.Center); UIKit.Size(sub, 28);
 
-            Row(panel, "Kind", new[] { "Aquarium", "Terrarium" }, land ? 1 : 0, i => { land = i == 1; if (land) { dw = Mathf.Max(0.3f, Mathf.Round(dw * 10f) / 10f); dh = Mathf.Max(0.3f, Mathf.Round(dh * 10f) / 10f); dd = Mathf.Max(0.3f, Mathf.Round(dd * 10f) / 10f); } rebuild = true; });
-            Row(panel, "Shape", TankShape.Names, shape, i => shape = i);
-            SizeRow(panel, "Width", ItemDB.CustomWMin, ItemDB.CustomWMax, dw, x => dw = x);
-            SizeRow(panel, "Height", ItemDB.CustomHMin, ItemDB.CustomHMax, dh, x => dh = x);
-            SizeRow(panel, "Depth", ItemDB.CustomDMin, ItemDB.CustomDMax, dd, x => dd = x);
+            Row(panel, "Kind", new[] { "Aquarium", "Terrarium", "Vivarium" }, land ? pool ? 2 : 1 : 0, i => { land = i > 0; pool = i == 2; if (pool) { dw = Mathf.Max(dw, ItemDB.VivW); dh = Mathf.Max(dh, ItemDB.VivH); dd = Mathf.Max(dd, ItemDB.VivD); } if (land) { dw = Mathf.Max(0.3f, Mathf.Round(dw * 10f) / 10f); dh = Mathf.Max(0.3f, Mathf.Round(dh * 10f) / 10f); dd = Mathf.Max(0.3f, Mathf.Round(dd * 10f) / 10f); } rebuild = true; });
+            // (a vivarium is always a box: what one chooses is where the water goes)
+            bool vv = land && pool; if (vv) { var shores = new string[VivShape.Count - 1]; System.Array.Copy(VivShape.Names, 1, shores, 0, shores.Length); Row(panel, "Shore", shores, viv - 1, i => viv = i + 1); }
+            else Row(panel, "Shape", TankShape.Names, shape, i => shape = i);
+            SizeRow(panel, "Width", vv ? ItemDB.VivW : ItemDB.CustomWMin, ItemDB.CustomWMax, dw, x => dw = x);
+            SizeRow(panel, "Height", vv ? ItemDB.VivH : ItemDB.CustomHMin, ItemDB.CustomHMax, dh, x => dh = x);
+            SizeRow(panel, "Depth", vv ? ItemDB.VivD : ItemDB.CustomDMin, ItemDB.CustomDMax, dd, x => dd = x);
             Row(panel, "Frame", ItemDB.FrameNames, frame, i => frame = i);
             Row(panel, "Stand", ItemDB.StandNames, stand, i => stand = i);
             // (only what your level can buy)
@@ -136,8 +138,8 @@ namespace TF
             string fun = litres < 40 ? "Desk buddy" : litres < 150 ? "Living-room classic" : litres < 500 ? "Show tank" : litres < 1500 ? "Monster tank" : litres < 4000 ? "Public-aquarium vibes" : "Is that a swimming pool?";
             if (land)
             {
-                string who = s.size.x >= 1.5f ? "Room for an iguana" : s.size.y > s.size.x * 1.15f ? "Tree frogs love it tall" : s.size.x >= 1f ? "Dragon-sized" : s.size.x >= 0.6f ? "Gecko flat" : "Studio for one frog";
-                stats.text = "<b>" + Cm(s.size.x) + " x " + Cm(s.size.z) + " of land</b>  <color=#c8480a>" + who + "</color>\nFootprint " + Cm(ext.x * 2f) + " x " + Cm(ext.y * 2f) + ", floor and wall included\nBuilt in about " + Mathf.RoundToInt(secs) + " s";
+                string who = pool ? VivShape.Hints[viv] : s.size.x >= 1.5f ? "Room for an iguana" : s.size.y > s.size.x * 1.15f ? "Tree frogs love it tall" : s.size.x >= 1f ? "Dragon-sized" : s.size.x >= 0.6f ? "Gecko flat" : "Studio for one frog";
+                stats.text = (pool ? "" : "<b>" + Cm(s.size.x) + " x " + Cm(s.size.z) + " of land</b>  ") + "<color=#c8480a>" + (pool ? "<b>" + who + "</b>" : who) + "</color>\nFootprint " + Cm(ext.x * 2f) + " x " + Cm(ext.y * 2f) + "\nWith floor and wall, in " + Mathf.RoundToInt(secs) + " s";
             }
             else stats.text = "<b>" + Mathf.RoundToInt(litres).ToString("N0") + " litres</b>  <color=#c8480a>" + fun + "</color>\n" +
                          "Footprint " + Cm(ext.x * 2f) + " x " + Cm(ext.y * 2f) + "\n" + "Built in about " + Mathf.RoundToInt(secs) + " s";
@@ -171,9 +173,9 @@ namespace TF
         }
 
         /// <summary>Test hook: set a design without clicking.</summary>
-        public static void TestSet(float w_, float h_, float d_, int f_, int s_, int b_, int shape_ = 0, bool land_ = false)
+        public static void TestSet(float w_, float h_, float d_, int f_, int s_, int b_, int shape_ = 0, bool land_ = false, int viv_ = 0)
         {
-            land = land_; if (land_) landBg = b_;
+            land = land_; pool = viv_ > 0; if (pool) viv = viv_; if (land_) landBg = b_;
             dw = w_; dh = h_; dd = d_; frame = f_; stand = s_; if (!land_) bg = b_; shape = shape_;
             if (I != null) { I.Changed(); I.Close_Rebuild(); }
         }

@@ -37,7 +37,7 @@ namespace TF
             if (tank == null || tank.v == null) return;
             var go = new GameObject("Feeding"); go.transform.SetParent(tank.v.transform, false);
             var f = go.AddComponent<Feeding>();
-            f.tank = tank; f.who = who; f.pour = pourLocal; f.t0 = Time.time; f.land = tank.Land; f.food = food; if (f.land) f.Menu();
+            f.tank = tank; f.who = who; f.pour = pourLocal; f.t0 = Time.time; f.food = food; if (tank.Land) { f.Menu(); f.land = true; if (tank.Viv) f.Pool(); }
             All.Add(f);
             if (PlayerTools.I != null && who == NetBoot.LocalId) PlayerTools.I.FeedAnim(f);
             else
@@ -54,6 +54,12 @@ namespace TF
         static readonly string[] Bits = { "TCricket", "TWorm", "TGreens", "TMouseCookie", "TBerry" };
         public bool InLand => land;
         /// <summary>The mix holds something for everybody who lives here.</summary>
+        int walkers; bool swimmers; Vector3 pool; const byte Flk = 9;
+        /// <summary>A vivarium: is there somebody in the pool, and where does their share go?</summary>
+        void Pool()
+        {
+            var tv = tank.v; pool = tv.Depth(pour.x, pour.z) > 0.03f ? pour : tv.PoolDeep; var w = World.I; if (w != null) foreach (var fr in w.fish.Values) if (fr.c == FC.Tank && fr.cid == tank.id) { if (fr.a.sp.critter == null) swimmers = true; else walkers++; } land = walkers > 0 || !swimmers;
+        }
         void Menu() { if (food != 255) { menu.Add(food); return; } var w = World.I; if (w != null) foreach (var fr in w.fish.Values) if (fr.c == FC.Tank && fr.cid == tank.id && fr.a.sp.critter != null) menu.Add((byte)fr.a.sp.critter.diet); if (menu.Count == 0) menu.Add(0); }
 
         void OnDestroy() { All.Remove(this); if (tin != null) Destroy(tin.gameObject); }
@@ -94,7 +100,7 @@ namespace TF
             if (tin != null) mouth = tin.TransformPoint(0, 0.06f, 0);
             else mouth = PlayerTools.I != null && who == NetBoot.LocalId ? PlayerTools.I.FeedMouth(PourPoint + Vector3.up * 0.14f) : PourPoint + Vector3.up * 0.14f;
             var tv = tank.v.transform; var m = tv.InverseTransformPoint(mouth);
-            float drop = Mathf.Max(0.02f, m.y - tank.v.WaterTopLocal), fall = Mathf.Sqrt(2f * drop / 3.2f);
+            float drop = Mathf.Max(0.02f, m.y - tank.v.FloatLocal), fall = Mathf.Sqrt(2f * drop / 3.2f); bool viv = tank.Viv; var spot = viv ? pool : pour;
             if (land)
             {
                 int per = Mathf.Clamp(2 + menu.Count / 2, 2, 5); fall = Mathf.Sqrt(2f * Mathf.Max(0.05f, m.y - tank.v.BedY(pour.x, pour.z)) / 6f);
@@ -104,16 +110,16 @@ namespace TF
                     var f = new Flake { t = g.transform, kind = k, p = m + Random.insideUnitSphere * 0.012f, ph = Random.value * 10f, spin = Random.Range(-300f, 300f), size = Random.Range(0.85f, 1.15f), hop = Random.Range(0.5f, 1.4f) };
                     var land = pour + new Vector3(Random.Range(-1f, 1f), 0, Random.Range(-0.8f, 1f)) * 0.13f; f.v = new Vector3((land.x - m.x) / fall, -0.1f, (land.z - m.z) / fall); f.t.localPosition = f.p; f.t.localRotation = Random.rotation; flakes.Add(f);
                 }
-                Sfx.At(SfxId.Gravel, mouth, 0.3f, 2.3f + Random.value * 0.3f); return;
+                Sfx.At(SfxId.Gravel, mouth, 0.3f, 2.3f + Random.value * 0.3f); if (!viv || !swimmers) return; fall = Mathf.Sqrt(2f * drop / 3.2f);
             }
-            for (int i = 0; i < PerShake; i++)
+            for (int i = 0; i < (land ? 5 : PerShake); i++)
             {
                 if (flakeMesh == null) MakeMeshes();
                 var g = Mats.MakeObj("Flake", flakeMesh[Random.Range(0, flakeMesh.Length)], Mats.NoInk, tv, false);
-                var f = new Flake { t = g.transform, p = m + Random.insideUnitSphere * 0.012f, ph = Random.value * 10f, spin = Random.Range(-300f, 300f), size = Random.Range(0.75f, 1.25f), wait = Random.Range(1.2f, 4.5f) };
+                var f = new Flake { t = g.transform, p = m + Random.insideUnitSphere * 0.012f, ph = Random.value * 10f, spin = Random.Range(-300f, 300f), size = Random.Range(0.75f, 1.25f), wait = Random.Range(1.2f, 4.5f), kind = Flk };
                 // tossed so that it lands around the pouring point
-                var land = pour + new Vector3(Random.Range(-1f, 1f), 0, Random.Range(-1f, 1f)) * 0.075f;
-                f.v = new Vector3((land.x - m.x) / fall, -0.1f, (land.z - m.z) / fall) * 0.85f;
+                var to = spot + new Vector3(Random.Range(-1f, 1f), 0, Random.Range(-1f, 1f)) * 0.075f;
+                f.v = new Vector3((to.x - m.x) / fall, -0.1f, (to.z - m.z) / fall) * 0.85f;
                 f.t.localPosition = f.p; f.t.localRotation = Random.rotation;
                 flakes.Add(f);
             }
@@ -127,11 +133,11 @@ namespace TF
             PoseTin();
             while (shaken < Shakes.Length && t >= Shakes[shaken]) { shaken++; Shake(); }
             nomCd -= dt;
-            var tv = tank.v; float top = tv.WaterTopLocal; var inner = tv.Inner; float hx = inner.x * 0.5f - 0.012f, hz = inner.z * 0.5f - 0.012f;
+            var tv = tank.v; float top = tv.FloatLocal; var inner = tv.Inner; float hx = inner.x * 0.5f - 0.012f, hz = inner.z * 0.5f - 0.012f;
             bool rippled = false; if (land) { LandFood(dt, tv, hx, hz); Lick(dt); }
-            else for (int i = flakes.Count - 1; i >= 0; i--)
+            if (!land || swimmers) for (int i = flakes.Count - 1; i >= 0; i--)
             {
-                var f = flakes[i]; f.age += dt;
+                var f = flakes[i]; if (f.kind != Flk) continue; f.age += dt;
                 float bed = tv.BedY(f.p.x, f.p.z) + 0.006f, sc = 1f;
                 switch (f.st)
                 {
@@ -139,7 +145,7 @@ namespace TF
                         f.v.y -= 3.2f * dt; f.v.x += Mathf.Sin(f.age * 22f + f.ph) * 0.8f * dt; f.v.z += Mathf.Cos(f.age * 19f + f.ph) * 0.8f * dt;
                         f.p += f.v * dt;
                         f.t.localRotation = Quaternion.Euler(f.spin * dt, f.spin * 0.7f * dt, 0) * f.t.localRotation;
-                        if (f.p.y <= top)
+                        if (f.p.y <= top && bed < top)
                         {
                             f.p.y = top; f.st = 1; f.age = 0; f.v = new Vector3(f.v.x, 0, f.v.z) * 0.35f;
                             if (!rippled && Random.value < 0.3f) { rippled = true; Fx.Scale = 0.35f; Fx.Splash(tv.transform.TransformPoint(f.p), Vector3.up, 2); Fx.Scale = 1f; }
@@ -184,7 +190,7 @@ namespace TF
         {
             for (int i = flakes.Count - 1; i >= 0; i--)
             {
-                var f = flakes[i]; f.age += dt; float bed = tv.BedY(f.p.x, f.p.z), sc = 1f;
+                var f = flakes[i]; if (f.kind == Flk) continue; f.age += dt; float bed = tv.BedY(f.p.x, f.p.z), sc = 1f; bool afloat = tv.Depth(f.p.x, f.p.z) > 0.004f; if (afloat) bed = tv.PoolTopLocal;
                 if (f.st == 0)
                 {
                     f.v.y -= 6f * dt; f.p += f.v * dt; if (f.v.sqrMagnitude > 0.01f && f.hop < 90f) f.t.localRotation = Quaternion.Euler(f.spin * dt, f.spin * 0.7f * dt, 0) * f.t.localRotation;
@@ -193,7 +199,8 @@ namespace TF
                 else if (f.st == 3)
                 {
                     f.p.y = bed; sc = 1f - Mathf.InverseLerp(15f, 17f, f.age); if (f.age > 17f) f.size = 0; // (the leftovers dig themselves in)
-                    if (f.kind == 0) { f.hop -= dt; if (f.hop <= 0) { float a = Random.value * 6.28f, sp = Random.Range(0.12f, 0.24f); f.v = new Vector3(Mathf.Sin(a) * sp, Random.Range(0.5f, 0.85f), Mathf.Cos(a) * sp); f.t.localRotation = Quaternion.Euler(0, a * Mathf.Rad2Deg, 0); f.st = 0; f.hop = 99f; } }
+                    if (afloat) f.p.y = bed + Mathf.Sin(f.age * 3f + f.ph) * 0.0015f; // (whatever falls into the pool drifts there until somebody swims by)
+                    else if (f.kind == 0) { f.hop -= dt; if (f.hop <= 0) { float a = Random.value * 6.28f, sp = Random.Range(0.12f, 0.24f); f.v = new Vector3(Mathf.Sin(a) * sp, Random.Range(0.5f, 0.85f), Mathf.Cos(a) * sp); f.t.localRotation = Quaternion.Euler(0, a * Mathf.Rad2Deg, 0); f.st = 0; f.hop = 99f; } }
                     else if (f.kind == 1) { float q = f.age * 1.7f + f.ph; f.p += f.t.localRotation * Vector3.forward * 0.006f * dt; f.t.localRotation = Quaternion.Euler(0, f.ph * 57f + Mathf.Sin(q) * 40f, 0); sc *= 1f + 0.12f * Mathf.Sin(q * 5f); }
                 }
                 f.p.x = Mathf.Clamp(f.p.x, -hx, hx); f.p.z = Mathf.Clamp(f.p.z, -hz, hz);
@@ -239,7 +246,7 @@ namespace TF
             var w = World.I; if (w == null) return;
             foreach (var fr in w.fish.Values)
             {
-                if (fr.c != FC.Tank || fr.cid != tank.id || fr.v == null || fr.v.dead || fr.a == null) continue;
+                if (fr.c != FC.Tank || fr.cid != tank.id || fr.v == null || fr.v.dead || fr.a == null || land && fr.a.sp.critter != null) continue;
                 var ft = fr.v.transform; float len = fr.a.sp.length;
                 var mouth = tank.v.transform.InverseTransformPoint(ft.position + ft.forward * len * 0.46f);
                 float d = (mouth - f.p).magnitude, bite = 0.014f + len * 0.06f;

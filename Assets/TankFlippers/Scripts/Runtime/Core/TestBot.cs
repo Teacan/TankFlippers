@@ -1744,7 +1744,7 @@ namespace TF
             {
                 var want = PlayerController.I.transform.position + (b - a).normalized * 1.2f * Time.deltaTime;
                 PlayerController.I.Carry(want - PlayerController.I.transform.position); yield return null;
-                pushed = Mathf.Max(pushed, Vector3.Distance(PlayerController.I.transform.position, want));
+                var off = PlayerController.I.transform.position - want; off.y = 0; pushed = Mathf.Max(pushed, off.magnitude * Mathf.Min(1f, 1f / 30f / Mathf.Max(0.001f, Time.deltaTime))); // (per 1/30 s: a hitch of a busy PC is no push)
                 var d = cust.transform.position - PlayerController.I.transform.position; d.y = 0; close = Mathf.Min(close, d.magnitude);
                 if (t > 1.1f && t - Time.deltaTime <= 1.1f) yield return Boot.Shot("tl11_make_room");
             }

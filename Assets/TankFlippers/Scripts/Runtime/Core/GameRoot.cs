@@ -85,6 +85,10 @@ namespace TF
                 case "backs": yield return TestBot.Backs(world); break;
                 case "terra": yield return TestBot.Terra(transform); break;
                 case "scape": yield return TestBot.Scape(transform); break;
+                case "viv": yield return TestBot.Viv(transform); break;
+                case "vansign": yield return TestBot.VanSign(); break;
+                case "vivhost": yield return TestBot.VivHost(); break;
+                case "vivjoin": yield return TestBot.VivJoin(); break;
                 case "scapehost": yield return TestBot.ScapeHost(); break;
                 case "scapejoin": yield return TestBot.ScapeJoin(); break;
                 case "terrahost": yield return TestBot.TerraHost(); break;

@@ -65,7 +65,9 @@ namespace TF
         }
 
         /// <summary>Stays on the surface when it is let go there: boats, the duck, the tub, and frogbit.</summary>
-        public static bool Floats(PM m) => m == PM.S_Frogbit || KindOf(m).mode == RideMode.Float;
+        public static bool Floats(PM m) => Afloats(m) || KindOf(m).mode == RideMode.Float;
+        /// <summary>Leaves on the water (and the turtles' raft): their origin is the water line.</summary>
+        public static bool Afloats(PM m) => m == PM.S_Frogbit || m == PM.S_TurtleRaft || m >= PM.S_PondLily && m <= PM.S_GiantPad;
 
         /// <summary>The ride of a placed decor prop: only the right models, and only if it's the right size for a tiny diver
         /// (9 to 50 cm across).</summary>
@@ -491,14 +493,14 @@ namespace TF
                 var k = KindOf(p.def.model);
                 var tv = t.v; var tt = tv.transform;
                 var lp = tt.InverseTransformPoint(p.T.position);
-                if (p.def.model == PM.S_Frogbit) // leaves on the water, roots below it: with the level up and down, and flat on the floor of a drained tank
+                if (Afloats(p.def.model)) // leaves on the water, roots below it: with the level up and down, and flat on the floor of a drained tank
                 {
-                    float top = tv.WaterTopLocal, bed = tv.BedY(lp.x, lp.z) + 0.02f; lp.y = Mathf.Lerp(lp.y, Mathf.Max(top + Mathf.Sin(Time.time * 1.3f + id) * 0.0012f, bed), 1 - Mathf.Exp(-3f * dt));
+                    float top = tv.FloatLocal, bed = tv.BedY(lp.x, lp.z) + (p.def.model == PM.S_TurtleRaft ? 0.012f : 0.008f); lp.y = Mathf.Lerp(lp.y, Mathf.Max(top + Mathf.Sin(Time.time * 1.3f + id) * 0.0012f, bed), 1 - Mathf.Exp(-3f * dt));
                     p.T.position = tt.TransformPoint(lp); continue;
                 }
                 float sc = Scale(p), ground = GroundLocal(tv, lp);
                 float bob = Time.time * 1.9f + id * 1.7f;
-                float surf = tv.WaterTopLocal - k.draft * sc;
+                float surf = tv.FloatLocal - k.draft * sc;
                 bool floating = surf > ground + 0.002f;
                 lp.y = Mathf.Lerp(lp.y, floating ? surf + Mathf.Sin(bob) * 0.0012f : ground, 1 - Mathf.Exp(-3f * dt));
                 var q = p.T.rotation * Quaternion.Inverse(k.fix) * Quaternion.Euler(0, -k.yawOff, 0);

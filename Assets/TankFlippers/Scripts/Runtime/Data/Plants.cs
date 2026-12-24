@@ -41,6 +41,13 @@ namespace TF
                 case PM.S_JavaFern: case PM.S_Bolbitis: case PM.S_MFissidens: return PlantFx.Healing;
                 case PM.S_Rotala: case PM.S_MRiccardia: case PM.S_MPeacock: return PlantFx.SellsMore;
                 case PM.S_Carpet: case PM.S_Grass: case PM.S_MStar: return PlantFx.CleanGravel;
+                // vivariums
+                case PM.S_PondLily: case PM.S_OrchidBranch: case PM.S_JungleMix: return PlantFx.SellsMore;
+                case PM.S_Cattail: case PM.S_Papyrus: case PM.S_WaterLettuce: return PlantFx.ClearWater;
+                case PM.S_Taro: case PM.S_Bromeliad: case PM.S_Duckweed: return PlantFx.Damp;
+                case PM.S_Monstera: case PM.S_GiantPad: return PlantFx.Popular;
+                case PM.S_PeaceLily: return PlantFx.Healing;
+                case PM.S_Pothos: return PlantFx.LessAlgae;
                 default: return PlantFx.None;
             }
         }

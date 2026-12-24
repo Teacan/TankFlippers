@@ -92,7 +92,7 @@ namespace TF
             if (keep != null && keepKey != TownJobs.ToString()) { Object.Destroy(keep.gameObject); keep = null; }
             if (keep == null) { StartKeep(root); FinishKeep(); }
             else keep.SetParent(root, false);
-            if (keepSign != null && Meta.I != null) keepSign.text = Meta.I.shopName.ToUpper();
+            if (keepSign != null && Meta.I != null) { keepSign.text = Meta.I.shopName.ToUpper(); FitSign(keepSign, 2.35f, 0.32f); }
             keep.localPosition = Vector3.zero; keep.localRotation = Quaternion.identity; keep.localScale = Vector3.one;
             keepUsed = true; if (!keep.gameObject.activeSelf) keep.gameObject.SetActive(true);
             // what the town adds to a location

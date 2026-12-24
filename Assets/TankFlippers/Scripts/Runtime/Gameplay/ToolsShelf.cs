@@ -142,11 +142,11 @@ namespace TF
         {
             if (held.def.cat != ItemCat.Care || aimTank == null || aimTank.v == null || !aimTank.shop) return false;
             string left = " (" + Shelves.Units(held) + " left)";
-            if (held.def.land != aimTank.Land) { prompt = held.def.name + (aimTank.Land ? " is for fish" : " is for land animals"); return true; }
+            if (held.def.land != aimTank.Land && !aimTank.Viv) { prompt = held.def.name + (aimTank.Land ? " is for fish" : " is for land animals"); return true; }
             switch (held.def.use)
             {
                 case CareUse.Feed: prompt = "[E] Feed them " + held.def.name + left; break;
-                case CareUse.Heal: prompt = (aimTank.Land ? "[E] Treat the poorly animals" : "[E] Treat the poorly fish") + left; break;
+                case CareUse.Heal: prompt = (held.def.land ? "[E] Treat the poorly animals" : "[E] Treat the poorly fish") + left; break;
                 case CareUse.Clear: prompt = "[E] Clear up the water" + left; break;
                 case CareUse.Test: prompt = "[E] Test the water" + left; break;
                 default: prompt = "Put it on a shelf: customers love it"; return true;

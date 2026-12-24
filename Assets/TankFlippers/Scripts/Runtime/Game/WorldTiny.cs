@@ -337,7 +337,7 @@ namespace TF
             growthT = 45f + (float)srng.NextDouble() * 40f;
             foreach (var t in new List<TankRt>(tanks.Values))
             {
-                if (!t.shop || t.level < 0.3f || srng.NextDouble() < 0.45) continue;
+                if (!t.shop || t.Land || t.level < 0.3f || srng.NextDouble() < 0.45) continue;
                 GrowSome(t, 1);
             }
         }

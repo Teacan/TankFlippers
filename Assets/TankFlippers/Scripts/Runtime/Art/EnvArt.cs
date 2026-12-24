@@ -963,7 +963,7 @@ namespace TF
         {
             var mb = new MB();
             mb.RoundBox(new Vector3(0, 0, 0), new Vector3(size.x, size.y, 0.05f), 0.02f, bg, 1);
-            mb.Box(new Vector3(0, 0, 0.026f), new Vector3(size.x * 0.85f, size.y * 0.15f, 0.004f), fg);
+            mb.Box(new Vector3(0, size.y * -0.28f, 0.026f), new Vector3(size.x * 0.85f, size.y * 0.055f, 0.004f), fg); // a line under the words, not through them
             return mb;
         }
     }

@@ -10,14 +10,14 @@ namespace TF
         public TankView tank;
         public readonly List<FishAgent> fish = new List<FishAgent>();
         public readonly List<FishView> views = new List<FishView>();
-        System.Random rng = new System.Random(5);
+        System.Random rng = new System.Random(5); List<FishAgent> swim, walk = new List<FishAgent>();
 
         public void AddFish(FishSpecies s, int count)
         {
             for (int i = 0; i < count; i++)
             {
                 var a = new FishAgent { uid = fish.Count, sp = s, pos = FishSim.RandomIn(tank.SwimBoundsLocal, rng), yaw = rng.Next(360) };
-                if (tank.Land) { a.pos.x *= 0.7f; a.pos.z *= 0.6f; a.pos.y = tank.BedY(a.pos.x, a.pos.z); }
+                if (tank.Land) { a.pos.x *= 0.7f; a.pos.z *= 0.6f; a.pos.y = tank.BedY(a.pos.x, a.pos.z); if (tank.Viv && s.critter == null) { a.pos = tank.PoolDeep; a.pos.y = tank.PoolBounds.center.y; } else if (tank.Viv) for (int k = 0; k < 30 && tank.Depth(a.pos.x, a.pos.z) > 0; k++) { a.pos.x = ((float)rng.NextDouble() - 0.5f) * tank.spec.size.x * 0.85f; a.pos.z = ((float)rng.NextDouble() - 0.5f) * tank.spec.size.z * 0.8f; a.pos.y = tank.BedY(a.pos.x, a.pos.z); } }
                 fish.Add(a);
                 var v = FishView.Create(s, tank.fishRoot);
                 views.Add(v);
@@ -29,8 +29,8 @@ namespace TF
         TankRt Rt { get { if (rt == null) rt = new TankRt { id = -9000 - ids++, v = tank, type = Water.Land, temp = 27f, hum = 60f, local = new List<PropRt>() }; return rt; } }
         public PropView AddDecor(PM m, Vector3 at, float yaw)
         {
-            var pv = PropView.Create(m, tank.decorRoot, false, false); at.y = tank.BedY(at.x, at.z) - 0.004f; pv.transform.localPosition = at; pv.transform.localRotation = Quaternion.Euler(0, yaw, 0);
-            Rt.local.Add(new PropRt { id = Rt.local.Count + 1, def = ItemDB.ByModel(m), v = pv, tank = rt.id }); return pv;
+            var pv = PropView.Create(m, tank.decorRoot, false, false); at.y = tank.StandY(m, 1f, at.x, at.z, yaw, tank.BedY(at.x, at.z) - 0.004f); pv.transform.localPosition = at; pv.transform.localRotation = Quaternion.Euler(0, yaw, 0);
+            Rt.local.Add(new PropRt { id = Rt.local.Count + 1, def = ItemDB.ByModel(m), v = pv, tank = rt.id }); FallView.Home(pv, tank); return pv;
         }
         /// <summary>A finished aquascape, every piece in its place.</summary>
         public void AddScape(ScapeDef s)
@@ -40,18 +40,19 @@ namespace TF
         }
         public void AddGear(EquipType e, PM m)
         {
-            var pv = PropView.Create(m, tank.slots[(int)e], false, false); Rt.local.Add(new PropRt { id = Rt.local.Count + 1, def = ItemDB.ByModel(m), v = pv, tank = rt.id, slot = (int)e });
+            var pv = PropView.Create(m, tank.slots[(int)e], false, false); Rt.local.Add(new PropRt { id = Rt.local.Count + 1, def = ItemDB.ByModel(m), v = pv, tank = rt.id, slot = (int)e }); if (e == EquipType.AirPump) tank.SetPump(m == PM.TRiverPump ? 2 : 1);
         }
 
         void Update()
         {
             if (tank.Land)
             {
-                float dt = Mathf.Min(0.05f, Time.deltaTime); CritterSim.Step(World.I, Rt, fish, dt, null, rng);
+                float dt = Mathf.Min(0.05f, Time.deltaTime); if (tank.Viv) { Rt.level = tank.level; if (swim == null || swim.Count + walk.Count != fish.Count) { swim = fish.FindAll(a => a.sp.critter == null); walk = fish.FindAll(a => a.sp.critter != null); } CritterSim.StepPool(World.I, Rt, swim, dt, null, tank.level < 0.3f, rng); }
+                CritterSim.Step(World.I, Rt, tank.Viv ? walk : fish, dt, null, rng);
                 for (int i = 0; i < fish.Count; i++)
                 {
                     var v = views[i]; v.transform.localPosition = fish[i].pos; v.transform.localRotation = Quaternion.Slerp(v.transform.localRotation, FishSim.Rot(fish[i]), 1f - Mathf.Exp(-9f * dt));
-                    v.swimSpeed01 = fish[i].speed01; v.puff = fish[i].puff;
+                    v.swimSpeed01 = fish[i].speed01; v.puff = fish[i].puff; v.wet = fish[i].wet;
                 }
                 return;
             }

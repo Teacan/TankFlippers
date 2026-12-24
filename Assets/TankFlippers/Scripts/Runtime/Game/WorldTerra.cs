@@ -41,8 +41,9 @@ namespace TF
                 else if (PropArt.IsNatural(p.def.model) && (p.def.cat == ItemCat.Plant || p.def.theme == "tropic")) { green += p.def.land ? 2 : 1; damp += p.def.land ? 1f : 0.5f; } // (a bank of moss is a sponge)
             }
             bool wet = FloorArt.Get(t.v.spec.substrate & 63).wet && t.gravelOut < 0.5f;
+            float lake = t.Viv ? t.level : 0; // (open water, and what the waterfall throws into the air)
             if (lamp > 0) t.temp = Mathf.MoveTowards(t.temp, wt, dt * (lamp == 3 ? 1.1f : lamp == 2 ? 0.65f : 0.4f)); else t.temp = Mathf.MoveTowards(t.temp, RoomTemp, dt * 0.05f);
-            float rest = RoomHum + (bowl ? 4f : 0) + (wet ? 6f : 0) + Mathf.Min(12f, green * 2f), keep = Mathf.Clamp01(green * 0.07f + Mathf.Min(0.45f, damp * 0.18f) + (wet ? 0.25f : 0) + (bowl ? 0.12f : 0));
+            float rest = RoomHum + (bowl ? 4f : 0) + (wet ? 6f : 0) + Mathf.Min(12f, green * 2f) + lake * (t.v.pump > 0 ? 24f : 12f), keep = Mathf.Clamp01(green * 0.07f + lake * 0.35f + Mathf.Min(0.45f, damp * 0.18f) + (wet ? 0.25f : 0) + (bowl ? 0.12f : 0));
             if (rain > 0 && t.hum < wh) t.hum = Mathf.MoveTowards(t.hum, wh, dt * (rain == 3 ? 4f : rain == 2 ? 2.2f : 1.2f)); else t.hum = Mathf.MoveTowards(t.hum, rest, dt * (t.hum > rest ? 0.16f * (1f - keep * 0.7f) : 0.4f));
             if (Mathf.Abs(t.temp - t.sentTemp) > 0.25f || Mathf.Abs(t.hum - t.sentHum) > 0.8f) S_Climate(t);
         }
@@ -83,12 +84,13 @@ namespace TF
         {
             ClimateTick(t, dt); Vector3? threat = null; var b = t.v.SwimBoundsLocal; b.Expand(new Vector3(0, 0.1f, 0));
             foreach (var np in NetPlayer.All) { if (np.tool != (int)ToolId.Net) continue; var lp = t.v.WorldToLocal(np.AimPoint); if (b.Contains(lp)) { threat = lp; break; } }
-            bool food = t.feedT > 0; if (food) t.feedT -= dt; bool served = food && Feeding.MealTime - t.feedT > 0.7f; foreach (var a in list) a.eager = served && a.state == FishState.Swim;
+            bool food = t.feedT > 0; if (food) t.feedT -= dt; bool served = food && Feeding.MealTime - t.feedT > 0.7f; foreach (var a in list) a.eager = served && a.state == FishState.Swim; CompanyTick(t);
+            var pool = list.FindAll(a => a.sp.critter == null); if (pool.Count > 0) list = list.FindAll(a => a.sp.critter != null); if (t.Viv) PoolTick(t, pool, dt, threat, served);
             CritterSim.Step(this, t, list, dt, threat, srng);
             FishAgent worst = null; float worstBy = 0;
             foreach (var a in list)
             {
-                if (a.state == FishState.Dead) continue; a.dryTime = 0; bool bad = ClimateHurts(t, a, dt, ref worst, ref worstBy);
+                if (a.state == FishState.Dead) continue; a.dryTime = 0; bool bad = ClimateHurts(t, a, dt, ref worst, ref worstBy) | Sulks(t, a, dt);
                 if (!bad && a.sick > 0) a.sick = Mathf.Max(0, a.sick - dt / 110f * t.plantHeal);
                 if (Mathf.Abs(a.sick - a.sentSick) > 0.08f) { a.sentSick = a.sick; var f = fish[a.uid]; S_MoveFish(f, f.c, f.cid, a.pos); }
             }
@@ -105,7 +107,7 @@ namespace TF
         /// <summary>Server, at a job: which terrarium an animal (uid) came from.</summary>
         readonly Dictionary<int, int> jobHome = new Dictionary<int, int>();
 
-        static string LandGear(EquipType e) => e == EquipType.Heater ? "heat lamp" : e == EquipType.Light ? "UV light" : "rain system";
+        static string LandGear(EquipType e) => e == EquipType.Heater ? "heat lamp" : e == EquipType.Light ? "UV light" : e == EquipType.AirPump ? "pool pump" : "rain system";
 
         /// <summary>Droppings and shed skins lying about in a terrarium.</summary>
         public int Mess(int tank) { int n = 0; foreach (var p in props.Values) if (p.tank == tank && ItemDB.IsJunk(p.def.id)) n++; return n; }
@@ -118,7 +120,9 @@ namespace TF
         PropRt SpawnMess(TankRt t, System.Random rng)
         {
             bool shed = false; foreach (var f in fish.Values) if (f.c == FC.Tank && f.cid == t.id && f.a.sp.critter != null && (f.a.sp.critter.kind == CritKind.Snake || f.a.sp.critter.kind == CritKind.Lizard)) shed = true;
-            var s = t.v.spec.size; int id = shed && rng.NextDouble() < 0.25 ? ItemDB.ShedSkin : ItemDB.Droppings; var lp = new Vector3(((float)rng.NextDouble() - 0.5f) * s.x * 0.8f, 0, ((float)rng.NextDouble() - 0.4f) * s.z * 0.66f); lp = InFront(t.v, ItemDB.Get(id), lp); lp.y = t.v.BedY(lp.x, lp.z) - 0.001f;
+            var s = t.v.spec.size; int id = shed && rng.NextDouble() < 0.25 ? ItemDB.ShedSkin : ItemDB.Droppings; var lp = Vector3.zero;
+            // (in a vivarium: on the bank; manners are manners)
+            for (int k = 0; k < (t.Viv ? 24 : 1); k++) { lp = new Vector3(((float)rng.NextDouble() - 0.5f) * s.x * 0.8f, 0, ((float)rng.NextDouble() - 0.4f) * s.z * 0.66f); lp = InFront(t.v, ItemDB.Get(id), lp); if (!t.Viv || VivShape.Shore(t.v.spec.viv, s, t.v.spec.seed, lp.x, lp.z) > 0.035f) break; } lp.y = t.v.BedY(lp.x, lp.z) - 0.001f;
             return S_SpawnProp(id, t.v.LocalToWorld(lp), t.v.transform.rotation * Quaternion.Euler(0, rng.Next(360), 0), false, t.id, -1);
         }
 
@@ -147,21 +151,25 @@ namespace TF
             S_MoveFish(f, FC.Tank, 0, tanks.ContainsKey(0) ? tanks[0].v.SwimBoundsLocal.center : Vector3.zero);
         }
 
+        /// <summary>No room for that in a vivarium's pool.</summary>
+        static bool TooBig(FishSpecies s) => s.critter == null && s.length > 0.17f;
         /// <summary>Can this animal live in there at all? (Null = yes, else what to tell the player.)</summary>
         static string Refuses(FishSpecies s, TankRt t)
         {
             if (s.critter != null) return t.Land || t.level < 0.06f ? null : "The " + s.name + " can't swim! It needs a terrarium, not an aquarium.";
+            if (t.Viv && TooBig(s)) return "The pool is far too small for a " + s.name + "."; if (t.Viv) return t.level < 0.35f ? "The pool is nearly dry! Fill it from the water trailer (or with a bucket) first." : null;
             return t.Land ? "That's a terrarium: no water, no " + s.name + "." : t.level < 0.35f ? "Not enough water in this tank! Fill it from the water trailer first." : null;
         }
 
         /// <summary>Where an animal lands that is let into a tank at `near` (tank space).</summary>
         static Vector3 DropSpot(TankRt t, FishSpecies s, Vector3 near)
         {
-            var b = t.v.SwimBoundsLocal; if (s.critter == null) { var c = b.center; c.y = Mathf.Min(c.y, t.v.WaterTopLocal - 0.08f); return c; }
+            var b = t.v.SwimBoundsLocal; if (t.Viv && s.critter == null) { var d = t.v.PoolDeep; d.y = Mathf.Lerp(t.v.BedY(d.x, d.z), t.v.PoolTopAt(t.level), 0.6f); return d; }
+            if (s.critter == null) { var c = b.center; c.y = Mathf.Min(c.y, t.v.WaterTopLocal - 0.08f); return c; }
             float x = Mathf.Clamp(near.x, b.min.x + 0.03f, b.max.x - 0.03f), z = Mathf.Clamp(near.z, b.min.z + 0.03f, b.max.z - 0.03f); return new Vector3(x + Random.Range(-0.04f, 0.04f), t.v.BedY(x, z) + 0.05f, z + Random.Range(-0.04f, 0.04f));
         }
 
-        void S_SplashIn(TankRt t) { t.v.HoldLid(1.2f); if (t.Land) S_Fx(1, t.v.LocalToWorld(new Vector3(0, t.v.baseY + 0.05f, 0)), Vector3.up); else S_Fx(0, t.v.transform.position + Vector3.up * (t.v.WaterTopWorld - t.v.transform.position.y), Vector3.up); }
+        void S_SplashIn(TankRt t) { t.v.HoldLid(1.2f); if (t.Land) S_Fx(1, t.v.LocalToWorld(new Vector3(0, (t.Viv ? t.v.PoolTopLocal : t.v.baseY) + 0.05f, 0)), Vector3.up); else S_Fx(0, t.v.transform.position + Vector3.up * (t.v.WaterTopWorld - t.v.transform.position.y), Vector3.up); }
 
         /// <summary>Cmd.Bucket with the carrier in hand: 1 = let them out into the terrarium, 3 = let them out on the floor.</summary>
         void CarrierCmd(ulong from, NetPlayer np, PropRt b, byte sub, int target)
@@ -177,7 +185,7 @@ namespace TF
                     if (here.Count == 0) { S_Toast("They all shake their heads: nobody in this carrier lives here. Try another terrarium.", ToastKind.Info, from); return; }
                     S_Toast((here.Count == 1 ? "One moves back in here" : here.Count + " move back in here") + ", " + (inB.Count - here.Count) + " still in the carrier: they live next door.", ToastKind.Info, from); inB = here;
                 }
-                var near = t.v.WorldToLocal(np.AimPoint); foreach (var f in inB) CritterToTank(f, t, near); S_SplashIn(t); S_Sound(SfxId.Clack, t.v.transform.position); ClimateHint(t, inB[0].a.sp, from);
+                var near = t.v.WorldToLocal(np.AimPoint); foreach (var f in inB) CritterToTank(f, t, near); S_SplashIn(t); S_Sound(SfxId.Clack, t.v.transform.position); ClimateHint(t, inB[0].a.sp, from); CompanyHint(t, inB[0].a.sp, from);
             }
             else if (sub == 3) { Escape(inB, b.T.position + np.transform.forward * 0.4f); }
         }

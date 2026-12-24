@@ -9,13 +9,15 @@ bar, a mad scientist's lab, a fish farm, a city aquarium, a haunted lighthouse, 
 park's mega tank; later a marble manor, the rainforest house in the middle of Wildwood Zoo (elephants, giraffes, lions, penguins, pandas and more) and the Sea Life Bay ocean park with its 36 m indoor sea). Save the fish, drain and scrub the tank, fix or replace broken equipment, redecorate,
 refill with the *right* water, and put the fish back. Earn money and XP, unlock tools, grow your own
 shop, and fill the **Fishdex** with 97 fish, from guppies to a car-sized Leviathan Guppy and a
-fish made of pure void, and 68 terrarium animals, from leopard geckos to a very small T. rex.
+fish made of pure void, and almost 100 animals with legs (or none), from leopard geckos and vampire crabs to a very small T. rex.
 
 Up to **4 players** over LAN or direct IP (Netcode for GameObjects).
 
 ![Title screen](docs/img/title.jpg)
 
 ![Sixteen aquascapes](docs/img/aquascapes.jpg)
+
+![Nine vivariums: land and water in one tank](docs/img/vivariums.jpg)
 
 | | |
 |---|---|
@@ -46,6 +48,7 @@ Up to **4 players** over LAN or direct IP (Netcode for GameObjects).
 | **Backdrops and floors** | 24 tank backdrops (slate, basalt, canyon, lava vents, roots, a flooded forest, bamboo, moss, plants, a real waterfall, falling sand, coral reef, kelp, temple, shipwreck, ice and posters) and 24 tank floors (sands, cobbles, moss, grass, clover, seagrass, leaf litter, shells, marbles, tiles, zen sand, pirate gold …), all modelled after real aquariums ([docs/BACKDROPS.md](docs/BACKDROPS.md)). Buy them on the phone or in the fish store, put them up yourself, scrub the algae off the rocks. |
 | **Aquascapes** | 75 lifelike stones, roots, mosses and plants that fit together into 16 finished pictures, from a zen garden and a stone wave to floating islands and a moss canyon. Use them on their own, or hold a piece next to its neighbour and it snaps into place; some clients own a finished one that needs cleaning |
 | **Terrariums** | Glass boxes without water: leopard geckos, bearded dragons, chameleons, pythons, tortoises, dart frogs, tarantulas and more. Keep them warm (heat lamps), damp (spray bottle, rain systems), fed (crickets, worms, salad, nectar) and clean (droppings, shed skins). 36 plants and decorations, 13 walls, 10 floors, a store of their own (Scales & Tails) and jobs at clients who keep them. |
+| **Vivariums** | Land and water in one tank: a bank of earth, a pebble beach and a pool with a waterfall that really runs. Crabs, newts, toads, mudskippers, turtles, a basilisk that sprints across the water and a boa folded over its branch, with shrimp and tiny fish below. Who gets along with whom is taken from real keepers ([docs/VIVARIUMS.md](docs/VIVARIUMS.md)); nine finished ones to build or to clean. |
 | **Repair** | Broken filters, heaters and pumps can be fixed at the repair bench (timing minigame plus a Spare Parts Kit), then installed or sold. |
 | **Stealing** | Pocket a client's fish (F with the net). If the customer is watching you get fined on the spot; otherwise they might notice at payout. |
 | **Town and land** | The town climbs a mountainside in terraces: the harbour and Coast Road by the sea, Main Street in the middle, the Hillcrest plateaus 64 m above the beach, snow-capped mountains all round. North of the town the Wildwood Trail climbs a forest hill to the Harbour View lookout over the rooftops. |
@@ -83,6 +86,7 @@ modelled in Blender (`Resources/Terra` and `Resources/Scape`, sources in `Tools/
 | Hold F at a display tank (shop) | Move it: the ghost snaps to the 25 cm grid, Q / R turn it, LMB sets it down with everything inside |
 | E / F with the fish bucket | E at a tank: scoop water in (it starts empty). F: pour it into the tank or tip it out |
 | E / F with the critter carrier (terrariums) | E at the carrier with a full net: put the animals in. E at a terrarium with the carrier in your hand: let them out |
+| Vivariums (land and a pool) | Legs go into the carrier, fins into the bucket. Drain the pool with the siphon, fill it with a trailer hose (mangroves: the SALT one) |
 | Spray Bottle (appears when there is a terrarium) | Hold LMB at a terrarium: more damp. On people: well |
 | Mop (appears when water is on the floor) | Hold LMB and wipe the puddle up |
 | E (tap / hold) | Interact: release fish from the net into bucket/tank, place items, use stations, open packages, install equipment. Hold E on installed equipment to remove it |

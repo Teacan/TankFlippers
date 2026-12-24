@@ -9,7 +9,7 @@ namespace TF
         float mistCd; int mistSent = -1;
 
         /// <summary>What the prompts call this tank.</summary>
-        public static string TankWord(TankRt t) => t.Land ? "Terrarium" : t.shop ? "Display tank" : t.v.spec.Pond ? "Pond" : "Tank";
+        public static string TankWord(TankRt t) => t.Viv ? "Vivarium" : t.Land ? "Terrarium" : t.shop ? "Display tank" : t.v.spec.Pond ? "Pond" : "Tank";
         static string Climate(TankRt t) => Mathf.RoundToInt(t.temp) + " °C, " + Mathf.RoundToInt(t.hum) + "%";
 
         /// <summary>[Hold LMB] squirts about three times a second: every squirt is a bit of rain.</summary>
@@ -19,7 +19,7 @@ namespace TF
             if (aimTank != null)
             {
                 targetName = TankWord(aimTank); prompt2 = TankInfo(aimTank);
-                if (!aimTank.Land) prompt = "That one is wet enough already"; else if (!near) prompt = "Step closer to the terrarium";
+                if (!aimTank.Land) prompt = "That one is wet enough already"; else if (!near) prompt = "Step closer to the " + TankWord(aimTank).ToLowerInvariant();
                 else
                 {
                     World.I.ClimateWant(aimTank, out _, out _, out _, out _, out float h0, out float h1);

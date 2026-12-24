@@ -9,6 +9,8 @@ namespace TF
     {
         public string name; public bool land; public Biome biome;
         public Vector3 size; public int floor, back, frame = 6, stand = 1, shape;
+        /// <summary>A vivarium: the shape of its shore (VivShape), brackish water, and the seed its bank is drawn from (every piece was put where this bank is).</summary>
+        public int viv, seed = 5; public bool brack;
         /// <summary>Something grows out of the top: no lamp hood over it.</summary>
         public bool open;
         public (PM m, float x, float y, float yaw)[] parts;
@@ -18,14 +20,14 @@ namespace TF
         public string[] fish;
         public string title, blurb;
 
-        public TankSpec Spec(TankSpec like) { like.size = size; like.frame = frame; like.stand = stand; like.shape = shape; like.substrate = floor; like.background = back; like.water = land ? Water.Land : Water.Fresh; like.big = 0; return like; }
+        public TankSpec Spec(TankSpec like) { like.size = size; like.frame = frame; like.stand = stand; like.shape = shape; like.substrate = floor; like.background = back; like.water = land ? Water.Land : Water.Fresh; like.big = 0; like.viv = viv; like.brack = brack; if (viv > 0) like.seed = seed; return like; }
         public Vector3 At(int i) => new Vector3(-parts[i].x, 0, -parts[i].y);
         public Quaternion Rot(int i) => Quaternion.Euler(0, -parts[i].yaw, 0);
         public int IndexOf(PM m) { for (int i = 0; i < parts.Length; i++) if (parts[i].m == m) return i; return -1; }
         public int SetNo(PM m) => System.Array.IndexOf(set, m);
     }
 
-    /// <summary>The aquascapes (docs/AQUASCAPES.md): sixteen finished pictures made from the pieces in ScapeItems. They come as ready-made
+    /// <summary>The aquascapes (docs/AQUASCAPES.md): sixteen finished pictures made from the pieces in ScapeItems, and nine vivariums (VivItems). They come as ready-made
     /// tanks in some cleaning jobs, and tell which pieces belong together when a player builds one.</summary>
     public static class Scapes
     {
@@ -93,24 +95,66 @@ namespace TF
             new ScapeDef { name = "Mossy Riverbank", land = true, biome = Biome.Rainforest, size = new Vector3(1.2f, 0.6f, Zs), floor = FloorArt.BlackEarth, back = BackArt.BlackFilm, frame = 1,
                 parts = new[] { (PM.S_MossBow, -0.06f, 0.04f, 0f), (PM.S_FernBank, -0.345f, -0.05f, 0f), (PM.S_FernBank, 0.343f, 0.03f, 170f), (PM.S_Stream, 0.14f, -0.088f, 0f), (PM.S_MossPanel, -0.367f, 0.14f, 0f), (PM.S_MossPanel, -0.09f, 0.14f, 0f), (PM.S_MossPanel, 0.17f, 0.14f, 0f), (PM.S_MossPanel, 0.36f, 0.14f, 0f) },
                 set = new[] { PM.S_MossBow, PM.S_FernBank, PM.S_Stream, PM.S_MossPanel }, title = "The River Took a Day Off", blurb = "{0} keeps a mossy riverbank where the sofa used to be. It rains in there twice a day, and you can tell from the glass." },
+
+            // ------------------------------------------------ vivariums (docs/VIVARIUMS.md): land and a pool, laid out in Blender on the very bank the game builds (Tools/blender/s_banks.py)
+            new ScapeDef { name = "Crab Brook", land = true, viv = VivShape.Front, biome = Biome.Rainforest, size = new Vector3(0.9f, 0.62f, 0.47f), floor = FloorArt.BlackEarth, back = BackArt.TreeFern, frame = 0,
+                parts = new[] { (PM.S_Waterfall, 0.21f, 0.05f, 0f), (PM.S_ShoreRoot, -0.2f, -0.015f, 0f), (PM.S_FernBank, -0.16f, 0.09f, 0f), (PM.S_PeaceLily, -0.32f, 0.09f, 30f), (PM.S_LeafLitter, -0.05f, 0.02f, 20f), (PM.S_PebbleShore, 0f, -0.05f, 0f), (PM.S_WaterLettuce, -0.28f, -0.135f, 0f), (PM.S_Stones, 0.32f, -0.15f, 0f), (PM.S_Anubias, 0.02f, -0.15f, 40f) },
+                set = new[] { PM.S_Waterfall, PM.S_ShoreRoot, PM.S_FernBank }, fish = new[] { "Vampire Crab", "Vampire Crab", "Vampire Crab", "Cherry Shrimp", "Cherry Shrimp", "Cherry Shrimp", "Cherry Shrimp", "Chili Rasbora", "Chili Rasbora", "Chili Rasbora", "Chili Rasbora", "Chili Rasbora" },
+                title = "Pinch of Moss", blurb = "{0} keeps vampire crabs by a small waterfall. They bite nobody. The green pool, on the other hand, looks back at you." },
+            new ScapeDef { name = "Mangrove Lagoon", land = true, viv = VivShape.Side, brack = true, biome = Biome.Rainforest, size = new Vector3(1.2f, 0.72f, 0.5f), floor = FloorArt.BlackEarth, back = BackArt.RainPic, frame = 1,
+                parts = new[] { (PM.S_MangroveTree, 0.14f, 0.03f, 0f), (PM.S_MangroveRoots, -0.2f, 0.07f, 20f), (PM.S_MudBank, -0.36f, -0.115f, 0f), (PM.S_BreathRoots, -0.1f, -0.14f, 0f), (PM.S_BreathRoots, 0.43f, 0.09f, 120f), (PM.S_Papyrus, -0.43f, 0.06f, 0f), (PM.S_LeafLitter, -0.13f, -0.03f, 60f), (PM.S_MangroveRoots, 0.42f, -0.05f, 200f) },
+                set = new[] { PM.S_MangroveTree, PM.S_MangroveRoots, PM.S_MudBank }, fish = new[] { "Fiddler Crab", "Fiddler Crab", "Fiddler Crab", "Atlantic Mudskipper", "Silver Mono", "Silver Mono", "Silver Mono" },
+                title = "High Tide in the Hallway", blurb = "{0} has a piece of tropical coast at home: mud, mangroves and crabs that wave at the postman. Low tide smells of low tide." },
+            new ScapeDef { name = "Amazon Bank", land = true, viv = VivShape.Front, biome = Biome.Rainforest, size = new Vector3(1.6f, 0.95f, 0.62f), floor = FloorArt.BlackEarth, back = BackArt.JungleWall, frame = 0,
+                parts = new[] { (PM.S_WaterfallTall, 0.38f, 0.08f, 0f), (PM.S_MossBow, -0.32f, 0.06f, 0f), (PM.S_BromBranch, -0.32f, 0.12f, 0f), (PM.S_Monstera, -0.57f, 0.09f, 0f), (PM.S_ShoreRoot, 0.02f, -0.01f, 0f), (PM.S_JungleMix, 0.02f, 0.15f, 0f), (PM.S_PondLily, -0.28f, -0.19f, 0f), (PM.S_GiantPad, 0.12f, -0.2f, 30f), (PM.S_Taro, 0.61f, 0.04f, 0f), (PM.S_PebbleShore, -0.52f, -0.06f, 0f), (PM.S_Stones, 0.62f, -0.2f, 0f), (PM.S_JavaFern, -0.62f, -0.2f, 0f) },
+                set = new[] { PM.S_WaterfallTall, PM.S_MossBow, PM.S_BromBranch }, fish = new[] { "Red-eyed Tree Frog", "Red-eyed Tree Frog", "Red-eyed Tree Frog", "Mourning Gecko", "Mourning Gecko", "Splash Tetra", "Splash Tetra", "Splash Tetra", "Splash Tetra", "Marbled Hatchetfish", "Marbled Hatchetfish", "Marbled Hatchetfish", "Marbled Hatchetfish" },
+                title = "Upstream Without a Sponge", blurb = "A metre and a half of river bank, with frogs on top and jumping fish below. {0} hasn't seen either of them since spring." },
+            new ScapeDef { name = "Mountain Brook", land = true, viv = VivShape.Valley, biome = Biome.Woodland, size = new Vector3(0.9f, 0.52f, 0.47f), floor = FloorArt.Forest, back = BackArt.Cork, frame = 1,
+                parts = new[] { (PM.S_BrookStones, 0.02f, 0.07f, 0f), (PM.S_BaskStones, -0.24f, -0.09f, 10f), (PM.S_FernBank, 0.2f, 0.07f, 0f), (PM.S_FernBank, -0.2f, 0.09f, 0f), (PM.S_PebbleShore, 0.2f, 0.01f, 80f), (PM.S_MJava, 0.36f, -0.13f, 0f), (PM.S_MStar, 0.16f, 0f, 0f), (PM.S_LeafLitter, -0.26f, 0.02f, 0f) },
+                set = new[] { PM.S_BrookStones, PM.S_BaskStones }, fish = new[] { "Fire-bellied Newt", "Fire-bellied Newt", "Fire-bellied Newt", "White Cloud Minnow", "White Cloud Minnow", "White Cloud Minnow", "White Cloud Minnow", "White Cloud Minnow" },
+                title = "Cold Feet", blurb = "{0}'s newts like it cool, clear and quiet. At the moment it is warm, green and embarrassing." },
+            new ScapeDef { name = "Turtle Pond", land = true, viv = VivShape.Side, biome = Biome.Woodland, size = new Vector3(1.5f, 0.66f, 0.52f), floor = FloorArt.Forest, back = BackArt.Ledges, frame = 1,
+                parts = new[] { (PM.S_BaskLog, 0.04f, -0.02f, 0f), (PM.S_BaskStones, -0.34f, -0.12f, 0f), (PM.S_Cattail, 0.6f, 0.13f, 0f), (PM.S_Cattail, 0.1f, 0.15f, 120f), (PM.S_Papyrus, -0.58f, 0.04f, 0f), (PM.S_TurtleRaft, 0.42f, 0.03f, 20f), (PM.S_PondLily, 0.52f, -0.15f, 0f), (PM.S_Taro, -0.3f, 0.05f, 0f), (PM.S_PebbleShore, -0.12f, -0.03f, 75f), (PM.S_Stones, 0.28f, -0.18f, 0f), (PM.S_Anubias, 0.36f, -0.12f, 0f) },
+                set = new[] { PM.S_BaskLog, PM.S_BaskStones, PM.S_TurtleRaft }, fish = new[] { "Painted Turtle", "Map Turtle", "Zebra Danio", "Zebra Danio", "Zebra Danio", "Zebra Danio", "Zebra Danio", "Zebra Danio" },
+                title = "Two Turtles, One Log", blurb = "{0}'s turtles eat in the pool, sleep in the pool and do everything else in the pool. It is time for new water." },
+            new ScapeDef { name = "Toad Marsh", land = true, viv = VivShape.Island, biome = Biome.Woodland, size = new Vector3(1.2f, 0.55f, 0.5f), floor = FloorArt.Sphagnum, back = BackArt.BlackFilm, frame = 1,
+                parts = new[] { (PM.S_StepStones, 0.33f, 0f, 20f), (PM.S_Cattail, -0.45f, 0.12f, 0f), (PM.S_PeaceLily, 0.1f, 0.1f, 0f), (PM.S_BaskStones, -0.06f, 0f, 0f), (PM.S_MJava, 0.14f, -0.05f, 0f), (PM.S_ShoreRoot, -0.27f, 0.02f, 0f), (PM.S_Duckweed, -0.38f, -0.14f, 0f), (PM.S_Cattail, 0.5f, 0.14f, 120f), (PM.S_PondLily, 0.25f, -0.16f, 0f), (PM.S_Stones, 0f, -0.17f, 0f) },
+                set = new[] { PM.S_StepStones, PM.S_Cattail, PM.S_BaskStones }, fish = new[] { "Fire-bellied Toad", "Fire-bellied Toad", "Fire-bellied Toad", "Fire-bellied Toad", "White Cloud Minnow", "White Cloud Minnow", "White Cloud Minnow", "White Cloud Minnow", "White Cloud Minnow", "Cherry Shrimp", "Cherry Shrimp", "Cherry Shrimp" },
+                title = "The Bark Is Worse", blurb = "The toads on {0}'s island bark like very small dogs, and when they are cross they show you their bellies. They are cross about the glass." },
+            new ScapeDef { name = "Basilisk Falls", land = true, viv = VivShape.Side, biome = Biome.Rainforest, size = new Vector3(1.2f, 1f, 0.52f), floor = FloorArt.BlackEarth, back = BackArt.LostCity, frame = 0,
+                parts = new[] { (PM.S_WaterfallTall, 0.04f, 0.02f, 0f), (PM.S_MossBranch, -0.34f, 0.06f, 0f), (PM.S_Monstera, -0.4f, 0.07f, 60f), (PM.S_JungleMix, -0.35f, -0.13f, 0f), (PM.S_BaskLog, 0.29f, 0.06f, 0f), (PM.S_GiantPad, 0.36f, -0.16f, 0f), (PM.S_Pothos, 0.1f, 0.12f, 0f), (PM.S_Stones, 0.12f, -0.18f, 0f) },
+                set = new[] { PM.S_WaterfallTall, PM.S_MossBranch, PM.S_GiantPad }, fish = new[] { "Green Basilisk", "Halfbeak", "Halfbeak", "Halfbeak", "Halfbeak", "Swordtail", "Swordtail", "Swordtail" },
+                title = "He Walked Across It Again", blurb = "{0} has a lizard that runs across the water. Lately it doesn't have to run: the water is thick enough to stroll on." },
+            new ScapeDef { name = "Emerald Canopy", land = true, viv = VivShape.Front, biome = Biome.Rainforest, size = new Vector3(1.5f, 1.05f, 0.65f), floor = FloorArt.BlackEarth, back = BackArt.JungleWall, frame = 0,
+                parts = new[] { (PM.S_RootTrunk, -0.36f, 0.09f, 0f), (PM.S_MossBranch, 0.32f, 0.04f, 0f), (PM.S_BromBranch, -0.02f, 0.1f, 0f), (PM.S_Monstera, -0.52f, 0.08f, 0f), (PM.S_Taro, 0.58f, 0.06f, 0f), (PM.S_JungleMix, 0.02f, 0f, 0f), (PM.S_OrchidBranch, 0.18f, 0.13f, 0f), (PM.S_PondLily, 0.35f, -0.2f, 0f), (PM.S_GiantPad, -0.3f, -0.2f, 0f), (PM.S_ShoreRoot, -0.5f, -0.02f, 0f), (PM.S_JavaFern, 0.02f, -0.22f, 0f) },
+                set = new[] { PM.S_RootTrunk, PM.S_MossBranch, PM.S_BromBranch }, fish = new[] { "Emerald Tree Boa", "Neon Tetra", "Neon Tetra", "Neon Tetra", "Neon Tetra", "Neon Tetra", "Neon Tetra", "Neon Tetra", "Neon Tetra", "Corydoras", "Corydoras", "Corydoras" },
+                title = "Room With a Boa", blurb = "A snake the colour of money hangs over {0}'s pond and has not moved since Tuesday. Please clean around it." },
+            new ScapeDef { name = "Poison Garden", land = true, viv = VivShape.Front, biome = Biome.Rainforest, size = new Vector3(0.62f, 0.6f, 0.42f), floor = FloorArt.Sphagnum, back = BackArt.Fig, frame = 0,
+                parts = new[] { (PM.S_OrchidBranch, -0.05f, 0.04f, 0f), (PM.S_Bromeliad, 0.19f, 0.05f, 0f), (PM.S_JungleMix, -0.14f, 0.08f, 0f), (PM.S_MJava, -0.2f, -0.02f, 0f), (PM.S_Duckweed, 0.13f, -0.13f, 0f), (PM.S_PebbleShore, 0.03f, -0.03f, 0f) },
+                set = new[] { PM.S_OrchidBranch, PM.S_Bromeliad }, fish = new[] { "Blue Poison Dart Frog", "Blue Poison Dart Frog", "Blue Poison Dart Frog", "Mourning Gecko", "Mourning Gecko", "Chili Rasbora", "Chili Rasbora", "Chili Rasbora", "Chili Rasbora" },
+                title = "Do Not Lick", blurb = "{0} grows orchids, and between the orchids sit frogs that look like sweets. They are not sweets. There is a note on the lid." },
         };
 
         // ------------------------------------------------------------------ jobs
         /// <summary>Set in JobOffer.tasks when a finished scape waits in the client's (first) tank. Not a task: far beyond Task.Count.</summary>
         public const int JobBit = 1 << 30;
+        /// <summary>The first tank of this job is a vivarium (one of ours, or an empty one that is to become it).</summary>
+        public const int VivBit = 1 << 29;
         // width and depth of the first tank at the places that can have one (a scape brings its own tank)
         static readonly Dictionary<int, Vector2> room = new Dictionary<int, Vector2> { { 1, new Vector2(0.9f, 0.4f) }, { 2, new Vector2(0.6f, 0.35f) }, { 3, new Vector2(1.6f, 0.45f) }, { 4, new Vector2(1.2f, 0.45f) }, { 6, new Vector2(2.4f, 0.7f) }, { 7, new Vector2(1.6f, 0.6f) }, { 8, new Vector2(2.2f, 0.8f) } };
         static bool Fits(ScapeDef s, Vector2 r) => s.size.x <= r.x + 0.03f && s.size.z <= r.y + 0.07f;
 
         static int Choose(JobOffer j)
         {
-            if (!room.TryGetValue(j.loc, out var rm)) return -1; bool land = j.water == Water.Land; if (!land && j.water != Water.Fresh) return -1;
+            if (!room.TryGetValue(j.loc, out var rm)) return -1;
+            if (j.Viv) { var wet = new List<int>(); for (int i = 0; i < All.Length; i++) if (All[i].viv > 0 && Fits(All[i], rm)) wet.Add(i); return wet.Count == 0 ? -1 : wet[new System.Random(j.seed * 37 + 11).Next(wet.Count)]; }
+            bool land = j.water == Water.Land; if (!land && j.water != Water.Fresh) return -1;
             var pool = new List<int>(); var bio = land ? TerraJobs.BiomeOf(j) : Biome.Rainforest;
-            for (int i = 0; i < All.Length; i++) if (All[i].land == land && (!land || All[i].biome == bio) && Fits(All[i], rm)) pool.Add(i);
+            for (int i = 0; i < All.Length; i++) if (All[i].land == land && All[i].viv == 0 && (!land || All[i].biome == bio) && Fits(All[i], rm)) pool.Add(i);
             return pool.Count == 0 ? -1 : pool[new System.Random(j.seed * 31 + 17).Next(pool.Count)];
         }
         /// <summary>The scape in this job's first tank (-1 = none).</summary>
-        public static int For(JobOffer j) => j == null || (j.tasks & JobBit) == 0 ? -1 : Choose(j);
+        public static int For(JobOffer j) => j == null || (j.tasks & (JobBit | VivBit)) == 0 ? -1 : Choose(j);
 
         /// <summary>Turns a fresh cleaning offer into one with a scape in the tank (some of them).</summary>
         public static void Dress(JobOffer j, float chance = 0.5f)
@@ -124,7 +168,7 @@ namespace TF
         }
 
         /// <summary>Fine on its own anywhere: what a client who throws things into a tank may own. (The big pieces of a scape only come in the scape.)</summary>
-        public static bool Loose(ItemDef d) => !PropArt.IsNatural(d.model) || !d.land && d.model != PM.S_Frogbit && (d.cat == ItemCat.Plant || d.model == PM.S_MossIsland || d.model == PM.S_MossSlab || d.model == PM.S_Boulders || d.model == PM.S_Stones || d.model == PM.S_LeafBush);
+        public static bool Loose(ItemDef d) => !PropArt.IsNatural(d.model) || !d.land && !Rides.Afloats(d.model) && (d.cat == ItemCat.Plant || d.model == PM.S_MossIsland || d.model == PM.S_MossSlab || d.model == PM.S_Boulders || d.model == PM.S_Stones || d.model == PM.S_LeafBush);
 
         // ------------------------------------------------------------------ building one
         /// <summary>Where the scape's tank goes: at the back edge of the slot's own tank, against the wall.</summary>
@@ -132,7 +176,7 @@ namespace TF
         /// <summary>Tank-space spot of piece i, standing on the bed.</summary>
         public static Vector3 Spot(ScapeDef s, int i, TankView v)
         {
-            var p = s.At(i); p.y = s.parts[i].m == PM.S_Frogbit ? v.WaterTopLocal : v.BedY(p.x, p.z) - 0.006f; return p;
+            var p = s.At(i); p.y = s.viv > 0 ? v.StandY(s.parts[i].m, 1f, p.x, p.z, -s.parts[i].yaw, v.BedY(p.x, p.z) - 0.006f) : s.parts[i].m == PM.S_Frogbit ? v.WaterTopLocal : v.BedY(p.x, p.z) - 0.006f; return p;
         }
 
         // ------------------------------------------------------------------ where dirt makes sense
@@ -145,14 +189,14 @@ namespace TF
         /// peer works this out for itself: only from the pieces and the layout, nothing of this particular tank.</summary>
         static List<Vector3>[] Seen(int k)
         {
-            if (seen.TryGetValue(k, out var got)) return got; var sw = System.Diagnostics.Stopwatch.StartNew(); var s = All[k]; int n = s.parts.Length; const float px = 0.008f; var own = new List<Vector3>[n]; var pts = new List<(Vector3 p, Vector3 o, int i)>(60000); var half = s.size * 0.5f;
+            if (seen.TryGetValue(k, out var got)) return got; var sw = System.Diagnostics.Stopwatch.StartNew(); var s = All[k]; int n = s.parts.Length; const float px = 0.008f; var own = new List<Vector3>[n]; var pts = new List<(Vector3 p, Vector3 o, int i)>(60000); var half = s.size * 0.5f; var hf = s.viv > 0 ? VivShape.Height(s.viv, s.size, s.seed) : null;
             for (int i = 0; i < n; i++)
             {
-                own[i] = new List<Vector3>(); var m = BlendArt.Hull(s.parts[i].m.ToString()); if (m == null) continue; var v = m.vertices; var tr = m.triangles; var at = s.At(i); var rot = s.Rot(i); if (s.parts[i].m == PM.S_Frogbit) at.y = s.size.y * 0.8f;
+                own[i] = new List<Vector3>(); var m = BlendArt.Hull(s.parts[i].m.ToString()); if (m == null) continue; var v = m.vertices; var tr = m.triangles; var at = s.At(i); var rot = s.Rot(i); if (Rides.Afloats(s.parts[i].m)) at.y = s.size.y * (s.viv > 0 ? 0.2f : 0.8f); else if (hf != null) at.y = VivShape.Stand(hf, s.parts[i].m, 1f, at.x, at.z, -s.parts[i].yaw, hf(at.x, at.z));
                 for (int t = 0; t + 2 < tr.Length; t += 3)
                 {
                     Vector3 a = v[tr[t]], b = v[tr[t + 1]] - a, c = v[tr[t + 2]] - a; int q = Mathf.Clamp(Mathf.CeilToInt(Mathf.Sqrt(Mathf.Max(b.sqrMagnitude, Mathf.Max(c.sqrMagnitude, (b - c).sqrMagnitude))) / (px * 0.8f)), 1, 60);
-                    for (int x = 0; x <= q; x++) for (int y = 0; y <= q - x; y++) { var o = a + b * ((float)x / q) + c * ((float)y / q); var p = at + rot * o; if (p.y > 0.004f && Mathf.Abs(p.x) < half.x + 0.01f && Mathf.Abs(p.z) < half.z + 0.01f) pts.Add((p, o, i)); }
+                    for (int x = 0; x <= q; x++) for (int y = 0; y <= q - x; y++) { var o = a + b * ((float)x / q) + c * ((float)y / q); var p = at + rot * o; if (p.y > (hf != null ? hf(p.x, p.z) + 0.004f : 0.004f) && Mathf.Abs(p.x) < half.x + 0.01f && Mathf.Abs(p.z) < half.z + 0.01f) pts.Add((p, o, i)); }
                 }
             }
             var ok = new bool[pts.Count]; float ext = s.size.magnitude * 1.5f + 0.5f, top = s.size.y - 0.04f; int res = Mathf.CeilToInt(ext / px); var map = new float[res * res]; var pix = new int[pts.Count]; var dep = new float[pts.Count];
@@ -202,7 +246,7 @@ namespace TF
         /// <summary>Is there a partner in the tank that says where this piece belongs? `lp` = where it is aimed (tank space), `yaw` in tank space.</summary>
         public static bool Snap(World w, TankRt t, PropRt held, ref Vector3 lp, ref float yaw, float reach = 0.09f)
         {
-            int k = SetOf(held.def.model); if (k < 0 || held.def.model == PM.S_Frogbit || t == null || t.v == null) return false; var s = All[k]; float best = reach; bool ok = false; var at = lp; float ya = yaw;
+            int k = SetOf(held.def.model); if (k < 0 || Rides.Afloats(held.def.model) || t == null || t.v == null) return false; var s = All[k]; float best = reach; bool ok = false; var at = lp; float ya = yaw;
             foreach (var p in w.props.Values)
             {
                 if (p.tank != t.id || p.slot >= 0 || p == held || p.holder != World.NoOne || p.def == null || s.SetNo(p.def.model) < 0) continue;
@@ -263,7 +307,7 @@ namespace TF
         /// <summary>Keeps a piece inside the glass: its real footprint, not just its middle (a piece longer than the tank sits in the middle).</summary>
         public static void Keep(ItemDef d, TankView v, ref Vector3 lp, float yaw)
         {
-            if (!PropArt.IsNatural(d.model)) return; var b = v.spec.shape == 0 && d.model != PM.S_Frogbit ? Body(d.model) : PropArt.Get(d.model).bounds; float s = d.scale, a = yaw * Mathf.Deg2Rad, ca = Mathf.Cos(a), sa = Mathf.Sin(a); var half = v.spec.size * 0.5f;
+            if (!PropArt.IsNatural(d.model)) return; var b = v.spec.shape == 0 && !Rides.Afloats(d.model) ? Body(d.model) : PropArt.Get(d.model).bounds; float s = d.scale, a = yaw * Mathf.Deg2Rad, ca = Mathf.Cos(a), sa = Mathf.Sin(a); var half = v.spec.size * 0.5f;
             var c = new Vector2((b.center.x * ca + b.center.z * sa) * s, (-b.center.x * sa + b.center.z * ca) * s); float ex = (Mathf.Abs(b.extents.x * ca) + Mathf.Abs(b.extents.z * sa)) * s, ez = (Mathf.Abs(b.extents.x * sa) + Mathf.Abs(b.extents.z * ca)) * s;
             if (b.max.y * s > v.spec.size.y - 0.07f) { ex = Mathf.Min(ex, half.x * 0.4f); ez = Mathf.Min(ez, half.z * 0.5f); } // (what grows out of the tank may lean over its rim)
             float lx = half.x - ex - 0.004f, lz = half.z - ez - 0.004f; lp.x = (lx <= 0 ? 0 : Mathf.Clamp(lp.x + c.x, -lx, lx)) - c.x; lp.z = (lz <= 0 ? 0 : Mathf.Clamp(lp.z + c.y, -lz, lz)) - c.y;

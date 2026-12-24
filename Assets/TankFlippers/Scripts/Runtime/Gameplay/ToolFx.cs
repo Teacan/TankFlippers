@@ -85,6 +85,7 @@ namespace TF
             bool front = Mathf.Abs(u.z) / hz >= Mathf.Abs(u.x) / hx; // the side the player stands at
             var w = front ? new Vector3(Mathf.Clamp(a.x, -hx * 0.7f, hx * 0.7f), 0, Mathf.Sign(u.z) * hz * 0.25f) : new Vector3(Mathf.Sign(u.x) * hx * 0.3f, 0, Mathf.Clamp(a.z, -hz * 0.6f, hz * 0.6f));
             w.y = Mathf.Max(tv.WaterTopLocal, tv.baseY + 0.02f);
+            if (tv.Viv) { w = tv.PoolDeep; w.y = Mathf.Max(tv.PoolTopLocal, tv.BedY(w.x, w.z) + 0.01f); } // (into the pool, not over the frogs)
             var o = front ? new Vector3(w.x, rim, Mathf.Sign(u.z) * hz) : new Vector3(Mathf.Sign(u.x) * hx, rim, w.z);
             water = tv.LocalToWorld(w); over = tv.LocalToWorld(o) + Vector3.up * 0.16f;
         }

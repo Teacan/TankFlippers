@@ -48,7 +48,7 @@ namespace TF
                 float yaw = r.B() / 255f * 360f, pitch = r.B() / 255f * 120f - 60f, spd = r.B() / 255f, puff = r.B() / 255f; byte surf = r.B();
                 if (fish.TryGetValue(uid, out var f) && f.c == FC.Tank)
                 {
-                    f.a.surf = surf; if (!f.hasNet) { f.a.pos = pos; f.a.yaw = yaw; }
+                    f.a.surf = surf < 5 ? surf : (byte)0; f.a.wet = surf < 5 ? (byte)0 : surf; if (!f.hasNet) { f.a.pos = pos; f.a.yaw = yaw; }
                     f.netPos = pos; f.netYaw = yaw; f.netPitch = pitch; f.hasNet = true;
                     f.a.speed01 = spd; f.a.puff = puff;
                 }

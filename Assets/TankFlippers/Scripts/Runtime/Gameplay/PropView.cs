@@ -150,7 +150,7 @@ namespace TF
             water.localScale = new Vector3(r, 1, r);
         }
 
-        public static bool IsPlant(PM m) => m >= PM.JavaFern && m <= PM.CactusPlant || m == PM.PlasticPlant || m >= PM.TBromeliad && m <= PM.TSavannaGrass || m >= PM.S_JavaFern && m <= PM.S_MMiniChristmas;
+        public static bool IsPlant(PM m) => m >= PM.JavaFern && m <= PM.CactusPlant || m == PM.PlasticPlant || m >= PM.TBromeliad && m <= PM.TSavannaGrass || m >= PM.S_JavaFern && m <= PM.S_MMiniChristmas || m >= PM.S_Cattail && m <= PM.S_GiantPad;
         static bool Stiff(PM m) => m == PM.TBarrelCactus || m == PM.TPricklyPear || m == PM.TJade || m == PM.TAloe || m == PM.TSnakePlant || m == PM.TMoss;
 
         void Update()

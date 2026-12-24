@@ -29,10 +29,10 @@ namespace TF
             var top = t.v.LocalToWorld(new Vector3(0, t.v.glassBottom + t.v.spec.size.y * 0.55f, t.v.spec.size.z * 0.2f));
             if (!t.shop || !scapeSeen.Add(t.id * 64 + k)) return; // (a client's own picture, or one that was only shifted a little)
             S_Fx(7, top, Vector3.up); S_Stat(Stat.Scapes); Meta.I.xp += 40; S_Meta();
-            S_Toast("Aquascape complete: \"" + s.name + "\"! +40 XP, and buyers stop and stare.", ToastKind.Good);
+            S_Toast((s.viv > 0 ? "Vivarium complete: \"" : "Aquascape complete: \"") + s.name + "\"! +40 XP, and buyers stop and stare.", ToastKind.Good);
         }
 
         /// <summary>What a complete picture adds to a tank's looks (buyers).</summary>
-        int ScapeBeauty(TankRt t) => Scapes.Complete(this, t) >= 0 ? 14 : 0;
+        int ScapeBeauty(TankRt t) => (Scapes.Complete(this, t) >= 0 ? 14 : 0) + WorldBeauty(t);
     }
 }

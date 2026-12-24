@@ -42,6 +42,13 @@ namespace TF
         public float feedT; public Vector3 feedAt;
         /// <summary>A terrarium: no water, but a climate (WorldTerra).</summary>
         public bool Land => type == Water.Land;
+        /// <summary>A vivarium: a terrarium with a pool (`level` and `murk` are the pool's). `Dry` = land and no pool.</summary>
+        public bool Viv => type == Water.Land && v != null && v.spec.viv > 0;
+        public bool Dry => type == Water.Land && !Viv;
+        /// <summary>The water fish find in here (Land = none).</summary>
+        public Water Wet => Viv ? v.PoolWater : type;
+        /// <summary>Server: the species with a complaint about their neighbours or their pool (Community).</summary>
+        public readonly HashSet<int> grumbles = new HashSet<int>(); public float companyAt, grumbleSince, grumbleSaid = -99;
         public float temp = 24f, hum = 45f, sentTemp = -99, sentHum = -99; public TerraMap map; public List<PropRt> local /* a display terrarium in a store, not part of the world */; public float climWarnAt = -99; public byte foodKind = 255; // 255 = the mix, else a Diet
     }
 
@@ -183,8 +190,8 @@ namespace TF
                     }
                 case Op.TankWater:
                     {
-                        int id = r.I(); float lvl = r.F(), murk = r.F(); var type = (Water)r.B();
-                        if (tanks.TryGetValue(id, out var t)) { t.level = lvl; t.murk = murk; t.type = type; t.v.SetWater(lvl, murk, type); }
+                        int id = r.I(); float lvl = r.F(), murk = r.F(); byte wb = r.B(); var type = (Water)(wb & 63);
+                        if (tanks.TryGetValue(id, out var t)) { t.level = lvl; t.murk = murk; t.type = type; if (t.Land) t.v.SetBrack((wb & 64) != 0); t.v.SetWater(lvl, murk, type); }
                         break;
                     }
                 case Op.PropParts:
@@ -440,12 +447,13 @@ namespace TF
         // ------------------------------------------------------------------ spec io
         public static void WriteSpec(W w, TankSpec s)
         {
-            w.V(s.size).B((byte)((s.frame & 15) | (s.shape & 15) << 4)).B((byte)((s.stand & 15) | (s.big & 15) << 4)).F(s.standHeight).B((byte)s.water).B((byte)s.substrate).B((byte)s.background).I(s.seed).Bo(s.glassBottomVisible);
+            w.V(s.size).B((byte)((s.frame & 15) | (s.shape & 15) << 4)).B((byte)((s.stand & 15) | (s.big & 15) << 4)).F(s.standHeight).B((byte)s.water).B((byte)s.substrate).B((byte)s.background).I(s.seed).B((byte)((s.glassBottomVisible ? 1 : 0) | (s.viv & 7) << 1 | (s.brack ? 16 : 0)));
         }
         public static TankSpec ReadSpec(R r)
         {
             var size = r.V(); int fb = r.B(), sb = r.B();
-            return new TankSpec { size = size, frame = fb & 15, shape = fb >> 4, stand = sb & 15, big = sb >> 4, standHeight = r.F(), water = (Water)r.B(), substrate = r.B(), background = r.B(), seed = r.I(), glassBottomVisible = r.Bo() };
+            var s = new TankSpec { size = size, frame = fb & 15, shape = fb >> 4, stand = sb & 15, big = sb >> 4, standHeight = r.F(), water = (Water)r.B(), substrate = r.B(), background = r.B(), seed = r.I() };
+            int x = r.B(); s.glassBottomVisible = (x & 1) != 0; s.viv = Mathf.Min(x >> 1 & 7, VivShape.Count - 1); s.brack = (x & 16) != 0; return s; // (a plain yes / no before the vivariums)
         }
 
         // ------------------------------------------------------------------ location
@@ -593,7 +601,7 @@ namespace TF
             p.T.localScale = Vector3.one * p.def.scale;
             if (PropArt.IsNatural(p.def.model))
             {
-                TankRt wt = null; if (tank >= 0) tanks.TryGetValue(tank, out wt); p.v.rend.sharedMaterial = wt != null && !wt.Land ? NatArt.Mat : NatArt.Still; // (only water moves the leaves)
+                TankRt wt = null; if (tank >= 0) tanks.TryGetValue(tank, out wt); p.v.rend.sharedMaterial = wt != null && !wt.Land ? NatArt.Mat : NatArt.Still; FallView.Home(p.v, wt != null && slot < 0 ? wt.v : null); // (only water moves the leaves)
                 DirtSurface.Glass(p.v, wt != null && PropArt.Get(p.def.model).bounds.max.y * p.def.scale < wt.v.spec.size.y ? wt.v : null);
             }
             SetPropColliders(p, true);
@@ -601,7 +609,7 @@ namespace TF
 
         void SetPropColliders(PropRt p, bool on)
         {
-            if (p.v) { p.v.SetCol(on); if (!on && PropArt.IsNatural(p.def.model)) DirtSurface.Glass(p.v, null); } // (out of its tank: the leaves are whole again)
+            if (p.v) { p.v.SetCol(on); if (!on && PropArt.IsNatural(p.def.model)) { DirtSurface.Glass(p.v, null); FallView.Home(p.v, null); } } // (out of its tank: the leaves are whole again)
         }
 
         public PropRt PropAt(Collider c)
@@ -624,6 +632,7 @@ namespace TF
         public static bool Stranded(TankRt t, FishSpecies sp, bool shown)
         {
             var v = t.v; if (v == null || sp.critter != null) return false; // (land animals stand on their own feet)
+            if (v.Viv) return (shown ? v.PoolTopLocal : v.PoolTopAt(t.level)) - v.BedY(v.PoolDeep.x, v.PoolDeep.z) < Mathf.Max(0.02f, sp.length * 0.3f);
             float top = shown ? v.WaterTopLocal : v.glassBottom + v.spec.size.y * 0.92f * t.level;
             return top - v.baseY < Mathf.Max(0.025f, sp.length * 0.3f);
         }
@@ -655,7 +664,7 @@ namespace TF
 
         void DoMoveFish(FishRt f, FC c, int cid, Vector3 pos, float sick, bool dead, bool stolen, bool hot)
         {
-            if (f.c != c || f.cid != cid) { f.a.mind = null; f.a.surf = 0; } // (a new home: start thinking afresh, on the ground)
+            if (f.c != c || f.cid != cid) { f.a.mind = null; f.a.surf = 0; f.a.wet = 0; } // (a new home: start thinking afresh, on the ground)
             f.a.sentSick = sick; f.c = c; f.cid = cid; f.a.sick = sick; f.stolen = stolen; f.hot = hot;
             f.a.state = dead ? FishState.Dead : c == FC.Tank ? FishState.Swim : c == FC.Floor ? FishState.Floor : c == FC.Bucket ? FishState.Bucket : c == FC.Pocket ? FishState.Pocket : FishState.Netted;
             f.a.pos = pos; f.netPos = pos; f.hasNet = false;
@@ -670,7 +679,7 @@ namespace TF
             f.v.transform.localPosition = pos;
             f.v.dead = dead;
             f.v.pale = sick;
-            f.v.held = c == FC.Net || c == FC.Bucket || c == FC.Bag;
+            f.v.wet = 0; f.v.held = c == FC.Net || c == FC.Bucket || c == FC.Bag;
             f.v.flopping = c == FC.Floor && !dead;
             f.v.viewModel = c == FC.Net && (ulong)cid == NetBoot.LocalId;
             bool visible = c == FC.Tank || c == FC.Floor || c == FC.Net || c == FC.Bucket;
@@ -723,7 +732,7 @@ namespace TF
         void UpdateAir()
         {
             if (glowMpb == null) glowMpb = new MaterialPropertyBlock();
-            foreach (var t in tanks.Values) if (t.v != null) { t.v.airRate = t.Land ? 0f : 3f; ledTmp[t.id] = null; if (t.Land) { t.v.SetHeat(0, false); t.v.SetMister(0); } }
+            foreach (var t in tanks.Values) if (t.v != null) { t.v.airRate = t.Land ? 0f : 3f; ledTmp[t.id] = null; if (t.Land) { t.v.SetHeat(0, false); t.v.SetMister(0); t.v.pumpWant = 0; } }
             foreach (var p in props.Values)
             {
                 // an LED only shines while it's plugged into a tank
@@ -739,6 +748,7 @@ namespace TF
                 {
                     if (p.def.equip == EquipType.Heater) t.v.SetHeat(p.def.tier, p.def.model != PM.TCeramicHeater);
                     else if (p.def.equip == EquipType.Filter) t.v.SetMister(p.def.tier);
+                    else if (p.def.equip == EquipType.AirPump) t.v.pumpWant = Mathf.Max(1, p.def.tier);
                     else if (p.def.equip == EquipType.Light) ledTmp[t.id] = p.def;
                 }
                 else if (p.def.equip == EquipType.AirPump) t.v.airRate += 26f;
@@ -747,7 +757,7 @@ namespace TF
             }
             foreach (var t in tanks.Values)
             {
-                if (t.v == null) continue;
+                if (t.v == null) continue; if (t.Land) t.v.SetPump(t.v.pumpWant);
                 var d = ledTmp.TryGetValue(t.id, out var ld) ? ld : null;
                 if (d != null) { var (c, k) = TankLight.Look(d.model); t.v.SetLed(true, c, k); }
                 else if (t.v.Giant) { t.v.SetLed(true, new Color(0.8f, 0.92f, 1f), 1.5f); t.v.airRate = 34f; } // the park's own floodlights and air curtain
@@ -801,11 +811,11 @@ namespace TF
                     // too little water to swim in: lying on its side on the gravel, flopping
                     bool stranded = a.state != FishState.Dead && tanks.TryGetValue(f.cid, out var st) && Stranded(st, a.sp, true);
                     if (f.v.flopping != stranded) f.v.flopping = stranded;
-                    f.v.puff = a.puff;
+                    f.v.puff = a.puff; f.v.wet = a.wet;
                     if (a.state == FishState.Dead && tanks.TryGetValue(f.cid, out var t))
                     {
                         // dead fish float to the top (or sink if water is gone)
-                        float top = t.v.WaterTopLocal - 0.02f;
+                        float top = t.Dry ? -9f : t.v.FloatLocal - 0.02f; if (t.Land && a.sp.critter != null) continue; // (on land it stays where it is)
                         a.pos.y = Mathf.MoveTowards(a.pos.y, Mathf.Max(t.v.baseY + 0.03f, top), dt * 0.08f);
                     }
                 }

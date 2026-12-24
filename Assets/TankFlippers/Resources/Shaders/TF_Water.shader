@@ -15,6 +15,7 @@ Shader "TF/Water"
         _Lit ("LED on", Range(0,1)) = 1
         _LedColor ("LED colour", Color) = (0,0,0,0)
         _Clear ("Clear when clean (tanks)", Range(0,1)) = 0
+        _Pool ("A small pool with a shore (vivariums)", Range(0,1)) = 0
     }
 
     SubShader
@@ -50,6 +51,7 @@ Shader "TF/Water"
                 half _Lit;
                 half4 _LedColor;
                 half _Clear;
+                half _Pool;
             CBUFFER_END
 
             float3 _TF_AmbientSky;
@@ -123,6 +125,20 @@ Shader "TF/Water"
                     half rimFoam = 1.0 - smoothstep(0.0, _Unit > 1.5 ? 0.012 : 0.035, min(e.x, e.y));
                     col = lerp(col, _FoamColor.rgb, rimFoam * _FoamColor.a);
                     alpha = max(alpha, rimFoam * 0.8);
+                    if (_Pool > 0.5)
+                    {
+                        // seen from above: teal where it is deep, clear at the edge, a net of light on it and a bright line that breathes along the shore
+                        float2 q = i.positionWS.xz * 34.0; float2 bend = float2(sin(q.y * 0.9 + t * 1.1), sin(q.x * 0.8 - t * 0.9)) * 0.7;
+                        half net = pow(1.0 - abs(sin(q.x + bend.x) * 0.5 + sin(q.y * 1.1 + bend.y + q.x * 0.35) * 0.5), 7.0);
+                        half clean = 1.0 - saturate(_Murk * 1.6);
+                        half3 pc = lerp(_ShallowColor.rgb, _DeepColor.rgb, saturate(a * 1.15)); pc = lerp(pc, _MurkColor.rgb, _Murk * 0.85);
+                        half pa = max(lerp(0.12, 0.62, a), _Murk * _MurkColor.a);
+                        pc += net * 0.32 * clean; pa = saturate(pa + net * 0.16 * clean);
+                        half wob = 0.010 + 0.004 * sin(i.positionWS.x * 41.0 + t * 1.7) * sin(i.positionWS.z * 37.0 - t * 1.3);
+                        half shore = 1.0 - smoothstep(wob * 0.55, wob, thick); shore *= step(0.0005, thick);
+                        pc = lerp(pc, _FoamColor.rgb, shore * 0.75); pa = max(pa, shore * 0.62);
+                        col = lerp(pc, _FoamColor.rgb, rimFoam * _FoamColor.a * 0.8); alpha = max(pa, rimFoam * 0.7);
+                    }
                 }
                 else
                 {
@@ -130,9 +146,10 @@ Shader "TF/Water"
                     half men = smoothstep(0.965, 0.99, i.uv.y);
                     col = lerp(col, _FoamColor.rgb, men * 0.85);
                     alpha = max(alpha, men * 0.8);
+                    alpha *= lerp(1.0, smoothstep(0.018, 0.045, thick), _Pool); // (no water where the bank stands right behind the glass)
                 }
                 // contact foam with objects
-                half contact = 1.0 - smoothstep(0.0, 0.03 * max(1.0, _Unit * 0.5), thick);
+                half contact = (1.0 - _Pool) * (1.0 - smoothstep(0.0, 0.03 * max(1.0, _Unit * 0.5), thick));
                 col = lerp(col, _FoamColor.rgb, contact * 0.5 * up);
 
                 half fres = pow(1.0 - saturate(dot(N, V)), 3.0);

@@ -100,6 +100,10 @@ TF_MODE=terra Tools/lan.sh             # two players: the client lets animals in
 Tools/run.sh -tf_test scape            # the 16 finished aquascapes, front + side (sc_NN, sd_NN; -tf_from -tf_to), build time, triangles: SCAPE OK (pics) / FAIL
                                        # -tf_what fit (what sticks out of the glass, no pictures), items (every piece), build (-tf_scape N: by hand, snap, reward, save), job (-tf_from -tf_to: a job with each, can all dirt be reached), store
 TF_MODE=scape Tools/lan.sh             # two players in a job with a full tank: same pieces, same dirt from the first second, the client scrubs: SCAPEHOST OK, SCAPEJOIN OK, identical "fresh" and "late" sums
+Tools/run.sh -tf_test viv              # the nine finished vivariums with everybody at home: front, side, water line, each animal close up (va_ vb_ vc_ vd_N; -tf_from -tf_to), company, climate, what sticks out of the glass: VIV OK (pics) / FAIL
+                                       # -tf_what shop (from the box to a whole little world), job | setup (-tf_loc N -tf_scape 16..24), store (Scales & Tails). Where each turns up as a job: scape -tf_what job -tf_from 16
+TF_MODE=viv Tools/lan.sh               # two players: the guest fills the pool, lets crabs, fish and shrimp in, feeds them: VIVHOST OK, VIVJOIN OK, identical "sums"
+Tools/run.sh -tf_test vansign          # the lettering on the van and the water trailer, both sides: does every line stay inside its field (van_*): VAN OK / FAIL
 Tools/run.sh -tf_test looks            # every wallpaper and floor, shop and back room, + the Interior tab (lk_*; -tf_from / -tf_to): LOOKS OK / FAIL
 Tools/run.sh -tf_test toollook -tf_what hand # every hand tool in every tier (th_*); -tf_what use = sponge, brush, vac, net at work (tu_*); water = siphon, washer, hose, mop (tw_*): TOOLLOOK OK / FAIL
 TF_MODE=tool Tools/lan.sh              # two players: the client uses every tool, the host watches (tc_*): TOOLHOST OK, identical "sums"
@@ -252,6 +256,11 @@ Tools/run.sh -tf_test netui            # host addresses (pause, Crew app) + join
 * **Aquascapes** ([`docs/AQUASCAPES.md`](docs/AQUASCAPES.md)): 75 realistic pieces (`PM.S_*`, `PropArt.IsNatural`) from Blender (`Resources/Scape/*.bytes`) with their own shader (`TF_Natural`, material `NatArt.Mat`; the mesh's UV says
   which texture slice a triangle wears, > 31 = a leaf). `Game/Scapes.cs` = the 16 finished pictures (`ScapeDef`: tank, floor, wall, `parts`, `set` = signature pieces) and everything that reads them: `Snap` (building), `Complete` (reward),
   `Keep` (stone stays inside the glass; leaves are cut by the shader: `DirtSurface.Glass`), `Reachable` (dirt only where a player can see it), `For(job)` / `Dress` (jobs: `Scapes.JobBit` in `JobOffer.tasks`). `World.S_Scape` puts one into a tank. Positions are seen from the front: x right, y away.
+* **Vivariums** ([`docs/VIVARIUMS.md`](docs/VIVARIUMS.md)): a terrarium with a pool: `Water.Land` **and** `TankSpec.viv` > 0 (1 pool in front, 2 at the side, 3 stream, 4 island; `spec.brack` = brackish). `TankRt.Land` = has land,
+  `Viv` = has a pool too, `Dry` = a terrarium without one, `Wet` = the water in it: `t.type` stays `Water.Land`, so ask `Wet` / `Dry` before you treat `level` or `murk`. The ground is `VivShape` (`Art/VivView.cs`; the same
+  numbers in `Tools/blender/s_banks.py`): stand things on `TankView.BedY(x, z)` / `StandY`, the surface is `FloatLocal`, `PoolDeep` = the deepest spot. Pool fish: `CritterSim.StepPool`; land animals: `Critter.water` (0 stays dry, 1 walks
+  through, 2 swims, 3 runs across) and `Critter.pool` (the water it needs); `FishAgent.wet` 5 swims, 6 runs on water, 7 hangs over a branch (`TerraMap.perches`). Who gets along: `Data/Community.cs`; server: `Game/WorldViv.cs` (pump, harmony).
+  Pump = `EquipType.AirPump` with `.Ld()`; `Art/FallView.cs` = the running water. Finished ones: `Scapes.All` with `viv` > 0 (`ScapeDef.fish` = the tenants), jobs `TerraJobs.MakeViv` (`Scapes.VivBit`, `JobOffer.Viv`).
 * **The town is kept between trips** (`Game/TownKeep.cs`): `BuildTown` (Town.cs, in small steps with `yield return`) runs once, behind the title
   screen (`Locations.Warm`) or on the first load, under its own root "Town". `Town(root, info)` then only moves it under the new location, hides
   the active job's lot, and switches stations and lights off at a job (`Interact.enabled`, so check that when you look for an `Interact`).
@@ -417,7 +426,7 @@ Tools/run.sh -tf_test netui            # host addresses (pause, Crew app) + join
 * Town colliders: the van's box test hits everything on Default / Glass / Interact / PlayerBlock. Keep the driveway in
   front of the shop (x −14…8, z 8…13) free of solids, or the van can't swing out (a sign and a lamp there blocked it).
 * A packed custom tank (`ItemDB.PackSpec` v3) is a NEGATIVE number: test it with `!= -1`, never with `>= 0`. The format is full: a 26th backdrop or a
-  9th shape needs a new one. Terrariums have a format of their own (v4: positive, bit 29 set, bit 30 clear; `ItemDB.IsLandSpec`), sizes in 10 cm steps.
+  9th shape needs a new one. Terrariums have a format of their own (v4: positive, bit 29 set, bit 30 clear; `ItemDB.IsLandSpec`), sizes in 10 cm steps; vivariums another (v5: bit 28 set, 29 and 30 clear).
 * `spec.substrate & 63` = the floor, bit 64 = the floor is out. A display tank in a store that isn't part of the world has its own `TankRt` with `local` props (`LocalTank`).
 * A model with thousands of faces (a floor or backdrop sample) needs `mb.keepFlush = true`, or `NoFights` compares them all for minutes. A `while` loop
   that walks along a wall must step past an edge (`+ 0.001f`), not onto it: float rounding once hung the game in the temple wall.

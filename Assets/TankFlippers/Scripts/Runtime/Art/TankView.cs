@@ -25,6 +25,9 @@ namespace TF
         /// living-room tank. Saved in the stand byte's high bits.</summary>
         public int big;
         public float K => big > 1 ? big : 1f;
+        /// <summary>A vivarium's ground (VivShape: 0 = no pool, 1 shore in front, 2 at the side, 3 a brook, 4 an island) and whether its pool is
+        /// brackish. Only together with Water.Land. Saved in the last byte of the spec.</summary>
+        public int viv; public bool brack;
         /// <summary>The inner glass box in real metres.</summary>
         public Vector3 WorldSize => size * K;
     }
@@ -41,7 +44,7 @@ namespace TF
         public DirtSurface gravel;
         public Transform[] slots = new Transform[6];      // by EquipType
         public BoxCollider waterVolume;                   // trigger covering the inside (layer Water)
-        public BoxCollider substrateCol;
+        public Collider substrateCol;
         public float baseY;      // local y of substrate top
         public float glassBottom;// local y of glass bottom
         public float level = 1f; // 0..1
@@ -208,22 +211,24 @@ namespace TF
                     float n = Tex.Fbm(x * 4f + 3, z * 4f, seed, 3);
                     return baseH * (0.75f + back * 0.6f) + (n - 0.5f) * baseH * 0.35f;
                 };
+                float reach = baseH * 2f + 0.02f;
+                if (Viv) { subHf = VivGround(); baseH = vivFloor / 0.9f; reach = vivLine + 0.14f; }
                 substrateType = spec.substrate & 63; substrateH = baseH;
                 var g = Mats.MakeObj("Substrate", SubstrateMesh(substrateType, out var growth, out float sway), BedMat(substrateType), transform, false);
                 substrateObj = g;
                 g.GetComponent<MeshRenderer>().receiveShadows = true;
                 baseY = glassBottom + baseH * 0.9f;
-                substrateCol = g.AddComponent<BoxCollider>();
-                substrateCol.center = new Vector3(0, glassBottom + baseH * 0.5f, 0);
-                substrateCol.size = new Vector3(s.x - 0.01f, baseH, s.z - 0.01f);
+                if (Viv) VivCollider(g);
+                else { var bed = g.AddComponent<BoxCollider>(); bed.center = new Vector3(0, glassBottom + baseH * 0.5f, 0); bed.size = new Vector3(s.x - 0.01f, baseH, s.z - 0.01f); substrateCol = bed; }
                 gravel = g.AddComponent<DirtSurface>();
                 gravel.label = FloorArt.Get(substrateType).name;
                 gravel.stones = true;
                 gravel.owner = this;
-                gravel.Setup(g.GetComponent<MeshRenderer>(), new Vector3(-s.x * 0.5f, glassBottom - 0.01f, -s.z * 0.5f), new Vector3(s.x, baseH * 2f + 0.02f, s.z),
+                gravel.Setup(g.GetComponent<MeshRenderer>(), new Vector3(-s.x * 0.5f, glassBottom - 0.01f, -s.z * 0.5f), new Vector3(s.x, reach, s.z),
                     Mathf.Clamp(Mathf.RoundToInt(s.x * 70), 16, 128), 1, Mathf.Clamp(Mathf.RoundToInt(s.z * 70), 12, 96));
                 g.layer = Layers.Prop;
                 Growth(growth, sway);
+                if (Viv) BuildPoolBed();
                 if ((spec.substrate & 64) != 0) ApplyGravelOut(1f);
                 if (shaped) BuildBulgeFloor(baseH);
             }
@@ -275,8 +280,8 @@ namespace TF
                 vol.layer = Layers.Water;
                 waterVolume = vol.AddComponent<BoxCollider>();
                 waterVolume.isTrigger = true;
-                waterVolume.center = new Vector3(0, glassBottom + s.y * 0.5f, 0);
-                waterVolume.size = new Vector3(s.x - 0.01f, s.y, s.z - 0.01f);
+                float wv = Viv ? vivLine : s.y; waterVolume.center = new Vector3(0, glassBottom + wv * 0.5f, 0);
+                waterVolume.size = new Vector3(s.x - 0.01f, wv, s.z - 0.01f);
             }
 
             // ------------------------------------------------ glass panes
@@ -826,7 +831,7 @@ namespace TF
         /// Deterministic from the seed; visual only (the collider stays a box).</summary>
         Mesh SubstrateMesh(int type, out Mesh growth, out float sway)
         {
-            var s = spec.size; var hf = subHf; var def = FloorArt.Get(type);
+            var s = spec.size; var hf = Viv ? VivSoil(subHf) : subHf; var def = FloorArt.Get(type);
             if (def.tile != null) return TerraFloor.Build(type, s.x, s.z, glassBottom, hf, spec.seed, out growth, out sway);
             bool coarse = def.coarse, pond = spec.Pond;
             bool sides = coarse && def.density > 0 && !shaped && !pond;
@@ -1016,7 +1021,7 @@ namespace TF
                 substrateType = type;
                 var mf = substrateObj.GetComponent<MeshFilter>();
                 gravel.label = FloorArt.Get(type).name;
-                if (mf != null) { var old = mf.sharedMesh; mf.sharedMesh = SubstrateMesh(type, out var growth, out float sway); if (old != null) Destroy(old); substrateObj.GetComponent<MeshRenderer>().sharedMaterial = BedMat(type); Growth(growth, sway); }
+                if (mf != null) { var old = mf.sharedMesh; mf.sharedMesh = SubstrateMesh(type, out var growth, out float sway); if (old != null) Destroy(old); substrateObj.GetComponent<MeshRenderer>().sharedMaterial = BedMat(type); Growth(growth, sway); if (Viv && poolBed != null) { poolBed.SetActive(false); Destroy(poolBed); poolBed = null; BuildPoolBed(); } }
             }
             ApplyGravelOut(out01);
         }
@@ -1037,13 +1042,13 @@ namespace TF
 
         public void SetWater(float lvl, float murkiness, Water type)
         {
-            level = Land ? 0 : Mathf.Clamp01(lvl); murk = Land ? 0 : Mathf.Clamp01(murkiness); waterType = Land ? Water.Land : type;
+            bool dry = Land && !Viv; level = dry ? 0 : Mathf.Clamp01(lvl); murk = dry ? 0 : Mathf.Clamp01(murkiness); waterType = Land ? Water.Land : type;
         }
 
         void Update()
         {
             if (waterTf == null) return;
-            if (Land) { if (waterRenderer.enabled) waterRenderer.enabled = false; UpdateLed(); UpdateTerra(); return; }
+            if (Land) { if (Viv) UpdatePool(); else if (waterRenderer.enabled) waterRenderer.enabled = false; UpdateLed(); UpdateTerra(); return; }
             if (shownLevel < 0) shownLevel = level;
             shownLevel = Mathf.MoveTowards(shownLevel, level, Time.deltaTime * 0.5f);
             float h = spec.size.y * 0.92f * shownLevel;

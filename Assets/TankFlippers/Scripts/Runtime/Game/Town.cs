@@ -92,7 +92,7 @@ namespace TF
             mb.RoundBox(Vector3.zero, new Vector3(size.x, size.y, 0.1f), 0.04f, bg, 1);
             mb.Box(new Vector3(0, 0, -0.015f), new Vector3(size.x + 0.1f, size.y + 0.1f, 0.08f), edge);
             var go = EnvArt.Obj("Sign", mb, root, pos, yaw, false);
-            Label(go.transform, text, new Vector3(0, 0, 0.056f), 0, textSize, textC, glow);
+            FitSign(Label(go.transform, text, new Vector3(0, 0, 0.056f), 0, textSize, textC, glow), size.x * 0.92f, textSize);
         }
 
         static Rect MM(float x0, float z0, float x1, float z1) => Rect.MinMaxRect(x0, z0, x1, z1);
@@ -537,7 +537,8 @@ namespace TF
             info.storeSlots.Add(slot);
             var tv = TankView.Build(root, spec, pos, yaw, 600 + info.storeTanks.Count);
             info.storeTanks.Add(tv.transform);
-            if (sp.critter != null) TerraDisplay(tv, biome, new System.Random(spec.seed), sp, count, props, scape);
+            if (spec.viv > 0) VivDisplay(tv, new System.Random(spec.seed), scape);
+            else if (sp.critter != null) TerraDisplay(tv, biome, new System.Random(spec.seed), sp, count, props, scape);
             else
             {
                 tv.SetWater(0.95f, 0f, spec.water);

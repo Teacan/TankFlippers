@@ -45,7 +45,7 @@ namespace TF
             }
             for (int i = from; i < Scapes.All.Length && i <= to; i++)
             {
-                var sc = Scapes.All[i]; var spec = sc.Spec(new TankSpec { standHeight = 0.75f, seed = 11 + i }); sw.Restart(); var tv = TankView.Build(world, spec, new Vector3(0, 0, -3f), 0, 0); long a = sw.ElapsedMilliseconds; var lt = tv.gameObject.AddComponent<LocalTank>(); lt.tank = tv; lt.AddScape(sc); long ms = sw.ElapsedMilliseconds;
+                var sc = Scapes.All[i]; if (sc.viv > 0) continue; var spec = sc.Spec(new TankSpec { standHeight = 0.75f, seed = 11 + i }); sw.Restart(); var tv = TankView.Build(world, spec, new Vector3(0, 0, -3f), 0, 0); long a = sw.ElapsedMilliseconds; var lt = tv.gameObject.AddComponent<LocalTank>(); lt.tank = tv; lt.AddScape(sc); long ms = sw.ElapsedMilliseconds;
                 if (sc.land) { tv.SetWater(0, 0, Water.Land); tv.SetHeat(1, true); var (lc, lk) = TankLight.Look(ItemDB.LandEquip(EquipType.Light, 2).model); tv.SetLed(true, lc, lk); } else { tv.SetWater(0.96f, 0f, Water.Fresh); if (!sc.open) lt.AddGear(EquipType.Light, PM.LightBar); tv.SetLed(true, Color.white, 1f); foreach (var n in sc.fish) lt.AddFish(FishDB.ByName(n), n == "Neon Tetra" ? 9 : 2); }
                 var s = spec.size; Vector3 T(float x, float y, float z) => tv.transform.TransformPoint(new Vector3(x, tv.glassBottom + y, z)); float fov = 40; Boot.Cam.fieldOfView = fov; float far = Mathf.Max(s.x * 0.56f / 1.7778f, s.y * 0.6f) / Mathf.Tan(fov * 0.5f * Mathf.Deg2Rad) + s.z * 0.5f; string id = i.ToString("00");
                 Log(id + " " + sc.name + ": tank " + a + " ms, scape " + (ms - a) + " ms, " + Tris(lt) / 1000 + "k triangles, " + sc.parts.Length + " pieces"); Fit(sc, tv);
@@ -62,7 +62,7 @@ namespace TF
             float hx = tv.spec.size.x * 0.5f, hz = tv.spec.size.z * 0.5f, top = tv.glassBottom + tv.spec.size.y; int k = 0; bool ok = true;
             foreach (var pv in tv.decorRoot.GetComponentsInChildren<PropView>())
             {
-                if (k >= sc.parts.Length) break; var m = pv.mf.sharedMesh; var v = m.vertices; var uv = m.uv; float L = 0, R = 0, F = 0, B = 0, T = 0, lx = 0, lz = 0, low = -1; int leaf = 0;
+                if (k >= sc.parts.Length) break; if (sc.viv > 0 && Rides.Afloats(pv.model)) { k++; continue; } var m = pv.mf.sharedMesh; var v = m.vertices; var uv = m.uv; float L = 0, R = 0, F = 0, B = 0, T = 0, lx = 0, lz = 0, low = -1; int leaf = 0;
                 for (int i = 0; i < v.Length; i++)
                 {
                     var p = tv.WorldToLocal(pv.mf.transform.TransformPoint(v[i])); float ex = Mathf.Abs(p.x) - hx, ez = Mathf.Abs(p.z) - hz;
@@ -81,7 +81,7 @@ namespace TF
         {
             var w = World.I; ulong me = NetBoot.LocalId; int si = int.Parse(Boot.Arg("scape", "1")); var s = Scapes.All[si]; var old = FirstTank(); var pos = w.root.InverseTransformPoint(old.v.transform.position); float yaw = old.v.transform.eulerAngles.y - w.root.eulerAngles.y;
             foreach (var x in new List<FishRt>(w.fish.Values)) if (x.c == FC.Tank && x.cid == old.id) w.S_RemoveFish(x); int oid = old.id; Cmd(x => x.B(TF.Cmd.SellTank).I(oid)); yield return new WaitForSeconds(0.4f);
-            var t = w.S_SpawnTank(s.Spec(new TankSpec { standHeight = 0.75f, seed = 5 }), pos, yaw, s.land ? 0f : 0.95f, 0f, s.land ? Water.Land : Water.Fresh, 5, 0, true); w.Flush(); int tid = t.id; yield return new WaitForSeconds(0.3f);
+            var t = w.S_SpawnTank(s.Spec(new TankSpec { standHeight = 0.75f, seed = 5 }), pos, yaw, s.land && s.viv == 0 ? 0f : 0.95f, 0f, s.land ? Water.Land : Water.Fresh, 5, 0, true); w.Flush(); int tid = t.id; yield return new WaitForSeconds(0.3f);
             int xp0 = Meta.I.xp, st0 = Meta.I.stats[(int)Stat.Scapes]; float hz = s.size.z * 0.5f; float want = t.v.transform.eulerAngles.y;
             for (int i = 0; i < s.set.Length; i++)
             {
@@ -144,7 +144,7 @@ namespace TF
         {
             Options.Name = "HostHank"; Options.Char = TestChar(0); Session.Delete(8); Session.Host(8, true); yield return WaitGame(); var w = World.I; w.TestHoldNpc = true; Meta.I.tutorialDone = true; Meta.I.xp = 9000; w.S_Meta(); w.Flush();
             int i = int.Parse(Boot.Arg("scape", "9")); var s = Scapes.All[i]; JobOffer j = null; int[] land = TerraJobs.Places, wet = { 1, 2, 3, 4, 6, 7, 8 };
-            for (int k = 0; k < 6000 && j == null; k++) { var pl = s.land ? land : wet; int loc = pl[k % pl.Length]; var r = new System.Random(k * 7919 + i); var o = s.land ? TerraJobs.Make(loc, r, 9) : Jobs.Make(loc, r, 9); if (Scapes.For(o) == i) j = o; }
+            for (int k = 0; k < 6000 && j == null; k++) { var pl = s.land ? land : wet; int loc = pl[k % pl.Length]; var r = new System.Random(k * 7919 + i); var o = s.viv > 0 ? TerraJobs.MakeViv(loc, r, 9) : s.land ? TerraJobs.Make(loc, r, 9) : Jobs.Make(loc, r, 9); if (Scapes.For(o) == i) j = o; }
             float t0 = 0; while (NetPlayer.All.Count < 2 && t0 < 40) { t0 += Time.deltaTime; yield return null; } yield return new WaitForSeconds(2f); HUD.CloseAllPopups();
             Meta.I.board.Insert(0, j); w.S_Meta(); w.Flush(); Cmd(x => x.B(TF.Cmd.AcceptJob).I(0)); yield return new WaitForSeconds(0.5f); Cmd(x => x.B(TF.Cmd.Travel).I(1)); while (w.locId == 0) yield return null; yield return new WaitForSeconds(1.5f); HUD.CloseAllPopups();
             var t = ScapeTank(s); string a = ScapeSums(t, out int n, out long d0); Log("host: " + s.name + ", " + n + " of " + s.parts.Length + " pieces" + (n == s.parts.Length ? "  SCAPEHOST OK (pieces)" : "  SCAPEHOST FAIL (pieces)")); Log("host fresh sums " + a);
@@ -168,7 +168,7 @@ namespace TF
             for (int i = from; i < Scapes.All.Length && i <= to; i++)
             {
                 var s = Scapes.All[i]; JobOffer j = null; var where = new SortedSet<int>(); int tries = 0;
-                for (int k = 0; k < 6000; k++) { var pl = s.land ? land : wet; int loc = pl[k % pl.Length]; var r = new System.Random(k * 7919 + i); var o = s.land ? TerraJobs.Make(loc, r, 9) : Jobs.Make(loc, r, 9); if (Scapes.For(o) != i) continue; where.Add(loc); tries++; if (j == null || j.junk == 0 && o.junk > 0) j = o; }
+                for (int k = 0; k < 6000; k++) { var pl = s.land ? land : wet; int loc = pl[k % pl.Length]; var r = new System.Random(k * 7919 + i); var o = s.viv > 0 ? TerraJobs.MakeViv(loc, r, 9) : s.land ? TerraJobs.Make(loc, r, 9) : Jobs.Make(loc, r, 9); if (Scapes.For(o) != i) continue; where.Add(loc); tries++; if (j == null || j.junk == 0 && o.junk > 0) j = o; }
                 if (j == null) { Bk(s.name + ": no job has it", false); continue; }
                 var w = World.I; Meta.I.board.Insert(0, j); w.S_Meta(); if (i == from) { Phone.Open(); yield return new WaitForSeconds(0.3f); Phone.I.GoPublic(1); yield return new WaitForSeconds(0.5f); yield return Boot.Shot("sj_offer"); Phone.I.Close(); }
                 Log(i + " " + s.name + " at " + string.Join(",", where) + " (" + tries + " of 6000 offers): \"" + j.title + "\" $" + j.pay + " / " + j.blurb); Cmd(x => x.B(TF.Cmd.AcceptJob).I(0)); yield return new WaitForSeconds(0.5f); Cmd(x => x.B(TF.Cmd.Travel).I(1)); yield return new WaitForSeconds(2.6f); HUD.CloseAllPopups(); w = World.I; w.TestHoldNpc = true;
@@ -188,7 +188,7 @@ namespace TF
                 foreach (var p in w.props.Values) if (p.tank == t.id && p.slot < 0 && p.v.dirt != null && PropArt.IsNatural(p.def.model)) { float cl = p.v.dirt.Clean01; sum += cl; n++; if (cl < 0.93f) left += p.def.name + " " + Mathf.RoundToInt(cl * 100) + "%  "; }
                 Bk("brush reaches " + Mathf.RoundToInt(sum / Mathf.Max(1, n) * 100) + "% of the dirt on " + n + " pieces" + (left.Length > 0 ? " (" + left.Trim() + ")" : ""), n > 0 && sum / n > 0.93f);
                 for (int k = 0; k < 4; k++) if (t.v.panes[k] != null) { t.v.panes[k].ClearLayer(0); t.v.panes[k].ClearLayer(1); } if (t.v.gravel != null) t.v.gravel.ClearLayer(-1); if (t.v.backDirt != null) t.v.backDirt.ClearLayer(-1);
-                if (!s.land) { t.murk = 0; t.v.SetWater(t.level, 0, t.type); } yield return new WaitForSeconds(0.4f); yield return Boot.Shot("sj_" + i.ToString("00") + "_clean"); Log("  task decor " + Mathf.RoundToInt(Meta.I.prog[(int)Task.Decor] * 100) + "%");
+                if (!s.land || s.viv > 0) { t.murk = 0; t.v.SetWater(t.level, 0, t.type); } yield return new WaitForSeconds(0.4f); yield return Boot.Shot("sj_" + i.ToString("00") + "_clean"); Log("  task decor " + Mathf.RoundToInt(Meta.I.prog[(int)Task.Decor] * 100) + "%");
                 Cmd(x => x.B(TF.Cmd.Travel).I(0)); yield return new WaitForSeconds(3f); HUD.CloseAllPopups();
             }
         }

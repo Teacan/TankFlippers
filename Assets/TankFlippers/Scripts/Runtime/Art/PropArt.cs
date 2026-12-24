@@ -115,9 +115,9 @@ namespace TF
         }
 
         /// <summary>A model from Blender (terrariums): it has the enum's name in Resources/Terra.</summary>
-        public static bool IsBlend(PM m) => m >= PM.TCorkTunnel && m <= PM.CritterBox || m == PM.TCritterMix || IsNatural(m);
+        public static bool IsBlend(PM m) => m >= PM.TCorkTunnel && m <= PM.CritterBox || m == PM.TCritterMix || m == PM.TPoolPump || m == PM.TRiverPump || IsNatural(m);
         /// <summary>A piece of an aquascape: real textures (NatArt) instead of flat colours, and a hull of its own to touch.</summary>
-        public static bool IsNatural(PM m) => m >= PM.S_ZenStones && m <= PM.S_MMiniChristmas;
+        public static bool IsNatural(PM m) => m >= PM.S_ZenStones && m <= PM.S_MMiniChristmas || m >= PM.S_Waterfall && m <= PM.S_GiantPad;
         /// <summary>What a prop's model is drawn with. `dry` = nothing on it moves (on a shelf, in a picture, behind the glass of a terrarium).</summary>
         public static Material Mat(PM m, bool dry = false) => IsNatural(m) ? dry || ItemDB.ByModel(m)?.land == true ? NatArt.Still : NatArt.Mat : PropView.IsPlant(m) ? Mats.VertexCullOff : Mats.Vertex;
         /// <summary>Broken gear: sooty at the top, dull all over, and nothing on it glows.</summary>

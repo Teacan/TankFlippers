@@ -47,7 +47,7 @@ namespace TF
         public static List<FishSpecies> Pick(System.Random r, Biome biome, int n, int minRarity, int maxRarity, float maxLen = 9f)
         {
             var pool = new List<FishSpecies>();
-            foreach (var s in FishDB.All) if (s.critter != null && s.cat == FishCat.Normal && s.critter.biome == biome && (int)s.rarity >= minRarity && (int)s.rarity <= maxRarity && s.length <= maxLen) pool.Add(s);
+            foreach (var s in FishDB.All) if (s.critter != null && s.critter.pool == Water.None && s.cat == FishCat.Normal && s.critter.biome == biome && (int)s.rarity >= minRarity && (int)s.rarity <= maxRarity && s.length <= maxLen) pool.Add(s);
             pool.Sort((a, b) => a.rarity != b.rarity ? a.rarity.CompareTo(b.rarity) : a.id.CompareTo(b.id));
             var res = new List<FishSpecies>();
             for (int i = 0; i < n && pool.Count > 0; i++) { int k = Mathf.Clamp(Mathf.FloorToInt((i + (float)r.NextDouble() * 0.9f) / n * pool.Count), 0, pool.Count - 1); res.Add(pool[k]); pool.RemoveAt(k); }
@@ -80,6 +80,23 @@ namespace TF
             return lt;
         }
 
+        /// <summary>A display vivarium: one of the finished ones with everybody who lives in it, or (the designer's preview) a few rocks, plants and tenants wherever its shore happens to be.</summary>
+        public static LocalTank VivDisplay(TankView tv, System.Random r, ScapeDef scape = null)
+        {
+            tv.SetWater(0.95f, 0f, Water.Land); var lt = tv.gameObject.AddComponent<LocalTank>(); lt.tank = tv; var s = tv.spec.size; lt.AddGear(EquipType.Heater, PM.THeatLamp); lt.AddGear(EquipType.Light, PM.TUVStrip); lt.AddGear(EquipType.AirPump, s.x > 1.4f ? PM.TRiverPump : PM.TPoolPump); tv.SetHeat(1, true);
+            var folk = new List<string>();
+            if (scape != null) { lt.AddScape(scape); folk.AddRange(scape.fish); }
+            else
+            {
+                // `d` = metres from the shoreline (more than 0: on land), `back` = rather far away from the front pane
+                void Put(PM m, float d, bool back) { float best = 9f; var at = Vector3.zero; for (int i = 0; i < 90; i++) { float x = ((float)r.NextDouble() - 0.5f) * s.x * 0.74f, z = ((float)r.NextDouble() - 0.5f) * s.z * 0.6f + tv.backInset * 0.5f, e = Mathf.Abs(VivShape.Shore(tv.spec.viv, s, tv.spec.seed, x, z) - d) + (back ? z + s.z * 0.5f : s.z * 0.5f - z) * 0.12f; foreach (var o in put) { var q = new Vector2(o.x - x, o.z - z); if (q.magnitude < 0.24f) e += 0.24f - q.magnitude; } if (e < best) { best = e; at = new Vector3(x, 0, z); } } put.Add(at); lt.AddDecor(m, at, r.Next(-25, 26)); }
+                put.Clear(); bool big = s.x >= 1.1f && s.y >= 0.6f; Put(s.y >= 0.95f && s.x >= 1f ? PM.S_WaterfallTall : big ? PM.S_Waterfall : PM.S_BaskStones, 0.1f, true); Put(PM.S_ShoreRoot, 0.02f, false); Put(big ? PM.S_Monstera : PM.S_PeaceLily, 0.14f, true); Put(PM.S_PebbleShore, -0.01f, false); Put(PM.S_PondLily, -0.15f, false);
+                if (s.x > 1.4f) { Put(PM.S_Taro, 0.16f, true); Put(PM.S_JungleMix, 0.12f, true); Put(PM.S_GiantPad, -0.16f, false); } var rows = s.x >= 1.3f ? new[] { "Painted Turtle", "Zebra Danio", "Zebra Danio", "Zebra Danio", "Zebra Danio" } : new[] { "Vampire Crab", "Vampire Crab", "Chili Rasbora", "Chili Rasbora", "Chili Rasbora", "Chili Rasbora" }; folk.AddRange(rows);
+            }
+            foreach (var n in folk) if (FishDB.ByName(n) is FishSpecies f) lt.AddFish(f, 1); return lt;
+        }
+        static readonly List<Vector3> put = new List<Vector3>();
+
         static TankSpec TerraSpec(Vector3 size, Biome b, int n, int frame, int stand, float sh, System.Random r)
             => Spec(size, frame, stand, sh, TerraSets.Floors[(int)b][n % TerraSets.Floors[(int)b].Length], TerraSets.Walls[(int)b][n % TerraSets.Walls[(int)b].Length], Water.Land, r);
 
@@ -102,15 +119,20 @@ namespace TF
             for (int i = 0; i < 3; i++) EnvArt.Obj("CeilLamp", EnvArt.CeilingLamp(C("f4e8c8")), root, new Vector3(CX - 4f + i * 4f, 3.6f, 31f), 0, false);
             var r = new System.Random(rng.Next());
 
-            // the long wall: two deserts, two woodlands
+            // the long wall: two deserts, two vivariums, two woodlands
             int k = 0;
+            for (int v = 0; v < 2; v++)
+            {
+                var sc = System.Array.Find(Scapes.All, x => x.name == (v == 0 ? "Crab Brook" : "Turtle Pond")); var sp = FishDB.ByName(sc.fish[0]); var spec = TerraSpec(sc.size, sc.biome, 0, 0, 1, 0.78f, r);
+                FishTank(root, info, sp, spec, new Vector3(X1 - 1.2f - (2 + v) * 2.16f, 0, Z1 - 0.62f), 180, 1, false, sc.biome, 0, sc); yield return null;
+            }
             foreach (var b in new[] { Biome.Desert, Biome.Woodland })
                 foreach (var sp in TerraSets.Pick(r, b, 2, 0, 2))
                 {
                     var spec = TerraSpec(new Vector3(1.4f, 0.55f, 0.55f), b, k, k % 2 == 0 ? 1 : 0, 1, 0.78f, r); spec.seed = 40 + k;
-                    FishTank(root, info, sp, spec, new Vector3(X1 - 1.5f - k * 3.36f, 0, Z1 - 0.62f), 180, sp.length > 0.5f ? 1 : 2, false, b, 3, k == 3 ? Scapes.All[13] : null); k++; yield return null;
+                    FishTank(root, info, sp, spec, new Vector3(X1 - 1.2f - (k < 2 ? k : k + 2) * 2.16f, 0, Z1 - 0.62f), 180, sp.length > 0.5f ? 1 : 2, false, b, 3, k == 3 ? Scapes.All[13] : null); k++; yield return null;
                 }
-            Label(root, "DESERT", new Vector3(X1 - 3.2f, 2.6f, Z1 - 0.12f), 180, 0.34f, H("b0642a")); Label(root, "WOODLAND", new Vector3(X0 + 3.2f, 2.6f, Z1 - 0.12f), 180, 0.34f, H("6a5a2a"));
+            Label(root, "DESERT", new Vector3(X1 - 2.28f, 2.6f, Z1 - 0.12f), 180, 0.34f, H("b0642a")); Label(root, "LAND + WATER", new Vector3(X1 - 6.6f, 2.6f, Z1 - 0.12f), 180, 0.34f, H("1f7a8a")); Label(root, "WOODLAND", new Vector3(X1 - 10.92f, 2.6f, Z1 - 0.12f), 180, 0.34f, H("6a5a2a"));
             // three towers of rainforest on the right
             k = 0;
             foreach (var sp in TerraSets.Pick(r, Biome.Rainforest, 3, 0, 2, 0.4f))
@@ -143,7 +165,7 @@ namespace TF
                 int next = 0;
                 foreach (var face in new[] { -1f, 1f })
                 {
-                    var stock = g == 1 ? decor : face < 0 ? front : beds; if (g == 0) next = 0; int per = stock == beds ? Mathf.Max(5, (beds.Count + 2) / 3) : stock == decor ? Mathf.Max(Per, (decor.Count + 5) / 6) : Per;
+                    var stock = g == 1 ? decor : face < 0 ? front : beds; if (g == 0) next = 0; int per = stock == beds ? Mathf.Max(5, (beds.Count + 2) / 3) : stock == decor ? Mathf.Max(Per, (decor.Count + 5) / 6) : Mathf.Max(Per, (front.Count + 2) / 3);
                     for (int lv = GL - 1; lv >= 0; lv--)
                         for (int i = 0; i < per && next < stock.Count; i++)
                         {
@@ -163,7 +185,7 @@ namespace TF
             // the counter
             var ct = new MB(); TownArt.CounterTill(ct, 2.4f, moss, C("f0e2c0")); EnvArt.Obj("Counter", ct, root, new Vector3(X0 + 2.5f, 0, Z0 + 1.9f), 90);
             info.keepers.Add(new Keeper { pos = new Vector3(X0 + 1.3f, 0, Z0 + 1.9f), yaw = 90, look = 17, store = StoreScales,
-                lines = new[] { "Welcome to Scales & Tails! Mind the tail.", "Everything here has lungs. Please don't pour water in.", "Lamp on one side, shade on the other. That's the whole secret.", "The gecko on the roof isn't for sale. I asked.", "Frogs want fog. Dragons want beach. Easy.", "If you hear a chirp, that's lunch." } });
+                lines = new[] { "Welcome to Scales & Tails! Mind the tail.", "Everything here has lungs. Please don't pour water in. Except into the two by the back wall: those have a pool.", "Crabs, shrimp, tiny fish: the best neighbours in the world. Newts: lovely, as long as nobody else has skin.", "Lamp on one side, shade on the other. That's the whole secret.", "The gecko on the roof isn't for sale. I asked.", "Frogs want fog. Dragons want beach. Easy.", "If you hear a chirp, that's lunch." } });
             Label(root, "Lamp, UV, water bowl, a place to hide. Then the animal!", new Vector3(X0 + 0.12f, 2.35f, Z0 + 2.2f), 90, 0.14f, H("4a5a2a"));
             EnvArt.Obj("Plant", EnvArt.PottedPlant(r, 1.3f), root, new Vector3(X0 + 0.7f, 0, Z0 + 4.0f), 0); EnvArt.Obj("Plant", EnvArt.PottedPlant(r, 1.1f), root, new Vector3(X1 - 0.6f, 0, Z1 - 2.3f), 0);
             EnvArt.Obj("Rug", EnvArt.Rug(new Vector2(2.4f, 1.5f), moss, sand), root, new Vector3(CX, 0, Z0 + 1.3f), 0, false);

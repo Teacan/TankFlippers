@@ -17,6 +17,8 @@ namespace TF
         public bool Has(Task t) => (tasks & (1 << (int)t)) != 0;
         /// <summary>A brand-new bare tank to set up from scratch (gravel, decor, gear, water, fish).</summary>
         public bool Setup => Has(Task.Stock);
+        /// <summary>The client's (first) tank is a vivarium: land, a pool, and everybody who lives in and around it.</summary>
+        public bool Viv => water == Water.Land && (tasks & Scapes.VivBit) != 0;
         /// <summary>A night job (poaching on the lake, a fish heist): no pay, the loot is hot fish.</summary>
         public bool Night => Has(Task.Poach) || Has(Task.Heist);
 

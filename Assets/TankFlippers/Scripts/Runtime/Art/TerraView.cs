@@ -56,6 +56,7 @@ namespace TF
             // (a light bar on the hinge line and a lamp behind it would collide: the bar moves to the front of the fixed half, the lamp to its back)
             slots[(int)EquipType.Heater].localPosition = new Vector3(hx, topY, -s.z * 0.5f + 0.092f * slots[(int)EquipType.Heater].localScale.x);
             slots[(int)EquipType.Filter].localPosition = new Vector3(-s.x * 0.5f + Mathf.Min(0.16f, s.x * 0.2f), glassBottom + s.y - 0.105f, -s.z * 0.5f - 0.05f);
+            slots[(int)EquipType.AirPump].localPosition = new Vector3(s.x * 0.5f - 0.075f, glassBottom + s.y - 0.105f, -s.z * 0.5f - 0.05f); // (the pump of a vivarium's pool)
         }
 
         /// <summary>A working heat lamp (tier 1..3, 0 = none).</summary>

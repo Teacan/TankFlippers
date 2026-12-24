@@ -49,4 +49,19 @@ Tools/blender/py.sh 's_kit.save(); result={}'                                   
 | `s_leaf.py` | the sheet of 32 leaves and moss shoots, drawn branch by branch |
 | `s_plants.py`, `s_scapes.py` | the plants and mosses / the hardscape pieces, sorted by picture |
 
+## The vivariums (`v_*.py`, `s_vivarium.py`, `s_banks.py`, `vivarium.blend`)
+
+Animals of the shore, pool fish and 28 pieces for land and water ([`docs/VIVARIUMS.md`](../../docs/VIVARIUMS.md)). The animals use the terrarium's kit (`tflib.py`: loft, rig, painted skin), the pieces the aquascapes' one.
+
+| File | What |
+|---|---|
+| `v_crabs.py`, `v_shore.py`, `v_fish.py` | vampire and fiddler crabs, Count Crabula / newt, toad, mudskipper, water dragon, basilisk, caiman, gecko, boa, turtles, the Loch Mess / five small fish and a shrimp; each file ends with `ALL` (call them to rebuild and export) |
+| `v_stage.py` | a little set with light and ground for portraits |
+| `s_vivarium.py` | waterfalls, mangroves, basking logs, bank and floating plants (the path of the water down a fall is copied into `Art/FallView.cs`) |
+| `s_banks.py` | the game's own bank (`VivShape`) in Python: `picture(file, size, kind, brack, parts, …)` renders a whole vivarium. Lay one out here, then copy the numbers into `Game/Scapes.cs` |
+
+`p_gear.py` has the pool pump and the stream machine. Saved to `vivarium.blend`; scrub it like the others.
+
+## Measures
+
 A piece is in metres, seen from the front (x to the right, y away from you), standing on z = 0 with its foot about 2 cm deep in the floor. Keep it under ~25 k triangles: moss cards add up.

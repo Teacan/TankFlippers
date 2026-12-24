@@ -23,9 +23,16 @@ namespace TF
         public static FishVisual Get(FishSpecies s)
         {
             if (cache.TryGetValue(s.id, out var v)) return v;
-            v = s.critter != null ? new FishVisual { mesh = CritterArt.Still(s.critter), body = CritterArt.Mat(s.critter), parts = CritterArt.Mat(s.critter) } : Build(s);
+            v = s.critter != null ? new FishVisual { mesh = CritterArt.Still(s.critter), body = CritterArt.Mat(s.critter), parts = CritterArt.Mat(s.critter) } : s.blend != null ? Modelled(s) : Build(s);
             cache[s.id] = v;
             return v;
+        }
+
+        /// <summary>A fish from Blender: the shader bends it like the others (a shrimp only paddles).</summary>
+        static FishVisual Modelled(FishSpecies s)
+        {
+            var t = BlendArt.Tex(string.IsNullOrEmpty(s.skin) ? s.blend : s.blend + "_" + s.skin); if (t == null) t = BlendArt.Tex(s.blend); var m = Mats.Toon(Color.white, t, false, 0.18f, 0.3f, "poolfish"); bool shrimp = s.blend == "CherryShrimp";
+            return new FishVisual { mesh = BlendArt.Mesh(s.blend), body = m, parts = m, swimAmp = shrimp ? 0.012f : s.blend == "SilverMono" || s.blend == "MarbledHatchetfish" ? 0.035f : 0.05f, swimFreq = 5.5f, flap = 0f };
         }
 
         // ------------------------------------------------------------------ body model

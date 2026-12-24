@@ -48,13 +48,16 @@ namespace TF
                 mb.Sphere(new Vector3(0, 1.99f, z), new Vector3(0.66f, 0.2f, 0.66f), body, 6, 22);
                 mb.Cylinder(new Vector3(0, 2.13f, z), 0.1f, 0.17f, 0.17f, 12, band);
                 foreach (var y in new[] { 0.82f, 1.36f, 1.88f }) mb.Cylinder(new Vector3(0, y, z), 0.06f, 0.675f, 0.675f, 22, band, false);
-                // level window + fish / star emblem on both sides
+                // the field below the word: the level window towards the van, fish / star where no reel is in front of it; all of it lies on the round barrel
                 foreach (var sx in new[] { 1f, -1f })
                 {
-                    mb.Box(new Vector3(sx * 0.665f, 1.25f, z + 0.38f), new Vector3(0.02f, 0.75f, 0.09f), C("e8fbff"));
-                    mb.Box(new Vector3(sx * 0.67f, 1.12f, z + 0.38f), new Vector3(0.02f, 0.5f, 0.07f), G(i == 0 ? "80ffd0" : "80c8ff"));
-                    if (i == 0) { mb.Sphere(new Vector3(sx * 0.67f, 1.62f, z - 0.15f), new Vector3(0.03f, 0.12f, 0.2f), C("ffffff"), 5, 8); mb.Cone(new Vector3(sx * 0.67f, 1.62f, z - 0.35f + 0.02f), 0.001f, 0.1f, 4, C("ffffff")); }
-                    else for (int k = 0; k < 5; k++) { float a = k / 5f * Mathf.PI * 2; mb.Box(new Vector3(sx * 0.67f, 1.62f + Mathf.Cos(a) * 0.08f, z - 0.15f + Mathf.Sin(a) * 0.08f), new Vector3(0.02f, 0.07f, 0.07f), C("ffffff")); }
+                    mb.Push(new Vector3(0, 0, z), Quaternion.Euler(0, sx > 0 ? -44f : 224f, 0));
+                    mb.Box(new Vector3(0.655f, 1.12f, 0), new Vector3(0.03f, 0.4f, 0.1f), C("e8fbff"));
+                    mb.Box(new Vector3(0.665f, 1.08f, 0), new Vector3(0.02f, 0.28f, 0.066f), G(i == 0 ? "80ffd0" : "80c8ff"));
+                    mb.Pop();
+                    if (sx > 0) continue;
+                    if (i == 0) { mb.Sphere(new Vector3(-0.645f, 1.12f, z + 0.04f), new Vector3(0.05f, 0.11f, 0.19f), C("ffffff"), 6, 12); mb.Push(new Vector3(-0.655f, 1.12f, z - 0.12f), Quaternion.Euler(0, 14f, 0)); mb.QuadFace(new Vector3(0, 0, 0.06f), new Vector3(0, 0.1f, -0.13f), new Vector3(0, 0, -0.09f), new Vector3(0, -0.1f, -0.13f), C("ffffff"), true); mb.Pop(); }
+                    else for (int k = 0; k < 5; k++) { float a = k / 5f * Mathf.PI * 2; mb.Sphere(new Vector3(-0.65f, 1.12f + Mathf.Cos(a) * 0.085f, z + Mathf.Sin(a) * 0.085f), new Vector3(0.025f, 0.05f, 0.05f), C("ffffff"), 4, 8); }
                 }
                 // hose reel on the +x side: bracket, drum, side plates, wound hose, crank
                 mb.Box(new Vector3(0.82f, ReelY - 0.2f, z), new Vector3(0.32f, 0.06f, 0.1f), frame);

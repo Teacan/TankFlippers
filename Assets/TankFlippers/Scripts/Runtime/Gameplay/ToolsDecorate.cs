@@ -77,7 +77,8 @@ namespace TF
                 decoSnap = onBed && Scapes.Snap(World.I, t, held, ref lp, ref ly, was ? 0.19f : 0.15f);
                 if (decoSnap) { prot = Quaternion.Euler(0, ly + ty, 0); if (!was) { Sfx.Play(SfxId.Click, 0.5f, 0.85f); PadCursor.Rumble(0.2f, 0.08f); } }
                 Scapes.Keep(held.def, tv, ref lp, ly);
-                if (held.def.model == PM.S_Frogbit && t.level > 0.1f) lp.y = tv.WaterTopLocal; else if (onBed) lp.y = tv.BedY(lp.x, lp.z) - 0.006f;
+                if (tv.Viv) { if (onBed) lp.y = tv.StandY(held.def.model, held.def.scale, lp.x, lp.z, prot.eulerAngles.y - ty, tv.BedY(lp.x, lp.z) - 0.006f); }
+                else if (Rides.Afloats(held.def.model) && t.level > 0.1f) lp.y = tv.FloatLocal; else if (onBed) lp.y = tv.BedY(lp.x, lp.z) - 0.006f;
             }
             else { decoSnap = false; decoSet = -1; }
             lp.y = Mathf.Max(lp.y, tv.baseY - 0.02f);

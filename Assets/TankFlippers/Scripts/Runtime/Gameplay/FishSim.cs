@@ -19,6 +19,8 @@ namespace TF
         public bool eager;                 // food in the water: it hurries
         /// <summary>Land animals: what they cling to (0 the ground, 1 back wall, 2 left, 3 right, 4 front glass; CritterSim) and what they are up to.</summary>
         public byte surf; public CritterMind mind; public float sentSick;
+        /// <summary>In the pool of a vivarium: 0 on its feet (or a fish), 5 swimming, 6 running across the water.</summary>
+        public byte wet;
     }
 
     /// <summary>Lightweight deterministic-free fish steering. Runs on the server (or locally for menus).</summary>

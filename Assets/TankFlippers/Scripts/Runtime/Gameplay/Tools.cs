@@ -555,8 +555,8 @@ namespace TF
                 {
                     targetName = TankWord(aimTank);
                     bool anyFish = world.CountAlive(aimTank.id) > 0;
-                    prompt = anyFish ? aimTank.Land ? "[E] Feed the animals (critter mix: " + Meta.I.supplies[3] + ")" : "[E] Feed fish (food: " + Meta.I.supplies[2] + ")"
-                           : aimTank.Land ? aimTank.gravelOut > 0.97f ? "Bare glass: pour in soil or sand first (hold a sack, [E])" : "Nobody home: hold a critter box and press [E]"
+                    prompt = anyFish ? aimTank.Land && !World.FishOnly(aimTank) ? "[E] Feed the animals (critter mix: " + Meta.I.supplies[3] + ")" : "[E] Feed fish (food: " + Meta.I.supplies[2] + ")"
+                           : aimTank.Land ? aimTank.gravelOut > 0.97f ? "Bare glass: pour in soil or sand first (hold a sack, [E])" : aimTank.Viv && aimTank.level < 0.35f ? "Fill the pool: take a hose from the trailer, or a bucket" : "Nobody home: hold a critter box" + (aimTank.Viv ? " or a fish bag" : "") + " and press [E]"
                            : aimTank.gravelOut > 0.97f && !aimTank.v.spec.Pond ? "Empty tank: pour gravel in first (hold a bag, [E])"
                            : aimTank.level < 0.4f ? "Fill it with the hose, then add fish" : "No fish yet: hold a fish bag and press [E]";
                     prompt2 = TankInfo(aimTank);
@@ -630,7 +630,8 @@ namespace TF
                 bool pondT = aimTank.v.spec.Pond;
                 prompt = held.def.pond != pondT ? (pondT ? "Ponds need pond gear (Pond Box Filter, Pond Aerator)" : held.def.name + " is for garden ponds")
                     : held.def.land != aimTank.Land ? (aimTank.Land ? "Terrariums need heat lamps, UV lights and misting systems" : held.def.name + " is for terrariums")
-                    : "[E] Install " + held.def.name + (aimTank.Land ? held.def.equip == EquipType.Filter ? " behind the terrarium" : " on the lid" : pondT ? " at the pond" : " in tank");
+                    : aimTank.Dry && held.def.equip == EquipType.AirPump ? "A pool pump needs a pool: that's for vivariums"
+                    : "[E] Install " + held.def.name + (aimTank.Land ? held.def.equip == EquipType.Filter || held.def.equip == EquipType.AirPump ? " behind the " + TankWord(aimTank).ToLowerInvariant() : " on the lid" : pondT ? " at the pond" : " in tank");
                 if (In.Down(Key.E)) { int id = held.id, tid = aimTank.id; Cmd(w => w.B(TF.Cmd.Install).I(id).I(tid)); }
             }
             else if (aimTank != null && held.def.substrate >= 0 && !aimTank.v.spec.Pond)
@@ -656,15 +657,15 @@ namespace TF
             else if (aimTank != null && held.def.model == PM.TCarrier) CarrierAtTank(held);
             else if (aimTank != null && ItemDB.IsBag(held.def.model))
             {
-                bool crit = held.def.model == PM.CritterBox; prompt = crit ? aimTank.Land || aimTank.level < 0.05f ? "[E] Let them out in here" : "They can't swim! Take them to a terrarium" : aimTank.Land ? "No water in there: fish go into an aquarium" : "[E] Release fish into tank";
+                bool crit = held.def.model == PM.CritterBox; prompt = crit ? aimTank.Land || aimTank.level < 0.05f ? "[E] Let them out in here" : "They can't swim! Take them to a terrarium" : aimTank.Viv ? aimTank.level < 0.35f ? "The pool needs water first" : "[E] Release the fish into the pool" : aimTank.Land ? "No water in there: fish go into an aquarium" : "[E] Release fish into tank";
                 if (In.Down(Key.E)) { int id = held.id, tid = aimTank.id; Cmd(w => w.B(TF.Cmd.BagRelease).I(id).I(tid)); }
             }
             else if (aimTank != null && held.def.model == PM.Bucket)
             {
                 // the bucket at a tank: scoop water out of it, or pour the bucket (water and fish) in
                 bool canScoop = bucketPct < 100 && aimTank.level >= 0.08f, canPour = bucketPct >= 2 || bucketFish > 0;
-                if (aimTank.Land) { canScoop = canPour = false; prompt = "A terrarium: no water in, no water out"; }
-                else prompt = canScoop && canPour ? "[E] Scoop water   [F] Pour it in" : canScoop ? "[E] Scoop water into the bucket" : canPour ? "[F] Pour the bucket in" : "The tank is empty: fill it with the hose";
+                if (aimTank.Dry) { canScoop = canPour = false; prompt = "A terrarium: no water in, no water out"; }
+                else prompt = canScoop && canPour ? "[E] Scoop water   [F] Pour it in" : canScoop ? "[E] Scoop water into the bucket" : canPour ? aimTank.Viv ? "[F] Pour the bucket into the pool" : "[F] Pour the bucket in" : aimTank.Viv ? "The pool is empty: fill it with the hose" : "The tank is empty: fill it with the hose";
                 if (canPour && bucketFish > 0) prompt += " (with the " + bucketFish + " fish)";
                 int id = held.id, tid = aimTank.id;
                 if (canScoop && In.Down(Key.E)) { Cmd(w => w.B(TF.Cmd.Bucket).B(0).I(id).I(tid)); if (vm) vm.Kick(0.4f); }
@@ -922,7 +923,7 @@ namespace TF
             if (aimTank != null)
             {
                 targetName = TankWord(aimTank);
-                prompt = (canDip ? aimTank.Land ? "[Hold LMB] Reach in with the net" : "[Hold LMB] Dip the net in" : aimTank.Land ? "Step closer to the terrarium" : aimTank.level <= 0.12f ? "No water to fish in" : "Step closer to the tank") + (inNet > 0 ? aimTank.Land ? "   [E] Let them out in here" : "   [E] Release into tank" : "");
+                prompt = (canDip ? aimTank.Land ? "[Hold LMB] Reach in with the net" : "[Hold LMB] Dip the net in" : aimTank.Land ? "Step closer to the " + TankWord(aimTank).ToLowerInvariant() : aimTank.level <= 0.12f ? "No water to fish in" : "Step closer to the tank") + (inNet > 0 ? aimTank.Land ? "   [E] Let them out in here" : "   [E] Release into tank" : "");
                 prompt2 = Lines(TankInfo(aimTank), prompt2);
             }
             else if (aimBucket && aimProp.def.model == PM.TCarrier)
@@ -1061,7 +1062,7 @@ namespace TF
             HideWorldTool();
         }
 
-        float netDripT;
+        float netDripT; bool hoopWet;
         /// <summary>A net just lifted out drips for a moment.</summary>
         void NetDrips(float dt)
         {
@@ -1088,6 +1089,13 @@ namespace TF
             hoopPos += hoopVel * dt;
             hoopPos = tv.LocalToWorld(NetBounds(tv).ClosestPoint(tv.WorldToLocal(hoopPos)));
             float spd = hoopVel.magnitude;
+            if (netTank.Viv)
+            {
+                // in and out of the pool
+                var hl = tv.WorldToLocal(hoopPos); bool wetNow = tv.Depth(hl.x, hl.z) > 0.01f && hl.y < tv.PoolTopLocal; var srf = tv.LocalToWorld(new Vector3(hl.x, tv.PoolTopLocal, hl.z));
+                if (wetNow != hoopWet) { hoopWet = wetNow; Fx.Splash(srf, Vector3.up, 7); Fx.Ring(srf, 0.22f); Sfx.At(SfxId.Splash, srf, 0.25f, 1.5f); }
+                else if (wetNow && spd > 0.15f && (ringT -= dt) <= 0f) { ringT = 0.15f; Fx.Ring(srf, 0.12f); }
+            }
             if (spd > 0.12f) sweepDir = Vector3.Slerp(sweepDir, hoopVel / spd, 1 - Mathf.Exp(-9f * dt));
             var pd = WorldTool.PoleDir(tv, hoopPos, origin, out float len);
             EnsureWorldTool(ToolId.Net);
@@ -1131,7 +1139,7 @@ namespace TF
                 targetName = TankWord(aimTank);
                 prompt2 = Lines(TankInfo(aimTank), prompt2);
                 bool close = Vector3.Distance(origin, aimTank.v.transform.position) < 3.2f;
-                if (aimTank.Land) prompt = "A terrarium: nothing to drain in there";
+                if (aimTank.Dry) prompt = "A terrarium: nothing to drain in there";
                 else if (aimTank.level <= 0.001f) prompt = "Tank is empty";
                 else if (!close) prompt = "Step closer to the tank";
                 else if (siphonFlow && siphonTank == aimTank) prompt = "Draining...   release LMB to pinch the hose";
@@ -1164,6 +1172,7 @@ namespace TF
             else at = new Vector3(Mathf.Sign(lp.x) * hx, tv.baseY + 0.05f, Mathf.Clamp(lp.z, -hz, hz));
             float up = tv.glassBottom + tv.Inner.y + 0.02f - at.y;
             if (at.z < 0 && tv.backDirt != null) at.z = Mathf.Max(at.z, tv.BackZ(at.x, 0.04f, tv.baseY, tv.glassBottom + tv.Inner.y) + 0.04f); // in front of a sculpted wall
+            if (tv.Viv) { at = tv.PoolDeep; at.x = Mathf.Lerp(at.x, Mathf.Clamp(lp.x, -hx, hx), 0.15f); at.y = tv.BedY(at.x, at.z) + 0.02f; up = tv.glassBottom + tv.Inner.y + 0.02f - at.y; }
             siphonAt = tv.LocalToWorld(at);
             var toUser = transform.position - siphonAt; toUser.y = 0; toUser = toUser.sqrMagnitude > 1e-4f ? toUser.normalized : Vector3.back;
             EnsureWorldTool(ToolId.Hose);
@@ -1181,7 +1190,7 @@ namespace TF
             Fx.Suck(siphonAt + Vector3.up * 0.02f, Vector3.up, 0.12f, new Color(0.62f, 0.66f, 0.42f), new Color(0.86f, 0.93f, 0.9f), Random.value < dt * 24f ? 1 : 0);
             if (Random.value < dt * 9) Fx.Bubbles(siphonAt + Vector3.up * 0.05f, 1);
             ringT -= dt;
-            if (ringT <= 0f && siphonTank.level > 0.08f) { ringT = 0.5f; Fx.Ring(new Vector3(siphonAt.x, tv.WaterTopWorld, siphonAt.z), 0.24f); }
+            if (ringT <= 0f && siphonTank.level > 0.08f) { ringT = 0.5f; Fx.Ring(new Vector3(siphonAt.x, tv.LocalToWorld(new Vector3(0, tv.FloatLocal, 0)).y, siphonAt.z), tv.Viv ? 0.12f : 0.24f); }
             if (Random.value < dt * 10) Fx.Splash(floor + toUser * 0.25f, Vector3.up, 2);
             return true;
         }
@@ -1212,7 +1221,9 @@ namespace TF
                 bool full = aimTank.level >= 0.999f && !aimTank.v.spec.Pond;
                 prompt = full ? "<color=#ff9a40>It's full! [LMB] would run it over the rim.</color>" : "[LMB] Fill with " + wn + " water";
                 prompt2 = Lines(TankInfo(aimTank), prompt2);
-                if (aimTank.Land) { prompt = "A terrarium wants a drizzle, not a lake: take the spray bottle"; if (In.LMB) { SprayFx(7f); return true; } return false; }
+                if (aimTank.Viv && full) { prompt = "The pool is full to the brim"; return false; }
+                if (aimTank.Viv) prompt = "[LMB] Fill the pool with " + wn + " water" + (idx == 1 && !aimTank.v.spec.brack ? "  <color=#ffd27a>(it turns brackish)</color>" : "");
+                if (aimTank.Dry) { prompt = "A terrarium wants a drizzle, not a lake: take the spray bottle"; if (In.LMB) { SprayFx(7f); return true; } return false; }
                 if (waterTank != aimTank.id && waterTank >= 0) { waterAcc = 0; murkAcc = 0; }
                 waterTank = aimTank.id;
                 if (In.LMB)

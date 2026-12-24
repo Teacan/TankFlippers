@@ -17,6 +17,8 @@ namespace TF
         public bool viewModel;             // drawn on top (local player's net)
         /// <summary>A land animal in a net, a carrier or a box: it doesn't walk, a snake lies coiled up.</summary>
         public bool held;
+        /// <summary>In a vivarium's pool: 5 = this animal swims, 6 = it runs across the water.</summary>
+        public byte wet;
         CritterView crit;
         MaterialPropertyBlock mpb;
         FishArt.FishVisual vis;
@@ -73,7 +75,7 @@ namespace TF
             if (crit != null)
             {
                 crit.Tick(dt); rend.GetPropertyBlock(mpb); mpb.SetFloat(Mats._Pale, dead ? 1f : pale); mpb.SetFloat(Mats._Highlight, highlight); mpb.SetFloat(Mats._ViewModel, viewModel ? 1f : 0f); rend.SetPropertyBlock(mpb);
-                model.localRotation = Quaternion.Slerp(model.localRotation, dead ? Quaternion.Euler(0, 0, 180f) : Quaternion.identity, dt * 4f); model.localPosition = Vector3.Lerp(model.localPosition, dead ? Vector3.up * crit.Tall * 0.9f : Vector3.zero, dt * 4f);
+                model.localRotation = Quaternion.Slerp(model.localRotation, dead ? Quaternion.Euler(0, 0, 180f) : Quaternion.Euler(0, crit.Turn, 0), dt * (crit.Turn != 0 ? 14f : 4f)); model.localPosition = Vector3.Lerp(model.localPosition, dead ? Vector3.up * crit.Tall * 0.9f : Vector3.zero, dt * 4f);
                 return;
             }
             curSpeed = Mathf.Lerp(curSpeed, swimSpeed01, dt * 4f);

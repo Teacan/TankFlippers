@@ -4,7 +4,7 @@ using UnityEngine;
 namespace TF
 {
     /// <summary>How an animal is built and moves (CritterView draws it, CritterSim decides where it goes).</summary>
-    public enum CritKind : byte { Lizard, Chameleon, Snake, Frog, Tortoise, Spider, Scorpion, Mantis, Snail, Rex }
+    public enum CritKind : byte { Lizard, Chameleon, Snake, Frog, Tortoise, Spider, Scorpion, Mantis, Snail, Rex, Crab, Skipper, Turtle, Nessie }
     public enum Biome : byte { Desert, Woodland, Rainforest }
     public enum Diet : byte { Insects, Worms, Salad, Mice, Nectar }
 
@@ -14,6 +14,16 @@ namespace TF
     {
         public string model, skin; public CritKind kind; public Biome biome; public Diet diet;
         public bool climbs, night; public float tMin, tMax, bask, hMin, hMax;
+        /// <summary>What water is to it: 0 something to stay out of, 1 it walks in and along the bottom, 2 it swims, 3 it runs across the top.</summary>
+        public byte water;
+        /// <summary>Can't do without a pool: Fresh or Brackish (None = land is enough).</summary>
+        public Water pool = Water.None;
+        // table manners and moods, for the community rules (Community): the longest land animal and the longest fish it takes for dinner, metres
+        public float bite, fishBite; public bool toxic, amph, loner;
+        public bool Swims => water == 2;
+        float aspect; /// <summary>Its height, in body lengths.</summary>
+        public float Tall { get { if (aspect <= 0) { var b = BlendArt.Mesh(model).bounds.size; aspect = Mathf.Clamp(b.y / Mathf.Max(0.01f, b.z), 0.08f, 0.6f); } return aspect; } }
+        public string PoolName => pool == Water.Brackish ? "brackish pool" : pool == Water.Fresh ? "freshwater pool" : "";
         public float Temp => (tMin + tMax) * 0.5f;
         public float Hum => (hMin + hMax) * 0.5f;
         public string TexName => string.IsNullOrEmpty(skin) ? model : model + "_" + skin;
@@ -36,7 +46,7 @@ namespace TF
         {
             var s = FishDB.N(name, latin, Water.Land, r, cat, desc);
             s.length = len; s.behave = b; s.speed = speed; s.tempC = (t0 + t1) * 0.5f;
-            s.critter = last = new Critter { model = model, skin = "", kind = kind, biome = biome, diet = diet, climbs = climbs, night = night, tMin = t0, tMax = t1, bask = bask, hMin = h0, hMax = h1 };
+            s.critter = last = new Critter { model = model, skin = "", kind = kind, biome = biome, diet = diet, climbs = climbs, night = night, tMin = t0, tMax = t1, bask = bask, hMin = h0, hMax = h1 }; Community.Manners(last);
             lastSp = s; return s;
         }
         /// <summary>A colour morph of the animal before it.</summary>
@@ -44,7 +54,7 @@ namespace TF
         {
             var p = lastSp; var s = FishDB.N(name, p.latin, Water.Land, r, p.cat, desc);
             s.length = p.length; s.behave = p.behave; s.speed = p.speed; s.tempC = p.tempC;
-            var c = p.critter; s.critter = new Critter { model = c.model, skin = skin, kind = c.kind, biome = c.biome, diet = c.diet, climbs = c.climbs, night = c.night, tMin = c.tMin, tMax = c.tMax, bask = c.bask, hMin = c.hMin, hMax = c.hMax };
+            var c = p.critter; s.critter = new Critter { model = c.model, skin = skin, kind = c.kind, biome = c.biome, diet = c.diet, climbs = c.climbs, night = c.night, tMin = c.tMin, tMax = c.tMax, bask = c.bask, hMin = c.hMin, hMax = c.hMax, water = c.water, pool = c.pool }; Community.Manners(s.critter);
             return s;
         }
 
@@ -131,6 +141,60 @@ namespace TF
             A("Tiny T. Rex", "Tyrannosaurus minimus", L, Ab, "TinyTRex", CritKind.Rex, Ra, Mi, 0.26f, 1.5f, Behave.Aggressive, 24, 32, 34, 50, 80, false, false, "Sixty-six million years late and furious about it. Cannot clap. Please don't laugh.");
             M("magma", "Magma T. Rex", L, "The same dinosaur, now with lava. Do not keep on a paper floor.");
             lastSp = null; last = null;
+            Shore(); Pool();
+        }
+
+        /// <summary>Who lives where land and water meet (vivariums, docs/VIVARIUMS.md). `w` = what water is to it, `pool` = the pool it needs.</summary>
+        static void Shore()
+        {
+            const CritKind Li = CritKind.Lizard, Fr = CritKind.Frog, Cr = CritKind.Crab, Tu = CritKind.Turtle; const Behave No = Behave.Normal, Sk = Behave.Skittish, La = Behave.Lazy; const Diet In = Diet.Insects, Wm = Diet.Worms, Sa = Diet.Salad, Mi = Diet.Mice, Ne = Diet.Nectar; const Water Fw = Water.Fresh, Bw = Water.Brackish, None = Water.None;
+            void W(byte water, Water pool) { last.water = water; last.pool = pool; }
+
+            A("Vampire Crab", "Geosesarma dennerle", U, Nm, "VampireCrab", Cr, Ra, Wm, 0.085f, 1.1f, Sk, 21, 28, 0, 75, 95, false, true, "Purple claws, yellow eyes, no interest in blood. Tomato juice at most."); W(1, Fw);
+            M("devil", "Red Devil Vampire Crab", R, "Red all over and smaller than its reputation.");
+            M("mandarin", "Mandarin Vampire Crab", R, "Vitamin C with claws.");
+            A("Fiddler Crab", "Minuca pugnax", C, Nm, "FiddlerCrab", Cr, Ra, Wm, 0.095f, 1.1f, No, 24, 29, 0, 70, 90, false, false, "One claw for eating, one for waving. Has been waving at the postman since March."); W(1, Bw);
+            M("coral", "Coral Fiddler Crab", U, "The big claw is orange. It would like you to notice.");
+            A("Fire-bellied Newt", "Cynops orientalis", C, Nm, "FireBellyNewt", Li, Wo, Wm, 0.13f, 0.6f, La, 14, 20, 0, 65, 90, false, false, "Black on top, traffic light underneath. Hangs in the water like a thought."); W(2, Fw);
+            M("golden", "Golden Newt", R, "Somebody left the gold filter on. It suits it.");
+            A("Fire-bellied Toad", "Bombina orientalis", C, Nm, "FireBelliedToad", Fr, Wo, In, 0.08f, 0.9f, No, 18, 24, 0, 60, 85, false, false, "Green and warty until it is annoyed. Then it shows you its belly, and you read the warning."); W(2, Fw);
+            M("yellow", "Yellow-bellied Toad", U, "The European edition. Same warning, different colour.");
+            M("azure", "Azure Fire-bellied Toad", E, "Blue on top, orange below. A very small sunset.");
+            A("Atlantic Mudskipper", "Periophthalmus barbarus", U, Nm, "Mudskipper", CritKind.Skipper, Ra, Wm, 0.15f, 0.9f, Sk, 25, 30, 0, 75, 95, false, false, "A fish that read about legs and decided to improvise. Rents a hole in the mud."); W(2, Bw);
+            M("gold", "Gold-dust Mudskipper", R, "Rolled in glitter, then in mud. In that order.");
+            A("Chinese Water Dragon", "Physignathus cocincinus", U, Nm, "WaterDragon", Li, Ra, In, 0.58f, 1f, Sk, 25, 31, 34, 65, 85, true, false, "Sits on a branch over the water. When startled it falls in, on purpose."); W(2, Fw);
+            M("cobalt", "Cobalt Water Dragon", E, "Somebody ordered the dragon in blue.");
+            A("Green Basilisk", "Basiliscus plumifrons", R, Nm, "GreenBasilisk", Li, Ra, In, 0.46f, 1.4f, Sk, 25, 31, 33, 65, 85, true, false, "Runs across water. Has never explained how, only that you should clear the way."); W(3, Fw);
+            M("teal", "Teal Basilisk", E, "Matches the water it doesn't touch.");
+            A("Dwarf Caiman", "Paleosuchus palpebrosus", E, Nm, "DwarfCaiman", Li, Ra, Mi, 0.5f, 0.7f, Behave.Biter, 25, 32, 34, 65, 90, false, true, "The smallest one there is. Still a caiman. Count your fingers, then count them again."); W(2, Fw);
+            M("sunny", "Sunny Caiman", L, "Yellow like a rubber duck. Do not squeeze.");
+            A("Mourning Gecko", "Lepidodactylus lugubris", C, Nm, "MourningGecko", Li, Ra, Ne, 0.1f, 1.4f, Sk, 22, 28, 0, 60, 85, true, true, "All of them are ladies. They need no gentlemen, just jam. Gets on with frogs.");
+            M("dusk", "Dusky Mourning Gecko", U, "The same lady in her evening dress.");
+            A("Emerald Tree Boa", "Corallus caninus", R, Nm, "EmeraldTreeBoa", CritKind.Snake, Ra, Mi, 0.82f, 0.5f, La, 25, 30, 30, 70, 90, true, true, "Folded over a branch like a towel at a very expensive spa. Loves a view of the water.");
+            M("lagoon", "Lagoon Tree Boa", E, "Turquoise. It knows the holiday brochure is about it.");
+            A("Painted Turtle", "Chrysemys picta", C, Nm, "PaintedTurtle", Tu, Wo, Sa, 0.19f, 0.8f, La, 20, 27, 32, 50, 80, false, false, "Red trim, yellow stripes, opinions. Sunbathes in a stack if there are enough of them."); W(2, Fw);
+            M("pastel", "Pastel Painted Turtle", R, "Looks as if it went through the wash twice.");
+            A("Map Turtle", "Graptemys geographica", U, Nm, "MapTurtle", Tu, Wo, Wm, 0.18f, 0.8f, Sk, 20, 27, 32, 50, 80, false, false, "Has a map on its shell and still can't find the food bowl."); W(2, Fw);
+            A("Musk Turtle", "Sternotherus odoratus", U, Nm, "MuskTurtle", Tu, Wo, Wm, 0.13f, 0.7f, La, 20, 27, 31, 50, 80, false, true, "Nickname: Stinkpot. Would rather walk along the bottom than swim. Never pick it up."); W(2, Fw);
+            A("Loch Mess", "Nessiteras untidius", L, Ab, "LochMess", CritKind.Nessie, Wo, Sa, 0.36f, 0.8f, No, 10, 24, 0, 55, 95, false, false, "Every blurry photo of it was taken in this shop. Wears a tartan hat, eats salad, tidies nothing up."); W(2, Fw);
+            M("pink", "Pink Loch Mess", L, "Even less believable. Has a fan club in Inverness.");
+            A("Count Crabula", "Geosesarma draculae", E, Go, "CountCrabula", Cr, Ra, Ne, 0.1f, 1f, No, 21, 28, 0, 75, 95, false, true, "Cape, collar, impeccable manners. Can't enter a terrarium unless he is invited."); W(1, Fw);
+            lastSp = null; last = null;
+        }
+
+        /// <summary>Small fish for the pool: Blender models too. They are ordinary fish and just as happy in an aquarium.</summary>
+        static void Pool()
+        {
+            const Water Fw = Water.Fresh, Bw = Water.Brackish; const Body Fi = Body.Fish;
+            FishSpecies P(string name, string latin, Water w, Rarity r, string model, string skin, float len, float h, float wd, Behave b, float speed, int price, float temp, string a, string c, string d, string desc)
+            { var s = FishDB.N(name, latin, w, r, Nm, desc).Shape(Fi, len, h, wd).Col(a, c, d).B(b, speed).Pr(price); s.blend = model; s.skin = skin; s.tempC = temp; return s; }
+            P("Chili Rasbora", "Boraras brigittae", Fw, C, "ChiliRasbora", "", 0.045f, 0.3f, 0.16f, Behave.Schooling, 1.1f, 7, 25f, "#C8281E", "#F05A32", "#1E1A1E", "Two centimetres of pure drama. Hot, but only to look at.");
+            P("Splash Tetra", "Copella arnoldi", Fw, U, "SplashTetra", "", 0.07f, 0.24f, 0.16f, Behave.Surface, 1.4f, 28, 26f, "#B8A88A", "#E05A3C", "#2A2A2A", "Lays its eggs on a leaf above the water, then splashes them for two days so they stay wet. Dad does the splashing.");
+            P("Marbled Hatchetfish", "Carnegiella strigata", Fw, U, "MarbledHatchetfish", "", 0.06f, 0.42f, 0.14f, Behave.Surface, 1.2f, 32, 26f, "#CFC6A8", "#4A3A2A", "#E8E0C8", "Looks like half a plate and jumps like a cricket. Keep the lid shut.");
+            P("Halfbeak", "Dermogenys pusilla", Fw, U, "Halfbeak", "", 0.085f, 0.18f, 0.14f, Behave.Surface, 1.3f, 26, 26f, "#C8CDBE", "#D8A03C", "#8A9088", "The lower jaw arrived, the upper one is still in the post.");
+            P("Silver Mono", "Monodactylus argenteus", Bw, U, "SilverMono", "", 0.1f, 0.7f, 0.16f, Behave.Schooling, 1.3f, 48, 27f, "#D8DEE4", "#F0C83C", "#1E1E22", "A silver coin with fins. Shoals in the mangroves and never pays for anything.");
+            P("Cherry Shrimp", "Neocaridina davidi", Fw, C, "CherryShrimp", "", 0.045f, 0.25f, 0.2f, Behave.Bottom, 0.45f, 6, 23f, "#D8281E", "#F05040", "#FFD0C0", "Cleans all day with ten tiny hands. You could learn something.");
+            P("Blue Velvet Shrimp", "Neocaridina davidi 'Blue'", Fw, U, "CherryShrimp", "blue", 0.045f, 0.25f, 0.2f, Behave.Bottom, 0.45f, 18, 23f, "#1E4AC8", "#3C78E8", "#BFD4FF", "The same cleaner in evening wear.");
         }
 
         /// <summary>The climate an enclosure should have for the animals in it: where their ranges meet (or the middle, if they never do).</summary>
