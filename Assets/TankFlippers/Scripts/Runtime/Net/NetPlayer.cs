@@ -30,6 +30,8 @@ namespace TF
         bool rodeLast;
         public int tool;
         public int emote;
+        /// <summary>The high five (see HighFive): how far the hand is up (0..1), seconds into the clap (-1 = none), with whom, which hand, how high it gets.</summary>
+        [System.NonSerialized] public float fiveUp, fiveT = -1f, fiveTop = 1.55f; [System.NonSerialized] public ulong fiveWith; [System.NonSerialized] public bool fiveLeft;
         /// <summary>This player is shaking a food tin over a tank: where their hand is, and until when (see Feeding).</summary>
         [System.NonSerialized] public Vector3 feedHand; [System.NonSerialized] public float feedHandT;
         public bool grounded = true, crouch, usingTool, altUse;
@@ -105,7 +107,7 @@ namespace TF
             if (rig != null) Destroy(rig.gameObject);
             builtChar = CharId;
             int layer = IsOwner ? Layers.LocalPlayer : Layers.Player;
-            rig = CharArt.Build(transform, CharArt.PlayerLook(CharId), layer);
+            rig = CharArt.Build(transform, CharArt.PlayerLook(CharId), layer); rig.owner = this;
             if (IsOwner)
             {
                 // first person: body only casts shadows
@@ -213,12 +215,14 @@ namespace TF
                         float a = Mathf.Clamp01((Vector3.Distance(cam.transform.position, tag.transform.position) - 1.0f) / 0.8f);
                         // the crosshair label already names the player you aim at: don't show it twice
                         if (PlayerTools.I != null && PlayerTools.I.aimPlayer == this && PlayerTools.I.targetName == PlayerName) a = 0;
+                        if (fiveT >= 0f) a = 0; // (two palms are about to be there)
                         if (Mathf.Abs(tag.alpha - a) > 0.01f) tag.alpha = a;
                     }
                 }
                 UpdateRemoteFx(dt);
             }
             UpdateScale(dt);
+            HighFive.Tick(this, dt);
             if (rig != null)
             {
                 int seat = VanSeat;
@@ -264,7 +268,7 @@ namespace TF
                 rig.gripping = handTool != null && handTool.activeSelf || worldTool;
                 rig.armOverrideL = false; rig.grippingL = false;
                 // (the local player too: their shadow carries the same way)
-                var carried = em == 0 && World.I != null ? World.I.HeldBy(OwnerClientId) : null;
+                bool free = em == 0 || em == 3; var carried = free && World.I != null ? World.I.HeldBy(OwnerClientId) : null;
                 if (carried != null && carried.v != null && Carry.ThirdPerson(this, carried, out var ct))
                 {
                     // carrying: the arms reach round the box / hang with the bucket / hold the thing out on a flat hand
@@ -276,12 +280,12 @@ namespace TF
                 {
                     var dl = rig.armR.parent.InverseTransformDirection(rodDir); rig.armTarget = Quaternion.FromToRotation(Vector3.down, dl); rig.armOverride = true; rig.gripping = true;
                 }
-                else if (!IsOwner && em == 0 && Time.time < feedHandT)
+                else if (!IsOwner && free && Time.time < feedHandT)
                 {
                     var dl = rig.armR.parent.InverseTransformDirection((feedHand - rig.armR.position).normalized);
                     rig.armTarget = Quaternion.FromToRotation(Vector3.down, dl); rig.armOverride = true; rig.gripping = true;
                 }
-                else if (!IsOwner && tool != 0 && em == 0)
+                else if (!IsOwner && tool != 0 && free)
                 {
                     // reach the tool arm towards whatever the tool is doing
                     var target = worldTool && remoteWt != null ? remoteWt.grip.position : AimPoint;

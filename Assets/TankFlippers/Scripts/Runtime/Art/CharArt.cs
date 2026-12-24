@@ -31,6 +31,7 @@ namespace TF
         public bool grounded = true;
         public int emote;              // 0 none, 1 wave, 2 dance, 3 highfive, 4 scrub, 5 sit, 6 phone, 7 point, 8 stunned, 9 driving
         public float emoteT;
+        public NetPlayer owner;        // whose body this is (null: a townsperson, a menu figure): their high five
         public Vector3 lookAt; public bool hasLook;
         public float scrub;            // 0..1 arm working
         public float swim;             // 0..1 swimming (a shrunk player in a tank): crawl when moving, treading water when not
@@ -186,7 +187,7 @@ namespace TF
                     aL = new Vector3(-120 + Mathf.Sin(emoteT * 9) * 50, 0, -30 - armUp * 0.6f); aR = new Vector3(-120 - Mathf.Sin(emoteT * 9) * 50, 0, 30 + armUp * 0.6f);
                     bodyYaw = Mathf.Sin(emoteT * 4.5f) * 25; bodyY = Mathf.Abs(Mathf.Sin(emoteT * 9)) * 0.12f; lL = new Vector3(Mathf.Sin(emoteT * 9) * 20, 0, 0); lR = -lL;
                     break;
-                case 3: aR = new Vector3(-170, 0, 0); break;
+                case 3: if (owner == null) aR = new Vector3(-170, 0, 0); break; // (a player's: HighFive.Arm)
                 case 5: lL = new Vector3(-90, 0, -7); lR = new Vector3(-90, 0, 7); sit = 1f; bodyTilt = 0; aL = aR = new Vector3(-40, 0, 0); break;
                 case 9: // behind the wheel: seated, both hands forward on the steering wheel, a little sway
                     {
@@ -227,19 +228,21 @@ namespace TF
             }
             bool reacting = react >= 0;
             if (reacting) ReactPose(ref aL, ref aR, ref lL, ref lR, ref bodyTilt, ref bodyYaw, ref bodyRoll, ref bodyY, ref bodyOff, ref headAdd);
+            bool five = owner != null && owner.fiveT >= 0f && !reacting; if (five) HighFive.Body(owner, ref bodyY, ref bodyTilt);
             float limbK = 1 - Mathf.Exp(-(reacting ? 24 : 14) * dt);
-            if (armL) armL.localRotation = Quaternion.Slerp(armL.localRotation, armOverrideL && emote == 0 ? armTargetL : Quaternion.Euler(aL), limbK);
-            if (armR) armR.localRotation = Quaternion.Slerp(armR.localRotation, armOverride && emote == 0 ? armTarget : Quaternion.Euler(aR), limbK);
+            if (armL) armL.localRotation = Quaternion.Slerp(armL.localRotation, armOverrideL && (emote == 0 || emote == 3) ? armTargetL : Quaternion.Euler(aL), limbK);
+            if (armR) armR.localRotation = Quaternion.Slerp(armR.localRotation, armOverride && (emote == 0 || emote == 3) ? armTarget : Quaternion.Euler(aR), limbK);
             if (legL) legL.localRotation = Quaternion.Slerp(legL.localRotation, Quaternion.Euler(lL), limbK);
             if (legR) legR.localRotation = Quaternion.Slerp(legR.localRotation, Quaternion.Euler(lR), limbK);
             if (body)
             {
-                body.localPosition = Vector3.Lerp(body.localPosition, new Vector3(bodyOff.x, bodyY, bodyOff.z), 1 - Mathf.Exp(-(reacting ? 18 : 12) * dt));
-                body.localRotation = Quaternion.Slerp(body.localRotation, Quaternion.Euler(bodyTilt + Mathf.Clamp(sp, 0, 6) * 1.5f, bodyYaw, bodyRoll), 1 - Mathf.Exp(-(reacting ? 18 : 10) * dt));
+                body.localPosition = Vector3.Lerp(body.localPosition, new Vector3(bodyOff.x, bodyY, bodyOff.z), 1 - Mathf.Exp(-(five ? 40 : reacting ? 18 : 12) * dt));
+                body.localRotation = Quaternion.Slerp(body.localRotation, Quaternion.Euler(bodyTilt + Mathf.Clamp(sp, 0, 6) * 1.5f, bodyYaw, bodyRoll), 1 - Mathf.Exp(-(five ? 30 : reacting ? 18 : 10) * dt));
             }
             legY = Mathf.Lerp(legY, sit > 0 ? 0.27f - hip : 0f, 1 - Mathf.Exp(-12f * dt));
             if (legL && (legY < -0.001f || legL.localPosition != legL0)) { var dy = new Vector3(0, legY < -0.001f ? legY : 0f, 0); legL.localPosition = legL0 + dy; if (legR) legR.localPosition = legR0 + dy; }
             if (bounce > 0 && body) Squash(dt);
+            if (owner != null) HighFive.Arm(owner, this);
             Vector2 eyeLook = Vector2.zero;
             if (head)
             {
@@ -261,7 +264,7 @@ namespace TF
             if (gripR && gripR.activeSelf != gripping) { gripR.SetActive(gripping); if (openR) openR.SetActive(!gripping); }
             if (gripL && gripL.activeSelf != grippingL) { gripL.SetActive(grippingL); if (openL) openL.SetActive(!grippingL); }
             // the players' own moods: laughing when they wave or dance, seeing stars when stunned
-            if (hero && react < 0) expr = emote == 1 || emote == 2 || emote == 3 ? BodyArt.ExprLaugh : emote == 8 ? BodyArt.ExprDizzy : BodyArt.ExprNeutral;
+            if (hero && react < 0) expr = emote == 1 || emote == 2 || emote == 3 || owner != null && owner.fiveUp > 0.3f ? BodyArt.ExprLaugh : emote == 8 ? BodyArt.ExprDizzy : BodyArt.ExprNeutral;
             if (faces != null && expr != exprShown && expr >= 0 && expr < faces.Length)
             {
                 if (faces[exprShown] != null) faces[exprShown].SetActive(false);

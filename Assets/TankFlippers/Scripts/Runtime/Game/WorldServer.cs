@@ -1084,11 +1084,9 @@ namespace TF
                     }
                 case Cmd.HighFive:
                     {
-                        ulong other = r.U();
-                        var o = NetPlayer.Get(other);
-                        if (o == null || np == null) break;
-                        var mid = (o.transform.position + np.transform.position) * 0.5f + Vector3.up * 1.7f;
-                        S_Fx(7, mid, Vector3.up);
+                        // both may ask at the same moment: one clap (whoever is in one already is busy)
+                        var o = NetPlayer.Get(r.U()); if (o == null || np == null || o == np || np.fiveT >= 0f || o.fiveT >= 0f || !HighFive.Reach(np, o, 1.2f) || !HighFive.Can(np) || !HighFive.Can(o)) break;
+                        E(Op.HighFive).U(np.OwnerClientId).U(o.OwnerClientId); Commit();
                         S_Toast(np.PlayerName + " high-fived " + o.PlayerName + "!", ToastKind.Good);
                         S_Stat(Stat.HighFives); S_Meta();
                         break;

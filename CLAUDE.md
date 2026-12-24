@@ -109,6 +109,7 @@ Tools/run.sh -tf_test perf             # ms per picture and what each part of it
 Tools/run.sh -tf_test looks            # every wallpaper and floor, shop and back room, + the Interior tab (lk_*; -tf_from / -tf_to): LOOKS OK / FAIL
 Tools/run.sh -tf_test toollook -tf_what hand # every hand tool in every tier (th_*); -tf_what use = sponge, brush, vac, net at work (tu_*); water = siphon, washer, hose, mop (tw_*): TOOLLOOK OK / FAIL
 TF_MODE=tool Tools/lan.sh              # two players: the client uses every tool, the host watches (tc_*): TOOLHOST OK, identical "sums"
+TF_MODE=five Tools/lan.sh              # two players: high fives (who's first, both at once, tools, a box, too far away; from both eyes and the side: five_N_h/j0..3): FIVEHOST OK, FIVEJOIN OK; TF_MODE=fivechars = all twelve characters in pairs
 Tools/run.sh -tf_test zfight           # lists faces that share a plane (z-fighting), biggest overlap first (-tf_what props = every model on its own; -tf_loc N = one location)
 Tools/radio.sh                         # the radio in seven parts, one after the other, aloud (~6 min): every song audible, rotation, knobs, day / night / chase, pictures, two players in sync: RADIO OK per part, RADIO SYNC OK
 Tools/run.sh -tf_test title            # title screen screenshot + does a pointer hit every menu entry: MENU OK (-tf_ui 1.25 = another UI scale, works in every test)
@@ -345,6 +346,9 @@ Tools/run.sh -tf_test netui            # host addresses (pause, Crew app) + join
     person, `ViewModel.UpdateCarry` poses two world-layer `ArmRig`s onto the prop's *actual* transform (it trails the
     hold pose, the hands stay on it); remote rigs aim their straight arms with `Carry.ArmRot` (`CharRig.armOverrideL`,
     `palmR/L`, `fistR` markers). Handle items swing (`Carry.Swing`). `Carry.ShowSelf` (tests) shows your own carry.
+  * **High five** (`Gameplay/HighFive.cs`): [H] = `np.emote` 3 (hand up). A player whose hand is up and who sees another one up near by sends `Cmd.HighFive`; the server answers with one `Op.HighFive` 49 (both may ask), and every
+    peer runs the same clap on both bodies (`NetPlayer.fiveT` seconds, `fiveUp` 0..1, `fiveLeft` = the right hand is busy). `HighFive.Point` = where the palms meet; `Arm` turns and stretches the rig's straight arm
+    there (after everything else in `CharRig.LateUpdate`, `rig.owner` = the player), `ViewModel.UpdateFive` your own; `PlayerController.FiveStep / FiveLook` move and turn you. `HighFive.Hold` freezes it for a picture.
   * **Net minigame:** `NetUpdate` dips the hoop into the tank (`np.NetInWorld`, `worldNetBag`), the client sends
     `Cmd.NetCatch` (39) per fish and the server validates distance to the hoop.
 * **Art:** `MB` mesh builder (transform stack, primitives, rounded boxes), `Mats` (material cache, `Toon`,

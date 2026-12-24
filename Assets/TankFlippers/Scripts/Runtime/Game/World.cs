@@ -12,7 +12,7 @@ namespace TF
             PropSpawn = 7, PropPlace = 8, PropHold = 9, PropRemove = 10, PropBroken = 11, PropThrow = 12,
             FishSpawn = 13, FishMove = 14, FishRemove = 15, Strokes = 16, DirtSnap = 17, Fx = 18, Toast = 19,
             Chat = 20, Meta = 21, NpcSpawn = 22, NpcGoal = 23, NpcRemove = 24, NpcSay = 25, PropContent = 26,
-            Sound = 27, Popup = 28, DirtClear = 29, Caught = 30, Hose = 31, NpcReact = 32, Air = 33, Lights = 34, Gravel = 35, PropParts = 36, Night = 37, Van = 38, Bench = 39, Tiny = 40, Growth = 41, TankMove = 42, Puddle = 43, Ride = 44, Lift = 45, Feed = 46, Backdrop = 47, Climate = 48, Radio = 60;
+            Sound = 27, Popup = 28, DirtClear = 29, Caught = 30, Hose = 31, NpcReact = 32, Air = 33, Lights = 34, Gravel = 35, PropParts = 36, Night = 37, Van = 38, Bench = 39, Tiny = 40, Growth = 41, TankMove = 42, Puddle = 43, Ride = 44, Lift = 45, Feed = 46, Backdrop = 47, Climate = 48, HighFive = 49, Radio = 60;
     }
 
     public class TankRt
@@ -234,6 +234,7 @@ namespace TF
                 case Op.Puddle: ApplyPuddle(r); break;
                 case Op.Ride: ApplyRide(r); break;
                 case Op.Lift: ApplyLift(r); break;
+                case Op.HighFive: { ulong a = r.U(), b = r.U(); if (synced) HighFive.Begin(a, b); break; }
                 case Op.Feed:
                     {
                         int tid = r.I(); var at = r.V(); ulong who = r.U(); byte food = r.B();

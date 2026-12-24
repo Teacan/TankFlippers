@@ -3272,7 +3272,7 @@ namespace TF
             yield return Boot.Shot(pre + "phone" + names.Length + "_stats");
             // a tier-up during play toasts on this peer (the counters above arrived silently with the session's first seconds)
             string tl0 = Trophies.ToastLog;
-            Cmd(w => w.B(TF.Cmd.HighFive).U(NetBoot.LocalId));
+            World.I.S_Stat(Stat.HighFives); World.I.S_Meta(); World.I.Flush(); // (alone here: nobody to clap with)
             yield return new WaitForSeconds(0.8f);
             Log("trophies: " + earnedBefore + " earned before, " + Trophies.Earned(Meta.I) + " after a high five; toast '" + Trophies.ToastLog.Substring(tl0.Length) + "'");
             Log(Trophies.ToastLog.Length > tl0.Length && Trophies.ToastLog.Contains("Up Top!") ? "TROPHIES OK" : "TROPHIES FAIL"); IconCheck();
@@ -3831,7 +3831,7 @@ namespace TF
             Options.Name = "HostHank"; Options.Char = TestChar(0);
             Session.Delete(8);
             Session.Host(8, true);
-            yield return WaitGame();
+            yield return WaitGame(); World.I.TestHoldNpc = true; // (a customer once stood between the host and the tank)
             float t0 = 0;
             while (NetPlayer.All.Count < 2 && t0 < 40) { t0 += Time.deltaTime; yield return null; }
             yield return new WaitForSeconds(3f);

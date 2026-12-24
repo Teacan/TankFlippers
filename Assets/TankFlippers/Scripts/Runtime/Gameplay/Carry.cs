@@ -411,10 +411,11 @@ namespace TF
 
         /// <summary>The arm's local rotation (relative to its parent) that points its palm marker along `dir` with the
         /// palm facing `palm`.</summary>
-        public static Quaternion ArmRot(Transform arm, Transform marker, Vector3 dir, Vector3 palm, bool right)
+        public static Quaternion ArmRot(Transform arm, Transform marker, Vector3 dir, Vector3 palm, bool right) => ArmRot(arm, marker.localPosition, dir, palm, right);
+        public static Quaternion ArmRot(Transform arm, Vector3 marker, Vector3 dir, Vector3 palm, bool right)
         {
             var parent = arm.parent;
-            var aLocal = marker.localPosition.normalized;
+            var aLocal = marker.normalized;
             var nLocal = right ? Vector3.left : Vector3.right; // the back of the hand faces outwards (CharArt.Limb)
             var dP = parent.InverseTransformDirection(dir.normalized);
             var nP = parent.InverseTransformDirection(palm.normalized);

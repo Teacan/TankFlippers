@@ -116,6 +116,10 @@ namespace TF
                 case "look": yield return TestBot.LookTown(); break;
                 case "park": yield return TestBot.Park(); break;
                 case "toolhost": yield return TestBot.ToolHost(); break;
+                case "fivehost": yield return TestBot.FiveHost(); break;
+                case "fivejoin": yield return TestBot.FiveJoin(); break;
+                case "fivecharshost": TestBot.FiveChars(); yield return TestBot.FiveHost(); break;
+                case "fivecharsjoin": TestBot.FiveChars(); yield return TestBot.FiveJoin(); break;
                 case "tooljoin": yield return TestBot.ToolJoin(); break;
                 case "parkhost": yield return TestBot.ParkHost(); break;
                 case "parkjoin": yield return TestBot.ParkJoin(); break;

@@ -290,6 +290,20 @@ namespace TF
         }
         Vector3 throwVel; float throwAt = -10f;
 
+        /// <summary>A high five begins: half of the way towards the other one (they come the other half), and eyes on them.</summary>
+        public void FiveStep(NetPlayer with)
+        {
+            fiveWay = Vector3.zero; fiveWith = with; if (InBoat || Swimming || ViewOn || with.scale < 0.99f || np.scale < 0.99f) return;
+            var d = with.transform.position - transform.position; d.y = 0; float far = d.magnitude; if (far > 0.05f) fiveWay = d / far * Mathf.Clamp((far - HighFive.Near) * 0.5f, -0.25f, 1f);
+        }
+        Vector3 fiveWay; NetPlayer fiveWith;
+        void FiveLook(float dt)
+        {
+            if (np.fiveT < 0f || np.fiveT > HighFive.Off || fiveWith == null || InBoat || CamOverride || ViewOn) return;
+            var d = fiveWith.transform.position - transform.position; d.y = 0; if (d.sqrMagnitude < 0.0025f) return;
+            float k = 1f - Mathf.Exp(-14f * dt); yaw += Mathf.DeltaAngle(yaw, Mathf.Atan2(d.x, d.z) * Mathf.Rad2Deg) * k; pitch = Mathf.Lerp(pitch, -4f, k);
+        }
+
         // hose leash: the player can't walk further than `leashLen` from `leashAt` (set every frame while held)
         Vector3 leashAt; float leashLen; int leashFrame = -10;
         public void SetLeash(Vector3 anchor, float maxDist) { leashAt = anchor; leashLen = maxDist; leashFrame = Time.frameCount; }
@@ -540,7 +554,7 @@ namespace TF
             if (LookFilter != null) look = LookFilter(look);
             yaw += look.x;
             pitch += Options.InvertY ? look.y : -look.y;
-            pitch = Mathf.Clamp(pitch, -86f, 86f);
+            FiveLook(dt); pitch = Mathf.Clamp(pitch, -86f, 86f);
             // move
             stunT -= dt;
             Vector2 input; bool sprint, grounded; TankRt wadeIn = null;
@@ -574,7 +588,7 @@ namespace TF
             {
             if (!cc.enabled) cc.enabled = true;
             if (wasBoat) { wasBoat = false; crouching = false; BoatTurn = 0; }
-            input = stunT > 0 || Frozen ? Vector2.zero : In.Move;
+            input = stunT > 0 || Frozen || np.fiveT >= 0f && np.fiveT < HighFive.Off ? Vector2.zero : In.Move;
             if (In.GDown(Key.LeftCtrl) || In.GDown(Key.C)) crouching = !crouching;
             sprint = In.G(Key.LeftShift) && input.y > 0.1f && !crouching;
             float maxSpd = (crouching ? 1.8f : sprint ? 5.8f : 3.5f) * Meta.I.SpeedMul * Mathf.Lerp(0.22f, 1f, Mathf.InverseLerp(World.TinyScale, 1f, S));
@@ -597,6 +611,7 @@ namespace TF
             cc.center = new Vector3(0, cc.height * 0.5f, 0);
             cc.radius = 0.3f * S; cc.stepOffset = Mathf.Min(0.32f * S, cc.height * 0.4f); cc.skinWidth = Mathf.Max(0.002f, 0.03f * S);
             var before = transform.position;
+            if (np.fiveT >= 0f && fiveWay != Vector3.zero) { var go = Vector3.ClampMagnitude(fiveWay, fiveWay.magnitude * dt / Mathf.Max(dt, HighFive.Step - np.fiveT)); cc.Move(go); fiveWay -= go; if (fiveWay.sqrMagnitude < 1e-6f) fiveWay = Vector3.zero; }
             var flags = cc.Move(vel * dt);
             if (Time.frameCount - leashFrame <= 2)
             {

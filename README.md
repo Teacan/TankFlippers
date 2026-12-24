@@ -107,7 +107,7 @@ modelled in Blender (`Resources/Terra` and `Resources/Scape`, sources in `Tools/
 | Tiny: 1 – 5, mouse wheel | Tools you take into the tank: Hands, Sponge (glass, decor), Gravel Vac (gravel, snails), Brush (all-rounder) |
 | TAB | Phone (apps include Trophies: 24 crew trophies with bronze / silver / gold tiers, and career stats) |
 | T | Chat |
-| Z / X / H | Wave / dance / high five (with a nearby player) |
+| Z / X / H | Wave / dance / high five (hand up; a player nearby presses H too, and you clap) |
 | N / M | Radio: next song / on and off (just for you). Stations, songs and volume: Radio app on the phone. E at the boombox on the shop counter: next song |
 | ESC | Pause menu / close windows |
 

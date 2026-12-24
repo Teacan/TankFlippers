@@ -272,7 +272,7 @@ namespace TF
                 if (In.Down(Key.T)) HUD.OpenChat();
                 if (In.Down(Key.Z)) { np.emote = 1; emoteT = 2.2f; dancing = false; }
                 if (In.Down(Key.X)) { dancing = !dancing; np.emote = dancing ? 2 : 0; emoteT = dancing ? 999 : 0; }
-                if (In.Down(Key.H)) HighFive();
+                if (In.Down(Key.H)) HandUp();
                 if (In.Down(Key.G))
                 {
                     if (world.CarriedBy(NetBoot.LocalId) != World.NoOne) Cmd(w => w.B(TF.Cmd.Tiny).B(4).U(0).I(0).F(0));
@@ -339,6 +339,7 @@ namespace TF
                 }
             }
             if (reelHandled) { prompt = reelPrompt; prompt2 = reelPrompt2; targetName = reelName; }
+            FiveUpdate();
             if (cardTank == null && aimTank != null && carry < 0) cardTank = aimTank; // the HUD tank card follows whatever tank you look at
             if (tool != ToolId.Net && netIn) LiftNet();
             if (tool != ToolId.Hose || carry >= 0) { siphonFlow = false; pumps = 0; }
@@ -864,22 +865,24 @@ namespace TF
             Cmd(w => w.B(TF.Cmd.Interact).B(k).I(id));
         }
 
-        void HighFive()
+        /// <summary>[H]: hand up (and down again). The clap itself comes as soon as another hand is up near by: FiveUpdate.</summary>
+        void HandUp()
         {
-            np.emote = 3; emoteT = 2.5f; dancing = false;
-            foreach (var o in NetPlayer.All)
-            {
-                if (o == np) continue;
-                if (Vector3.Distance(o.transform.position, np.transform.position) < 2.6f && o.emote == 3)
-                {
-                    ulong id = o.OwnerClientId;
-                    Cmd(w => w.B(TF.Cmd.HighFive).U(id));
-                    np.emote = 0; emoteT = 0;
-                    CamShake.Add(0.2f);
-                    return;
-                }
-            }
-            HUD.Toast("Hand up! Another player near you presses H too.", ToastKind.Info);
+            if (np.fiveT >= 0f || !HighFive.Can(np)) return;
+            if (np.emote == 3) { HandDown(); return; }
+            np.emote = 3; emoteT = HighFive.Wait; dancing = false; Sfx.Play(SfxId.Whoosh, 0.2f, 1.7f);
+            if (HighFive.Waiting(np) == null) HUD.Toast("Hand up! Now somebody near you has to press [H] too.", ToastKind.Info);
+        }
+        /// <summary>The hand has done its job (or [H] again).</summary>
+        public void HandDown() { if (np != null && np.emote == 3) { np.emote = 0; emoteT = 0; } }
+        float fiveAsk;
+        void FiveUpdate()
+        {
+            if (np.fiveT >= 0f) { prompt = prompt2 = targetName = ""; return; } // (nothing in front of the two hands)
+            var o = HighFive.Waiting(np); if (o == null) return;
+            // two hands up near each other: whoever sees it says so (both may, the server claps once)
+            if (np.emote == 3) { if (Time.time > fiveAsk) { fiveAsk = Time.time + 0.4f; ulong id = o.OwnerClientId; Cmd(w => w.B(TF.Cmd.HighFive).U(id)); } }
+            else if (HighFive.Can(np)) prompt = "[H] High five " + o.PlayerName + "!" + (aimPlayer != null || prompt.Length == 0 ? "" : "   " + prompt);
         }
 
         static string Lines(string a, string b) => a.Length == 0 ? b : b.Length == 0 ? a : a + "\n" + b;
@@ -1995,7 +1998,6 @@ namespace TF
                 if (World.I != null && World.I.HeldBy(NetBoot.LocalId) != null) { p += new Vector3(-0.08f, 0.04f, 0.05f); r += new Vector3(-20, 0, 0); }
                 if (NetPlayer.Local.emote == 1) { p += new Vector3(0, 0.25f, 0.05f); r += new Vector3(-70, 0, Mathf.Sin(Time.time * 12) * 25); }
                 if (World.I != null && World.I.CarriedBy(NetBoot.LocalId) != World.NoOne) { p += new Vector3(-0.115f, 0.075f, -0.075f); r += new Vector3(-15, 0, 25); }
-                if (NetPlayer.Local.emote == 3) { p += new Vector3(-0.05f, 0.3f, 0.1f); r += new Vector3(-80, 0, 0); }
             }
             if (cur == ToolId.Pickaxe)
             {
@@ -2089,7 +2091,8 @@ namespace TF
                 var look = CharArt.PlayerLook(NetPlayer.Local != null ? NetPlayer.Local.CharId : Options.Char);
                 arm = ArmRig.Create("VMArm", transform, look, true, ToolArt.ViewModelMat, Layers.ViewModel);
             }
-            if (UpdateCarry(hide) || Carry.ShowSelf) { arm.Show(false); UpdateLeftArm(false); stroking = false; return; }
+            bool five = UpdateFive(hide);
+            if (UpdateCarry(hide) || Carry.ShowSelf || five && !NetPlayer.Local.fiveLeft) { arm.Show(false); UpdateLeftArm(false); stroking = false; return; }
             bool show = !hide && wrist != null && wristPose != null;
             arm.Show(show);
             bool swimArms = show && stroking;
@@ -2103,7 +2106,6 @@ namespace TF
                 var lp = NetPlayer.Local;
                 if (World.I != null && World.I.HeldBy(NetBoot.LocalId) != null) { c = 0.16f; th = 0.1f; } // palm open under the load
                 if (lp != null && lp.emote == 1) { c = 0.02f; th = 0f; }                                  // wave
-                if (lp != null && lp.emote == 3) { c = 0f; th = 0f; }                                     // high five
                 if (lp != null && lp.emote == 2) { c = 0.5f + Mathf.Sin(t * 9f) * 0.35f; th = 0.6f; }      // dancing: snapping
             }
             else
@@ -2125,6 +2127,26 @@ namespace TF
         // These arms live in the world (not squashed like the view model) so the hands sit on the item with real depth.
         ArmRig carryR, carryL;
 
+        // ---- a high five: the hand goes up in front of you and claps the other one's, in the real world like the hands that carry
+        ArmRig fiveR, fiveL;
+        /// <summary>The hand that is up for a high five; true while there is one.</summary>
+        bool UpdateFive(bool hide)
+        {
+            var lp = NetPlayer.Local; var cam = transform.parent; bool on = lp != null && lp.fiveUp > 0.005f && cam != null && !UIState.PhoneOpen && !Carry.ShowSelf && !PlayerController.CamOverride;
+            if (fiveR != null) fiveR.Show(on && !lp.fiveLeft); if (fiveL != null) fiveL.Show(on && lp.fiveLeft);
+            if (!on) return false;
+            bool right = !lp.fiveLeft; var a = right ? fiveR : fiveL;
+            if (a == null)
+            {
+                a = ArmRig.Create("Five" + (right ? "R" : "L"), transform, CharArt.PlayerLook(lp.CharId), right, Mats.Vertex); a.SetHand(0.03f, 0f); a.SnapHand();
+                if (right) fiveR = a; else fiveL = a;
+            }
+            HighFive.Mine(lp, cam, out var palm, out var rot); a.SetHand(0.03f, 0f);
+            var sh = cam.position + cam.rotation * (new Vector3(right ? 0.24f : -0.24f, -0.34f, -0.05f) * lp.scale);
+            a.Pose(sh, palm - rot * (new Vector3(0, -0.016f, 0.046f) * ArmRig.HandScale * lp.scale), rot, Carry.ElbowHint(cam, right));
+            return true;
+        }
+
         bool UpdateCarry(bool hide)
         {
             var held = cur == ToolId.Hands && World.I != null ? World.I.HeldBy(NetBoot.LocalId) : null;
@@ -2144,7 +2166,7 @@ namespace TF
             }
             Carry.FirstPersonHands(cam, held, out var hr, out var hl, out bool two);
             PoseCarry(carryR, cam, hr, true);
-            if (two) PoseCarry(carryL, cam, hl, false); else carryL.Show(false);
+            if (two && !(fiveL != null && fiveL.gameObject.activeSelf)) PoseCarry(carryL, cam, hl, false); else carryL.Show(false);
             return true;
         }
 
