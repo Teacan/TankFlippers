@@ -213,9 +213,11 @@ def leaf(pts, width, thick=0.004, up=(0, 0, 1), fold=0.25, prof=None, nu=9, wave
     if (Na * np.repeat(nrm, m, 0)).sum() < 0: Na = -Na; T = T[:, ::-1]
     return P, T.astype(np.int32), np.vstack([Na, -Na])
 def lathe(prof, nv=16, c=(0, 0, 0)):
-    """Turn a profile [(radius, z)...] round the z axis."""
+    """Turn a profile [(radius, z)...] round the z axis. It may run up or down: the faces always look outwards (check_out.py)."""
     pr = np.array(prof, float); a = np.linspace(0, 2 * np.pi, nv, endpoint=False); P = np.stack([pr[:, 0:1] * np.cos(a), pr[:, 0:1] * np.sin(a), np.repeat(pr[:, 1:2], nv, 1)], -1).reshape(-1, 3) + V(*c)
-    T = grid_tris(len(pr), nv, True); a3 = P[T]; T = T[np.linalg.norm(np.cross(a3[:, 1] - a3[:, 0], a3[:, 2] - a3[:, 0]), axis=-1) > 1e-12]; N = normals(P, T); return P, T, N
+    T = grid_tris(len(pr), nv, True); r, z = pr.T
+    if np.sum(np.diff(z) * (r[1:] ** 2 + r[1:] * r[:-1] + r[:-1] ** 2)) > 0: T = T[:, ::-1].copy()  # (or the game shows the inside of every cup)
+    a3 = P[T]; T = T[np.linalg.norm(np.cross(a3[:, 1] - a3[:, 0], a3[:, 2] - a3[:, 0]), axis=-1) > 1e-12]; N = normals(P, T); return P, T, N
 def rbox(c, h, b=0.004, R=None):
     """Bevelled box: flat faces with a chamfer (hard edges stay crisp)."""
     bm = bmesh.new(); bmesh.ops.create_cube(bm, size=2); [setattr(v, "co", Vector((v.co.x * h[0], v.co.y * h[1], v.co.z * h[2]))) for v in bm.verts]

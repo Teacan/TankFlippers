@@ -46,6 +46,9 @@ namespace TF
                 foreach (var r in model.GetComponentsInChildren<Renderer>())
                     r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
                 if (t == ToolId.Washer) model.transform.localScale = Vector3.one * 0.75f;
+                // (where the hand is right now: a picture taken before LateUpdate had it on the camera, as big as the screen)
+                model.transform.localPosition = pos;
+                model.transform.localRotation = rot;
                 netBag = model.transform.Find("Bag");
                 nozzle = model.transform.Find("Nozzle");
                 head = model.transform.Find("Head");

@@ -244,6 +244,8 @@ namespace TF
                     float before = front.LayerClean01(1), y = 0.78f - tier * 0.2f;
                     yield return Sweep(P(0.05f, y, 1f), T.right * 0.27f, T.up * 0.03f, 1.1f, 1.0f);
                     yield return Boot.Shot("tu_s" + tier + "a");
+                    Tick("sponge says '" + PlayerTools.I.prompt + "'", PlayerTools.I.prompt.Contains("scrub")
+                        || PlayerTools.I.prompt.Contains("smear"));
                     yield return Sweep(P(0.05f, y, 1f), T.right * 0.27f, T.up * 0.05f, 1.1f, 1.2f);
                     yield return Boot.Shot("tu_s" + tier + "b");
                     In.FakeLMB = false;
@@ -251,8 +253,11 @@ namespace TF
                         front.LayerClean01(1) > before + 0.02f);
                     In.FakeKey = Key.R;
                     In.FakeKeyFrame = Time.frameCount + 1;
-                    yield return new WaitForSeconds(0.28f);
-                    yield return Boot.Shot("tu_s" + tier + "w");
+                    for (int k = 0; k < 4; k++)
+                    {
+                        yield return new WaitForSeconds(0.08f);
+                        yield return Boot.Shot("tu_s" + tier + "w" + k);
+                    }
                     yield return new WaitForSeconds(0.5f);
                     if (tier == 1) yield return Boot.Shot("tu_s1x");
                 }

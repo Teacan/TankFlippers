@@ -161,10 +161,10 @@ namespace TF
                 // a point on the road this far from the node, and the way out there
                 void On(float s, System.Action draw)
                 {
-                    var p = RoadNet.At(e.pts, e.cum, start ? s : e.len - s, out var d);
-                    if (!start) d = -d;
-                    d.y = 0;
-                    mb.Push(p, Quaternion.LookRotation(d));
+                    // (as steep as the road there: level lines sank into a street that starts to climb)
+                    var a0 = RoadNet.At(e.pts, e.cum, start ? s - 0.4f : e.len - s + 0.4f, out _);
+                    var a1 = RoadNet.At(e.pts, e.cum, start ? s + 0.4f : e.len - s - 0.4f, out _);
+                    mb.Push((a0 + a1) * 0.5f, Quaternion.LookRotation(a1 - a0));
                     draw();
                     mb.Pop();
                 }
