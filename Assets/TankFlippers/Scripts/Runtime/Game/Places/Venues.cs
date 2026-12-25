@@ -337,7 +337,8 @@ namespace TF
             Label(root, "LAKE MALAWI", new Vector3(-W + 0.08f, 3.05f, 2.5f), 90, 0.3f, H("f0e4b0"));
             Label(root, "AMAZON", new Vector3(W - 0.08f, 2.4f, -2.0f), -90, 0.3f, H("f0e4b0"));
             // jungle: big plants in the corners and along the walls, vines from the ceiling, a log and some rocks
-            var plantSpots = new[] { new Vector3(-12.6f, 0, -8.6f), new Vector3(12.6f, 0, -8.6f), new Vector3(-12.6f, 0, 8.4f),
+            ZooBackRooms(root, W, D);
+            var plantSpots = new[] { new Vector3(-7.5f, 0, -9.0f), new Vector3(7.5f, 0, -9.0f), new Vector3(-12.6f, 0, 8.4f),
                 new Vector3(12.6f, 0, 8.4f), new Vector3(-5.6f, 0, -7.0f), new Vector3(5.6f, 0, -7.0f), new Vector3(-13.0f, 0, -4.2f),
                 new Vector3(13.0f, 0, 3.0f), new Vector3(-3.6f, 0, 8.8f), new Vector3(3.6f, 0, 8.8f) };
             for (int i = 0; i < plantSpots.Length; i++)

@@ -22,6 +22,8 @@ No page gives an exact top two for terrariums and vivariums. These are the ones 
 
 ## What the game made of it
 
+![The vet's case, open: six remedies and a chart in the lid](img/vet_case.jpg)
+
 * **Dr. Gill's treatment jobs** come with the levels: **aquariums at 8, terrariums at 9, vivariums at 10** (`VetJobs.Levels`). Before that, the job list shows a grey card with the three levels. Each new kind arrives with
   a letter and a first job on the same day; afterwards three days in four have one. They are marked "✚ TREATMENT" and pay about like a 4-star job.
 * **The case** stands in the loading zone. [F] opens and shuts it, [E] picks it up when it is shut, so you can carry it to the tank. Inside: six remedies. The chart in the lid shows which animal each is for. [E] takes one out, [E] puts it back;

@@ -48,6 +48,9 @@ namespace TF
                 }
                 case Op.Feed: ApplyFeed(r); break;
                 case Op.Climate: ApplyClimate(r); break;
+                case Op.Door: ApplyDoor(r); break;
+                case Op.Price: ApplyPrice(r); break;
+                case Op.Hurt: ApplyHurt(r); break;
                 case Op.Radio: TF.Radio.Get().Apply(Cue.Read(r)); break;
                 case Op.Lights:
                 {

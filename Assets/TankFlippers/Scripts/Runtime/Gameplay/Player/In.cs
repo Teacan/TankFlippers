@@ -20,7 +20,7 @@ namespace TF
     /// <summary>Input helpers (new Input System only). Gameplay input is muted while a UI wants the cursor.</summary>
     public static class In
     {
-        public static bool Blocked => UIState.CursorFree;
+        public static bool Blocked => UIState.CursorFree || PhotoMode.On;
         static Keyboard K => Keyboard.current;
         static Mouse M => Mouse.current;
         static Gamepad P => Gamepad.current;
@@ -64,7 +64,15 @@ namespace TF
             get
             {
                 if (FakeMove != Vector2.zero) return FakeMove;
-                if (Blocked) return Vector2.zero;
+                return Blocked ? Vector2.zero : RawMove;
+            }
+        }
+
+        /// <summary>The movement keys even while the game itself is muted (the photo mode flies with them).</summary>
+        public static Vector2 RawMove
+        {
+            get
+            {
                 var v = K == null ? Vector2.zero
                     : new Vector2((K.dKey.isPressed ? 1 : 0) - (K.aKey.isPressed ? 1 : 0),
                         (K.wKey.isPressed ? 1 : 0) - (K.sKey.isPressed ? 1 : 0));
@@ -92,6 +100,11 @@ namespace TF
                 return r * r.magnitude * 2400f * Time.unscaledDeltaTime;
             }
         }
+
+        /// <summary>The right stick for the photo mode.</summary>
+        public static Vector2 PadStick => PadLook;
+        /// <summary>The shoulder buttons held: 1 = right, -1 = left (zoom in the photo mode).</summary>
+        public static float PadZoom => P == null ? 0 : (P.rightShoulder.isPressed ? 1 : 0) - (P.leftShoulder.isPressed ? 1 : 0);
 
         static float PadScroll => P == null ? 0
             : (P.leftShoulder.wasPressedThisFrame ? 1 : 0) - (P.rightShoulder.wasPressedThisFrame ? 1 : 0);

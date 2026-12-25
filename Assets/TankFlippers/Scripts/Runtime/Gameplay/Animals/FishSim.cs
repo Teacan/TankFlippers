@@ -16,6 +16,9 @@ namespace TF
         public float dryTime;              // time spent with too little water
         public bool owned = true;          // belongs to customer (vs. shop stock)
         public byte flags;
+        /// <summary>A few beats of the tail, then a glide: seconds left of it; and how fast it is turning.</summary>
+        public float gait, yawV;
+        public bool glide;
         public bool eager;                 // food in the water: it hurries
         /// <summary>Land animals: what they cling to (0 the ground, 1 back wall, 2 left, 3 right, 4 front glass; CritterSim) and what they
         /// are up to.</summary>
@@ -53,6 +56,14 @@ namespace TF
                         case Behave.Bottom: t.y = b.min.y + b.size.y * 0.12f * (float)rng.NextDouble(); break;
                         case Behave.Surface: case Behave.Spitter: t.y = b.max.y - b.size.y * 0.15f * (float)rng.NextDouble(); break;
                         case Behave.Lazy: f.retarget *= 2.5f; break;
+                        case Behave.Normal:
+                            // (now and then it just hangs there and looks)
+                            if (!f.eager && rng.NextDouble() < 0.22)
+                            {
+                                t = f.pos + Quaternion.Euler(0, f.yaw, 0) * Vector3.forward * 0.035f;
+                                f.retarget = 1f + 2f * (float)rng.NextDouble();
+                            }
+                            break;
                         case Behave.Still:
                             t = f.pos + new Vector3(((float)rng.NextDouble() - 0.5f) * 0.02f, 0, ((float)rng.NextDouble() - 0.5f) * 0.02f);
                             f.retarget = 6f;
@@ -85,6 +96,15 @@ namespace TF
                 desired = dist > 0.0001f ? desired / dist : Vector3.zero;
                 float speed = maxSpeed * (f.eager ? 1.15f : sp.behave == Behave.Lazy ? 0.4f : sp.behave == Behave.Still ? 0.1f : 0.65f)
                     * Mathf.Clamp01(dist * 6f + 0.2f);
+                // beat, beat, glide
+                f.gait -= dt;
+                if (f.gait <= 0)
+                {
+                    f.glide = !f.glide;
+                    f.gait = f.glide ? 0.35f + 0.6f * (float)rng.NextDouble() : 0.5f + 0.8f * (float)rng.NextDouble();
+                }
+                bool cruises = sp.body == Body.Eel || sp.body == Body.Ray || sp.body == Body.Seahorse || f.eager || tooShallow;
+                if (!cruises) speed *= f.glide ? 0.5f : 1.2f;
 
                 // separation
                 Vector3 sep = Vector3.zero;
@@ -134,9 +154,20 @@ namespace TF
                 }
                 else f.dryTime = Mathf.Max(0, f.dryTime - dt * 0.5f);
 
-                Vector3 desiredVel = desired * speed + sep * maxSpeed * 1.5f;
-                float accel = maxSpeed * 2.5f;
-                f.vel = Vector3.MoveTowards(f.vel, desiredVel, accel * dt);
+                // it swims where its nose points: turn first, and push the harder the better the direction is
+                Vector3 want = desired * speed + sep * maxSpeed * 1.5f, flat = new Vector3(want.x, 0, want.z);
+                float go = flat.magnitude;
+                if (go > 0.012f && go > Mathf.Abs(want.y) * 0.25f)
+                    f.yaw = Mathf.SmoothDampAngle(f.yaw, Mathf.Atan2(flat.x, flat.z) * Mathf.Rad2Deg, ref f.yawV,
+                        fear > 0 || tooShallow ? 0.09f : f.eager ? 0.15f : 0.26f, fear > 0 || tooShallow ? 720f : 300f, dt);
+                else f.yawV = Mathf.MoveTowards(f.yawV, 0, dt * 500f);
+                var nose = Quaternion.Euler(0, f.yaw, 0) * Vector3.forward;
+                float right = go > 1e-5f ? Vector3.Dot(nose, flat) / go : 1f;
+                var along = nose * (go * Mathf.Clamp01(0.3f + 0.75f * right));
+                Vector3 desiredVel = Vector3.Lerp(along, flat, fear > 0 ? 0.45f : 0.16f);
+                desiredVel.y = want.y;
+                bool slows = !cruises && f.glide && fear <= 0;
+                f.vel = Vector3.MoveTowards(f.vel, desiredVel, maxSpeed * (slows ? 1.1f : 3f) * dt);
                 f.pos += f.vel * dt;
 
                 // bounds
@@ -154,13 +185,8 @@ namespace TF
                 if (p.z > mx.z) { p.z = mx.z; f.vel.z = -Mathf.Abs(f.vel.z) * 0.3f; }
                 f.pos = p;
 
-                Vector3 hv = new Vector3(f.vel.x, 0, f.vel.z);
-                if (hv.sqrMagnitude > 0.00004f)
-                {
-                    float ty = Mathf.Atan2(hv.x, hv.z) * Mathf.Rad2Deg;
-                    f.yaw = Mathf.MoveTowardsAngle(f.yaw, ty, dt * 260f);
-                }
-                f.pitch = Mathf.Lerp(f.pitch, Mathf.Clamp(-f.vel.y / Mathf.Max(0.01f, maxSpeed) * 30f, -35f, 35f), dt * 3f);
+                f.pitch = Mathf.Lerp(f.pitch, Mathf.Clamp(-f.vel.y / Mathf.Max(0.01f, maxSpeed) * 30f, -35f, 35f),
+                    1f - Mathf.Exp(-3f * dt));
                 f.speed01 = Mathf.Clamp01(f.vel.magnitude / Mathf.Max(0.001f, maxSpeed * 1.6f));
             }
         }

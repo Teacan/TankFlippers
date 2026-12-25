@@ -129,9 +129,15 @@ namespace TF
             const float X0 = 36f, X1 = 56f, Z0 = -10f, Z1 = 4f, CX = 46f;
             var ext = new ExtStyle { wall = 2, wallC = H("e8f6f4"), trim = H("1a8a9a"), roof = 1, awning = H("1a8a9a"), canopy = true,
                 door = H("1a8a9a"), plinth = H("6a7a80") };
+            // (the stock room behind: as deep as the lot allows)
+            ext.plain = 2;
+            var staff = new[] { new WingRoom(RoomKind.Stock, 42.4f, 50.4f, 46.1f) };
+            Wing(root, info, Z0, 2.1f, 2.8f, ext, new WingLook { trim = H("1a8a9a"), door = C("1a8a9a"), leaves = true }, staff, 1120);
+            DoorPlates(root, staff, Z0, C("ffd040"), H("1a4a5a"), "STAFF");
+            var open = new List<Vector4> { new Vector4(0, 0, 2.2f, 2.7f) };
+            WingDoors(open, X0, X1, staff);
             Room(root, new Vector3(X0, 0, Z0), new Vector3(X1, 0, Z1),
-                StoreStyle("bfe8f0", "a8dce8", 3, "e8f4f4", "c8e0e4", 1, "1a8a9a", ext),
-                new List<Vector4> { new Vector4(0, 0, 2.2f, 2.7f) },
+                StoreStyle("bfe8f0", "a8dce8", 3, "e8f4f4", "c8e0e4", 1, "1a8a9a", ext), open,
                 new List<Vector4> { new Vector4(0, -6f, 4f, 1.8f), new Vector4(0, 6f, 4f, 1.8f) });
             SignBoard(root, "REEF & RIPPLE", new Vector3(CX, 3.55f, Z1 + 0.25f), 0, new Vector2(6.4f, 1.0f), C("1a8a9a"), C("ffd040"),
                 H("fffbe8"), 0.62f);
@@ -411,6 +417,10 @@ namespace TF
             info.keepers.Add(new Keeper { pos = new Vector3(-63.2f, 0, 30.2f), yaw = 90, look = 7, store = StoreElectro,
                 lines = new[] { "Welcome to Sparky's!", "If it hums, we sell it.", "Batteries not included. Ever.",
                     "Cheaper than online, and no waiting!" } });
+            // the workshop where hopeless cases go, in the back corner
+            Cubby(root, Rect.MinMaxRect(X0, 38.45f, -62.35f, Z1), 2.8f, 2 | 8, 2, -63.4f, "e8e0d0", "2a2c34", "WORKSHOP");
+            Piece(root, "RStock", new Vector3(X0 + 1.1f, 0, Z1 - 0.29f), 180, 1f, Box(2.0f, 2.05f, 0.54f));
+            Piece(root, "RCoffee", new Vector3(X0 + 0.31f, 0, 39.3f), 90, 1f, Box(1.24f, 0.9f, 0.58f));
             // clutter: cable reels, boxes, a neon OPEN in the window
             EnvArt.Obj("Crate", EnvArt.Crate(new Vector3(0.8f, 0.6f, 0.6f), C("b08850")), root, new Vector3(-48f, 0, 39.5f), 15);
             EnvArt.Obj("Crate", EnvArt.Crate(new Vector3(0.6f, 0.5f, 0.6f), C("a07840")), root, new Vector3(-48.2f, 0.6f, 39.6f), 40);

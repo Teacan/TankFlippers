@@ -13,7 +13,9 @@ namespace TF
             if (moveTank >= 0 && MoveUpdate(held)) return false;
             if (held == null)
             {
+                if (DialUpdate(dt)) return dialTank != null;
                 EmptyHands(aim, dt, reelHandled, world);
+                DoorOffer();
                 return false;
             }
 
@@ -43,6 +45,15 @@ namespace TF
             {
                 extra = "[F] Clean it in your hands   ";
                 if (In.Down(Key.F)) { StartInspect(held); return false; }
+            }
+            if (held.def.id == ItemDB.Dustpan && aimTank != null && !reelHandled && aimStation == null && GravelScoopable(aimTank))
+            {
+                ScoopGravel(dt);
+                if (engaged)
+                {
+                    if (marker.gameObject.activeSelf) marker.gameObject.SetActive(false);
+                    return true;
+                }
             }
             // context actions with E
             PropRt aimTable = aimProp != null && aimProp.def.model == PM.CleanTable ? aimProp
@@ -282,12 +293,13 @@ namespace TF
             if (aimProp.def.cat == ItemCat.Care)
                 prompt2 = Shelves.Units(aimProp) + "/" + aimProp.def.units + " left"
                     + (Shelves.SlotAt(world, shelfSlot, out var cs) && cs.sale
-                        ? ", on sale for $" + Workshop.ShelfPrice(aimProp) + " a piece"
+                        ? ", on sale for $" + Workshop.ShelfPrice(aimProp) + " a piece" + PriceKey(0, aimProp.id, aimProp.mark)
                         : "");
             else if (Shelves.SlotAt(world, shelfSlot, out var gs) && gs.sale)
             {
                 int sp = Workshop.ShelfPrice(aimProp);
                 prompt2 = sp > 0 ? "On sale: $" + sp + (sp < Workshop.Value(aimProp) ? " (cleaner = pricier)" : "")
+                        + PriceKey(0, aimProp.id, aimProp.mark)
                     : aimProp.broken ? "Broken: nobody will buy it"
                     : "Not for sale";
             }
@@ -351,6 +363,17 @@ namespace TF
             }
         }
 
+        /// <summary>[P] changes what a ware costs; says what it is set to.</summary>
+        string PriceKey(byte kind, int id, int mark)
+        {
+            if (In.Down(Key.P))
+            {
+                Cmd(w => w.B(TF.Cmd.Price).B(kind).I(id));
+                Sfx.Play(SfxId.Click, 0.5f, 1f + mark * 0.02f);
+            }
+            return "   [P] " + (kind == 1 ? "Fish prices: " : "Price: ") + Workshop.MarkText(mark);
+        }
+
         /// <summary>Empty hands at a station: [E] uses it, a customer can be shoved.</summary>
         void LookAtStation()
         {
@@ -377,31 +400,58 @@ namespace TF
         }
 
         /// <summary>A drained tank of your own: the old floor goes out by hand.</summary>
+        /// <summary>The old floor goes out with a hand broom and a dustpan; a full pan has to be carried to the trash can.</summary>
         void ScoopGravel(float dt)
         {
             targetName = TankWord(aimTank);
-            prompt = "[Hold E] Scoop out the " + (aimTank.v.gravel != null ? aimTank.v.gravel.label.ToLowerInvariant() : "gravel")
-                + " (" + Mathf.RoundToInt(aimTank.gravelOut * 100) + "% out)";
-            prompt2 = TankInfo(aimTank);
-            if (In.Key(Key.E))
+            var t = aimTank;
+            var pan = Held;
+            int load = pan != null ? pan.count : 0;
+            string what = t.v.gravel != null ? t.v.gravel.label.ToLowerInvariant() : "gravel";
+            prompt2 = TankInfo(t);
+            if (load >= 100)
             {
-                scoopT -= dt;
-                if (scoopT <= 0)
-                {
-                    scoopT = 0.25f;
-                    int tid = aimTank.id;
-                    Cmd(w => w.B(TF.Cmd.Scoop).I(tid));
-                    if (vm) vm.Grab();
-                    var gp = aimTank.v.transform.TransformPoint(new Vector3(0, aimTank.v.baseY, 0));
-                    if (Vector3.Distance(aimPoint, gp) < 1.5f) gp = aimPoint;
-                    var (ga, gb, gc) = TankView.SubstrateColors(aimTank.v.spec.substrate & 63);
-                    Fx.Dust(gp + Vector3.up * 0.02f, Vector3.up, ga, 6);
-                    Fx.Dust(gp + Vector3.up * 0.03f, Vector3.up, gb, 4);
-                    Sfx.Play(SfxId.Gravel, 0.35f);
-                }
+                sweepT = -1f;
+                prompt = "The dustpan is full: empty it into the trash can";
+                return;
             }
-            else scoopT = 0;
-            MoveOffer(aimTank, dt);
+            prompt = "[Hold E] Sweep out the " + what + " (" + Mathf.RoundToInt(t.gravelOut * 100) + "% out)";
+            if (!In.Key(Key.E))
+            {
+                sweepT = -1f;
+                if (pan == null) MoveOffer(t, dt);
+                return;
+            }
+            // where they look, on the floor of the tank
+            var tv = t.v;
+            var cam = PlayerController.Cam.transform;
+            Vector3 o = tv.WorldToLocal(cam.position), d = tv.transform.InverseTransformDirection(cam.forward), sz = tv.spec.size;
+            float bed = tv.BedY(0, 0), k = d.y < -0.05f ? (bed - o.y) / d.y : 0.8f;
+            var at = o + d * Mathf.Clamp(k, 0.1f, 4f);
+            at = new Vector3(Mathf.Clamp(at.x, -sz.x * 0.5f + 0.08f, sz.x * 0.5f - 0.08f), 0,
+                Mathf.Clamp(at.z, -sz.z * 0.5f + 0.06f, sz.z * 0.5f - 0.06f));
+            at.y = tv.BedY(at.x, at.z) + 0.02f;
+            if (sweepT < 0f) { sweepT = 0f; sweepAt = at; sweepN = 0; }
+            sweepAt = Vector3.Lerp(sweepAt, at, 1f - Mathf.Exp(-5f * dt));
+            sweepT += dt;
+            var p = tv.LocalToWorld(sweepAt);
+            np.AimPoint = p;
+            engaged = true;
+            EnsureWorldTool(WorldTool.BroomId);
+            wt.Show(true);
+            int sub = tv.spec.substrate & 63;
+            wt.PoseSweep(tv, p, origin(), sweepT, load / 100f, sub, cam);
+            if (PlayerController.I != null) PlayerController.I.LeanTo = p;
+            int n = Mathf.FloorToInt(sweepT / WorldTool.StrokeTime + 0.55f);
+            if (n <= sweepN) return;
+            sweepN = n;
+            int tid = t.id;
+            Cmd(w => w.B(TF.Cmd.Scoop).I(tid));
+            var (ga, gb, gc) = TankView.SubstrateColors(sub);
+            var mouth = wt.model.TransformPoint(new Vector3(0, -0.05f, 0.165f));
+            Fx.Dust(mouth, Vector3.up, ga, 7);
+            Fx.Dust(mouth, Vector3.up, gb, 4);
+            Sfx.Play(SfxId.Gravel, 0.3f, Random.Range(0.92f, 1.12f));
         }
 
         /// <summary>Empty hands at a tank: feed whoever lives in it.</summary>
@@ -421,6 +471,7 @@ namespace TF
                 : aimTank.level < 0.4f ? "Fill it with the hose, then add fish" : "No fish yet: hold a fish bag and press [E]";
             prompt2 = TankInfo(aimTank);
             var meal = anyFish ? Feeding.At(aimTank.id) : null;
+            if (anyFish && aimTank.shop && world.locId == 0) prompt2 += PriceKey(1, aimTank.id, aimTank.mark);
             if (meal != null) prompt = meal.Eaten > 2 ? aimTank.Land ? "Crunch, crunch..." : "Nom nom nom..." : "Din-dins!";
             else if (anyFish && In.Down(Key.E)) FeedTank(aimTank);
             MoveOffer(aimTank, dt);
@@ -432,7 +483,8 @@ namespace TF
             if (held.def.model == PM.Bucket)
             {
                 targetName =
-                    "Fish bucket: " + (bucketPct < 2 ? "empty" : bucketPct + "% " + World.BucketType(held).ToString().ToLower() + " water")
+                    (World.Travel ? "Travel tank: " : "Fish bucket: ") + (bucketPct < 2 ? "empty" : bucketPct + "% "
+                        + World.BucketType(held).ToString().ToLower() + " water")
                         + (bucketFish > 0 ? ", " + bucketFish + " fish" : "");
                 if (aimTank == null && (bucketPct >= 2 || bucketFish > 0)) extra = "[F] Tip it out   ";
             }
@@ -513,7 +565,7 @@ namespace TF
                     if (vm) vm.Kick(0.4f);
                 }
             }
-            else prompt = aimTank.gravelOut > 0 ? "Scoop out the rest of the old floor first"
+            else prompt = aimTank.gravelOut > 0 ? "Sweep out the rest of the old floor first"
                 : "Drain it and scoop the old floor out first (empty hands, hold E)";
         }
 
@@ -609,7 +661,9 @@ namespace TF
             }
         }
 
-        float scoopT;
+        float sweepT = -1f;
+        int sweepN;
+        Vector3 sweepAt;
 
         /// <summary>The old gravel in this tank may come out now (mirrors the server's GravelBlock, minus the toasts).</summary>
         bool GravelScoopable(TankRt t)

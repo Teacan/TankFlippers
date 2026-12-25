@@ -334,8 +334,9 @@ namespace TF
         /// deep as its lowest corner, so that nothing hangs in the air over the water.</summary>
         public float StandY(PM m, float scale, float x, float z, float yaw, float y)
         {
-            if (!Viv || !PropArt.IsNatural(m)) return y;
-            if (Rides.Afloats(m)) return Depth(x, z) > 0.01f ? PoolTopLocal : BedY(x, z) + 0.004f;
+            if (!Viv) return y;
+            if (Rides.Buoyant(m)) return Depth(x, z) > 0.01f ? PoolTopLocal - Rides.Draft(m) * scale : BedY(x, z) + 0.004f;
+            if (!PropArt.IsNatural(m)) return y;
             return VivShape.Stand(BedY, m, scale, x, z, yaw, y);
         }
 

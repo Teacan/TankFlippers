@@ -96,7 +96,7 @@ namespace TF
             Add("Bubbling Treasure Chest", ItemCat.Decor, PM.TreasureChest, 50, 0, 6, "Opens and burps bubbles.").Th("pirate");
             Add("Deep Sea Diver", ItemCat.Decor, PM.Diver, 30, 0, 4, "He's been down there a while.").Th("pirate");
             Add("Skull", ItemCat.Decor, PM.Skull, 20, 0, 3, "Totally fake. Probably.").Th("spooky");
-            Add("Rubber Duck", ItemCat.Decor, PM.RubberDuck, 6, 0, 2, "It floats. Upside down.").Th("goofy");
+            Add("Rubber Duck", ItemCat.Decor, PM.RubberDuck, 6, 0, 2, "Floats on top, always. Squeaks when the net bumps into it.").Th("goofy");
             Add("Tiny Toilet", ItemCat.Decor, PM.Toilet, 25, 1, 3, "For the fish who has everything.").Th("goofy");
             Add("Pineapple House", ItemCat.Decor, PM.PineappleHouse, 55, 1, 6, "Under the sea. Rent is cheap.").Th("goofy");
             Add("Stone Head", ItemCat.Decor, PM.Moai, 70, 2, 6, "He sees everything.").Th("fantasy");
@@ -250,7 +250,22 @@ namespace TF
             Terra();
             Scapes();
             Vivs();
+            Playtest();
             Vet();
+        }
+
+        /// <summary>What came with the owner's playtest of 2026-12-25. (Behind the vivariums: saves store ids by position.)</summary>
+        static void Playtest()
+        {
+            var D = ItemCat.Decor;
+            // ---------------- drink pots
+            Add("Pebble Sip Bowl", D, PM.TSipBowl, 9, 0, 3, "A little drink for a little throat. Refills are on the house.").Th("desert").Ld();
+            Add("Frog Fountain", D, PM.TFrogSip, 26, 1, 5, "A frog holding a bowl. The real frogs find it a bit much.").Th("goofy").Ld();
+            Add("Sip Bottle", D, PM.TDripBottle, 16, 0, 4, "Hangs on its own stand and gives one drop per lick. Oddly satisfying to watch.").Th("tropic").Ld();
+            Dustpan = Add("Full Dustpan", ItemCat.Part, PM.TDustpan, 0, 0, 0, "Yesterday's floor. Off to the trash can with it.").Hide().id;
+            // ---------------- the bucket's big brother
+            TravelTank = Tl("Travel Tank", BucketTool, 2, 240, 2,
+                "Your bucket grows up: a little glass tank with a handle and a lid. Carries twice the water, and nothing spills when you throw it.").id;
         }
 
         /// <summary>The vet's case and its six remedies (docs/VET.md). Not for sale: Dr. Gill lends them out for treatment jobs.</summary>
@@ -376,7 +391,7 @@ namespace TF
             Add("Pyramid", D, PM.TPyramid, 58, 3, 6, "Built in two hours by a very bored employee. Has a chamber, and a curse on refunds.").Th("desert").Ld();
             Add("Hot Tub", D, PM.THotTub, 90, 4, 8, "Bubbles, a towel and a cocktail. The frog says thank you.").Th("luxury").Ld();
             // ---------------- the carrier, the box of animals from the store, what lies about in there
-            Carrier = Add("Critter Carrier", ItemCat.Part, PM.TCarrier, 0, 0, 0, "A dry box with air holes for animals with legs (or none). Press E with a full net to put them in.").Hide().Ld().id;
+            Carrier = Add("Critter Carrier", ItemCat.Part, PM.TCarrier, 0, 0, 0, "A dry box with air holes for animals with legs (or none). Press E with an animal in the glove to put it in.").Hide().Ld().id;
             CritterBox = Add("Critter Box", ItemCat.Part, PM.CritterBox, 0, 0, 0, "Animals to go. Hold it and press E on a terrarium to let them out.").Hide().Ld().id;
             Droppings = Add("Droppings", ItemCat.Part, PM.TDroppings, 0, 0, 0, "A small present. Throw it in the trash.").Hide().id;
             ShedSkin = Add("Shed Skin", ItemCat.Part, PM.TShedSkin, 0, 0, 0, "Somebody grew out of this. Throw it in the trash.").Hide().id;
@@ -414,6 +429,11 @@ namespace TF
 
         /// <summary>Which counter of Meta.supplies a supply fills: salt, parts, fish food, critter food.</summary>
         public static int SupplyIdx(int id) => id == SaltMix ? 0 : id == SpareParts ? 1 : id == CritterMix ? 3 : 2;
+        /// <summary>Something an animal can drink from in a terrarium.</summary>
+        public static bool IsBowl(PM m) => m == PM.TWaterBowl || m == PM.TSipBowl || m == PM.TFrogSip || m == PM.TDripBottle;
+        /// <summary>No tool of its own: the upgrade of the fish bucket hangs on this number.</summary>
+        public const ToolId BucketTool = (ToolId)40;
+        public static int Dustpan, TravelTank;
         public static int CritterMix, Carrier, CritterBox, Droppings, ShedSkin, TankTerra, TankDesert, TankRain, TankPalace;
         /// <summary>What animals travel in: water for fish, a dry carrier for everything with lungs. (One you carry, one you
         /// buy.)</summary>
@@ -476,22 +496,23 @@ namespace TF
         }
 
         public static readonly string[] ToolNames = { "Hands", "Fish Net", "Sponge", "Gravel Vac", "Algae Brush", "Siphon Hose", "Pressure Washer", "Shrink Ray", "Tiny Pickaxe", "Mop",
-            "Spray Bottle" };
+            "Spray Bottle", "Grabby Glove" };
         public static readonly string[] ToolHints =
         {
             // (keys in [brackets] so In.Prompt can rename them for a gamepad)
             // (a no-break space after a key keeps "[F] pocket" on one line)
             "Pick up, place and carry things.   [RMB] shove",
-            "[Hold LMB] at a tank to dip the net in, then chase fish with the mouse ([Scroll] depth).   [E] release   [F] pocket",
+            "[Hold LMB] at a tank to dip the net in, then chase fish with the mouse ([Scroll] depth).   [E] release   [F] pocket. Swap tools once it's empty.",
             "[Hold LMB] on the glass and scrub (OUTSIDE, equipment). A full one only smears!   [R] wring it out",
             "[Hold LMB] in the gravel and move it around. When it clogs, let go so the gravel drops.",
-            "[Hold LMB] on the INSIDE of the glass, decor or plants and scrub with the mouse.",
+            "[Hold LMB] on the INSIDE of the glass and scrub with the mouse. Decor: take it out, or shrink in.",
             "Click [LMB] 3x at a tank to pump the siphon, then hold to drain. Fill tanks at the water trailer!",
             "[LMB] BLAST dirt off anything (stronger up close). Do not point at friends. (Point at friends.)",
             "[LMB] zap a friend down to pocket size (zap again to undo). [E] picks them up, [E] at a tank drops them in to clean it from the inside.   Alone: [RMB] at a tank shrinks YOU and dives in.",
             "Tiny divers only: [Hold LMB] at lime crust to hack chunks off until it's gone.",
             "Spilled water? [Hold LMB] on a puddle and wipe it up with the mouse. Only shows up while there's water on the floor.",
-            "[Hold LMB] at a terrarium: a bit of rain for everyone who likes it damp. Watch the humidity on the card."
+            "[Hold LMB] at a terrarium: a bit of rain for everyone who likes it damp. Watch the humidity on the card.",
+            "[Hold LMB] at a terrarium to reach in, steer the glove with the mouse. One animal at a time.   [E] let it go   [R] doors"
         };
     }
 }

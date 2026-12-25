@@ -47,7 +47,6 @@ namespace TF
 
         void OnNetFromPocket(ulong from)
         {
-            if (CountFish(FC.Net, (int)from) >= NetCapacity()) return;
             var pocket = FishIn(FC.Pocket, (int)from);
             if (pocket.Count == 0)
             {
@@ -55,6 +54,7 @@ namespace TF
                 return;
             }
             var f = pocket[0];
+            if (NetFull(from, f.a.sp)) return;
             f.a.dryTime = 0;
             S_MoveFish(f, FC.Net, (int)from, Vector3.zero);
         }
@@ -62,14 +62,14 @@ namespace TF
         void OnNetScoop(ulong from, R r, NetPlayer np)
         {
             int bucket = r.I();
-            if (CountFish(FC.Net, (int)from) >= NetCapacity())
-            {
-                S_Toast("Net is full.", ToastKind.Info, from);
-                return;
-            }
             var inB = FishIn(FC.Bucket, bucket);
             if (inB.Count == 0) return;
             var f = inB[0];
+            if (NetFull(from, f.a.sp))
+            {
+                S_Toast(FullText(f.a.sp), ToastKind.Info, from);
+                return;
+            }
             f.a.dryTime = 0;
             S_MoveFish(f, FC.Net, (int)from, Vector3.zero);
             S_Sound(SfxId.Splash, np != null ? np.AimPoint : Vector3.zero);
@@ -103,7 +103,6 @@ namespace TF
             int cap = NetCapacity();
             if (tankId < 0)
             {
-                if (CountFish(FC.Net, (int)from) >= cap) return;
                 FishRt fl = null;
                 float fd = 0.45f;
                 foreach (var f in fish.Values) if (f.c == FC.Floor)
@@ -111,7 +110,7 @@ namespace TF
                     float d = Vector3.Distance(f.v.transform.position, hit);
                     if (d < fd) { fd = d; fl = f; }
                 }
-                if (fl != null)
+                if (fl != null && !NetFull(from, fl.a.sp))
                 {
                     fl.a.dryTime = 0;
                     S_MoveFish(fl, FC.Net, (int)from, Vector3.zero);
@@ -160,9 +159,9 @@ namespace TF
             if (np == null || !tanks.TryGetValue(tankId, out var t) || !fish.TryGetValue(uid, out var f)) return;
             if (f.c != FC.Tank || f.cid != tankId) return;
             if (Vector3.Distance(np.EyePos, at) > 4.5f) return;
-            if (CountFish(FC.Net, (int)from) >= NetCapacity())
+            if (NetFull(from, f.a.sp))
             {
-                S_Toast("Net is full!  [E] put them in a bucket or tank   [F] pocket", ToastKind.Info, from);
+                S_Toast(FullText(f.a.sp), ToastKind.Info, from);
                 return;
             }
             if (f.a.sp.length > 1.0f)
@@ -194,7 +193,8 @@ namespace TF
                         f.a.pos = FishSim.RandomIn(t.Viv ? t.v.PoolBounds : t.v.SwimBoundsLocal, srng);
                         f.a.flags |= 1;
                     }
-                    S_Toast(f.a.sp.name + (f.a.sp.behave == Behave.Teleport ? " phased right through the net!" : " wriggled out!"),
+                    if (f.a.sp.critter != null) S_Toast("The " + f.a.sp.name + " slipped through your fingers!", ToastKind.Info, from);
+                    else S_Toast(f.a.sp.name + (f.a.sp.behave == Behave.Teleport ? " phased right through the net!" : " wriggled out!"),
                         ToastKind.Info, from);
                     S_Fx(6, wp, Vector3.up);
                     return;

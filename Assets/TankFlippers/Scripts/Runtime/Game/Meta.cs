@@ -111,6 +111,22 @@ namespace TF
         /// wallpaper / floor that is paid for.</summary>
         public readonly byte[] look = new byte[ShopLooks.Parts];
         public readonly int[] lookOwned = { 1, 1, 1, 1 };
+        /// <summary>Things a level-up brought into the shops that nobody has got yet: they wear a NEW sign there. `freshLevel` = the
+        /// level this list is up to date with.</summary>
+        public readonly HashSet<int> fresh = new HashSet<int>();
+        public int freshLevel = 1;
+
+        /// <summary>Server: puts everything the last level-ups unlocked on the list; how many things that were.</summary>
+        public int Unlocked()
+        {
+            int l = Level, n = 0;
+            if (l <= freshLevel) return 0;
+            foreach (var d in ItemDB.All)
+                if (!d.hidden && d.rep > freshLevel && d.rep <= l && !upgrades.Contains(d.id) && fresh.Add(d.id)) n++;
+            freshLevel = l;
+            return n;
+        }
+
         /// <summary>FishBay: listings bought today (bit per listing), valid while bayDay == day.</summary>
         public int bayDay = -1, bayBought;
         /// <summary>Police interest 0..100: selling hot (stolen) fish raises it, more for every one sold the same day;
@@ -260,6 +276,8 @@ namespace TF
             w.I(orderSpec).F(orderLeft).F(orderTotal);
             w.I(XpCurve);
             for (int i = 0; i < ShopLooks.Parts; i++) w.B(look[i]).I(lookOwned[i]);
+            w.I(freshLevel).U16((ushort)fresh.Count);
+            foreach (int id in fresh) w.I(id);
         }
 
         /// <summary>Tasks that existed when the save format was fixed; newer ones are written at the end.</summary>
@@ -337,6 +355,13 @@ namespace TF
                 look[i] = hasLook ? r.B() : (byte)0;
                 lookOwned[i] = (hasLook ? r.I() : 0) | 1;
                 if (look[i] >= ShopLooks.All[i].Length) look[i] = 0;
+            }
+            fresh.Clear();
+            freshLevel = r.More ? r.I() : Level;
+            if (r.More)
+            {
+                int nf = r.U16();
+                for (int i = 0; i < nf; i++) fresh.Add(r.I());
             }
             Recall();
         }

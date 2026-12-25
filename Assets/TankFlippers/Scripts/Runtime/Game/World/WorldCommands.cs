@@ -31,6 +31,9 @@ namespace TF
                 case Cmd.NetSwing: OnNetSwing(from, r); break;
                 case Cmd.Bucket: BucketCmd(from, r); break;
                 case Cmd.Mist: OnMist(r, np); break;
+                case Cmd.Door: OnDoor(from, r, np); break;
+                case Cmd.Dial: OnDial(from, r, np); break;
+                case Cmd.Price: OnPrice(from, r); break;
                 case Cmd.Vet: OnVet(from, r, np); break;
                 case Cmd.Mop: MopCmd(from, r); break;
                 case Cmd.Chest: ChestCmd(from, r); break;
@@ -207,6 +210,7 @@ namespace TF
             }
             if (bench.prop == id) { bench = new BenchState(); SendBench(); }
             if (CaseOpen(p)) S_Case(p, p.count & ~1); // (nobody carries it open)
+            if (Meta.I.fresh.Remove(p.def.id)) S_Meta();
             // lifted out: no longer afloat
             if (p.count == 1 && Rides.Floats(p.def.model))
             {
@@ -465,6 +469,9 @@ namespace TF
             S_Fx(1, p.T.position, Vector3.up);
             if (p.broken) S_Toast("That one is broken... it won't work.", ToastKind.Warn, from);
             else S_Toast("Installed " + p.def.name + "!", ToastKind.Good, from);
+            if (!p.broken && t.Land && p.def.equip == EquipType.Heater && !ClimateOk(t))
+                S_Toast("Now turn the thermostat: the round dial at the top left of the glass. The needle belongs in the green.",
+                    ToastKind.Info, from);
         }
 
         void OnInteract(ulong from, R r)
@@ -498,6 +505,9 @@ namespace TF
             S_Stat(Stat.Shoves);
         }
 
+        /// <summary>Strokes of the broom until the dustpan is full, and dustpans in the floor of a tank.</summary>
+        const int SweepsPerPan = 5, PansPerTank = 3;
+
         void OnScoop(ulong from, R r)
         {
             int tid = r.I();
@@ -505,15 +515,30 @@ namespace TF
             string why = GravelBlock(from, t);
             if (why != null) { S_Toast(why, ToastKind.Warn, from); return; }
             if (t.gravelOut >= 1f) return;
-            t.gravelOut = Mathf.Min(1f, t.gravelOut + 0.05f);
+            // it is swept onto a dustpan, and that has to be emptied
+            var pan = HeldBy(from);
+            if (pan != null && pan.def.id != ItemDB.Dustpan || HoseOf(from) >= 0 || TinyOf(from) != null
+                || CarriedBy(from) != NoOne) return;
             int sub = t.v.spec.substrate & 63;
-            if (t.gravelOut >= 1f)
+            if (pan != null && pan.count >= 100)
             {
-                sub |= 64;
-                S_Toast("The old floor is out! Now put in the new one.", ToastKind.Good, from);
+                S_Toast("The dustpan is full: empty it into the trash can.", ToastKind.Warn, from);
+                return;
             }
-            S_Gravel(t, sub);
-            if (Mathf.Repeat(t.gravelOut, 0.15f) < 0.05f) S_Sound(SfxId.Gravel, t.v.transform.position);
+            if (pan == null) pan = S_SpawnProp(ItemDB.Dustpan, ChestOf(from, t.v.transform.position), Quaternion.identity, false, -1, -1,
+                0, 0,
+                sub, 0, from);
+            int load = Mathf.Min(100, pan.count + 100 / SweepsPerPan);
+            E(Op.PropContent).I(pan.id).I(sub).I(load);
+            t.gravelOut = Mathf.Min(1f, t.gravelOut + 1f / (SweepsPerPan * PansPerTank));
+            if (t.gravelOut >= 0.995f)
+            {
+                t.gravelOut = 1f;
+                S_Toast("That was the last of it! Dustpan to the trash can, then put in the new floor.", ToastKind.Good, from);
+            }
+            else if (load >= 100) S_Toast("Dustpan full! Off to the trash can with it.", ToastKind.Info, from);
+            S_Gravel(t, t.gravelOut >= 1f ? sub | 64 : sub);
+            S_Sound(SfxId.Gravel, t.v.transform.position);
         }
 
         void OnPour(ulong from, R r)
@@ -534,7 +559,7 @@ namespace TF
             }
             if (t.gravelOut < 0.99f)
             {
-                S_Toast("Scoop the old gravel out first: drain the tank, then hold E on the gravel with empty hands.",
+                S_Toast("Sweep the old floor out first: drain the tank, then hold [E] on the floor with empty hands.",
                     ToastKind.Warn, from);
                 return;
             }
@@ -981,6 +1006,10 @@ namespace TF
 
         /// <summary>How many fish fit in the net (the client's counter uses the same number).</summary>
         public static int NetCapacity() => Meta.I.ToolTier(ToolId.Net) >= 2 ? 6 : 3;
+        /// <summary>Room for this one: animals sit in the glove one at a time.</summary>
+        bool NetFull(ulong who, FishSpecies s) => CountFish(FC.Net, (int)who) >= (s.critter != null ? 1 : NetCapacity());
+        static string FullText(FishSpecies s) => s.critter != null ? "One at a time! [E] at a terrarium or the carrier lets it go."
+            : "Net is full!  [E] put them in a bucket or tank   [F] pocket";
 
         Vector3 ToLocalRoot(Vector3 world) => root.InverseTransformPoint(world);
     }

@@ -377,26 +377,27 @@ namespace TF
         {
             Dim(0.5f);
             bool hostLan = !NetBoot.IsSolo && NetBoot.IsServer;
-            var card = Win(hostLan ? 720 : 620, hostLan ? 920 : 790, "PAUSED", UIKit.Aqua, "pause", out _);
+            var card = Win(hostLan ? 720 : 620, hostLan ? 950 : 820, "PAUSED", UIKit.Aqua, "pause", out _);
             UIKit.Text(card, NetBoot.IsSolo ? "The fish keep swimming: the game goes on." : "Multiplayer: the game keeps running.", 20,
                 new Color(0.88f, 0.97f, 1f, 0.9f), UIKit.Bold, TextAlignmentOptions.Center).rectTransform.At(0.5f, 1, new Vector2(0, -16),
                 new Vector2(580, 30));
-            string[] labels = { "RESUME", "HOW TO PLAY", "OPTIONS", NetBoot.IsServer ? "SAVE & QUIT TO TITLE"
+            string[] labels = { "RESUME", "HOW TO PLAY", "OPTIONS", "PHOTO MODE", NetBoot.IsServer ? "SAVE & QUIT TO TITLE"
                 : "LEAVE GAME", "QUIT TO DESKTOP" };
             Action[] acts =
             {
                 () => Show(Screen_.None),
                 () => Show(Screen_.Help),
                 () => { optionsBack = Screen_.Pause; Show(Screen_.Options); },
+                () => { Show(Screen_.None); PhotoMode.Open(); },
                 () => Session.Leave(true),
                 () => { Session.Save(); Application.Quit(); },
             };
-            var list = (RectTransform)MenuList.Make(card, labels, acts, 540, 88, 38, fresh).transform;
+            var list = (RectTransform)MenuList.Make(card, labels, acts, 540, 78, 36, fresh).transform;
             list.At(0.5f, 1, new Vector2(0, -66), list.sizeDelta);
             if (hostLan)
             {
                 var g = Skin.Glass(card, 18, "Address", 0.7f);
-                g.At(0.5f, 1, new Vector2(0, -562), new Vector2(660, 74));
+                g.At(0.5f, 1, new Vector2(0, -590), new Vector2(660, 74));
                 var tx = UIKit.Text(g, "Friends can join at:\n<b>" + NetHelp.AddressLine("   ") + "</b>", 20, UIKit.Sun, UIKit.Body,
                     TextAlignmentOptions.Center);
                 tx.rectTransform.Fill(14, 4, 14, 4);
@@ -405,7 +406,7 @@ namespace TF
                 tx.fontSizeMax = 20;
                 if (NetHelp.CanFixFirewall)
                     BtnAt(card, "FRIENDS CAN'T CONNECT? ALLOW IN FIREWALL", NetHelp.FixFirewall, Skin.H("1c2f63"), 0.5f, 1,
-                        new Vector2(0, -650), new Vector2(660, 58), 20, Color.white);
+                        new Vector2(0, -678), new Vector2(660, 58), 20, Color.white);
             }
         }
 
@@ -457,7 +458,7 @@ namespace TF
                 ("[Ctrl]", "crouch"), ("[E]", "interact"), ("[TAB]", "phone"), ("[Hold E]", "unmount gear"), ("[T]", "chat"),
                 ("[F]", "pocket, open"),
                 ("[ESC]", "pause"), ("[G]", "drop"), ("[Z] [X] [H]", "wave, dance, high five"), ("[Q/R]", "turn, water type"),
-                ("[N] [M]", "next song, radio"), ("", ""),
+                ("[N] [M]", "next song, radio"), ("[K]", "photo mode"),
             };
             for (int i = 0; i < kk.Length; i++)
             {

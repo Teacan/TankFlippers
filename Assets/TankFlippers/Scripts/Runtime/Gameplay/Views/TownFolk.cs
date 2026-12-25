@@ -11,8 +11,10 @@ namespace TF
         class Bubble { public TextMeshPro t; public Transform follow; public float h, life; }
         readonly List<Bubble> bubbles = new List<Bubble>();
 
-        void Say(Transform who, float height, string text)
+        public void Say(Transform who, float height, string text)
         {
+            var rig = who.GetComponent<CharRig>();
+            Voice.Say(rig, text, who.GetHashCode(), 0.8f);
             text = "<mark=#141a33d8 padding=\"18,18,8,8\">" + text + "</mark>";
             foreach (var b in bubbles) if (b.follow == who)
             {
@@ -115,7 +117,6 @@ namespace TF
                     kr.greetT = Time.time;
                     kr.waveT = 1.6f;
                     Say(kr.rig.transform, kr.rig.height, kr.k.lines[rng.Next(kr.k.lines.Length)]);
-                    Sfx.At(SfxId.Talk, p + Vector3.up * 1.6f, 0.5f, 1f + (float)rng.NextDouble() * 0.3f);
                 }
                 kr.wasNear = near;
                 kr.waveT -= dt;

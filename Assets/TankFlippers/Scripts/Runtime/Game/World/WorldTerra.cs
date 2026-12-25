@@ -42,7 +42,7 @@ namespace TF
 
         void ClimateTick(TankRt t, float dt)
         {
-            ClimateWant(t, out float wt, out float wh, out _, out _, out _, out _);
+            ClimateWant(t, out _, out float wh, out _, out _, out _, out _);
             int lamp = 0, rain = 0;
             float green = 0, damp = 0;
             bool bowl = false;
@@ -51,7 +51,7 @@ namespace TF
                 if (p.tank != t.id) continue;
                 if (p.slot == (int)EquipType.Heater && !p.broken) lamp = Mathf.Max(1, p.def.tier);
                 else if (p.slot == (int)EquipType.Filter && !p.broken) rain = Mathf.Max(1, p.def.tier);
-                else if (p.def.model == PM.TWaterBowl) bowl = true;
+                else if (ItemDB.IsBowl(p.def.model)) bowl = true;
                 else if (p.def.cat == ItemCat.Plant && p.def.theme == "tropic")
                 {
                     green++;
@@ -66,7 +66,8 @@ namespace TF
             }
             bool wet = FloorArt.Get(t.v.spec.substrate & 63).wet && t.gravelOut < 0.5f;
             float lake = t.Viv ? t.level : 0; // (open water, and what the waterfall throws into the air)
-            if (lamp > 0) t.temp = Mathf.MoveTowards(t.temp, wt, dt * (lamp == 3 ? 1.1f : lamp == 2 ? 0.65f : 0.4f));
+            // (a lamp heats up to what its thermostat says: the round dial on the front glass)
+            if (lamp > 0) t.temp = Mathf.MoveTowards(t.temp, t.dial, dt * (lamp == 3 ? 1.1f : lamp == 2 ? 0.65f : 0.4f));
             else t.temp = Mathf.MoveTowards(t.temp, RoomTemp, dt * 0.05f);
             float rest = RoomHum + (bowl ? 4f : 0) + (wet ? 6f : 0) + Mathf.Min(12f, green * 2f) + lake * (t.v.pump > 0 ? 24f : 12f),
                 keep = Mathf.Clamp01(green * 0.07f + lake * 0.35f + Mathf.Min(0.45f, damp * 0.18f) + (wet ? 0.25f : 0)
@@ -77,7 +78,7 @@ namespace TF
         }
 
         static void WriteClimate(W w, TankRt t) => w.I(t.id).B((byte)Mathf.Clamp(Mathf.RoundToInt(t.temp * 5f), 0, 255))
-            .B((byte)Mathf.Clamp(Mathf.RoundToInt(t.hum * 2f), 0, 255));
+            .B((byte)Mathf.Clamp(Mathf.RoundToInt(t.hum * 2f), 0, 255)).B((byte)Mathf.RoundToInt(t.dial * 5f));
 
         void S_Climate(TankRt t)
         {
@@ -90,8 +91,73 @@ namespace TF
         void ApplyClimate(R r)
         {
             int id = r.I();
-            float a = r.B() / 5f, b = r.B() / 2f;
-            if (!IsServer && tanks.TryGetValue(id, out var t)) { t.temp = a; t.hum = b; }
+            float a = r.B() / 5f, b = r.B() / 2f, d = r.B() / 5f;
+            if (IsServer || !tanks.TryGetValue(id, out var t)) return;
+            t.temp = a;
+            t.hum = b;
+            t.dial = d;
+        }
+
+        public const float DialMin = 14f, DialMax = 40f;
+
+        /// <summary>Cmd.Dial: somebody turned the thermostat of a terrarium.</summary>
+        void OnDial(ulong from, R r, NetPlayer np)
+        {
+            int id = r.I();
+            float to = r.B() / 5f;
+            if (!tanks.TryGetValue(id, out var t) || !t.Land || !NearTank(np, t)) return;
+            t.dial = Mathf.Clamp(to, DialMin, DialMax);
+            S_Climate(t);
+        }
+
+        // ------------------------------------------------------------------ the front doors
+        /// <summary>Cmd.Door: open or shut the two glass doors.</summary>
+        void OnDoor(ulong from, R r, NetPlayer np)
+        {
+            int id = r.I();
+            bool open = r.Bo();
+            if (!tanks.TryGetValue(id, out var t) || !t.Land || t.v == null || !t.v.HasDoors || !NearTank(np, t)) return;
+            S_Door(t, open);
+        }
+
+        void S_Door(TankRt t, bool open)
+        {
+            if (t.doors == open) return;
+            E(Op.Door).I(t.id).Bo(open);
+            Commit();
+        }
+
+        void ApplyDoor(R r)
+        {
+            int id = r.I();
+            bool open = r.Bo();
+            if (!tanks.TryGetValue(id, out var t)) return;
+            t.doors = open;
+            t.doorT = t.alone = 0;
+        }
+
+        /// <summary>Server: doors that stay open. With nobody near they fall shut; somebody who stands there and chats loses a
+        /// gecko.</summary>
+        void DoorTick(TankRt t, List<FishAgent> list, float dt)
+        {
+            if (!t.doors) return;
+            t.doorT += dt;
+            bool near = false;
+            foreach (var np in NetPlayer.All) if (np != null && t.v.DistTo(np.transform.position + Vector3.up) < 3.5f) near = true;
+            t.alone = near ? 0 : t.alone + dt;
+            if (t.alone > 4f) { S_Door(t, false); return; }
+            if (t.doorT < 15f || srng.NextDouble() > dt * 0.07f) return;
+            var who = list.FindAll(a => a.sp.critter != null && a.state == FishState.Swim && a.pos.z > 0
+                && a.sp.critter.kind != CritKind.Snail);
+            if (who.Count == 0) return;
+            var a0 = who[srng.Next(who.Count)];
+            t.doorT = 0;
+            var from = t.v.LocalToWorld(new Vector3(a0.pos.x * 0.7f, t.v.baseY + 0.1f, t.v.spec.size.z * 0.5f + 0.05f));
+            var to = t.v.LocalToWorld(new Vector3(a0.pos.x * 0.7f, t.v.baseY + 0.1f, t.v.spec.size.z * 0.5f + 0.35f));
+            S_MoveFish(fish[a0.uid], FC.Floor, 0, ToLocalRoot(SafeGround(to, from) + Vector3.up * 0.03f));
+            list.Remove(a0);
+            S_Sound(SfxId.Pop, to);
+            S_Toast("The " + a0.sp.name + " saw the open doors and left. Grab it!", ToastKind.Warn);
         }
 
         /// <summary>Server: what the climate does to one animal. True while it feels bad (it doesn't get better then).</summary>
@@ -143,14 +209,18 @@ namespace TF
         void LandTick(TankRt t, List<FishAgent> list, float dt)
         {
             ClimateTick(t, dt);
-            Vector3? threat = null;
+            DoorTick(t, list, dt);
+            // the glove is after the animals, the net after what swims in the pool
+            Vector3? threat = null, netAt = null;
             var b = t.v.SwimBoundsLocal;
             b.Expand(new Vector3(0, 0.1f, 0));
             foreach (var np in NetPlayer.All)
             {
-                if (np.tool != (int)ToolId.Net) continue;
+                if (np.tool != (int)ToolId.Glove && np.tool != (int)ToolId.Net) continue;
                 var lp = t.v.WorldToLocal(np.AimPoint);
-                if (b.Contains(lp)) { threat = lp; break; }
+                if (!b.Contains(lp)) continue;
+                if (np.tool == (int)ToolId.Glove) threat = lp;
+                else netAt = lp;
             }
             bool food = t.feedT > 0;
             if (food) t.feedT -= dt;
@@ -159,7 +229,7 @@ namespace TF
             CompanyTick(t);
             var pool = list.FindAll(a => a.sp.critter == null);
             if (pool.Count > 0) list = list.FindAll(a => a.sp.critter != null);
-            if (t.Viv) PoolTick(t, pool, dt, threat, served);
+            if (t.Viv) PoolTick(t, pool, dt, netAt, served);
             CritterSim.Step(this, t, list, dt, threat, srng);
             FishAgent worst = null;
             float worstBy = 0;
@@ -386,8 +456,8 @@ namespace TF
             S_Fx(1, at + Vector3.up * 0.1f, Vector3.up);
             int n = list.Count;
             if (n > 0)
-                S_Toast(n == 1 ? "The " + list[0].a.sp.name + " is out and exploring the room. Net it before it finds the sofa!"
-                    : n + " animals are out and exploring the room. Net them before they find the sofa!", ToastKind.Warn);
+                S_Toast(n == 1 ? "The " + list[0].a.sp.name + " is out and exploring the room. Grab it before it finds the sofa!"
+                    : n + " animals are out and exploring the room. Grab them before they find the sofa!", ToastKind.Warn);
         }
 
         /// <summary>A thrown carrier or box of animals hit something.</summary>
@@ -442,10 +512,12 @@ namespace TF
         public static void CarrierSpot(FishSpecies s, int i, int n, out Vector3 p, out float yaw, out float scale)
         {
             bool snake = s.critter != null && s.critter.kind == CritKind.Snake;
-            float room = n <= 1 ? 0.26f : n <= 2 ? 0.17f : 0.12f;
+            float room = n <= 1 ? 0.25f : n <= 2 ? 0.17f : 0.12f;
             scale = Mathf.Min(1f, snake ? room * 2.1f / s.length : room / s.length);
+            // (and the lid has to shut)
+            if (!snake && s.critter != null) scale = Mathf.Min(scale, 0.118f / Mathf.Max(0.01f, s.length * s.critter.Tall * 1.08f));
             int row = i / 3, col = i % 3, inRow = Mathf.Min(3, n - row * 3);
-            p = new Vector3((col - (inRow - 1) * 0.5f) * 0.1f, 0.014f + row * 0.004f, (n > 3 ? (row % 2 == 0 ? 0.035f : -0.045f) : 0f));
+            p = new Vector3((col - (inRow - 1) * 0.5f) * 0.1f, 0.029f + row * 0.002f, (n > 3 ? (row % 2 == 0 ? 0.035f : -0.045f) : 0f));
             yaw = snake ? i * 70f : (n <= 1 ? 74f : 12f + (i * 53 % 50) - 25f);
         }
 

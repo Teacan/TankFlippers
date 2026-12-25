@@ -19,6 +19,9 @@ python Tools/blender/mcp.py run Tools/blender/save.py     # sorts everything int
 | `lizards.py` | the lizard body: lofted torso, head, legs, toes, tail, eyes, mouth, scales |
 | `c_leopard.py`, `c_lizards.py`, `c_more.py`, `c_crawl.py` | the animals: geckos, dragons, skink, iguana, salamander / chameleons, frogs, tortoises / snakes, tarantula, scorpion, mantis, snail, T. rex |
 | `p_plants.py`, `p_decor.py`, `p_gear.py` | plants / caves, branches, rocks, ornaments / lamps, UV bars, rain, lid, doors, carrier, spray bottle, food, droppings |
+| `p_play.py`, `p_clinic.py`, `p_rooms.py` | glove, broom, dustpan, water bowls, the Travel Tank / the dentist's practice / the furniture of the job houses' back rooms |
+| `p_meadow.py` | grass, high grass, flowers, ferns, bushes, stumps (drawn by `Gameplay/Views/Meadow.cs`) |
+| `local.sh` | builds single models in a Blender of its own, exports them and renders one picture: `EXTRA="p_decor p_gear p_rooms" Tools/blender/local.sh out.png 4 "((30,20),)" "(1400,700)" p_rooms.pod` |
 | `p_tiles.py`, `p_posters.py` | repeating reliefs for walls (0.5 m) and floors (0.36 m) / the three posters |
 
 **Conventions.** Blender +Y = forward, +Z = up; the exporter turns it into Unity's (x, z, y). Animals are 1 unit long (nose to tail), the game scales them
@@ -26,7 +29,7 @@ to `FishSpecies.length`; bones: `root, chest, neck, head, jaw, tail1…n`, legs 
 standing on z = 0. Vertex colours are linear, vertex alpha 0 = glows. A long body that
 bends (the snakes) sets `Body.rings`: the decimated belly has no points along the body otherwise and turns into a polygon when it coils. A new coat of an existing animal is one more entry in its `skins`.
 
-**New animal:** a function here → `go.sh` → a line at the END of `CritterDB.AddAll`. **New prop:** a function here → a `PM` at the end of the enum → `PropArt.IsBlend` → an
+**New animal:** a function here → `go.sh` → a line at the END of the last list in `CritterDB` (now `Goofy()`, which also holds two fish). **New prop:** a function here → a `PM` at the end of the enum → `PropArt.IsBlend` → an
 `Add(…).Ld()` at the end of `ItemDB.Terra`. **New wall or floor:** a tile → a row at the end of `BackArt` / `FloorArt` + its `PM`, then `TerraSets`.
 
 ## The aquascapes (`s_*.py`, `scapes.blend`)

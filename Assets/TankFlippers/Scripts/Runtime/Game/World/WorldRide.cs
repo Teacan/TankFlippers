@@ -105,6 +105,14 @@ namespace TF
             if ((p.count == 1) != afloat) { E(Op.PropContent).I(p.id).I(p.content).I(afloat ? 1 : 0); Commit(); }
         }
 
+        /// <summary>Server: something afloat came to rest somewhere else.</summary>
+        public void S_Settle(PropRt p, Vector3 at)
+        {
+            if (!IsServer || p.tank < 0) return;
+            E(Op.PropPlace).I(p.id).V(at).Q(p.T.rotation).I(p.tank).I(-1);
+            Commit();
+        }
+
         /// <summary>11: honk (the sound depends on the vehicle; fish nearby get a fright from the moving vehicle anyway).</summary>
         void TinyHonk(ulong from)
         {

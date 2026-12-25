@@ -563,6 +563,7 @@ namespace TF
             yield return FaceTank(t, 0.8f, 0.05f);
             yield return new WaitForSeconds(1.5f);
             yield return Boot.Shot("vs04_tenants");
+            TurnDial(t);
             yield return WaitFor(() =>
             {
                 if (t.hum < 78f)
@@ -929,6 +930,7 @@ namespace TF
             {
                 int tid = t.id;
                 yield return FaceTank(t, 0.8f, 0f);
+                TurnDial(t);
                 w.ClimateWant(t, out float wt, out float wh, out _, out _, out _, out _);
                 for (int i = 0; i < 40 && t.hum < wh; i++)
                 {

@@ -25,6 +25,7 @@ Shader "TF/Toon"
         _SwimFreq ("Swim Freq", Float) = 6
         _SwimSpeed ("Swim Speed", Float) = 8
         _SwimPhase ("Swim Phase", Float) = 0
+        _SwimBend ("Swim Bend", Float) = 0
         _SwimHead ("Swim Head Z", Float) = 0.5
         _SwimTail ("Swim Tail Z", Float) = -0.5
         _FlapAmp ("Flap Amp", Float) = 0

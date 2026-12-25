@@ -49,6 +49,43 @@ namespace TF
             return mb;
         }
 
+        /// <summary>The small plants of 32 x 32 m. They are most of the town's triangles, so they have meshes of their own: bushes, a
+        /// coarse copy of them for the distance, and what is only knee-high and isn't drawn from far away at all (Sight, Detail).</summary>
+        public sealed class Greens
+        {
+            public readonly MB bush = new MB { keepFlush = true }, far = new MB { keepFlush = true }, low = new MB { keepFlush = true };
+        }
+
+        static Dictionary<int, Greens> townGreens;
+        const float GreenCell = 32f;
+
+        static Greens Plot(Vector3 p)
+        {
+            int key = Mathf.FloorToInt((p.x + 480f) / GreenCell) * 1000 + Mathf.FloorToInt((p.z + 480f) / GreenCell);
+            if (!townGreens.TryGetValue(key, out var g)) townGreens[key] = g = new Greens();
+            return g;
+        }
+
+        static void PlantOut(Transform root)
+        {
+            void One(string name, MB mb, byte lod, float size)
+            {
+                if (mb.VertCount == 0) return;
+                var go = EnvArt.Obj(name, mb, root, Vector3.zero, 0, false);
+                var d = go.AddComponent<Detail>();
+                d.lod = lod;
+                d.size = size;
+                if (lod != Detail.Near) go.GetComponent<MeshRenderer>().shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            }
+            foreach (var g in townGreens.Values)
+            {
+                One("Bushes", g.bush, Detail.Near, 1.3f);
+                One("BushesFar", g.far, Detail.Far, 1.3f);
+                One("Undergrowth", g.low, 0, 0.27f);
+            }
+            townGreens = null;
+        }
+
         /// <summary>Added to everything Put / Solid place: the lot being built stands on its own terrace.</summary>
         static Vector3 lotOff;
 
@@ -163,6 +200,7 @@ namespace TF
         {
             info.town = true;
             townChunks = new Dictionary<int, MB>();
+            townGreens = new Dictionary<int, Greens>();
             taken = new List<Rect>();
             keepFree = new List<Rect>();
             Plan();
@@ -251,7 +289,10 @@ namespace TF
                     yield return null;
                 }
             townChunks = null;
+            PlantOut(root);
+            bundled = Bundle.Join(root, "Hedge", 32f);
             LoadProf.Mark("chunks");
+            yield return null;
             // the job sites on their lots (the live one, at a job, is built by the job itself)
             if (TownJobs) foreach (int sl in SiteLocs())
                 if (sl != activeSite)

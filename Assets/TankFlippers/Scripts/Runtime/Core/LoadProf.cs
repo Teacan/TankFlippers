@@ -13,6 +13,9 @@ namespace TF
         /// <summary>Totals over all meshes built since Begin.</summary>
         public static double meshMs, fightMs;
         public static int meshes, verts;
+        /// <summary>Totals since the game began: dirt masks and fish models made for the first time.</summary>
+        public static double maskMs, fishMs;
+        public static double Clock => UnityEngine.Time.realtimeSinceStartupAsDouble * 1000.0;
         public static double Now => sw.Elapsed.TotalMilliseconds;
         /// <summary>The slow steps of the build behind the title screen (tests print them): what, how long.</summary>
         public static readonly System.Collections.Generic.List<(string what, float ms)> slow =

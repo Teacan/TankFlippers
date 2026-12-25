@@ -12,6 +12,8 @@ namespace TF
         /// <summary>The tiny pickaxe's swing (0..1, the pick lands at <see cref="PickHit"/>); 0 at rest. Read by the view model.</summary>
         public static float PickPhase;
         public const float PickHit = 0.55f;
+        /// <summary>How many swings so far: every other one is shown off (<see cref="PickSwing"/>).</summary>
+        public static int PickCount;
         /// <summary>The mini drill is grinding this frame (the view model shakes, the bit spins).</summary>
         public static bool Drilling;
         /// <summary>The local player is shrunk (any tiny state).</summary>
@@ -78,8 +80,9 @@ namespace TF
             else if (solo && aimTank != null && aimTank.v != null)
             {
                 targetName = "Tank";
-                prompt = "[RMB] Shrink yourself and dive in!";
-                prompt2 = "Snails / crust inside: " + (World.I.GrowthCount(aimTank.id));
+                prompt = aimTank.Land ? "[RMB] Shrink yourself and climb in!" : "[RMB] Shrink yourself and dive in!";
+                prompt2 = aimTank.Land ? "Droppings inside: " + World.I.Mess(aimTank.id) + ". Somebody in there may be hungry..."
+                    : "Snails / crust inside: " + World.I.GrowthCount(aimTank.id);
             }
             else prompt = solo ? "Aim at a tank: [RMB] shrinks you and dives in" : "[LMB] Zap a friend down to pocket size";
             if (In.LMBDown && zapCd <= 0)
@@ -153,11 +156,10 @@ namespace TF
             if (aimTank != null && aimTank.v != null)
             {
                 targetName = "Tank";
-                if (aimTank.Land) prompt = "In there they'd be a snack!";
-                else if (aimTank.level < 0.15f) prompt = "No water to swim in!";
+                if (!aimTank.Land && aimTank.level < 0.15f) prompt = "No water to swim in!";
                 else
                 {
-                    prompt = "[E] Drop " + nm + " into the tank";
+                    prompt = "[E] Drop " + nm + (aimTank.Land ? " in there. They'd make a nice snack!" : " into the tank");
                     if (In.Down(Key.E))
                     {
                         int tid = aimTank.id;
@@ -221,7 +223,7 @@ namespace TF
                         1);
                     Fx.Scale = 1f;
                 }
-                CamShake.Add(0.004f);
+                CamShake.Add(0.012f);
                 while (tinyWorkT >= 0.25f)
                 {
                     tinyWorkT -= 0.25f;
@@ -231,16 +233,33 @@ namespace TF
                 return;
             }
             float before = PickPhase;
-            PickPhase += dt / 0.42f;
+            if (before <= 0f) PickCount++;
+            PickPhase += dt / PickSwing.Time;
             if (before < PickHit && PickPhase >= PickHit)
             {
-                Cmd(w => w.B(TF.Cmd.Tiny).B(7).U(0).I(gid).F(0.5f));
-                g.v.Chip(0.5f, true);
-                CamShake.Add(0.05f);
+                Cmd(w => w.B(TF.Cmd.Tiny).B(7).U(0).I(gid).F(PickSwing.Damage));
+                g.v.Chip(PickSwing.Damage, true);
+                CamShake.Add(0.13f);
                 Sfx.Play(SfxId.Clack, 0.7f, Random.Range(1.05f, 1.3f));
+                Sfx.Play(SfxId.Bonk, 0.55f, Random.Range(1.2f, 1.7f));
+                Fx.Scale = 0.16f;
+                Fx.Stars(g.v.Centre, 4);
+                Fx.Scale = 1f;
                 PadCursor.Rumble(0.25f, 0.08f);
             }
-            if (PickPhase >= 1f) PickPhase -= 1f;
+            PickNoise(before);
+            if (PickPhase >= 1f)
+            {
+                PickPhase = Mathf.Max(0.001f, PickPhase - 1f);
+                PickCount++;
+            }
+        }
+
+        /// <summary>Down it whistles, out it squeaks.</summary>
+        static void PickNoise(float before)
+        {
+            if (before < PickSwing.Top && PickPhase >= PickSwing.Top) Sfx.Play(SfxId.Whoosh, 0.35f, 1.8f);
+            if (before < PickSwing.Loose && PickPhase >= PickSwing.Loose) Sfx.Play(SfxId.Squeak, 0.3f, Random.Range(1.3f, 1.7f));
         }
 
         /// <summary>The tiny cleaning tool on the surface it works (like outside), with the diver's own arm reaching to it.</summary>
@@ -285,12 +304,13 @@ namespace TF
             // finish the swing
             if ((!In.LMB || tool != ToolId.Pickaxe) && PickPhase > 0f)
             {
-                PickPhase += dt / 0.42f;
+                PickPhase += dt / PickSwing.Time;
                 if (PickPhase >= 1f) PickPhase = 0f;
             }
             var me = World.I.TinyOf(NetBoot.LocalId);
             if (me == null) return false;
-            if (me.state != World.TinyTank ? tool != ToolId.Hands : !TinyToolOk(tool)) SetTool(ToolId.Hands);
+            bool land = me.state == World.TinyLand;
+            if (me.state != World.TinyTank && !land ? tool != ToolId.Hands : !TinyToolOk(tool)) SetTool(ToolId.Hands);
             var ts = TinyStats(tool);
             if (me.state == World.TinyCarried)
             {
@@ -341,11 +361,15 @@ namespace TF
             prompt2 = snails + crust > 0 ? "Left in here: " + (snails > 0 ? snails + " snail" + (snails > 1 ? "s" : "") : "")
                 + (snails > 0 && crust > 0 ? " · " : "") + (crust > 0 ? crust + " crust" : "")
                 : "No snails or crust left!";
+            if (land)
+            {
+                if (LandUpdate(tank, o, d, dt)) return false;
+            }
             // a vehicle or a treasure chest right in front of you: [E] climbs in / opens it (before climbing out: boats float at the
             // surface)
             PropRt rideT = null, chestT = null;
             RaycastHit vh = default;
-            if (!big && Physics.Raycast(o, d, out vh, 0.3f, 1 << Layers.Prop, QueryTriggerInteraction.Ignore))
+            if (!big && !land && Physics.Raycast(o, d, out vh, 0.3f, 1 << Layers.Prop, QueryTriggerInteraction.Ignore))
             {
                 var vp = World.I.PropAt(vh.collider);
                 if (vp != null && vp.tank == tank.id && vp.holder == World.NoOne && vp.slot < 0)
@@ -435,7 +459,10 @@ namespace TF
                     }
                     else
                     {
-                        PickPhase += dt / 0.42f;
+                        float was = PickPhase;
+                        PickPhase += dt / PickSwing.Time;
+                        PickNoise(was);
+                        if (was <= 0f || PickPhase >= 1f) PickCount++;
                         if (PickPhase >= 1f) PickPhase -= 1f;
                     }
                 }
@@ -448,7 +475,8 @@ namespace TF
                 QueryTriggerInteraction.Ignore))
             {
                 if (prompt.Length == 0)
-                    prompt = big ? "Swim: [W/S] [A/D] + mouse, [Space] up, [Ctrl] down, [Shift] fast"
+                    prompt = land ? "[W/S] [A/D] walk, [Shift] run, [Space] jump"
+                        : big ? "Swim: [W/S] [A/D] + mouse, [Space] up, [Ctrl] down, [Shift] fast"
                         : "Swim: [W/S] [A/D] + mouse, [Space] up, [Ctrl] down";
                 return false;
             }

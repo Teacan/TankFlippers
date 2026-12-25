@@ -3,8 +3,8 @@ using UnityEngine;
 namespace TF
 {
     /// <summary>A terrarium: an ordinary tank (glass, floor, back wall, slots) with a mesh lid instead of water. The back half of the lid
-    /// carries lamps and light bars, the front half swings up while somebody works inside. The front looks like two sliding doors with
-    /// pulls, a lock and a strip of vents. The parts are Blender models (Tools/blender, p_gear.py).</summary>
+    /// carries lamps and light bars, the front half swings up while somebody works inside. The front is two glass doors on hinges with
+    /// pulls, a lock, a thermostat and a strip of vents. The parts are Blender models (Tools/blender, p_gear.py).</summary>
     public partial class TankView
     {
         public bool Land => spec.water == Water.Land;
@@ -52,28 +52,214 @@ namespace TF
             lidFlap.localPosition = new Vector3(0, topY, -d * 0.5f + back + 0.001f);
             Mats.MakeObj("LidFront", Lid(d - back - 0.001f, 0), Mats.Vertex, lidFlap);
             if (shaped) return;
-            // the doors: two overlapping panes, their pulls, a lock at the bottom, vents along the top, a gauge in the corner
-            {
-                var mb = new MB { keepFlush = true };
-                float z = s.z * 0.5f + 0.0125f, mid = glassBottom + s.y * 0.52f, k = Mathf.Clamp(s.y / 0.5f, 0.85f, 1.35f);
-                Color32 edge = new Color32(176, 214, 206, 255);
-                mb.Box(new Vector3(-0.012f, glassBottom + s.y * 0.5f - 0.018f, z), new Vector3(0.0022f, s.y - 0.04f, 0.0022f), edge);
-                mb.Box(new Vector3(0.012f, glassBottom + s.y * 0.5f - 0.018f, z), new Vector3(0.0022f, s.y - 0.04f, 0.0022f), edge);
-                BlendArt.Put(mb, "TDoorPull", new Vector3(-0.036f, mid, z), Quaternion.identity, k);
-                BlendArt.Put(mb, "TDoorPull", new Vector3(0.036f, mid, z), Quaternion.identity, k);
-                BlendArt.Put(mb, "TLock", new Vector3(0, glassBottom + 0.017f, z), Quaternion.identity, 1f);
-                int nv = Mathf.Max(3, Mathf.RoundToInt(s.x / 0.1f));
-                for (int i = 0; i < nv; i++)
-                    mb.Append(BlendArt.Mesh("TVent"),
-                        Matrix4x4.TRS(new Vector3(((i + 0.5f) / nv - 0.5f) * s.x, glassBottom + s.y - 0.017f, z - 0.001f),
-                            Quaternion.identity, new Vector3(s.x / nv / 0.1f, 1f, 1f)), White);
-                BlendArt.Put(mb, "TGauge", new Vector3(s.x * 0.5f - 0.05f * k, glassBottom + s.y - 0.036f - 0.032f * k, z),
-                    Quaternion.identity, k);
-                // (the rail)
-                mb.RoundBox(new Vector3(0, glassBottom + 0.003f, z + 0.002f), new Vector3(s.x, 0.006f, 0.008f), 0.002f, fr2, 1);
-                Mats.MakeObj("Doors", mb.ToMesh("doors"), Mats.Vertex, transform);
-            }
+            BuildDoors(s, fr2);
         }
+
+        // ------------------------------------------------------------------ the front doors
+        /// <summary>Hinges left and right (0: x < 0, 1: x > 0), the half panes in them, and what stays put above and below.</summary>
+        Transform[] hinge;
+        Renderer[] halves;
+        BoxCollider sill;
+        Transform needle;
+        MeshFilter zone, knob;
+        Vector2 zoneShown = new Vector2(-1, -1);
+        MaterialPropertyBlock halfMpb;
+        float doorOpen, needleAt = -200f, doorY0, doorY1;
+        bool doorWasOpen;
+        const float DoorAngle = 104f;
+        public bool HasDoors => hinge != null;
+        /// <summary>The thermostat on the glass (world) and how near the crosshair has to be.</summary>
+        public Vector3 GaugeWorld => zone != null ? zone.transform.parent.position : transform.position;
+        public float GaugeRadius { get; private set; }
+
+        /// <summary>Lower and upper edge of the doors (tank space).</summary>
+        public void DoorSpan(out float y0, out float y1)
+        {
+            y0 = doorY0;
+            y1 = doorY1;
+        }
+
+        /// <summary>Does somebody with their eye here stand in front of the doors?</summary>
+        public bool FrontReach(Vector3 eye) => HasDoors && WorldToLocal(eye).z > spec.size.z * 0.5f + 0.05f;
+
+        /// <summary>Two glass doors on hinges with their pulls and a lock; vents along the top, a rail below,
+        /// the thermostat at the top left
+        /// (seen from the front). The panes are only drawn while the doors move: shut,
+        /// the front glass is one piece as in every tank.</summary>
+        void BuildDoors(Vector3 s, Color32 rail)
+        {
+            float z = s.z * 0.5f + 0.0125f, k = Mathf.Clamp(s.y / 0.5f, 0.85f, 1.35f), hx = s.x * 0.5f;
+            doorY1 = glassBottom + s.y - 0.034f;
+            // (the pool of a vivarium stays behind fixed glass)
+            doorY0 = Viv ? Mathf.Min(PoolTopAt(1f) + 0.012f, doorY1 - 0.12f) : glassBottom + 0.007f;
+            float mid = Mathf.Lerp(doorY0, doorY1, 0.52f), dh = doorY1 - doorY0;
+            Color32 edge = new Color32(176, 214, 206, 255);
+            var pane = panes[0].transform;
+            hinge = new Transform[2];
+            halves = new Renderer[4];
+            for (int i = 0; i < 2; i++)
+            {
+                float sx = i == 0 ? -1f : 1f;
+                var h = new GameObject(i == 0 ? "DoorA" : "DoorB").transform;
+                h.SetParent(transform, false);
+                h.localPosition = new Vector3(sx * hx, 0, pane.localPosition.z);
+                hinge[i] = h;
+                halves[i] = HalfPane(h, new Vector3(-sx * hx, pane.localPosition.y, 0), i == 0 ? -hx : 0f, i == 0 ? 0f : hx, doorY0,
+                    doorY1);
+                // trim, in tank space seen from the hinge
+                var mb = new MB { keepFlush = true };
+                mb.Push(new Vector3(-sx * hx, 0, -pane.localPosition.z));
+                mb.Box(new Vector3(sx * 0.0022f, (doorY0 + doorY1) * 0.5f, z), new Vector3(0.0026f, dh, 0.003f), edge);
+                BlendArt.Put(mb, "TDoorPull", new Vector3(sx * 0.026f, mid, z), Quaternion.identity, k);
+                foreach (float e in new[] { 0.14f, 0.86f })
+                    mb.RoundBox(new Vector3(sx * (hx - 0.012f), Mathf.Lerp(doorY0, doorY1, e), z), new Vector3(0.022f, 0.034f, 0.009f),
+                        0.003f,
+                        rail, 1);
+                if (i == 1) BlendArt.Put(mb, "TLock", new Vector3(0.026f, doorY0 + 0.017f, z), Quaternion.identity, 1f);
+                if (i == 1) PutGauge(mb, h, new Vector3(hx - 0.03f - 0.0275f * k * 1.45f, doorY1 - 0.012f - 0.0275f * k * 1.45f, z),
+                    k * 1.45f, hx,
+                    pane.localPosition.z);
+                mb.Pop();
+                Mats.MakeObj("Trim", mb.ToMesh("door"), Mats.Vertex, h);
+            }
+            halves[2] = HalfPane(transform, pane.localPosition, -hx, hx, doorY1, glassBottom + s.y);
+            if (Viv)
+            {
+                halves[3] = HalfPane(transform, pane.localPosition, -hx, hx, glassBottom, doorY0);
+                sill = halves[3].gameObject.AddComponent<BoxCollider>();
+                sill.center = new Vector3(0, (glassBottom + doorY0) * 0.5f - pane.localPosition.y, 0);
+                sill.size = new Vector3(s.x, doorY0 - glassBottom, 0.012f);
+                sill.gameObject.layer = Layers.Glass;
+                sill.enabled = false;
+            }
+            var fix = new MB { keepFlush = true };
+            int nv = Mathf.Max(3, Mathf.RoundToInt(s.x / 0.1f));
+            for (int i = 0; i < nv; i++)
+                fix.Append(BlendArt.Mesh("TVent"),
+                    Matrix4x4.TRS(new Vector3(((i + 0.5f) / nv - 0.5f) * s.x, glassBottom + s.y - 0.017f, z - 0.001f), Quaternion.identity,
+                        new Vector3(s.x / nv / 0.1f, 1f, 1f)), White);
+            fix.RoundBox(new Vector3(0, Viv ? doorY0 - 0.004f : glassBottom + 0.003f, z + 0.002f), new Vector3(s.x, 0.006f, 0.008f), 0.002f,
+                rail, 1);
+            Mats.MakeObj("DoorRail", fix.ToMesh("doorrail"), Mats.Vertex, transform);
+            ShowHalves(false);
+        }
+
+        /// <summary>A piece of the front glass with the same coordinates as the whole pane, so its dirt sits in the same place.</summary>
+        Renderer HalfPane(Transform parent, Vector3 at, float x0, float x1, float y0, float y1)
+        {
+            float cy = panes[0].transform.localPosition.y, w = spec.size.x, h = spec.size.y;
+            var white = new Color32(255, 255, 255, 255);
+            var mb = new MB();
+            int V(float x, float y) => mb.Vert(new Vector3(x, y - cy, 0), Vector3.forward,
+                new Vector2(x / w + 0.5f, (y - glassBottom) / h), white);
+            mb.Quad(V(x0, y0), V(x1, y0), V(x1, y1), V(x0, y1));
+            var go = new GameObject("DoorGlass");
+            go.transform.SetParent(parent, false);
+            go.transform.localPosition = at;
+            go.AddComponent<MeshFilter>().sharedMesh = mb.ToMesh("doorglass");
+            var mr = go.AddComponent<MeshRenderer>();
+            mr.sharedMaterial = glassFadeMat;
+            mr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            return mr;
+        }
+
+        void PutGauge(MB mb, Transform h, Vector3 at, float k, float hx, float paneZ)
+        {
+            BlendArt.Put(mb, "TGauge", at, Quaternion.identity, k);
+            GaugeRadius = 0.03f * k;
+            var g = new GameObject("Thermostat").transform;
+            g.SetParent(h, false);
+            g.localPosition = at - new Vector3(hx, 0, paneZ);
+            g.localScale = Vector3.one * k;
+            zone = Mats.MakeObj("Zone", null, Mats.Vertex, g, false).GetComponent<MeshFilter>();
+            zone.transform.localPosition = new Vector3(0, 0, 0.0079f);
+            var nb = new MB();
+            BlendArt.Put(nb, "TNeedle", Vector3.zero, Quaternion.identity, 1f);
+            needle = Mats.MakeObj("Needle", nb.ToMesh("needle"), Mats.Vertex, g, false).transform;
+            // what it is set to: a small orange wedge on the rim
+            var kb = new MB();
+            kb.Cylinder(new Vector3(0, 0.0205f, 0.0098f), 0.0062f, 0.0032f, 0.0006f, 8, Mats.C32("ff6a2a"));
+            knob = Mats.MakeObj("Setting", kb.ToMesh("setting"), Mats.Vertex, g, false).GetComponent<MeshFilter>();
+        }
+
+        static float GaugeAngle(float temp) => Mathf.Lerp(-120f, 120f, Mathf.InverseLerp(World.DialMin, World.DialMax, temp));
+
+        void ShowHalves(bool on)
+        {
+            foreach (var r in halves) if (r != null) r.enabled = on;
+            panes[0].rend.enabled = !on;
+        }
+
+        /// <summary>Doors and thermostat, every frame.</summary>
+        void UpdateDoors(float dt, bool reach)
+        {
+            if (hinge == null) return;
+            TankRt t = null;
+            if (World.I != null && World.I.tanks.TryGetValue(index, out var mine) && mine.v == this) t = mine;
+            bool open = reach || t != null && t.doors;
+            if (open != doorWasOpen)
+            {
+                doorWasOpen = open;
+                Sfx.At(SfxId.Clack, panes[0].transform.position, 0.3f, open ? 1.15f : 0.85f);
+            }
+            float was = doorOpen;
+            doorOpen = Mathf.MoveTowards(doorOpen, open ? 1f : 0f, dt * (open ? 3f : 2.4f));
+            if (was != doorOpen)
+            {
+                if (was <= 0f) ShowHalves(true);
+                float e = doorOpen * doorOpen * (3f - 2f * doorOpen);
+                hinge[0].localRotation = Quaternion.Euler(0, -DoorAngle * e, 0);
+                hinge[1].localRotation = Quaternion.Euler(0, DoorAngle * e, 0);
+                if (doorOpen <= 0f) ShowHalves(false);
+            }
+            if (doorOpen > 0f)
+            {
+                if (halfMpb == null) halfMpb = new MaterialPropertyBlock();
+                panes[0].rend.GetPropertyBlock(halfMpb);
+                foreach (var r in halves) if (r != null) r.SetPropertyBlock(halfMpb);
+            }
+            // (open doors let the hand and the crosshair through)
+            bool solid = !(t != null && t.doors && doorOpen > 0.5f);
+            var pc = panes[0].GetComponent<Collider>();
+            if (pc != null && pc.enabled != solid)
+            {
+                pc.enabled = solid;
+                if (sill != null) sill.enabled = !solid;
+            }
+            if (t == null) return;
+            // the needle trembles a little; green is where everybody in here is happy
+            float want = GaugeAngle(t.temp);
+            needleAt = needleAt < -190f ? want : Mathf.Lerp(needleAt, want, 1f - Mathf.Exp(-5f * dt));
+            needle.localRotation = Quaternion.Euler(0, 0, needleAt + Mathf.Sin(Time.time * 7f) * 0.8f);
+            knob.transform.localRotation = Quaternion.Euler(0, 0, GaugeAngle(t.dial));
+            if ((zoneT -= dt) > 0f) return;
+            zoneT = 0.5f;
+            var z = World.I.ClimateWant(t, out _, out _, out float t0, out float t1, out _, out _) ? new Vector2(t0, t1) : Vector2.zero;
+            if ((z - zoneShown).sqrMagnitude < 0.01f) return;
+            zoneShown = z;
+            var mb = new MB { keepFlush = true };
+            if (z != Vector2.zero)
+            {
+                float a0 = GaugeAngle(z.x - 0.6f), a1 = GaugeAngle(z.y + 0.6f);
+                int n = Mathf.Max(3, Mathf.CeilToInt((a1 - a0) / 8f));
+                Color32 good = Mats.C32("4fd04a");
+                Vector3 P(float a, float r) => new Vector3(-Mathf.Sin(a * Mathf.Deg2Rad) * r, Mathf.Cos(a * Mathf.Deg2Rad) * r, 0);
+                int q0 = -1, q1 = -1;
+                for (int i = 0; i <= n; i++)
+                {
+                    float a = Mathf.Lerp(a0, a1, i / (float)n);
+                    int v0 = mb.Vert(P(a, 0.0125f), Vector3.forward, Vector2.zero, good), v1 = mb.Vert(P(a, 0.0225f), Vector3.forward,
+                        Vector2.zero, good);
+                    if (i > 0) mb.Quad(q0, v0, v1, q1);
+                    q0 = v0;
+                    q1 = v1;
+                }
+            }
+            if (zone.sharedMesh != null) Destroy(zone.sharedMesh);
+            zone.sharedMesh = mb.ToMesh("zone");
+        }
+
+        float zoneT;
 
         static readonly Color32 White = new Color32(255, 255, 255, 255);
 
@@ -114,12 +300,15 @@ namespace TF
             float dt = Time.deltaTime;
             lidHold -= dt;
             bool open = lidHold > 0 || glassFade > 0.05f;
-            if (!open) foreach (var np in NetPlayer.All)
-                if (np != null && np.toolEngaged && np.tool != (int)ToolId.Sponge && InsideTank(np.AimPoint, -0.02f))
-                {
-                    open = true;
-                    break;
-                }
+            bool reach = false;
+            foreach (var np in NetPlayer.All)
+            {
+                if (np == null || !np.toolEngaged || np.tool == (int)ToolId.Sponge || !InsideTank(np.AimPoint, -0.02f)) continue;
+                // the glove and the hand broom come through the front, everything else from above
+                if ((np.tool == (int)ToolId.Glove || np.tool == (int)WorldTool.BroomId) && FrontReach(np.EyePos)) reach = true;
+                else open = true;
+            }
+            UpdateDoors(dt, reach);
             if (!open && Feeding.At(index) is Feeding fd && fd != null && fd.Shaking) open = true;
             if (open != lidWasOpen)
             {

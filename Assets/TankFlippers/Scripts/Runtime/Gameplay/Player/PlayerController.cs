@@ -4,7 +4,7 @@ using UnityEngine.InputSystem;
 namespace TF
 {
     /// <summary>First person movement of the local player.</summary>
-    public class PlayerController : MonoBehaviour
+    public partial class PlayerController : MonoBehaviour
     {
         public static Camera Cam;
         public static PlayerController I;
@@ -42,6 +42,7 @@ namespace TF
                 fov = Options.Fov;
             }
             gameObject.AddComponent<PlayerTools>();
+            PhotoMode.Ensure();
             World.OnLocationLoaded += Respawn;
             if (World.I != null && World.I.info != null) Respawn();
             UIState.ApplyCursor();
@@ -311,7 +312,9 @@ namespace TF
                     "Tiny diver! Swim with [W/S] [A/D] and the mouse, [Space] up, [Ctrl] down. [Hold LMB] scrubs, pulls snails, chips crust.",
                     ToastKind.Good);
             }
-            else if (from == World.TinyTank && to == 0)
+            else if (to == World.TinyLand && tr != null && World.I.tanks.TryGetValue(tr.tank, out var lt) && lt.v != null)
+                StrollIn(lt, from == World.TinyFloor && lt.v.InsideTank(transform.position, 0f));
+            else if ((from == World.TinyTank || from == World.TinyLand) && to == 0)
             {
                 // climbed out: stand next to the tank, full size
                 var best = transform.position;
@@ -328,6 +331,7 @@ namespace TF
                     pitch = -Mathf.Atan2(d.y, new Vector2(d.x, d.z).magnitude) * Mathf.Rad2Deg;
                 }
                 Sfx.Play(leftBig ? SfxId.Splash : SfxId.Pop, 0.8f, 0.9f);
+                if (from == World.TinyLand && World.I.HurtLeft(np.OwnerClientId) > World.HurtTime - 2f) Reel();
             }
             else if (from == World.TinyCarried && to == World.TinyFloor)
             {
@@ -345,7 +349,7 @@ namespace TF
             else if (to == 0)
             {
                 Sfx.Play(SfxId.Pop, 0.6f, 0.7f);
-                if (HUD.I != null) HUD.I.Flash(new Color(1f, 0.55f, 0.9f, 0.9f));
+                if (HUD.I != null && stunT < 0.8f) HUD.I.Flash(new Color(1f, 0.55f, 0.9f, 0.9f));
             }
             else if (from == 0)
             {
@@ -539,10 +543,10 @@ namespace TF
                 StrokeAmt = 0;
                 AtSurface = false;
             }
-            else if (ts == World.TinyCarried || ts == World.TinyTank)
+            else if (ts == World.TinyCarried || ts == World.TinyTank || ts == World.TinyLand)
             {
                 cc.enabled = false;
-                crouching = false;
+                if (ts != World.TinyLand) crouching = false;
                 wasBoat = false;
                 input = stunT > 0 || Frozen ? Vector2.zero : In.Move;
                 sprint = false;
@@ -555,6 +559,12 @@ namespace TF
                     vel = Vector3.zero;
                     Speed = 0;
                     input = Vector2.zero;
+                }
+                else if (ts == World.TinyLand)
+                {
+                    if (In.GDown(Key.LeftCtrl) || In.GDown(Key.C)) crouching = !crouching;
+                    sprint = In.G(Key.LeftShift) && input.y > 0.1f && !crouching;
+                    grounded = Stroll(input, sprint, dt);
                 }
                 else Swim(input, dt);
             }
@@ -682,7 +692,8 @@ namespace TF
             if (grounded && !InBoat && ts != World.TinyCarried)
             {
                 stepDist += Speed * dt;
-                float stepLen = (sprint ? 1.6f : 1.25f) * Mathf.Lerp(0.22f, 1f, Mathf.InverseLerp(World.TinyScale, 1f, S));
+                float stepLen = ts == World.TinyLand ? 0.085f
+                    : (sprint ? 1.6f : 1.25f) * Mathf.Lerp(0.22f, 1f, Mathf.InverseLerp(World.TinyScale, 1f, S));
                 if (stepDist > stepLen)
                 {
                     stepDist = 0;

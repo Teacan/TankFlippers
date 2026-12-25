@@ -17,6 +17,9 @@ namespace TF
         public float dive;
         /// <summary>Tree snakes: the branch it hangs over (index into the map's perches) and which map that was.</summary>
         public int perch = -1, perchMap;
+        /// <summary>After somebody tiny (seconds left), where they are, and when it thinks about lunch again (World.SnackTick).</summary>
+        public float hunt, glare = 3f;
+        public Vector3 prey;
     }
 
     /// <summary>How land animals get about (server; every peer draws them from position, heading and `surf`, the surface they cling to).
@@ -235,6 +238,10 @@ namespace TF
             }
         }
 
+        /// <summary>The highest place its feet can be: the lid is over its head (tank space).</summary>
+        static float Roof(TankRt t, FishSpecies s) => Mathf.Max(t.v.baseY + 0.004f, t.v.glassBottom + t.v.spec.size.y - 0.012f
+            - (s.critter.kind == CritKind.Snake ? 0.055f : Mathf.Max(0.015f, s.length * s.critter.Tall * 1.08f)));
+
         static float Rnd(System.Random r, float a, float b) => a + (float)r.NextDouble() * (b - a);
 
         static void One(TankRt t, TerraMap map, List<FishAgent> all, FishAgent a, float dt, Vector3? threat, System.Random rng)
@@ -263,6 +270,7 @@ namespace TF
             bool afloat = c.water != 1 && over > wade;
             float line = swims || afloat ? pool.top : -9f;
             float low = c.climbs ? 9f : StepUp(c) * (c.kind == CritKind.Skipper ? 1.3f : 3f);
+            float roof = Roof(t, sp);
             float Up(float x, float z) => map.H(x, z) - Mathf.Max(map.Bed(x, z), line);
             if (!c.climbs && !m.placed)
             {
@@ -347,8 +355,34 @@ namespace TF
                     m.hopWait = Mathf.Min(m.hopWait, 0.08f);
                 }
             }
+            // ---------------- lunch on two legs
+            bool hunts = m.hunt > 0f && fear <= 0.05f && !a.eager;
+            m.hunt = Mathf.Max(0f, m.hunt - dt);
+            if (hunts)
+            {
+                a.puff = Mathf.MoveTowards(a.puff, 0.7f, dt * 2f);
+                if (a.surf > 0)
+                {
+                    if (m.doing != CritterMind.Do.OffWall)
+                    {
+                        m.doing = CritterMind.Do.OffWall;
+                        m.goal = Foot(t, pool, a, avoid, wade);
+                        m.wait = 0;
+                    }
+                }
+                else if (m.doing == CritterMind.Do.Inside) m.wait = Mathf.Min(m.wait, 0.3f);
+                else if (m.doing != CritterMind.Do.Enter && m.doing != CritterMind.Do.Leave)
+                {
+                    m.doing = CritterMind.Do.Walk;
+                    m.wait = 0;
+                    m.hopWait = Mathf.Min(m.hopWait, 0.3f);
+                    m.goal = In(m.prey);
+                    if (avoid) m.goal = pool.Nearest(m.goal, false, 0f, In);
+                }
+            }
             float pace = shy && fear > 0.05f ? 0
                 : fear > 0.05f ? Mathf.Lerp(0.8f, sp.behave == Behave.Skittish ? 1.7f : 1.35f, fear) * Mathf.Lerp(1f, 0.5f, a.stress)
+                : hunts ? ((m.prey - a.pos).magnitude < L * 0.42f + 0.1f ? 1.7f : 1.2f) // (the last hop is the fast one)
                 : a.eager ? 0.9f
                 : sp.behave == Behave.Lazy ? 0.34f
                 : 0.5f;
@@ -402,7 +436,7 @@ namespace TF
                 }
                 if (a.surf == 0)
                 {
-                    if (m.doing != CritterMind.Do.Inside) Ground(map, pool, a, m, L, snake, dt, 0.4f, low, wade);
+                    if (m.doing != CritterMind.Do.Inside) Ground(map, pool, a, m, L, snake, dt, 0.4f, low, wade, roof);
                     return;
                 }
                 if (m.doing != CritterMind.Do.Wall) return;
@@ -465,6 +499,8 @@ namespace TF
                 here = map.H(a.pos.x, a.pos.z), rise = ahead - (afloat ? Mathf.Max(here, a.pos.y) : Mathf.Min(here, a.pos.y));
             // (wet feet: no)
             bool wall = !inCave && (rise > StepUp(c) + L * 0.05f || !c.climbs && rise > 0.004f && Up(ax, az) > low);
+            // (a branch that goes all the way up to the lid: no room up there; who is up there already may come down)
+            if (!inCave && ahead > roof && ahead > here - 0.002f) wall = true;
             if (!wall && !inCave && c.water == 0 && !afloat && pool.on && pool.top - ahead > wade) wall = true;
             if (wall) { want += 75f * m.side; m.stuck += dt; }
             else m.stuck = Mathf.Max(0, m.stuck - dt * 0.5f);
@@ -486,7 +522,7 @@ namespace TF
                         m.hop = 0.32f;
                         m.hopWait = fear > 0 ? 0.08f : Rnd(rng, 0.25f, a.eager ? 0.5f : 1.5f);
                     }
-                    Ground(map, pool, a, m, L, false, dt, 0.6f, low, wade);
+                    Ground(map, pool, a, m, L, false, dt, 0.6f, low, wade, roof);
                     return;
                 }
                 m.hop -= dt;
@@ -527,20 +563,20 @@ namespace TF
                 a.pos.y = Mathf.MoveTowards(a.pos.y, by, dt * 0.5f);
                 a.pitch = Mathf.MoveTowards(a.pitch, 0, dt * 90f);
             }
-            else Ground(map, pool, a, m, L, snake, dt, 0.35f + speed * 2f, low, wade);
+            else Ground(map, pool, a, m, L, snake, dt, 0.35f + speed * 2f, low, wade, roof);
         }
 
         /// <summary>Puts the feet on the ground: height and slope from what is under the front and the back of the body. What is higher
         /// above the floor than `low` is over its head, not under its feet.</summary>
         static void Ground(TerraMap map, PoolSense pool, FishAgent a, CritterMind mind, float L, bool snake, float dt, float rate,
-            float low, float wade)
+            float low, float wade, float roof)
         {
             var c = a.sp.critter;
             float r = a.yaw * Mathf.Deg2Rad, k = snake ? 0.05f : L * 0.3f, sn = Mathf.Sin(r) * k, cs = Mathf.Cos(r) * k,
                 line = c.water == 2 ? pool.top : -9f;
             float At(float x, float z)
             {
-                float h = map.H(x, z), bed = map.Bed(x, z);
+                float h = Mathf.Min(map.H(x, z), roof), bed = map.Bed(x, z);
                 return h - Mathf.Max(bed, line) > low ? bed : h;
             }
             // (short legs: the body stays with the feet, not halfway up a root; a mudskipper lies along the ground)
@@ -770,6 +806,7 @@ namespace TF
             for (int i = 0; i < n; i++)
             {
                 var p = In(new Vector3(Rnd(rng, -0.5f, 0.5f) * s.x, 0, Rnd(rng, -0.5f, 0.5f) * s.z));
+                if (map.H(p.x, p.z) > Roof(t, a.sp)) continue;
                 float up = map.H(p.x, p.z) - Mathf.Max(map.Bed(p.x, p.z), pool.on ? pool.top : -9f),
                     q = (float)rng.NextDouble() * 0.5f + (c.climbs ? Mathf.Min(up, 0.4f) * 3f : up > 0.1f ? -0.4f : 0f)
                         + Mathf.Min(0.4f, (p - a.pos).magnitude);

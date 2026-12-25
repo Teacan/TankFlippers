@@ -34,7 +34,8 @@ namespace TF
         public void Build(PM m, bool brk, bool withDirt)
         {
             model = m;
-            var mesh = PropArt.Get(m, brk);
+            travel = m == PM.Bucket && World.Travel;
+            var mesh = PropArt.Get(travel ? PM.TCarryTank : m, brk);
             if (mf == null)
             {
                 var vis = new GameObject("Vis");
@@ -66,10 +67,13 @@ namespace TF
                 dirt.MaskToMesh(mesh);
                 if (PropArt.IsNatural(m)) dirt.finish = 0.1f; // (a thousand leaves: nobody should have to hunt for the last speck)
             }
-            if (m == PM.Bucket && water == null) water = BucketWater(transform);
+            if (m == PM.Bucket && water == null) water = BucketWater(transform, travel);
+            if (travel && panes == null) panes = TravelGlass(rend.transform);
             if (m == PM.CleanTable && GetComponent<CleanTableView>() == null) CleanTableView.Attach(this);
             if (m == PM.FishBag) BagView.Attach(this);
             if (m == PM.CritterBox) BoxView.Attach(this);
+            if (m == PM.TDustpan) PanView.Attach(this);
+            if (m == PM.TCarrier && panes == null) panes = CarrierPanes(rend.transform);
             if (PropArt.HasLid(m)) ChestView.Attach(this, m, brk);
             if (m == PM.VetCase) VetCaseView.Attach(this);
             swayAmp = IsPlant(m) && !Stiff(m) && !PropArt.IsNatural(m) ? 2.5f : 0f;
@@ -109,7 +113,35 @@ namespace TF
             }
         }
 
-        Transform water;
+        Transform water, panes;
+        /// <summary>The upgraded bucket: a little tank with a handle.</summary>
+        bool travel;
+
+        /// <summary>The clear windows of the critter carrier: nobody hops out through a gap.</summary>
+        static Transform CarrierPanes(Transform parent)
+        {
+            var mb = new MB { keepFlush = true };
+            var c = new Color32(214, 238, 240, 70);
+            mb.Box(new Vector3(0, 0.103f, 0.1125f), new Vector3(0.31f, 0.094f, 0.002f), c);
+            mb.Box(new Vector3(0, 0.103f, -0.1125f), new Vector3(0.31f, 0.094f, 0.002f), c);
+            mb.Box(new Vector3(0.1665f, 0.103f, 0), new Vector3(0.002f, 0.094f, 0.2f), c);
+            mb.Box(new Vector3(-0.1665f, 0.103f, 0), new Vector3(0.002f, 0.094f, 0.2f), c);
+            var go = Mats.MakeObj("Panes", mb.ToMesh("carrier_panes"), Mats.Clear, parent, false);
+            return go.transform;
+        }
+
+        /// <summary>The four panes of the travel tank.</summary>
+        static Transform TravelGlass(Transform parent)
+        {
+            var mb = new MB { keepFlush = true };
+            var c = new Color32(206, 236, 244, 58);
+            mb.Box(new Vector3(0, 0.16f, 0.106f), new Vector3(0.3f, 0.25f, 0.003f), c);
+            mb.Box(new Vector3(0, 0.16f, -0.106f), new Vector3(0.3f, 0.25f, 0.003f), c);
+            mb.Box(new Vector3(0.156f, 0.16f, 0), new Vector3(0.003f, 0.25f, 0.2f), c);
+            mb.Box(new Vector3(-0.156f, 0.16f, 0), new Vector3(0.003f, 0.25f, 0.2f), c);
+            return Mats.MakeObj("Glass", mb.ToMesh("travel_glass"), Mats.Clear, parent, false).transform;
+        }
+
         float waterShown = -1;
         int propId = -1;
         bool wStarted;
@@ -118,7 +150,7 @@ namespace TF
 
         /// <summary>The bucket's water: a disc drawn with the tank water shader (depth-tinted, foam rim). Its height
         /// follows how full the bucket is (<see cref="PropRt.count"/> = percent), it stays level and sloshes.</summary>
-        static Transform BucketWater(Transform parent)
+        static Transform BucketWater(Transform parent, bool square)
         {
             var mb = new MB();
             const int seg = 28;
@@ -131,6 +163,7 @@ namespace TF
                     new Color32(255, 255, 255, 255)); // uv.x = 0 at the rim: foam ring
             }
             for (int i = 0; i < seg; i++) mb.Tri(c0, c0 + 2 + i, c0 + 1 + i);
+            if (square) Square(mb);
             var mat = Mats.Water();
             mat.renderQueue = 3000;
             mat.SetColor(Mats._ShallowColor, new Color(0.38f, 0.78f, 0.9f, 0.34f));
@@ -146,8 +179,29 @@ namespace TF
         /// (r 0.125, y 0.02) to (r 0.155, y 0.305).</summary>
         public static float BucketWaterY(float k) => Mathf.Lerp(0.03f, 0.285f, Mathf.Clamp01(k));
 
+        /// <summary>The round disc of water pulled out to a rectangle.</summary>
+        static void Square(MB mb)
+        {
+            for (int i = 0; i < mb.V.Count; i++)
+            {
+                var p = mb.V[i];
+                float m = Mathf.Max(Mathf.Abs(p.x), Mathf.Abs(p.z));
+                if (m > 1e-4f) mb.V[i] = p / m;
+            }
+        }
+
         void UpdateBucket(float dt)
         {
+            if (travel != World.Travel)
+            {
+                // just bought: the same bucket, a size better
+                Destroy(water.gameObject);
+                water = null;
+                if (panes != null) Destroy(panes.gameObject);
+                panes = null;
+                Build(PM.Bucket, false, false);
+                return;
+            }
             if (propId < 0)
             {
                 var tag = GetComponent<PropTag>();
@@ -176,6 +230,13 @@ namespace TF
             wTilt = Vector2.ClampMagnitude(wTilt, 11f);
             if (!vis) return;
             float h = BucketWaterY(waterShown);
+            if (travel)
+            {
+                water.position = transform.TransformPoint(new Vector3(0, h, 0));
+                water.rotation = Quaternion.Euler(wTilt.y * 0.5f, 0, -wTilt.x * 0.5f) * Quaternion.Euler(0, transform.eulerAngles.y, 0);
+                water.localScale = new Vector3(0.154f, 1, 0.104f);
+                return;
+            }
             float r = (0.125f + 0.03f * (h - 0.02f) / 0.285f) * 0.985f;
             water.position = transform.TransformPoint(new Vector3(0, h, 0));
             water.rotation = Quaternion.Euler(wTilt.y, 0, -wTilt.x) * Quaternion.Euler(0, transform.eulerAngles.y, 0);

@@ -646,6 +646,12 @@ namespace TF
                     Line(M, u => new Vector2((u * 2 - 1) * w, my + Mathf.Sin(u * Mathf.PI * 4f) * 0.008f), 16, 0.005f, 0.0065f, line);
                     Soft(mb, V(w * 0.45f, my - 0.014f, M(w * 0.45f, my - 0.014f) + 0.002f), V(0.015f, 0.02f, 0.008f), tongue, 2f);
                     break;
+                case BodyArt.ExprHurt: // teeth clenched, the corners down, a lip that trembles
+                    Mouth(x => my + 0.017f - x * x * 0.012f + Mathf.Sin(x * 8f) * 0.0025f,
+                        x => my - 0.019f - x * x * 0.014f + Mathf.Sin(x * 9f + 1f) * 0.0035f, w * 1.08f, 0, 0.019f, 0.017f, false);
+                    for (int k = -2; k <= 2; k++)
+                        Line(M, u => new Vector2(k * w * 0.4f, my - 0.022f + u * 0.034f), 2, 0.0014f, 0.0014f, Sh(teeth, 0.6f), 0.006f);
+                    break;
                 default: Neutral(); break;
             }
 
@@ -727,6 +733,15 @@ namespace TF
                         Line(F, u => new Vector2(ex + s * (Mathf.Abs(u * 2 - 1) * r * 1.7f - r * 0.85f), ey + (u * 2 - 1) * r * 0.75f), 8,
                             0.0065f, 0.0085f, ink, 0.004f);
                         break;
+                    case BodyArt.ExprHurt: // squeezed shut, and tears
+                        Line(F, u => new Vector2(ex + s * (Mathf.Abs(u * 2 - 1) * r * 1.7f - r * 0.85f), ey + (u * 2 - 1) * r * 0.62f), 8,
+                            0.0065f, 0.0088f, ink, 0.004f);
+                        for (int k = 0; k < 2; k++)
+                        {
+                            float tx = ex + s * r * (0.55f + k * 0.5f), ty = ey - r * (0.85f + k * 0.75f), q = 1f - k * 0.25f;
+                            Soft(mb, V(tx, ty, F(tx, ty) + 0.003f), V(0.0115f * q, 0.017f * q, 0.008f), H("8fd8ff"), 2f);
+                        }
+                        break;
                     case BodyArt.ExprDizzy:
                         Line(F, u =>
                         {
@@ -751,6 +766,11 @@ namespace TF
                         lift = -0.1f;
                         break;
                     case BodyArt.ExprLaugh: lift = 0.3f; break;
+                    case BodyArt.ExprHurt:
+                        inner = 0.6f;
+                        outer = -0.35f;
+                        lift = 0.05f;
+                        break;
                     case BodyArt.ExprSputter:
                         inner = 0.35f;
                         outer = -0.3f;

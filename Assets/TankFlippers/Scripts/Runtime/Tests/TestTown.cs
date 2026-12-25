@@ -466,11 +466,15 @@ namespace TF
                 yield return FaceSlot(fslot, 1.6f);
                 yield return new WaitForSeconds(0.4f);
                 yield return Boot.Shot("t06_fishstore_tanks");
+                // (somebody buying a fish in the shop at home meanwhile would spoil the sum)
+                w.TestHoldNpc = true;
+                yield return null;
                 int m0 = Meta.I.money;
                 Cmd(x => x.B(TF.Cmd.StoreBuy).I(fslot));
                 yield return new WaitForSeconds(0.4f);
                 Cmd(x => x.B(TF.Cmd.StoreBuy).I(fslot));
                 yield return new WaitForSeconds(0.4f);
+                w.TestHoldNpc = false;
                 var bag = w.HeldBy(NetBoot.LocalId);
                 int sp = info.storeSlots[fslot].fish;
                 fishOk = bag != null && bag.def.model == PM.FishBag && bag.content == sp && bag.count == 2

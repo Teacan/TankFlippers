@@ -95,7 +95,7 @@ namespace TF
             if (bubble == null) return;
             bubble.text = s;
             bubbleT = 4.5f;
-            Sfx.At(SfxId.Talk, transform.position + Vector3.up * 1.6f);
+            Voice.Say(rig, s, id * 31 + look);
         }
 
         // ------------------------------------------------------------------ reactions (hit by a tool / thrown prop)
@@ -387,7 +387,7 @@ namespace TF
                     nameTag.transform.rotation = face;
                     // fade out up close so it never sits across the face, and while the crosshair label already names them
                     float a = Mathf.Clamp01((Vector3.Distance(cam.transform.position, nameTag.transform.position) - 1.1f) / 0.9f) * 0.85f;
-                    if (PlayerTools.I != null && PlayerTools.I.targetName == npcName) a = 0;
+                    if (PhotoMode.On || PlayerTools.I != null && PlayerTools.I.targetName == npcName) a = 0;
                     if (Mathf.Abs(nameTag.color.a - a) > 0.01f) nameTag.color = new Color(1, 1, 1, a);
                 }
                 if (eyeIcon) eyeIcon.rotation = face;

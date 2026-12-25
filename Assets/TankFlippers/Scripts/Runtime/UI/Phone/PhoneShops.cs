@@ -19,6 +19,13 @@ namespace TF
         int lookPart, setupPart, martKind;
         static readonly string[] SetupNames = { "Tanks & more", "Floors", "Backdrops" };
 
+        /// <summary>Did a level-up bring anything like this that nobody has got yet?</summary>
+        static bool AnyNew(System.Func<ItemDef, bool> like)
+        {
+            foreach (int id in Meta.I.fresh) if (ItemDB.Get(id) is ItemDef d && like(d)) return true;
+            return false;
+        }
+
         void BuildMart()
         {
             var m = Meta.I;
@@ -26,11 +33,12 @@ namespace TF
             for (int i = 0; i < CatNames.Length; i++)
             {
                 int c = i;
-                IconTab(tabs, CatNames[i], CatGlyphs[i], martCat == i, UIKit.Aqua, () =>
+                var tab = IconTab(tabs, CatNames[i], CatGlyphs[i], martCat == i, UIKit.Aqua, () =>
                 {
                     martCat = c;
                     Rebuild(false);
                 });
+                NewDot(tab, i != InteriorTab && AnyNew(d => d.cat == CatOf[c]));
             }
             if (martCat == InteriorTab) { BuildInterior(); return; }
             bool setup = martCat == SetupTab;
@@ -40,11 +48,11 @@ namespace TF
                 for (int i = 0; i < SetupNames.Length; i++)
                 {
                     int p = i;
-                    Tab(sub, SetupNames[i], SetupGlyphs[i], setupPart == i, UIKit.Sun, () =>
+                    NewDot(Tab(sub, SetupNames[i], SetupGlyphs[i], setupPart == i, UIKit.Sun, () =>
                     {
                         setupPart = p;
                         Rebuild(false);
-                    }, 18);
+                    }, 18), AnyNew(d => d.cat == ItemCat.Tank && (d.backdrop >= 0 ? 2 : d.substrate >= 0 ? 1 : 0) == p));
                 }
             }
             else
@@ -81,7 +89,8 @@ namespace TF
                 for (int i = 0; i < 3; i++)
                 {
                     int k = i;
-                    Tab(kind, kn[i], kg[i], martKind == i, kc[i], () => { martKind = k; Rebuild(false); }, 18);
+                    NewDot(Tab(kind, kn[i], kg[i], martKind == i, kc[i], () => { martKind = k; Rebuild(false); }, 18),
+                        AnyNew(d => d.cat == cat && (d.viv ? 2 : d.land ? 1 : 0) == k));
                 }
                 listAt += 48;
             }
@@ -98,19 +107,28 @@ namespace TF
                         : d.land == (martKind == 1) && !d.viv || setup && setupPart == 0 && d.cat == ItemCat.Tank && d.model != PM.TankBox)
                     .OrderBy(d => d.viv ? 0 : martKind > 0 && !d.land ? 2 : 1).ToList(); // (shelves and tables are for both)
             if (cat == ItemCat.Tool) items = items.Where(d => d.tier > 1 || d.tool == ToolId.Washer).ToList();
+            items = items.OrderBy(d => m.fresh.Contains(d.id) ? 0 : 1).ToList(); // (what the last level brought is on top)
             foreach (var d in items)
             {
+                bool isNew = m.fresh.Contains(d.id);
                 bool owned = cat == ItemCat.Tool && m.upgrades.Contains(d.id);
                 bool locked = d.rep > m.Level;
                 var fx = d.cat == ItemCat.Plant ? Plants.Fx(d.model) : PlantFx.None;
                 float dn;
-                var card = Card(list, locked ? Mats.Hex("3a3f5c") : Mats.Hex("f4f1ea"), 150);
+                var card = Card(list, locked ? Mats.Hex("3a3f5c") : isNew ? Mats.Hex("ffeecb") : Mats.Hex("f4f1ea"), 150);
                 var iconBg = Tile(card.transform, 13, 13, 124, 124, locked ? Skin.H("6a7398") : (Color?)null);
                 var ri = UIKit.Node(iconBg, "Icon").gameObject.AddComponent<RawImage>();
                 ri.rectTransform.Fill(5, 5, 5, 5);
                 ri.texture = Icons.Item(d);
                 ri.raycastTarget = false;
                 if (locked) ri.color = new Color(0, 0, 0, 0.6f);
+                if (isNew)
+                {
+                    var sign = UIKit.Panel(card.transform, UIKit.Coral, 7, "New");
+                    sign.rectTransform.At(0, 1, new Vector2(8, -8), new Vector2(58, 26));
+                    UIKit.Text(sign.transform, "NEW", 16, Color.white, UIKit.Title, TMPro.TextAlignmentOptions.Center,
+                        "T").rectTransform.Fill();
+                }
                 Color ink = locked ? Color.white : UIKit.Ink;
                 string extra = d.cat == ItemCat.Equipment ? " <color=#1e7fd8>(" + ItemDB.EquipName(d) + " · Mk" + d.tier + ")</color>"
                     : d.water == Water.Salt ? " <color=#1e7fd8>(salt)</color>"

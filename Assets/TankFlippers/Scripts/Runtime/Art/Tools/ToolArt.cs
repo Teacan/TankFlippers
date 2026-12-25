@@ -90,6 +90,7 @@ namespace TF
                     Nozzle(root, new Vector3(0, 0.039f, 0.06f));
                     break;
                 }
+                case ToolId.Glove: MakeGlove(viewModel, root, mb); break;
                 case ToolId.Pickaxe: MakePickaxe(viewModel, tier, root, mat, mb); break;
                 case ToolId.Washer: MakeWasher(viewModel, tier, root, mat, mb, accent); break;
             }
@@ -123,6 +124,19 @@ namespace TF
             var anchor = new GameObject("Bag").transform;
             anchor.SetParent(root.transform, false);
             anchor.localPosition = new Vector3(0, -0.08f, 1.05f);
+        }
+
+        static void MakeGlove(bool viewModel, GameObject root, MB mb)
+        {
+            // held level, palm up: whoever got grabbed sits in it
+            float pole = IconMode ? 0.32f : 0.98f, at = IconMode ? 0.4f : 0.86f;
+            mb.Push(new Vector3(0, 0, at), Quaternion.LookRotation(Vector3.up, Vector3.back));
+            GearArt.Glove(mb, pole, false);
+            mb.Pop();
+            Grip(viewModel, new Vector3(0, 0, 0.17f), Vector3.forward, Forearm);
+            var anchor = new GameObject("Bag").transform;
+            anchor.SetParent(root.transform, false);
+            anchor.localPosition = new Vector3(0, 0.028f, at + 0.066f);
         }
 
         static void MakeSponge(bool viewModel, int tier, GameObject root, MB mb, Color32 accent)

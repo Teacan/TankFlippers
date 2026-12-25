@@ -197,7 +197,7 @@ namespace TF
             }
             spawnK = Mathf.MoveTowards(spawnK, 1f, dt * 1.5f);
             shownSize = Mathf.Lerp(shownSize, size, 1 - Mathf.Exp(-3f * dt));
-            chipK = Mathf.MoveTowards(chipK, 0, dt * 6f);
+            chipK = Mathf.MoveTowards(chipK, 0, dt * 2.4f);
             shownDmg = Mathf.Lerp(shownDmg, dmg, 1 - Mathf.Exp(-14f * dt));
             if (falling)
             {
@@ -250,7 +250,7 @@ namespace TF
             // pulled: the snail stretches off the glass and wobbles; crust jolts when chipped
             float stretch = 1f + pull * 0.6f;
             var j = pull > 0.01f ? Random.insideUnitSphere * 0.08f * pull : Vector3.zero;
-            float jolt = 1f + chipK * 0.15f;
+            float jolt = 1f + chipK * 0.24f * Mathf.Cos((1f - chipK) * 21f);
             if (g.kind == World.Crust)
             {
                 if (!traced && !falling && World.I != null && Time.time > bornT + 0.15f) FindSides();

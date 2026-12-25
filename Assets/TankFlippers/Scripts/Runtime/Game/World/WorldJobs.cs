@@ -48,11 +48,19 @@ namespace TF
                 E(Op.PropPlace).I(p.id).V(at).Q(Quaternion.Euler(0, p.T.eulerAngles.y, 0)).I(-1).I(-1);
             }
             Commit();
+            var sw = System.Diagnostics.Stopwatch.StartNew();
             SaveShop();
+            long saved = sw.ElapsedMilliseconds;
             CarryFish();
             S_LoadLocation(j.loc, j.seed);
+            long there = sw.ElapsedMilliseconds;
+            double masks = LoadProf.maskMs, fishes = LoadProf.fishMs;
             PopulateJob(j);
             if (j.Ill != Ailment.None) PopulateVet(j);
+            if (sw.ElapsedMilliseconds > 250)
+                Debug.Log("[TF] slow trip to " + j.loc + ": saving " + saved + " ms, the place " + (there - saved) + " ms, what's in it "
+                    + (sw.ElapsedMilliseconds - there) + " ms (new dirt masks " + (LoadProf.maskMs - masks).ToString("F0")
+                    + ", new fish " + (LoadProf.fishMs - fishes).ToString("F0") + ")");
             UnloadAlong(along);
             RestoreCarry();
             for (int i = 0; i < Meta.I.prog.Length; i++) Meta.I.prog[i] = 0;
@@ -769,7 +777,7 @@ namespace TF
                         if (i != 1) t.v.panes[i].Generate(Meta.I.day * 19 + i, grow * 0.9f, DirtKind.Smudge, 1, true);
                     }
                     if (t.v.backDirt != null) t.v.backDirt.Generate(Meta.I.day * 23 + t.id * 5, algae, DirtKind.Algae, -1, true);
-                    if (t.level > 0.3f && !t.Land) GrowSome(t, 1 + srng.Next(0, 3));
+                    if (t.level > 0.3f && !t.Land && srng.NextDouble() < 0.35) GrowSome(t, 1);
                     if (t.v.gravel)
                     {
                         float gc = t.v.gravel.Clean01;

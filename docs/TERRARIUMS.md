@@ -3,7 +3,7 @@
 Which animals live in terrariums, what they need, what stands in there with them, and what the game made of it (2026-12-23).
 Models: [`Tools/blender`](../Tools/blender/README.md). Code: `Data/CritterDB.cs` (animals), `Gameplay/Animals/CritterSim.cs` (how they move), `CritterView.cs` (drawing them),
 `Game/World/WorldTerra.cs` (climate, carrier, droppings), `Art/Tanks/TerraView.cs` (glass box, lid, doors, lamps), `Game/Places/TownTerra.cs` (the store, `TerraSets` = what goes together),
-`Game/JobsTerra.cs` (jobs), `Gameplay/Tools/ToolsTerra.cs` (spray bottle, carrier).
+`Game/JobsTerra.cs` (jobs), `Gameplay/Tools/ToolsTerra.cs` (spray bottle, glove, doors, thermostat, carrier).
 
 ## What the research found
 
@@ -44,7 +44,14 @@ every week, the floor every few weeks**. The glass gets water spots and dried mi
   The tank card shows both and what the animals want.
 * **Food:** Critter Mix from AquaMart, or trays from the care shelf that fit the diet: crickets, worms, salad, mouse cookies, nectar. Calcium and tonic heal.
 * **Droppings and shed skins** appear overnight. Pick them up; shoppers notice.
-* **Carrier** instead of the bucket: net → [E] at the carrier → [E] at the terrarium. Animals that get out run across the floor until somebody nets them.
+* **Carrier** instead of the bucket: a closed box with air holes, a floor and a door. **Glove** (new tool, `ToolId.Glove`) → [E] at the carrier → [E] at the terrarium, one animal at a time. Animals that get out run across the floor until somebody
+  picks them up.
+* **Front doors** ([R], `Cmd.Door` 74): slide open for the glove and shut again. Nobody climbs through the lid or the ceiling (`CritterSim`).
+* **Thermostat** (`TankRt.dial`, `Cmd.Dial` 75) at the top left: hold [LMB] and move the mouse until the needle stands in the green field; too far is as wrong as too little.
+* **Water bowls** (three) are decor the animals drink from.
+* **Sweeping:** the old floor goes out with hand broom and dustpan (`Gameplay/Views/PanView.cs`), and the full pan into the trash can.
+* **Shrunk inside** you walk on the ground (`Gameplay/Player/Stroll.cs`) and pick up droppings. Hungry animals may take you for food (`Game/World/WorldSnack.cs`): they stalk, hunt and bite. A bite throws you out, big again, and one arm is off for a while
+  (`HurtView`, `Op.Hurt` 52).
 * **15 plants, 21 decorations, 13 walls and posters, 10 floors, 9 devices, 7 kinds of food and care, 4 terrariums**, plus made-to-measure ones at Glass Act (switch the designer to
   "Terrarium"). Everything is in AquaMart (tab "Terrarium"), the animals in FishMart and at **Scales & Tails**, the new store on the corner of the Mega Mart car park.
 * **Jobs** from level 2: Edna, the dorm, the dentist, the Pembertons, the villa and Dr. Kraken keep terrariums too. No draining; instead: catch the animals into the carrier,

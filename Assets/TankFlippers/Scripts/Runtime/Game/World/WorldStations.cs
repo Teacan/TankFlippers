@@ -10,13 +10,17 @@ namespace TF
         {
             if (p.def.model == PM.Package)
             {
+                // (torn open in the hands: what was in it lands on the floor in front of you, side by side)
                 var pos = p.T.position;
                 var d = ItemDB.Get(p.content);
+                var safe = ChestOf(from, pos);
                 S_RemoveProp(p);
                 S_Fx(5, pos + Vector3.up * 0.2f, Vector3.up);
                 if (d == null) return;
-                for (int i = 0; i < Mathf.Max(1, p.count); i++)
-                    S_SpawnProp(d.id, pos + new Vector3(i * 0.25f, 0, 0), Quaternion.Euler(0, yaw + 180, 0));
+                int n = Mathf.Max(1, p.count);
+                var side = Quaternion.Euler(0, yaw, 0) * Vector3.right;
+                for (int i = 0; i < n; i++)
+                    S_SpawnProp(d.id, SafeGround(pos + side * ((i - (n - 1) * 0.5f) * 0.25f), safe), Quaternion.Euler(0, yaw + 180, 0));
                 S_Toast("Unboxed: " + d.name, ToastKind.Info, from);
             }
             else if (p.def.model == PM.TankBox)
@@ -109,6 +113,7 @@ namespace TF
             if (Meta.I.money < cost) { S_Toast("Not enough money!", ToastKind.Bad, from); return; }
             Meta.I.money -= cost;
             S_Stat(Stat.Spent, cost);
+            Meta.I.fresh.Remove(d.id);
             if (d.cat == ItemCat.Supply)
             {
                 int idx = ItemDB.SupplyIdx(d.id);
@@ -167,6 +172,53 @@ namespace TF
         }
 
         // ------------------------------------------------------------------ stations
+        /// <summary>On a job: what may not go in the van (and the player is told why).</summary>
+        bool StaysOut(ulong from, PropRt held)
+        {
+            if (!held.broken && (jobDecorOrig.ContainsKey(held.id) || held.def.cat == ItemCat.Equipment && IsClientEquipment(held)))
+            {
+                S_Toast("That's the client's " + held.def.name + "! It goes back in the tank.", ToastKind.Warn, from);
+                return true;
+            }
+            if (held.def.model != PM.CleanTable) return false;
+            S_Toast("Fold the table up first (hold [F]).", ToastKind.Info, from);
+            return true;
+        }
+
+        /// <summary>On a job: a thing goes into the van, carried or thrown. False when the van has no use for it.</summary>
+        bool PackIntoVan(ulong from, PropRt held)
+        {
+            if (held.holder != from && StaysOut(from, held)) return false;
+            if (held.def.model == PM.Bucket && Meta.I.job != null && Meta.I.job.Night)
+            {
+                RackBucket(from, held);
+                return held.holder == from || !held.flying && rackedBy.ContainsKey(held.id);
+            }
+            int bk = BroughtKey(held);
+            if (bk != int.MinValue)
+            {
+                // your own things that came along: back in the van, home with you
+                jobBrought.Remove(bk);
+                string nm = Workshop.Name(held);
+                var hp = held.T.position;
+                S_RemoveProp(held);
+                S_Sound(SfxId.Door, hp);
+                S_Toast("Packed the " + nm + " back into the van.", ToastKind.Info, from);
+                return true;
+            }
+            if (held.def.cat != ItemCat.Equipment && held.def.cat != ItemCat.Decor && held.def.cat != ItemCat.Plant
+                && held.def.model != PM.Package)
+                return false;
+            // stash an item in the van to take it home
+            var at = held.T.position;
+            if (held.def.model == PM.Package) pendingDeliveries.Add((ItemDB.Package, held.content, Mathf.Max(1, held.count)));
+            else pendingDeliveries.Add((-2, held.def.id, held.broken ? 1 : 0));
+            S_RemoveProp(held);
+            S_Sound(SfxId.Door, at);
+            S_Toast("Stashed in the van. It will be at your shop.", ToastKind.Info, from);
+            return true;
+        }
+
         void InteractStation(ulong from, IK kind, int id)
         {
             var held = HeldBy(from);
@@ -186,49 +238,7 @@ namespace TF
                     }
                     else
                     {
-                        if (held != null && !held.broken
-                            && (jobDecorOrig.ContainsKey(held.id) || held.def.cat == ItemCat.Equipment && IsClientEquipment(held)))
-                        {
-                            S_Toast("That's the client's " + held.def.name + "! It goes back in the tank.", ToastKind.Warn, from);
-                            return;
-                        }
-                        if (held != null && held.def.model == PM.CleanTable)
-                        {
-                            S_Toast("Fold the table up first (hold [F]).", ToastKind.Info, from);
-                            return;
-                        }
-                        if (held != null && held.def.model == PM.Bucket && Meta.I.job != null && Meta.I.job.Night)
-                        {
-                            RackBucket(from, held);
-                            return;
-                        }
-                        if (held != null)
-                        {
-                            int bk = BroughtKey(held);
-                            if (bk != int.MinValue)
-                            {
-                                // your own things that came along: back in the van, home with you
-                                jobBrought.Remove(bk);
-                                string nm = Workshop.Name(held);
-                                var hp = held.T.position;
-                                S_RemoveProp(held);
-                                S_Sound(SfxId.Door, hp);
-                                S_Toast("Packed the " + nm + " back into the van.", ToastKind.Info, from);
-                                return;
-                            }
-                        }
-                        if (held != null
-                            && (held.def.cat == ItemCat.Equipment || held.def.cat == ItemCat.Decor || held.def.cat == ItemCat.Plant
-                                || held.def.model == PM.Package))
-                        {
-                            // stash an item in the van to take it home
-                            if (held.def.model == PM.Package)
-                                pendingDeliveries.Add((ItemDB.Package, held.content, Mathf.Max(1, held.count)));
-                            else pendingDeliveries.Add((-2, held.def.id, held.broken ? 1 : 0));
-                            S_RemoveProp(held);
-                            S_Toast("Stashed in the van. It will be at your shop.", ToastKind.Info, from);
-                            return;
-                        }
+                        if (held != null && (StaysOut(from, held) || PackIntoVan(from, held))) return;
                         if (MayLeaveJob(from))
                         {
                             if (Meta.I.job != null) BeginTrip(); else FinishJob();
@@ -275,7 +285,8 @@ namespace TF
                         S_RemoveProp(held);
                         S_Fx(4, at, Vector3.up);
                         if (junk) { Meta.I.xp += 2; S_Meta(); }
-                        S_Toast(junk ? "Junk trashed." : "Threw away " + held.def.name + ".", ToastKind.Info, from);
+                        S_Toast(held.def.id == ItemDB.Dustpan ? "Dustpan empty again." : junk ? "Junk trashed." : "Threw away "
+                            + held.def.name + ".", ToastKind.Info, from);
                     }
                     break;
                 case IK.Customer:

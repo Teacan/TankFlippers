@@ -147,12 +147,15 @@ namespace TF
             {
                 var t = (ToolId)i;
                 if (!Meta.I.HasTool(t)) continue;
+                if (ts == World.TinyLand && (!TinyToolOk(t) || t == ToolId.GravelVac)) continue;
                 if (ts == World.TinyTank && !TinyToolOk(t)) continue; // tiny in a tank: the cleaning tools come along
                 if (t == ToolId.Pickaxe && ts != World.TinyTank) continue; // the diver's own pickaxe / drill only exists at tiny size
                 // the mop comes out when there's water on the floor
                 if (t == ToolId.Mop && (World.I == null || World.I.puddles.Count == 0)) continue;
                 if (t == ToolId.Mister && !AnyTerra()) continue; // the spray bottle only where somebody needs rain
-                if (ts != 0 && ts != World.TinyTank && t != ToolId.Hands) continue;
+                if (t == ToolId.Glove && !AnyTerra() && !AnyAnimal(true)) continue;
+                if (t == ToolId.Net && AllDry() && !AnyAnimal(false)) continue; // (nothing but terrariums: nobody to net)
+                if (ts != 0 && ts != World.TinyTank && ts != World.TinyLand && t != ToolId.Hands) continue;
                 l.Add(t);
             }
             return l;
@@ -165,6 +168,34 @@ namespace TF
             return false;
         }
 
+        /// <summary>Is there an animal with legs (or a fish) anywhere here?</summary>
+        static bool AnyAnimal(bool critter)
+        {
+            if (World.I != null) foreach (var f in World.I.fish.Values)
+                if (f.a.sp.critter != null == critter) return true;
+            return false;
+        }
+
+        static bool AllDry()
+        {
+            if (World.I == null || World.I.tanks.Count == 0) return false;
+            foreach (var t in World.I.tanks.Values) if (!t.Dry) return false;
+            return true;
+        }
+
+        /// <summary>Whoever is in the net or the glove has to go somewhere before you can take another tool in your hand.</summary>
+        static bool Loaded(World w, out ToolId with)
+        {
+            with = ToolId.Net;
+            foreach (var f in w.fish.Values)
+            {
+                if (f.c != FC.Net || f.cid != (int)NetBoot.LocalId) continue;
+                if (f.a.sp.critter != null) with = ToolId.Glove;
+                return true;
+            }
+            return false;
+        }
+
         PropRt Held => World.I != null ? World.I.HeldBy(NetBoot.LocalId) : null;
         /// <summary>Index of the trailer hose the local player carries (0 fresh, 1 salt) or -1.</summary>
         public int Carrying => World.I != null ? World.I.HoseOf(NetBoot.LocalId) : -1;
@@ -174,6 +205,7 @@ namespace TF
         {
             // the mouse turns / scrubs the object in hand or on the table
             if (Inspecting || AtTable || AtBench) { inspLook += d; return Vector2.zero; }
+            if (dialTank != null) { dialTurn += d.x; return Vector2.zero; }
             if (!handMode) return d;
             handOff += d;
             var cl = new Vector2(Mathf.Clamp(handOff.x, -handMax.x, handMax.x), Mathf.Clamp(handOff.y, -handMax.y, handMax.y));
@@ -295,7 +327,8 @@ namespace TF
                 else switch (tool)
                 {
                     case ToolId.Hands: using_ = HandsUpdate(held, aim, dt, reelHandled); break;
-                    case ToolId.Net: using_ = NetUpdate(origin, dir, dt, reelHandled); break;
+                    case ToolId.Net:
+                    case ToolId.Glove: using_ = NetUpdate(origin, dir, dt, reelHandled); break;
                     case ToolId.Sponge:
                     case ToolId.Brush:
                     case ToolId.GravelVac:
@@ -312,9 +345,10 @@ namespace TF
                 prompt2 = reelPrompt2;
                 targetName = reelName;
             }
+            if (dialTank != null && (tool != ToolId.Hands || In.Blocked || held != null)) dialTank = null;
             FiveUpdate();
             if (cardTank == null && aimTank != null && carry < 0) cardTank = aimTank; // the HUD tank card follows whatever tank you look at
-            if (tool != ToolId.Net && netIn) LiftNet();
+            if (tool != ToolId.Net && tool != ToolId.Glove && netIn) LiftNet();
             if (tool != ToolId.Hose || carry >= 0) { siphonFlow = false; pumps = 0; }
             if (wringing) WringOut(dt, cam);
             FeedUpdate(cam.transform);
@@ -381,9 +415,23 @@ namespace TF
             // ---------------- tool selection (locked while carrying a trailer hose or with the net in the water)
             bool seated = NightView.Driving || VanDrive.Seated || Rides.Driving;
             if (seated && tool != ToolId.Hands) SetTool(ToolId.Hands);
-            bool tinyLock = (LocalTiny && world.TinyState(NetBoot.LocalId) != World.TinyTank)
+            byte size = world.TinyState(NetBoot.LocalId);
+            bool tinyLock = LocalTiny && size != World.TinyTank && size != World.TinyLand
                 || world.CarriedBy(NetBoot.LocalId) != World.NoOne;
-            if (!In.Blocked && carry < 0 && held == null && !netIn && !Inspecting && !AtTable && !AtBench && !seated && !tinyLock)
+            var with = tool;
+            bool full = !seated && !tinyLock && !LocalTiny && held == null && carry < 0 && Loaded(world, out with);
+            if (full)
+            {
+                if (tool != with) SetTool(with);
+                if (!In.Blocked && !netIn && TriesToSwap())
+                {
+                    HUD.Toast(with == ToolId.Glove
+                        ? "Hands full! Put the animal down first: [E] at a terrarium or the carrier, [G] drops it."
+                        : "There's fish in your net! [E] at a tank or the bucket, [F] pocket, [G] drop.", ToastKind.Warn);
+                    Sfx.Play(SfxId.Error, 0.3f, 1.2f);
+                }
+            }
+            if (!full && !In.Blocked && carry < 0 && held == null && !netIn && !Inspecting && !AtTable && !AtBench && !seated && !tinyLock)
             {
                 var avail = Available();
                 int cur = avail.IndexOf(tool);
@@ -396,6 +444,14 @@ namespace TF
             if (held != null && tool != ToolId.Hands) SetTool(ToolId.Hands);
             if (carry >= 0 && tool != ToolId.Hands) SetTool(ToolId.Hands);
             if (vm != null) vm.SetTool(carry >= 0 ? (ToolId)(20 + carry) : tool);
+        }
+
+        /// <summary>A number key of another tool, or the wheel.</summary>
+        bool TriesToSwap()
+        {
+            var avail = Available();
+            for (int i = 0; i < NumKeys.Length && i < avail.Count; i++) if (In.Down(NumKeys[i]) && avail[i] != tool) return true;
+            return Mathf.Abs(In.Scroll) > 0.1f;
         }
 
         /// <summary>The ray through the crosshair and what it met: with the glass (G) and as if there were none (N).</summary>
@@ -416,7 +472,7 @@ namespace TF
                 dir = HandDir(cam.transform),
                 reach = carry >= 0 ? 6f
                     : tool == ToolId.Washer ? 6.5f
-                    : tool == ToolId.Net ? 3.2f
+                    : tool == ToolId.Net || tool == ToolId.Glove ? 3.2f
                     : tool == ToolId.Shrink ? 4f
                     : 2.8f + deepReach
             };
@@ -538,6 +594,7 @@ namespace TF
                 if (In.Down(Key.E))
                 {
                     if (held != null) HUD.Toast("Put down the " + held.def.name + " first (G).", ToastKind.Warn);
+                    else if (Loaded(world, out _)) HUD.Toast("Both hands, please: put down who you caught first.", ToastKind.Warn);
                     else Cmd(w => w.B(TF.Cmd.HoseGrab).B((byte)idx));
                 }
             }
@@ -569,7 +626,8 @@ namespace TF
             np.usingTool = using_;
             np.altUse = alt;
             np.toolEngaged = engaged || netIn || (tool == ToolId.Hose && (siphonFlow || pumps > 0));
-            np.tool = carry >= 0 ? 20 + carry : (int)tool;
+            bool sweeping = engaged && tool == ToolId.Hands && wt != null && wt.tool == WorldTool.BroomId;
+            np.tool = carry >= 0 ? 20 + carry : sweeping ? (int)WorldTool.BroomId : (int)tool;
             np.worldNetBag = netIn && wt != null ? wt.bag : null;
             if (vm != null)
             {

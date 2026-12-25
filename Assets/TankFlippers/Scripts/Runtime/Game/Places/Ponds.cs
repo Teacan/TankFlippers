@@ -23,7 +23,7 @@ namespace TF
             info.tankSlots.Add(new TankSlot
                 { spec = new TankSpec { size = ps, frame = 7, stand = 0, standHeight = 0, substrate = koi ? 4 : 5, background = 0,
                     seed = rng.Next() }, pos = new Vector3(pc.x, -sink, pc.z), yaw = 0 });
-            // house behind the garden (closed: it's just the backdrop), lawn with a hole for the pond, road in front
+            // house behind the garden (its rooms: Rooms.cs), lawn with a hole for the pond, road in front
             var st = koi ? new RoomStyle { wallA = H("5a4232"), wallB = H("4a3426"), wallPattern = 0, floorA = H("8a6a4a"),
                 floorB = H("6a4a30"), floorType = 0, height = 3.2f, trim = H("2a2a2a") }
                 : new RoomStyle { wallA = H("f0e4cc"), wallB = H("e4d4b8"), wallPattern = 0, floorA = H("9a6a4a"),
@@ -32,9 +32,7 @@ namespace TF
                 plinth = H("6a6660") }
                 : new ExtStyle { wall = 0, wallC = H("f0e4cc"), trim = H("ffffff"), roofC = H("8a5a48"), shutter = H("4a6a8a"),
                     chimney = true };
-            Room(root, new Vector3(-7, 0, -10.6f), new Vector3(7, 0, -4.6f), st, null,
-                new List<Vector4> { new Vector4(0, -3.6f, 1.6f, 1.2f), new Vector4(0, 3.6f, 1.6f, 1.2f) });
-            EnvArt.Obj("BackDoor", EnvArt.Door(koi ? C("3a2a1e") : C("f4f4f4")), root, new Vector3(0, 0, -4.415f), 0, false);
+            PondHouse(root, info, st, koi);
             bool onLot = lotClip.HasValue;
             if (onLot) treeKeepOut.Add(Rect.MinMaxRect(-15f, -4.5f, -9f, 7f));
             Outside(root, new Vector3(0, 0, 3f), new Vector2(40, 28), koi ? H("6aa850") : H("7cc860"), koi ? H("5a9844") : H("62b050"), rng,
@@ -77,7 +75,8 @@ namespace TF
                 for (int i = 0; i < 2; i++)
                     EnvArt.Obj("Flowers" + i, FlowerBed(rng, 5.5f), root, new Vector3(i == 0 ? -fx + 0.45f : fx - 0.45f, 0, 3.0f), 90,
                         false);
-                EnvArt.Obj("FlowersBack", FlowerBed(rng, 8f), root, new Vector3(0, 0, -4.2f), 0, false);
+                foreach (var bx in new[] { -2.9f, 2.9f })
+                    EnvArt.Obj("FlowersBack", FlowerBed(rng, 3.8f), root, new Vector3(bx, 0, -4.2f), 0, false);
                 info.customerPos = new Vector3(4.2f, 0, -2.2f);
                 info.customerYaw = 220;
                 info.customerLook = 12;

@@ -25,6 +25,7 @@ namespace TF
         public static readonly int _SwimFreq = Shader.PropertyToID("_SwimFreq");
         public static readonly int _SwimSpeed = Shader.PropertyToID("_SwimSpeed");
         public static readonly int _SwimPhase = Shader.PropertyToID("_SwimPhase");
+        public static readonly int _SwimBend = Shader.PropertyToID("_SwimBend");
         public static readonly int _SwimHead = Shader.PropertyToID("_SwimHead");
         public static readonly int _SwimTail = Shader.PropertyToID("_SwimTail");
         public static readonly int _FlapAmp = Shader.PropertyToID("_FlapAmp");

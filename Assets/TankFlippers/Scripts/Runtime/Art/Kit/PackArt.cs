@@ -66,7 +66,7 @@ namespace TF
 
         /// <summary>Appends the mesh into `mb` at a position, yaw and scale.</summary>
         public static void Put(MB mb, Mesh m, Vector3 pos, float yaw, float scale = 1f) =>
-            mb.Append(m, Matrix4x4.TRS(pos, Quaternion.Euler(0, yaw, 0), Vector3.one * scale), White);
+            mb.AppendKept(m, Matrix4x4.TRS(pos, Quaternion.Euler(0, yaw, 0), Vector3.one * scale), White);
 
         // ------------------------------------------------------------------ cars
         public class CarModel

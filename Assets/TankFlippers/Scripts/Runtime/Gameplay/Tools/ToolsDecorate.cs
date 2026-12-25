@@ -127,7 +127,8 @@ namespace TF
                     if (onBed)
                         lp.y = tv.StandY(held.def.model, held.def.scale, lp.x, lp.z, prot.eulerAngles.y - ty, tv.BedY(lp.x, lp.z) - 0.006f);
                 }
-                else if (Rides.Afloats(held.def.model) && t.level > 0.1f) lp.y = tv.FloatLocal;
+                else if (Rides.Buoyant(held.def.model)
+                    && t.level > 0.1f) lp.y = tv.FloatLocal - Rides.Draft(held.def.model) * held.def.scale;
                 else if (onBed) lp.y = tv.BedY(lp.x, lp.z) - 0.006f;
             }
             else { decoSnap = false; decoSet = -1; }

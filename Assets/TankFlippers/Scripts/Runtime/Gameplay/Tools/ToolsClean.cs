@@ -33,6 +33,7 @@ namespace TF
             public float radius, maxDist;
             public int strength;
             public bool tooFar, wrongSide;
+            public PropRt behindGlass; // dirty decor the brush can't get at from out here
             public TankRt tank;
         }
 
@@ -145,7 +146,15 @@ namespace TF
             }
         }
 
-        /// <summary>The brush: the inside of the glass first, then what stands behind it, then a sculpted back wall.</summary>
+        /// <summary>Decor in a tank can only be scrubbed from in there (shrunk), or where no glass is in the way (a pond, out of the
+        /// tank): from outside the brush would jump off the pane onto every rock behind it.</summary>
+        static bool DecorInReach(PropRt p)
+        {
+            if (p.tank < 0 || p.slot >= 0 || LocalTiny) return true;
+            return World.I.tanks.TryGetValue(p.tank, out var t) && t.v != null && t.v.spec.Pond;
+        }
+
+        /// <summary>The brush: the inside of the glass first, then a sculpted back wall; decor see <see cref="DecorInReach"/>.</summary>
         void AimBrush(in Aim aim, int tier, float tierMul, ref Touch to)
         {
             // long handle: reaches across a pond (and into a deep venue tank)
@@ -160,7 +169,7 @@ namespace TF
             if (aim.hitN && !algae)
             {
                 var pr = World.I.PropAt(aim.hn.collider);
-                if (pr != null && pr.v.dirt != null)
+                if (pr != null && pr.v.dirt != null && DecorInReach(pr))
                 {
                     if (aim.hn.distance <= to.maxDist)
                     {
@@ -171,6 +180,7 @@ namespace TF
                     }
                     else to.tooFar = true;
                 }
+                else if (pr != null && pr.v.dirt != null && pr.v.dirt.Clean01 < 0.97f && pr.tank >= 0) to.behindGlass = pr;
             }
             // a sculpted back wall grows algae like the glass it stands in front of
             if (to.surf == null && aim.hitN && !algae && World.I.TankOf(aim.hn.collider) is TankRt bt && bt.v != null
@@ -381,6 +391,8 @@ namespace TF
                     prompt = In.LMB
                         ? "Move the mouse to " + (tool == ToolId.GravelVac ? "work the gravel" : full ? "smear it around" : "scrub")
                         : "[Hold LMB] " + (tool == ToolId.GravelVac ? "Push the vac into the gravel" : "Press it on and scrub");
+                if (to.behindGlass != null && !In.LMB)
+                    prompt2 = Lines(prompt2, "The " + to.behindGlass.def.name + " is dirty: shrink in to scrub it, or take it out");
                 else prompt = "[LMB] Blast";
             }
             else

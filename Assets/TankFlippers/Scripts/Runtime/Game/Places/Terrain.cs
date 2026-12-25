@@ -471,64 +471,29 @@ namespace TF
             EnvArt.Obj("HillRocks", rockMb, root, Vector3.zero, 0, false);
             // ferns under the trees and wildflowers in the meadow
             var fr = new System.Random(pr.Next());
-            if (NatureArt.HasPlants)
+            var gr = new System.Random(fr.Next());
+            foreach (var t in under)
             {
-                var r = new System.Random(fr.Next());
-                foreach (var t in under)
+                if (gr.NextDouble() < 0.4) continue;
+                for (int k = 0, n = 1 + gr.Next(3); k < n; k++)
                 {
-                    if (r.NextDouble() < 0.4) continue;
-                    for (int k = 0, n = 1 + r.Next(3); k < n; k++)
-                    {
-                        float a = (float)r.NextDouble() * Mathf.PI * 2f, d = 0.6f + (float)r.NextDouble() * 1.6f;
-                        float x = t.x + Mathf.Cos(a) * d, z = t.z + Mathf.Sin(a) * d;
-                        if (TrailDist(x, z) < 1.4f) continue;
-                        var p = new Vector3(x, LandY(x, z) - 0.03f, z);
-                        double q = r.NextDouble();
-                        if (q < 0.35) NatureArt.Mushroom(Chunk(p), r, p);
-                        else if (q < 0.55) NatureArt.Bush(Chunk(p), r, p, 0.9f);
-                        else NatureArt.GrassClump(Chunk(p), r, p, true);
-                    }
-                }
-                for (int i = 0; i < 1800; i++)
-                {
-                    float x = ViewFrom.x - 50f + (float)r.NextDouble() * 100f, z = HillZ0 + 2f + (float)r.NextDouble() * 54f;
-                    if (!InView(x, z) || TrailDist(x, z) < 1.4f) continue;
-                    var p = new Vector3(x, LandY(x, z) - 0.02f, z);
-                    if (r.NextDouble() < 0.3) NatureArt.Flower(Chunk(p), r, p);
-                    else NatureArt.GrassClump(Chunk(p), r, p, r.NextDouble() < 0.2);
-                }
-            }
-            else
-            {
-                // without the pack: little ferns under the trees, dots of flowers in the meadow
-                var fern = new MB();
-                for (int k = 0; k < 5; k++)
-                {
-                    float a = k * 72f;
-                    fern.Push(Vector3.zero, Quaternion.Euler(-35f, a, 0));
-                    fern.Sphere(new Vector3(0, 0.05f, 0.32f), new Vector3(0.12f, 0.03f, 0.36f), 3, 5, C("4a8a3a"));
-                    fern.Pop();
-                }
-                foreach (var t in under)
-                {
-                    if (fr.NextDouble() < 0.55) continue;
-                    float a = (float)fr.NextDouble() * Mathf.PI * 2f, d = 0.7f + (float)fr.NextDouble() * 1.4f;
+                    float a = (float)gr.NextDouble() * Mathf.PI * 2f, d = 0.6f + (float)gr.NextDouble() * 1.6f;
                     float x = t.x + Mathf.Cos(a) * d, z = t.z + Mathf.Sin(a) * d;
                     if (TrailDist(x, z) < 1.4f) continue;
-                    var p = new Vector3(x, LandY(x, z), z);
-                    Put(fern, p, (float)fr.NextDouble() * 360f);
+                    var p = new Vector3(x, LandY(x, z) - 0.03f, z);
+                    double q = gr.NextDouble();
+                    if (q < 0.35) NatureArt.Mushroom(Plot(p).low, gr, p);
+                    else if (q < 0.55) NatureArt.Bush(Plot(p), gr, p, 0.9f);
+                    else NatureArt.GrassClump(Plot(p).low, gr, p, true);
                 }
-                Color32[] petals = { C("fff4f0"), C("ffd040"), C("e85a8a"), C("9a7ae0"), C("ff8a3a") };
-                for (int i = 0; i < 900; i++)
-                {
-                    float x = ViewFrom.x - 50f + (float)fr.NextDouble() * 100f, z = HillZ0 + 2f + (float)fr.NextDouble() * 54f;
-                    Color32 pc = petals[fr.Next(petals.Length)];
-                    if (!InView(x, z) || TrailDist(x, z) < 1.4f) continue;
-                    var p = new Vector3(x, LandY(x, z), z);
-                    var fl = Chunk(p);
-                    fl.Box(p + new Vector3(0, 0.12f, 0), new Vector3(0.02f, 0.24f, 0.02f), C("4a8a3a"));
-                    fl.Box(p + new Vector3(0, 0.25f, 0), new Vector3(0.09f, 0.04f, 0.09f), pc);
-                }
+            }
+            for (int i = 0; i < 1800; i++)
+            {
+                float x = ViewFrom.x - 50f + (float)gr.NextDouble() * 100f, z = HillZ0 + 2f + (float)gr.NextDouble() * 54f;
+                if (!InView(x, z) || TrailDist(x, z) < 1.4f) continue;
+                var p = new Vector3(x, LandY(x, z) - 0.02f, z);
+                if (gr.NextDouble() < 0.3) NatureArt.Flower(Plot(p).low, gr, p);
+                else NatureArt.GrassClump(Plot(p).low, gr, p, gr.NextDouble() < 0.2);
             }
         }
 

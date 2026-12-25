@@ -436,6 +436,22 @@ namespace TF
             }
         }
 
+        /// <summary>The Grabby Glove on its pole: the pole goes up (+y), the fingers point down, the palm looks forward (+z).</summary>
+        public static void Glove(MB mb, float poleLen, bool shut)
+        {
+            BlendArt.Put(mb, shut ? "TGloveShut" : "TGloveOpen", Vector3.zero, Quaternion.identity, 1f);
+            float y0 = 0.07f, end = poleLen, mid = Mathf.Lerp(y0, end, 0.42f);
+            Color32 teal = C("2fa890");
+            ToolKit.Rod(mb, y0, mid - y0, 0.0115f, ToolKit.Steel, teal);
+            mb.Cylinder(new Vector3(0, mid - 0.02f, 0), 0.05f, 0.019f, 0.021f, 12, ToolKit.Rubber);
+            if (end - 0.24f - mid - 0.02f > 0.02f)
+                ToolKit.Rod(mb, mid + 0.02f, end - 0.24f - mid - 0.02f, 0.0155f, C("f0b45c"), ToolKit.Cream);
+            ToolKit.Handle(mb, end - 0.24f, 0.22f, 0.02f, teal);
+        }
+
+        public static Vector3 GloveGrip(float poleLen) => new Vector3(0, poleLen - 0.1f, 0);
+        /// <summary>The hollow of the hand: what it holds sits here.</summary>
+        public static readonly Vector3 GlovePalm = new Vector3(0, -0.072f, 0.036f);
         public static Vector3 NetGrip(float poleLen, float hoopR) => new Vector3(0, hoopR + poleLen - 0.1f, 0);
         public static Vector3 NetBag(float hoopR) => new Vector3(0, -0.01f, -hoopR * 0.9f);
 

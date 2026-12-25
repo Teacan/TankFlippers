@@ -11,7 +11,8 @@ namespace TF
         Image dot, dotBack, ring, holdRing, holdBack;
         RectTransform aimTag, ask;
         CanvasGroup tagCg, askCg;
-        float tagA, askA, askW = 200, inspShift, fishShift;
+        const float AskY = 116f; // just above the hotbar
+        float tagA, askA, askW = 200, askY = AskY;
         TextMeshProUGUI targetName, targetPct;
         LiquidBar targetBar;
         string tagKey = "";
@@ -33,12 +34,12 @@ namespace TF
 
             // what you're looking at: name, how clean it is
             aimTag = Skin.Glass(game, 16, "Tag", 0.66f, null, null, false);
-            aimTag.At(0.5f, 0.5f, new Vector2(0, 40), new Vector2(200, 60));
+            aimTag.At(0.5f, 0, new Vector2(0, 180), new Vector2(200, 60));
             aimTag.pivot = new Vector2(0.5f, 0);
             tagCg = aimTag.gameObject.AddComponent<CanvasGroup>();
             tagCg.alpha = 0;
             tagCg.blocksRaycasts = false;
-            targetName = UIKit.Text(aimTag, "", 25, Color.white, UIKit.Title, TextAlignmentOptions.Center, "TargetName");
+            targetName = UIKit.Text(aimTag, "", 23, Color.white, UIKit.Title, TextAlignmentOptions.Center, "TargetName");
             targetName.textWrappingMode = TextWrappingModes.NoWrap;
             targetName.overflowMode = TextOverflowModes.Ellipsis;
             targetBar = LiquidBar.Make(aimTag, 190, 15, UIKit.Aqua, "Clean");
@@ -52,13 +53,13 @@ namespace TF
 
             // what you can do about it
             ask = Skin.Glass(game, 20, "Ask", 0.7f, null, null, false);
-            ask.At(0.5f, 0.5f, new Vector2(0, -44), new Vector2(200, 50));
-            ask.pivot = new Vector2(0.5f, 1);
+            ask.At(0.5f, 0, new Vector2(0, AskY), new Vector2(200, 50));
+            ask.pivot = new Vector2(0.5f, 0);
             askCg = ask.gameObject.AddComponent<CanvasGroup>();
             askCg.alpha = 0;
             askCg.blocksRaycasts = false;
-            prompt = KeyText.Make(ask, 24, Color.white, UIKit.Bold, TextAlignmentOptions.Center, "Prompt");
-            prompt2 = KeyText.Make(ask, 18, new Color(0.86f, 0.94f, 1f, 0.95f), UIKit.Body, TextAlignmentOptions.Center, "Prompt2");
+            prompt = KeyText.Make(ask, 22, Color.white, UIKit.Bold, TextAlignmentOptions.Center, "Prompt");
+            prompt2 = KeyText.Make(ask, 17, new Color(0.86f, 0.94f, 1f, 0.95f), UIKit.Body, TextAlignmentOptions.Center, "Prompt2");
         }
 
         void UpdateAim(PlayerTools pt, float dt)
@@ -66,14 +67,12 @@ namespace TF
             bool free = UIState.CursorFree, on = pt != null && !free;
             dot.enabled = dotBack.enabled = !free;
             ring.enabled = on && (pt.aimTank != null || pt.aimProp != null || pt.aimStation != null);
-            // while an object is held up close, the name + bar move to the top and the prompts to the bottom
-            inspShift = Mathf.MoveTowards(inspShift, pt != null && pt.Inspecting ? 1f : 0f, dt * 5f);
-            float s = inspShift * inspShift * (3 - 2 * inspShift);
-            // with a line in the water they stand above the crosshair: the float is what you watch
-            fishShift = Mathf.MoveTowards(fishShift, NightView.I != null && NightView.I.Angling ? 1f : 0f, dt * 5f);
-            float fs = fishShift * fishShift * (3 - 2 * fishShift);
-            aimTag.anchoredPosition = new Vector2(0, 40 + 330 * s);
-            ask.anchoredPosition = new Vector2(0, Mathf.Lerp(-44 - 260 * s, NightView.GaugeY + 26 + ask.sizeDelta.y, fs));
+            // only the dot and the ring sit in the view; the words stand in a stack above the hotbar (over the name of the tool you just
+            // picked and its how-to line, while those are up)
+            float lift = Mathf.Max(nameCg.alpha > 0.02f ? 46f : 0f, hintCg.alpha > 0.02f ? 50f + hintTag.sizeDelta.y : 0f);
+            askY = Mathf.Lerp(askY, AskY + lift, 1 - Mathf.Exp(-14f * dt));
+            ask.anchoredPosition = new Vector2(0, askY);
+            aimTag.anchoredPosition = new Vector2(0, askY + (askA > 0.02f ? ask.sizeDelta.y + 6 : 0));
 
             string name = on ? pt.targetName ?? "" : "";
             bool hasPct = on && pt.targetClean >= 0, tagOn = name.Length > 0 || hasPct;

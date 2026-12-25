@@ -40,6 +40,9 @@ namespace TF
                     w.B(Op.Air).I(t.id).B((byte)Mathf.RoundToInt(t.oxygen * 255)).Bo(t.airOut)
                         .U16((ushort)(t.airSecondsLeft < 0 ? 65535 : Mathf.Clamp(Mathf.RoundToInt(t.airSecondsLeft), 0, 65534)));
             foreach (var t in tanks.Values) if (t.Land) WriteClimate(w.B(Op.Climate), t);
+            foreach (var t in tanks.Values) if (t.doors) w.B(Op.Door).I(t.id).Bo(true);
+            foreach (var t in tanks.Values) if (t.mark > 0) w.B(Op.Price).B(1).I(t.id).B(t.mark);
+            foreach (var p in props.Values) if (p.mark > 0) w.B(Op.Price).B(0).I(p.id).B(p.mark);
             foreach (var kv in DirtSurface.Registry)
             {
                 var d = kv.Value;
@@ -94,6 +97,7 @@ namespace TF
                 w.B((byte)Mathf.Clamp((1 - clean) * 255, 0, 255));
                 // v8: the climate
                 w.B((byte)Mathf.Clamp(Mathf.RoundToInt(t.temp * 5f), 0, 255)).B((byte)Mathf.Clamp(Mathf.RoundToInt(t.hum * 2f), 0, 255));
+                w.B((byte)Mathf.RoundToInt(t.dial * 5f)).B(t.mark); // v9: its thermostat, and the price of its fish
                 // v2: the exact dirt volumes (4 panes, gravel, v7: the back wall), RLE like the network snapshots
                 for (int i = 0; i < Surfaces; i++)
                 {
@@ -114,6 +118,7 @@ namespace TF
                 // v3: glued pieces
                 w.B((byte)(p.parts?.Count ?? 0));
                 if (p.parts != null) foreach (var pt in p.parts) w.I(pt.item).V(pt.pos).Q(pt.rot);
+                w.B(p.mark); // v9: what you put on top of its price
             }
             // (runaways are back in the carrier in the morning)
             bool Keep(FishRt f) => f.c == FC.Tank || f.c == FC.Bucket || f.c == FC.Floor && f.a.sp.critter != null;
@@ -160,12 +165,16 @@ namespace TF
                 byte dirt = r.B();
                 float temp = 24f, hum = 45f;
                 if (ver >= 8) { temp = r.B() / 5f; hum = r.B() / 2f; }
+                float dial = ver >= 9 ? r.B() / 5f : temp;
+                byte dear = ver >= 9 ? r.B() : (byte)0;
                 var clear = info.ClearOfDoors(pos, Mathf.Max(spec.size.x, spec.size.z) * 0.5f + 0.15f); // old saves: never wall off a door
                 if (clear != pos) shift[oldId] = clear - pos;
                 var t = S_SpawnTank(spec, clear, yaw, lvl, murk, type, Meta.I.day * 7 + i, dirt, true);
                 map[oldId] = t.id;
                 t.temp = temp;
                 t.hum = hum;
+                t.dial = Mathf.Clamp(dial, DialMin, DialMax);
+                t.mark = dear;
                 if (t.Land) S_Climate(t);
                 if (ver >= 2)
                     for (int k = 0; k < (ver >= 7 ? 6 : 5); k++)
@@ -199,6 +208,7 @@ namespace TF
                         for (int k = 0; k < n; k++) parts.Add(new Part { item = r.I(), pos = r.V(), rot = r.Q() });
                     }
                 }
+                byte markUp = ver >= 9 ? r.B() : (byte)0;
                 if (tank >= 0 && shift.TryGetValue(tank, out var sh)) pos += sh;
                 if (tank >= 0 && !map.TryGetValue(tank, out tank)) tank = -1;
                 // old saves could hold duplicates
@@ -208,6 +218,7 @@ namespace TF
                     : -1; // shelf spots survive too
                 var p = S_SpawnProp(item, root.TransformPoint(pos), root.rotation * rot, broken, tank, keepSlot, 0, 0, content, count);
                 if (parts != null) S_Parts(p, parts);
+                p.mark = markUp;
                 if (item == ItemDB.Bucket) bucket = p;
                 else if (item == ItemDB.Carrier) carrier = p;
             }
@@ -266,7 +277,7 @@ namespace TF
 
         /// <summary>v6 = v5 plus the air pump hand-out for older shops (same layout), v7 = a sixth surface: the back wall,
         /// v8 = temperature and humidity of every tank.</summary>
-        const int ShopFormat = 8;
+        const int ShopFormat = 9;
 
         static DirtSurface TankSurface(TankRt t, int i) => i < 4 ? t.v.panes[i] : i == 4 ? t.v.gravel : t.v.backDirt;
 

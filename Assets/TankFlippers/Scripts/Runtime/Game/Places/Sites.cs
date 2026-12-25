@@ -252,6 +252,9 @@ namespace TF
         }
 
         /// <summary>One job site as scenery on its lot (called by the town builder).</summary>
+        /// <summary>How many things of the town went into bigger ones (Bundle).</summary>
+        static int bundled;
+
         static void BuildScenerySite(Transform townRoot, int loc)
         {
             SiteFrame(loc, out var p, out var y);
@@ -284,6 +287,7 @@ namespace TF
                 treeKeepOut.AddRange(keep);
             }
             StripInteract(t);
+            bundled += Bundle.Join(t);
             keepSites[loc] = t.gameObject;
             siteVan[loc] = (p + Quaternion.Euler(0, y, 0) * dummy.van, y + dummy.vanYaw);
         }

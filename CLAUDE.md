@@ -57,7 +57,8 @@ Tools/run.sh -tf_test print            # a fingerprint of everything made in cod
                                        # after a clean-up: same lines = nothing changed (people, animals, cars and what they stand next to differ from run to run): PRINT OK
 Tools/run.sh -tf_test loadtime         # title warm-up, start of a game, 8 trips: ms frozen, meshes and MB after each ("[TF] Load" lines = where the time went)
 Tools/run.sh -tf_test tour             # visit every day job + venue (-tf_from 1 -tf_to 18, night worlds skipped), 2 shots each; -tf_ext 1 = street/corner/across/van shots
-Tools/run.sh -tf_test houses           # back wings (kitchen, bathroom, bedroom) of Edna, Dorm, Pembertons, Villa; residents roam, never in furniture (hs..): HOUSES OK / FAIL
+Tools/run.sh -tf_test houses           # every back room of the day jobs 1-13 from its door and back, residents roam, never in furniture (hs..): HOUSES OK / FAIL. In parts: -tf_loc 5,7,8 ; -tf_pics 1 = without the
+                                       # waiting for the residents ; -tf_loc 0 = the stores' staff rooms, 17 = the keepers' rooms in the zoo (hc..)
 Tools/run.sh -tf_test heist            # villa break-in: locked doors, doorbell lure, pick the garden door, kick the front door (hz01..): HEIST OK / FAIL
 Tools/run.sh -tf_test decorate         # pebble bed (front, top, sand swap), decorate view: zoom, panes fade, turn, place (dc01..dc07): DECORATE OK / FAIL
 Tools/run.sh -tf_test venues           # Castellane Manor, Wildwood Zoo: tanks, gallery, visitors (ve01..): VENUES OK / FAIL
@@ -96,7 +97,7 @@ Tools/run.sh -tf_test backs            # every backdrop in a home tank (bk_*, bc
 Tools/run.sh -tf_test tour -tf_clean 1 # every tank of every place wiped clean, one picture each (tk_LL_N)
 TF_MODE=back Tools/lan.sh              # two players: the client puts a backdrop up and scrubs it: BACKHOST OK, BACKJOIN OK, identical "sums"
 Tools/run.sh -tf_test terra            # a terrarium from the box to the first night: gear, decor, animals, climate, food, spray bottle, net, carrier, droppings, save, phone, designer (te*): TERRA OK (shop) / FAIL
-                                       # -tf_what mess (droppings and rubbish by hand, crosshair and [E], in tanks of every height, tm*), job | setup (-tf_loc N -tf_biome 0..2: a whole terrarium job, tj*), store (Scales & Tails, st*), animals (an_NN, -tf_from -tf_to), sets (every wall and floor), items, sizes,
+                                       # -tf_what mess (droppings and rubbish by hand, crosshair and [E], in tanks of every height, tm*), stroll (shrunk inside: walk, bag droppings, out, hunted, bitten, one arm short, ts*), job | setup (-tf_loc N -tf_biome 0..2: a whole terrarium job, tj*), store (Scales & Tails, st*), animals (an_NN, -tf_from -tf_to), sets (every wall and floor), items, sizes,
                                        # old (-tf_slot N: does a copy of an older save still load)
 TF_MODE=terra Tools/lan.sh             # two players: the client lets animals in, sprays, feeds, wipes: TERRAHOST OK, TERRAJOIN OK, identical "sums"
 Tools/run.sh -tf_test scape            # the 16 finished aquascapes, front + side (sc_NN, sd_NN; -tf_from -tf_to), build time, triangles: SCAPE OK (pics) / FAIL
@@ -108,8 +109,10 @@ TF_MODE=viv Tools/lan.sh               # two players: the guest fills the pool, 
 Tools/run.sh -tf_test vet              # treatment jobs: level gate, letters, 600 offers, then a whole job per illness, wrong bottle first (vt*; -tf_from -tf_to 1..6 = which): VET OK / FAIL
 TF_MODE=vet Tools/lan.sh               # two players at one patient: the guest takes a remedy out of the case and gives it: VETHOST OK, VETJOIN OK, identical "sums"
 Tools/run.sh -tf_test vansign          # the lettering on the van and the water trailer, both sides: does every line stay inside its field (van_*): VAN OK / FAIL
+Tools/run.sh -tf_test meadow           # grass, high grass, flowers, bushes in town, on the hill and at jobs: how many, how long planting takes, none on asphalt (md_*): MEADOW OK / FAIL
+Tools/run.sh -tf_test photo            # photo mode: empty screen, 4K / square / wide pictures, blur, filters, time stands still, everything back (ph_*): PHOTO OK / FAIL
 Tools/run.sh -tf_test perf             # ms per picture and what each part of it costs, 0-8 finished tanks, stores, street, sizes, levels (pf_*, pq_*); add -force-device-index 1 for the PC's other graphics card
-                                       # -tf_what quick | parts | tank | census | big; -tf_what sight (-tf_from -tf_to = job places) = does hiding what can't be seen show: SIGHT OK / FAIL
+                                       # -tf_what quick | parts | tank | census | big | places (the meadows; with -tf_loc 5,8,11 every room of these jobs, and what the grass costs; -tf_groups 1 = what each kind of thing in the town costs); -tf_what sight (-tf_from -tf_to = job places) = does hiding what can't be seen show: SIGHT OK / FAIL
 Tools/run.sh -tf_test looks            # every wallpaper and floor, shop and back room, + the Interior tab (lk_*; -tf_from / -tf_to): LOOKS OK / FAIL
 Tools/run.sh -tf_test toollook -tf_what hand # every hand tool in every tier (th_*); -tf_what use = sponge, brush, vac, net at work (tu_*); water = siphon, washer, hose, mop (tw_*): TOOLLOOK OK / FAIL
 TF_MODE=tool Tools/lan.sh              # two players: the client uses every tool, the host watches (tc_*): TOOLHOST OK, identical "sums"
@@ -232,6 +235,13 @@ Tests/               the automated tests (TestBot + one file per subject)
   `Venues.cs` helpers: `Slab` (a raised floor), `Stairs` (steps + a smooth player ramp), `Rail`. `Locations.Massive(18)` jobs never drain. Venue
   visitors (`WorldNet`, NPC kind 1) wander between tanks. Big tanks: `TankView.DistTo` (distance to the glass, used by the
   net), `DeepReach` (extra brush / vac reach in tall tanks), `PlayerTools.VolMul` (hoses and siphons move litres).
+* **Rooms behind the job houses** (`Game/Places/Houses.cs` = walls, doors, lamps of a wing; `Rooms.cs` = what stands in them; `Clinic.cs` = the dentist's): a job builder calls `Wing(root, info, backZ, depth, height, ext, look,
+  rooms, seed)` BEFORE its main `Room(…)`, sets `st.ext.plain = 2` and adds `WingDoors(…)` to the main room's openings. A new kind of room = a `RoomKind`, a method in `Rooms.cs` that gets a `Fit` (`Back`, `Left`, `Right`, `Put`, `Sign`,
+  `win`, `spot`) and returns its `RoomStyle`, a line in `Furnish`. `Cubby(…)` = a small room inside a hall (zoo, Sparky's), `PondHouse` = the garden houses. `info.wing` lists every room, `info.roam` the spots where people stand.
+* **Meadows** (`Gameplay/Views/Meadow.cs`, `TF_Grass.shader`, models `p_meadow.py`): grass is not made of objects: round the camera beds of blades are planted from the ground's colour and place, drawn instanced in
+  `RenderPipelineManager.beginCameraRendering` (what is issued anywhere else is missing without a window). `Meadow.Grow(root)` after a place is built; quality levels set the radius. It bends away from whoever walks through.
+* **Photo mode** (`Gameplay/Player/PhotoMode.cs`, `UI/Hud/PhotoBar.cs`): [K]. Blur and film grain live in the volume profile `Resources/Materials/PhotoLook.asset` (made by `TFSetup.EnsurePhotoLook`): URP strips every post effect that no
+  profile asset uses, so an effect that is only switched on in code does nothing in a build.
 * **Zoo** (loc 17): `Game/Places/Zoo.cs` builds gate, paths and pens (fence helpers `LogFence` / `GlassFence` / `RockWall` carry
   colliders up to 5 m), `Art/Animals/ZooArt.cs` makes the animals (`Build(kind)` = a rig with moving parts, `Statue` = baked into a
   mesh; coats are small painted textures), `Gameplay/Views/ZooView.cs` moves them on every peer for itself (`Add(kind, mode,
@@ -297,7 +307,9 @@ Tests/               the automated tests (TestBot + one file per subject)
   (`Spots` = the same numbers as in `p_vet.py`). A remedy alone stops at 60 % (`World.DoseOnly`). Water that made somebody ill is `Stale`: no filter and no plant clears it. PlayFx kind 11 = a remedy.
 * **What isn't drawn** (`Core/Sight.cs`): right before the world camera draws, everything of the town, the walkers, cars and tanks is checked: behind a wall (`RoomWalls`, made by `EnvArt.Room`: walls with their openings), not to be seen
   through any door or window of the room you are in, or only a few dots big → `Renderer.forceRenderingOff` / `ShadowsOnly`. Never use these two on such renderers for anything else. A new hole in a wall must be in `openings` / `windows` of `Room(...)`,
-  or what is behind it disappears. Things added to the town after it was built are always drawn (`Sight.Learn` runs once); new moving things: `Sight.Add`. A wall without a `Room` hides nothing. `Sight.On = false` = everything is drawn.
+  or what is behind it disappears. Bushes and undergrowth of the town go into `Plot(p)` / `Plot(p).low` (`Greens`): cells with a coarse copy for far away (component `Detail`: which of the two, and from what size on). Things added to the town after it was built are always drawn (`Sight.Learn` runs once); new moving things: `Sight.Add`. A wall without a `Room` hides nothing. `Sight.On = false` = everything is drawn.
+* **Joined scenery** (`Game/Places/Bundle.cs`): what stands in the job houses you only see from outside, and the hedges, is merged per room and material after it was built; anything with a script, a property block or glass stays by itself. So nothing may look
+  for a single piece of furniture of a scenery site later.
 * **Quality levels** are set in `Options.ApplyDisplay` (world size, edge smoothing, shadows, `InkFeature.Shade` = corner shade; its settings come from the post volume since URP 17.7, not from the renderer feature). `Art/Kit/Ink.cs` takes the place of the
   asset's "TF Outline" while the game runs (passes 1 and 2 of `TF_Outline.shader`; pass 0 is the old way, still used in the editor's scene view): change the line's maths in both.
 * **The town is kept between trips** (`Game/Places/TownKeep.cs`): `BuildTown` (Town.cs, in small steps with `yield return`) runs once, behind the title
@@ -370,6 +382,9 @@ Tests/               the automated tests (TestBot + one file per subject)
     models and an ocean pack into vertex-coloured meshes under `Resources/PackArt/` (git-ignored). `Art/Kit/PackArt.cs`
     loads them (`Get`, `Family`, `Pick`, `Cars` with wheel positions, `Painted` recolours a car body), `Art/Places/NatureArt.cs`
     has the hand-picked tree / bush / grass / flower sets. Every caller keeps a procedural fallback.
+  * **Terrarium by hand** (`ToolId.Glove`, `Gameplay/Tools/ToolsTerra.cs`): the glove takes one animal at a time (no net in terrariums), [R] front doors, the thermostat dial (`TankRt.dial`), sweeping the floor out (`Gameplay/Views/PanView.cs`),
+    shrunk in a terrarium you walk (`Gameplay/Player/Stroll.cs`) and hungry animals hunt you (`Game/World/WorldSnack.cs`, server); a bite = `HurtView` (the arm is off for a while).
+  * **Voices** (`Core/Voice.cs`): everybody speaks a made-up language out of syllables, one voice per character and `look`. **Pickaxe** (`Gameplay/Tools/PickSwing.cs`). **Prices** (`PropRt.mark`, `Workshop.Willing`, `Cmd.Price`).
   * **Carrying** (`Gameplay/Player/Carry.cs`): every held prop gets a `CarryStyle` (Two hands on its sides, a Handle fist,
     or the Palm under it) from its measured shape (`Carry.Of`, cached per prop: bounds, handle point for bucket / case /
     sacks / fish bag, the palm support spot and side grips found by `MeshRay` on the real mesh). `NetPlayer.HoldPoint`
@@ -452,6 +467,7 @@ Tests/               the automated tests (TestBot + one file per subject)
 * Pieces of a scape and other leaf models are full of crossing faces on purpose: `ZFight` skips them, `NoFights` never sees them (they come from files).
 * `WaitForEndOfFrame` never returns without a window: take pictures with `Boot.Shot` only.
 * The `pad` test swaps in a virtual mouse and keyboard; never warp or drive the real cursor in a test (someone may be using the PC).
+* Anything drawn with `Graphics.Render…` must be issued in `RenderPipelineManager.beginCameraRendering`, or pictures without a window don't have it.
 * Never use `??` or `?.` on UnityEngine.Object (destroyed objects aren't null). Use explicit `!= null`.
 * Toon shader: specular only from the main light and only on curved surfaces (flat floors got hard blobs).
 * Viewmodels must be destroyed with `PlayerTools` (or they float over the title screen).
@@ -505,7 +521,8 @@ Tests/               the automated tests (TestBot + one file per subject)
   end of `loopClips` in `Sfx.Init`.
 * A Float vehicle's `count` means "afloat", a chest's `count` its lid: don't reuse `count` for anything else on decor.
 * **New items go at the END of `ItemDB`'s constructor** (and new `PM` values at the end of the enum): saves store
-  item ids by position. Inserting in the middle shifts every later id.
+  item ids by position. Inserting in the middle shifts every later id. The end is a new method called LAST in the constructor (after `Vet()`), not the end of `Terra()` or `Vivs()`:
+  five items added there once would have turned every aquascape piece of an old save into another one.
 
 ## Git
 * Remote: `origin` → GitHub `Teacan/TankFlippers` (public). Branch `main`.

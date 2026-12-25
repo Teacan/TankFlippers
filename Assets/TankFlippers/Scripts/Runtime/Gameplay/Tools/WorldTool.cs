@@ -29,6 +29,7 @@ namespace TF
         /// <summary>Magnet Sponge (tier 3): a second pad rides on the inside of the glass.</summary>
         public bool magnet;
         float builtLen = -1f, builtGrime = -1f;
+        bool shut;
         readonly List<Vector3> tailPts = new List<Vector3>(8);
 
         public static WorldTool Create(ToolId t, int tier, CharLook arm, Transform parent)
@@ -66,7 +67,8 @@ namespace TF
                             k = Mathf.Pow(Mathf.Pow(Mathf.Abs(c), 3.6f) + Mathf.Pow(Mathf.Abs(s), 3.6f), -1f / 3.6f),
                             r = R(0.0085f, 0.017f);
                         fb.Sphere(new Vector3(c * k * 0.08f, s * k * 0.052f, -0.006f - R(0f, 0.008f)), new Vector3(r, r, r * 0.8f),
-                            i % 3 == 0 ? new Color32(226, 244, 255, 205) : new Color32(255, 255, 255, 205), 6, 9); // (alpha < 255 = glows a little: foam is whiter than its surroundings)
+                            i % 3 == 0 ? new Color32(226, 244, 255, 205) : new Color32(255, 255, 255, 205), 6,
+                                9); // (alpha < 255 = glows a little: foam is whiter than its surroundings)
                     }
                     w.foam = Mats.MakeObj("Foam", fb.ToMesh("sponge_foam"), Mats.NoInk, w.model, false).transform;
                     w.foam.gameObject.SetActive(false);
@@ -122,6 +124,27 @@ namespace TF
                     w.bag = b;
                     break;
                 }
+                case ToolId.Glove:
+                    w.hoopR = 0.07f;
+                    w.bag = new GameObject("Bag").transform;
+                    w.bag.SetParent(w.model, false);
+                    w.bag.localPosition = GearArt.GlovePalm;
+                    break;
+                case BroomId:
+                {
+                    BlendArt.Put(mb, "THandBroom", Vector3.zero, Quaternion.identity, 1f);
+                    w.mf.sharedMesh = mb.ToMesh("hand_broom");
+                    var pb = new MB();
+                    BlendArt.Put(pb, "TDustpan", Vector3.zero, Quaternion.identity, 1f);
+                    w.inner = Mats.MakeObj("Pan", pb.ToMesh("dustpan"), Mats.Vertex, go.transform).transform;
+                    if (arm != null)
+                    {
+                        w.arm2 = ArmRig.Create("ArmL", go.transform, arm, false, Mats.Vertex);
+                        w.arm2.SetHand(0.9f, 0.75f);
+                        w.arm2.SnapHand();
+                    }
+                    break;
+                }
                 case ToolId.Hose:
                     w.tail = HoseLine.Create("SiphonHose", go.transform, Mats.C32("3a6ad0"), 0.02f);
                     break;
@@ -140,7 +163,7 @@ namespace TF
                 // how the hand closes on this tool: around the sponge, a fist on poles
                 switch (t)
                 {
-                    case HandBrushId: w.arm.SetHand(0.9f, 0.75f); break;
+                    case BroomId: case HandBrushId: w.arm.SetHand(0.9f, 0.75f); break;
                     case ToolId.Sponge: w.arm.SetHand(0.34f, 0.3f); break;
                     case FoodTubId: case FoodTinId: w.arm.SetHand(0.62f, 0.55f); break;
                     default: w.arm.SetHand(0.86f, 0.72f); break;
@@ -155,6 +178,86 @@ namespace TF
         public const ToolId HandBrushId = (ToolId)30;
         /// <summary>The fish food tin shaken over a tank (not a selectable tool either).</summary>
         public const ToolId FoodTinId = (ToolId)31, FoodTubId = (ToolId)33;
+        /// <summary>Hand broom and dustpan, for the old floor of a tank.</summary>
+        public const ToolId BroomId = (ToolId)34;
+
+        ArmRig arm2;
+        Transform heap;
+        int heapSub = -1;
+
+        /// <summary>One stroke of the broom takes this long (seconds).</summary>
+        public const float StrokeTime = 0.5f;
+
+        /// <summary>Sweeping the bed of a tank onto the dustpan: the pan stands on the near side with its mouth away from the user, the
+        /// broom brings the floor in. `t` = seconds since the start, `fill` = how full the pan is, `cam` = the user's own camera (null:
+        /// somebody else, no arms).</summary>
+        public void PoseSweep(TankView tv, Vector3 p, Vector3 eye, float t, float fill, int sub, Transform cam)
+        {
+            Vector3 at = tv.WorldToLocal(p), e = tv.WorldToLocal(eye), sz = tv.spec.size;
+            // the side of the tank they stand at
+            bool alongX = Mathf.Abs(e.x) / sz.x > Mathf.Abs(e.z) / sz.z * 1.3f;
+            var u = alongX ? new Vector3(Mathf.Sign(e.x), 0, 0) : new Vector3(0, 0, Mathf.Sign(e.z));
+            var right = Vector3.Cross(Vector3.up, -u);
+            float deep = alongX ? sz.x : sz.z, wide = alongX ? sz.z : sz.x;
+            float k = Mathf.Clamp(Mathf.Min(deep / 0.46f, wide / 0.36f), 0.5f, 1f);
+            // m = the pan's mouth
+            float lo = -deep * 0.5f + 0.17f * k, hi = Mathf.Max(lo, deep * 0.5f - 0.29f * k), side = Mathf.Max(0f, wide * 0.5f - 0.15f * k);
+            var m = u * Mathf.Clamp(Vector3.Dot(at, u), lo, hi) + right * Mathf.Clamp(Vector3.Dot(at, right), -side, side);
+            m.y = tv.BedY(m.x, m.z) + 0.003f;
+            var q = tv.transform.rotation;
+            var prot = Quaternion.LookRotation(-u) * Quaternion.Euler(13f, 0, 0);
+            inner.SetPositionAndRotation(tv.LocalToWorld(m - prot * new Vector3(0, 0.003f, 0.086f) * k), q * prot);
+            inner.localScale = Vector3.one * k;
+            if (sub != heapSub)
+            {
+                heapSub = sub;
+                if (heap != null) Destroy(heap.gameObject);
+                heap = PanView.Heap(inner, sub);
+            }
+            PanView.Fill(heap, fill);
+            // the broom: in along the floor, back through the air
+            float s = Mathf.Repeat(t / StrokeTime, 1f), way, lift, lean;
+            if (s < 0.6f)
+            {
+                way = Mathf.SmoothStep(0f, 1f, s / 0.6f);
+                lift = 0f;
+                lean = 16f;
+            }
+            else
+            {
+                float b = (s - 0.6f) / 0.4f;
+                way = 1f - Mathf.SmoothStep(0f, 1f, b);
+                lift = Mathf.Sin(b * Mathf.PI) * 0.045f;
+                lean = Mathf.Lerp(16f, -10f, Mathf.Sin(b * Mathf.PI));
+            }
+            var tip = m - u * Mathf.Lerp(0.16f, 0.015f, way) * k;
+            tip.y = Mathf.Max(m.y, tv.BedY(tip.x, tip.z)) + (0.004f + lift) * k;
+            var brot = Quaternion.AngleAxis(lean, Vector3.Cross(Vector3.up, u))
+                * Quaternion.LookRotation(Quaternion.AngleAxis(12f, Vector3.up) * -right + Vector3.up * -0.12f);
+            model.SetPositionAndRotation(tv.LocalToWorld(tip - brot * new Vector3(0, -0.056f, 0.165f) * k), q * brot);
+            model.localScale = Vector3.one * k;
+            if (arm == null || cam == null) return;
+            // in through open doors, or over the rim: then the shoulders are up there, above the glass
+            Vector3 sr, sl;
+            if (tv.FrontReach(eye))
+            {
+                sr = cam.TransformPoint(new Vector3(0.22f, -0.4f, -0.1f));
+                sl = cam.TransformPoint(new Vector3(-0.22f, -0.4f, -0.1f));
+            }
+            else
+            {
+                var over = u * (deep * 0.5f + 0.06f) + right * Vector3.Dot(m, right) + Vector3.up * (tv.glassBottom + sz.y + 0.22f);
+                sr = tv.LocalToWorld(over + right * 0.2f);
+                sl = tv.LocalToWorld(over - right * 0.2f);
+            }
+            PoseArm(sr, model.forward);
+            arm2.Show(!HurtView.Mine);
+            var gp = inner.TransformPoint(new Vector3(0, 0.052f, -0.165f));
+            var fwd = (gp - sl).normalized;
+            var up = Vector3.Cross(fwd, Vector3.ProjectOnPlane(inner.forward, fwd).normalized);
+            var rot = Quaternion.LookRotation(fwd, up.sqrMagnitude < 1e-4f ? Vector3.up : up.normalized);
+            arm2.Pose(sl, gp - rot * ArmRig.FistCentre, rot, ArmRig.ElbowHint(cam, false));
+        }
 
         static readonly Mesh[] pebbles = new Mesh[4];
         static Mesh Pebble(int i)
@@ -325,6 +428,14 @@ namespace TF
             mf.sharedMesh = mb.ToMesh("sponge_world");
         }
 
+        /// <summary>The glove's fingers: closed round something, or open.</summary>
+        public void SetShut(bool on)
+        {
+            if (shut == on) return;
+            shut = on;
+            builtLen = -1f;
+        }
+
         void EnsureLen(float len)
         {
             if (Mathf.Abs(len - builtLen) < 0.08f) return;
@@ -342,6 +453,10 @@ namespace TF
                 case ToolId.Net:
                     GearArt.Net(mb, cb, tier, accent, len, hoopR);
                     grip.localPosition = GearArt.NetGrip(len, hoopR);
+                    break;
+                case ToolId.Glove:
+                    GearArt.Glove(mb, len, shut);
+                    grip.localPosition = GearArt.GloveGrip(len);
                     break;
                 case ToolId.Hose:
                     GearArt.SiphonHook(mb, cb, len, Mats.C32("3a6ad0"));
@@ -409,6 +524,17 @@ namespace TF
                     var f = Vector3.ProjectOnPlane(sweep, poleDir);
                     if (f.sqrMagnitude < 1e-4f) f = Vector3.ProjectOnPlane(Vector3.forward, poleDir);
                     model.SetPositionAndRotation(p, Quaternion.LookRotation(f.normalized, poleDir));
+                    break;
+                }
+                case ToolId.Glove:
+                {
+                    // the palm comes down on them; held level it lies over them like a roof
+                    var off = Vector3.ProjectOnPlane(-poleDir, Vector3.up);
+                    var palm = Vector3.ProjectOnPlane(Vector3.down + off * 0.7f, poleDir);
+                    if (palm.sqrMagnitude < 1e-4f) palm = Vector3.ProjectOnPlane(Vector3.forward, poleDir);
+                    var rot = Quaternion.LookRotation(palm.normalized, poleDir);
+                    model.SetPositionAndRotation(p - rot * GearArt.GlovePalm, rot);
+                    if (off.sqrMagnitude > 1e-4f) bag.rotation = Quaternion.LookRotation(off, Vector3.up);
                     break;
                 }
                 case ToolId.Hose:
@@ -533,7 +659,8 @@ namespace TF
                 arm.Pose(shoulder, wrist, prot, ArmRig.ElbowHint(cam, true));
                 return;
             }
-            if (tool == ToolId.Brush || tool == ToolId.GravelVac || tool == ToolId.Net || tool == ToolId.Mop)
+            if (tool == ToolId.Brush || tool == ToolId.GravelVac || tool == ToolId.Net || tool == ToolId.Mop
+                || tool == ToolId.Glove)
             {
                 // hold long handles where a hand naturally is (in front of the chest), not at the very top by the face
                 var axis = model.up;
@@ -572,6 +699,21 @@ namespace TF
             S = s;
             var ps = transform.parent != null ? transform.parent.lossyScale.x : 1f;
             transform.localScale = Vector3.one * (s / Mathf.Max(1e-4f, ps));
+        }
+
+        /// <summary>The glove goes in through the front doors when its owner stands in front of them, otherwise over the rim.</summary>
+        public static Vector3 GloveDir(TankView tv, Vector3 p, Vector3 eye, out float len)
+        {
+            if (tv == null || !tv.FrontReach(eye)) return PoleDir(tv, p, eye, out len);
+            Vector3 a = tv.WorldToLocal(p), b = tv.WorldToLocal(eye + Vector3.down * 0.32f);
+            float z = tv.spec.size.z * 0.5f + 0.01f, hx = Mathf.Max(0.02f, tv.spec.size.x * 0.5f - 0.07f);
+            var at = Vector3.Lerp(a, b, Mathf.Clamp01((z - a.z) / Mathf.Max(0.02f, b.z - a.z)));
+            tv.DoorSpan(out float y0, out float y1);
+            at = new Vector3(Mathf.Clamp(at.x, -hx, hx), Mathf.Clamp(at.y, y0 + 0.05f, Mathf.Max(y0 + 0.06f, y1 - 0.05f)), z);
+            // (right behind the pane there is nothing to thread it through)
+            var d = z - a.z < 0.07f ? b - a : at - a;
+            len = Mathf.Clamp((at - a).magnitude + 0.62f, 0.9f, 2f);
+            return tv.transform.TransformDirection(d.normalized);
         }
 
         /// <summary>Direction of a long handle reaching from p (inside a tank) up and out through the top

@@ -3,7 +3,8 @@ using UnityEngine.InputSystem;
 
 namespace TF
 {
-    /// <summary>The net: dip it, drive it through the tank, lift it out full.</summary>
+    /// <summary>The net: dip it, drive it through the tank, lift it out full. The Grabby Glove works the same way for everything with
+    /// legs (or none at all) in a terrarium, one at a time, and reaches in through the front doors.</summary>
     public partial class PlayerTools
     {
         // ================================================================== NET
@@ -12,26 +13,33 @@ namespace TF
             var world = World.I;
             int inNet = world.CountFish(FC.Net, (int)NetBoot.LocalId);
             int pocket = world.CountFish(FC.Pocket, (int)NetBoot.LocalId);
-            int cap = World.NetCapacity();
-            prompt2 = "Net: " + inNet + "/" + cap + "   Pocket: " + pocket + "   [F] Pocket   [G] Drop";
+            bool glove = tool == ToolId.Glove;
+            int cap = glove ? 1 : World.NetCapacity();
+            prompt2 = glove
+                ? (inNet > 0 ? "[F] Pocket   [G] Drop" : "") + (pocket > 0 ? "   Pocket: " + pocket : "")
+                : "Net: " + inNet + "/" + cap + "   Pocket: " + pocket + "   [F] Pocket   [G] Drop";
             if (reelHandled) return false;
             bool aimBucket = aimProp != null && ItemDB.IsBucket(aimProp.def.model);
             bool aimSell = aimStation != null && aimStation.kind == IK.SellBin;
-            bool canDip = aimTank != null && (aimTank.Land || aimTank.level > 0.12f)
+            // the net is for what swims, the glove for the rest
+            bool fits = aimTank != null && (glove ? aimTank.Land : !aimTank.Dry);
+            bool canDip = fits && (glove ? inNet == 0 : aimTank.level > 0.12f)
                 && Mathf.Min(Vector3.Distance(origin, aimTank.v.transform.position), aimTank.v.DistTo(origin) + 1.2f) < 3.4f;
 
+            bool wrong = false;
             // ---- the net is in the water: chase fish with the mouse
             if (netIn)
             {
-                if (!In.LMB || netTank == null || netTank.v == null || !netTank.Land && netTank.level < 0.08f
+                if (!In.LMB || netTank == null || netTank.v == null || !glove && netTank.level < 0.08f
                     || Mathf.Min(Vector3.Distance(origin, netTank.v.transform.position), netTank.v.DistTo(origin) + 1.2f) > 4.6f)
                     LiftNet();
                 else
                 {
                     NetDrive(origin, dt);
                     targetName = TankWord(netTank);
-                    prompt = inNet >= cap ? "Net is full! Release LMB to lift it out"
-                        : netTank.Land ? "Move the mouse to sweep the net over them   [Scroll] depth"
+                    prompt = glove && inNet > 0 ? "Gotcha! Let go of [LMB] to take it out"
+                        : glove ? "Move the mouse: put the glove on somebody   [Scroll] depth"
+                        : inNet >= cap ? "Net is full! Release LMB to lift it out"
                         : "Move the mouse to sweep the net through the fish   [Scroll] depth";
                     prompt2 = Lines(TankInfo(netTank), prompt2);
                     return true;
@@ -41,19 +49,24 @@ namespace TF
             if (aimTank != null)
             {
                 targetName = TankWord(aimTank);
-                prompt = (canDip
-                    ? aimTank.Land ? "[Hold LMB] Reach in with the net" : "[Hold LMB] Dip the net in"
-                    : aimTank.Land ? "Step closer to the " + TankWord(aimTank).ToLowerInvariant()
+                prompt = (!fits
+                    ? glove ? "Water! The glove is for animals on land, take the net" : "Nobody swims in here: use the Grabby Glove"
+                    : glove && inNet > 0 ? ""
+                    : canDip ? glove ? "[Hold LMB] Reach in with the glove" : "[Hold LMB] Dip the net in"
+                    : glove ? "Step closer to the " + TankWord(aimTank).ToLowerInvariant()
                     : aimTank.level <= 0.12f ? "No water to fish in"
-                    : "Step closer to the tank") + (inNet > 0
-                        ? aimTank.Land ? "   [E] Let them out in here" : "   [E] Release into tank"
+                    : "Step closer to the tank") + (inNet > 0 && fits
+                        ? glove ? "[E] Let the " + InHand(world) + " go in here" : "   [E] Release into tank"
                         : "");
                 prompt2 = Lines(TankInfo(aimTank), prompt2);
             }
             else if (aimBucket && aimProp.def.model == PM.TCarrier)
             {
                 targetName = "Critter carrier (" + world.CountFish(FC.Bucket, aimProp.id) + ")";
-                prompt = (inNet > 0 ? "[E] Put them in the carrier   " : "") + "[RMB] Scoop one out";
+                prompt = !glove ? "Animals only: take the Grabby Glove"
+                    : inNet > 0 ? "[E] Put the " + InHand(world) + " in the carrier"
+                    : world.CountFish(FC.Bucket, aimProp.id) > 0 ? "[RMB] Take one out"
+                    : "Empty: grab somebody from a terrarium first";
                 prompt2 = Lines(CarrierText(aimProp), prompt2);
             }
             else if (aimBucket)
@@ -61,7 +74,7 @@ namespace TF
                 int bp = World.BucketPct(aimProp);
                 targetName = "Fish bucket (" + world.CountFish(FC.Bucket, aimProp.id) + ")"
                     + (bp < World.BucketLow ? " - no water!" : " " + bp + "%");
-                prompt = (inNet > 0
+                prompt = glove ? "That's the fish bucket. Animals go into the critter carrier" : (inNet > 0
                     ? (bp < World.BucketLow ? "Bucket is empty: fill it with water first   " : "[E] Put fish in bucket   ")
                     : "") + "[RMB] Scoop fish out";
             }
@@ -69,37 +82,39 @@ namespace TF
             else if (aimPlayer != null && aimPlayer != np)
             {
                 targetName = aimPlayer.PlayerName;
-                prompt = inNet > 0 ? "[LMB] FISH SLAP" : "Fish in net needed for a slap";
+                prompt = glove ? "" : inNet > 0 ? "[LMB] FISH SLAP" : "Fish in net needed for a slap";
             }
             else if (aimNpc != null)
             {
                 targetName = aimNpc.npcName;
-                prompt = inNet > 0 ? "[LMB] FISH SLAP (they won't like it)" : "";
+                prompt = inNet > 0 && !glove ? "[LMB] FISH SLAP (they won't like it)" : "";
             }
             else
             {
-                // floor fish?
+                // somebody on the floor?
                 foreach (var f in world.fish.Values)
                     if (f.c == FC.Floor && Vector3.Distance(f.v.transform.position, aimPoint) < 0.5f)
                     {
                         targetName = f.a.sp.name + (f.a.sp.critter != null ? " (on the run!)" : " (on the floor!)");
-                        prompt = "[LMB] Catch";
+                        wrong = f.a.sp.critter != null != glove;
+                        prompt = wrong ? glove ? "Slippery! Take the net for fish" : "Take the Grabby Glove for this one" : "[LMB] Catch";
                         break;
                     }
                 if (prompt == "" && pocket > 0) prompt = "[RMB] Take fish out of pocket";
             }
+            if (glove) DoorOffer();
             if (In.LMBDown && canDip) { DipNet(aimTank, origin, dir); return true; }
-            if (In.LMBDown && netCd <= 0 && aimTank == null)
+            if (In.LMBDown && netCd <= 0 && aimTank == null && !wrong)
             {
                 netCd = Meta.I.ToolTier(ToolId.Net) >= 2 ? 0.32f : 0.45f;
                 if (vm) vm.Swing();
                 var cam = PlayerController.Cam.transform;
-                if (aimPlayer != null && aimPlayer != np && inNet > 0)
+                if (aimPlayer != null && aimPlayer != np && inNet > 0 && !glove)
                 {
                     ulong id = aimPlayer.OwnerClientId;
                     Cmd(w => w.B(TF.Cmd.NetSlap).U(id));
                 }
-                else if (aimNpc != null && inNet > 0 && Vector3.Distance(cam.position, aimNpc.transform.position) < 2.8f)
+                else if (aimNpc != null && inNet > 0 && !glove && Vector3.Distance(cam.position, aimNpc.transform.position) < 2.8f)
                     NpcGag(aimNpc, NpcHit.FishSlap);
                 else
                 {
@@ -113,7 +128,8 @@ namespace TF
             }
             if (In.Down(Key.E) && inNet > 0)
             {
-                if (aimBucket)
+                if (aimBucket && glove != (aimProp.def.model == PM.TCarrier)) Sfx.Play(SfxId.Error, 0.25f);
+                else if (aimBucket)
                 {
                     int id = aimProp.id;
                     var p = aimPoint;
@@ -129,7 +145,11 @@ namespace TF
             }
             if (In.RMBDown)
             {
-                if (aimBucket) { int id = aimProp.id; Cmd(w => w.B(TF.Cmd.NetScoop).I(id)); }
+                if (aimBucket && glove == (aimProp.def.model == PM.TCarrier))
+                {
+                    int id = aimProp.id;
+                    Cmd(w => w.B(TF.Cmd.NetScoop).I(id));
+                }
                 else if (pocket > 0) Cmd(w => w.B(TF.Cmd.NetFromPocket));
             }
             if (In.Down(Key.F) && inNet > 0)
@@ -138,6 +158,13 @@ namespace TF
                 if (vm) vm.Kick(0.5f);
             }
             return false;
+        }
+
+        /// <summary>Who is in the hand (for a prompt).</summary>
+        static string InHand(World world)
+        {
+            var l = world.FishIn(FC.Net, (int)NetBoot.LocalId);
+            return l.Count > 0 ? l[0].a.sp.name : "animal";
         }
 
         static bool RayBox(Vector3 o, Vector3 d, Bounds b, out float t0, out float t1)
@@ -207,7 +234,7 @@ namespace TF
             dir.Normalize();
             foreach (var f in World.I.fish.Values)
             {
-                if (f.c != FC.Tank || f.cid != t.id || f.v == null) continue;
+                if (f.c != FC.Tank || f.cid != t.id || f.v == null || f.a.sp.critter != null != (tool == ToolId.Glove)) continue;
                 var p = f.v.transform.position;
                 float along = Vector3.Dot(p - origin, dir);
                 if (along < 0.1f) continue;
@@ -226,7 +253,7 @@ namespace TF
             netIn = true;
             netTank = t;
             netDepth = 0.8f;
-            EnsureWorldTool(ToolId.Net);
+            EnsureWorldTool(tool);
             wt.Show(true);
             var target = NetTarget(t.v, origin, dir);
             hoopPos = new Vector3(target.x, t.v.WaterTopWorld - 0.04f, target.z);
@@ -234,10 +261,13 @@ namespace TF
             var toTank = t.v.transform.position - origin;
             toTank.y = 0;
             sweepDir = toTank.sqrMagnitude > 1e-4f ? toTank.normalized : Vector3.forward;
-            // (the lid flips up by itself)
-            if (t.Land)
+            // (the doors or the lid open by themselves)
+            if (tool == ToolId.Glove)
             {
-                hoopVel = Vector3.down * 0.3f;
+                var lt = t.v.WorldToLocal(target);
+                if (t.v.FrontReach(origin)) hoopPos = t.v.LocalToWorld(new Vector3(lt.x, lt.y, t.v.spec.size.z * 0.5f));
+                else hoopPos = t.v.LocalToWorld(new Vector3(lt.x, t.v.glassBottom + t.v.spec.size.y, lt.z));
+                hoopVel = Vector3.zero;
                 catchCd.Clear();
                 return;
             }
@@ -256,7 +286,7 @@ namespace TF
         {
             if (!netIn) return;
             netIn = false;
-            if (netTank != null && netTank.v != null && !netTank.Land)
+            if (netTank != null && netTank.v != null && !netTank.Dry && tool != ToolId.Glove)
             {
                 var top = new Vector3(hoopPos.x, netTank.v.WaterTopWorld, hoopPos.z);
                 Fx.Splash(top, Vector3.up, 14);
@@ -271,6 +301,8 @@ namespace TF
             HideWorldTool();
         }
 
+        /// <summary>The glove snaps shut for a moment when it tries to grab somebody.</summary>
+        float snapT;
         float netDripT;
         bool hoopWet;
 
@@ -302,7 +334,7 @@ namespace TF
             hoopPos += hoopVel * dt;
             hoopPos = tv.LocalToWorld(NetBounds(tv).ClosestPoint(tv.WorldToLocal(hoopPos)));
             float spd = hoopVel.magnitude;
-            if (netTank.Viv)
+            if (netTank.Viv && tool == ToolId.Net)
             {
                 // in and out of the pool
                 var hl = tv.WorldToLocal(hoopPos);
@@ -318,9 +350,14 @@ namespace TF
                 else if (wetNow && spd > 0.15f && (ringT -= dt) <= 0f) { ringT = 0.15f; Fx.Ring(srf, 0.12f); }
             }
             if (spd > 0.12f) sweepDir = Vector3.Slerp(sweepDir, hoopVel / spd, 1 - Mathf.Exp(-9f * dt));
-            var pd = WorldTool.PoleDir(tv, hoopPos, origin, out float len);
-            EnsureWorldTool(ToolId.Net);
+            bool glove = tool == ToolId.Glove;
+            float len;
+            var pd = glove ? WorldTool.GloveDir(tv, hoopPos, origin, out len) : WorldTool.PoleDir(tv, hoopPos, origin, out len);
+            EnsureWorldTool(tool);
             wt.Show(true);
+            snapT -= dt;
+            bool has = glove && World.I.CountFish(FC.Net, (int)NetBoot.LocalId) > 0;
+            if (glove) wt.SetShut(has || snapT > 0f);
             wt.PosePole(hoopPos, Vector3.up, pd, sweepDir, len);
             wt.PoseArm(Shoulder(cam), pd);
             np.AimPoint = hoopPos; // fish flee from the net (server side threat)
@@ -335,20 +372,26 @@ namespace TF
             }
             scrubIntensity = Mathf.Clamp01(spd / 2.5f);
             // anything inside the hoop while it moves gets scooped up
-            if (spd < 0.18f && !netTank.Land) return; // (a gecko under the net is a gecko in the net)
+            if (has || spd < 0.18f && !netTank.Land) return;
             var world = World.I;
             float now = Time.time;
             foreach (var f in world.fish.Values)
             {
-                if (f.c != FC.Tank || f.cid != netTank.id || f.v == null) continue;
+                if (f.c != FC.Tank || f.cid != netTank.id || f.v == null || f.a.sp.critter != null != glove) continue;
                 var fp = f.v.transform.position;
                 float r = wt.hoopR + 0.03f + f.a.sp.length * 0.25f; // the mesh bag reaches a bit past the ring
                 if ((fp - hoopPos).sqrMagnitude > r * r) continue;
                 if (catchCd.TryGetValue(f.a.uid, out var until) && until > now) continue;
-                catchCd[f.a.uid] = now + 0.35f;
+                catchCd[f.a.uid] = now + (glove ? 0.7f : 0.35f);
+                if (glove)
+                {
+                    snapT = 0.3f;
+                    Sfx.At(SfxId.Squish, hoopPos, 0.35f, 1.3f);
+                }
                 int uid = f.a.uid, tid = netTank.id;
                 var hp = hoopPos;
                 Cmd(w => w.B(TF.Cmd.NetCatch).I(uid).I(tid).V(hp));
+                if (glove) break;
             }
         }
     }

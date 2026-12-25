@@ -153,6 +153,7 @@ namespace TF
                     if (d == null) continue;
                     if (d.cat == ItemCat.Tool && m.upgrades.Contains(d.id)) { txt = "OWNED"; c = Mats.Hex("2a8a4a"); }
                     else if (d.rep > m.Level) { txt = "Lv " + d.rep; c = Mats.Hex("a04a3a"); }
+                    else if (m.fresh.Contains(d.id)) { txt = "NEW  " + Money(World.StorePrice(d.price)); c = Mats.Hex("d8501e"); }
                     else txt = Money(World.StorePrice(d.price));
                 }
                 if (s.card != null) { s.card.Show(txt, c); continue; }
