@@ -40,6 +40,8 @@ namespace TF
             bool shrimp = s.blend == "CherryShrimp";
             return new FishVisual { mesh = BlendArt.Mesh(s.blend), body = m, parts = m, swimAmp = shrimp ? 0.012f
                 : s.blend == "SilverMono" || s.blend == "MarbledHatchetfish" ? 0.035f
+                : s.blend == "TaxiBoxfish" ? 0.014f // (a car doesn't bend; the snorkel bass bends less than it thinks)
+                : s.blend == "SnorkelBass" ? 0.03f
                 : 0.05f, swimFreq = 5.5f, flap = 0f };
         }
 

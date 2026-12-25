@@ -30,6 +30,7 @@ namespace TF
                 w.B(Op.FishSpawn).I(f.a.uid).I(f.a.sp.id).B((byte)f.c).I(f.cid).V(f.c == FC.Tank ? f.a.pos : f.v.transform.localPosition)
                     .B(f.a.flags).F(f.a.sick).Bo(f.a.state == FishState.Dead).Bo(f.a.owned).Bo(f.stolen).Bo(f.hot);
             }
+            foreach (var f in fish.Values) if (f.ill != Ailment.None) WriteVet(w.B(Op.Vet), f);
             if (lightsOff) w.B(Op.Lights).Bo(true);
             foreach (var p in props.Values) if (p.parts != null) WriteParts(w.B(Op.PropParts), p.id, p.parts);
             foreach (var t in tanks.Values)

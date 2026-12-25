@@ -85,7 +85,9 @@ namespace TF
         S_BaskStones, S_StepStones, S_PebbleShore, S_MudBank, S_LeafLitter, S_TurtleRaft,
         S_Cattail, S_Papyrus, S_Taro, S_Monstera, S_PeaceLily, S_JungleMix, S_Pothos, S_Bromeliad, S_PondLily, S_WaterLettuce, S_Duckweed,
         S_GiantPad,
-        TPoolPump, TRiverPump
+        TPoolPump, TRiverPump,
+        // the vet's case and what is in it (docs/VET.md)
+        VetCase, VetDrops, VetJar, VetSyringe, VetSoak, VetSpray, VetGel
     }
 
     /// <summary>What a piece from a care tray does when you use it on a tank of your own.</summary>

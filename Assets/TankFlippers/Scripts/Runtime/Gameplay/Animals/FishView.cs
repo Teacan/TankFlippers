@@ -19,6 +19,11 @@ namespace TF
         public bool held;
         /// <summary>In a vivarium's pool: 5 = this animal swims, 6 = it runs across the water.</summary>
         public byte wet;
+        /// <summary>The local player looks at this one (treatment): fades by itself, set it every frame.</summary>
+        public float glow;
+        SymptomView symptoms;
+        Ailment ill;
+        float illK, itchT = 2f;
         CritterView crit;
         MaterialPropertyBlock mpb;
         FishArt.FishVisual vis;
@@ -70,6 +75,34 @@ namespace TF
             phase = Random.value * 10f;
         }
 
+        /// <summary>A patient's symptoms: `cure` 0 = badly ill, 1 = healthy again.</summary>
+        public void SetIll(Ailment a, float cure)
+        {
+            ill = cure >= 1f ? Ailment.None : a;
+            illK = 1f - cure;
+            if (ill == Ailment.None)
+            {
+                if (symptoms != null) Destroy(symptoms.gameObject);
+                symptoms = null;
+                return;
+            }
+            if (symptoms == null) symptoms = SymptomView.Attach(this, ill);
+            symptoms.Set(cure);
+        }
+
+        /// <summary>Weak bones make it tremble.</summary>
+        Vector3 Shiver() => ill != Ailment.Bone || dead ? Vector3.zero
+            : new Vector3(Mathf.Sin(Time.time * 47f), 0, Mathf.Sin(Time.time * 39f + 1f)) * 0.0011f * illK * Mathf.Clamp01(Mathf.Sin(Time.time * 0.9f + species.id) + 0.6f);
+
+        /// <summary>White spot itches: now and then it rolls over and rubs its side.</summary>
+        float Itch(float dt)
+        {
+            if (ill != Ailment.Ich || dead) return 0f;
+            itchT -= dt;
+            if (itchT < -0.7f) itchT = Random.Range(2.5f, 7f);
+            return itchT < 0f ? Mathf.Sin(-itchT / 0.7f * Mathf.PI * 3f) * 55f * Mathf.Clamp01(illK * 1.5f) : 0f;
+        }
+
         float nomT;
 
         /// <summary>Just swallowed a bite: a little lunge and a full-cheeks pulse.</summary>
@@ -79,21 +112,32 @@ namespace TF
             if (crit != null) crit.Nom();
         }
 
+        /// <summary>The patches keep their own colour, whatever colour the animal has.</summary>
+        void Paint()
+        {
+            mpb.SetFloat(Mats._Pale, 0f);
+            symptoms.Follow(mpb);
+        }
+
         void Update()
         {
             if (rend == null) return;
             float dt = Time.deltaTime;
+            glow = Mathf.MoveTowards(glow, 0f, dt * 5f);
+            float lit = Mathf.Max(highlight, glow * (0.75f + 0.25f * Mathf.Sin(Time.time * 7f))), wan = dead ? 1f : Mathf.Max(pale, illK * (ill == Ailment.None ? 0f : 0.3f));
             if (crit != null)
             {
                 crit.Tick(dt);
                 rend.GetPropertyBlock(mpb);
-                mpb.SetFloat(Mats._Pale, dead ? 1f : pale);
-                mpb.SetFloat(Mats._Highlight, highlight);
+                mpb.SetFloat(Mats._Pale, wan);
+                mpb.SetFloat(Mats._Highlight, lit);
                 mpb.SetFloat(Mats._ViewModel, viewModel ? 1f : 0f);
                 rend.SetPropertyBlock(mpb);
+                if (symptoms != null) Paint();
                 model.localRotation = Quaternion.Slerp(model.localRotation, dead ? Quaternion.Euler(0, 0, 180f)
                     : Quaternion.Euler(0, crit.Turn, 0), dt * (crit.Turn != 0 ? 14f : 4f));
-                model.localPosition = Vector3.Lerp(model.localPosition, dead ? Vector3.up * crit.Tall * 0.9f : Vector3.zero, dt * 4f);
+                model.localPosition = Vector3.Lerp(model.localPosition, dead ? Vector3.up * crit.Tall * 0.9f : Vector3.zero, dt * 4f)
+                    + Shiver();
                 return;
             }
             curSpeed = Mathf.Lerp(curSpeed, swimSpeed01, dt * 4f);
@@ -106,10 +150,11 @@ namespace TF
             mpb.SetFloat(Mats._SwimSpeed, spd);
             mpb.SetFloat(Mats._SwimPhase, phase);
             mpb.SetFloat(Mats._FlapAmp, dead ? 0 : vis.flap);
-            mpb.SetFloat(Mats._Pale, dead ? 1f : pale);
-            mpb.SetFloat(Mats._Highlight, highlight);
+            mpb.SetFloat(Mats._Pale, wan);
+            mpb.SetFloat(Mats._Highlight, lit);
             mpb.SetFloat(Mats._ViewModel, viewModel ? 1f : 0f);
             rend.SetPropertyBlock(mpb);
+            if (symptoms != null) Paint();
 
             // flop / dead poses
             if (flopping && !dead)
@@ -127,7 +172,7 @@ namespace TF
             else
             {
                 model.localPosition = Vector3.Lerp(model.localPosition, Vector3.zero, dt * 6f);
-                float bank = 0;
+                float bank = Itch(dt);
                 model.localRotation = Quaternion.Slerp(model.localRotation, Quaternion.Euler(0, 0, bank), dt * 6f);
             }
             bool puffer = species != null && species.behave == Behave.Puffer;

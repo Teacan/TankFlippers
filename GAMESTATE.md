@@ -1,10 +1,10 @@
 # Tank Flippers: Game State and Roadmap
 
-_Last updated: 2026-12-25 (droppings and rubbish can be picked out of a tank by hand)._ **Update this file every time you push** (move items, add the date).
+_Last updated: 2026-12-25 (treatment jobs with the vet's case; six more goofy animals)._ **Update this file every time you push** (move items, add the date).
 
 | Date | What came in (details in section 3) |
 | --- | --- |
-| 2026-12-25 | Droppings, shed skins and rubbish can be picked out of a tank by hand, and you can see where they lie. |
+| 2026-12-25 | Treatment jobs: six illnesses, the vet's case, unlocked at levels 8 to 10. Six more goofy animals, two per kind of home. Droppings, shed skins and rubbish can be picked out of a tank by hand, and you can see where they lie. |
 | 2026-12-24 | Code clean-up. Dirt on leaves can be scrubbed off. A high five you can see. Performance measured and improved. The van's lettering. Vivariums. Aquascapes. |
 | 2026-12-23 | Terrariums. Owner playtest, 9 points. New HUD and menus, tests without a window. Tank backdrops and floors. Flipper FM. Owner round 11. The street crew. |
 | 2026-12-22 | Eight heroes. Solo start in the editor fixed. Owner rounds 9 and 10: terraced town, ocean park, a real zoo, doors. |
@@ -746,6 +746,22 @@ Research with sources, who lives with whom, and the design: [`docs/VIVARIUMS.md`
 * ✅ Older saves load (format unchanged); co-op version **TF-1.0.11**: every player needs the new build.
 * Tests: `viv` (pics, shop, job, setup, store), `scape -tf_what job -tf_from 16`, and with two players `TF_MODE=viv Tools/lan.sh`. Run again after it, all OK: `scape` job, `terra` shop and job, `saveload`, `shop`, `zfight`, `hud`, `water`, `tanklife`, `play`, and copies of older saves.
 * 🟡 Judged from still pictures and logs: how the animals' swimming and diving looks in motion needs a human eye.
+
+### Treatment jobs and the vet's case (owner request 2026-12-25: "research the top 2 illnesses of terrarium, vivarium and aquarium animals and the remedy, model a doctor's case with all the remedies, add treatment jobs, but unlocked later in the game by level")
+* ✅ **Research** with sources in [`docs/VET.md`](docs/VET.md): white spot and fin rot (fish), soft bones and stuck shed (reptiles), skin fungus and red leg (amphibians).
+* ✅ **The vet's case**, modelled in Blender: a lid that swings up with a chart of six animals, and six remedies in their places (Blue Drops, Yellow Powder, Calcium + D3, Shedding Soak, Antifungal Mist, Red Gel). They come up a little when you look at them.
+  Take one out, put it back, shut the case and carry it to the tank.
+* ✅ **The job:** examine the patients ([Hold E] with empty hands), read the diagnosis, give the right remedy (fish: the whole tank; land animals one by one), and remove the cause: vacuum the gravel, change the water, a new UV light, humidity,
+  droppings, the pool. The remedy alone brings them to 60 %.
+* ✅ **You see it on the animal:** white grains, frayed fins, swellings, old skin, fuzz, red legs; they fade while it gets better.
+* ✅ **Later in the game:** aquariums from level 8, terrariums from 9, vivariums from 10, each with a letter from Dr. Gill. Before that a grey card in the job list says when. New trophy "Bedside Manner".
+* ✅ Found while testing: the pump cleared the germy water by itself, so nobody needed the water change; a leaf in front of the crosshair kept you from examining; patients at 97 % didn't count as cured when the van left.
+* 🟡 Pay and healing time (about 30 s) are set by feel.
+
+### Six more goofy animals (owner request 2026-12-25: "add 2 goofy animals per type")
+* ✅ **Aquarium:** Snorkel Bass (mask, snorkel, rubber duck ring: it can't swim), Taxi Boxfish (four wheels, a lit roof sign). **Terrarium:** Caravan Tortoise (awning, satellite dish, fairy lights), Viking Dragon (horned helmet, braided beard, a shield on its back).
+  **Vivarium:** Lifeguard Frog (sunglasses, whistle, lifebuoy), Handbag Caiman (sun hat, pearls, a handbag cut from a holiday shirt).
+* ✅ All in FishMart under "Oddities" from the level of their rarity. Now and then one lives in a customer's terrarium, or is an extra guest in a vivarium if it gets along with everybody there.
 
 ### Droppings can be picked up (owner, 2026-12-25: "how do I get rid of the animals' droppings?")
 * ✅ **You couldn't.** Empty hands stopped at the pane, and no spot in front of a tank lets you look over the rim down to the floor (0 of 9 spots, any height). The tests had never noticed: they took the droppings out by command. Now empty hands

@@ -39,6 +39,8 @@ Mix by the same rules as everybody who has done it for long ([Reptiles Magazine]
   waterfalls run (`S_Waterfall`, `S_WaterfallTall`, `S_BrookStones`). Without one the pool turns green overnight.
 * **15 animals of the shore** in 14 more colours (vampire and fiddler crabs, newt, fire-bellied toad, mudskipper, water dragon, basilisk, dwarf caiman, mourning gecko, emerald tree boa, three turtles, Count Crabula
   and the Loch Mess) and **five new fish and a shrimp** (red and blue) for the pool. They walk down the beach, swim, dive, float with their eyes out, climb back out, sit on rafts and lily pads; the basilisk runs across, the mudskipper goes on crutches, the tree boa hangs folded over its branch.
+* **Two more from no book** (2026-12-25): the **Lifeguard Frog** (sunglasses, whistle, a lifebuoy on its back) and the **Handbag Caiman** (sun hat, pearls, a bag cut from a holiday shirt). Sometimes one is an extra guest in a
+  customer's vivarium, if it gets along with everybody there (`World.Oddball`).
 * **Company** (`Community`): nobody is ever eaten, but an animal that is afraid of a neighbour, can't stand its skin or wants to be alone hides, goes pale and won't sell. The tank card says who and why, and FishMart
   and the dex say which pool an animal needs.
 * **A whole little world:** three kinds or more, somebody in the pool, somebody on land, no complaints, the right climate: +50 XP once per tank, a trophy, and buyers pay for it.

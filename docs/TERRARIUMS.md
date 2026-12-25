@@ -37,7 +37,7 @@ every week, the floor every few weeks**. The glass gets water spots and dried mi
 * **A terrarium is a dry tank** (`Water.Land`): the same glass, dirt, floor, backdrop, decor, shop and save code as an aquarium, with sliding doors, a mesh lid and
   a dome lamp instead of water. The Filter slot is the **rain**, the Heater slot the **heat lamp**, the Light slot the **UV bar**.
 * **68 animals** (28 real species, 34 colour morphs of them, and six that are in no book like this: Disco Chameleon, Frog Prince, Pancake Tortoise, Business Gecko, Baguette
-  Python, Tiny T. Rex). They walk, climb walls, branches and panes, bask under the lamp, hide, sleep by day or by night, hunt crickets, shoot their tongues, hop, coil
+  Python, Tiny T. Rex). Since 2026-12-25 also the **Caravan Tortoise** and the **Viking Dragon**. The odd ones are sold under "Oddities" in FishMart, and now and then one lives in a customer's tank (`World.Oddball`). They walk, climb walls, branches and panes, bask under the lamp, hide, sleep by day or by night, hunt crickets, shoot their tongues, hop, coil
   up, wave, and look at you. The sizes are a touch bigger than life.
 * **Climate** (`ClimateTick`): temperature needs a working heat lamp (three tiers = three speeds), damp comes from the rain system, the **spray bottle** (new tool,
   hold [LMB]), a wet floor, a water bowl and plants, and dries out again. Every species has its range; outside it the animal gets poorly (it doesn't die of it), stays pale and won't sell.

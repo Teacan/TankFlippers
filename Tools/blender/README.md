@@ -62,6 +62,14 @@ Animals of the shore, pool fish and 28 pieces for land and water ([`docs/VIVARIU
 
 `p_gear.py` has the pool pump and the stream machine. Saved to `vivarium.blend`; scrub it like the others.
 
+## The vet's case and the goofy six (`p_vet.py`, `vet.blend`; `g_goofy.py`, `goofy.blend`)
+
+`p_vet.py` = the case ([`docs/VET.md`](../../docs/VET.md)): `case` (shut, for the hand and the icon), `casebody` and `caselid` (the game swings the lid), and the six remedies. Where each stands is written in
+`VetCaseView.Spots` too: change both. `show("a.png", missing=(2,))` renders it open, without remedy 2.
+
+`g_goofy.py` = Snorkel Bass, Taxi Boxfish, Caravan Tortoise, Viking Dragon, Lifeguard Frog, Handbag Caiman. `dress(module, function, name)` builds an animal of another script and hands over the model
+before it is exported: the way to put an existing animal in a costume. `repaint` colours over its coat, `words` sets block letters from boxes (sharp on a small skin).
+
 ## Measures
 
 A piece is in metres, seen from the front (x to the right, y away from you), standing on z = 0 with its foot about 2 cm deep in the floor. Keep it under ~25 k triangles: moss cards add up.

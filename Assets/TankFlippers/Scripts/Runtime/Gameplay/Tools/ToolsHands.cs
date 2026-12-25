@@ -13,13 +13,19 @@ namespace TF
             if (moveTank >= 0 && MoveUpdate(held)) return false;
             if (held == null)
             {
-                EmptyHands(dt, reelHandled, world);
+                EmptyHands(aim, dt, reelHandled, world);
                 return false;
             }
 
             // ---- holding something
             if (Inspecting) return InspectUpdate(held, dt);
             if (ShelfBoxUpdate(held)) { targetName = held.def.name; return false; }
+            if (!reelHandled && RemedyUpdate(held, aim, world))
+            {
+                targetName = held.def.name;
+                if (marker.gameObject.activeSelf) marker.gameObject.SetActive(false);
+                return false;
+            }
             targetName = (held.def.id == ItemDB.CustomTank ? ItemDB.CustomName(held.content) : Workshop.Name(held))
                 + (held.broken ? " (BROKEN)" : "");
             if (In.Down(Key.Q)) np.holdYaw -= 45;
@@ -69,7 +75,7 @@ namespace TF
         }
 
         /// <summary>Nothing in hand: what you look at decides what [E] and [F] do.</summary>
-        void EmptyHands(float dt, bool reelHandled, World world)
+        void EmptyHands(in Aim aim, float dt, bool reelHandled, World world)
         {
             if (marker.gameObject.activeSelf) marker.gameObject.SetActive(false);
             if (aimTank != null && aimTank.Land && Time.time > whiffAt) ShowDroppings(world, aimTank);
@@ -92,6 +98,17 @@ namespace TF
                     Sfx.Play(SfxId.Pick, 0.5f);
                     if (vm) vm.Grab();
                 }
+                return;
+            }
+            if (aimProp != null && aimProp.holder == World.NoOne && aimProp.def.model == PM.VetCase)
+            {
+                LookAtCase(aim);
+                return;
+            }
+            if (aimProp != null && aimProp.tank >= 0 && aimTank != null && Examine(dt, world, aimTank))
+            {
+                // (a leaf in the way doesn't keep the doctor from the patients)
+                targetName = TankWord(aimTank);
                 return;
             }
             if (aimProp != null && aimProp.holder == World.NoOne)
@@ -391,6 +408,7 @@ namespace TF
         void LookAtTank(float dt, World world)
         {
             targetName = TankWord(aimTank);
+            if (Examine(dt, world, aimTank)) return;
             bool anyFish = world.CountAlive(aimTank.id) > 0;
             prompt = anyFish
                 ? aimTank.Land && !World.FishOnly(aimTank) ? "[E] Feed the animals (critter mix: " + Meta.I.supplies[3] + ")"
@@ -656,6 +674,8 @@ namespace TF
         {
             cardTank = t;
             if (t.v.spec.Pond && t.level < 0.2f && !t.v.LocalInPond) return "Drained: climb in to scrub the walls (steps in the corner)";
+            string vet = VetText(World.I, t);
+            if (vet.Length > 0) return vet;
             if (t.Land && World.I.Mess(t.id) > 0) return "Droppings: look at them and press [E], then off to the trash can";
             return "";
         }

@@ -76,7 +76,7 @@ namespace TF
         {
             var pump = EquipIn(t, EquipType.AirPump);
             bool runs = pump != null && !pump.broken && t.level > 0.1f;
-            if (t.level > 0.05f)
+            if (t.level > 0.05f && !(runs && Stale(t)))
                 t.murk = runs ? Mathf.Max(0, t.murk - dt * 0.004f * Mathf.Max(1, pump.def.tier))
                     : t.murk < 0.75f ? t.murk + dt * (0.00025f + 0.00005f * list.Count)
                     : t.murk;

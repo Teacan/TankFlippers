@@ -59,6 +59,7 @@ namespace TF
                     : j.Setup
                         ? (j.water == Water.Land ? "<color=#b0642a>✚ NEW " + (j.Viv ? "VIVARIUM" : "TERRARIUM") + "</color> · "
                             : "<color=#1f9a5a>✚ NEW TANK SETUP</color> · ")
+                    : j.Ill != Ailment.None ? "<color=#0f8f86>✚ TREATMENT</color> · "
                     : "") + ld.name.ToUpper(), 18, j.story ? UIKit.Coral
                         : UIKit.Navy3, 20, 14, 400, 28, UIKit.Title);
                 T(card.transform, new string('★', j.stars) + "<color=#00000033>" + new string('★', Mathf.Max(0, 5 - j.stars)) + "</color>",
@@ -98,6 +99,20 @@ namespace TF
                     B(card.transform, "ACCEPT", () => Cmd(x => x.B(TF.Cmd.AcceptJob).I(idx)), UIKit.Coral, 18, y - 2, 212, 60, 28, true,
                         "check");
             }
+            if (m.tutorialDone && VetJobs.Open(m.Level) < VetJobs.Levels.Length) VetTeaser(list, m);
+        }
+
+        /// <summary>The vet's treatment jobs that are still to come: which kind of home at which level.</summary>
+        void VetTeaser(RectTransform list, Meta m)
+        {
+            var card = Card(list, Mats.Hex("3a3f5c"), 112);
+            Bub(card.transform, "vet", Skin.H("59617f"), 20, 16, 38);
+            T(card.transform, "TREATMENT JOBS", 18, new Color(1, 1, 1, 0.75f), 72, 14, 300, 28, UIKit.Title);
+            string s = "";
+            for (int i = 0; i < VetJobs.Levels.Length; i++)
+                s += (i > 0 ? " · " : "") + (m.Level >= VetJobs.Levels[i] ? "<color=#8cff5a>" + VetJobs.Homes[i] + "</color>"
+                    : VetJobs.Homes[i] + " level " + VetJobs.Levels[i]);
+            T(card.transform, "Sick animals need a hand. Dr. Gill calls you about:\n" + s, 17, new Color(1, 1, 1, 0.7f), 72, 42, 440, 60);
         }
 
         // ---------------------------------------------------------------- Night jobs

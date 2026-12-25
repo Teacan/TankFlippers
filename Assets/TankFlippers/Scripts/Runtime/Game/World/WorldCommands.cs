@@ -31,6 +31,7 @@ namespace TF
                 case Cmd.NetSwing: OnNetSwing(from, r); break;
                 case Cmd.Bucket: BucketCmd(from, r); break;
                 case Cmd.Mist: OnMist(r, np); break;
+                case Cmd.Vet: OnVet(from, r, np); break;
                 case Cmd.Mop: MopCmd(from, r); break;
                 case Cmd.Chest: ChestCmd(from, r); break;
                 case Cmd.NetRelease: OnNetRelease(from, r); break;
@@ -205,6 +206,7 @@ namespace TF
                 return;
             }
             if (bench.prop == id) { bench = new BenchState(); SendBench(); }
+            if (CaseOpen(p)) S_Case(p, p.count & ~1); // (nobody carries it open)
             // lifted out: no longer afloat
             if (p.count == 1 && Rides.Floats(p.def.model))
             {

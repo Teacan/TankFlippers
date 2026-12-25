@@ -41,7 +41,7 @@ namespace TF
 
         /// <summary>A model from Blender (terrariums): it has the enum's name in Resources/Terra.</summary>
         public static bool IsBlend(PM m) => m >= PM.TCorkTunnel && m <= PM.CritterBox || m == PM.TCritterMix || m == PM.TPoolPump
-            || m == PM.TRiverPump || IsNatural(m);
+            || m == PM.TRiverPump || m >= PM.VetCase && m <= PM.VetGel || IsNatural(m);
         /// <summary>A piece of an aquascape: real textures (NatArt) instead of flat colours, and a hull of its own to touch.</summary>
         public static bool IsNatural(PM m) => m >= PM.S_ZenStones && m <= PM.S_MMiniChristmas || m >= PM.S_Waterfall && m <= PM.S_GiantPad;
 

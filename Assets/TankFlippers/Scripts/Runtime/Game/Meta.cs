@@ -7,7 +7,7 @@ namespace TF
     public enum Task : byte
     {
         Catch, Drain, GlassIn, GlassOut, Gravel, Decor, Equip, Refill, Return, Junk, Rearrange, GravelSwap, Pour, Install, Stock, Poach,
-        Heist, Getaway, Climate, Count
+        Heist, Getaway, Climate, Treat, WaterChange, Count
     }
 
     public class JobOffer
@@ -23,6 +23,8 @@ namespace TF
         public bool Setup => Has(Task.Stock);
         /// <summary>The client's (first) tank is a vivarium: land, a pool, and everybody who lives in and around it.</summary>
         public bool Viv => water == Water.Land && (tasks & Scapes.VivBit) != 0;
+        /// <summary>What the patients have (treatment jobs only, see <see cref="VetJobs"/>).</summary>
+        public Ailment Ill => (Ailment)((tasks >> VetJobs.Shift) & 7);
         /// <summary>A night job (poaching on the lake, a fish heist): no pay, the loot is hot fish.</summary>
         public bool Night => Has(Task.Poach) || Has(Task.Heist);
 

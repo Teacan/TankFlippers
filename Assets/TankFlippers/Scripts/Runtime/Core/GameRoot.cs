@@ -92,6 +92,9 @@ namespace TF
                 case "viv": yield return TestBot.Viv(transform); break;
                 case "perf": yield return TestBot.Perf(); break;
                 case "vansign": yield return TestBot.VanSign(); break;
+                case "vet": yield return TestBot.Vet(); break;
+                case "vethost": yield return TestBot.VetHost(); break;
+                case "vetjoin": yield return TestBot.VetJoin(); break;
                 case "vivhost": yield return TestBot.VivHost(); break;
                 case "vivjoin": yield return TestBot.VivJoin(); break;
                 case "scapehost": yield return TestBot.ScapeHost(); break;

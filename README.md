@@ -8,8 +8,8 @@ mega-corporation **AquaCorp**. Drive your van to clients (a grandma's flat, a do
 bar, a mad scientist's lab, a fish farm, a city aquarium, a haunted lighthouse, and finally a theme
 park's mega tank; later a marble manor, the rainforest house in the middle of Wildwood Zoo (elephants, giraffes, lions, penguins, pandas and more) and the Sea Life Bay ocean park with its 36 m indoor sea). Save the fish, drain and scrub the tank, fix or replace broken equipment, redecorate,
 refill with the *right* water, and put the fish back. Earn money and XP, unlock tools, grow your own
-shop, and fill the **Fishdex** with 97 fish, from guppies to a car-sized Leviathan Guppy and a
-fish made of pure void, and almost 100 animals with legs (or none), from leopard geckos and vampire crabs to a very small T. rex.
+shop, and fill the **Fishdex** with 106 fish, from guppies to a car-sized Leviathan Guppy and a
+fish made of pure void, and 101 animals with legs (or none), from leopard geckos and vampire crabs to a very small T. rex and a tortoise that is also a caravan.
 
 Up to **4 players** over LAN or direct IP (Netcode for GameObjects).
 
@@ -18,6 +18,8 @@ Up to **4 players** over LAN or direct IP (Netcode for GameObjects).
 ![Sixteen aquascapes](docs/img/aquascapes.jpg)
 
 ![Nine vivariums: land and water in one tank](docs/img/vivariums.jpg)
+
+![The six oddballs: Taxi Boxfish, Snorkel Bass, Handbag Caiman, Caravan Tortoise, Lifeguard Frog, Viking Dragon](docs/img/goofy.jpg)
 
 | | |
 |---|---|
@@ -49,6 +51,7 @@ Up to **4 players** over LAN or direct IP (Netcode for GameObjects).
 | **Aquascapes** | 75 lifelike stones, roots, mosses and plants that fit together into 16 finished pictures, from a zen garden and a stone wave to floating islands and a moss canyon. Use them on their own, or hold a piece next to its neighbour and it snaps into place; some clients own a finished one that needs cleaning |
 | **Terrariums** | Glass boxes without water: leopard geckos, bearded dragons, chameleons, pythons, tortoises, dart frogs, tarantulas and more. Keep them warm (heat lamps), damp (spray bottle, rain systems), fed (crickets, worms, salad, nectar) and clean (droppings, shed skins). 36 plants and decorations, 13 walls, 10 floors, a store of their own (Scales & Tails) and jobs at clients who keep them. |
 | **Vivariums** | Land and water in one tank: a bank of earth, a pebble beach and a pool with a waterfall that really runs. Crabs, newts, toads, mudskippers, turtles, a basilisk that sprints across the water and a boa folded over its branch, with shrimp and tiny fish below. Who gets along with whom is taken from real keepers ([docs/VIVARIUMS.md](docs/VIVARIUMS.md)); nine finished ones to build or to clean. |
+| **Treatment jobs** | From level 8 the vet, Dr. Gill, sends you to sick animals: first fish, then reptiles (9), then amphibians (10). Examine them, find the right one of six remedies in the vet's case, give it, and put right what made them ill. The six illnesses are real ones ([docs/VET.md](docs/VET.md)). |
 | **Repair** | Broken filters, heaters and pumps can be fixed at the repair bench (timing minigame plus a Spare Parts Kit), then installed or sold. |
 | **Stealing** | Pocket a client's fish (F with the net). If the customer is watching you get fined on the spot; otherwise they might notice at payout. |
 | **Town and land** | The town climbs a mountainside in terraces: the harbour and Coast Road by the sea, Main Street in the middle, the Hillcrest plateaus 64 m above the beach, snow-capped mountains all round. North of the town the Wildwood Trail climbs a forest hill to the Harbour View lookout over the rooftops. |
@@ -87,6 +90,7 @@ modelled in Blender (`Resources/Terra` and `Resources/Scape`, sources in `Tools/
 | E / F with the fish bucket | E at a tank: scoop water in (it starts empty). F: pour it into the tank or tip it out |
 | E / F with the critter carrier (terrariums) | E at the carrier with a full net: put the animals in. E at a terrarium with the carrier in your hand: let them out |
 | Vivariums (land and a pool) | Legs go into the carrier, fins into the bucket. Drain the pool with the siphon, fill it with a trailer hose (mangroves: the SALT one) |
+| Treatment jobs | Hold E at the tank with empty hands: examine the patients. F at the vet's case: open / close it, E: take a remedy out or put it back (or pick the closed case up). E at the tank with the remedy: give it (land animals one by one: aim at them) |
 | Spray Bottle (appears when there is a terrarium) | Hold LMB at a terrarium: more damp. On people: well |
 | Mop (appears when water is on the floor) | Hold LMB and wipe the puddle up |
 | E (tap / hold) | Interact: release fish from the net into bucket/tank, place items, use stations, open packages, install equipment. Hold E on installed equipment to remove it |

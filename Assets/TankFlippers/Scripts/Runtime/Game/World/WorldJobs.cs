@@ -52,6 +52,7 @@ namespace TF
             CarryFish();
             S_LoadLocation(j.loc, j.seed);
             PopulateJob(j);
+            if (j.Ill != Ailment.None) PopulateVet(j);
             UnloadAlong(along);
             RestoreCarry();
             for (int i = 0; i < Meta.I.prog.Length; i++) Meta.I.prog[i] = 0;
@@ -428,6 +429,7 @@ namespace TF
             pr[(int)Task.Stock] = jobStockTotal <= 0 ? 1 : Mathf.Clamp01(stocked / (float)jobStockTotal);
             if (j.Has(Task.Climate)) pr[(int)Task.Climate] = Avg(ClimateProgress);
             if (j.Night) NightProgress(j);
+            if (j.Ill != Ailment.None) VetProgress();
             var outNow = OutOfTankList();
             if (outNow != jobOut) jobOut = outNow;
             S_Meta();
@@ -503,8 +505,9 @@ namespace TF
             int n = 0;
             for (int i = 0; i < (int)Task.Count; i++) if (j.Has((Task)i))
             {
-                s += Mathf.Clamp01(Meta.I.prog[i] / Jobs.DoneAt((Task)i));
-                n++;
+                int weight = i == (int)Task.Treat ? 3 : 1; // (they called about the patients, not about the glass)
+                s += Mathf.Clamp01(Meta.I.prog[i] / Jobs.DoneAt((Task)i)) * weight;
+                n += weight;
             }
             return n == 0 ? 1 : s / n;
         }
@@ -530,6 +533,7 @@ namespace TF
             if (j == null) { TravelHome(); return; }
             if (j.Night) { FinishNight(false, null); return; }
             EvaluateTasks();
+            CountNearlyWell();
             float comp = JobCompletion();
             int dead = 0, stolen = 0, missing = 0, stolenValue = 0;
             foreach (var uid in jobFish)
@@ -589,8 +593,10 @@ namespace TF
                 sb.Append("<color=#ff9a40>Water on " + j.client + "'s floor (" + Mathf.RoundToInt(Mathf.Max(1, wet)) + " L): -$"
                     + wetPenalty + "</color>\n");
             }
-            int total =
-                Mathf.Max(0, pay + timeBonus + spotlessBonus - deathPenalty - missPenalty - stealPenalty - lostPenalty - wetPenalty);
+            int dosePenalty = Mathf.Min(vetWrong, 5) * WrongDose;
+            if (dosePenalty > 0) sb.Append("<color=#ff9a40>Wrong medicine (" + vetWrong + "x): -$" + dosePenalty + "</color>\n");
+            int total = Mathf.Max(0, pay + timeBonus + spotlessBonus - deathPenalty - missPenalty - stealPenalty - lostPenalty - wetPenalty
+                - dosePenalty);
             // 5 stars = spotless
             int stars = Mathf.Clamp(Mathf.RoundToInt(comp * 4.4f + (spotless ? 0.6f : 0f) - dead - (stealPenalty > 0 ? 2 : 0)), 1, 5);
             int xp = Mathf.RoundToInt((40 + j.pay * 0.15f) * (0.4f + stars * 0.12f) * (0.25f + 0.75f * comp) * (spotless ? 1.35f : 1f));
@@ -604,7 +610,8 @@ namespace TF
             S_Stat(Stat.Earned, total);
             if (stars >= 5) S_Stat(Stat.PerfectJobs);
             if (j.water == Water.Land) S_Stat(j.Viv ? Stat.PoolJobs : Stat.LandJobs);
-            if (Meta.I.Level > oldLevel) sb.Append("\n\n<color=#ffd040>LEVEL UP! You are now level " + Meta.I.Level + "!</color>");
+            if (Meta.I.Level > oldLevel)
+                sb.Append("\n\n<color=#ffd040>LEVEL UP! You are now level " + Meta.I.Level + "!</color>" + VetJobs.News(oldLevel, Meta.I.Level));
             S_Popup("JOB COMPLETE: " + j.title, sb.ToString());
             Story.OnJobDone(j, stars);
             // remove the offer

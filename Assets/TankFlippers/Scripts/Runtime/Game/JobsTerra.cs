@@ -210,7 +210,8 @@ namespace TF
                 case Task.GlassIn: return "Brush the glass inside";
                 case Task.Gravel: return "Sift the floor clean (vacuum)";
                 case Task.Decor: return "Scrub decor & plants";
-                case Task.Equip: return "Replace the broken lamp or gear";
+                case Task.Equip: return j.Ill == Ailment.Bone ? "Replace the dead UV light" : "Replace the broken lamp or gear";
+                case Task.WaterChange: return "Change the pool's water until it is clear";
                 case Task.Return: return "Let the animals back in";
                 case Task.Junk: return "Pick up what they left behind";
                 case Task.GravelSwap: return "New floor (scoop out, pour in)";
@@ -295,6 +296,8 @@ namespace TF
         {
             if (Meta.I.job != null && Meta.I.job.loc == 1 && FishDB.ByName("Red-footed Tortoise") is FishSpecies old)
                 return new List<FishSpecies> { old }; // (Edna's has outlived three husbands)
+            if (Ailments.Get(JobIll).who == Patient.Reptile && VetFolk(rng, b, size, maxR, JobIll) is List<FishSpecies> ill) return ill;
+            if (n == 1 && maxR >= 1 && Oddball(rng, b, false, size, 0.15f, null) is FishSpecies odd) return new List<FishSpecies> { odd };
             var l = TerraSets.Pick(rng, b, size.x > 1.5f && n > 2 ? 2 : 1, 0, Mathf.Max(1, maxR), Mathf.Max(0.16f, size.x * 0.55f));
             if (l.Count == 0) l = TerraSets.Pick(rng, b, 1, 0, 4, 0.4f);
             if (l.Count > 1
@@ -302,6 +305,30 @@ namespace TF
                     && Mathf.Max(l[0].critter.hMin, l[1].critter.hMin) <= Mathf.Min(l[0].critter.hMax, l[1].critter.hMax)))
                 l.RemoveAt(1); // (a salamander and a python can't agree on the thermostat)
             return l;
+        }
+
+        static bool SameClimate(Critter a, Critter b) =>
+            Mathf.Max(a.tMin, b.tMin) <= Mathf.Min(a.tMax, b.tMax) && Mathf.Max(a.hMin, b.hMin) <= Mathf.Min(a.hMax, b.hMax);
+
+        /// <summary>Now and then somebody lives there who is in no book: a goofy land animal that fits the tank, the climate and
+        /// whoever lives there already (null = not this time).</summary>
+        static FishSpecies Oddball(System.Random rng, Biome b, bool pool, Vector3 size, float chance, List<FishSpecies> with)
+        {
+            if (rng.NextDouble() >= chance) return null;
+            var can = new List<FishSpecies>();
+            foreach (var s in FishDB.All)
+            {
+                if (s.critter == null || s.cat == FishCat.Normal || s.critter.biome != b || s.critter.pool != Water.None != pool) continue;
+                if (s.length > Mathf.Max(0.16f, size.x * 0.55f)) continue;
+                if (with != null)
+                {
+                    var all = new List<FishSpecies>(with) { s };
+                    if (Community.Check(all, out _, out _) != Community.Clash.None) continue;
+                    if (with.Exists(o => o.critter is Critter c && !SameClimate(c, s.critter))) continue;
+                }
+                can.Add(s);
+            }
+            return can.Count == 0 ? null : can[rng.Next(can.Count)];
         }
 
         /// <summary>Where the pieces of a terrarium go: the big one to one side, the bowl in front, plants along the wall.</summary>
@@ -347,14 +374,15 @@ namespace TF
                     : 0f, viv ? 0.45f + j.dirt / 255f * 0.35f : 0f, Water.Land, rng.Next(1, 99999), (byte)j.dirt, false);
                 if (viv) jobPool[t.id] = sc.brack ? Water.Brackish : Water.Fresh;
                 // lamps, and in a rainforest maybe rain
-                var gear = TerraGear(rng, biome, false);
+                bool damp = j.Ill != Ailment.None && !j.Has(Task.Climate); // (the vet was called about something else: the air is fine)
+                var gear = TerraGear(rng, biome, damp);
                 bool lampOut = false;
                 if (viv) gear.Insert(0, EquipType.AirPump);
                 foreach (var et in gear)
                 {
                     var ed = ItemDB.LandEquip(et, TerraTier(def.level));
                     if (ed == null) continue;
-                    bool bad = broken > 0 && (et == EquipType.AirPump || et == EquipType.Heater || rng.NextDouble() < 0.35);
+                    bool bad = j.Ill == Ailment.Bone ? et == EquipType.Light : broken > 0 && (et == EquipType.AirPump || et == EquipType.Heater || rng.NextDouble() < 0.35);
                     if (bad)
                     {
                         broken--;
@@ -389,7 +417,11 @@ namespace TF
                 }
                 if (viv)
                 {
-                    foreach (var who in sc.fish) if (FishDB.ByName(who) is FishSpecies w)
+                    var tenants = new List<FishSpecies>();
+                    foreach (var who in sc.fish) if (FishDB.ByName(who) is FishSpecies w) tenants.Add(w);
+                    if (JobIll == Ailment.None && Oddball(new System.Random(j.seed * 7 + t.id), biome, true, spec.size, 0.15f, tenants) is FishSpecies guest)
+                        tenants.Add(guest);
+                    foreach (var w in tenants)
                     {
                         var f = S_SpawnFish(w.id, FC.Tank, t.id,
                             DropSpot(t, w,
@@ -431,7 +463,7 @@ namespace TF
                 // cold if the lamp is out, dried out if nobody sprayed
                 ClimateWant(t, out float wt, out float wh, out _, out _, out _, out _);
                 t.temp = lampOut ? RoomTemp : wt;
-                t.hum = biome == Biome.Desert ? Mathf.Min(wh, RoomHum) : Mathf.Min(wh - 14f, RoomHum + 6f);
+                t.hum = damp ? wh : biome == Biome.Desert ? Mathf.Min(wh, RoomHum) : Mathf.Min(wh - 14f, RoomHum + 6f);
                 S_Climate(t);
             }
             if (j.Viv)

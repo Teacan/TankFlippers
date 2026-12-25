@@ -13,7 +13,7 @@ namespace TF
             Chat = 20, Meta = 21, NpcSpawn = 22, NpcGoal = 23, NpcRemove = 24, NpcSay = 25, PropContent = 26,
             Sound = 27, Popup = 28, DirtClear = 29, Caught = 30, Hose = 31, NpcReact = 32, Air = 33, Lights = 34, Gravel = 35,
             PropParts = 36, Night = 37, Van = 38, Bench = 39, Tiny = 40, Growth = 41, TankMove = 42, Puddle = 43, Ride = 44, Lift = 45,
-            Feed = 46, Backdrop = 47, Climate = 48, HighFive = 49, Radio = 60;
+            Feed = 46, Backdrop = 47, Climate = 48, HighFive = 49, Vet = 53, Radio = 60;
     }
 
     public class TankRt
@@ -101,6 +101,14 @@ namespace TF
         /// <summary>Taken on a night job: selling it raises the police's interest (Meta.heat).</summary>
         public bool hot;
         public Vector3 floorVel;
+        /// <summary>A patient on a treatment job (WorldVet): what it has, whether somebody examined it, whether it got the right remedy,
+        /// and how far it has recovered (1 = healthy again).</summary>
+        public Ailment ill;
+        public bool examined, dosed;
+        public float cure;
+        public bool Sick => ill != Ailment.None && cure < 1f && a.state != FishState.Dead;
+        /// <summary>Server: the recovery everybody knows about.</summary>
+        public float sentCure;
     }
 
     public class PropTag : MonoBehaviour { public int id; }

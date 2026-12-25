@@ -181,6 +181,7 @@ namespace TF
                 case 8: Fx.Splash(p, d, 6); Sfx.At(SfxId.Slap, p); break;
                 case 9: ShrinkBeam.Play(p, d); break;
                 case 10: Rides.HonkFx(p, (PM)Mathf.RoundToInt(d.x)); break;
+                case 11: RemedyFx(p, (Ailment)Mathf.RoundToInt(d.x)); break;
             }
         }
 

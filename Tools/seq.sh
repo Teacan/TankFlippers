@@ -6,6 +6,10 @@
 source "$(dirname "$0")/env.sh"; T="$TOOLS_DIR/out"; : > "$T/seq.txt"
 calm() {
   for i in $(seq 1 60); do
+    # a test of another copy of the project (they have no window): one at a time counts for all of them
+    if [ "$(powershell -NoProfile -Command '@(Get-CimInstance Win32_Process | Where-Object { $_.Name -eq "TankFlippers.exe" -and $_.CommandLine -match "-batchmode" }).Count' | tr -d '\r')" != 0 ]; then
+      cpu="another test is running, ?"; sleep 10; continue
+    fi
     read -r cpu ram <<< "$(powershell -NoProfile -Command '$c=(Get-CimInstance Win32_Processor | Measure-Object LoadPercentage -Average).Average; $r=[int]((Get-CimInstance Win32_OperatingSystem).FreePhysicalMemory/1MB); "$([int]$c) $r"' | tr -d '\r')"
     [ "${cpu:-0}" -lt 75 ] && [ "${ram:-99}" -ge 8 ] && { echo "$cpu% CPU, $ram GB free"; return; }
     sleep 10

@@ -14,7 +14,7 @@ namespace TF
             TableTurn = 49, Shelve = 50, BayBuy = 51, Night = 52, Unboard = 53, Poach = 54,
             VanSeat = 55, VanLeave = 56, VanPose = 57, VanHonk = 58, StoreBuy = 59, CustomOrder = 60, Bench = 61, Tiny = 62,
             Bucket = 63, Mop = 64, Chest = 65, Heist = 66, Lift = 67, SetShelf = 68, PackShelf = 69, CareUse = 70, Look = 71, Backdrop = 72,
-            Mist = 73, FishLine = 91, Radio = 90;
+            Mist = 73, Vet = 77, FishLine = 91, Radio = 90;
     }
 
     public partial class World
@@ -128,6 +128,7 @@ namespace TF
             jobClimate.Clear();
             jobHome.Clear();
             jobPool.Clear();
+            ResetVet();
             jobStockTotal = 0;
             jobBrought.Clear();
             loadNext = 0;
@@ -238,6 +239,7 @@ namespace TF
             PuddleTick(dt);
             foreach (var t in tanks.Values) TickTank(t, dt);
             TickLooseFish(dt);
+            VetTick(dt);
             // water level changes
             waterSendTimer += dt;
             if (waterSendTimer > 0.1f)
@@ -363,7 +365,7 @@ namespace TF
             }
             var lfx = Plants.In(this, t.id);
             float clearRate = (filterOk ? 0.004f : 0f) + 0.0025f * Plants.Stack(lfx[(int)PlantFx.ClearWater]);
-            if (clearRate > 0 && t.level > 0.3f && t.murk > 0) t.murk = Mathf.Max(0, t.murk - dt * clearRate);
+            if (clearRate > 0 && t.level > 0.3f && t.murk > 0 && !Stale(t)) t.murk = Mathf.Max(0, t.murk - dt * clearRate);
             t.plantAir = 1f + 0.8f * Plants.Stack(lfx[(int)PlantFx.MoreAir]);
             t.plantHeal = 1f + 1.5f * Plants.Stack(lfx[(int)PlantFx.Healing]);
             var list = new List<FishAgent>();

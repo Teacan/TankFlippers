@@ -291,6 +291,11 @@ namespace TF
                         Path(p, 0.038f, V(0.55f, 0.68f), V(0.4f, 0.76f), V(0.4f, 0.9f)),
                         Path(p, 0.038f, V(0.5f, 0.45f), V(0.68f, 0.41f), V(0.72f, 0.29f)),
                         Path(p, 0.038f, V(0.46f, 0.47f), V(0.29f, 0.46f), V(0.21f, 0.35f)));
+                case "vet": // (the vet's case: a handle, a cross cut out)
+                    return p =>
+                        Sub(U(Box(p, V(0.5f, 0.42f), V(0.36f, 0.26f), 0.08f), Sub(Box(p, V(0.5f, 0.72f), V(0.17f, 0.11f), 0.06f),
+                            Box(p, V(0.5f, 0.71f), V(0.1f, 0.06f), 0.03f))),
+                            U(Box(p, V(0.5f, 0.42f), V(0.17f, 0.055f), 0.015f), Box(p, V(0.5f, 0.42f), V(0.055f, 0.17f), 0.015f)));
                 case "thermo":
                     return p =>
                         U(Sub(U(Box(p, V(0.42f, 0.6f), V(0.115f, 0.3f), 0.115f), Circle(p, V(0.42f, 0.26f), 0.19f)),
@@ -355,6 +360,8 @@ namespace TF
                 case Task.Heist: return "mask";
                 case Task.Getaway: return "van";
                 case Task.Climate: return "thermo";
+                case Task.Treat: return "vet";
+                case Task.WaterChange: return "drop";
             }
             return "check";
         }

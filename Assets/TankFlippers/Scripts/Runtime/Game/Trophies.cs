@@ -8,7 +8,7 @@ namespace TF
     public enum Stat : byte
     {
         Slaps, HighFives, Shoves, Litres, DecorPlaced, Spent, TanksSold, Getaways, PerfectJobs, Squashed, Netted, Earned, LandJobs, Mists,
-        Scapes, PoolJobs, Worlds, Count
+        Scapes, PoolJobs, Worlds, Cured, Count
     }
 
     /// <summary>Trophies: three tiers each (bronze, silver, gold), worked out from the shared <see cref="Meta"/>, so the
@@ -53,6 +53,7 @@ namespace TF
             D("Nature Scaper", "Complete an aquascape in your own tank: all of its pieces, each in its place.", "❧", "4fae5a", m => m.Get(Stat.Scapes), 1, 5, 15),
             D("Two Worlds", "Finish jobs with a vivarium: land and water in one tank.", "≈", "3fae8a", m => m.Get(Stat.PoolJobs), 1, 5, 15),
             D("Peacekeeper", "Fill a vivarium of your own with three kinds that get along, in the pool and on land.", "☮", "6ac46a", m => m.Get(Stat.Worlds), 1, 4, 10),
+            D("Bedside Manner", "Cure patients on the vet's treatment jobs.", "✚", "1fa39a", m => m.Get(Stat.Cured), 5, 40, 150),
         };
 
         static Def D(string name, string desc, string glyph, string col, Func<Meta, int> v, int a, int b, int c, string unit = "")

@@ -263,6 +263,11 @@ namespace TF
                         S_Toast("You can't throw away the client's " + held.def.name + "!", ToastKind.Warn, from);
                         break;
                     }
+                    if (held != null && Ailments.IsVets(held.def.model))
+                    {
+                        S_Toast("That belongs to Dr. Gill! It's not going in there.", ToastKind.Warn, from);
+                        break;
+                    }
                     if (held != null)
                     {
                         var at = held.T.position;

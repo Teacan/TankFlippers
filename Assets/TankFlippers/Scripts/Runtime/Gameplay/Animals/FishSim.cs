@@ -24,6 +24,8 @@ namespace TF
         public float sentSick;
         /// <summary>In the pool of a vivarium: 0 on its feet (or a fish), 5 swimming, 6 running across the water.</summary>
         public byte wet;
+        /// <summary>How ill it is (treatment jobs): 1 = badly, 0 = fine. Ill animals are slow.</summary>
+        public float weak;
     }
 
     /// <summary>Lightweight deterministic-free fish steering. Runs on the server (or locally for menus).</summary>
@@ -37,7 +39,7 @@ namespace TF
                 if (f.state != FishState.Swim) continue;
                 var sp = f.sp;
                 float baseSpeed = Mathf.Clamp(sp.length * 1.6f, 0.06f, 0.5f) * sp.speed;
-                float maxSpeed = baseSpeed;
+                float maxSpeed = baseSpeed * (1f - 0.55f * f.weak);
                 f.retarget -= dt;
 
                 // ---------------- choose target

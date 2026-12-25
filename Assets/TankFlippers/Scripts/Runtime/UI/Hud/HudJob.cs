@@ -228,6 +228,7 @@ namespace TF
             }
             jobTitle.text = j.title;
             jobSub.text = j.client + " · " + (night ? "Night job"
+                : j.Ill != Ailment.None ? "Treatment"
                 : j.Viv ? "Vivarium"
                 : j.water == Water.Land ? "Terrarium"
                 : salt ? "Saltwater"

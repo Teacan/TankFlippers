@@ -67,6 +67,7 @@ namespace TF
                 case Op.FishSpawn: ApplyFishSpawn(r); break;
                 case Op.FishMove: ApplyFishMove(r); break;
                 case Op.FishRemove: ApplyFishRemove(r); break;
+                case Op.Vet: ApplyVet(r); break;
                 case Op.Strokes: ApplyStrokes(r); break;
                 case Op.DirtSnap: ApplyDirtSnap(r); break;
                 case Op.DirtClear: ApplyDirtClear(r); break;

@@ -14,7 +14,7 @@ def rays(base, tip, dark=None, o=(0, 0, 0), f=46, edge=None):
     o = V(*o)
     def g(P, N): d = P - o; r = np.linalg.norm(d, axis=-1); a = np.arctan2(d[:, 2], -d[:, 1] + 1e-9); C = mix(full(base, P), tip, sstep(0.05, 0.22, r)); C = mix(C, dark or "#1a1a20", sstep(0.45, 0.95, np.sin(a * f)) * 0.22); return edge(P, C) if edge else C
     return g
-def fish(name, st, paint, skins, eyep, fins, sup=2.0, vox=0.0058, tris=3000, extra=None, parts=None):
+def fish(name, st, paint, skins, eyep, fins, sup=2.0, vox=0.0058, tris=3000, extra=None, parts=None, size=256):
     b = Body(); loft(b, st, 0.012, "body", ["body"], sup); b.bone("body", None, (0, 0, 0), (0, 0.3, 0))
     if parts: parts(b)
     ex, ey, ez, er = eyep.pop("at"); b.ell((ex * 1.05, ey, ez), (er * 0.98,) * 3, 0.002, "sock", "body", cut=True, sym=True); m = Model(name); m.body(b, paint, vox, tris, 1.2)
@@ -23,7 +23,7 @@ def fish(name, st, paint, skins, eyep, fins, sup=2.0, vox=0.0058, tris=3000, ext
         sides = (1, -1) if sd and sd[0] else (0,)
         for s in sides: A = np.array(rows) * (V(s, 1, 1) if s else 1); m.add(sheet(A, 0.0021, (s, 0, 0.4) if s else (1, 0, 0)), pt, "body", tag=tag)
     if extra: extra(m, b)
-    return critter(m, skins, 256)
+    return critter(m, skins, size)
 def gill(P, y0, z0, r=0.05): return sstep(0.006, 0.003, np.abs(np.hypot((P[:, 1] - y0) * 1.0, (P[:, 2] - z0) * 0.8) - r)) * (P[:, 1] < y0)
 
 def chili():

@@ -19,11 +19,12 @@ namespace TF
             "Vacuum the gravel", "Scrub decor & plants", "Replace broken equipment", "Refill with the right water",
             "Put the fish back", "Remove junk from the tank", "Add the new decorations", "Swap the gravel (scoop out, pour new)",
             "Pour in the gravel", "Install the new equipment", "Add the client's fish",
-            "Poach fish from the lake", "Steal the prize fish", "Get back to the van and drive off", "Get the climate right"
+            "Poach fish from the lake", "Steal the prize fish", "Get back to the van and drive off", "Get the climate right",
+            "Examine and treat the patients", "Change water until it is clear"
         };
         public static readonly string[] TaskShort = { "Catch fish", "Drain", "Glass inside", "Glass outside", "Gravel", "Decor",
             "Equipment", "Refill", "Return fish", "Junk", "Decorate", "New gravel", "Pour gravel", "Install gear", "Add fish", "Poach",
-            "Heist", "Getaway", "Climate" };
+            "Heist", "Getaway", "Climate", "Treatment", "Fresh water" };
 
         /// <summary>Short task label for job cards (ponds have walls and a bottom, not glass and gravel).</summary>
         public static string TaskShortName(int t, int loc, Water w = Water.Fresh)
@@ -41,6 +42,7 @@ namespace TF
         public static List<int> Order(JobOffer j)
         {
             var l = new List<int>();
+            if (j.Ill != Ailment.None) l.Add((int)Task.Treat);
             if (j.Setup) foreach (int t in SetupOrder)
                 if (j.Has((Task)t)) l.Add(t);
             for (int t = 0; t < (int)Task.Count; t++) if (j.Has((Task)t) && !l.Contains(t)) l.Add(t);
@@ -381,6 +383,7 @@ namespace TF
                         : MakeSetup(at, rng));
                 }
             }
+            VetJobs.Board(m, rng, level);
             if (m.debt <= 0 && m.ended == 0) m.board.Insert(0, Make(11, rng, level));
         }
     }
@@ -518,6 +521,7 @@ namespace TF
 
         public static string CustomerLine(JobOffer j, System.Random rng)
         {
+            if (j.Ill != Ailment.None && rng.NextDouble() < 0.7) return VetJobs.Line(j, rng);
             if (j.water == Water.Land) return TerraJobs.Line(j, rng);
             string[][] lines =
             {

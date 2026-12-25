@@ -213,6 +213,7 @@ namespace TF
             last = null;
             Shore();
             Pool();
+            Goofy();
         }
 
         /// <summary>Who lives where land and water meet (vivariums, docs/VIVARIUMS.md). `w` = what water is to it, `pool` = the pool it
@@ -313,6 +314,42 @@ namespace TF
                 "Cleans all day with ten tiny hands. You could learn something.");
             P("Blue Velvet Shrimp", "Neocaridina davidi 'Blue'", Fw, U, "CherryShrimp", "blue", 0.045f, 0.25f, 0.2f, Behave.Bottom, 0.45f, 18, 23f, "#1E4AC8", "#3C78E8", "#BFD4FF",
                 "The same cleaner in evening wear.");
+        }
+
+        /// <summary>Two more oddballs for every kind of home (Tools/blender/g_goofy.py). New ones go after these: saves count them.</summary>
+        static void Goofy()
+        {
+            const CritKind Li = CritKind.Lizard, Fr = CritKind.Frog, To = CritKind.Tortoise;
+            const Behave No = Behave.Normal, La = Behave.Lazy;
+            const Diet In = Diet.Insects, Sa = Diet.Salad, Mi = Diet.Mice;
+            void Swims() { last.water = 2; last.pool = Water.Fresh; }
+            FishSpecies P(string name, string latin, Rarity r, string model, float len, float h, float wd, Behave b, float speed, string a, string c, string d, string desc)
+            {
+                var s = FishDB.N(name, latin, Water.Fresh, r, Go, desc).Shape(Body.Fish, len, h, wd).Col(a, c, d).B(b, speed);
+                s.blend = model;
+                s.tempC = 24f;
+                return s;
+            }
+
+            // aquarium
+            P("Snorkel Bass", "Micropterus touristicus", R, "SnorkelBass", 0.17f, 0.62f, 0.42f, La, 0.8f, "#4FB89A", "#FFD21E", "#FF7A1E",
+                "Can't swim, doesn't trust gills. Wears a mask, a snorkel and a rubber duck. Please don't tell the others.");
+            P("Taxi Boxfish", "Ostracion taximeter", E, "TaxiBoxfish", 0.16f, 0.5f, 0.32f, No, 1.3f, "#FFC61A", "#1B1B20", "#FFFFFF",
+                "Takes the long way round the castle. The meter is running, and so are the wheels.");
+            // terrarium
+            A("Caravan Tortoise", "Testudo campingplatzii", E, Go, "CaravanTortoise", To, De, Sa, 0.3f, 0.5f, La, 23, 30, 34, 30, 55, false, false,
+                "Took 'mobile home' at its word. Sleeps two, has an awning and satellite TV, top speed: Thursday.");
+            A("Viking Dragon", "Pogona ragnarokii", E, Go, "VikingDragon", Li, De, In, 0.36f, 0.9f, No, 21, 29, 38, 30, 50, false, false,
+                "Discovered the food bowl five hundred years before anybody else. The beard is braided every Saturday.");
+            // vivarium
+            A("Lifeguard Frog", "Rana salvavidas", R, Go, "LifeguardFrog", Fr, Ra, In, 0.13f, 0.9f, No, 22, 29, 0, 60, 90, false, false,
+                "No running at the pool. No diving. No eating the shrimp. Has never got its own hair wet.");
+            Swims();
+            A("Handbag Caiman", "Paleosuchus coco", E, Go, "HandbagCaiman", Li, Ra, Mi, 0.5f, 0.7f, La, 25, 32, 34, 65, 90, false, false,
+                "The hat is straw, the pearls are real, and the handbag is genuine tourist. Do not ask which one.");
+            Swims();
+            lastSp = null;
+            last = null;
         }
 
         /// <summary>The climate an enclosure should have for the animals in it: where their ranges meet (or the middle, if they never

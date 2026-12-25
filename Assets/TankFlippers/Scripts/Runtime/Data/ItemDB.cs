@@ -250,7 +250,31 @@ namespace TF
             Terra();
             Scapes();
             Vivs();
+            Vet();
         }
+
+        /// <summary>The vet's case and its six remedies (docs/VET.md). Not for sale: Dr. Gill lends them out for treatment jobs.</summary>
+        static void Vet()
+        {
+            VetCase = Add("Vet's Case", ItemCat.Part, PM.VetCase, 0, 0, 0, "Six remedies, and a chart in the lid that says which one is for what. Property of Dr. Gill.").Hide().Ld().id;
+            Vt(PM.VetDrops, "Blue drops for the water. One bottle treats the whole tank.");
+            Vt(PM.VetJar, "Sprinkle it into the water. Smells of hospital.");
+            Vt(PM.VetSyringe, "Strong bones by the millilitre. No needle, promise.");
+            Vt(PM.VetSoak, "A lukewarm soak that loosens old skin. Do not pull!");
+            Vt(PM.VetSpray, "A fine purple mist against fungus.");
+            Vt(PM.VetGel, "Dab it on. The frog will look at you. That's normal.");
+        }
+
+        static void Vt(PM m, string desc)
+        {
+            var a = Ailments.CuredBy(m);
+            remedy[(int)a] = Add(Ailments.Get(a).brew, ItemCat.Part, m, 0, 0, 0, desc).Hide().Ld().id;
+        }
+
+        public static int VetCase;
+        static readonly int[] remedy = new int[(int)Ailment.Count];
+        /// <summary>The remedy from the vet's case that helps against this illness.</summary>
+        public static int Remedy(Ailment a) => remedy[(int)a];
 
         /// <summary>The vivariums: pieces for the shore, the pump, tanks with a pool in them (docs/VIVARIUMS.md).</summary>
         static void Vivs()

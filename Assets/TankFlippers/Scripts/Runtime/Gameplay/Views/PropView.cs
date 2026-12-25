@@ -71,6 +71,7 @@ namespace TF
             if (m == PM.FishBag) BagView.Attach(this);
             if (m == PM.CritterBox) BoxView.Attach(this);
             if (PropArt.HasLid(m)) ChestView.Attach(this, m, brk);
+            if (m == PM.VetCase) VetCaseView.Attach(this);
             swayAmp = IsPlant(m) && !Stiff(m) && !PropArt.IsNatural(m) ? 2.5f : 0f;
             sway = Random.value * 10f;
         }

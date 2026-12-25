@@ -75,6 +75,7 @@ namespace TF
             var m = p.def.model;
             if (m == PM.TCarrier || m == PM.CritterBox) { g = new Vector3(0, 0.222f, 0); s.curl = 0.9f; } // (the handle on the lid)
             else if (m == PM.Bucket) g = new Vector3(0, 0.445f, 0.042f);                       // the grip on top of the wire bail
+            else if (m == PM.VetCase) g = new Vector3(0, 0.209f, 0);                      // the grip on the lid
             else if (m == PM.TableCase) g = new Vector3(0, 0.528f, 0);                    // the leather handle
             else if (m == PM.FishBag) { g = new Vector3(0, 0.183f, 0); s.curl = 0.95f; }  // the knot
             // the sack's tied neck
@@ -207,7 +208,7 @@ namespace TF
         // ================================================================== first person
 
         /// <summary>Some things show their carrier the front: a display tray full of fish food.</summary>
-        public static float Turn(PropRt p) => p.def.cat == ItemCat.Care || p.def.backdrop >= 0 ? 180f : 0f;
+        public static float Turn(PropRt p) => p.def.cat == ItemCat.Care || p.def.backdrop >= 0 || Ailments.IsVets(p.def.model) ? 180f : 0f;
 
         /// <summary>Where the local player's held prop sits: in view, in front of the eye, leaning with the view a
         /// little (look down and it comes along), bobbing with the steps.</summary>

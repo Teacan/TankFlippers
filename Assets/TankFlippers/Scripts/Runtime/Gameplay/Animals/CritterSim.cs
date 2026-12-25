@@ -136,6 +136,8 @@ namespace TF
         /// does.</summary>
         static float Wade(FishSpecies s) => Mathf.Max(0.006f, s.length * s.critter.Tall * 0.42f);
 
+        static bool Caiman(Critter c) => c.model == "DwarfCaiman" || c.model == "HandbagCaiman";
+
         static float Sink(FishSpecies s)
         {
             float L = s.length;
@@ -146,7 +148,7 @@ namespace TF
                 case CritKind.Frog: return L * 0.24f;
                 case CritKind.Skipper: return L * 0.15f;
                 case CritKind.Lizard:
-                    return L * (s.critter.model == "DwarfCaiman" ? 0.1f : s.critter.model == "FireBellyNewt" ? 0.09f : 0.085f);
+                    return L * (Caiman(s.critter) ? 0.1f : s.critter.model == "FireBellyNewt" ? 0.09f : 0.085f);
                 default: return L * s.critter.Tall * 0.5f;
             }
         }
@@ -160,7 +162,9 @@ namespace TF
                 case "FireBelliedToad": return 0.5f;
                 case "Mudskipper": return 0.3f;
                 case "WaterDragon": return 0.18f;
-                case "DwarfCaiman": return 0.62f;
+                case "DwarfCaiman":
+                case "HandbagCaiman": return 0.62f;
+                case "LifeguardFrog": return 0.45f;
                 case "MuskTurtle": return 0.85f;
                 case "LochMess": return 0.9f;
                 default: return c.kind == CritKind.Turtle ? 0.6f : c.kind == CritKind.Crab ? 0.35f : 0f;
@@ -175,7 +179,8 @@ namespace TF
                 case "FireBellyNewt": return d < 0.25 ? 0 : d < 0.55 ? 0.5f : 1f;
                 case "MuskTurtle": return d < 0.2 ? 0 : 1f;
                 case "LochMess": return d < 0.72 ? 0 : 0.8f;
-                case "DwarfCaiman": return d < 0.8 ? 0 : 1f;
+                case "DwarfCaiman":
+                case "HandbagCaiman": return d < 0.8 ? 0 : 1f;
                 default: return c.kind == CritKind.Turtle ? d < 0.5 ? 0 : d < 0.75 ? 0.5f : 1f : 0f;
             }
         }
@@ -285,7 +290,7 @@ namespace TF
             }
 
             // ---------------- the net
-            float max = TopSpeed(sp), fear = 0;
+            float max = TopSpeed(sp) * (1f - 0.6f * a.weak), fear = 0;
             Vector3 away = Vector3.zero;
             bool bold = sp.behave == Behave.Aggressive || sp.behave == Behave.Biter;
             if (threat.HasValue)

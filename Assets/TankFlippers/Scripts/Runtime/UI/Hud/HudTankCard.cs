@@ -187,6 +187,7 @@ namespace TF
                 if (s.Length == 0) return;
                 pl += (plLines++ > 0 ? "\n" : "") + s;
             }
+            Line(PatientsLine(tk));
             Line(wants);
             if (tk.Land) Line(Company(tk));
             Line(grow);
@@ -231,6 +232,16 @@ namespace TF
             else if (n == 0 && dead == 0)
                 foot = "<color=#ffffffaa>no fish</color>" + (tk.murk > 0.15f ? "  <color=#d8c890>cloudy</color>" : "");
             cardFoot.text = foot;
+        }
+
+        /// <summary>Treatment jobs: the diagnosis (once somebody examined them) and how far the cure is.</summary>
+        static string PatientsLine(TankRt t)
+        {
+            var ill = World.I.Patients(FC.Tank, t.id, out int all, out int unseen, out int waiting, out int well);
+            if (ill == Ailment.None) return "";
+            if (unseen > 0) return "<color=#7fe8dc>✚ " + all + (all == 1 ? " patient" : " patients") + ", not examined yet</color>";
+            var d = Ailments.Get(ill);
+            return "<color=#7fe8dc>✚ " + d.name + "</color>  <color=#ffffffb0>" + (well == all ? "cured" : waiting > 0 ? waiting + " to treat" : well + " of " + all + " cured") + "</color>";
         }
 
         /// <summary>A line about the company in a vivarium: who has a complaint, or that everybody is happy. (Terrariums only mention a
