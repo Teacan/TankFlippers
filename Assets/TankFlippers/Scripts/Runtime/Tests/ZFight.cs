@@ -5,8 +5,9 @@ using UnityEngine;
 namespace TF
 {
     /// <summary>Finds z-fighting (-tf_test zfight): triangles of different colours that lie on top of each other in the same plane
-    /// and face the same way. -tf_loc N = that location only (default: the shop with the town, then every job), -tf_what props =
-    /// every prop model, tool and vehicle on its own. Prints the worst overlaps with their object names and "ZFIGHT n".</summary>
+    /// and face the same way. -tf_from -tf_to = which places (0 = the shop with the town, then every job), -tf_what props =
+    /// every prop model, tool and vehicle on its own. Prints the worst overlaps with their object names, how much of each can be seen
+    /// (the rest is inside or behind something) and "ZFIGHT n" = the pairs in sight.</summary>
     public static class ZFight
     {
         struct Tri
@@ -21,9 +22,18 @@ namespace TF
         class Hit
         {
             public string key;
-            public float area;
+            public float area, big;
             public int n;
             public Vector3 at;
+            public string cols;
+            public float open; // the part of the area that can be seen at all
+            public readonly List<Spot> spots = new List<Spot>();
+        }
+
+        struct Spot
+        {
+            public Vector3 p, n;
+            public float area;
             public string cols;
         }
 
@@ -137,9 +147,15 @@ namespace TF
                 if (!hits.TryGetValue(key, out var h))
                     hits[key] = h = new Hit
                         { key = key, cols = "#" + ColorUtility.ToHtmlStringRGB(A.col) + "/#" + ColorUtility.ToHtmlStringRGB(B.col) };
-                if (ar > h.area) h.at = at;
+                if (ar > h.big)
+                {
+                    h.big = ar;
+                    h.at = at;
+                }
                 h.area += ar;
                 h.n++;
+                h.spots.Add(new Spot { p = at, n = A.n, area = ar,
+                    cols = ColorUtility.ToHtmlStringRGB(A.col) + "/" + ColorUtility.ToHtmlStringRGB(B.col) });
             }
             foreach (var kv in buckets)
             {
@@ -154,20 +170,117 @@ namespace TF
                     foreach (var j in up) Pair(tris[i], tris[j]);
             }
             var r = new List<Hit>(hits.Values);
-            r.Sort((x, y) => y.area.CompareTo(x.area));
+            Look(r);
+            r.Sort((x, y) => y.open != x.open ? y.open.CompareTo(x.open) : y.area.CompareTo(x.area));
             return r;
+        }
+
+        const float Free = 0.5f; // a place is seen when one of nine directions out of the face is clear this far
+
+        /// <summary>Works out how much of each overlap can be seen: the bottom of a closed tub on its shelf flickers for nobody.</summary>
+        static void Look(List<Hit> hits)
+        {
+            var at = new List<Spot>();
+            foreach (var h in hits) at.AddRange(h.spots);
+            if (at.Count == 0) return;
+            var near = new List<int>[at.Count];
+            for (int i = 0; i < near.Length; i++) near[i] = new List<int>();
+            // the faces round each place, by way of a grid of one metre (a town has nine million of them)
+            var grid = new Dictionary<Vector3Int, List<int>>();
+            for (int i = 0; i < at.Count; i++) foreach (var c in Cells(at[i].p - Vector3.one * Free, at[i].p + Vector3.one * Free))
+                {
+                    if (!grid.TryGetValue(c, out var l)) grid[c] = l = new List<int>();
+                    l.Add(i);
+                }
+            var every = new List<int>();
+            for (int i = 0; i < at.Count; i++) every.Add(i);
+            for (int k = 0; k < tris.Count; k++)
+            {
+                var t = tris[k];
+                Vector3 lo = Vector3.Min(t.a, Vector3.Min(t.b, t.c)), hi = Vector3.Max(t.a, Vector3.Max(t.b, t.c)), ext = hi - lo;
+                void Try(List<int> places)
+                {
+                    foreach (int i in places)
+                    {
+                        var p = at[i].p;
+                        if (lo.x > p.x + Free || hi.x < p.x - Free || lo.y > p.y + Free || hi.y < p.y - Free || lo.z > p.z + Free
+                            || hi.z < p.z - Free || near[i].Count > 0 && near[i][near[i].Count - 1] == k)
+                            continue;
+                        near[i].Add(k);
+                    }
+                }
+                if (ext.x + ext.y + ext.z > 6f) Try(every);
+                else foreach (var c in Cells(lo, hi)) if (grid.TryGetValue(c, out var l)) Try(l);
+            }
+            var open = new bool[at.Count];
+            System.Threading.Tasks.Parallel.For(0, at.Count, i =>
+            {
+                var n = at[i].n;
+                var u = Vector3.Cross(n, Mathf.Abs(n.y) < 0.9f ? Vector3.up : Vector3.right).normalized;
+                var v = Vector3.Cross(n, u);
+                int clear = 0, within = 0;
+                for (int k = 0; k < 9; k++)
+                {
+                    float a = k * Mathf.PI * 0.5f + (k > 4 ? 0.785f : 0f), lean = k == 0 ? 0f : k > 4 ? 1.2f : 0.7f;
+                    var d = n * Mathf.Cos(lean) + (u * Mathf.Cos(a) + v * Mathf.Sin(a)) * Mathf.Sin(lean);
+                    int side = First(at[i].p + n * 0.002f, d, near[i]);
+                    if (side == 0) clear++;
+                    if (side < 0) within++;
+                }
+                // (rays that meet the back of a face start inside something solid: a partition, a box)
+                open[i] = clear > 0 && within < 3;
+            });
+            int no = 0;
+            foreach (var h in hits) foreach (var s in h.spots) if (open[no++]) h.open += s.area;
+        }
+
+        static IEnumerable<Vector3Int> Cells(Vector3 lo, Vector3 hi)
+        {
+            Vector3Int a = Vector3Int.FloorToInt(lo), b = Vector3Int.FloorToInt(hi);
+            for (int x = a.x; x <= b.x; x++) for (int y = a.y; y <= b.y; y++) for (int z = a.z; z <= b.z; z++)
+                        yield return new Vector3Int(x, y, z);
+        }
+
+        /// <summary>What a ray meets first: 0 nothing, 1 the front of a face, -1 the back of one.</summary>
+        static int First(Vector3 o, Vector3 d, List<int> among)
+        {
+            float best = Free;
+            int side = 0;
+            foreach (int k in among)
+            {
+                var t = tris[k];
+                float dn = Vector3.Dot(d, t.n);
+                if (Mathf.Abs(dn) < 1e-5f) continue;
+                float s = (t.d - Vector3.Dot(o, t.n)) / dn;
+                if (s <= 0f || s >= best || !In(o + d * s, t)) continue;
+                best = s;
+                side = dn < 0f ? 1 : -1;
+            }
+            return side;
+        }
+
+        /// <summary>Where else, for the worst ones (biggest first).</summary>
+        static string Places(Hit h)
+        {
+            h.spots.Sort((x, y) => y.area.CompareTo(x.area));
+            string s = "  places:";
+            for (int i = 0; i < h.spots.Count && i < 8; i++)
+                s += " " + (h.spots[i].area * 1e4f).ToString("0") + h.spots[i].p.ToString("0.00") + h.spots[i].cols;
+            return s;
         }
 
         static int Report(string where, int max = 40)
         {
             var r = Scan();
-            Debug.Log("[TFTest] == " + where + ": " + tris.Count + " triangles, " + r.Count + " overlapping pairs");
+            int seen = 0;
+            foreach (var h in r) if (h.open > 0.0005f) seen++;
+            Debug.Log("[TFTest] == " + where + ": " + tris.Count + " triangles, " + r.Count + " overlapping pairs, " + seen + " in sight");
             for (int i = 0; i < r.Count && i < max; i++)
-                Debug.Log("[TFTest] Z " + (r[i].area * 1e4f).ToString("0.0") + " cm2 x" + r[i].n + "  " + r[i].key + "  "
-                    + r[i].at.ToString("0.00") + " " + r[i].cols);
+                Debug.Log("[TFTest] Z " + (r[i].open * 1e4f).ToString("0.0") + " cm2 in sight of " + (r[i].area * 1e4f).ToString("0.0")
+                    + " x" + r[i].n + "  " + r[i].key + "  " + r[i].at.ToString("0.00") + " " + r[i].cols + (i < 3 ? Places(r[i]) : ""));
             tris.Clear();
             names.Clear();
-            return r.Count;
+            return seen;
         }
 
         static void Gather(float range)
@@ -193,7 +306,7 @@ namespace TF
 
         public static IEnumerator Run()
         {
-            int sum = 0;
+            int sum = 0, lost = 0;
             if (Boot.Arg("what") == "props")
             {
                 yield return null;
@@ -243,12 +356,18 @@ namespace TF
                 {
                     if (!Locations.IsDayJob(loc)) continue;
                     yield return TestBot.GoTo(loc);
+                    if (World.I.locId != loc)
+                    {
+                        lost++;
+                        Debug.Log("[TFTest] never got to " + loc + ", still at " + World.I.locId + "  FAIL");
+                        continue;
+                    }
                     Gather(loc >= 16 ? 60f : 22f);
                     sum += Report("loc " + loc);
                 }
             }
             Debug.Log("[TFTest] faces lifted " + MB.Lifted + " in " + MB.LiftMs.ToString("0") + " ms");
-            Debug.Log("[TFTest] ZFIGHT " + sum);
+            Debug.Log("[TFTest] ZFIGHT " + sum + (lost > 0 ? "  FAIL: " + lost + " places not looked at" : ""));
             Application.Quit();
         }
     }

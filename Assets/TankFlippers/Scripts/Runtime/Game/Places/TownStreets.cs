@@ -173,9 +173,11 @@ namespace TF
                 var e = net.edges[ei];
                 float c0 = net.DrawClear(e.a), c1 = net.DrawClear(e.b);
                 var mid = RoadNet.Sub(e.pts, e.cum, c0, e.len - c1);
-                Ribbon(mb, mid, -Hf, Hf, 0f, asphalt);
-                Ribbon(mb, mid, Hf - 0.32f, Hf - 0.22f, 0.003f, line);
-                Ribbon(mb, mid, -Hf + 0.22f, -Hf + 0.32f, 0.003f, line);
+                // (cut along the lines on it: in a bend on a slope one wide strip comes up through them here and there)
+                var cuts = new[] { -Hf, -Hf + 0.22f, -Hf + 0.32f, 0f, Hf - 0.32f, Hf - 0.22f, Hf };
+                for (int i = 0; i + 1 < cuts.Length; i++) Ribbon(mb, mid, cuts[i], cuts[i + 1], 0f, asphalt);
+                Ribbon(mb, mid, Hf - 0.32f, Hf - 0.22f, 0.008f, line);
+                Ribbon(mb, mid, -Hf + 0.22f, -Hf + 0.32f, 0.008f, line);
                 Dashes(mb, mid, 0f, 2f, 2f, 0.14f, line);
                 // kerbs and sidewalks on both sides
                 foreach (var sg in new[] { 1f, -1f })
@@ -193,7 +195,7 @@ namespace TF
                     var sd = new Vector3(d.z, 0, -d.x).normalized;
                     foreach (var sg in new[] { 1f, -1f })
                     {
-                        mb.Push(p + sd * sg * (Hf + 0.14f + (Wk - 0.14f) * 0.5f) + Vector3.up * 0.037f, Quaternion.LookRotation(d));
+                        mb.Push(p + sd * sg * (Hf + 0.14f + (Wk - 0.14f) * 0.5f) + Vector3.up * 0.038f, Quaternion.LookRotation(d));
                         mb.Box(Vector3.zero, new Vector3(Wk - 0.14f, 0.004f, 0.025f), joint);
                         mb.Pop();
                     }

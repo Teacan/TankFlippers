@@ -391,9 +391,9 @@ namespace TF
                     prompt = In.LMB
                         ? "Move the mouse to " + (tool == ToolId.GravelVac ? "work the gravel" : full ? "smear it around" : "scrub")
                         : "[Hold LMB] " + (tool == ToolId.GravelVac ? "Push the vac into the gravel" : "Press it on and scrub");
+                else prompt = "[LMB] Blast";
                 if (to.behindGlass != null && !In.LMB)
                     prompt2 = Lines(prompt2, "The " + to.behindGlass.def.name + " is dirty: shrink in to scrub it, or take it out");
-                else prompt = "[LMB] Blast";
             }
             else
             {

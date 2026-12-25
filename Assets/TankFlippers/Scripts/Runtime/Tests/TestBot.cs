@@ -93,11 +93,19 @@ namespace TF
         /// <summary>Straight to a job at a location (helper for the picture and scan tests).</summary>
         public static IEnumerator GoTo(int loc)
         {
+            // (there is no way from one job straight to the next: a test that didn't go home first looked at the same place 16 times)
+            if (World.I.locId != 0)
+            {
+                Cmd(w => w.B(TF.Cmd.Abandon));
+                for (float t = 0; t < 15f && World.I.locId != 0; t += Time.deltaTime) yield return null;
+                yield return new WaitForSeconds(1f);
+            }
             Meta.I.board.Insert(0, Jobs.Make(loc, new System.Random(5 + loc), Meta.I.Level));
             Cmd(w => w.B(TF.Cmd.AcceptJob).I(0));
             yield return new WaitForSeconds(0.3f);
             Cmd(w => w.B(TF.Cmd.Travel).I(1));
-            yield return new WaitForSeconds(2.5f);
+            for (float t = 0; t < 15f && World.I.locId != loc; t += Time.deltaTime) yield return null;
+            yield return new WaitForSeconds(1f);
             HUD.CloseAllPopups();
         }
 

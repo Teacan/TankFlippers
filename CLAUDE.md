@@ -117,7 +117,8 @@ Tools/run.sh -tf_test looks            # every wallpaper and floor, shop and bac
 Tools/run.sh -tf_test toollook -tf_what hand # every hand tool in every tier (th_*); -tf_what use = sponge, brush, vac, net at work (tu_*); water = siphon, washer, hose, mop (tw_*): TOOLLOOK OK / FAIL
 TF_MODE=tool Tools/lan.sh              # two players: the client uses every tool, the host watches (tc_*): TOOLHOST OK, identical "sums"
 TF_MODE=five Tools/lan.sh              # two players: high fives (who's first, both at once, tools, a box, too far away; from both eyes and the side: five_N_h/j0..3): FIVEHOST OK, FIVEJOIN OK; TF_MODE=fivechars = all twelve characters in pairs
-Tools/run.sh -tf_test zfight           # lists faces that share a plane (z-fighting), biggest overlap first (-tf_what props = every model on its own; -tf_loc N = one location)
+Tools/run.sh -tf_test zfight           # lists faces that share a plane (z-fighting), those in sight first (-tf_what props = every model on its own; -tf_from -tf_to = places, 0 = shop and town)
+python Tools/blender/check_out.py      # are parts of the Blender models inside out (the game draws only the front of a face, Blender shows both): INSIDE OUT 0 OK / FAIL
 Tools/radio.sh                         # the radio in seven parts, one after the other, aloud (~6 min): every song audible, rotation, knobs, day / night / chase, pictures, two players in sync: RADIO OK per part, RADIO SYNC OK
 Tools/run.sh -tf_test title            # title screen screenshot + does a pointer hit every menu entry: MENU OK (-tf_ui 1.25 = another UI scale, works in every test)
 Tools/run.sh -tf_test showcase|fish    # tank showcase / fish gallery (-tf_page N)

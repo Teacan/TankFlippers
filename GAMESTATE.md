@@ -812,6 +812,14 @@ Measured with `perf -tf_what places` (RX 6950 XT, High, 1080p), before → after
   (dirt masks are worked out on all cores, fish are modelled behind the title screen), every later trip 0.12 to 0.3 s.
 * ✅ The new rooms run at 200 to 430 fps. Nothing else needed work: the parts left over cost 0.1 to 0.5 ms each.
 
+### Found while testing the 25 points (2026-12-25)
+* ✅ **Cups, tins, bottles and tubs were inside out** (68 Blender models, some of them since the terrariums): the game draws only the front of a face, so you looked through the near wall at the far one; labels and hoops were
+  missing and the bottoms flickered on their tables. `lathe` in `Tools/blender/tflib.py` now winds outwards whichever way the profile runs, the models are turned round, `python Tools/blender/check_out.py` checks all of them.
+* ✅ **`-tf_test zfight` had checked the first job 16 times** (there is no way from one job straight to the next). It goes home in between, fails when it doesn't arrive, and measures how much of an overlap can be seen: the jobs'
+  own rooms are clean, the town has about 60 small spots left (window boxes of far houses, door rails, two patches of road line of about 25 x 30 cm).
+* ✅ Road lines no longer sink into the asphalt in bends on a slope (the asphalt is cut along them), stop and give-way lines at crossings follow the slope. Sponge, brush and gravel vac said "Blast" (the washer's prompt) instead of "Press it on and scrub".
+* ✅ A tool that changed its look (a sponge getting dirty) could fill the whole screen for one picture.
+
 ### Droppings can be picked up (owner, 2026-12-25: "how do I get rid of the animals' droppings?")
 * ✅ **You couldn't.** Empty hands stopped at the pane, and no spot in front of a tank lets you look over the rim down to the floor (0 of 9 spots, any height). The tests had never noticed: they took the droppings out by command. Now empty hands
   take droppings, shed skins and rubbish (old boots, cans, socks in aquariums) through the front: look at it, [E], then [E] at the trash can (`PlayerTools.JunkNear`; a near miss counts, decor in front doesn't matter). The lid swings up.
