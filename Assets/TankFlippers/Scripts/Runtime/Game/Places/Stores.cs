@@ -545,11 +545,8 @@ namespace TF
             EnvArt.Obj("Barrel", EnvArt.Barrel(C("2a6ab0")), root, new Vector3(126.6f, 0, -0.8f), 0);
             EnvArt.Obj("Plant", EnvArt.PottedPlant(rng, 1.2f), root, new Vector3(X0 + 0.7f, 0, Z1 - 0.7f), 0);
             // a Glass Act van in the yard
-            var gv = new MB();
-            TownArt.Car(gv, C("f4f6f8"), 3);
-            gv.Box(new Vector3(0.88f, 0.9f, 0), new Vector3(0.02f, 0.3f, 2.6f), C("2a6ab0"));
-            gv.Box(new Vector3(-0.88f, 0.9f, 0), new Vector3(0.02f, 0.3f, 2.6f), C("2a6ab0"));
-            Put(gv, new Vector3(124f, 0, 8.3f), 90);
+            CarArt.Park(townSolids, CarArt.Full(3, C("2a6ab0"), CarArt.Extra.Luggage), new Vector3(124f, 0, 8.3f) + lotOff,
+                Quaternion.Euler(0, 90, 0));
             Solid(new Vector3(124f, 0.75f, 8.3f), new Vector3(4.6f, 1.5f, 1.8f));
         }
 

@@ -216,6 +216,9 @@ namespace TF
             // siphon: a squeeze bulb in the hand, hose leading off towards the tank and down to the floor
             Color32 rubber = H("b8302a"), hose = H("3a6ad0");
             // a fat ribbed bulb between two brass valves, an arrow for the way the water goes
+            // (a part of its own: it is squeezed flat, see ViewModel)
+            var body = mb;
+            mb = new MB();
             mb.Push(Vector3.zero, Quaternion.Euler(90, 0, 0));
             var bp = new System.Collections.Generic.List<Vector2>();
             for (int i = 0; i <= 14; i++)
@@ -225,17 +228,22 @@ namespace TF
                     + 0.0022f * Mathf.Cos(u * Mathf.PI * 8f), -0.075f + u * 0.15f));
             }
             mb.Lathe(bp, 18, rubber);
+            mb.Pop();
+            var bulb = mb;
+            mb = body;
+            mb.Push(Vector3.zero, Quaternion.Euler(90, 0, 0));
             foreach (var s in new[] { -1f, 1f })
             {
                 mb.Cylinder(new Vector3(0, s * 0.086f - 0.013f, 0), 0.026f, 0.0235f, 0.0235f, 14, ToolKit.Brass);
                 mb.Torus(new Vector3(0, s * 0.086f, 0), 0.0235f, 0.0045f, 16, 6, ToolKit.Brass);
             }
             mb.Pop();
-            mb.Tube(new[] { new Vector3(0, 0.0475f, -0.03f), new Vector3(0, 0.0485f, 0.012f) }, new[] { 0.0045f, 0.0045f }, 7,
+            bulb.Tube(new[] { new Vector3(0, 0.0475f, -0.03f), new Vector3(0, 0.0485f, 0.012f) }, new[] { 0.0045f, 0.0045f }, 7,
                 ToolKit.Cream);
-            mb.Tube(new[] { new Vector3(0, 0.0485f, 0.008f), new Vector3(0, 0.045f, 0.034f) }, new[] { 0.012f, 0.0005f }, 8,
+            bulb.Tube(new[] { new Vector3(0, 0.0485f, 0.008f), new Vector3(0, 0.045f, 0.034f) }, new[] { 0.012f, 0.0005f }, 8,
                 ToolKit.Cream);
-            if (tier >= 2) mb.Torus(new Vector3(0, 0, 0), 0.0465f, 0.005f, 20, 6, accent);
+            if (tier >= 2) bulb.Torus(new Vector3(0, 0, 0), 0.0465f, 0.005f, 20, 6, accent);
+            Mats.MakeObj("Bulb", bulb.ToMesh("siphon_bulb"), mat, root.transform, false);
             var fwd = IconMode ? new System.Collections.Generic.List<Vector3>
                 { new Vector3(0, 0, 0.09f), new Vector3(0, 0.01f, 0.16f), new Vector3(-0.02f, 0.05f, 0.26f),
                     new Vector3(-0.06f, 0.1f, 0.36f) }

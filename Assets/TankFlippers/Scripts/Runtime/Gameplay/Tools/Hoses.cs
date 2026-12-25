@@ -16,6 +16,11 @@ namespace TF
         /// <summary>Corrugated hose (gravel vac), and bulges of water running along it from the start to the end (0 = still).</summary>
         public bool ribbed;
         public float pulse;
+        /// <summary>How far the water stands in it, from the start (0..1; below 0 = not shown), and where a fat gulp of it is just
+        /// now.</summary>
+        public float fill = -1f, slug = -1f;
+        public Color32 water = new Color32(140, 214, 255, 255);
+        readonly List<Color32> cols = new List<Color32>(256);
 
         public static HoseLine Create(string name, Transform parent, Color32 c, float radius)
         {
@@ -47,8 +52,9 @@ namespace TF
             {
                 Vector3 p0 = world[Mathf.Max(0, i - 1)], p1 = world[i], p2 = world[i + 1], p3 = world[Mathf.Min(world.Count - 1, i + 2)];
                 float len = (p2 - p1).magnitude;
-                float step = ribbed ? 0.022f : pulse > 0.01f ? 0.045f : 0.12f;
-                int steps = Mathf.Clamp(Mathf.CeilToInt(len / step), 1, ribbed || pulse > 0.01f ? 60 : 8);
+                bool live = pulse > 0.01f || fill > 0;
+                float step = ribbed ? 0.022f : live ? 0.03f : 0.12f;
+                int steps = Mathf.Clamp(Mathf.CeilToInt(len / step), 1, ribbed || live ? 60 : 8);
                 for (int s = 0; s < steps; s++)
                 {
                     float t = s / (float)steps;
@@ -61,7 +67,9 @@ namespace TF
             // drop near-duplicate points (they break the tube frames)
             for (int i = pts.Count - 2; i >= 1; i--) if ((pts[i] - pts[i + 1]).sqrMagnitude < 1e-6f) pts.RemoveAt(i);
             if (pts.Count < 2) { Hide(); return; }
-            float run = 0f;
+            float run = 0f, all = 0f;
+            for (int i = 1; i < pts.Count && fill >= 0; i++) all += (pts[i] - pts[i - 1]).magnitude;
+            cols.Clear();
             for (int i = 0; i < pts.Count; i++)
             {
                 if (i > 0) run += (pts[i] - pts[i - 1]).magnitude;
@@ -71,10 +79,17 @@ namespace TF
                     float w = Mathf.Max(0f, Mathf.Sin(run * 21f - Time.time * 15f));
                     r *= 1f + pulse * 0.34f * w * w * w;
                 }
+                if (fill >= 0)
+                {
+                    // the water shows through the hose, with a bow wave in front of it
+                    float d = (run - slug * all) / 0.055f;
+                    if (slug >= 0) r *= 1f + 0.85f * Mathf.Exp(-d * d);
+                    cols.Add(Color32.Lerp(water, color, Mathf.Clamp01((run - fill * all) / 0.03f + 0.5f)));
+                }
                 rad.Add(r);
             }
             mb.Clear();
-            mb.Tube(pts, rad, seg, color, true);
+            mb.Tube(pts, rad, fill >= 0 ? Mathf.Max(seg, 9) : seg, color, true, fill >= 0 ? cols : null);
             mb.Fill(mesh);
         }
 

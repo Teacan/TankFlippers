@@ -78,9 +78,11 @@ modelled in Blender (`Resources/Terra` and `Resources/Scape`, sources in `Tools/
 | Mouse | Look |
 | 1 – 9, mouse wheel | Tools: Hands, Net, Sponge, Gravel Vac, Algae Brush, Siphon Hose, Pressure Washer, Shrink Ray (locked tools are bought in AquaMart) |
 | Hold LMB + move mouse | Scrub / vacuum / brush: the tool stays on the surface and the mouse moves it (faster = cleaner). Net: dip it into the tank and sweep it through the fish (mouse wheel = depth) |
-| LMB | Siphon: click 3× to pump, then hold to drain. Trailer hose: hold to fill. Washer: blast. With hands: pick up |
+| LMB | Siphon: squeeze the bulb three times and hold the third squeeze: the water runs (hold to keep draining). Trailer hose: hold to fill. Washer: blast. With hands: pick up |
 | RMB | Hands shove, net slaps, take a fish out of your pocket, throw what you hold (a tiny friend too) |
 | R | Sponge: wring it out (a full one only smears) |
+| Hold LMB on a snail + rock the mouse | Pull it off the glass: work it loose from side to side, then it comes away with a plop (hands, vac or net, and as a tiny diver) |
+| E at the sign by the shop door (from inside or outside) | Turn it round: OPEN = customers come in and buy, CLOSED = nobody comes, whoever is inside leaves, nothing sells overnight |
 | E at a tank with fish (empty hands) | Feed them: shake the food tin over the water |
 | E at the trailer reel / G | Grab the FRESH (green) or SALT (blue) hose / hang it back up |
 | Q / R (holding an item) | Rotate the held item. V (shop): floor grid on / off |

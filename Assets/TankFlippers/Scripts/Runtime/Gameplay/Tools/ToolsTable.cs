@@ -189,10 +189,9 @@ namespace TF
             SendTableTurn(false);
 
             // ---- brush cursor: the mouse moves it over the object (sliding along the edge while scrubbing)
-            var mesh = item.v.mf.sharedMesh;
             var vis = item.v.mf.transform;
             Vector3 DirAt(Vector2 c) => Quaternion.AngleAxis(c.x, cam.up) * Quaternion.AngleAxis(-c.y * yi, cam.right) * cam.forward;
-            bool HitAt(Vector2 c) => MeshRay.Cast(mesh, vis, cam.position, DirAt(c), 3f, out _, out _);
+            bool HitAt(Vector2 c) => item.v.Ray(cam.position, DirAt(c), 3f, out _, out _);
             if (!turning)
             {
                 float camDist = Vector3.Distance(cam.position, centre);
@@ -207,7 +206,7 @@ namespace TF
                 }
             }
             var dir = DirAt(tableCursor);
-            bool hit = MeshRay.Cast(mesh, vis, cam.position, dir, 3f, out var hp, out var hn);
+            bool hit = item.v.Ray(cam.position, dir, 3f, out var hp, out var hn);
             bool scrub = In.LMB && hit && !turning && ds != null;
 
             EnsureWorldTool(WorldTool.HandBrushId);

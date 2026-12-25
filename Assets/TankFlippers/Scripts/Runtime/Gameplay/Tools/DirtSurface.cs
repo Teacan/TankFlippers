@@ -160,7 +160,7 @@ namespace TF
                         }
                         int idx = Idx(x, y, z);
                         if (mask != null && mask[idx] == 0) val = 0;
-                        if (layered && (x == 0 || x == nx - 1)) val = 0; // hidden behind the frame's corner posts
+                        if (layered && (x == 0 || x == nx - 1)) val = 0; // the edge of the pane, which nothing reaches
                         data[idx] = accumulate ? (byte)Mathf.Min(255, data[idx] + (int)(val * 255f)) : (byte)(val * 255f);
                     }
             }
@@ -634,7 +634,8 @@ namespace TF
             rend.GetPropertyBlock(mpb);
             mpb.SetTexture(Mats._DirtVol, tex);
             mpb.SetVector(Mats._DirtMin, new Vector4(min.x, min.y, min.z, mapper != null ? 1f : 0f));
-            mpb.SetVector(Mats._DirtSize, size);
+            // (w: a pane's outermost column never holds dirt, the glass there looks like the column next to it)
+            mpb.SetVector(Mats._DirtSize, new Vector4(size.x, size.y, size.z, layered ? 1.5f / nx : 0f));
             mpb.SetFloat(Mats._DirtEnabled, stones ? 2f : 1f);
             mpb.SetFloat(Mats._Highlight, highlight);
             mpb.SetVector(Mats._DirtReveal, new Vector4(revealShown.x, revealShown.y, 0, 0));
@@ -653,7 +654,10 @@ namespace TF
                 mpb.SetColor(Mats._DirtColor2, b);
             }
             rend.SetPropertyBlock(mpb);
-            if (also != null) also.SetPropertyBlock(mpb);
+            if (also == null) return;
+            if (alsoAt != Vector3.zero) mpb.SetVector(Mats._DirtMin, new Vector4(min.x - alsoAt.x, min.y - alsoAt.y, min.z - alsoAt.z, 0));
+            also.SetPropertyBlock(mpb);
+            if (alsoAt != Vector3.zero) mpb.SetVector(Mats._DirtMin, new Vector4(min.x, min.y, min.z, mapper != null ? 1f : 0f));
         }
 
         static readonly int _GlassX = Shader.PropertyToID("_GlassX"), _GlassZ = Shader.PropertyToID("_GlassZ");
@@ -686,6 +690,9 @@ namespace TF
         Renderer also;
         /// <summary>A second renderer that wears the same dirt (the leaves on a backdrop wall, the grass on a floor).</summary>
         public void Also(Renderer r) { also = r; Apply(); }
+        /// <summary>The same for a part that moves (a chest's lid): `at` = where its origin is on the model the dirt was made for.</summary>
+        public void Also(Renderer r, Vector3 at) { alsoAt = at; Also(r); }
+        Vector3 alsoAt;
 
         /// <summary>Bent glass (shaped tanks): maps a world point to the unrolled pane (x = along the glass).
         /// The mesh's UVs carry the same unrolled coordinate, so the shader samples dirt by UV.</summary>

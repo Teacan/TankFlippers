@@ -619,7 +619,8 @@ namespace TF
             if (stars >= 5) S_Stat(Stat.PerfectJobs);
             if (j.water == Water.Land) S_Stat(j.Viv ? Stat.PoolJobs : Stat.LandJobs);
             if (Meta.I.Level > oldLevel)
-                sb.Append("\n\n<color=#ffd040>LEVEL UP! You are now level " + Meta.I.Level + "!</color>" + VetJobs.News(oldLevel, Meta.I.Level));
+                sb.Append("\n\n<color=#ffd040>LEVEL UP! You are now level " + Meta.I.Level + "!</color>" + VetJobs.News(oldLevel,
+                    Meta.I.Level));
             S_Popup("JOB COMPLETE: " + j.title, sb.ToString());
             Story.OnJobDone(j, stars);
             // remove the offer
@@ -707,7 +708,7 @@ namespace TF
                     foreach (var f in FishIn(FC.Tank, t.id))
                     {
                         if (f.a.state == FishState.Dead) { S_RemoveFish(f); continue; }
-                        if (srng.NextDouble() < chance)
+                        if (srng.NextDouble() < chance && !Meta.I.closed)
                         {
                             int price = Mathf.RoundToInt(f.a.sp.price * (0.9f + 0.5f * clean) * (f.a.sick > 0.3f ? 0.5f : 1f) * priceMul);
                             income += price;
@@ -748,7 +749,8 @@ namespace TF
                         "While you were away, customers bought " + what + ".\nIncome: <b>$" + (income + careIncome)
                             + "</b>\n\nTip: clean tanks with lots of decor sell better" + (bits > 0 ? ", and full shelves do too!" : "!"));
                 }
-                else if (slept) S_Toast("Day " + Meta.I.day + ". Rise and shine!", ToastKind.Info);
+                else if (slept) S_Toast("Day " + Meta.I.day + (Meta.I.closed ? ". The sign says CLOSED, so nobody bought anything."
+                    : ". Rise and shine!"), ToastKind.Info);
                 // stolen fish sold overnight still count; then the police's interest cools off a little
                 foreach (var hf in hotOvernight)
                 {

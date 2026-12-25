@@ -133,6 +133,9 @@ namespace TF
             Lights(H("fff0dc"), 1.25f, new Vector3(48, 35, 0), H("a8b8d8"), H("6a5a50"), H("4f9ae8"), H("cfe8ff"), H("8aa0b0"));
             // light switch by the front door (inside, right of the door)
             LightSwitch(root, new Vector3(-1.75f, 1.3f, 4.97f), 180);
+            ShopSign.Hang(root, new Vector3(1.75f, 1.62f, 4.96f), 180);
+            ShopSign.Hang(root, new Vector3(1.75f, 1.62f, 5.24f), 0);
+            ShopSign.Neon(root, new Vector3(4.2f, 2.02f, 4.86f));
             // sales floor 14 x 10, back room 14 x 5 behind (-z)
             var st = new RoomStyle { wallA = H("bfe6e8"), wallB = H("9fd4d8"), wallPattern = 3, floorA = H("e8e0d0"), floorB = H("c8bca8"),
                 floorType = 4, height = 3.4f, trim = H("2f8fb0") };
@@ -187,7 +190,7 @@ namespace TF
             EnvArt.Obj("Poster3", EnvArt.FishPoster(new Vector2(0.8f, 1.0f), C("ff4fa0"), C("40d0ff")), root,
                 new Vector3(6.97f, 1.9f, 0.4f), -90, false);
             EnvArt.Obj("Bench", EnvArt.Sofa(C("ff8a2a"), 1.6f), root, new Vector3(3.2f, 0, 4.3f), 180);
-            EnvArt.Obj("Lamp1", EnvArt.Lamp(C("ffd040")), root, new Vector3(1.9f, 0, 4.5f), 0);
+            EnvArt.Obj("Lamp1", EnvArt.Lamp(C("ffd040")), root, new Vector3(5.5f, 0, 4.55f), 0);
             for (int i = 0; i < 3; i++)
                 EnvArt.Obj("CeilLamp", EnvArt.CeilingLamp(C("f0f0e0")), root, new Vector3(-4 + i * 4, 3.4f, 0), 0, false);
             PointLight(root, new Vector3(-4, 3.0f, 0), H("fff0d8"), 9, 0.9f);

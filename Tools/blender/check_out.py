@@ -9,7 +9,8 @@ SHEETS = ("TBeachChair", "THammock", "TTent", "TWaterBowl", "TJungleRuin")  # cl
 # Animals wear cloth, fins and window panes: thin sheets with an open edge, which measure as nothing in particular. So many triangles are those.
 THIN = {"ChiliRasbora": 30, "CountCrabula": 816, "FrilledDragon": 672, "FrogPrince": 308, "Halfbeak": 30, "MarbledHatchetfish": 112, "Mudskipper": 128,
         "N_Baroness": 432, "N_G_Sun": 52,
-        "SilverMono": 30, "SnorkelBass": 48, "SplashTetra": 60, "TaxiBoxfish": 396}
+        "SilverMono": 30, "SnorkelBass": 48, "SplashTetra": 60, "TaxiBoxfish": 396,
+        "TWheelCar": 320, "TWheelTruck": 384}  # (the rims: dishes, open at the back)
 
 
 def load(path):

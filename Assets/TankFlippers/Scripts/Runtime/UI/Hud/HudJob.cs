@@ -111,7 +111,7 @@ namespace TF
         {
             var j = meta.job;
             bool atJob = j != null && world.locId != 0 && world.locId == j.loc;
-            int key = atJob ? j.seed : world.locId == 0 ? -1 : -2;
+            int key = atJob ? j.seed : world.locId == 0 ? meta.closed ? -3 : -1 : -2;
             if (key != jobKey)
             {
                 jobKey = key;
@@ -185,7 +185,9 @@ namespace TF
             }
             else if (world.locId == 0)
             {
-                if (meta.ended == 1) SetHint("<color=#ffd23f>You saved the shop!</color> Keep playing as long as you like.");
+                if (meta.closed && meta.job == null)
+                    SetHint("The shop is <color=#ffb040>closed</color>: turn the sign by the front door to let customers in.");
+                else if (meta.ended == 1) SetHint("<color=#ffd23f>You saved the shop!</color> Keep playing as long as you like.");
                 else SetHint(meta.job != null
                     ? "Job accepted: <b>" + meta.job.title + "</b>\n"
                         + (Locations.InTownSite(meta.job.loc)
@@ -222,7 +224,7 @@ namespace TF
             if (!atJob)
             {
                 jobTitle.text = shop ? meta.shopName : world.info != null ? world.info.name : "";
-                jobSub.text = shop ? "Your shop" : "On the road";
+                jobSub.text = !shop ? "On the road" : meta.closed ? "Closed" : "Open for customers";
                 jobBaseH = 86;
                 return;
             }

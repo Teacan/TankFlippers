@@ -19,18 +19,28 @@ namespace TF
         }
 
         /// <summary>The bed (UV = the point on the floor in metres, the material scales the picture) and what lies on it.</summary>
-        public static Mesh Build(int type, float sx, float sz, float y0, System.Func<float, float, float> hf, int seed, out Mesh loose,
-            out float sway)
+        public static Mesh Build(int type, float sx, float sz, float y0, System.Func<float, float, float> hf, int seed, BedShape plan,
+            out Mesh loose, out float sway)
         {
+            var core = new Vector2(sx, sz);
             var def = FloorArt.Get(type);
             var t = BlendArt.Tile(def.tile);
             float sc = Scale(sx, sz), cell = 0.0085f * sc;
             var r = new System.Random(seed * 13 + type);
+            if (plan != null)
+            {
+                sx = plan.sx;
+                sz = plan.sz;
+            }
             int nx = Mathf.Clamp(Mathf.RoundToInt(sx / cell), 16, 240), nz = Mathf.Clamp(Mathf.RoundToInt(sz / cell), 12, 150);
             float Hf(float x, float z) => hf(x, z) + t.depth * sc * (t.At(x / sc, z / sc) - 0.35f);
             var mb = new MB { keepFlush = true };
             mb.Grid(new Vector3(0, y0, 0), new Vector2(sx - 0.004f, sz - 0.004f), nx, nz, White, Hf, (x, z) => White);
             mb.UVFromXZ(0);
+            plan?.Cut(mb, 0.002f, null);
+            // (bent glass: every straight piece of the outline is a side of its own)
+            var loop = plan != null ? TankShape.Offset(plan.o, -0.002f) : null;
+            int sides = loop != null ? loop.Count : 4;
             var l = new MB { keepFlush = true };
             // the cut through the ground behind the glass: drainage balls, then earth that gets lighter towards the top
             float leca = def.wet ? 0.36f : 0f, high = 0;
@@ -41,14 +51,22 @@ namespace TF
             }
             // (a high bank, a vivarium: only a ragged edge of what lies on top; the earth below it is VivView's)
             bool deep = high > 0.09f;
-            int Rows = deep ? 2 : 6;
-            for (int side = 0; side < 4; side++)
+            int Rows = deep ? 2 : 6, run = 0;
+            float gone = 0, fine = loop != null ? Mathf.Max(0.008f, BedShape.Length(loop) / 700f) : 0.008f;
+            for (int side = 0; side < sides; side++)
             {
-                float len = side < 2 ? sx : sz;
-                int n = Mathf.Clamp(Mathf.RoundToInt(len / 0.008f), 12, 220), st = l.VertCount;
+                float len = loop != null ? (loop[(side + 1) % sides] - loop[side]).magnitude : side < 2 ? sx : sz;
+                int n = loop != null ? Mathf.Max(1, Mathf.RoundToInt(len / fine)) : Mathf.Clamp(Mathf.RoundToInt(len / fine), 12, 220),
+                    st = l.VertCount;
                 var nr = side == 0 ? Vector3.forward : side == 1 ? Vector3.back : side == 2 ? Vector3.left : Vector3.right;
+                if (loop != null)
+                {
+                    var d = (loop[(side + 1) % sides] - loop[side]) / Mathf.Max(1e-5f, len);
+                    nr = new Vector3(-d.y, 0, d.x);
+                }
                 Vector2 At(float f)
                 {
+                    if (loop != null) return Vector2.Lerp(loop[side], loop[(side + 1) % sides], f);
                     float a = (f - 0.5f) * (len - 0.004f);
                     return side == 0 ? new Vector2(a, sz * 0.5f - 0.002f)
                         : side == 1 ? new Vector2(-a, -sz * 0.5f + 0.002f)
@@ -60,8 +78,8 @@ namespace TF
                     {
                         var p = At(i / (float)n);
                         float k = j / (float)Rows, top = Hf(p.x, p.y), h = top * k,
-                            wob = Tex.Fbm(i * 0.09f + side * 5f, j * 0.6f, seed + 3, 2);
-                        var c = t.Col((i * len / n) / sc, (h + side * 0.07f) / sc);
+                            wob = Tex.Fbm((i + run) * 0.09f + (loop != null ? 0 : side * 5f), j * 0.6f, seed + 3, 2);
+                        var c = t.Col((gone + i * len / n) / sc, (h + (loop != null ? 0 : side * 0.07f)) / sc);
                         if (deep) h = top - (0.006f + 0.018f * wob) * (1f - k);
                         l.Vert(new Vector3(p.x, y0 + h, p.y), nr, p, Flora.Shade(c, (0.5f + 0.42f * k) * (0.8f + 0.4f * wob)));
                     }
@@ -70,28 +88,50 @@ namespace TF
                     int a = st + i * (Rows + 1) + j, b = a + Rows + 1;
                     l.Quad(a, b, b + 1, a + 1);
                 }
-                if (leca > 0 && !deep && side != 1)
+                run += n;
+                gone += len;
+                if (leca > 0 && !deep && side != 1 && loop == null)
                 {
                     float rad = 0.0062f * Mathf.Sqrt(sc);
                     int m = Mathf.Clamp(Mathf.FloorToInt((len - rad * 2f) / (rad * 1.9f)), 4, 170);
-                    var cols = new[] { Mats.C32("b8704a"), Mats.C32("a05c3a"), Mats.C32("c98660"), Mats.C32("8e4e30") };
                     for (int row = 0; row < 2; row++)
-                        for (int i = 0; i < m; i++)
-                        {
-                            var p = At((i + 0.5f + (row & 1) * 0.4f) / (m + 0.5f));
-                            float a = rad * (0.85f + (float)r.NextDouble() * 0.3f);
-                            int s0 = l.VertCount;
-                            TankView.Stone(l, new Vector3(p.x, y0 + rad * (0.95f + row * 1.7f), p.y) - nr * (a * 0.72f),
-                                new Vector3(a, a * 0.95f, a), new Vector3((float)r.NextDouble() * 90f, (float)r.NextDouble() * 360f, 0), r,
-                                nr, cols, 0.5f);
-                            for (int v = s0; v < l.VertCount; v++) l.UV[v] = p;
-                        }
+                        for (int i = 0; i < m; i++) Ball(l, At((i + 0.5f + (row & 1) * 0.4f) / (m + 0.5f)), nr, y0, rad, row, r);
                 }
             }
-            Loose(type, new FloorArt.Bed { solid = mb, leaf = l, hf = Hf, y0 = y0, sx = sx, sz = sz, q = Mathf.Sqrt(sc), r = r });
+            if (leca > 0 && !deep && loop != null)
+            {
+                float rad = 0.0062f * Mathf.Sqrt(sc);
+                int m = Mathf.Clamp(Mathf.FloorToInt(gone / (rad * 1.9f)), 12, 700);
+                for (int row = 0; row < 2; row++)
+                    for (int i = 0; i < m; i++)
+                    {
+                        var p = BedShape.Along(loop, (i + (row & 1) * 0.5f) * gone / m, out var nr);
+                        Ball(l, p, new Vector3(nr.x, 0, nr.y), y0, rad, row, r);
+                    }
+            }
+            Loose(type, new FloorArt.Bed { solid = mb, leaf = l, hf = Hf, y0 = y0, sx = sx, sz = sz, core = core, shape = plan,
+                q = Mathf.Sqrt(sc), r = r });
             sway = 0.004f;
+            if (plan != null)
+            {
+                plan.Cut(l, 0.0015f, null);
+                plan.Fold(l);
+                plan.Fold(mb);
+            }
             loose = l.ToMesh("terra_loose");
             return mb.ToMesh("terra_floor");
+        }
+
+        static readonly Color32[] Clay = { Mats.C32("b8704a"), Mats.C32("a05c3a"), Mats.C32("c98660"), Mats.C32("8e4e30") };
+
+        /// <summary>A ball of the drainage layer, pressed against the glass at `p`.</summary>
+        static void Ball(MB l, Vector2 p, Vector3 nr, float y0, float rad, int row, System.Random r)
+        {
+            float a = rad * (0.85f + (float)r.NextDouble() * 0.3f);
+            int s0 = l.VertCount;
+            TankView.Stone(l, new Vector3(p.x, y0 + rad * (0.95f + row * 1.7f), p.y) - nr * (a * 0.72f), new Vector3(a, a * 0.95f, a),
+                new Vector3((float)r.NextDouble() * 90f, (float)r.NextDouble() * 360f, 0), r, nr, Clay, 0.5f);
+            for (int v = s0; v < l.VertCount; v++) l.UV[v] = p;
         }
 
         /// <summary>One kind of piece, `n` = pieces per square metre, up to `max`; most lie flat, some stand up a little.</summary>
@@ -158,7 +198,7 @@ namespace TF
             float Hf(float x, float z) => t.depth * sc * (t.At(x / sc, z / sc) - 0.6f);
             mb.Grid(Vector3.zero, new Vector2(sx, sz), Mathf.RoundToInt(sx / 0.0046f), Mathf.RoundToInt(sz / 0.0046f), White, Hf,
                 (x, z) => t.Col(x / sc, z / sc));
-            Loose(type, new FloorArt.Bed { solid = mb, leaf = mb, hf = Hf, y0 = 0, sx = sx, sz = sz, q = 0.62f,
+            Loose(type, new FloorArt.Bed { solid = mb, leaf = mb, hf = Hf, y0 = 0, sx = sx, sz = sz, core = new Vector2(sx, sz), q = 0.62f,
                 r = new System.Random(type * 5 + 3) });
             return samples[key] = mb.ToMesh("terrasample");
         }

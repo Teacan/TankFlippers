@@ -153,16 +153,6 @@ namespace TF
             }
         }
 
-        /// <summary>The floor of the bulges outside the gravel bed (same colours as the substrate).</summary>
-        void BuildBulgeFloor(float baseH)
-        {
-            var (ca, cb, cc) = SubstrateColors(spec.substrate & 63);
-            var mb = new MB();
-            TankShape.Prism(mb, TankShape.Offset(outline, -0.004f), glassBottom, glassBottom + baseH * 0.45f, (Color32)cb,
-                (Color32)Color.Lerp(ca, cc, 0.3f), false);
-            Mats.MakeObj("BulgeFloor", mb.ToMesh("bulgefloor"), Mats.Vertex, transform, false);
-        }
-
         void BuildShapedStand(float h, System.Random rng)
         {
             var mb = new MB();
@@ -209,6 +199,7 @@ namespace TF
                             : spec.frame == 4 ? fc2
                             : fc);
                 }
+            else foreach (int i in sharp) Seam(mb, outline[i]);
             if (spec.frame == 3)
                 foreach (int i in sharp)
                 {

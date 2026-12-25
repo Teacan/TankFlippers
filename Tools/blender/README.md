@@ -90,3 +90,9 @@ EXTRA="n_kit n_cast n_shops n_people" Tools/blender/local.sh "$PWD/Tools/out/a.p
 ## Measures
 
 A piece is in metres, seen from the front (x to the right, y away from you), standing on z = 0 with its foot about 2 cm deep in the floor. Keep it under ~25 k triangles: moss cards add up.
+
+## The cars and the shop's sign (`t_cars.py`, `cars.blend`)
+
+`hatch`, `sedan`, `pickup`, `van` = the bodies without wheels (`TCar…`), `wheel` and `wheel2` (radius 1, the game scales them), what goes on a roof or into the bed (`TRoof…`, `TBedLoad`), and the sign, its nail and the neon at the
+shop's door. **Paint:** `KEY` (magenta) and `KEY2` (cyan) are swapped for the car's colours in the game (`Art/Places/CarArt.cs`, which has the axles, track and wheel size again: change both). Build **one or two bodies per Blender**: all four
+in one run crash it. `t_save.py` writes `cars.blend` (scrub it like the others). `look0` … `look3` = pictures with wheels and paint (they export `ZLook…`, delete those).

@@ -15,35 +15,40 @@ namespace TF
             if (subHf == null) return baseY;
             var s = spec.size;
             float k = Mathf.Max(0.012f, 1f - GravelOut);
+            if (shaped) return glassBottom + subHf(x, z) * k;
             return glassBottom + subHf(Mathf.Clamp(x, -s.x * 0.5f, s.x * 0.5f), Mathf.Clamp(z, -s.z * 0.5f, s.z * 0.5f)) * k;
         }
 
         /// <summary>The substrate mesh. Every stone is a real little lump with one colour of its own (no texture anywhere): stones
         /// lie two deep over a dark, shadowy bed and press against the panes, so it is gravel all the way down. A stone's UVs
         /// hold the point it lies at, which the shader asks for dirt: a whole stone comes clean at once.
-        /// Deterministic from the seed; visual only (the collider stays a box).</summary>
+        /// With bent glass it is built for the box round the tank and cut to the outline (BedShape). Deterministic from the
+        /// seed; visual only (the collider stays a simple block).</summary>
         Mesh SubstrateMesh(int type, out Mesh growth, out float sway)
         {
             var s = spec.size;
+            var core = new Vector2(s.x, s.z);
+            var plan = shaped ? new BedShape(outline, s) : null;
             var hf = Viv ? VivSoil(subHf) : subHf;
             var def = FloorArt.Get(type);
-            if (def.tile != null) return TerraFloor.Build(type, s.x, s.z, glassBottom, hf, spec.seed, out growth, out sway);
+            if (def.tile != null) return TerraFloor.Build(type, s.x, s.z, glassBottom, hf, spec.seed, plan, out growth, out sway);
             bool coarse = def.coarse, pond = spec.Pond;
-            bool sides = coarse && def.density > 0 && !shaped && !pond;
+            bool sides = coarse && def.density > 0 && !pond;
             float qf = Mathf.Clamp(Mathf.Min(s.x, s.z) / 0.45f, 0.7f, 2.2f);
+            if (plan != null) s = new Vector3(plan.sx, s.y, plan.sz);
             var rng = new System.Random(spec.seed * 31 + 7 + type);
             float R() => (float)rng.NextDouble();
             var cols = def.cols;
-            float area = s.x * s.z;
+            float area = s.x * s.z * (plan != null ? plan.fill : 1f);
             float pr = def.pr, density = def.density;
             // big venue tanks get more (and so finer) stones: a fixed count made 20 cm boulders across a 14 m bed
             int maxN = coarse ? Mathf.RoundToInt(Mathf.Clamp(1700f * Mathf.Sqrt(area / 1.5f), 1700f, 5000f)) : 1100;
             float cell = 1.62f * pr;
             float cnt = area / (cell * cell) * density;
-            var ripple = FloorArt.Relief(type, s.x, s.z, spec.seed, qf, out float gs);
+            var ripple = FloorArt.Relief(type, core.x, core.y, spec.seed, qf, out float gs);
             if (cnt > maxN) pr *= Mathf.Sqrt(cnt / maxN);
             cell = 1.62f * pr;
-            float inset = sides ? pr * 0.8f : type == FloorArt.Marbles ? FloorArt.MarbleR(s.x, s.z, qf) * 1.3f : 0.002f,
+            float inset = sides ? pr * 0.8f : type == FloorArt.Marbles ? FloorArt.MarbleR(area, qf) * 1.3f : 0.002f,
                 sink = coarse ? pr * 0.55f : 0f; // the bed itself stays below the stones
             var mb = new MB();
             float bw = s.x - inset * 2f, bd = s.z - inset * 2f;
@@ -82,8 +87,11 @@ namespace TF
                     (x, z) => Color32.Lerp(trough, crest, Mathf.Clamp01(0.5f + ripple(x, z) / amp * 0.55f)));
             }
             else mb.Grid(new Vector3(0, glassBottom, 0), new Vector2(bw, bd), nx, nz, deep, (x, z) => hf(x, z) - sink, Bed);
+            plan?.Cut(mb, inset, null);
             // the skirt: the side of the bed seen through the glass
-            for (int side = 0; side < 4; side++)
+            if (plan != null) Skirt(mb, TankShape.Offset(outline, -inset), Mathf.Max(0.012f, s.x / nx), (x, z) => hf(x, z) - sink, Bed,
+                coarse);
+            else for (int side = 0; side < 4; side++)
             {
                 int n = side < 2 ? nx : nz;
                 var top = new List<Vector3>();
@@ -122,61 +130,59 @@ namespace TF
                     float x = -bw * 0.5f + (i + 0.5f + (R() - 0.5f) * 0.85f) * cell;
                     float z = -bd * 0.5f + (j + 0.5f + (R() - 0.5f) * 0.85f) * cell;
                     float lim = Mathf.Min(rad.x + 0.002f, Mathf.Min(s.x, s.z) * 0.45f);
-                    x = Mathf.Clamp(x, -s.x * 0.5f + lim, s.x * 0.5f - lim);
-                    z = Mathf.Clamp(z, -s.z * 0.5f + lim, s.z * 0.5f - lim);
+                    if (plan != null)
+                    {
+                        if (!plan.Keep(ref x, ref z, lim)) continue;
+                    }
+                    else
+                    {
+                        x = Mathf.Clamp(x, -s.x * 0.5f + lim, s.x * 0.5f - lim);
+                        z = Mathf.Clamp(z, -s.z * 0.5f + lim, s.z * 0.5f - lim);
+                    }
                     float y = glassBottom + hf(Mathf.Clamp(x, -bw * 0.5f, bw * 0.5f), Mathf.Clamp(z, -bd * 0.5f, bd * 0.5f))
                         - rad.y * (0.1f + R() * 0.4f);
                     Stone(mb, new Vector3(x, Mathf.Max(y, glassBottom + rad.y), z), rad,
                         new Vector3(R() * 26f - 13f, R() * 360f, R() * 26f - 13f), rng, Vector3.up, cols);
                 }
             }
-            // and the ones pressed against the glass
-            if (sides)
+            // and the ones pressed against the glass, right down to its bottom edge: `g` = a point on the pane, `outD` = through it
+            void Press(Vector2 g, Vector2 outD, int i)
+            {
+                float colTop = hf(g.x - outD.x * inset, g.y - outD.y * inset), yaw = Mathf.Atan2(outD.x, outD.y) * Mathf.Rad2Deg;
+                float yy = pr * (0.26f + R() * 0.3f) + (i % 2) * pr * 0.4f;
+                while (yy < colTop - pr * 0.3f)
+                {
+                    float r = pr * (0.78f + R() * 0.42f);
+                    var rad = new Vector3(r * (1f + R() * 0.35f), r * (0.66f + R() * 0.3f), r);
+                    // the axis towards the glass keeps radius r: centre r behind the inner face of the pane
+                    var c = new Vector3(g.x - outD.x * (r + 0.0015f), glassBottom + yy, g.y - outD.y * (r + 0.0015f));
+                    Stone(mb, c, rad, new Vector3(0, yaw + (R() - 0.5f) * 20f, R() * 30f - 15f), rng, new Vector3(outD.x, 0, outD.y), cols,
+                        0.8f);
+                    yy += rad.y * 2f * (0.82f + R() * 0.16f);
+                }
+            }
+            if (sides && plan != null)
+            {
+                float len = BedShape.Length(outline);
+                int n = Mathf.Max(8, Mathf.FloorToInt(len / (pr * 1.75f)));
+                for (int i = 0; i < n; i++)
+                {
+                    var g = BedShape.Along(outline, (i + 0.5f + (R() - 0.5f) * 0.5f) / n * len, out var nr);
+                    Press(g, nr, i);
+                }
+            }
+            else if (sides)
                 for (int side = 0; side < 4; side++)
                 {
                     float len = side < 2 ? bw : bd;
                     int n = Mathf.Max(1, Mathf.FloorToInt(len / (pr * 1.75f)));
                     for (int i = 0; i < n; i++)
                     {
-                        float f = (i + 0.5f + (R() - 0.5f) * 0.5f) / n;
-                        float along = (f - 0.5f) * (len - pr * 2f);
-                        float ex = side < 2 ? along : (side == 2 ? -bw : bw) * 0.5f, ez = side < 2 ? (side == 0 ? bd : -bd) * 0.5f : along;
-                        float colTop = hf(ex, ez);
-                        float yy = pr * (0.6f + R() * 0.4f) + (i % 2) * pr * 0.8f;
-                        while (yy < colTop - pr * 0.3f)
-                        {
-                            float r = pr * (0.78f + R() * 0.42f);
-                            var rad = new Vector3(r * (1f + R() * 0.35f), r * (0.66f + R() * 0.3f), r);
-                            // the axis towards the glass keeps radius r: centre r behind the inner face of the pane
-                            Vector3 c, outD;
-                            float yaw;
-                            if (side == 0)
-                            {
-                                c = new Vector3(ex, glassBottom + yy, s.z * 0.5f - r - 0.0015f);
-                                yaw = 0;
-                                outD = Vector3.forward;
-                            }
-                            else if (side == 1)
-                            {
-                                c = new Vector3(ex, glassBottom + yy, -s.z * 0.5f + r + 0.0015f);
-                                yaw = 0;
-                                outD = Vector3.back;
-                            }
-                            else if (side == 2)
-                            {
-                                c = new Vector3(-s.x * 0.5f + r + 0.0015f, glassBottom + yy, ez);
-                                yaw = 90;
-                                outD = Vector3.left;
-                            }
-                            else
-                            {
-                                c = new Vector3(s.x * 0.5f - r - 0.0015f, glassBottom + yy, ez);
-                                yaw = 90;
-                                outD = Vector3.right;
-                            }
-                            Stone(mb, c, rad, new Vector3(0, yaw + (R() - 0.5f) * 20f, R() * 30f - 15f), rng, outD, cols, 0.8f);
-                            yy += rad.y * 2f * (0.82f + R() * 0.16f);
-                        }
+                        float along = ((i + 0.5f + (R() - 0.5f) * 0.5f) / n - 0.5f) * (len - pr * 2f);
+                        if (side == 0) Press(new Vector2(along, s.z * 0.5f), Vector2.up, i);
+                        else if (side == 1) Press(new Vector2(along, -s.z * 0.5f), Vector2.down, i);
+                        else if (side == 2) Press(new Vector2(-s.x * 0.5f, along), Vector2.left, i);
+                        else Press(new Vector2(s.x * 0.5f, along), Vector2.right, i);
                     }
                 }
             growth = null;
@@ -185,12 +191,46 @@ namespace TF
             {
                 mb.keepFlush = true;
                 var bed = new FloorArt.Bed { solid = mb, leaf = new MB { keepFlush = true }, hf = hf, y0 = glassBottom, sx = s.x, sz = s.z,
-                    q = qf, r = new System.Random(spec.seed * 17 + type * 5 + 3) };
+                    core = core, shape = plan, q = qf, r = new System.Random(spec.seed * 17 + type * 5 + 3) };
                 FloorArt.Dress(type, bed, spec.seed);
                 sway = bed.swayAmp;
+                if (plan != null)
+                {
+                    plan.Cut(bed.leaf, 0.0015f, null);
+                    plan.Fold(bed.leaf);
+                }
                 if (bed.leaf.VertCount > 0) growth = bed.leaf.ToMesh("growth");
             }
+            if (plan != null)
+            {
+                plan.Cut(mb, 0.0015f, (x, z) => glassBottom + hf(x, z) - sink - 0.002f);
+                plan.Fold(mb);
+            }
             return mb.ToMesh("substrate");
+        }
+
+        /// <summary>The side of the bed behind bent glass, all the way round and down to the bottom.</summary>
+        void Skirt(MB mb, List<Vector2> loop, float step, System.Func<float, float, float> top, System.Func<float, float, Color32> col,
+            bool coarse)
+        {
+            List<Vector3> hi = new List<Vector3>(), lo = new List<Vector3>();
+            List<Color32> c0 = new List<Color32>(), c1 = new List<Color32>();
+            void At(Vector2 p)
+            {
+                hi.Add(new Vector3(p.x, glassBottom + top(p.x, p.y), p.y));
+                lo.Add(new Vector3(p.x, glassBottom, p.y));
+                var c = col(p.x, p.y);
+                c0.Add(Color32.Lerp(c, new Color32(30, 24, 22, 255), coarse ? 0f : 0.22f));
+                c1.Add(c);
+            }
+            for (int i = 0; i < loop.Count; i++)
+            {
+                Vector2 a = loop[i], b = loop[(i + 1) % loop.Count];
+                int m = Mathf.Max(1, Mathf.CeilToInt((b - a).magnitude / step));
+                for (int k = 0; k < m; k++) At(Vector2.Lerp(a, b, k / (float)m));
+            }
+            At(loop[0]);
+            mb.Strip(lo, hi, c0, c1);
         }
 
         Material BedMat(int type) => FloorArt.Get(type).tile != null ? TerraFloor.Mat(type, spec.size.x, spec.size.z)

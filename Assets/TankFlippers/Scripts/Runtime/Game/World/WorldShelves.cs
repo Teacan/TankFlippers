@@ -379,6 +379,7 @@ namespace TF
         {
             pieces = 0;
             income = 0;
+            if (Meta.I.closed) return;
             foreach (int idx in WaresForSale(true))
             {
                 var tray = Workshop.OnShelf(this, idx);

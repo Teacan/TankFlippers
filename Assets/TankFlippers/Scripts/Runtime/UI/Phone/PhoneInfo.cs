@@ -245,8 +245,8 @@ namespace TF
             {
                 var sleep = Card(list, Mats.Hex("3a2f6c"), 170);
                 T(sleep.transform, "END THE DAY", 20, UIKit.Sun, 20, 14, 400, 30, UIKit.Title);
-                T(sleep.transform, "Customers buy fish overnight, tanks get a bit dirty, new jobs appear.", 19, Color.white, 20, 46, 490,
-                    56);
+                T(sleep.transform, m.closed ? "Your sign says CLOSED: nobody buys anything overnight. Tanks get a bit dirty, new jobs appear."
+                    : "Customers buy fish overnight, tanks get a bit dirty, new jobs appear.", 19, Color.white, 20, 46, 490, 56);
                 B(sleep.transform, "SLEEP", () =>
                 {
                     Cmd(x => x.B(TF.Cmd.Sleep));
@@ -272,11 +272,17 @@ namespace TF
                         "coin");
                 }
             }
-            var help = Card(list, new Color(0, 0, 0, 0.3f), 280);
+            var help = Card(list, new Color(0, 0, 0, 0.3f), 380);
             T(help.transform, "HOW THE SHOP WORKS", 20, UIKit.Sun, 20, 14, 400, 30, UIKit.Title);
             T(help.transform,
-                "• Shoppers buy fish from clean, pretty tanks with clear water.\n• Dirty glass or murky water = angry reviews.\n• Fix broken gear on the <b>repair bench</b> in the back and resell or install it.\n• Buy new tanks in AquaMart > Setup.\n• Terrariums need a lamp, the right damp and someone who picks up the droppings.\n• A vivarium has a pool as well: fill it, hang in a pump, and mix animals that get along. Three happy kinds sell best.",
-                18, Color.white, 20, 46, 490, 230);
+                "• The sign by the front door opens and closes the shop.\n"
+                    + "• Shoppers buy fish from clean, pretty tanks with clear water.\n"
+                    + "• Dirty glass or murky water = angry reviews.\n"
+                    + "• Fix broken gear on the <b>repair bench</b> in the back and resell or install it.\n"
+                    + "• Buy new tanks in AquaMart > Setup.\n"
+                    + "• Terrariums need a lamp, the right damp and someone who picks up the droppings.\n"
+                    + "• A vivarium has a pool as well: fill it, hang in a pump, and mix animals that get along. Three happy kinds sell best.",
+                18, Color.white, 20, 46, 490, 330);
         }
 
         static string TankLabel(TankSpec s)

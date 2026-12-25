@@ -35,6 +35,11 @@ namespace TF
             v.gameObject.AddComponent<TankLines>().v = v;
         }
 
+        /// <summary>The mesh of a tank's lines (null = none yet), and how often it was made: it goes up when they run differently.</summary>
+        public static MeshFilter Of(TankView v) => v.TryGetComponent<TankLines>(out var l) ? l.mf : null;
+        public static int Made(TankView v) => v.TryGetComponent<TankLines>(out var l) ? l.made : 0;
+        int made;
+
         void OnDestroy()
         {
             if (mesh != null) Destroy(mesh);
@@ -91,6 +96,7 @@ namespace TF
 
         void Make()
         {
+            made++;
             bool any = false;
             foreach (var g in gear) any |= g != null;
             if (mf == null)

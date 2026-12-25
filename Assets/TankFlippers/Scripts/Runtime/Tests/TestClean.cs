@@ -236,8 +236,10 @@ namespace TF
                 models++;
                 var ds = pv.dirt;
                 ds.Generate(1234 + models, 0.9f, DirtKind.Algae);
-                ds.MaskToMesh(pv.mf.sharedMesh);
+                // (as it is in the game: the mask it was built with; a chest with its lid ajar, wide open and shut in turn)
+                if (pv.chest != null) pv.chest.Set(models % 3 == 0 ? -35f : models % 3 == 1 ? 0f : -108f);
                 var mesh = pv.mf.sharedMesh;
+                var vis = pv.mf.transform;
                 var b = mesh.bounds;
                 float radius = Mathf.Clamp(b.extents.magnitude * 0.26f, 0.03f, 0.08f);
                 float stepR = radius * 0.6f;
@@ -254,7 +256,7 @@ namespace TF
                         for (int j = 0; j <= n; j++)
                         {
                             var o = b.center - dir * (ext + 0.05f) + u * (-ext + i * stepR) + v * (-ext + j * stepR);
-                            if (MeshRay.CastLocal(mesh, o, dir, ext * 3f, out float tt, out _)) ds.Stroke(o + dir * tt, radius, 255, -1);
+                            if (pv.Ray(vis.TransformPoint(o), dir, ext * 3f, out var at, out _)) ds.Stroke(ds.ToLocal(at), radius, 255, -1);
                         }
                 }
                 // then aim at whatever is left, like a player would: rays at each dirty voxel from every side
@@ -269,10 +271,10 @@ namespace TF
                             foreach (var dir in dirs)
                             {
                                 var o = c - dir * (ext * 2f + 0.05f);
-                                if (MeshRay.CastLocal(mesh, o, dir, ext * 4f, out float tt, out _)
-                                    && (o + dir * tt - c).magnitude < radius * 0.9f)
+                                if (pv.Ray(vis.TransformPoint(o), dir, ext * 4f, out var at, out _)
+                                    && (ds.ToLocal(at) - c).magnitude < radius * 0.9f)
                                 {
-                                    ds.Stroke(o + dir * tt, radius, 255, -1);
+                                    ds.Stroke(ds.ToLocal(at), radius, 255, -1);
                                     if (ds.data[ii] == 0) break;
                                 }
                             }
@@ -316,6 +318,9 @@ namespace TF
                         break;
                     }
                 }
+                if (pv.chest != null)
+                    Log("chest " + d.name + ": " + ds.Cells + " dirt cells, clean " + (ds.Clean01 * 100).ToString("0.0") + "%"
+                        + (ds.Clean01 > 0.999f && ds.Cells > 60 ? "  CHEST OK" : "  CHEST FAIL"));
                 Object.Destroy(pv.gameObject);
                 if (models % 6 == 0) yield return null;
             }

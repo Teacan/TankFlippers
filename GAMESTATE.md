@@ -1,9 +1,10 @@
 # Tank Flippers: Game State and Roadmap
 
-_Last updated: 2026-12-25 (recorded voices, readable speech, tubes and cables on every tank)._ **Update this file every time you push** (move items, add the date).
+_Last updated: 2026-12-25 (owner playtest, 8 points: new cars, open / closed sign, fish that swim round things, full floors, snails, siphon)._ **Update this file every time you push** (move items, add the date).
 
 | Date | What came in (details in section 3) |
 | --- | --- |
+| 2026-12-25 | Owner playtest, 8 points: cars modelled anew, an OPEN / CLOSED sign that really closes the shop, fish swim round things, floors reach the bottom, no gaps in tank corners, chests get clean, snails are pulled off by hand, a siphon you can see working. |
 | 2026-12-25 | Townspeople have recorded voices instead of a synthesizer, their words can always be read, and everything on a tank is connected: cables, sockets, hoses, air lines. |
 | 2026-12-25 | Voice chat for co-op with its own options tab: microphone, talk key, noise suppression, a test that plays you back. |
 | 2026-12-25 | All NPCs reworked: 27 with a name and 52 passers-by from Blender, in the style of the players, with walks, gestures and faces of their own. |
@@ -778,6 +779,22 @@ Research with sources, who lives with whom, and the design: [`docs/VIVARIUMS.md`
 * ✅ Found on the way: since the terrariums the prize fish of Villa Goldfinch (and the fish of the week in Reef & Ripple) could be a toad or a gecko, sitting in an aquarium. Now it is always a fish.
 * Models: `Tools/blender/n_kit.py`, `n_cast.py`, `n_shops.py`, `n_people.py`, to look at in `people.blend`. Nothing changed on the wire: same co-op version **TF-1.0.15**, old saves load.
 * Tests: `chars` (gallery, in parts), new `folk` (shopkeepers at their counters, walkers, shoppers); also run: `heroes`, `faces`, `town`, `heist`, `night`, `caught`, `care`, `tanklife`, `venues`, `houses` (all thirteen), `bugs2`, `play`, `saveload`, `loadtime`, `perf`, `lan.sh`.
+
+### Eight points from the owner's playtest (2026-12-25: "make removing the snails more interactive", "chests aren't cleanable 100 %", "the sucking hose needs some cool effects when squeezing it", "add a closing and open sign for the store", "fish swim through some objects", "some grounds aren't filled to the bottom of the tank", "the cars need to be reworked, the models are very obscure", "the corners of some tanks are see-through")
+* ✅ **Cars** (`t_cars.py`, `CarArt`): four new models from Blender: a small one, a saloon, a pickup and a bus, with a face, real wheels, windows, doors, plates and twelve colours. Some have a job: taxi, police car, ice cream van, the surfers' bus,
+  a pickup with a fish tank in the bed. They roll, steer and stand in every car park. The cars of the Asset Store pack are no longer used, so everybody sees the same town.
+* ✅ **The sign by the shop's door** ([E], from inside or outside): OPEN = customers come in and buy, the first one within seconds. CLOSED = nobody comes, whoever is inside grumbles and goes, nothing sells overnight. A fish-shaped plaque on both sides of the wall
+  that turns and sways, a neon in the window that goes with it, a line on the shop card. Saved, the same for everybody in co-op. The floor lamp by the door had to move.
+* ✅ **Fish swim round things** (`FishMap`): every tank has a map of its free water, made from the real models. Before: up to half of the time inside something in a small full tank; now 0 % in all of them. A fish that gets a rock put on it comes out within a second.
+  Four causes were left at the end: hollow castles counted as open water, two ways out that a fish kept switching between, an exit so close to the glass that a bigger fish isn't allowed there, and tails.
+* ✅ **Floors** (`BedShape`): one closed body from the surface to the bottom pane, in every shape of tank, for all 24 floors.
+* ✅ **Corners**: panes and silicone seams meet at every corner of every frame and shape (all looked at, clean and dirty).
+* ✅ **Chests get to 100 %**: what only shows while the lid is open (or never) no longer counts as dirt, and the sponge's strokes on the lid reach the lid.
+* ✅ **Snails**: grab one (hands, vac, net, or as a tiny diver) and rock the mouse: it stretches, stares at you, comes loose bit by bit and pops off. Let go too early and it sucks itself on again.
+* ✅ **Siphon**: every squeeze presses the bulb, sends a slug of water up the hose, with gurgling and bubbles at the hook; after the third one it shoots through and runs. The hose fills up visibly. Friends see the same.
+* Co-op version **TF-1.0.18**: every player needs the new build. Old saves load (their shop is open).
+* Tests: new `swim` (also `-tf_what corners`, `-tf_only N` = the same tank six times), `sign`, `cars`. Checked again after it: saveload, care, caught, shop, cleanfeel, tanklife, shrink, ride, water, folk, workshop, town, look (123 lots, 0 doubtful), play, backs (floors, 400 tanks in sizes), shapes, pond, viv, terra, toollook (use, water), park, zoo, hud, ui, loadtime, print, zfight, talk (4K), lines, bugs2, fishlife, decorate, perf; two players: `lan.sh` and `TF_MODE=tool` (identical sums), `shrinklan.sh`.
+* Measured after it: shop with eight tanks 148 fps, ring road with the new cars 160 fps (1080p, quality 2), a trip to a job freezes the picture for 0.1 to 0.8 s.
 
 ### Voices, words, tubes (owner playtest 2026-12-25: "the npc talk noise is too robotic and not like a good voice", "connect everything on tanks with sense, use tubes or whatever is normal", "the text from the NPCs is way too high, you often can't even see it")
 * ✅ **Recorded voices:** the made-up language is spoken by a real speech model now, not by a synthesizer: 48 recordings, a voice of their own for everybody with a name, the passers-by share the rest. Six moods (calm, happy, angry, …), lips follow the

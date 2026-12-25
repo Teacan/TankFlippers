@@ -163,7 +163,7 @@ namespace TF
     public enum IK : byte
     {
         Van, SellBin, Bench, Trash, Customer, Computer, Door, SupplyShelf, Bed, Hose, LightSwitch, DecoTable, Shelf, Boat, StoreItem,
-        StoreFish, RepairDesk, TankCounter, HeistDoor, Doorbell, Lift, Radio
+        StoreFish, RepairDesk, TankCounter, HeistDoor, Doorbell, Lift, Radio, OpenSign
     }
 
     /// <summary>A door of the heist villa that locks: the middle of its opening at floor level (in the middle of the wall),
@@ -200,6 +200,7 @@ namespace TF
                     case IK.Bed: return "Sleep until tomorrow";
                     case IK.LightSwitch: return "Light switch";
                     case IK.Radio: return "Radio";
+                    case IK.OpenSign: return "Open / closed sign";
                     case IK.DecoTable: return "Decor Studio";
                     case IK.Shelf: return "Shelf";
                     case IK.Boat: return "Jet boat";

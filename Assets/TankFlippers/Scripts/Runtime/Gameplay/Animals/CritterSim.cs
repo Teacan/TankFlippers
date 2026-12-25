@@ -195,7 +195,7 @@ namespace TF
             var map = TerraMap.Of(w, t);
             var b = t.v.PoolBounds;
             float top = t.v.PoolTopAt(t.level);
-            FishSim.Step(fish, b, dt, threat, shallow, rng);
+            FishSim.Step(fish, b, dt, threat, shallow, rng, FishMap.Of(w, t));
             foreach (var f in fish)
             {
                 if (f.state != FishState.Swim) continue;

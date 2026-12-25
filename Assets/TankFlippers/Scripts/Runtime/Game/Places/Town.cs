@@ -158,25 +158,12 @@ namespace TF
 
         static Rect MM(float x0, float z0, float x1, float z1) => Rect.MinMaxRect(x0, z0, x1, z1);
 
-        /// <summary>A parked car: one from the vehicle pack where it's imported, else a procedural one. Takes the same
-        /// random numbers either way (style, then colour), so the town is laid out the same for every peer.</summary>
+        /// <summary>A parked car (two random numbers: style, then colour), its wheels on the slope.</summary>
         static void ParkedCar(Vector3 pos, float yaw, System.Random rng)
         {
             int st = rng.Next(4), col = rng.Next(TownArt.CarColors.Length);
-            var cm = PackArt.Choose(st, col, out var paint);
-            // its wheels on the slope
-            var lie = Lay(pos.x + lotOff.x, pos.z + lotOff.z, yaw);
-            if (cm != null)
-            {
-                Put(PackArt.Mb(PackArt.Painted(cm, cm.full, paint)), pos + lotOff, lie);
-                float h = Mathf.Min(cm.hgt, 2.4f);
-                Solid(pos + Vector3.up * h * 0.5f, new Vector3(cm.wid, h, cm.len), yaw);
-                return;
-            }
-            var car = new MB();
-            TownArt.Car(car, TownArt.CarColors[col], st);
-            Put(car, pos + lotOff, lie);
-            Solid(pos + Vector3.up * 0.75f, new Vector3(1.8f, 1.5f, TownArt.CarLength(st)), yaw);
+            CarArt.Park(townSolids, CarArt.Full(st, col), pos + lotOff, Lay(pos.x + lotOff.x, pos.z + lotOff.z, yaw));
+            Solid(pos + Vector3.up * CarArt.Height(st) * 0.5f, new Vector3(1.8f, CarArt.Height(st), CarArt.Length(st)), yaw);
         }
 
         static bool Free(Rect r)

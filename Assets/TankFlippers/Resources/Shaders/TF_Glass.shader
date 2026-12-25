@@ -112,6 +112,7 @@ Shader "TF/Glass"
 
                 // edge frame glint
                 float2 e = min(i.uv, 1.0 - i.uv);
+                if (_DirtMin.w > 0.5) e.x = 1.0; // (bent glass goes on round the corner)
                 half edge = 1.0 - smoothstep(0.0, 0.025, min(e.x, e.y));
                 col = lerp(col, _EdgeColor.rgb, edge);
                 alpha = max(alpha, edge * _EdgeColor.a);
@@ -121,7 +122,7 @@ Shader "TF/Glass"
                 if (_DirtEnabled > 0.5)
                 {
                     float2 uv2 = _DirtMin.w > 0.5 ? i.uv : (i.positionOS.xy - _DirtMin.xy) / max(_DirtSize.xy, 0.0001); // w = 1: bent glass, unrolled in the UVs
-                    uv2 = saturate(uv2);
+                    uv2 = float2(clamp(uv2.x, _DirtSize.w, 1.0 - _DirtSize.w), saturate(uv2.y)); // no dirt in the last column: carry on
                     half inner = SAMPLE_TEXTURE3D(_DirtVol, sampler_DirtVol, float3(uv2, 0.25)).r;
                     half outer = SAMPLE_TEXTURE3D(_DirtVol, sampler_DirtVol, float3(uv2, 0.75)).r;
 

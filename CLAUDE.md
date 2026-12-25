@@ -84,7 +84,7 @@ Tools/run.sh -tf_test shapes           # custom tank shapes: spec io, all 8 shap
 Tools/run.sh -tf_test pad              # virtual gamepad: walk, look, RB tool, pad prompts, View phone, stick cursor, A click, scroll, B, Menu (pd01..pd03): PAD OK / FAIL
 Tools/run.sh -tf_test shrink           # shrink ray solo: dive in, pull snails, chip crust, scrub inside glass, climb out, shrunk on top of the tank = swim, growth + save (sh00..sh09): SHRINK OK / FAIL
 Tools/run.sh -tf_test ride             # tiny diver drives the Sunken Car, rows the Rowboat to the surface and parks it afloat, opens + shuts a chest (rd01..rd08): RIDES OK / FAIL
-Tools/run.sh -tf_test packs            # gallery of the art baked from Asset Store packs (cars, trees, plants, ship decor): gp01..gp09, PACKS OK
+Tools/run.sh -tf_test packs            # gallery of the art baked from Asset Store packs (trees, plants, ship decor): gp01..gp08, PACKS OK
 Tools/build.sh TF.TFPackArt.Import     # bake the locally imported packs into Resources/PackArt (+ Pandazole decor); git-ignored
 Tools/run.sh -tf_test decor            # the 13 crystal / mineral / shell / coral / rock models in a tank, outside + tiny shots (de01..de06): DECOR OK / FAIL
 Tools/shrinklan.sh                     # host zaps the client, carries them, throws them ([RMB]), picks them up, drops them in a tank; client clears it and climbs out: SHRINKLAN OK + SHRINKJOIN OK
@@ -128,6 +128,9 @@ Tools/run.sh -tf_test showcase|fish    # tank showcase / fish gallery (-tf_page 
 Tools/run.sh -tf_test chars            # everybody who isn't a player: rows, next to the players, walks, gestures, hits, sitting, faces (ch0..ch8): CHARS OK / FAIL. In parts: -tf_what cast,town,walk,ways,hits,sit,faces
 Tools/run.sh -tf_test talk             # the townspeople's voices (all there, right mood, lips, loudness) and where their words stand on the screen (ta_*; -tf_what voices | labels): TALK OK / FAIL
 Tools/run.sh -tf_test lines            # tubes and cables on 22 tanks with every kind of gear (li_*; -tf_from -tf_to); -tf_what places = on every tank of the shop (0) and the jobs (lp_*): LINES OK / FAIL
+Tools/run.sh -tf_test swim             # do fish swim through things: six full tanks, how much of the time each is inside something, and a rock dropped on one (sw_*; -tf_only N = the same tank six times); -tf_what corners = can you see through the glass corners (co_*): SWIM OK, CORNERS OK / FAIL
+Tools/run.sh -tf_test cars             # every kind of car on a stage and in the traffic (cr0..2, cr_t0..4, cr_park): CARS OK / FAIL
+Tools/run.sh -tf_test sign             # the open / closed sign at the shop's door, by hand from both sides (sg00..05): SIGN OK / FAIL
 Tools/run.sh -tf_test folk             # the same people in the game: every shopkeeper at the counter, 12 walkers, shoppers (fo*): FOLK OK / FAIL
 Tools/run.sh -tf_test heroes           # the 12 playable characters: line-ups, portraits, 6 expressions, walk, sit, wave, dance, tool, swim (hr_*); -tf_from 8 / -tf_to 11 = a range, -tf_only N = one
 Tools/run.sh -tf_test pick             # character select, each character picked once (pick0..pick11)
@@ -390,7 +393,7 @@ Tests/               the automated tests (TestBot + one file per subject)
     them. Both the pack and the baked meshes are git-ignored (EULA): never commit them.
   * **Asset Store packs (optional):** `Scripts/Editor/TFPackArt.cs` bakes the Vehicle Toon Pack, the Pandazole nature
     models and an ocean pack into vertex-coloured meshes under `Resources/PackArt/` (git-ignored). `Art/Kit/PackArt.cs`
-    loads them (`Get`, `Family`, `Pick`, `Cars` with wheel positions, `Painted` recolours a car body), `Art/Places/NatureArt.cs`
+    loads them (`Get`, `Family`, `Pick`), `Art/Places/NatureArt.cs`
     has the hand-picked tree / bush / grass / flower sets. Every caller keeps a procedural fallback.
   * **Terrarium by hand** (`ToolId.Glove`, `Gameplay/Tools/ToolsTerra.cs`): the glove takes one animal at a time (no net in terrariums), [R] front doors, the thermostat dial (`TankRt.dial`), sweeping the floor out (`Gameplay/Views/PanView.cs`),
     shrunk in a terrarium you walk (`Gameplay/Player/Stroll.cs`) and hungry animals hunt you (`Game/World/WorldSnack.cs`, server); a bite = `HurtView` (the arm is off for a while).
@@ -399,6 +402,12 @@ Tests/               the automated tests (TestBot + one file per subject)
   * **What they say** (`UI/Hud/SpeechLabels.cs`): drawn on the screen, right above the head, never outside the picture; a speaker behind you or out of sight = at the edge, with the name. It keeps off `HUD.Taken`: add new HUD panels at the top there.
   * **Tubes and cables** (`Art/Tanks/TankLines.cs`, `TankLinesPower.cs`, `TankLinesWet.cs`): one mesh per tank, made new when what is installed changes (`Sign()`), without a collider, on every peer for itself. A new filter, pump, lamp or heater
     needs a line in `TankGear()` (where its cable or tap is), and its model no loose stub of its own. Outside filters look for free floor (`FloorSpot`), plugs for a wall (`RoomWalls`), else a socket in the floor.
+  * **Where fish can swim** (`Gameplay/Animals/FishMap.cs`): a grid of free water per tank, made from the real meshes of ground, wall and decor (`MeshRay.Faces`), hollow rocks count as solid; made new when something in the tank changes. `FishSim.KeepOut`
+    slides a fish round things and brings one out that had something put on top of it. **`Art/Tanks/BedShape.cs`** = one closed body for every floor, down to the bottom pane in any tank shape.
+  * **Snails** (`Gameplay/Tools/ToolsSnail.cs`, `Art/Tanks/SnailView.cs`): hold and rock the mouse; the mouse goes to the snail meanwhile (`PlayerTools.FilterLook`). **Siphon** (`Gameplay/Tools/SiphonFx.cs`): the water in the hose is state (`Fill`, `Gulp`), the same for the
+    local tool and for co-op viewers (`NetPlayer.SiphonSeen`).
+  * **Open / closed** (`Gameplay/Views/ShopSign.cs`, `Meta.closed`, `World.FlipSign`): anything new that brings customers or sells by itself must ask `Meta.I.closed`.
+  * **Cars** (`Art/Places/CarArt.cs`, `Tools/blender/t_cars.py`): four bodies whose magenta and cyan are swapped for the paint, wheels apart, extras on the roof by style and colour (no die: the shared seed must not move). The pack's cars are no longer used.
   * **Pickaxe** (`Gameplay/Tools/PickSwing.cs`). **Prices** (`PropRt.mark`, `Workshop.Willing`, `Cmd.Price`).
   * **Carrying** (`Gameplay/Player/Carry.cs`): every held prop gets a `CarryStyle` (Two hands on its sides, a Handle fist,
     or the Palm under it) from its measured shape (`Carry.Of`, cached per prop: bounds, handle point for bucket / case /

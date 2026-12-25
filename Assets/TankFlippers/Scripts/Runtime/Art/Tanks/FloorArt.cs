@@ -137,6 +137,15 @@ namespace TF
             public MB solid, leaf;
             public Func<float, float, float> hf;
             public float y0, sx, sz;
+            /// <summary>Behind bent glass: `shape` = the outline and sx, sz the box round it (null = the tank is a box); `core` = the inner
+            /// box, where the one big thing of a floor belongs.</summary>
+            public BedShape shape;
+            public Vector2 core;
+            /// <summary>Square metres of floor.</summary>
+            public float Area => sx * sz * (shape != null ? shape.fill : 1f);
+            /// <summary>How far it is to the nearest glass.</summary>
+            public float Room(float x, float z) => shape != null ? shape.Room(x, z)
+                : Mathf.Min(sx * 0.5f - Mathf.Abs(x), sz * 0.5f - Mathf.Abs(z));
             public System.Random r;
             /// <summary>Feature size: 1 in a normal tank.</summary>
             public float q;
@@ -164,7 +173,7 @@ namespace TF
             public void Scatter(float cell, float prob, float margin, int max, Action<float, float, float> put)
             {
                 cell *= q;
-                float k = 1f, n = sx * sz / (cell * cell) * prob;
+                float k = 1f, n = Area / (cell * cell) * prob;
                 if (n > max) { k = Mathf.Sqrt(n / max); cell *= k; }
                 margin *= q * k;
                 int gx = Mathf.Max(1, Mathf.RoundToInt((sx - margin * 2f) / cell)), gz = Mathf.Max(1, Mathf.RoundToInt((sz - margin * 2f) / cell));
@@ -176,6 +185,7 @@ namespace TF
                         if (R() > prob) continue;
                         x = Mathf.Clamp(x, -sx * 0.5f + margin, sx * 0.5f - margin);
                         z = Mathf.Clamp(z, -sz * 0.5f + margin, sz * 0.5f - margin);
+                        if (shape != null && !shape.Keep(ref x, ref z, margin)) continue;
                         int s0 = solid.VertCount, l0 = leaf.VertCount;
                         put(x, z, k * q);
                         Own(s0, l0, x, z);
@@ -241,7 +251,7 @@ namespace TF
             }
             if (type > Soil)
             {
-                var bed = new Bed { solid = mb, leaf = new MB { keepFlush = true }, hf = (x, z) => def.coarse ? Hf(x, z) : relief != null ? 0 : Hf(x, z), y0 = 0, sx = sx, sz = sz, q = q,
+                var bed = new Bed { solid = mb, leaf = new MB { keepFlush = true }, hf = (x, z) => def.coarse ? Hf(x, z) : relief != null ? 0 : Hf(x, z), y0 = 0, sx = sx, sz = sz, core = new Vector2(sx, sz), q = q,
                     r = new System.Random(type * 5 + 3) };
                 Dress(type, bed, 5);
                 if (bed.leaf.VertCount > 0)
@@ -414,7 +424,7 @@ namespace TF
                     float a = pass.y * k * b.R(0.75f, 1.2f), hh = a * b.R(0.42f, 0.62f), id = Tex.Fbm(x / (0.2f * k) + 4f, z / (0.2f * k), seed + 3, 2);
                     var c = Sh(id < 0.42f ? C("3f9a38") : id < 0.52f ? C("62ba3c") : id < 0.6f ? C("9adc4a") : C("c2ec5c"), b.R(0.88f, 1.1f));
                     var p = b.At(x, z, -0.003f * k);
-                    float room = Mathf.Min(b.sx * 0.5f - Mathf.Abs(x), b.sz * 0.5f - Mathf.Abs(z));
+                    float room = b.Room(x, z);
                     a = Mathf.Min(a, room * 0.92f);
                     Flora.Cushion(s, r, p, Vector3.up, a, hh, c, Flora.Mix(C("143a1a"), c, 0.35f), a > 0.03f * k ? 11 : 8);
                     for (int i = 0; i < (a > 0.03f * k ? 5 : 2); i++)
@@ -478,7 +488,7 @@ namespace TF
                 });
                 // the one that is taken
             {
-                float x = b.R(-0.2f, 0.2f) * b.sx, z = b.R(0.12f, 0.3f) * b.sz, k = b.q * 1.25f;
+                float x = b.R(-0.2f, 0.2f) * b.core.x, z = b.R(0.12f, 0.3f) * b.core.y, k = b.q * 1.25f;
                 int s0 = s.VertCount, l0 = l.VertCount;
                 var p = b.At(x, z, 0.004f);
                 Spiral(s, p, new Vector3(0.6f, 0, 0.8f), 0.03f * k, C("f0a868"), C("a8583a"));
@@ -542,7 +552,7 @@ namespace TF
             b.swayAmp = 0.03f * b.q;
             b.Scatter(0.044f, 0.85f, 0.012f, 330, (x, z, k) =>
             {
-                float n = Tex.Fbm(x * 3.2f + 5f, z * 3.2f, seed + 6, 2) + (0.2f - 0.34f * (z / b.sz + 0.5f));
+                float n = Tex.Fbm(x * 3.2f + 5f, z * 3.2f, seed + 6, 2) + (0.2f - 0.34f * (z / b.core.y + 0.5f));
                 if (n < 0.3f) return;
                 float ln = Mathf.Lerp(0.05f, 0.15f, Mathf.InverseLerp(0.3f, 0.6f, n)) * k;
                 int m = 7 + r.Next(4);
@@ -564,7 +574,7 @@ namespace TF
 
         static void DressZen(Bed b, int seed, MB s, MB l, System.Random r)
         {
-            foreach (var p in ZenStones(b.sx, b.sz, seed, b.q))
+            foreach (var p in ZenStones(b.core.x, b.core.y, seed, b.q))
             {
                 int s0 = s.VertCount, l0 = l.VertCount;
                 float a = p.z;
@@ -749,16 +759,16 @@ namespace TF
         }
 
         /// <summary>Radius of a glass marble (in a huge tank they are bigger instead of more).</summary>
-        public static float MarbleR(float sx, float sz, float q)
+        public static float MarbleR(float area, float q)
         {
-            float a = 0.0155f * q, n = sx * sz / (3.46f * a * a);
+            float a = 0.0155f * q, n = area / (3.46f * a * a);
             return n > 620 ? a * Mathf.Sqrt(n / 620f) : a;
         }
 
         static void MarbleBed(Bed b)
         {
             var s = b.solid;
-            float a = MarbleR(b.sx, b.sz, b.q);
+            float a = MarbleR(b.Area, b.q);
             Color32[] glass = { C("1e86f0"), C("f0385c"), C("30c058"), C("ffaa14"), C("8a4cf0"), C("16c4c0"), C("ff6a1e"), C("d8ecff") },
                 eye = { C("ffffff"), C("fff2a0"), C("1c3a8a"), C("ffffff"), C("ffe8ff"), C("0f5a7a"), C("fff6d0"), C("ff4a6a") };
             void One(Vector3 p, float rad)
@@ -776,22 +786,43 @@ namespace TF
                     s.UV[i] = new Vector2(p.x, p.z);
                 }
             }
+            // one column against a pane: under the marble on top as many as it takes to stand on the glass bottom
+            void Under(float x, float z)
+            {
+                float gap = b.hf(x, z) - a * 1.25f;
+                int n = Mathf.CeilToInt(gap / (a * 1.9f) - 0.15f);
+                for (int k = 0; k < n; k++) One(new Vector3(x, b.y0 + a + gap * k / n, z), a * 0.98f);
+            }
             float mx = b.sx * 0.5f - a - 0.0015f, mz = b.sz * 0.5f - a - 0.0015f;
             int gx = Mathf.Max(1, Mathf.FloorToInt(mx / a)), gz = Mathf.Max(1, Mathf.FloorToInt(mz * 2f / (a * 1.74f)));
             for (int j = 0; j <= gz; j++) for (int i = 0; i <= gx; i++)
             {
                 float x = -mx + 2f * mx * (i + (j & 1) * 0.5f) / (gx + 0.5f), z = -mz + 2f * mz * j / gz;
+                if (b.shape != null && b.shape.Room(x, z) < a * 2.3f) continue; // (the row along the glass comes below)
                 One(b.At(x, z, -a * 0.25f + b.R(-0.08f, 0.08f) * a), a * b.R(0.93f, 1f));
             }
             // pressed against the panes, layer under layer
+            if (b.shape != null)
+            {
+                var loop = TankShape.Offset(b.shape.o, -a - 0.0015f);
+                float len = BedShape.Length(loop);
+                int m = Mathf.Max(4, Mathf.RoundToInt(len / (2f * a)));
+                for (int i = 0; i < m; i++)
+                {
+                    var p = BedShape.Along(loop, len * i / m, out _);
+                    One(b.At(p.x, p.y, -a * 0.25f), a);
+                    Under(p.x, p.y);
+                }
+                return;
+            }
             for (int side = 0; side < 4; side++)
             {
                 float len = (side < 2 ? mx : mz) * 2f;
                 int m = Mathf.Max(1, Mathf.RoundToInt(len / (2f * a)));
                 for (int i = 0; i <= m; i++)
                 {
-                    float al = -len * 0.5f + len * i / m, x = side < 2 ? al : side == 2 ? -mx : mx, z = side == 0 ? mz : side == 1 ? -mz : al, h = b.hf(x, z);
-                    for (float y = h - a * 2f; y > a * 0.5f; y -= a * 1.86f) One(new Vector3(x, b.y0 + Mathf.Max(a, y), z), a * 0.98f);
+                    float al = -len * 0.5f + len * i / m;
+                    Under(side < 2 ? al : side == 2 ? -mx : mx, side == 0 ? mz : side == 1 ? -mz : al);
                 }
             }
         }
@@ -801,30 +832,32 @@ namespace TF
             var s = b.solid;
             var r = b.r;
             float t = 0.082f * b.q;
-            if (b.sx * b.sz / (t * t) > 420) t *= Mathf.Sqrt(b.sx * b.sz / (t * t) / 420f);
+            if (b.Area / (t * t) > 420) t *= Mathf.Sqrt(b.Area / (t * t) / 420f);
             int nx = Mathf.Max(3, Mathf.RoundToInt(b.sx / t)), nz = Mathf.Max(2, Mathf.RoundToInt(b.sz / t));
             if ((nx & 1) == 0) nx++;
             float tx = b.sx / nx, tz = b.sz / nz;
             Color32[] stone = { C("dcc89a"), C("cbb584"), C("e8d8b0"), C("bba878"), C("a9ac84") };
-            float mr = Mathf.Min(b.sx, b.sz) * 0.3f;
-            float mz = b.sz * 0.06f;
+            float mr = Mathf.Min(b.core.x, b.core.y) * 0.3f;
+            float mz = b.core.y * 0.06f;
             for (int i = 0; i < nx; i++)
                 for (int j = 0; j < nz; j++)
                 {
                     // sand where one is missing
                     float x = (i + 0.5f) * tx - b.sx * 0.5f, z = (j + 0.5f) * tz - b.sz * 0.5f;
                     int s0 = s.VertCount, l0 = b.leaf.VertCount;
+                    float room = b.shape != null ? b.shape.Room(x, z) : 1f;
+                    if (room < -t * 0.75f) continue;
                     bool medal = new Vector2(x, z - mz).magnitude < mr + t * 0.3f;
                     if (!medal && b.R() < 0.09f) continue;
                     var c = Sh(((i + j) & 1) == 0 ? Flora.Pick(r, stone) : Flora.Mix(Flora.Pick(r, stone), C("8a6a4a"), 0.28f), b.R(0.93f, 1.06f));
-                    if (i == 0 || j == 0 || i == nx - 1 || j == nz - 1) c = Sh(Flora.Mix(c, C("2f8a8a"), 0.62f), b.R(0.9f, 1.05f));
+                    if (i == 0 || j == 0 || i == nx - 1 || j == nz - 1 || room < t * 0.7f) c = Sh(Flora.Mix(c, C("2f8a8a"), 0.62f), b.R(0.9f, 1.05f));
                     Flora.Block(s, r, b.At(x, z, 0.0005f * b.q), new Vector3(tx * 0.95f, tz * 0.95f, 0.015f * b.q),
                         Quaternion.FromToRotation(Vector3.up, b.Nrm(x, z)) * Quaternion.Euler(-90f + (medal ? 0 : b.R(-1.6f, 1.6f)), 0, medal ? 0 : b.R(-1.6f, 1.6f)), c, 0.03f, 0.85f, 0.7f);
                     b.Own(s0, l0, x, z);
                     if (!medal && b.R() < 0.2f)
                     {
                         float ex = x + tx * 0.5f, ez = z + b.R(-0.4f, 0.4f) * tz;
-                        if (ex < b.sx * 0.5f - 0.03f * b.q)
+                        if (b.Room(ex, ez) > 0.03f * b.q)
                         {
                             s0 = s.VertCount;
                             Flora.Cushion(s, r, b.At(ex, ez, 0.007f * b.q), Vector3.up, 0.019f * b.q, 0.009f * b.q, C("74c43c"), C("1f5a24"));
@@ -921,7 +954,7 @@ namespace TF
                 for (int i = 0; i < n; i++) Coin(b.At(x + b.R(-0.0015f, 0.0015f) * k, z + b.R(-0.0015f, 0.0015f) * k, (0.008f + i * 0.0034f) * k), 0.0135f * k, Quaternion.Euler(0, b.R(0, 360), 0));
             });
             {
-                float x = b.sx * b.R(-0.28f, 0.28f), z = b.sz * b.R(0.05f, 0.22f), k = b.q;
+                float x = b.core.x * b.R(-0.28f, 0.28f), z = b.core.y * b.R(0.05f, 0.22f), k = b.q;
                 int s0 = s.VertCount;
                 s.Push(b.At(x, z, 0.012f * k), Quaternion.Euler(16, b.R(0, 360), -12));
                 float a = 0.034f * k;
@@ -950,7 +983,7 @@ namespace TF
             int nz = Mathf.Max(3, Mathf.RoundToInt(b.sz / t));
             t = b.sz / nz;
             Color32[] pal = { C("a8784a"), C("8f6238"), C("bd8c5a"), C("7c5532"), C("94805a") };
-            float hx = b.sx * b.R(0.12f, 0.28f), hz = b.sz * 0.12f, hr = Mathf.Min(0.11f * b.q, b.sz * 0.2f);
+            float hx = b.core.x * b.R(0.12f, 0.28f), hz = b.core.y * 0.12f, hr = Mathf.Min(0.11f * b.q, b.core.y * 0.2f);
             for (int j = 0; j < nz; j++)
             {
                 float z = (j + 0.5f) * t - b.sz * 0.5f, x = -b.sx * 0.5f + 0.002f;
@@ -1018,7 +1051,7 @@ namespace TF
             });
             {
                 int s0 = s.VertCount;
-                float cx = -b.sx * 0.24f, cz = b.sz * 0.2f, k = b.q;
+                float cx = -b.core.x * 0.24f, cz = b.core.y * 0.2f, k = b.q;
                 for (int i = 0; i < 3; i++) s.Torus(b.At(cx, cz, (0.013f + i * 0.0085f) * k), (0.036f - i * 0.004f) * k, 0.0052f * k, 20, 6, Sh(C("d8b878"), i == 1 ? 0.9f : 1f));
                 b.Own(s0, b.leaf.VertCount, cx, cz);
               s0 = s.VertCount;

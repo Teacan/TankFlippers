@@ -192,6 +192,9 @@ namespace TF
                         spec.frame == 0 ? C("1d1f22")
                             : fc);
                 }
+            else
+                for (int i = 0; i < 4; i++) Seam(mb, new Vector2((i % 2 == 0 ? -1 : 1) * (s.x * 0.5f + 0.006f),
+                    (i < 2 ? -1 : 1) * (s.z * 0.5f + 0.006f)));
             if (spec.frame == 3)
             {
                 // ornate gold: scroll knobs on corners and a crest
@@ -235,6 +238,10 @@ namespace TF
             bc.size = new Vector3(s.x + 0.04f, rim, s.z + 0.04f);
         }
 
+        /// <summary>A rimless tank has no posts: at its corners you see the edges of the panes, green like all thick glass.</summary>
+        void Seam(MB mb, Vector2 p) => mb.Box(new Vector3(p.x, glassBottom + spec.size.y * 0.5f, p.y),
+            new Vector3(0.0085f, spec.size.y, 0.0085f), C("9fd2c8"));
+
         void BuildSubstrate(Vector3 s)
         {
             // ------------------------------------------------ substrate
@@ -262,6 +269,15 @@ namespace TF
                 g.GetComponent<MeshRenderer>().receiveShadows = true;
                 baseY = glassBottom + baseH * 0.9f;
                 if (Viv) VivCollider(g);
+                else if (shaped)
+                {
+                    var hull = new MB();
+                    TankShape.Prism(hull, TankShape.Offset(outline, -0.005f), glassBottom, glassBottom + baseH, Color.white, Color.white);
+                    var bed = g.AddComponent<MeshCollider>();
+                    bed.sharedMesh = hull.ToMesh("bedhull");
+                    bed.convex = true;
+                    substrateCol = bed;
+                }
                 else
                 {
                     var bed = g.AddComponent<BoxCollider>();
@@ -272,6 +288,16 @@ namespace TF
                 gravel = g.AddComponent<DirtSurface>();
                 gravel.label = FloorArt.Get(substrateType).name;
                 gravel.stones = true;
+                if (shaped)
+                {
+                    var plan = new BedShape(outline, s);
+                    gravel.mapper = w =>
+                    {
+                        var p = g.transform.InverseTransformPoint(w);
+                        var q = plan.Fold(new Vector2(p.x, p.z));
+                        return new Vector3(q.x, p.y, q.y);
+                    };
+                }
                 gravel.Setup(g.GetComponent<MeshRenderer>(), new Vector3(-s.x * 0.5f, glassBottom - 0.01f, -s.z * 0.5f),
                     new Vector3(s.x, reach, s.z),
                     Mathf.Clamp(Mathf.RoundToInt(s.x * 70), 16, 128), 1, Mathf.Clamp(Mathf.RoundToInt(s.z * 70), 12, 96));
@@ -279,7 +305,6 @@ namespace TF
                 Growth(growth, sway);
                 if (Viv) BuildPoolBed();
                 if ((spec.substrate & 64) != 0) ApplyGravelOut(1f);
-                if (shaped) BuildBulgeFloor(baseH);
             }
         }
 
@@ -376,14 +401,15 @@ namespace TF
                     pg.transform.localPosition = center;
                     pg.transform.localRotation = rot;
                     // quad in local XY; normal +Z = outward
+                    // (the panes meet at the corner: each is as much wider than the box as it stands off it)
                     var mb = new MB();
-                    float qz = pond ? -t / 2 + 0.0015f : 0;
+                    float qz = pond ? -t / 2 + 0.0015f : 0, x1 = pond ? pw / 2 : (pw + t) / 2;
                     var qn = pond ? Vector3.back : Vector3.forward;
-                    int a = mb.Vert(new Vector3(-pw / 2, -ph / 2, qz), qn, new Vector2(0, 0), new Color32(255, 255, 255, 255));
+                    int a = mb.Vert(new Vector3(-x1, -ph / 2, qz), qn, new Vector2(0, 0), new Color32(255, 255, 255, 255));
                     float us = pond ? pw * 2f : 1f, vs = pond ? ph * 2f : 1f; // liner texture tiles, glass uses 0..1
-                    int b = mb.Vert(new Vector3(pw / 2, -ph / 2, qz), qn, new Vector2(us, 0), new Color32(255, 255, 255, 255));
-                    int c = mb.Vert(new Vector3(pw / 2, ph / 2, qz), qn, new Vector2(us, vs), new Color32(255, 255, 255, 255));
-                    int d = mb.Vert(new Vector3(-pw / 2, ph / 2, qz), qn, new Vector2(0, vs), new Color32(255, 255, 255, 255));
+                    int b = mb.Vert(new Vector3(x1, -ph / 2, qz), qn, new Vector2(us, 0), new Color32(255, 255, 255, 255));
+                    int c = mb.Vert(new Vector3(x1, ph / 2, qz), qn, new Vector2(us, vs), new Color32(255, 255, 255, 255));
+                    int d = mb.Vert(new Vector3(-x1, ph / 2, qz), qn, new Vector2(0, vs), new Color32(255, 255, 255, 255));
                     if (pond) mb.Quad(a, d, c, b); else mb.Quad(a, b, c, d);
                     Mesh paneMesh;
                     List<Vector2> bent = null;

@@ -116,7 +116,7 @@ namespace TF
             var vis = held.v.mf.transform;
             float yi = Options.InvertY ? -1f : 1f;
             Vector3 DirAt(Vector2 c) => Quaternion.AngleAxis(c.x, cam.up) * Quaternion.AngleAxis(-c.y * yi, cam.right) * cam.forward;
-            bool HitAt(Vector2 c) => MeshRay.Cast(mesh, vis, cam.position, DirAt(c), 2.5f, out _, out _);
+            bool HitAt(Vector2 c) => held.v.Ray(cam.position, DirAt(c), 2.5f, out _, out _);
             if (turning)
             {
                 // trackball in camera space: drag right spins it right, drag up tips the front up
@@ -138,7 +138,7 @@ namespace TF
                 }
             }
             var dir = DirAt(inspCursor);
-            bool hit = MeshRay.Cast(mesh, vis, cam.position, dir, 2.5f, out var hp, out var hn);
+            bool hit = held.v.Ray(cam.position, dir, 2.5f, out var hp, out var hn);
             bool scrub = In.LMB && hit && !turning;
 
             // ---- right hand: a small scrub brush on (or hovering just over) the surface

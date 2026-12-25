@@ -31,6 +31,22 @@ namespace TF
             return d;
         }
 
+        /// <summary>The corners and triangles a ray can hit (what is soft is left out, see Solid). `fresh` = the mesh changes while the game
+        /// runs: read it now, don't keep it.</summary>
+        public static bool Faces(Mesh m, out Vector3[] v, out int[] t, bool fresh = false)
+        {
+            if (fresh && m != null)
+            {
+                v = m.vertices;
+                t = m.triangles;
+                return true;
+            }
+            var d = Get(m);
+            v = d != null ? d.v : null;
+            t = d != null ? d.t : null;
+            return d != null;
+        }
+
         /// <summary>Leaves and moss of a big aquascape piece are nothing to sit on, hold or scrub: rays go through them. This is what they
         /// do hit, the stone and wood (triangle numbers); null = every triangle counts.</summary>
         public static List<int> Solid(Mesh m, int[] t)

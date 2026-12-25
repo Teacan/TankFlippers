@@ -65,6 +65,8 @@ namespace TF
         public byte mark;
         public float doorT, alone;
         public TerraMap map;
+        /// <summary>Server: what the fish have to swim round.</summary>
+        public FishMap swim;
         public List<PropRt> local /* a display terrarium in a store, not part of the world */;
         public float climWarnAt = -99;
         public byte foodKind = 255;

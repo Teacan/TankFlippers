@@ -43,9 +43,13 @@ namespace TF
                 while (w.growths.ContainsKey(g.id) && tt < 4f)
                 {
                     tt += Time.deltaTime;
-                    if (g.v != null) PlayerController.I.LookAtPoint(g.v.Centre);
+                    if (g.v != null && !PlayerTools.SnailHeld) PlayerController.I.LookAtPoint(g.v.Centre);
+                    // (the hand rocks it from side to side, as the mouse does)
+                    if (snail)
+                        In.FakeLook = new Vector2(Mathf.Cos(tt * 11f), Mathf.Sin(tt * 5f) * 0.3f)
+                            * (150f * Time.deltaTime / (Options.Sens * 0.06f));
                     // the crust shot right as the pick lands (chunks flying)
-                    bool moment = snail ? tt > 0.35f
+                    bool moment = snail ? PlayerTools.I.SnailLoose > 0.45f && Mathf.Abs(PlayerTools.SnailPull.x) > 0.55f
                         : PlayerTools.Drilling ? tt > 0.5f
                         : PlayerTools.PickPhase >= PlayerTools.PickHit && PlayerTools.PickPhase < PlayerTools.PickHit + 0.12f && tt > 0.9f;
                     if (!shot && moment && (snail ? snailShot == 0 : crustShot == 0))
@@ -57,6 +61,7 @@ namespace TF
                     yield return null;
                 }
                 In.FakeLMB = false;
+                In.FakeLook = Vector2.zero;
                 bool gone = !w.growths.ContainsKey(g.id);
                 if (gone) removed++;
                 Log((snail ? "snail " : "crust ") + g.id + (gone ? " removed in " + tt.ToString("0.00") + " s"

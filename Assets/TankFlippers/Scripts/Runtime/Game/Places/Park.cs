@@ -1108,7 +1108,6 @@ namespace TF
                 var bc = bso.AddComponent<BoxCollider>();
                 bc.center = new Vector3(0, 1.2f, -0.6f);
                 bc.size = new Vector3(3f, 2.4f, 0.3f);
-                var cars = new MB();
                 Color32[] cc = { C("d8484a"), C("4a8ad8"), C("f0c040"), C("58b878"), C("e8e8ee") };
                 var co = new GameObject("ParkedCars");
                 co.transform.SetParent(root, false);
@@ -1117,14 +1116,12 @@ namespace TF
                 {
                     float x = 15.6f + i * 3.2f;
                     int style = r.Next(4);
-                    cars.Push(new Vector3(x, 0.015f, 35.2f), Quaternion.Euler(0, 180, 0));
-                    TownArt.Car(cars, cc[ci++ % 5], style);
-                    cars.Pop();
+                    CarArt.Park(root, CarArt.Full(style, cc[ci++ % 5], style == 3 ? CarArt.Extra.Boards : CarArt.Extra.None),
+                        new Vector3(x, 0.015f, 35.2f), Quaternion.Euler(0, 180, 0));
                     var b = co.AddComponent<BoxCollider>();
                     b.center = new Vector3(x, 0.8f, 35.2f);
-                    b.size = new Vector3(1.9f, 1.6f, TownArt.CarLength(style));
+                    b.size = new Vector3(1.9f, 1.6f, CarArt.Length(style));
                 }
-                EnvArt.Obj("ParkedCarsMesh", cars, root, Vector3.zero, 0, false);
             }
             info.visitSpots.AddRange(new[] { new Vector3(-6f, 0, 20f), new Vector3(1f, 0, 18.4f), new Vector3(-18.6f, 0, 17.6f),
                 new Vector3(-35.5f, 0, 14f), new Vector3(-42f, 0, 10f), new Vector3(15f, 0, 17f), new Vector3(33f, 0, 14.5f),

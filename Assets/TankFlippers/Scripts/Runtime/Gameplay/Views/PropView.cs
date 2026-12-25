@@ -18,6 +18,21 @@ namespace TF
             else if (col != null) col.enabled = on;
         }
 
+        /// <summary>A chest's lid moves by itself (null = this is no chest).</summary>
+        [System.NonSerialized] public ChestView chest;
+
+        /// <summary>What a ray meets on the model as it stands there now, lid and all.</summary>
+        public bool Ray(Vector3 o, Vector3 d, float max, out Vector3 p, out Vector3 n)
+        {
+            bool hit = MeshRay.Cast(mf.sharedMesh, mf.transform, o, d, max, out p, out n);
+            var lid = chest != null ? chest.LidFilter : null;
+            if (lid == null || !MeshRay.Cast(lid.sharedMesh, lid.transform, o, d, hit ? Vector3.Distance(o, p) : max, out var lp, out var ln))
+                return hit;
+            p = lp;
+            n = ln;
+            return true;
+        }
+
         public DirtSurface dirt;
         float sway, swayAmp;
 
@@ -64,7 +79,7 @@ namespace TF
                 Vector3 sz = b.size + Vector3.one * 0.02f;
                 int Res(float v) => Mathf.Clamp(Mathf.RoundToInt(v * 90f), 4, 28);
                 dirt.Setup(rend, b.min - Vector3.one * 0.01f, sz, Res(sz.x), Res(sz.y), Res(sz.z));
-                dirt.MaskToMesh(mesh);
+                dirt.MaskToMesh(PropArt.HasLid(m) && PropArt.ChestShut(m, brk) is Mesh shut ? shut : mesh);
                 if (PropArt.IsNatural(m)) dirt.finish = 0.1f; // (a thousand leaves: nobody should have to hunt for the last speck)
             }
             if (m == PM.Bucket && water == null) water = BucketWater(transform, travel);

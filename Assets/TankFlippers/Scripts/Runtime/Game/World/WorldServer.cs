@@ -409,7 +409,8 @@ namespace TF
                 list.RemoveAll(a => a.sp.critter != null);
                 CritterSim.Step(this, t, lost, dt, threat, rng);
             }
-            FishSim.Step(list, b, t.v.Giant ? dt * 1.25f / Mathf.Sqrt(t.v.K) : dt, threat, shallow, rng); // (the giants cruise)
+            FishSim.Step(list, b, t.v.Giant ? dt * 1.25f / Mathf.Sqrt(t.v.K) : dt, threat, shallow, rng,
+                list.Count > 0 ? FishMap.Of(this, t) : null); // (the giants cruise)
             list.AddRange(lost);
             int strandedN = 0;
             foreach (var a in list) TickFish(t, a, shallow, dt, ref strandedN);

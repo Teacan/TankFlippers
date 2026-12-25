@@ -257,6 +257,16 @@ namespace TF
             }
         }
 
+        /// <summary>Is there rock at this spot of the pond: its steps, or the stones round its three rounded corners (tank space)?</summary>
+        public bool InPondStone(Vector3 p)
+        {
+            foreach (var b in pondSteps) if (b.Contains(p)) return true;
+            float hx = spec.size.x * 0.5f - 0.035f, hz = spec.size.z * 0.5f - 0.035f;
+            if (pondR < 0.05f || p.y < glassBottom + spec.size.y - 0.12f || p.x < 0 && p.z > 0) return false;
+            float dx = Mathf.Abs(p.x) - (hx - pondR), dz = Mathf.Abs(p.z) - (hz - pondR);
+            return dx > 0 && dz > 0 && dx * dx + dz * dz > pondR * pondR;
+        }
+
         /// <summary>Ponds: no dirt where nobody can see or reach it, behind and under the rock steps and in the top band of
         /// wall under the overhanging corner stones. Deterministic (built from the spec), so every peer agrees.</summary>
         void MaskPondHidden()

@@ -206,6 +206,7 @@ namespace TF
             // the mouse turns / scrubs the object in hand or on the table
             if (Inspecting || AtTable || AtBench) { inspLook += d; return Vector2.zero; }
             if (dialTank != null) { dialTurn += d.x; return Vector2.zero; }
+            if (snailId >= 0) return SnailLook(d);
             if (!handMode) return d;
             handOff += d;
             var cl = new Vector2(Mathf.Clamp(handOff.x, -handMax.x, handMax.x), Mathf.Clamp(handOff.y, -handMax.y, handMax.y));

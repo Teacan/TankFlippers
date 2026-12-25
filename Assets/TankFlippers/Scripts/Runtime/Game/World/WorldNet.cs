@@ -367,7 +367,7 @@ namespace TF
             }
             if (locId != 0) { ServerVisitors(dt); return; }
             // shop: shoppers come in, look at display tanks, buy fish
-            shopperTimer -= dt;
+            shopperTimer = Meta.I.closed ? Mathf.Max(shopperTimer, 1f) : shopperTimer - dt;
             if (shopperTimer <= 0)
             {
                 shopperTimer = 22f + (float)srng.NextDouble() * 20f;
@@ -489,6 +489,42 @@ namespace TF
                     shoppers.RemoveAt(i);
                 }
             }
+        }
+
+        /// <summary>Somebody turned the sign at the door. Closed: whoever is in the shop goes home and nobody new comes. Open: the first
+        /// ones are there in a moment.</summary>
+        void FlipSign(ulong from)
+        {
+            if (locId != 0) return;
+            bool shut = Meta.I.closed = !Meta.I.closed;
+            S_Meta();
+            var at = root.TransformPoint(new Vector3(info.shopperDoor.x, 1.8f, 5f));
+            S_Sound(SfxId.Clack, at);
+            S_Sound(SfxId.Ding, at);
+            if (!shut)
+            {
+                shopperTimer = Mathf.Min(shopperTimer, 4f);
+                bool goods = WaresForSale(false).Count > 0;
+                foreach (var t in tanks.Values) goods |= t.shop && CountFish(FC.Tank, t.id) > 0;
+                S_Toast(goods ? "The shop is open! Customers are on their way."
+                    : "The shop is open, but there is nothing to buy: fill a display tank or the sales shelf.",
+                    goods ? ToastKind.Good : ToastKind.Warn);
+                Commit();
+                return;
+            }
+            S_Toast("The shop is closed. No customers until you turn the sign again.", ToastKind.Info);
+            bool said = false;
+            foreach (var s in shoppers)
+            {
+                if (s.state >= 2) continue;
+                s.state = 2;
+                s.t = 0;
+                if (!said) E(Op.NpcSay).I(s.npc).Str(Pick("Oh, closing already?", "All right, all right, I'm going.",
+                    "I'll come back tomorrow!"));
+                said = true;
+                E(Op.NpcGoal).I(s.npc).V(root.TransformPoint(info.shopperDoor)).B(0);
+            }
+            Commit();
         }
 
         static Vector3 Flat(Vector3 v) { v.y = 0; return v; }

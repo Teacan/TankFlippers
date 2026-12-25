@@ -1069,7 +1069,6 @@ namespace TF
                 var bc = bso.AddComponent<BoxCollider>();
                 bc.center = new Vector3(0, 1.2f, -0.6f);
                 bc.size = new Vector3(3.5f, 2.4f, 0.3f);
-                var cars = new MB();
                 Color32[] cc = { C("4a8ad8"), C("f0c040"), C("d8484a"), C("58b878") };
                 var co = ZCols(root, "ParkedCars");
                 int ci = 0;
@@ -1077,14 +1076,12 @@ namespace TF
                 {
                     float x = 13.75f + i * 3.1f;
                     int style = r.Next(4);
-                    cars.Push(new Vector3(x, 0.015f, 40.4f), Quaternion.Euler(0, 180, 0));
-                    TownArt.Car(cars, cc[ci++], style);
-                    cars.Pop();
+                    CarArt.Park(root, CarArt.Full(style, cc[ci++], style == 3 ? CarArt.Extra.Boards : CarArt.Extra.None),
+                        new Vector3(x, 0.015f, 40.4f), Quaternion.Euler(0, 180, 0));
                     var b = co.AddComponent<BoxCollider>();
                     b.center = new Vector3(x, 0.8f, 40.4f);
-                    b.size = new Vector3(1.9f, 1.6f, TownArt.CarLength(style));
+                    b.size = new Vector3(1.9f, 1.6f, CarArt.Length(style));
                 }
-                EnvArt.Obj("ParkedCarsMesh", cars, root, Vector3.zero, 0, false);
             }
             info.van = new Vector3(-13f, 0, 42.6f);
             info.vanYaw = 90;

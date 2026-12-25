@@ -141,7 +141,7 @@ namespace TF
             stage.Box(new Vector3(0, -0.05f, -20), new Vector3(160, 0.1f, 120), Mats.C32("6fc05a"));
             Mats.MakeObj("Stage", stage.ToMesh("stage"), Mats.Vertex, root);
             Transform last = null;
-            Log("pack meshes " + PackArt.Count + ", cars " + PackArt.Cars.Count);
+            Log("pack meshes " + PackArt.Count);
             int page = 0;
             IEnumerator Row(string title, List<Mesh> ms, float gap, int perRow, float camH, float camD, int maxRows = 99)
             {
@@ -183,9 +183,6 @@ namespace TF
                     yield return Boot.Shot("gp" + page.ToString("00") + "_" + title + "_r" + r);
                 }
             }
-            var carMs = new List<Mesh>();
-            foreach (var c in PackArt.Cars) carMs.Add(c.full);
-            yield return Row("cars", carMs, 4.6f, 7, 2.6f, 7f);
             yield return Row("trees_spring", PackArt.Family("Tree_", "_Spring"), 6.5f, 8, 3.5f, 12.5f);
             yield return Row("trees_fall", PackArt.Family("Tree_", "_Fall"), 6.5f, 8, 3.5f, 12.5f, 2);
             yield return Row("trunks", PackArt.Family("TreeTrunk_"), 5f, 10, 3f, 12f);

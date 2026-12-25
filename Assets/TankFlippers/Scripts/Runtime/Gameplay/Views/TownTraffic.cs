@@ -48,6 +48,9 @@ namespace TF
             return n;
         }
 
+        /// <summary>Taxi, ice cream van, police, the surfers' bus, the pickup with the fish tank.</summary>
+        static readonly (int style, int col)[] Working = { (1, 2), (3, 11), (1, 4), (3, 6), (2, 5) };
+
         void BuildCars()
         {
             net = info.roads;
@@ -56,48 +59,29 @@ namespace TF
             for (int i = 0; i < n; i++)
             {
                 int style = rng.Next(4), col = rng.Next(TownArt.CarColors.Length);
-                GameObject go;
-                float len;
-                Transform[] wheels = null;
-                bool[] front = null;
-                float wheelR = 0.3f;
-                var cm = PackArt.Choose(i, col, out var paint);
-                if (cm != null)
+                // (one of each that has a job to do; the rest as the dice fall)
+                if (i < Working.Length) (style, col) = Working[i];
+                var go = Mats.MakeObj("TrafficCar" + i, CarArt.Body(style, col), Mats.Vertex, root);
+                float len = CarArt.Length(style), wheelR = CarArt.WheelR(style), h = CarArt.Height(style);
+                var wheels = new Transform[4];
+                var front = new bool[4];
+                for (int k = 0; k < 4; k++)
                 {
-                    // a car from the vehicle pack, its wheels apart so they roll and steer
-                    go = Mats.MakeObj("TrafficCar" + i, PackArt.Painted(cm, cm.body, paint), Mats.Vertex, root);
-                    len = cm.len;
-                    wheelR = Mathf.Max(0.1f, cm.wheelR);
-                    wheels = new Transform[cm.wheels.Length];
-                    front = new bool[cm.wheels.Length];
-                    for (int k = 0; k < wheels.Length; k++)
-                    {
-                        var w = Mats.MakeObj("Wheel" + k, cm.wheels[k], Mats.Vertex, go.transform);
-                        w.transform.localPosition = cm.wheelPos[k];
-                        wheels[k] = w.transform;
-                        front[k] = cm.wheelPos[k].z > 0;
-                    }
-                    float h = Mathf.Min(cm.hgt, 2.4f);
-                    var pbc = go.AddComponent<BoxCollider>();
-                    pbc.center = new Vector3(0, h * 0.5f, 0);
-                    pbc.size = new Vector3(cm.wid, h, len);
+                    var w = Mats.MakeObj("Wheel" + k, CarArt.Wheel(style), Mats.Vertex, go.transform).transform;
+                    w.localPosition = CarArt.WheelAt(style, k);
+                    w.localScale = Vector3.one * wheelR;
+                    wheels[k] = w;
+                    front[k] = k < 2;
                 }
-                else
-                {
-                    var mb = new MB();
-                    TownArt.Car(mb, TownArt.CarColors[col], style);
-                    go = Mats.MakeObj("TrafficCar" + i, mb.ToMesh("car"), Mats.Vertex, root);
-                    len = TownArt.CarLength(style);
-                    var bc = go.AddComponent<BoxCollider>();
-                    bc.center = new Vector3(0, 0.75f, 0);
-                    bc.size = new Vector3(1.8f, 1.5f, len);
-                }
+                var bc = go.AddComponent<BoxCollider>();
+                bc.center = new Vector3(0, h * 0.5f, 0);
+                bc.size = new Vector3(1.8f, h, len);
                 go.layer = Layers.PlayerBlock;
                 var rb = go.AddComponent<Rigidbody>();
                 rb.isKinematic = true;
                 rb.useGravity = false;
-                var c = new Car { tf = go.transform, len = len, wid = cm != null ? cm.wid
-                    : 1.8f, spd = 5f, honkCd = (float)rng.NextDouble() * 5f, wheels = wheels, front = front, wheelR = wheelR };
+                var c = new Car { tf = go.transform, len = len, wid = 1.8f, spd = 5f, honkCd = (float)rng.NextDouble() * 5f,
+                    wheels = wheels, front = front, wheelR = wheelR };
                 c.edge = (i * 7 + 3) % net.edges.Count;
                 c.fwd = (i / net.edges.Count) % 2 == 0 ? i % 2 == 0 : i % 2 == 1;
                 c.path = net.Lane(c.edge, c.fwd);

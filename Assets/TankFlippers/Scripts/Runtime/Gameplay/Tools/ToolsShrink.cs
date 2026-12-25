@@ -297,9 +297,44 @@ namespace TF
         }
 
         // ------------------------------------------------------------------ the tiny player
+        struct TinyTouch
+        {
+            public Vector3 point, normal;
+            public Collider collider;
+            /// <summary>Hit on its real shape (not only on the box round it).</summary>
+            public PropRt prop;
+        }
+
+        /// <summary>What a shrunk diver's tool meets: glass, floor and wall by their colliders, everything standing in the tank by its real
+        /// shape (you can be inside the box round a wreck, and in front of the hollows of a rock). Who misses it closely still gets the
+        /// box.</summary>
+        static bool TinyHit(TankRt tank, Vector3 o, Vector3 d, float reach, out TinyTouch hit)
+        {
+            hit = default;
+            float far = reach;
+            bool any = Physics.Raycast(o, d, out var h, reach, Layers.M(Layers.Glass, Layers.Default), QueryTriggerInteraction.Ignore);
+            if (any)
+            {
+                far = h.distance;
+                hit = new TinyTouch { point = h.point, normal = h.normal, collider = h.collider };
+            }
+            foreach (var p in World.I.props.Values)
+            {
+                if (p.tank != tank.id || p.v == null || p.v.mf == null || p.v.dirt == null || p.holder != World.NoOne) continue;
+                if (!p.v.Ray(o, d, far, out var at, out var n)) continue;
+                far = Vector3.Distance(o, at);
+                hit = new TinyTouch { point = at, normal = n, prop = p };
+            }
+            if (hit.prop != null) return true;
+            if (!Physics.Raycast(o, d, out h, far, 1 << Layers.Prop, QueryTriggerInteraction.Ignore)) return any;
+            hit = new TinyTouch { point = h.point, normal = h.normal, collider = h.collider };
+            return true;
+        }
+
         bool TinyUpdate(Transform cam, float dt)
         {
             TinyScrubbing = false;
+            holdProgress = 0;
             Drilling = false;
             // finish the swing
             if ((!In.LMB || tool != ToolId.Pickaxe) && PickPhase > 0f)
@@ -344,9 +379,9 @@ namespace TF
             // (a bed as big as a tennis court: the vac pulls in more)
             if (big) { ts.rad *= U / tank.v.K * (ts.gravel ? 3.4f : 2.6f); ts.str *= 1.4f; }
             // a snail or crust in front of you?
-            GrowthRt bestG = null;
+            GrowthRt bestG = SnailInGrip(o, U);
             float bestT = reach;
-            foreach (var g in World.I.growths.Values)
+            if (bestG == null) foreach (var g in World.I.growths.Values)
             {
                 if (g.tank != tank.id || g.v == null) continue;
                 var c = g.v.Centre;
@@ -389,8 +424,8 @@ namespace TF
                     int rid = rideT.id;
                     Cmd(w => w.B(TF.Cmd.Tiny).B(9).U(0).I(rid).F(0));
                     Sfx.Play(SfxId.Pick, 0.3f, 1.8f);
+                    return false;
                 }
-                return false;
             }
             if (chestT != null && bestG == null)
             {
@@ -398,7 +433,6 @@ namespace TF
                 prompt = World.ChestOpen(chestT) ? "[E] Close the chest" : "[E] Open the chest";
                 aimPoint = vh.point;
                 if (In.Down(Key.E)) { int cid = chestT.id; Cmd(w => w.B(TF.Cmd.Chest).I(cid)); }
-                if (!World.ChestOpen(chestT)) return false; // (open: you can still scrub inside it)
             }
             if (pc != null && pc.AtSurface && chestT == null)
             {
@@ -419,24 +453,28 @@ namespace TF
                     : "Too hard for that. Hack it off with your "
                         + (Meta.I.ToolTier(ToolId.Pickaxe) >= 2 ? "drill " : "pickaxe ") + pickKey + "!";
                 else prompt = snail
-                    ? (tool == ToolId.GravelVac ? "[Hold LMB] Suck it up" : pick ? "[Hold LMB] Pry it off" : "[Hold LMB] Pull it off")
+                    ? (tool == ToolId.GravelVac ? "[Hold LMB] Suck it up" : pick ? "[Hold LMB] Pry it off" : "[Hold LMB] Grab it")
                     : tool == ToolId.Brush ? "[Hold LMB] Scrub it off (the pickaxe is faster)"
                     : "[Hold LMB] Chip it off";
                 aimPoint = bestG.v.Centre;
                 if (In.LMB && pick && !snail) { PickWork(bestG, drill, dt); return true; }
+                if (In.LMB && rate > 0 && snail)
+                {
+                    if (tool == ToolId.GravelVac) { TinyScrubbing = true; SnailVac(bestG, rate, cam, U, dt); }
+                    else SnailWork(bestG, cam, U, dt);
+                    return true;
+                }
                 if (In.LMB && rate > 0)
                 {
                     if (tinyWorkId != bestG.id) { tinyWorkId = bestG.id; tinyWorkT = 0; }
                     tinyWorkT += dt * rate;
-                    if (snail) bestG.v.Pull(Mathf.Clamp01(tinyWorkT / 0.5f));
                     TinyScrubbing = true;
                     while (tinyWorkT >= 0.25f)
                     {
                         tinyWorkT -= 0.25f;
                         int gid = bestG.id;
                         Cmd(w => w.B(TF.Cmd.Tiny).B(7).U(0).I(gid).F(0.5f));
-                        if (!snail) bestG.v.Chip();
-                        else Sfx.Play(tool == ToolId.GravelVac ? SfxId.Pump : SfxId.Tug, 0.4f, 1.8f);
+                        bestG.v.Chip();
                     }
                     return true;
                 }
@@ -471,8 +509,7 @@ namespace TF
             }
             // the glass (inside), decor and gravel: scrub with your whole body
             // the scrubbing tools reach about an arm's length (they sit on the surface, the arm stretches to them)
-            if (!Physics.Raycast(o, d, out var hit, reach * 0.7f, Layers.M(Layers.Glass, Layers.Prop, Layers.Default),
-                QueryTriggerInteraction.Ignore))
+            if (!TinyHit(tank, o, d, reach * 0.7f, out var hit))
             {
                 if (prompt.Length == 0)
                     prompt = land ? "[W/S] [A/D] walk, [Shift] run, [Space] jump"
@@ -483,8 +520,8 @@ namespace TF
             DirtSurface ds = null;
             int layer = -1;
             bool ok = false;
-            var pr = World.I.PropAt(hit.collider);
-            if (hit.collider.gameObject.layer == Layers.Glass)
+            var pr = hit.prop != null ? hit.prop : World.I.PropAt(hit.collider);
+            if (hit.prop == null && hit.collider.gameObject.layer == Layers.Glass)
             {
                 ds = hit.collider.GetComponent<DirtSurface>();
                 layer = ds != null && ds.layered ? 0 : -1;
@@ -497,13 +534,13 @@ namespace TF
                 targetName = pr.def.name;
                 ok = ts.decor;
             }
-            else if (tank.v.backDirt != null && hit.collider.gameObject == tank.v.backDirt.gameObject)
+            else if (tank.v.backDirt != null && hit.collider != null && hit.collider.gameObject == tank.v.backDirt.gameObject)
             {
                 ds = tank.v.backDirt;
                 targetName = "Back wall";
                 ok = ts.glass;
             }
-            else if (tank.v.gravel != null && hit.collider.GetComponent<DirtSurface>() == tank.v.gravel)
+            else if (tank.v.gravel != null && hit.collider != null && hit.collider.GetComponent<DirtSurface>() == tank.v.gravel)
             {
                 ds = tank.v.gravel;
                 targetName = "Gravel";
@@ -519,7 +556,9 @@ namespace TF
             }
             var local = ds.ToLocal(hit.point);
             float dirt = layer >= 0 ? ds.SampleAt(local, layer) : 1f;
-            if (prompt.Length == 0) prompt = "[Hold LMB] " + ts.verb;
+            string verb = "[Hold LMB] " + ts.verb;
+            if (prompt.Length == 0) prompt = verb;
+            else if (pr != null && (rideT == pr || chestT == pr)) prompt += "   " + verb;
             if (!In.LMB) { tinyStampT = 0; return false; }
             TinyScrubbing = true;
             if (tool != ToolId.Hands) PoseTinyTool(hit.point, hit.normal, cam, U);

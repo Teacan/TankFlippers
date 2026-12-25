@@ -23,20 +23,20 @@ namespace TF
                 else if (aimTank.level <= 0.001f) prompt = "Tank is empty";
                 else if (!close) prompt = "Step closer to the tank";
                 else if (siphonFlow && siphonTank == aimTank) prompt = "Draining...   release LMB to pinch the hose";
-                else prompt = "[LMB] Pump the bulb to start the siphon (" + Mathf.Min(pumps, 3) + "/3)";
+                else if (pumps == 0) prompt = "[LMB] Squeeze the bulb, three times";
+                else if (pumps == 1) prompt = "[LMB] Squeeze! The water is coming up (1/3)";
+                else prompt = "[Hold LMB] Once more, and hold it! (2/3)";
                 if (In.LMBDown && aimTank.level > 0.001f && close && !siphonFlow)
                 {
-                    if (siphonTank != aimTank) { pumps = 0; siphonTank = aimTank; }
+                    if (siphonTank != aimTank || pumps == 0) { pumps = 0; siphonTank = aimTank; siphonFx.Reset(); }
                     pumps++;
-                    primeT = 1.6f;
+                    primeT = 1.8f;
+                    squeezeNow = true;
                     Sfx.Play(SfxId.Pump, 0.55f, 0.85f + pumps * 0.12f);
+                    Sfx.Play(SfxId.Squish, 0.35f, 0.75f + pumps * 0.1f);
+                    CamShake.Add(0.05f + pumps * 0.02f);
                     if (vm) vm.Pump();
-                    if (pumps >= 3)
-                    {
-                        siphonFlow = true;
-                        Sfx.Play(SfxId.Splash, 0.25f, 1.3f);
-                        HUD.Toast("Siphon flowing! Keep LMB held to drain.", ToastKind.Info);
-                    }
+                    if (pumps >= 3) siphonFlow = true;
                 }
             }
             if (siphonFlow
@@ -45,12 +45,20 @@ namespace TF
             {
                 siphonFlow = false;
                 pumps = 0;
+                siphonFx.Stop(siphonAt);
+                Sfx.Play(SfxId.Squish, 0.3f, 0.8f);
                 if (siphonTank != null && siphonTank.level <= 0.001f) HUD.Toast("Tank drained.", ToastKind.Good);
             }
             if (!siphonFlow && primeT <= 0) pumps = 0;
             bool hooked = siphonTank != null && siphonTank.v != null && (siphonFlow || pumps > 0);
-            if (vm != null) vm.FrontHose(!hooked);
+            if (vm != null)
+            {
+                vm.FrontHose(!hooked);
+                vm.bulbWant = !hooked ? 0 : siphonFlow ? 0.16f : In.LMB ? 1f : 0f;
+                vm.bulbFlow = hooked && siphonFlow;
+            }
             if (!hooked) return false;
+            alt = siphonFlow; // (co-op players tell squeezing and running apart by it)
             // J-tube hooked over the rim nearest to the player, outlet hose down to the floor
             var tv = siphonTank.v;
             var lp = tv.WorldToLocal(transform.position);
@@ -78,7 +86,14 @@ namespace TF
             wt.PosePole(siphonAt, Vector3.up, Vector3.up, -toUser, up);
             var floor = transform.position + (siphonAt - transform.position) * 0.4f;
             floor.y = transform.position.y + 0.02f;
-            wt.Work(siphonFlow ? 1f : primeT > 1.25f ? 0.8f : 0f, dt);
+            var top = new Vector3(siphonAt.x, tv.LocalToWorld(new Vector3(0, tv.FloatLocal, 0)).y, siphonAt.z);
+            if (squeezeNow) siphonFx.Squeeze(pumps, siphonAt, top);
+            squeezeNow = false;
+            holdProgress = siphonFlow ? 0 : siphonFx.Fill;
+            siphonFx.Step(wt, siphonAt, top, siphonFlow, siphonTank.level, dt);
+            wt.Work(siphonFlow && siphonFx.Fill > 0.99f ? 1f : 0f, dt);
+            if (siphonFx.Arrived) SiphonBurst();
+            if (siphonFx.Gulp && vm != null) vm.Bulge(5f);
             // the hose runs from the rim to the bulb in your hand (and on, behind you, to the floor)
             if (vm != null && vm.hoseIn != null)
             {
@@ -101,6 +116,28 @@ namespace TF
             }
             if (Random.value < dt * 10) Fx.Splash(floor + toUser * 0.25f, Vector3.up, 2);
             return true;
+        }
+
+        readonly SiphonFx siphonFx = new SiphonFx();
+        bool squeezeNow;
+
+        /// <summary>The water is through: it hits the bulb, which blows up like a balloon, and spurts out of the valve.</summary>
+        void SiphonBurst()
+        {
+            Sfx.Play(SfxId.Whoosh, 0.5f, 0.8f);
+            Sfx.Play(SfxId.Splash, 0.4f, 1.2f);
+            CamShake.Add(0.3f);
+            if (vm != null)
+            {
+                vm.Bulge(26f);
+                if (vm.hoseIn != null)
+                {
+                    Fx.Scale = 0.45f;
+                    Fx.Splash(vm.hoseIn.position, vm.hoseIn.forward * 0.4f + Vector3.up, 14);
+                    Fx.Scale = 1f;
+                }
+            }
+            HUD.Toast("Siphon flowing! Keep LMB held to drain.", ToastKind.Info);
         }
 
         /// <summary>Hoses and siphons move litres, not "tank fractions": a venue tank with forty cubic metres fills (and

@@ -54,6 +54,7 @@ namespace TF
                 case IK.TankCounter: return Meta.I.orderSpec != -1 ? "Check on your custom tank" : "Design a custom tank";
                 case IK.Customer: return "Talk";
                 case IK.Radio: return !Radio.On ? "Switch the radio on" : "Next song";
+                case IK.OpenSign: return Meta.I.closed ? "Open the shop" : "Close the shop (no customers)";
                 case IK.Bed: return "Sleep (next day)";
                 case IK.LightSwitch: return world.lightsOff ? "Switch the lights on" : "Switch the lights off (show off the tank LEDs)";
                 case IK.Boat:

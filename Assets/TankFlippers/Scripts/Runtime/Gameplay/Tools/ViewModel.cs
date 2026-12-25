@@ -54,10 +54,11 @@ namespace TF
                 head = model.transform.Find("Head");
                 hoseIn = model.transform.Find("HoseIn");
                 frontHose = model.transform.Find("FrontHose");
+                bulb = model.transform.Find("Bulb");
                 bit = model.transform.Find("Bit");
                 needle = model.transform.Find("Gauge/Needle");
             }
-            else bit = needle = null;
+            else bit = needle = bulb = null;
             wrist = model != null ? model.transform.Find("Wrist") : null;
             wristPose = wrist != null ? wrist.GetComponent<HandPose>() : null;
             if (wrist != null) { wristAt = wrist.localPosition; wristRot = wrist.localRotation; }
@@ -76,7 +77,29 @@ namespace TF
         public void Swing() { swingT = 0; }
         public void Kick(float k) { kick = Mathf.Max(kick, k); }
         public void Wring() { wringT = 0; }
-        public void Pump() { pumpT = 0; }
+        public void Pump() { pumpT = 0; bulbV += 14f; }
+        Transform bulb;
+        float bulbK, bulbV;
+        public bool bulbFlow;
+        /// <summary>The siphon's bulb: 0 = round, 1 = squeezed flat (the hand holds it there), in between while the water runs
+        /// through.</summary>
+        public float bulbWant;
+        /// <summary>Something goes through it: a kick from inside.</summary>
+        public void Bulge(float k) { bulbV -= k; }
+
+        /// <summary>Rubber: it goes flat between the fingers, jumps back when they let go and wobbles after.</summary>
+        void UpdateBulb(float dt)
+        {
+            if (bulb == null) { bulbK = bulbV = 0; return; }
+            float h = Mathf.Min(dt, 0.033f) * 0.5f;
+            for (int i = 0; i < 2; i++)
+            {
+                bulbV += ((bulbWant - bulbK) * 620f - bulbV * (bulbWant > 0.5f ? 34f : 9f)) * h;
+                bulbK += bulbV * h;
+            }
+            float k = bulbK = Mathf.Clamp(bulbK, -0.45f, 1.1f);
+            bulb.localScale = new Vector3(1f - 0.38f * k, 1f - 0.5f * k, 1f + 0.2f * k);
+        }
         /// <summary>Quick grab: the hand darts forward and closes (picking something up, pressing a button).</summary>
         public void Grab() { grabT = 0; }
 
@@ -130,6 +153,7 @@ namespace TF
             wringT = Mathf.Min(1, wringT + dt * 1.8f);
             pumpT = Mathf.Min(1, pumpT + dt * 4.5f);
             grabT = Mathf.Min(1, grabT + dt * 3.2f);
+            UpdateBulb(dt);
             kick = Mathf.Max(0, kick - dt * 4f);
             var look = In.Look * Options.Sens * 0.002f;
             sway = Vector2.Lerp(sway, new Vector2(Mathf.Clamp(-look.x, -1, 1), Mathf.Clamp(-look.y, -1, 1)), 1 - Mathf.Exp(-10 * dt));
@@ -175,6 +199,13 @@ namespace TF
                 sc = new Vector3(1f + s * 0.08f, 1f - s * 0.12f, 1f);
                 p.y -= s * 0.015f;
             }
+            if (cur == ToolId.Hose && bulb != null)
+            {
+                // the whole forearm works on it, and shivers while the water shoots through
+                p += new Vector3(-0.02f, 0.012f, -0.035f) * Mathf.Max(0, bulbK);
+                r += new Vector3(-7f, 3f, 5f) * bulbK;
+                if (bulbFlow) p += Random.insideUnitSphere * 0.0022f;
+            }
             if ((cur == ToolId.Washer || IsNozzle(cur)) && using_)
             {
                 p += Random.insideUnitSphere * (cur == ToolId.Washer ? 0.004f : 0.002f);
@@ -215,6 +246,14 @@ namespace TF
                     sc = Vector3.one + new Vector3(1f, -1f, 1f) * (Mathf.Sin(j) * 0.05f);
                 }
                 if (bit != null) bit.localRotation *= Quaternion.Euler(0, 0, (PlayerTools.Drilling ? 2200f : using_ ? 1400f : 0f) * dt);
+            }
+            if (PlayerTools.SnailHeld)
+            {
+                // a fist round the shell (or the pick under it), and the arm goes where the mouse pulls
+                var t = PlayerTools.SnailPull;
+                p += new Vector3(-0.09f + t.x * 0.1f, 0.1f + t.y * 0.08f, (cur == ToolId.Hands ? 0.16f : 0.04f) - t.magnitude * 0.05f);
+                r += new Vector3((cur == ToolId.Hands ? -42f : -8f) - t.y * 22f, t.x * 24f, -t.x * 30f);
+                p += Random.insideUnitSphere * (0.004f * t.magnitude);
             }
             else if (PlayerTools.TinyScrubbing)
             {
@@ -368,6 +407,7 @@ namespace TF
             else
             {
                 if (using_) { c += 0.08f; th += 0.05f; } // squeeze the handle while working
+                if (cur == ToolId.Hose && bulb != null) { c += 0.2f * bulbK; th += 0.25f * bulbK; }
                 if (cur == ToolId.Sponge && wringT < 1) c += Mathf.Sin(wringT * Mathf.PI) * 0.15f;
             }
             if (grabT < 1)
@@ -376,6 +416,7 @@ namespace TF
                 c = Mathf.Lerp(c, 0.95f, g);
                 th = Mathf.Lerp(th, 0.85f, g);
             }
+            if (PlayerTools.SnailHeld && cur == ToolId.Hands) { c = 0.72f; th = 0.7f; }
             if (swimArms) { c = 0.22f; th = 0.15f; } // flat hands paddle
             c = Mathf.Lerp(c, 0.1f, letGo);
             th = Mathf.Lerp(th, 0.05f, letGo);

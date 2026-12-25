@@ -301,6 +301,7 @@ namespace TF
                     break;
                 case IK.Boat: BoardBoat(from, id); break;
                 case IK.RepairDesk: PartsCounter(from, held); break;
+                case IK.OpenSign: FlipSign(from); break;
                 case IK.LightSwitch:
                     E(Op.Lights).Bo(!lightsOff);
                     Commit();

@@ -29,13 +29,39 @@ namespace TF
                 go.layer = pv.mf.gameObject.layer;
                 go.transform.SetParent(pv.mf.transform, false);
                 go.transform.localPosition = PropArt.ChestHinge(m);
-                go.AddComponent<MeshFilter>().sharedMesh = lidMesh;
+                cv.LidFilter = go.AddComponent<MeshFilter>();
                 go.AddComponent<MeshRenderer>().sharedMaterial = Mats.Vertex;
                 cv.lid = go.transform;
             }
-            else cv.lid.GetComponent<MeshFilter>().sharedMesh = lidMesh;
+            cv.LidFilter.sharedMesh = lidMesh;
+            pv.chest = cv;
+            cv.box = lidMesh.bounds;
+            cv.box.Expand(0.008f);
+            if (pv.dirt != null)
+            {
+                pv.dirt.mapper = cv.OnBody;
+                pv.dirt.Also(cv.lid.GetComponent<Renderer>(), PropArt.ChestHinge(m));
+            }
             cv.lid.localRotation = Quaternion.Euler(cv.ang, 0, 0);
             cv.burpT = Random.Range(4f, 10f);
+        }
+
+        public MeshFilter LidFilter { get; private set; }
+        Bounds box;
+
+        /// <summary>The dirt was made for the chest with its lid shut: a spot on the lid, however far it is open, is the same spot
+        /// there.</summary>
+        Vector3 OnBody(Vector3 world)
+        {
+            var q = lid.InverseTransformPoint(world);
+            return box.Contains(q) ? q + lid.localPosition : pv.mf.transform.InverseTransformPoint(world);
+        }
+
+        /// <summary>For tests: the lid at this angle, right now.</summary>
+        public void Set(float a)
+        {
+            ang = a;
+            lid.localRotation = Quaternion.Euler(a, 0, 0);
         }
 
         PropRt Prop()

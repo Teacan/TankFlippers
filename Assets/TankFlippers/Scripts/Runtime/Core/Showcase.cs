@@ -40,7 +40,7 @@ namespace TF
         TankRt rt;
         static int ids;
 
-        TankRt Rt
+        public TankRt Rt
         {
             get
             {
@@ -110,7 +110,7 @@ namespace TF
                 }
                 return;
             }
-            FishSim.Step(fish, tank.SwimBoundsLocal, Time.deltaTime, null, false, rng);
+            FishSim.Step(fish, tank.SwimBoundsLocal, Time.deltaTime, null, false, rng, FishMap.Of(null, Rt));
             for (int i = 0; i < fish.Count; i++)
             {
                 var v = views[i];
@@ -153,6 +153,7 @@ namespace TF
             for (int i = 0; i < decor.Length; i++)
             {
                 var pv = PropView.Create(decor[i], tv.decorRoot);
+                lt.Rt.local.Add(new PropRt { id = i + 1, def = ItemDB.ByModel(decor[i]), v = pv, tank = lt.Rt.id });
                 float x = Mathf.Lerp(-spec.size.x * 0.4f, spec.size.x * 0.4f, (float)rng.NextDouble());
                 float z = Mathf.Lerp(-spec.size.z * 0.35f, spec.size.z * 0.1f, (float)rng.NextDouble());
                 pv.transform.localPosition = new Vector3(x, tv.baseY - 0.01f, z);

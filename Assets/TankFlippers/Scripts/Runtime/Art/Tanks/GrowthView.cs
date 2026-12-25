@@ -4,7 +4,7 @@ namespace TF
 {
     /// <summary>A snail or a lump of lime crust inside a tank. Snails crawl around their spot; crust just sits there
     /// and grows. Only a shrunk diver gets them off (pull / chip).</summary>
-    public class GrowthView : MonoBehaviour
+    public partial class GrowthView : MonoBehaviour
     {
         public GrowthRt g;
         Transform body;
@@ -33,6 +33,7 @@ namespace TF
             var v = go.AddComponent<GrowthView>();
             v.bornT = Time.time;
             v.g = g;
+            v.home = tv;
             v.size = g.size;
             v.shownSize = g.size;
             var mesh = g.kind == World.Snail ? SnailMesh(rnd) : CrustMesh(rnd);
@@ -155,12 +156,7 @@ namespace TF
             transform.SetParent(transform.parent != null ? transform.parent.parent : null, true);
             if (g.kind == World.Snail)
             {
-                fallVel = transform.up * 0.25f + Random.insideUnitSphere * 0.05f;
-                spin = Random.insideUnitSphere * 360f;
-                Sfx.At(SfxId.Pop, c, 0.7f, 1.9f);
-                Fx.Scale = 0.3f;
-                Fx.Bubbles(c, 6);
-                Fx.Scale = 1f;
+                PopOff(c);
             }
             else
             {
@@ -180,13 +176,8 @@ namespace TF
                 removeT += dt;
                 if (g.kind == World.Snail)
                 {
-                    // tumbles away and sinks
-                    fallVel += Vector3.down * 0.35f * dt;
-                    fallVel *= 1f - 1.5f * dt;
-                    transform.position += fallVel * dt;
-                    transform.rotation = Quaternion.Euler(spin * dt) * transform.rotation;
-                    transform.localScale = Vector3.one * Mathf.Clamp01(1.6f - removeT);
-                    if (removeT > 1.6f) Destroy(gameObject);
+                    Eyes(dt);
+                    Fly(dt);
                 }
                 else
                 {
@@ -218,7 +209,7 @@ namespace TF
                     Fx.Scale = 1f;
                 }
             }
-            else if (g.kind == World.Snail && pull <= 0.01f)
+            else if (g.kind == World.Snail && pull <= 0.01f && tugNow.sqrMagnitude < 0.004f && Time.time - tugT > 0.4f)
             {
                 // crawl in a slow loop around the spot it was found at, facing where it goes
                 if (!traced) Trace();
@@ -232,11 +223,12 @@ namespace TF
                     : -tangent * Mathf.Sin(crawlA) + bitangent * Mathf.Cos(crawlA);
                 dir = Vector3.ProjectOnPlane(dir, nn);
                 var inv = Quaternion.Inverse(transform.localRotation); // (tank-local → this object's frame)
-                body.localPosition = inv * off;
+                crawlAt = inv * off;
                 if (dir.sqrMagnitude > 1e-12f)
-                    body.localRotation = Quaternion.Slerp(body.localRotation, inv * Quaternion.LookRotation(dir.normalized, nn),
+                    bodyRot = Quaternion.Slerp(bodyRot, inv * Quaternion.LookRotation(dir.normalized, nn),
                         1 - Mathf.Exp(-5f * dt));
             }
+            if (g.kind == World.Snail) SnailTug(dt);
             Apply();
             pull = Mathf.MoveTowards(pull, 0, dt * 2f);
         }
@@ -247,22 +239,24 @@ namespace TF
             float s = g.kind == World.Snail ? 1f : 0.45f + 0.75f * shownSize;
             // every chunk hacked off leaves less of the lump (down to a stub before it breaks away)
             if (g.kind == World.Crust) s *= Mathf.Lerp(1f, 0.32f, Mathf.Clamp01(shownDmg / World.GrowthHp(World.Crust, size)));
-            // pulled: the snail stretches off the glass and wobbles; crust jolts when chipped
-            float stretch = 1f + pull * 0.6f;
-            var j = pull > 0.01f ? Random.insideUnitSphere * 0.08f * pull : Vector3.zero;
-            float jolt = 1f + chipK * 0.24f * Mathf.Cos((1f - chipK) * 21f);
-            if (g.kind == World.Crust)
+            if (g.kind == World.Snail)
             {
-                if (!traced && !falling && World.I != null && Time.time > bornT + 0.15f) FindSides();
-                body.localScale = Vector3.one;
-                Wrap(Mathf.Max(0.02f, s * jolt * k));
+                body.localPosition = crawlAt + tugLift;
+                SnailPose(s, k);
                 return;
             }
-            body.localScale =
-                new Vector3((s * jolt + j.x) / Mathf.Sqrt(stretch), s * stretch * jolt, (s * jolt + j.z) / Mathf.Sqrt(stretch)) * k;
+            // (crust jolts when it is chipped)
+            float jolt = 1f + chipK * 0.24f * Mathf.Cos((1f - chipK) * 21f);
+            if (!traced && !falling && World.I != null && Time.time > bornT + 0.15f) FindSides();
+            body.localScale = Vector3.one;
+            Wrap(Mathf.Max(0.02f, s * jolt * k));
         }
 
-        void OnDestroy() { if (wrapMesh != null) Destroy(wrapMesh); }
+        void OnDestroy()
+        {
+            if (wrapMesh != null) Destroy(wrapMesh);
+            if (slimeMesh != null) Destroy(slimeMesh);
+        }
 
         public int SideCount => sides.Count;
 

@@ -155,6 +155,9 @@ namespace TF
                 case "pad": yield return TestBot.PadTest(); break;
                 case "town": yield return TestBot.TownTest(); break;
                 case "shapes": yield return TestBot.ShapesTest(); break;
+                case "swim": yield return TestBot.Swim(); break;
+                case "cars": yield return TestBot.Cars(); break;
+                case "sign": yield return TestBot.SignTest(); break;
                 case "outline": yield return TestBot.OutlineTest(); break;
                 case "bench": yield return TestBot.BenchTest(); break;
                 case "shrink": yield return TestBot.ShrinkTest(); break;

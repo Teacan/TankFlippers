@@ -209,6 +209,8 @@ namespace TF
         static readonly byte[] lin = new byte[256];
         static bool linOk;
 
+        public static Color32 Lin(Color32 c) => new Color32(Lin(c.r), Lin(c.g), Lin(c.b), c.a);
+
         static byte Lin(byte s)
         {
             if (!linOk)

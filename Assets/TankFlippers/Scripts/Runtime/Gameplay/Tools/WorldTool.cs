@@ -294,6 +294,14 @@ namespace TF
             if (tail != null) tail.pulse = Mathf.MoveTowards(tail.pulse, k, dt * 3f);
         }
 
+        /// <summary>The siphon: how far the water stands in its hose, and where the gulp from the last squeeze is.</summary>
+        public void Water(float fill, float slug)
+        {
+            if (tail == null) return;
+            tail.fill = fill;
+            tail.slug = slug;
+        }
+
         /// <summary>Hand brush on an object: bristles at p (n = surface normal towards the user), the handle pointing back
         /// towards `from` (the hand); a little scrub wobble with `press`.</summary>
         public void PoseHandBrush(Vector3 p, Vector3 n, Vector3 from, float press)

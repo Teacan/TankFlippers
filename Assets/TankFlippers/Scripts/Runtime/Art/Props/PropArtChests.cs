@@ -152,6 +152,25 @@ namespace TF
             return mesh;
         }
 
+        /// <summary>The whole chest with its lid shut: what of it can get dirty. (What only shows while it is open stays clean, and nobody
+        /// has
+        /// to scrub the inside of a chest that is shut.) null = the lid can't be told apart.</summary>
+        public static Mesh ChestShut(PM m, bool broken)
+        {
+            var body = ChestBody(m, broken);
+            var lid = body != null ? ChestLid(m, broken) : null;
+            if (lid == null) return null;
+            int key = (int)m * 4 + (broken ? 1 : 0);
+            if (chestShut.TryGetValue(key, out var mesh) && mesh != null) return mesh;
+            var mb = new MB { keepFlush = true };
+            var white = new Color32(255, 255, 255, 255);
+            mb.Append(body, Matrix4x4.identity, white);
+            mb.Append(lid, Matrix4x4.Translate(ChestHinge(m)), white);
+            return chestShut[key] = mb.ToMesh(m + "_shut");
+        }
+
+        static readonly Dictionary<int, Mesh> chestShut = new Dictionary<int, Mesh>();
+
         /// <summary>Half a barrel along x (centre cx, length len): the arc rises from z = zc + r (front, y 0) over to
         /// z = zc - r (back, the hinge at the origin when zc = r), with end caps and a flat underside.</summary>
         static void HalfBarrel(MB mb, float cx, float len, float r, float zc, int seg, Color32 c, Color32 under)

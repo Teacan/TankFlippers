@@ -163,8 +163,12 @@ namespace TF
                     yield return new WaitForSeconds(2f);
                 }
                 else yield return Sweep(P(0f, 0.55f), T.right * 0.22f, T.up * 0.05f, 0.8f, 2.2f);
+                Log("client: " + tool + " in hand " + NetPlayer.Local.tool + ", at work " + NetPlayer.Local.usingTool + ", '"
+                    + PlayerTools.I.prompt + "'");
                 In.FakeLMB = false;
                 yield return new WaitForSeconds(0.4f);
+                // (nobody can put a net away that has fish in it)
+                if (tool == ToolId.Net) yield return Tap(Key.G);
             }
             Cmd(x => x.B(TF.Cmd.HoseDrop).B(0));
             float t = 0;
@@ -321,6 +325,11 @@ namespace TF
                         In.FakeLMB = true;
                         yield return new WaitForSeconds(0.18f);
                         if (i == 1) yield return Boot.Shot("tw_h" + tier + "pump");
+                        if (i == 2)
+                        {
+                            yield return new WaitForSeconds(0.1f);
+                            yield return Boot.Shot("tw_h" + tier + "burst");
+                        }
                     }
                     yield return new WaitForSeconds(2.2f);
                     yield return Boot.Shot("tw_h" + tier);

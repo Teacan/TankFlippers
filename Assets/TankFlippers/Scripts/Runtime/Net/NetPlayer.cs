@@ -524,6 +524,7 @@ namespace TF
                     var floor = transform.position + (p - transform.position) * 0.4f;
                     floor.y = transform.position.y + 0.02f;
                     remoteWt.PoseTail(floor, toUser.sqrMagnitude > 1e-4f ? toUser.normalized : Vector3.back);
+                    SiphonSeen(p, tv, dt);
                     break;
                 }
                 default:
@@ -544,7 +545,8 @@ namespace TF
             worldNetBag = (ToolId)tool == ToolId.Net || (ToolId)tool == ToolId.Glove ? remoteWt.bag : null;
             // the same suds, flakes and whirling stones as in their own view
             var ds = hit.collider != null ? hit.collider.GetComponent<DirtSurface>() : null;
-            float work = (ToolId)tool == ToolId.GravelVac || (ToolId)tool == ToolId.Hose ? 1f : Mathf.Clamp01(aimVel.magnitude / 0.45f);
+            float work = (ToolId)tool == ToolId.GravelVac || (ToolId)tool == ToolId.Hose && altUse ? 1f : (ToolId)tool == ToolId.Hose ? 0f
+                : Mathf.Clamp01(aimVel.magnitude / 0.45f);
             if ((ToolId)tool != ToolId.Net && (ToolId)tool != ToolId.Hose && (ToolId)tool != ToolId.Glove)
                 ToolFx.Work((ToolId)tool, p, (ToolId)tool == ToolId.Mop ? Vector3.up
                     : n, Vector3.ClampMagnitude(aimVel, 2f),
@@ -553,6 +555,25 @@ namespace TF
             remoteWt.Work(work, dt);
             if ((ToolId)tool == ToolId.GravelVac) remoteWt.SetClog(0.5f, dt);
             return true;
+        }
+
+        readonly SiphonFx siphonFx = new SiphonFx();
+        float siphonBeat, siphonSeen;
+        int siphonN;
+
+        /// <summary>Their siphon: a gulp of water for each squeeze (about where they are with it), then it runs.</summary>
+        void SiphonSeen(Vector3 intake, TankView tv, float dt)
+        {
+            if (Time.time - siphonSeen > 0.3f) { siphonFx.Reset(); siphonN = 0; siphonBeat = 0; }
+            siphonSeen = Time.time;
+            var top = tv != null ? new Vector3(intake.x, tv.LocalToWorld(new Vector3(0, tv.FloatLocal, 0)).y, intake.z) : intake;
+            if (altUse ? siphonN < 3 : siphonN < 2 && (siphonBeat -= dt) <= 0)
+            {
+                siphonN = altUse ? 3 : siphonN + 1;
+                siphonBeat = 0.55f;
+                siphonFx.Squeeze(siphonN, intake, top);
+            }
+            siphonFx.Step(remoteWt, intake, top, altUse, 1f, dt);
         }
 
         [Rpc(SendTo.NotMe, Delivery = RpcDelivery.Unreliable)]
