@@ -760,6 +760,7 @@ Research with sources, who lives with whom, and the design: [`docs/VIVARIUMS.md`
 * Tests: `voice` and `TF_MODE=voice Tools/lan.sh` with a made-up voice.
 * ✅ Owner, same day: "there was no playback" in the microphone test. Weak points found (which one it was is not known yet): STOP threw the recording away, a quiet voice was never recorded, and with the master volume at 22 % it was hard to hear. Now START records everything, a pause
   or PLAY BACK plays it loud enough, and a line says what is wrong (quiet microphone, knob too far right). Voices follow the master volume only half the way. The first words of a quiet microphone are turned up much quicker.
+  A microphone that is open but delivers nothing used to go unnoticed: it is opened in two other ways, then the game says so.
 * 🟡 **Never tried with a real microphone** (tests must not listen to the owner's room) nor over the internet: Options, Voice, Microphone test is the quick check. A gamepad has no free button for talking: use the open microphone.
 
 ### Everybody else, reworked (owner, 2026-12-25: "rework all the NPCs")

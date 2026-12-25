@@ -69,7 +69,8 @@ below what can be heard.
 ## When somebody hears nothing
 `Player.log` (`%USERPROFILE%\AppData\LocalLow\Tank Flippers Crew\Tank Flippers`) has two lines per microphone test: `[TF] Microphone test: <device>,
 … loudest -23 dB … heard 121 of 413 blocks` (what came in) and `… played back: peak 0.44` (what went out). Loudest below -62 dB = the wrong
-or a muted microphone; heard 0 = the knob of the open mic; no line at all = the test was never started.
+or a muted microphone; heard 0 = the knob of the open mic; no line at all = the test was never started. Before them, `[TF] Microphone: … open with 48000 Hz` says how it was opened;
+`open, but no sound arrives` = the driver delivers nothing (the game then tries it by its name and with another rate).
 
 ## Tests
 * `Tools/run.sh -tf_test voice`: codec in the game, a line that loses every tenth packet, the microphone test (up to the mix that leaves the game; quiet voice, wrong knob, dead microphone), the options tab, choosing a

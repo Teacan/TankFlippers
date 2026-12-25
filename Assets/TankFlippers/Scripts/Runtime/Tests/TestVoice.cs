@@ -230,8 +230,15 @@ namespace TF
             yield return WaitFor(() => VoiceChat.Testing == VoiceChat.Trial.Off, 12f);
             bool over = VoiceChat.Testing == VoiceChat.Trial.Off;
             VoiceCheck(over && VoiceChat.VerdictBad, "a dead microphone is called one: " + VoiceChat.Verdict);
-            VoiceChat.Test(false);
+            // a microphone that is open and delivers nothing at all (in a test the real one stays closed)
             VoiceChat.FakeMic(null);
+            VoiceChat.NextTrial();
+            yield return new WaitForSeconds(0.5f);
+            bool waits = VoiceChat.Testing == VoiceChat.Trial.Speak;
+            yield return WaitFor(() => VoiceChat.Testing == VoiceChat.Trial.Off, 12f);
+            over = VoiceChat.Testing == VoiceChat.Trial.Off;
+            VoiceCheck(waits && over && VoiceChat.VerdictBad, "no sound at all: gives up and says so");
+            VoiceChat.Test(false);
         }
 
         static float trialSame;
@@ -368,7 +375,8 @@ namespace TF
             float jump = Jump(o.Tape, o.TapeN), had = Jump(said, said.Length);
             VoiceCheck(jump < had * 1.4f + 0.03f, "no clicks: biggest jump " + jump.ToString("F2") + " (said " + had.ToString("F2") + ")");
             VoiceCheck(same > 0.8f && o.Came > 100, "heard " + Friend().PlayerName + ": " + o.Came + " packets, " + o.Lost
-                + " lost, ran dry " + o.Dry + " times, same words " + same.ToString("F3") + ", music at " + duck.ToString("F2") + " meanwhile");
+                + " lost, ran dry " + o.Dry + " times, same words " + same.ToString("F3") + ", music at " + duck.ToString("F2")
+                + " meanwhile");
             float l = o.PeakL / AudioListener.volume, r = o.PeakR / AudioListener.volume;
             VoiceCheck(r > l * 1.15f && l > r * 0.4f, "they stand on the right: left " + l.ToString("F2") + ", right " + r.ToString("F2"));
         }

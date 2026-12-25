@@ -28,10 +28,12 @@ namespace TF
         public static string Trouble { get; private set; } = "";
         public const string NoMic = "No microphone found. Plug one in, or allow it in Windows: Settings, Privacy, Microphone.";
         const string NotOpen = "This microphone can't be opened. Is another program using it alone?";
+        const string Stalled = "This microphone is open, but no sound arrives. Choose it by its name, or another one.";
         const string Silent = "Nothing comes from this microphone. Is it muted, or blocked in Windows: Settings, Privacy, Microphone?";
         public static bool HasMic => I != null && (I.mic != null || I.fake != null);
         /// <summary>Why nobody can hear us although we want to talk, in two words ("" = they can).</summary>
-        public static string Fault => Trouble == NoMic || Trouble == NotOpen ? "No microphone" : Trouble == Silent ? "Mic is silent" : "";
+        public static string Fault => Trouble == NoMic || Trouble == NotOpen || Trouble == Stalled ? "No microphone"
+            : Trouble == Silent ? "Mic is silent" : "";
         /// <summary>Music and radio are turned down to this while somebody speaks.</summary>
         public static float Duck { get; private set; } = 1f;
         /// <summary>Seconds a frame takes, smoothed.</summary>
@@ -48,9 +50,13 @@ namespace TF
         AudioClip mic;
         string micName;
         int micAt, micCh;
-        float retry, lookT;
+        float retry, lookT, stallT;
+        /// <summary>How often this microphone was opened without a single sample coming out (= which way to open it is next).</summary>
+        int stalls;
         int silent;
         string micNote = "";
+        /// <summary>The name the microphone was opened with (null = Windows default).</summary>
+        string openAs;
         Resampler toRate;
         double micRatio;
         float[] chunk;
@@ -201,6 +207,9 @@ namespace TF
                 if (Trouble.Length > 0 && (micName != Wanted() || (Trouble == NoMic && Devices.Length > 0))) Trouble = "";
             }
             if (mic == null && fake == null && Sending) End();
+            // (long enough for three ways of opening it)
+            waitT = Testing == Trial.Speak && blocksIn == 0 ? waitT + dt : 0;
+            if (waitT > 9f) GiveUp();
             float loud = want && Testing != Trial.Listen ? Scale(clean.Loud) : 0;
             Meter = Mathf.MoveTowards(Meter, loud, dt * (loud > Meter ? 9f : 1.8f));
             Others(dt);
@@ -230,18 +239,29 @@ namespace TF
             if (lookT <= 0)
             {
                 lookT = 1.5f;
-                bool other = micName != Wanted(), dead = !Microphone.IsRecording(micName);
+                bool other = micName != Wanted(), dead = !Microphone.IsRecording(openAs);
                 if (other || dead)
                 {
                     CloseMic();
+                    if (other) stalls = 0;
                     if (dead && !other) (Trouble, retry) = (NotOpen, 2.5f);
                     return;
                 }
             }
-            int now = Microphone.GetPosition(micName), len = mic.samples;
+            int now = Microphone.GetPosition(openAs), len = mic.samples;
             // (the game stood still for longer than the buffer: start again from here)
             if (dt > 0.7f) micAt = now;
             int due = (now - micAt + len) % len, frames = chunk.Length / micCh;
+            stallT = due == 0 ? stallT + dt : 0;
+            if (stallT > 1.5f)
+            {
+                // open, but nothing comes: once more in another way (see OpenMic)
+                Debug.Log("[TF] Microphone: open, but no sound arrives");
+                CloseMic();
+                stalls++;
+                Trouble = Stalled;
+                return;
+            }
             while (due >= frames)
             {
                 mic.GetData(chunk, micAt);
@@ -291,9 +311,15 @@ namespace TF
                 return;
             }
             micName = Wanted();
-            Microphone.GetDeviceCaps(micName, out int min, out int max);
+            // (second try: the Windows default by its name; third: with the rate that every device knows)
+            string by = stalls % 3 == 1 && micName == null ? Devices[0] : micName;
+            Microphone.GetDeviceCaps(by, out int min, out int max);
             int rate = max <= 0 ? Rate : Mathf.Clamp(Rate, min, max);
-            mic = Microphone.Start(micName, true, 1, rate);
+            if (stalls % 3 == 2) rate = max <= 0 ? 44100 : max;
+            mic = Microphone.Start(by, true, 1, rate);
+            openAs = by;
+            Debug.Log("[TF] Microphone: " + (by ?? "Windows default") + " (" + min + " to " + max + " Hz), "
+                + (mic != null ? "open with " + mic.frequency + " Hz, " + mic.channels + " channels" : "can't be opened"));
             if (mic == null)
             {
                 Trouble = NotOpen;
@@ -305,6 +331,7 @@ namespace TF
             micCh = Mathf.Max(1, mic.channels);
             chunk = new float[240 * micCh];
             micAt = silent = 0;
+            stallT = 0;
             lookT = 1.5f;
             toRate = mic.frequency == Rate ? null : new Resampler(mic.frequency, Rate);
             micRatio = mic.frequency / (double)Rate;
@@ -315,7 +342,7 @@ namespace TF
             if (Sending) End();
             blockN = 0;
             if (mic == null) return;
-            Microphone.End(micName);
+            Microphone.End(openAs);
             Destroy(mic);
             mic = null;
             retry = 0;
@@ -323,7 +350,7 @@ namespace TF
 
         void OnDestroy()
         {
-            if (mic != null) Microphone.End(micName);
+            if (mic != null) Microphone.End(openAs);
             if (I == this) I = null;
         }
 
@@ -432,7 +459,7 @@ namespace TF
             if (InTest == on) return;
             if (on && Sending) I.End();
             I.said.Clear();
-            I.holdT = I.trialT = I.pauseT = 0;
+            I.holdT = I.trialT = I.pauseT = I.waitT = 0;
             I.loudest = -99f;
             I.blocksIn = I.blocksOpen = 0;
             Opens = false;
@@ -450,7 +477,15 @@ namespace TF
         public static void NextTrial()
         {
             if (Testing == Trial.Speak && Sending) I.End();
+            else if (Testing == Trial.Speak) I.GiveUp();
             else Test(Testing == Trial.Off);
+        }
+
+        /// <summary>Not a single sample came: there is nothing to play, but a reason to give.</summary>
+        void GiveUp()
+        {
+            Judge();
+            Testing = Trial.Off;
         }
 
         /// <summary>What the last test found ("" = none yet), and is that a problem?</summary>
@@ -458,7 +493,7 @@ namespace TF
         public static bool VerdictBad { get; private set; }
         /// <summary>The voice would go out right now (the test records the rest, too, so that there is always something to hear).</summary>
         public static bool Opens { get; private set; }
-        float trialT, pauseT, loudest;
+        float trialT, pauseT, loudest, waitT;
         int blocksIn, blocksOpen;
 
         /// <summary>The test records everything from the start, until a pause after the first words or for eight seconds.</summary>
@@ -478,7 +513,7 @@ namespace TF
         void Judge()
         {
             Opens = false;
-            bool nothing = Trouble == Silent || loudest < -62f, shut = Options.TalkMode == 1 && blocksOpen < 10;
+            bool nothing = Trouble == Silent || Trouble == Stalled || loudest < -62f, shut = Options.TalkMode == 1 && blocksOpen < 10;
             VerdictBad = nothing || shut;
             Verdict = nothing ? "Hardly anything came from this microphone. Choose another one, or turn up its volume."
                 : shut ? "You were too quiet for the knob, so the others would hear nothing: drag it to the left."
