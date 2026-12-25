@@ -390,7 +390,8 @@ namespace TF
                 case App.Messages: return m.inbox.Count + "|" + m.Unread;
                 case App.Bank: return m.money + "|" + m.debt + "|" + m.jobsDone;
                 case App.Shop: return m.shopName + "|" + (w != null ? w.tanks.Count + "|" + w.locId : "") + "|" + m.day;
-                case App.Crew: return NetPlayer.All.Count + "|" + string.Join(",", NetPlayer.All.Select(p => p.PlayerName));
+                case App.Crew: return NetPlayer.All.Count + "|" + Options.VoiceOn + "|"
+                    + string.Join(",", NetPlayer.All.Select(p => p.PlayerName + (VoiceChat.VolumeOf(p.PlayerName) <= 0f)));
                 case App.Perks: return m.Level + "|" + string.Join(",", m.perks);
                 case App.FishBay: return m.day + "|" + m.bayDay + "|" + m.bayBought + "|" + m.money;
                 case App.Trophies:

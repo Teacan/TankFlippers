@@ -11,7 +11,13 @@ namespace TF
         public static int Res = 0, Mode = 0, Quality = 2, Outline = 1;
         public static string Name = "", LastIp = "127.0.0.1";
         public static int Char;
-
+        /// <summary>Voice chat: on, microphone ("" = the one Windows prefers), 0 hold a key to talk / 1 open microphone, that key (a
+        /// `Key` or VoiceChat.Mouse…), the microphone's volume, how soft a voice it reacts to (0..1), how loud the others are, 0 always
+        /// full volume / 1 quieter far away / 2 only nearby, noise suppression, even volume, music quieter while somebody speaks.</summary>
+        public static bool VoiceOn = true, CutNoise = true, EvenVoice = true, DuckMusic = true;
+        public static string MicDevice = "";
+        public static int TalkMode, TalkKey = (int)UnityEngine.InputSystem.Key.B, HearMode = 1;
+        public static float MicGain = 1f, MicSense = 0.6f, VoiceVol = 1f;
         public static readonly Vector2Int[] Resolutions = { new Vector2Int(1920, 1080), new Vector2Int(2560, 1440),
             new Vector2Int(3840, 2160), new Vector2Int(1600, 900), new Vector2Int(1280, 720) };
         public static readonly string[] ResNames = { "1920 x 1080 (Full HD)", "2560 x 1440 (2K)", "3840 x 2160 (4K)", "1600 x 900",
@@ -44,6 +50,17 @@ namespace TF
             Name = PlayerPrefs.GetString("name", "");
             LastIp = PlayerPrefs.GetString("ip", "127.0.0.1");
             Char = CharArt.Clamp(PlayerPrefs.GetInt("char", 0));
+            VoiceOn = PlayerPrefs.GetInt("voice", 1) == 1;
+            MicDevice = PlayerPrefs.GetString("mic", "");
+            TalkMode = PlayerPrefs.GetInt("talkmode", 0);
+            TalkKey = PlayerPrefs.GetInt("talkkey", (int)UnityEngine.InputSystem.Key.B);
+            HearMode = PlayerPrefs.GetInt("hear", 1);
+            MicGain = PlayerPrefs.GetFloat("micgain", 1);
+            MicSense = PlayerPrefs.GetFloat("micsense", 0.6f);
+            VoiceVol = PlayerPrefs.GetFloat("voicevol", 1);
+            CutNoise = PlayerPrefs.GetInt("cutnoise", 1) == 1;
+            EvenVoice = PlayerPrefs.GetInt("evenvoice", 1) == 1;
+            DuckMusic = PlayerPrefs.GetInt("duck", 1) == 1;
             if (Res < 0)
             {
                 // first start: 1920x1080 (owner's default); 2K and 4K are one click away in Options
@@ -72,6 +89,17 @@ namespace TF
             PlayerPrefs.SetString("name", Name);
             PlayerPrefs.SetString("ip", LastIp);
             PlayerPrefs.SetInt("char", Char);
+            PlayerPrefs.SetInt("voice", VoiceOn ? 1 : 0);
+            PlayerPrefs.SetString("mic", MicDevice);
+            PlayerPrefs.SetInt("talkmode", TalkMode);
+            PlayerPrefs.SetInt("talkkey", TalkKey);
+            PlayerPrefs.SetInt("hear", HearMode);
+            PlayerPrefs.SetFloat("micgain", MicGain);
+            PlayerPrefs.SetFloat("micsense", MicSense);
+            PlayerPrefs.SetFloat("voicevol", VoiceVol);
+            PlayerPrefs.SetInt("cutnoise", CutNoise ? 1 : 0);
+            PlayerPrefs.SetInt("evenvoice", EvenVoice ? 1 : 0);
+            PlayerPrefs.SetInt("duck", DuckMusic ? 1 : 0);
             PlayerPrefs.Save();
         }
 

@@ -108,6 +108,9 @@ Tools/run.sh -tf_test viv              # the nine finished vivariums with everyb
 TF_MODE=viv Tools/lan.sh               # two players: the guest fills the pool, lets crabs, fish and shrimp in, feeds them: VIVHOST OK, VIVJOIN OK, identical "sums"
 Tools/run.sh -tf_test vet              # treatment jobs: level gate, letters, 600 offers, then a whole job per illness, wrong bottle first (vt*; -tf_from -tf_to 1..6 = which): VET OK / FAIL
 TF_MODE=vet Tools/lan.sh               # two players at one patient: the guest takes a remedy out of the case and gives it: VETHOST OK, VETJOIN OK, identical "sums"
+Tools/run.sh -tf_test voice            # voice chat: codec, a line that loses every tenth packet, the microphone test, options tab, choosing the talk key (vo*; -tf_what sound | pages, -tf_wav FILE): VOICE OK / FAIL
+TF_MODE=voice Tools/lan.sh             # two players talk: key not held = nothing sent, held, from which side, open microphone, mic off, mute (vh*, vj*, *_heard.wav): VOICEHOST OK, VOICEJOIN OK
+Tools/voice/bench.sh codec sp0 sp1     # the voice's sound without Unity: kbit/s, error, noise suppression, learning the tables (all of it: docs/VOICE.md)
 Tools/run.sh -tf_test vansign          # the lettering on the van and the water trailer, both sides: does every line stay inside its field (van_*): VAN OK / FAIL
 Tools/run.sh -tf_test meadow           # grass, high grass, flowers, bushes in town, on the hill and at jobs: how many, how long planting takes, none on asphalt (md_*): MEADOW OK / FAIL
 Tools/run.sh -tf_test photo            # photo mode: empty screen, 4K / square / wide pictures, blur, filters, time stands still, everything back (ph_*): PHOTO OK / FAIL
@@ -151,7 +154,7 @@ Tools/run.sh -tf_test netui            # host addresses (pause, Crew app) + join
 ## Where things are, and how the code is written
 `Assets/TankFlippers/Scripts/Runtime/`, one folder per subject; a class that got too big is `partial`, one file per theme, and every file starts with a line that says what is in it.
 ```
-Core/                start (GameRoot, Boot), options, sessions, sound (Sfx, Music, Radio), pictures without a window (Offscreen), what isn't drawn (Sight)
+Core/                start (GameRoot, Boot), options, sessions, sound (Sfx, Music, Radio), voice chat (VoiceChat/), pictures without a window (Offscreen), what isn't drawn (Sight)
 Net/                 NetBoot, NetGame, NetPlayer, NetHelp, Wire (the binary format)
 Data/                the lists: FishDB, CritterDB, ItemDB (+ ItemDef, CustomTanks, ScapeItems, VivItems), Plants, Community, FishBay
 Game/                rules without a world: Jobs, Meta (the save), Scapes, Shelves, ShopLook, Trophies, Workshop, Bench
@@ -306,6 +309,9 @@ Tests/               the automated tests (TestBot + one file per subject)
 * **Sick animals** ([`docs/VET.md`](docs/VET.md)): `Data/Ailments.cs` = the six illnesses (who, remedy, cause), `Game/JobsVet.cs` = the offers (`VetJobs.Levels` 8 / 9 / 10), `Game/World/WorldVet.cs` = patients (`FishRt.ill / examined / dosed / cure`),
   `CauseGone`, the case (`Cmd.Vet` 77, `Op.Vet` 53; the case's `count`: bit 0 open, bit n = remedy n is out), `ToolsVet.cs` = the player's side, `SymptomArt.cs` = patches sewn onto the animal's own mesh, `VetCaseView.cs` = lid and bottles
   (`Spots` = the same numbers as in `p_vet.py`). A remedy alone stops at 60 % (`World.DoseOnly`). Water that made somebody ill is `Stale`: no filter and no plant clears it. PlayFx kind 11 = a remedy.
+* **Voice chat** ([`docs/VOICE.md`](docs/VOICE.md)): `Core/VoiceChat/`: `VoiceChat` (microphone, talk key, what goes out, who is heard how loud), `VoiceClean` (noise, level, limiter), `VoiceCodec` + `VoiceTables` (own 48 kHz codec: changing it = a new
+  `NetBoot.Version`), `VoiceOut` (one per other player), sent with `NetPlayer.VoiceRpc`. The owner wants it **clean: no radio effect, no beeps, no pitch gags**. Tests never open the real microphone (`VoiceChat.FakeMic`). UI: `Menus/MenuVoice.cs`, `Hud/HudVoice.cs`, `CrewVoice` in the Crew app.
+  `VoiceChat.Duck` turns the music down. (`Core/Voice.cs` is something else: the made-up language of the townspeople.)
 * **What isn't drawn** (`Core/Sight.cs`): right before the world camera draws, everything of the town, the walkers, cars and tanks is checked: behind a wall (`RoomWalls`, made by `EnvArt.Room`: walls with their openings), not to be seen
   through any door or window of the room you are in, or only a few dots big → `Renderer.forceRenderingOff` / `ShadowsOnly`. Never use these two on such renderers for anything else. A new hole in a wall must be in `openings` / `windows` of `Room(...)`,
   or what is behind it disappears. Bushes and undergrowth of the town go into `Plot(p)` / `Plot(p).low` (`Greens`): cells with a coarse copy for far away (component `Detail`: which of the two, and from what size on). Things added to the town after it was built are always drawn (`Sight.Learn` runs once); new moving things: `Sight.Add`. A wall without a `Room` hides nothing. `Sight.On = false` = everything is drawn.

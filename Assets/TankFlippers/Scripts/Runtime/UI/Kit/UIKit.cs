@@ -406,8 +406,12 @@ namespace TF
             var mid = UIKit.Panel(row.transform, new Color(0.01f, 0.03f, 0.12f, 0.62f), 14);
             UIKit.Size(mid, 50, -1, 1);
             s.label = UIKit.Text(mid.transform, values[s.index], 26, Color.white, UIKit.Bold, TMPro.TextAlignmentOptions.Center);
-            s.label.rectTransform.Fill();
+            s.label.rectTransform.Fill(8, 0, 8, 0);
             s.label.textWrappingMode = TMPro.TextWrappingModes.NoWrap;
+            s.label.enableAutoSizing = true;
+            s.label.fontSizeMin = 15;
+            s.label.fontSizeMax = 26;
+            s.label.overflowMode = TMPro.TextOverflowModes.Ellipsis;
             var r = UIKit.Button(row.transform, "", () => s.Step(1), UIKit.Aqua, UIKit.Ink, 28);
             UIKit.Size(r, 50, 54);
             Skin.Glyph(r.transform, "right", UIKit.Ink, 0.5f, 0.5f, new Vector2(1, 2), 26).rectTransform.pivot = Vector2.one * 0.5f;

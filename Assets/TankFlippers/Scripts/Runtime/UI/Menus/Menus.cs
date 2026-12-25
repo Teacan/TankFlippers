@@ -97,14 +97,16 @@ namespace TF
 
         string errorMsg = "", connectIp = "";
 
-        /// <summary>options on a given tab: 0 video, 1 audio, 2 controls (tests)</summary>
+        /// <summary>options on a given tab: 0 video, 1 audio, 2 controls, 3 voice (tests)</summary>
         public static void ShowOptions(int tab) { I.optTab = tab; I.Show(Screen_.Options); }
+        public static void ShowHelp() => I.Show(Screen_.Help);
         bool fresh; // the screen just opened (not merely redrawn): its parts pop in
 
         void Show(Screen_ s)
         {
             fresh = s != cur;
             cur = s;
+            if (s != Screen_.Options) VoiceChat.Test(false);
             if (panel) Destroy(panel.gameObject);
             panel = null;
             bool inGame = Session.InGame;
@@ -276,6 +278,7 @@ namespace TF
                 || (In.PadBack && (!Session.InGame || cur == Screen_.Pause || cur == Screen_.Options || cur == Screen_.Help));
             // automated runs: someone at the PC (or their pad) must not pause the bot; the pad test drives a virtual pad
             if (esc && Boot.HasArg("test") && Boot.Arg("test") != "pad") esc = false;
+            if (VoicePage.WantsKeys) esc = false;
             if (esc && PhotoMode.On) { PhotoMode.Close(); esc = false; }
             if (Session.InGame && NetPlayer.Local != null)
             {

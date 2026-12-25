@@ -455,7 +455,7 @@ namespace TF
             {
                 ("[W] [A] [S] [D]", "move"), ("[LMB]", "use the tool"), ("[Space]", "jump"), ("[RMB]", "other use, throw"),
                 ("[Shift]", "sprint"), ("[1] - [8] [Wheel]", "switch tools"),
-                ("[Ctrl]", "crouch"), ("[E]", "interact"), ("[TAB]", "phone"), ("[Hold E]", "unmount gear"), ("[T]", "chat"),
+                ("[Ctrl]", "crouch"), ("[E]", "interact"), ("[TAB]", "phone"), ("[Hold E]", "unmount gear"), ("[T] [" + VoiceChat.TalkKeyName + "]", "chat, talk"),
                 ("[F]", "pocket, open"),
                 ("[ESC]", "pause"), ("[G]", "drop"), ("[Z] [X] [H]", "wave, dance, high five"), ("[Q/R]", "turn, water type"),
                 ("[N] [M]", "next song, radio"), ("[K]", "photo mode"),
@@ -522,6 +522,7 @@ namespace TF
 
         // ================================================================== options
         RectTransform optRoot;
+        const int VoiceTab = 3;
 
         void BuildOptions()
         {
@@ -540,25 +541,26 @@ namespace TF
         void FillOptions()
         {
             UIKit.Clear(optRoot);
-            string[] tn = { "VIDEO", "AUDIO", "CONTROLS" };
+            if (optTab != VoiceTab) VoiceChat.Test(false);
+            string[] tn = { "VIDEO", "AUDIO", "VOICE", "CONTROLS" };
+            int[] tabs = { 0, 1, VoiceTab, 2 };
             for (int i = 0; i < tn.Length; i++)
             {
-                int t = i;
-                bool on = optTab == i;
+                int t = tabs[i];
+                bool on = optTab == t;
                 BtnAt(optRoot, tn[i], () =>
                 {
                     optTab = t;
                     FillOptions();
-                }, on ? UIKit.Aqua : Skin.H("1c2f63"), 0.5f, 1, new Vector2((i - 1) * 340, on ? -18 : -22), new Vector2(328, on ? 66 : 58),
-                    on ? 30 : 26, on ? UIKit.Ink : Color.white);
+                }, on ? UIKit.Aqua : Skin.H("1c2f63"), 0.5f, 1, new Vector2((i - 1.5f) * 256, on ? -18 : -22), new Vector2(246, on ? 66 : 58),
+                    on ? 29 : 25, on ? UIKit.Ink : Color.white);
             }
-            var body = UIKit.Node(optRoot, "Body");
-            body.Fill(48, 116, 48, 98);
-            var vl = body.gameObject.AddComponent<VerticalLayoutGroup>();
-            vl.spacing = 8;
-            vl.childControlHeight = true;
-            vl.childControlWidth = true;
-            vl.childForceExpandHeight = false;
+            if (optTab == VoiceTab)
+            {
+                FillVoice();
+                return;
+            }
+            var body = OptBody(98, 116, 8);
             string Pct(float v) => Mathf.RoundToInt(v * 100) + "%";
             switch (optTab)
             {
@@ -613,22 +615,37 @@ namespace TF
                     keys.Rt.Fill(12, 10, 12, 10);
                     keys.t.lineSpacing = 40;
                     keys.text =
-                        "[W] [A] [S] [D] move   [Space] jump   [Shift] sprint   [Ctrl] crouch   [LMB] [RMB] use\n[1] - [8] tools   [E] interact   [F] pocket, open   [G] drop   [Q/R] turn\n[TAB] phone   [T] chat   [Z] [X] [H] emotes   [N] next song   [M] radio";
+                        "[W] [A] [S] [D] move   [Space] jump   [Shift] sprint   [Ctrl] crouch   [LMB] [RMB] use\n[1] - [8] tools   [E] interact   [F] pocket, open   [G] drop   [Q/R] turn\n[TAB] phone   [T] chat   [" + VoiceChat.TalkKeyName
+                        + "] talk   [Z] [X] [H] emotes   [N] next song   [M] radio";
                     break;
             }
         }
 
-        void Row(Transform parent, string label, Action<RectTransform> control)
+        /// <summary>The space for a tab's rows.</summary>
+        RectTransform OptBody(float top, float bottom, float gap)
+        {
+            var body = UIKit.Node(optRoot, "Body");
+            body.Fill(48, bottom, 48, top);
+            var vl = body.gameObject.AddComponent<VerticalLayoutGroup>();
+            vl.spacing = gap;
+            vl.childControlHeight = true;
+            vl.childControlWidth = true;
+            vl.childForceExpandHeight = false;
+            return body;
+        }
+
+        static RectTransform Row(Transform parent, string label, Action<RectTransform> control, float h = 66)
         {
             var row = UIKit.Panel(parent, new Color(0.01f, 0.03f, 0.13f, 0.5f), 18, "Row");
             row.raycastTarget = false;
-            UIKit.Size(row, 66);
+            UIKit.Size(row, h);
             var l = UIKit.Text(row.transform, label, 27, Color.white, UIKit.Bold, TextAlignmentOptions.MidlineLeft);
             l.rectTransform.Fill(24, 0, 0, 0);
             l.textWrappingMode = TextWrappingModes.NoWrap;
             var holder = UIKit.Node(row.transform, "Ctl");
             holder.At(1, 0.5f, new Vector2(-14, 0), new Vector2(600, 54));
             control(holder);
+            return row.rectTransform;
         }
 
         static void Pick(RectTransform r, string[] names, int at, Action<int> set)

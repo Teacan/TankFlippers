@@ -80,6 +80,7 @@ namespace TF
 
             BuildAim();
             BuildStats();
+            BuildVoice();
             BuildJob();
             BuildHotbar();
             BuildTankCard();
@@ -177,6 +178,7 @@ namespace TF
 
             var pt = PlayerTools.I;
             UpdateStats(meta, dt);
+            UpdateVoice(dt);
             UpdateJob(world, meta, dt);
             UpdateAim(pt, dt);
             if (pt != null) UpdateHotbar(pt, dt);

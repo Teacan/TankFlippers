@@ -42,6 +42,10 @@ namespace TF
         static float WaveLine(Vector2 p, float y, float r) =>
             Mathf.Max(Mathf.Abs(p.y - y - 0.045f * Mathf.Sin(p.x * 19f)) * 0.8f - r, Mathf.Abs(p.x - 0.5f) - 0.4f);
 
+        static float Mic(Vector2 p) => U(Seg(p, V(0.5f, 0.76f), V(0.5f, 0.5f), 0.155f),
+            Mathf.Max(Ring(Seg(p, V(0.5f, 0.76f), V(0.5f, 0.5f), 0.26f), 0.045f), p.y - 0.56f),
+            Seg(p, V(0.5f, 0.24f), V(0.5f, 0.12f), 0.045f), Box(p, V(0.5f, 0.09f), V(0.18f, 0.04f), 0.04f));
+
         /// <summary>The shape behind a glyph name, or null.</summary>
         public static Func<Vector2, float> Shape(string name)
         {
@@ -256,6 +260,10 @@ namespace TF
                             Poly(p, new[] { V(0.24f, 0.5f), V(0.5f, 0.82f), V(0.5f, 0.18f) }) - 0.02f,
                             Mathf.Max(Ring(Circle(p, V(0.48f, 0.5f), 0.2f), 0.035f), 0.58f - p.x),
                             Mathf.Max(Ring(Circle(p, V(0.48f, 0.5f), 0.35f), 0.035f), 0.68f - p.x));
+                case "mic": return Mic;
+                case "micoff":
+                    return p => U(Sub(Mic(p), Seg(p, V(0.12f, 0.9f), V(0.88f, 0.1f), 0.13f)),
+                        Seg(p, V(0.14f, 0.88f), V(0.86f, 0.12f), 0.05f));
                 case "pad":
                     return p =>
                         Sub(U(Box(p, V(0.5f, 0.56f), V(0.36f, 0.17f), 0.15f),

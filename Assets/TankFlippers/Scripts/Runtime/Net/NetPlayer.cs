@@ -57,6 +57,7 @@ namespace TF
         public CharRig rig;
         int builtChar = -1;
         TextMeshPro tag;
+        bool tagTalks; // the tag shows that they are talking
         float tagLift, tagLiftTarget; // name tag raised so it doesn't overlap a nearer player's tag
         static int declutterFrame = -1;
         static readonly List<NetPlayer> tagList = new List<NetPlayer>();
@@ -241,6 +242,12 @@ namespace TF
                     if (cam)
                     {
                         tag.transform.rotation = Quaternion.LookRotation(cam.transform.forward);
+                        bool talks = VoiceChat.Talking(OwnerClientId);
+                        if (talks != tagTalks)
+                        {
+                            tagTalks = talks;
+                            tag.text = talks ? "<color=#ffffff>((</color> " + PlayerName + " <color=#ffffff>))</color>" : PlayerName;
+                        }
                         DeclutterTags(cam);
                         tagLift = Mathf.Lerp(tagLift, tagLiftTarget, 1 - Mathf.Exp(-12f * dt));
                         if (rig != null)
@@ -566,6 +573,15 @@ namespace TF
             toolEngaged = (flags & 16) != 0;
             revving = (flags & 32) != 0;
         }
+
+        // ------------------------------------------------------------------ voice chat (see VoiceChat)
+        public void SendVoice(byte[] d)
+        {
+            if (IsSpawned && IsOwner) VoiceRpc(d);
+        }
+
+        [Rpc(SendTo.NotMe, Delivery = RpcDelivery.Unreliable, InvokePermission = RpcInvokePermission.Owner)]
+        void VoiceRpc(byte[] d) => VoiceChat.Receive(this, d);
 
         void Interpolate()
         {

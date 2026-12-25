@@ -28,6 +28,7 @@ namespace TF
             world = new GameObject("World").transform;
             UIKit.EnsureEventSystem();
             Sfx.Init();
+            VoiceChat.Create();
             Menus.Create();
             Meta.OnChanged += Trophies.Check;
             PadCursor.Ensure(gameObject);
@@ -95,6 +96,9 @@ namespace TF
                 case "vet": yield return TestBot.Vet(); break;
                 case "vethost": yield return TestBot.VetHost(); break;
                 case "vetjoin": yield return TestBot.VetJoin(); break;
+                case "voice": yield return TestBot.VoiceTest(); break;
+                case "voicehost": yield return TestBot.VoiceHost(); break;
+                case "voicejoin": yield return TestBot.VoiceJoin(); break;
                 case "vivhost": yield return TestBot.VivHost(); break;
                 case "vivjoin": yield return TestBot.VivJoin(); break;
                 case "scapehost": yield return TestBot.ScapeHost(); break;

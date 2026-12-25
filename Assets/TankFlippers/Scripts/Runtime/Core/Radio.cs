@@ -338,7 +338,7 @@ namespace TF
             Keys();
             if (now.song == None) return;
             onK = Mathf.MoveTowards(onK, On ? 1 : 0, dt * 3f);
-            float vol = Options.MasterVol * Options.MusicVol * Gain * onK;
+            float vol = Options.MasterVol * Options.MusicVol * Gain * onK * VoiceChat.Duck;
             var song = RadioDB.Songs[now.song];
             float pos = Pos;
             for (int i = 0; i < 2; i++)

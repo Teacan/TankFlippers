@@ -193,20 +193,36 @@ namespace TF
                 16, Color.white, 16, 12, 500, 90);
         }
 
+        /// <summary>How loud this friend's voice is for you, and a button that mutes them.</summary>
+        void CrewVoice(Transform card, string who)
+        {
+            bool off = VoiceChat.VolumeOf(who) <= 0f;
+            var bar = UIKit.Panel(card, new Color(0.02f, 0.05f, 0.18f, 0.72f), 16, "Voice");
+            bar.rectTransform.At(0, 1, new Vector2(12, -112), new Vector2(496, 50));
+            B(bar.transform, off ? "UNMUTE" : "MUTE", () => VoiceChat.SetVolume(who, off ? 1f : 0f),
+                off ? UIKit.Coral : Skin.H("29356e"), 5, 5, 132, 40, 18, false, off ? "micoff" : "speaker");
+            var r = UIKit.Node(bar.transform, "Volume");
+            r.At(0, 0.5f, new Vector2(154, 0), new Vector2(330, 44));
+            if (off) T(r, "You don't hear them.", 18, Color.white, 6, 0, 320, 44, null, TextAlignmentOptions.MidlineLeft);
+            else WaterSlider.Make(r, 0.1f, 2f, VoiceChat.VolumeOf(who), v => VoiceChat.SetVolume(who, v),
+                v => Mathf.RoundToInt(v * 100) + "%", false, 74, 21);
+        }
+
         void BuildCrew()
         {
             var list = List();
             foreach (var p in NetPlayer.All)
             {
                 int ch = CharArt.Clamp(p.CharId);
-                var card = Card(list, CharArt.PlayerColors[ch], 110);
+                bool voice = Options.VoiceOn && !p.IsOwner;
+                var card = Card(list, CharArt.PlayerColors[ch], voice ? 172 : 110);
                 var ri = UIKit.Node(card.transform, "Portrait").gameObject.AddComponent<RawImage>();
                 ri.raycastTarget = false;
                 ri.texture = Icons.Char(ch);
-                ri.rectTransform.At(0, 0.5f, new Vector2(8, 0), new Vector2(100, 100));
-                ri.rectTransform.pivot = new Vector2(0, 0.5f);
+                ri.rectTransform.At(0, 1, new Vector2(8, -5), new Vector2(100, 100));
                 T(card.transform, p.PlayerName + (p.IsOwner ? "  (you)" : ""), 28, UIKit.Ink, 118, 12, 390, 40, UIKit.Title);
                 T(card.transform, CharArt.PlayerNames[ch] + " · " + CharArt.PlayerBlurbs[ch], 17, UIKit.Ink, 118, 50, 392, 54);
+                if (voice) CrewVoice(card.transform, p.PlayerName);
             }
             var info = Card(list, new Color(0, 0, 0, 0.3f), 230);
             string t =
@@ -230,7 +246,7 @@ namespace TF
             var emotes = Card(list, new Color(0, 0, 0, 0.3f), 160);
             T(emotes.transform, "SOCIAL", 20, UIKit.Sun, 20, 14, 400, 30, UIKit.Title);
             var ek = K(emotes.transform,
-                "[Z] wave   [X] dance   [H] high five   [T] chat\n[RMB] shove with bare hands\nHose a friend, or slap them with a netted fish.",
+                "[Z] wave   [X] dance   [H] high five   [T] chat   [" + VoiceChat.TalkKeyName + "] talk\n[RMB] shove with bare hands\nHose a friend, or slap them with a netted fish.",
                 18, Color.white, 20, 46, 490, 112);
             ek.t.lineSpacing = 26;
         }

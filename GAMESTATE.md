@@ -1,9 +1,10 @@
 # Tank Flippers: Game State and Roadmap
 
-_Last updated: 2026-12-25 (treatment jobs with the vet's case; six more goofy animals; together with the owner's playtest)._ **Update this file every time you push** (move items, add the date).
+_Last updated: 2026-12-25 (voice chat; treatment jobs with the vet's case; six more goofy animals; together with the owner's playtest)._ **Update this file every time you push** (move items, add the date).
 
 | Date | What came in (details in section 3) |
 | --- | --- |
+| 2026-12-25 | Voice chat for co-op with its own options tab: microphone, talk key, noise suppression, a test that plays you back. |
 | 2026-12-25 | Treatment jobs: six illnesses, the vet's case, unlocked at levels 8 to 10. Six more goofy animals, two per kind of home. |
 | 2026-12-25 | Owner playtest, 25 points: high grass and bushes, photo mode, shop prices, voices, the glove, sweeping, shrinking into terrariums, the dentist's rooms, … Every house has real rooms. Performance measured again. |
 | 2026-12-25 | Droppings, shed skins and rubbish can be picked out of a tank by hand, and you can see where they lie. |
@@ -748,6 +749,15 @@ Research with sources, who lives with whom, and the design: [`docs/VIVARIUMS.md`
 * ✅ Older saves load (format unchanged); co-op version **TF-1.0.11**: every player needs the new build.
 * Tests: `viv` (pics, shop, job, setup, store), `scape -tf_what job -tf_from 16`, and with two players `TF_MODE=viv Tools/lan.sh`. Run again after it, all OK: `scape` job, `terra` shop and job, `saveload`, `shop`, `zfight`, `hud`, `water`, `tanklife`, `play`, and copies of older saves.
 * 🟡 Judged from still pictures and logs: how the animals' swimming and diving looks in motion needs a human eye.
+
+### Voice chat (owner request 2026-12-25: "add voice chat for multiplayer and mic settings etc in the settings", "be sure that the sound quality is crisp and clean, I don't want any junk in my voice chat")
+* ✅ **Talking:** hold [B] (any free key or a side mouse button), or an open microphone that only sends while you speak ([B] = microphone off / on). It uses the game's own connection: no account, no extra server, no package.
+* ✅ **Crisp and clean:** 48 kHz with an own codec (about 45 to 110 kbit/s while somebody talks), noise suppression, even loudness, a limiter, faded beginnings and ends, lost packets covered. No radio effect, no beeps, no pitch gags. How it was measured: [`docs/VOICE.md`](docs/VOICE.md).
+* ✅ **Options, Voice:** on / off, microphone, how to talk, key, microphone volume, noise suppression, even loudness, a test with a level meter that plays you back, volume of the others, how distance counts, lower music while somebody speaks.
+* ✅ **On the screen:** chips next to the phone chip and marks round the name above the head show who talks. **Phone, Crew:** volume and mute per friend. Voices come from where people stand, always in both ears.
+* Co-op version **TF-1.0.16**: every player needs the new build. Saves are unchanged.
+* Tests: `voice` and `TF_MODE=voice Tools/lan.sh` with a made-up voice.
+* 🟡 **Never tried with a real microphone** (tests must not listen to the owner's room) nor over the internet: Options, Voice, Microphone test is the quick check. A gamepad has no free button for talking: use the open microphone.
 
 ### Treatment jobs and the vet's case (owner request 2026-12-25: "research the top 2 illnesses of terrarium, vivarium and aquarium animals and the remedy, model a doctor's case with all the remedies, add treatment jobs, but unlocked later in the game by level")
 * ✅ **Research** with sources in [`docs/VET.md`](docs/VET.md): white spot and fin rot (fish), soft bones and stuck shed (reptiles), skin fungus and red leg (amphibians).
