@@ -9,13 +9,6 @@ namespace TF
     {
         static readonly Color Mint = H("3fb3b8"), MintLight = H("e4f3f3"), MintWall = H("cfe7e8");
 
-        static MB Molar(string model, float s = 1f)
-        {
-            var mb = new MB();
-            BlendArt.Put(mb, model, Vector3.zero, Quaternion.identity, s);
-            return mb;
-        }
-
         static Bounds Box(float w, float h, float d, float x = 0, float z = 0) =>
             new Bounds(new Vector3(x, h * 0.5f, z), new Vector3(w, h, d));
 

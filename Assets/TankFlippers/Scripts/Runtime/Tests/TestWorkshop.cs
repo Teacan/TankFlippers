@@ -250,6 +250,7 @@ namespace TF
             }
             Log("setup jobs on 40 boards: " + setups + (setups >= 8 && setups <= 32 ? "  BOARD OK" : "  BOARD FAIL"));
             int loc = int.Parse(Boot.Arg("loc", "4"));
+            Meta.I.xp = Meta.LevelXp[Mathf.Max(3, Locations.Def(loc).level - 1)];
             var j = Jobs.MakeSetup(loc, new System.Random(5));
             Meta.I.board.Insert(0, j);
             w.S_Meta();

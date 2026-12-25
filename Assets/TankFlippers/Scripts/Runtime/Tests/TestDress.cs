@@ -6,8 +6,7 @@ using UnityEngine;
 namespace TF
 {
     /// <summary>What hangs and stands in the job rooms (-tf_test dress; -tf_loc 5,7 = only those, -tf_pics 0 = no pictures): every wall
-    /// piece on
-    /// a wall of its room, none over a door or a window, nothing inside something else, and a picture of every dressed wall.</summary>
+    /// piece on a wall of its room, none over a door or a window, nothing inside something else, and a picture of every dressed wall.</summary>
     public static partial class TestBot
     {
         public static IEnumerator DressTest()

@@ -254,17 +254,6 @@ namespace TF
             PointLight(root, new Vector3(6.5f, 3.9f, 2f), H("fff0c8"), 9, 0.6f);
             EnvArt.Obj("Plant1", EnvArt.PottedPlant(r, 1.5f, C("e8e0d0")), root, new Vector3(9.8f, 0, 6.8f), 0);
             EnvArt.Obj("Plant2", EnvArt.PottedPlant(r, 1.5f, C("e8e0d0")), root, new Vector3(1.9f, 0, 7.0f), 0);
-            {
-                // a grand piano by the windows
-                var pi = new MB();
-                pi.RoundBox(new Vector3(0, 0.82f, 0), new Vector3(1.5f, 0.3f, 1.9f), 0.12f, C("141418"), 2);
-                pi.Box(new Vector3(0, 0.74f, 1.02f), new Vector3(1.4f, 0.08f, 0.22f), C("f8f8f4"));
-                for (int k = 0; k < 3; k++)
-                    pi.Cylinder(new Vector3(k == 0 ? -0.6f : k == 1 ? 0.6f : 0, 0, k == 2 ? -0.75f : 0.75f), 0.67f, 0.05f, 0.04f, 8,
-                        C("141418"));
-                pi.Box(new Vector3(-0.45f, 1.3f, -0.1f), new Vector3(0.02f, 0.9f, 1.6f), C("141418"));
-                EnvArt.Obj("Piano", pi, root, new Vector3(7.2f, 0, 5.4f), -150);
-            }
             // ---- the tanks: the grand tank along the back wall, a round column tank, a bow front by the window
             info.tankSlots.Add(new TankSlot
                 { spec = new TankSpec { size = new Vector3(6.0f, 2.0f, 1.4f), frame = 3, stand = 3, standHeight = 0.55f, substrate = 4,
@@ -320,7 +309,7 @@ namespace TF
             Label(root, "AMAZON", new Vector3(W - 0.08f, 2.4f, -2.0f), -90, 0.3f, H("f0e4b0"));
             // jungle: big plants in the corners and along the walls, vines from the ceiling, a log and some rocks
             ZooBackRooms(root, W, D);
-            var plantSpots = new[] { new Vector3(-7.5f, 0, -9.0f), new Vector3(7.5f, 0, -9.0f), new Vector3(-12.6f, 0, 8.4f),
+            var plantSpots = new[] { new Vector3(-6.7f, 0, -8.7f), new Vector3(6.7f, 0, -8.7f), new Vector3(-12.6f, 0, 8.4f),
                 new Vector3(12.6f, 0, 8.4f), new Vector3(-5.6f, 0, -7.0f), new Vector3(5.6f, 0, -7.0f), new Vector3(-13.0f, 0, -4.2f),
                 new Vector3(13.0f, 0, 3.0f), new Vector3(-3.6f, 0, 8.8f), new Vector3(3.6f, 0, 8.8f) };
             for (int i = 0; i < plantSpots.Length; i++)
@@ -330,6 +319,12 @@ namespace TF
                 pot.Cylinder(Vector3.zero, 0.5f, 0.42f, 0.5f, 14, C("6a4a32"));
                 pot.Cylinder(new Vector3(0, 0.46f, 0), 0.04f, 0.47f, 0.47f, 14, C("3a2a1a"));
                 pot.Add(pm, new Vector3(0, 0.48f, 0), (float)r.NextDouble() * 360f);
+                // (leaves that meet a wall of the hall lie against it)
+                float Lean(float v, float at, float half) => Mathf.Abs(v + at) <= half ? v
+                    : Mathf.Sign(v + at) * (half + (Mathf.Abs(v + at) - half) * 0.05f) - at;
+                for (int k = 0; k < pot.V.Count; k++)
+                    pot.V[k] = new Vector3(Lean(pot.V[k].x, plantSpots[i].x, W - 0.16f), pot.V[k].y,
+                        Lean(pot.V[k].z, plantSpots[i].z, D * 0.5f - 0.16f));
                 {
                     var pbc = EnvArt.Obj("JunglePlant" + i, pot, root, plantSpots[i], 0, false).AddComponent<BoxCollider>();
                     pbc.center = new Vector3(0, 0.5f, 0);

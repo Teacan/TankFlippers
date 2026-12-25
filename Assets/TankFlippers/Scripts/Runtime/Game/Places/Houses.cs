@@ -303,7 +303,8 @@ namespace TF
                             Quaternion.identity);
                         Spot(bx, z0 + 2.55f);
                         float gapL = bx - 0.8f - r.x0, gapR = r.x1 - bx - 0.8f;
-                        if (Mathf.Max(gapL, gapR) > 0.6f)
+                        if (w >= 5f && !first && !last) Spot(bx + 1.0f, z1 - 1.2f); // (an armchair stands beside the bed: BigRoom)
+                        else if (Mathf.Max(gapL, gapR) > 0.6f)
                             Spot(gapR >= gapL ? bx + 0.8f + gapR * 0.5f : bx - 0.8f - gapL * 0.5f, z0 + 1.5f);
                         bool backWin = false;
                         foreach (var sx in new[] { -1.85f, 1.85f })
@@ -318,6 +319,7 @@ namespace TF
                         break;
                     }
                 }
+                if (w > 3.4f) BigRoom(root, r.kind, r.x0, r.x1, z0, z1, doorR, first || last);
                 string beside = r.kind == RoomKind.Bedroom ? look.bedDoor : r.kind == RoomKind.Bath ? look.bathDoor
                     : r.kind == RoomKind.Kitchen ? look.kitchenDoor : null;
                 if (beside != null) BesideDoor(root, beside, r, z1, h);

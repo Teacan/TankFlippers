@@ -63,9 +63,9 @@ namespace TF
             return root;
         }
 
-        static void RoomFloor(Vector3 min, Vector3 max, RoomStyle st, GameObject root, Vector3 size)
+        /// <summary>The floor of a room as a material (its mesh needs UVs in metres).</summary>
+        public static Material FloorMat(RoomStyle st)
         {
-            // floor
             Texture2D ft;
             switch (st.floorType)
             {
@@ -77,19 +77,21 @@ namespace TF
             }
             var fl = st.floorLook;
             if (fl != null) ft = LookTex.Get(fl, 1024);
-            {
-                var mb = new MB();
-                mb.Box(new Vector3((min.x + max.x) * 0.5f, -0.05f, (min.z + max.z) * 0.5f), new Vector3(size.x, 0.1f, size.z),
-                    new Color32(255, 255, 255, 255));
-                var fm = fl != null ? Mats.Toon(Color.white, ft, false, 0.12f, fl.gloss, "look")
-                    : Mats.Toon(Color.white, ft, false, 0.12f, st.floorType == 1 || st.floorType == 4 ? 0.2f
-                        : 0.05f, "floor" + st.floorType + ColorUtility.ToHtmlStringRGB(st.floorA));
-                var go = Mats.MakeObj("Floor", mb.ToMesh("floor"), fm, root.transform);
-                // world-scaled UVs: box UVs are in meters already
-                fm.SetTextureScale(Mats._BaseMap, Vector2.one * (fl != null ? 1f / fl.tile : 1.3f));
-                Mats.Behind(fm, 20);
-                go.AddComponent<BoxCollider>();
-            }
+            var fm = fl != null ? Mats.Toon(Color.white, ft, false, 0.12f, fl.gloss, "look")
+                : Mats.Toon(Color.white, ft, false, 0.12f, st.floorType == 1 || st.floorType == 4 ? 0.2f
+                    : 0.05f, "floor" + st.floorType + ColorUtility.ToHtmlStringRGB(st.floorA));
+            // world-scaled UVs: box UVs are in meters already
+            fm.SetTextureScale(Mats._BaseMap, Vector2.one * (fl != null ? 1f / fl.tile : 1.3f));
+            return fm;
+        }
+
+        static void RoomFloor(Vector3 min, Vector3 max, RoomStyle st, GameObject root, Vector3 size)
+        {
+            var mb = new MB();
+            mb.Box(new Vector3((min.x + max.x) * 0.5f, -0.05f, (min.z + max.z) * 0.5f), new Vector3(size.x, 0.1f, size.z),
+                new Color32(255, 255, 255, 255));
+            var go = Mats.MakeObj("Floor", mb.ToMesh("floor"), Mats.Behind(FloorMat(st), 20), root.transform);
+            go.AddComponent<BoxCollider>();
         }
 
         static void RoomCeiling(Vector3 min, Vector3 max, RoomStyle st, GameObject root, float h, Vector3 size)

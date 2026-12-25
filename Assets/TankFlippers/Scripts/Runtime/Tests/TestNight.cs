@@ -181,12 +181,12 @@ namespace TF
                 + (job != null ? FishDB.Get(job.fish).name : "-"));
             var jt = FirstTank();
             w.heistBlind = true; // the residents roam the house: they'd spot the bot at once (the heist test covers that)
-            yield return FaceTank(jt, 2.6f, 0.1f);
+            yield return FaceTank(jt, 1.7f, 0.1f);
             yield return Boot.Shot("q10_villa_dark");
             // walking (not crouched) in the house makes a little noise
             float nz0 = n.noise;
-            // (backwards, away from the tank)
-            In.FakeMove = new Vector2(0, -0.8f);
+            // (sideways, along the tank: the fountain stands behind)
+            In.FakeMove = new Vector2(-0.8f, 0);
             yield return new WaitForSeconds(1.2f);
             In.FakeMove = Vector2.zero;
             Log("walking noise " + nz0.ToString("0.0") + " -> " + n.noise.ToString("0.0") + " (speed "

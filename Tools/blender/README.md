@@ -21,6 +21,7 @@ python Tools/blender/mcp.py run Tools/blender/save.py     # sorts everything int
 | `p_plants.py`, `p_decor.py`, `p_gear.py` | plants / caves, branches, rocks, ornaments / lamps, UV bars, rain, lid, doors, carrier, spray bottle, food, droppings |
 | `p_play.py`, `p_clinic.py`, `p_rooms.py` | glove, broom, dustpan, water bowls, the Travel Tank / the dentist's practice / the furniture of the job houses' back rooms |
 | `q_decor.py` | the shop's room decoration (`Q…`): globe, arcade, mirror ball, singing bass, whale, lamps, plants, … What turns by hand is a file of its own (`_Body`, `_Part`; `RoomView`) |
+| `h_halls.py`, `h_halls2.py` | what stands in the middle of the big halls (`H…`): fountain, piano, lab bench, fry tubs, forklift, submarine, octopus slide, information desk, … Where: `Game/Places/Halls.cs` |
 | `p_meadow.py` | grass, high grass, flowers, ferns, bushes, stumps (drawn by `Gameplay/Views/Meadow.cs`) |
 | `local.sh` | builds single models in a Blender of its own, exports them and renders one picture: `EXTRA="p_decor p_gear p_rooms" Tools/blender/local.sh out.png 4 "((30,20),)" "(1400,700)" p_rooms.pod` |
 | `p_tiles.py`, `p_posters.py` | repeating reliefs for walls (0.5 m) and floors (0.36 m) / the three posters |

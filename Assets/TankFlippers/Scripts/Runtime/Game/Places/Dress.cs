@@ -105,7 +105,8 @@ namespace TF
                 case 3: DressDentist(Hall(4.5f, 4f, 2.9f), In(RoomKind.Surgery), In(RoomKind.XRay), In(RoomKind.Toilet)); break;
                 case 4: DressPemberton(Hall(5f, 4.5f, 2.8f)); break;
                 case 5: DressSushi(Hall(5f, 4.5f, 3f), In(RoomKind.SushiKitchen), In(RoomKind.Toilet), In(RoomKind.Tatami)); break;
-                case 6: DressVilla(Hall(7f, 6f, 4f)); break;
+                case 6:
+                case 15: DressVilla(Hall(7f, 6f, 4f)); break;
                 case 7: DressLab(Hall(6f, 5f, 3f), In(RoomKind.Specimens), In(RoomKind.Theatre), In(RoomKind.Console)); break;
                 case 8: DressFarm(Hall(9f, 8f, 5f), In(RoomKind.Hatchery), In(RoomKind.FeedStore), In(RoomKind.Office)); break;
                 case 9: DressOcean(Hall(10f, 8f, 6f), In(RoomKind.Pumps), In(RoomKind.SickBay), In(RoomKind.Divers)); break;
@@ -281,10 +282,10 @@ namespace TF
             d.Pic(Front, -2.75f, 1.74f, "storm", 0.66f, Frame.Wood).On(Front, -1.35f, 1.7f, PM.QLifeRing)
                 .Pic(Front, 1.35f, 1.7f, "keeper", 0.75f, Frame.Wood).Pic(Front, 2.7f, 1.7f, "map", 0.65f, Frame.Wood)
                 .On(Left, -2.35f, 1.85f, PM.QNet).On(Left, 2.3f, 1.75f, PM.QOars).Pic(Right, -2.5f, 1.7f, "starry", 0.65f, Frame.Wood)
-                .On(Right, -1.2f, 1.7f, PM.QBooks).On(Right, 0.35f, 1.75f, PM.QPorthole).Pic(Right, 2.0f, 1.7f, "vincent", 0.65f,
+                .On(Right, -1.3f, 2.25f, PM.QPorthole).On(Right, 0.35f, 1.7f, PM.QBooks).Pic(Right, 2.0f, 1.7f, "vincent", 0.65f,
                     Frame.Wood)
                 .Pic(Back, -1.5f, 2.08f, "admiral", 0.6f, Frame.Gilt).On(Back, 1.6f, 1.75f, PM.QTrinkets)
-                .Ceil(PM.QShip, -1.6f, 1.2f, 70).Stand(PM.QAnchor, 3.35f, 3.4f, 225).Stand(PM.QHelmet, -3.5f, 3.45f, 135);
+                .Ceil(PM.QShip, -1.6f, 2.3f, 90).Stand(PM.QAnchor, 3.35f, 3.4f, 225).Stand(PM.QHelmet, -3.5f, 3.45f, 135);
             galley.Pic(Right, -5.5f, 1.68f, "stilllife", 0.38f, Frame.Wood).On(Front, -1.8f, 1.85f, PM.QCuckoo);
             stairs.Pic(Left, -5.5f, 1.68f, "whale", 0.5f, Frame.Black);
             cabin.Pic(Back, 2.36f, 1.8f, "pearl", 0.66f, Frame.Gilt).Pic(Right, -5.3f, 1.66f, "lilies", 0.44f, Frame.Wood);

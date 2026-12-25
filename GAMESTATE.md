@@ -1,9 +1,10 @@
 # Tank Flippers: Game State and Roadmap
 
-_Last updated: 2026-12-25 (room decoration for the shop, new pictures in every house and workplace)._ **Update this file every time you push** (move items, add the date).
+_Last updated: 2026-12-25 (no job with an empty hall or a single room any more)._ **Update this file every time you push** (move items, add the date).
 
 | Date | What came in (details in section 3) |
 | --- | --- |
+| 2026-12-25 | No empty halls: 35 new models fill the villa, the lab, the farm, the oceanarium, the lighthouse, Splashtopia, the manor, the zoo and the ocean park, bare back rooms got furniture, and the ocean park has six staff rooms. |
 | 2026-12-25 | Decoration for the shop: 107 pieces to buy, hang up, play with and sell. 65 new paintings, posters and rugs instead of the old ones, in every room where a job takes place. |
 | 2026-12-25 | Owner playtest, 8 points: cars modelled anew, an OPEN / CLOSED sign that really closes the shop, fish swim round things, floors reach the bottom, no gaps in tank corners, chests get clean, snails are pulled off by hand, a siphon you can see working. |
 | 2026-12-25 | Townspeople have recorded voices instead of a synthesizer, their words can always be read, and everything on a tank is connected: cables, sockets, hoses, air lines. |
@@ -780,6 +781,24 @@ Research with sources, who lives with whom, and the design: [`docs/VIVARIUMS.md`
 * ✅ Found on the way: since the terrariums the prize fish of Villa Goldfinch (and the fish of the week in Reef & Ripple) could be a toad or a gecko, sitting in an aquarium. Now it is always a fish.
 * Models: `Tools/blender/n_kit.py`, `n_cast.py`, `n_shops.py`, `n_people.py`, to look at in `people.blend`. Nothing changed on the wire: same co-op version **TF-1.0.15**, old saves load.
 * Tests: `chars` (gallery, in parts), new `folk` (shopkeepers at their counters, walkers, shoppers); also run: `heroes`, `faces`, `town`, `heist`, `night`, `caught`, `care`, `tanklife`, `venues`, `houses` (all thirteen), `bugs2`, `play`, `saveload`, `loadtime`, `perf`, `lan.sh`.
+
+### Empty halls and single rooms (owner, 2026-12-25: "if there are still jobs that have empty rooms or only one room, improve them")
+* ✅ **Every job measured** (new test `rooms`: a floor plan of each room, how much of the floor is taken, the biggest empty circle). The homes, the dentist and the sushi bar were fine. Nine big halls were bare, twelve back rooms sparse,
+  and the ocean park had only its two halls.
+* ✅ **35 new models** (`Tools/blender/h_halls.py`, `h_halls2.py`), each with colliders that fit, so that people walk round them. Where they stand: `Game/Places/Halls.cs`.
+  * Villa: a fountain with a golden fish, a laid table for six, a grand piano, a drinks cart, a wing chair. The same house at night (the heist) is furnished now, too.
+  * Lab: the big tube with somebody in it, a lab bench, the robot shark on its trestles, a server that hums. Farm: three fry tubs, a sorting belt (small, medium, chonk), a forklift, a packing table, pallets.
+  * Oceanarium: a touch pool, the round information desk, a souvenir tower, HMS Unsinkable. Lighthouse: the old lens, still glowing, a mended armchair, cargo with a gull on it, a chart table.
+  * Splashtopia: the octopus slide, the giant duck, picnic tables under parasols, an ice cream cart, loungers. Manor: a real grand piano, a table for six, wing chairs. Zoo: a seat round a tree, the school class, whose-egg-is-this, souvenirs.
+* ✅ **Sea Life Bay has rooms for the people who work there**: dive team, fish kitchen, control room and crew room beside the Big Blue, shark dentist and shark nursery at the end of the shark tunnel. The lobby got a desk, two kiosks, a submarine, a touch pool and tables.
+* ✅ **Back rooms**: kitchen island, dressing table, wing chairs, linen shelf and lounger in the villa and the manor; more in the farm's office, the oceanarium's pump room, sick bay and divers' room, Splashtopia's showers and the tea room.
+* ✅ The small rooms inside halls (`Cubby`: zoo, Sparky's, ocean park) have their own floor, their own paint on every wall and a skirting board. Before, one or two of their walls and the floor were those of the hall.
+* ✅ **Before → after**, floor taken: villa 11 → 21 %, lab 10 → 19 %, farm 8 → 21 %, oceanarium 9 → 16 %, lighthouse 11 → 24 %, Splashtopia 10 → 22 %, manor 17 → 20 %, zoo 18 → 24 %, ocean park 30 / 36 → 35 / 39 %. No empty circle wider
+  than 3 m from its middle in a hall (4.3 m in the ocean park, which is 52 m wide), 2 m in a small room.
+* ✅ **Furniture in other houses isn't drawn from across the town** (`Bundle`: what stands in a room is `Detail.Near`): the view from the hill has 11.1 instead of 13.3 million triangles (6.9 ms a picture), the harbour road 9.6 instead of 10.4 (5.6 ms).
+* ✅ Found on the way: leaves of the rainforest plants stuck through the wall into the keepers' kitchen (they lean against walls now); the small rooms had an open notch at their corners.
+* Tests: `rooms`, `dress`, `houses` (1–13, 17), `venues`, `zoo`, `park`, `heist`, `night`, `play`, `setup` (dentist, farm), `windows`, `folk`, `zfight`, `loadtime`, `perf` (places, sight), `lan.sh` (job, park): OK. `setup -tf_loc N` now raises the level for N.
+* Co-op version **TF-1.0.20**: every player needs the new build. Old saves load.
 
 ### Decoration and pictures (owner, 2026-12-25: "add more room decoration for the shop and rework old paintings and the like, also in the other rooms where you have jobs")
 * ✅ **107 pieces for the shop** (AquaMart > Interior > Decoration, six pages): 59 paintings and posters, 5 rugs, 43 models from Blender (`q_decor.py`). They come in a box, are small in the hands, a frame shows where they fit (green / red and why), [Q/R] turns or tilts

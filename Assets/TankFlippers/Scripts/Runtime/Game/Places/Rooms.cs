@@ -12,7 +12,11 @@ namespace TF
         /// <summary>A model that stands about; `box` = what of it is solid (centre, size), none = you walk through.</summary>
         static GameObject Piece(Transform root, string model, Vector3 pos, float yaw, float s = 1f, Bounds? box = null)
         {
-            var go = EnvArt.Obj(model, Molar(model, s), root, pos, yaw, false);
+            // (straight from the file: the big ones have too many faces to be taken apart and put together for every place)
+            var go = Mats.MakeObj(model, BlendArt.Mesh(model), Mats.Vertex, root);
+            go.transform.localPosition = pos;
+            go.transform.localRotation = Quaternion.Euler(0, yaw, 0);
+            go.transform.localScale = Vector3.one * s;
             if (box.HasValue)
             {
                 var bc = go.AddComponent<BoxCollider>();
@@ -244,6 +248,10 @@ namespace TF
             f.Left("RCoffee", f.z0 + 2.9f, 0.31f, Box(1.24f, 0.9f, 0.58f));
             WovenRug(f.root, "stripe", 2.0f, new Vector3(f.Cx, 0, f.z0 + 2.2f));
             f.Sign(1, f.z0 + 2.9f, 1.75f, "EMPLOYEE OF THE MONTH:\nTHE PUMP", C("b03a2a"), H("fff0d8"), 0.09f);
+            f.Put("OfficeTable", EnvArt.Table(new Vector3(0.5f, 0.42f, 0.9f), C("8a6a4a")), f.x1 - 1.45f, f.z0 + 2.6f);
+            Piece(f.root, "DMagazines", new Vector3(f.x1 - 1.45f, 0.435f, f.z0 + 2.55f), 80);
+            Piece(f.root, "DCooler", new Vector3(f.x0 + 0.3f, 0, f.z1 - 0.55f), 90, 1f, Box(0.4f, 1.3f, 0.4f));
+            f.Put("OfficePlant", EnvArt.PottedPlant(new System.Random(5), 1.1f), f.x1 - 0.42f, f.z1 - 0.45f);
             f.spot(f.x0 + 2.4f, f.z0 + 1.7f);
             f.spot(f.Cx, f.z1 - 1.0f);
             return f.Style("e8d8b4", "d6c294", 0, "9a6a4a", "7a5236", 0, "6e4a2c");
@@ -268,8 +276,9 @@ namespace TF
                 f.Put("Pipe", EnvArt.Pipe(new Vector3(f.x0, f.h - 0.25f - i * 0.16f, f.z0 + 0.3f + i * 0.35f), new Vector3(f.x1, f.h - 0.25f
                     - i * 0.16f, f.z0 + 0.3f + i * 0.35f), 0.07f, C(i == 1 ? "e8743a" : "d8e0e6")), 0, 0, 0, false);
             f.Sign(1, f.z1 - 0.95f, 1.65f, "DO NOT TURN\nTHE RED WHEEL.\nANY OF THEM.", C("ffd23a"), Ink, 0.09f);
-            f.spot(f.x0 + 2.0f, f.z0 + 1.6f);
-            f.spot(f.Cx, f.z1 - 1.2f);
+            Packing(f.root, f.Cx + 0.35f, f.z0 + 2.75f, 0);
+            f.spot(f.x0 + 1.9f, f.z0 + 1.6f);
+            f.spot(f.Cx, f.z1 - 1.0f);
             return f.Style("38566e", "2e485e", 0, "5a6670", "4c5660", 2, "40c0ff");
         }
 
@@ -284,6 +293,7 @@ namespace TF
                 -90);
             f.Sign(0, f.x0 + 2.4f, 1.75f, "SICK BAY\nPLEASE WHISPER.\nTHEY HAVE NO EARS, BUT STILL.", C("e8f4f8"), H("1a5a8a"), 0.12f);
             f.Sign(0, f.x1 - 1.55f, 1.75f, "BREAKFAST, LUNCH\nAND DOLPHIN", C("40c0ff"), H("0e2c44"), 0.1f);
+            LabIsland(f.root, f.x0 + 5.0f, f.z0 + 3.1f, 180);
             f.spot(f.x0 + 2.6f, f.z0 + 2.9f);
             f.spot(f.x1 - 1.6f, f.z0 + 1.5f);
             return f.Style("b8dce8", "a0ccdc", 3, "c8d8e0", "8ab0c4", 4, "2a9ac0");
@@ -298,6 +308,7 @@ namespace TF
             f.Sign(1, f.z0 + 2.4f, 1.7f, "COUNT YOUR FINGERS.\nTHEN THE SHARKS.", C("e8743a"), H("fff0d8"), 0.1f);
             Piece(f.root, "RRings", new Vector3(f.x1 - 0.55f, 0, f.z1 - 1.5f), -90, 1f, Box(1.4f, 1.0f, 0.8f));
             f.Sign(0, f.x1 - 0.75f, 1.85f, "COFFEE IS NOT\nA WETSUIT WARMER", C("40c0ff"), H("0e2c44"), 0.085f);
+            Bottles(f.root, f.x0 + 0.25f, f.z0 + 3.5f, 90);
             f.spot(f.x0 + 3.2f, f.z0 + 1.4f);
             f.spot(f.x1 - 1.0f, f.z0 + 1.6f);
             return f.Style("3a6e8c", "305e7a", 3, "8a9aa6", "6c7c88", 1, "40c0ff");
@@ -389,6 +400,8 @@ namespace TF
             var go = f.Put("Cubicles", wall, f.x1 - 0.7f, cz, 0, false);
             go.AddComponent<MeshCollider>().sharedMesh = go.GetComponent<MeshFilter>().sharedMesh;
             f.Sign(1, f.z0 + 2.2f, 1.7f, "PLEASE RINSE\nTHE DUCK", C("ffd040"), Ink, 0.13f);
+            f.Put("ShowerBench", HouseArt.Bench(C("ffd040")), f.x0 + 3.1f, f.z0 + 2.75f, 180);
+            f.Left("HLinen", f.z0 + 3.45f, 0.21f, Box(1.0f, 1.75f, 0.4f));
             f.spot(f.x0 + 4.2f, f.z0 + 1.3f);
             f.spot(f.x0 + 1.6f, f.z0 + 2.3f);
             return f.Style("c4f0f8", "a4e4f0", 6, "f4fcff", "58c8dc", 4, "ffd040");
@@ -450,7 +463,8 @@ namespace TF
         /// <summary>A room built into a corner of a hall: `r` = its floor (root-local),
         /// `walls` = which sides need a wall (1 +z, 2 -z, 4 -x,
         /// 8 +x; the others are the hall's own), its door in side `side` at `at` along it.</summary>
-        static void Cubby(Transform root, Rect r, float h, int walls, int side, float at, string wall, string trim, string sign)
+        static void Cubby(Transform root, Rect r, float h, int walls, int side, float at, string wall, string trim, string sign,
+            int side2 = 0, float atB = 0)
         {
             const float T = 0.14f;
             var mb = new MB();
@@ -460,6 +474,9 @@ namespace TF
                 if ((walls & bit) == 0) return;
                 bool alongX = bit <= 2;
                 float a = alongX ? r.xMin : r.yMin, b = alongX ? r.xMax : r.yMax;
+                // (closes the corner where two of the room's own walls meet)
+                if (alongX && (walls & 4) != 0) a -= T * 0.5f;
+                if (alongX && (walls & 8) != 0) b += T * 0.5f;
                 float at2 = bit == 1 ? r.yMax : bit == 2 ? r.yMin : bit == 4 ? r.xMin : r.xMax;
                 void Bit(float from, float to, float y0, float y1, float thick, Color32 c)
                 {
@@ -473,26 +490,53 @@ namespace TF
                     Bit(from, to, 0, h, T, w);
                     Bit(from, to, 0, 0.14f, T + 0.04f, t);
                 }
-                if (bit == side)
+                if (bit == side || bit == side2)
                 {
-                    Run(a, at - DoorW * 0.5f);
-                    Run(at + DoorW * 0.5f, b);
-                    Bit(at - DoorW * 0.5f, at + DoorW * 0.5f, DoorH, h, T, w);
+                    float o = bit == side ? at : atB;
+                    Run(a, o - DoorW * 0.5f);
+                    Run(o + DoorW * 0.5f, b);
+                    Bit(o - DoorW * 0.5f, o + DoorW * 0.5f, DoorH, h, T, w);
                 }
                 else Run(a, b);
                 Bit(a, b, h - 0.12f, h + 0.04f, T + 0.06f, t);
             }
-            foreach (var bit in new[] { 1, 2, 4, 8 }) Side(bit);
+            // the hall's own walls get a coat of the room's paint and a skirting board (hang things 8 mm in front of them, not 4)
+            void Coat(int bit)
+            {
+                if ((walls & bit) != 0) return;
+                bool alongX = bit <= 2;
+                float at2 = bit == 1 ? r.yMax : bit == 2 ? r.yMin : bit == 4 ? r.xMin : r.xMax, into = bit == 1 || bit == 8 ? -1f : 1f;
+                float l = alongX ? r.width : r.height;
+                Vector3 P(float y, float d) => alongX ? new Vector3(r.center.x, y, at2 + into * d) : new Vector3(at2 + into * d, y,
+                    r.center.y);
+                mb.Box(P(h * 0.5f, 0.0025f), alongX ? new Vector3(l, h, 0.005f) : new Vector3(0.005f, h, l), w);
+                mb.Box(P(0.07f, 0.01f), alongX ? new Vector3(l, 0.14f, 0.02f) : new Vector3(0.02f, 0.14f, l), t);
+            }
+            foreach (var bit in new[] { 1, 2, 4, 8 })
+            {
+                Side(bit);
+                Coat(bit);
+            }
             mb.Box(new Vector3(r.center.x, h + 0.03f, r.center.y), new Vector3(r.width, 0.05f, r.height), C("e8e4da"));
+            mb.Box(new Vector3(r.center.x, h + 0.085f, r.center.y), new Vector3(r.width, 0.05f, r.height), Mats.Shade(t, 0.8f));
+            var tiles = new MB();
+            tiles.Box(new Vector3(r.center.x, 0.002f, r.center.y), new Vector3(r.width, 0.01f, r.height), new Color32(255, 255, 255, 255));
+            var fs = new RoomStyle { floorA = Color.Lerp(H(wall), Color.white, 0.35f), floorB = Color.Lerp(H(wall), H(trim), 0.55f),
+                floorType = 4 };
+            Mats.MakeObj("CubbyFloor", tiles.ToMesh("cubbyfloor"), EnvArt.FloorMat(fs), root, false);
             var go = EnvArt.Obj("Cubby", mb, root, Vector3.zero, 0, false);
             go.AddComponent<MeshCollider>().sharedMesh = go.GetComponent<MeshFilter>().sharedMesh;
-            float yaw = side == 1 ? 0 : side == 2 ? 180 : side == 4 ? -90 : 90;
-            var q = Quaternion.Euler(0, yaw, 0);
-            var d = side <= 2 ? new Vector3(at, 0, side == 1 ? r.yMax : r.yMin) : new Vector3(side == 4 ? r.xMin : r.xMax, 0, at);
-            AutoDoor.Hang(root, d, q, DoorW, DoorH, AutoDoor.Kind.Panel, t, w);
-            Plate(root, sign, d + q * new Vector3(0, DoorH + 0.24f, T * 0.5f + 0.005f), yaw, new Vector2(sign.Length * 0.095f + 0.2f,
-                0.24f),
-                t, Color.white, 0.14f);
+            void Door(int s, float o)
+            {
+                float yaw = s == 1 ? 0 : s == 2 ? 180 : s == 4 ? -90 : 90;
+                var q = Quaternion.Euler(0, yaw, 0);
+                var d = s <= 2 ? new Vector3(o, 0, s == 1 ? r.yMax : r.yMin) : new Vector3(s == 4 ? r.xMin : r.xMax, 0, o);
+                AutoDoor.Hang(root, d, q, DoorW, DoorH, AutoDoor.Kind.Panel, t, w);
+                Plate(root, sign, d + q * new Vector3(0, DoorH + 0.24f, T * 0.5f + 0.005f), yaw,
+                    new Vector2(sign.Length * 0.095f + 0.2f, 0.24f), t, Color.white, 0.14f);
+            }
+            Door(side, at);
+            if (side2 != 0) Door(side2, atB);
             EnvArt.Obj("CubbyLamp", EnvArt.CeilingLamp(C("f8ecd8")), root, new Vector3(r.center.x, h, r.center.y), 0, false);
             PointLight(root, new Vector3(r.center.x, h - 0.5f, r.center.y), H("ffe8c8"), Mathf.Max(r.width, r.height) + 1f, 0.8f);
         }
@@ -507,14 +551,14 @@ namespace TF
             Piece(root, "RFeed", new Vector3(12.0f, 0, z0 + 0.4f), 0, 1f, Box(1.9f, 0.92f, 0.72f));
             Piece(root, "RStock", new Vector3(9.75f, 0, z0 + 0.29f), 0, 1f, Box(2.0f, 2.05f, 0.54f));
             Piece(root, "RCoffee", new Vector3(W - 0.31f, 0, z0 + 2.3f), -90, 1f, Box(1.24f, 0.9f, 0.58f));
-            Plate(root, "THE MELONS ARE\nFOR THE TAPIRS", new Vector3(12.0f, 1.75f, z0 + 0.005f), 0, new Vector2(1.5f, 0.4f), C("3a6a4a"),
+            Plate(root, "THE MELONS ARE\nFOR THE TAPIRS", new Vector3(12.0f, 1.75f, z0 + 0.012f), 0, new Vector2(1.5f, 0.4f), C("3a6a4a"),
                 H("f0e4b0"), 0.11f);
             var nursery = Rect.MinMaxRect(-W, z0, -8.6f, z1);
             Cubby(root, nursery, 2.7f, 1 | 8, 1, -9.6f, "d8cca4", "3a6a4a", "NURSERY");
             Piece(root, "RJars", new Vector3(-12.4f, 0, z0 + 0.36f), 0, 1f, Box(2.4f, 1.75f, 0.62f));
             Piece(root, "RFryTub", new Vector3(-13.0f, 0, z0 + 2.4f), 30, 1f, Box(1.4f, 0.68f, 1.4f));
             Piece(root, "RBoots", new Vector3(-9.75f, 0, z0 + 0.005f), 0);
-            Plate(root, "THEY ALL LOOK\nLIKE THEIR DAD", new Vector3(-W + 0.005f, 1.75f, z0 + 2.3f), 90, new Vector2(1.4f, 0.4f),
+            Plate(root, "THEY ALL LOOK\nLIKE THEIR DAD", new Vector3(-W + 0.012f, 1.75f, z0 + 2.3f), 90, new Vector2(1.4f, 0.4f),
                 C("3a6a4a"),
                 H("f0e4b0"), 0.11f);
         }
@@ -615,6 +659,8 @@ namespace TF
             EnvArt.Obj("TeaPlant", EnvArt.PottedPlant(new System.Random(13), 1.1f), root, new Vector3(-2.3f, 0, -10.1f), 0);
             EnvArt.Obj("TeaShelf", EnvArt.Shelf(new Vector3(1.4f, 0.8f, 0.32f), C("4a3426"), 2, new System.Random(13)), root,
                 new Vector3(-2.5f, 0, -8.7f), 90);
+            // by the terrace door: a low bench to take the shoes off
+            EnvArt.Obj("TeaBench", EnvArt.Table(new Vector3(0.42f, 0.4f, 1.1f), C("4a3426")), root, new Vector3(2.45f, 0, -5.3f), 0);
             Plate(root, "SHOES OFF.\nTHE KOI CAN TELL.", new Vector3(2.695f, 1.6f, -8.0f), -90, new Vector2(1.25f, 0.36f), C("3a2a1e"),
                 H("ffe0b0"), 0.095f);
         }

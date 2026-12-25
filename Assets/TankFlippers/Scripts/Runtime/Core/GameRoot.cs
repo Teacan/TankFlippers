@@ -128,6 +128,7 @@ namespace TF
                 case "roomhost": yield return TestBot.RoomHost(); break;
                 case "roomjoin": yield return TestBot.RoomJoin(); break;
                 case "dress": yield return TestBot.DressTest(); break;
+                case "rooms": yield return TestBot.RoomsTest(); break;
                 case "houses": yield return TestBot.Houses(); break;
                 case "venues": yield return TestBot.Venues(); break;
                 case "zoo": yield return TestBot.Zoo(); break;

@@ -230,6 +230,7 @@ namespace TF
                 case 18: SeaLife(root, info, rng); break;
                 default: Splashtopia(root, info, rng); break;
             }
+            Halls(loc, root);
             Dress(loc, root, info);
         }
 

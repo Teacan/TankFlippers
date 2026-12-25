@@ -100,6 +100,8 @@ namespace TF
                     nightMode = true;
                     Villa(root, info, rng);
                     nightMode = false;
+                    Halls(loc, root);
+                    Dress(loc, root, info);
                     HeistExtras(info);
                     break;
                 default:
