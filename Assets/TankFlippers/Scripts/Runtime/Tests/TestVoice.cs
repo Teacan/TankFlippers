@@ -202,7 +202,8 @@ namespace TF
             SaveWav("bad_said", x, x.Length, VoiceCodec.Rate);
             SaveWav("bad_heard", o.Tape, o.TapeN, rate);
             VoiceCheck(o.Lost > 10 && same > 0.9f && !o.Active, "bad line: " + o.Came + " packets came, " + o.Lost
-                + " lost and covered, ran dry " + o.Dry + " times, same words " + same.ToString("F3") + ", biggest jump " + Jump(o.Tape, o.TapeN).ToString("F2")
+                + " lost and covered, ran dry " + o.Dry + " times, same words " + same.ToString("F3")
+                + ", biggest jump " + Jump(o.Tape, o.TapeN).ToString("F2")
                 + " (said " + Jump(x, x.Length).ToString("F2") + "), " + rate + " Hz");
             float top = 0;
             for (int i = 0; i < o.TapeN; i++) top = Mathf.Max(top, Mathf.Abs(o.Tape[i]));
@@ -211,25 +212,64 @@ namespace TF
                 + top.ToString("F2") + " becomes " + l.ToString("F2") + " and " + r.ToString("F2"));
             UnityEngine.Object.Destroy(o.gameObject);
 
-            // 3. the microphone test of the options: what is said comes back by itself
+            // 3. the microphone test of the options: whatever is said comes back, all the way to the speakers
+            Options.MusicVol = Options.SfxVol = 0;
+            yield return new WaitForSeconds(0.5f);
             var y = Speech(1, 3f);
-            VoiceChat.FakeMic(y);
+            yield return MicTrial("a voice", y, 0, 0.6f, 0f);
+            VoiceCheck(trialSame > 0.85f && !VoiceChat.VerdictBad, "microphone test plays it back by itself");
+            var soft = new float[y.Length];
+            for (int i = 0; i < y.Length; i++) soft[i] = y[i] * 0.08f;
+            yield return MicTrial("a quiet voice, the game turned down", soft, 1, 0.62f, 0f, 0.2f);
+            VoiceCheck(trialSame > 0.8f && !VoiceChat.VerdictBad, "a quiet voice comes back loud enough");
+            yield return MicTrial("the knob too far right, PLAY BACK pressed", soft, 1, 0.1f, 2.5f);
+            VoiceCheck(trialSame > 0.8f && VoiceChat.VerdictBad, "it still plays, and says: " + VoiceChat.Verdict);
+            VoiceChat.FakeMic(new float[1]);
             VoiceChat.Test(true);
             yield return WaitFor(() => VoiceChat.Testing == VoiceChat.Trial.Listen, 12f);
-            bool back = VoiceChat.Testing == VoiceChat.Trial.Listen;
-            yield return WaitFor(() => VoiceChat.Own != null, 1f);
-            if (VoiceChat.Own != null)
-            {
-                VoiceChat.Own.Tape = new float[rate * 10];
-                yield return WaitFor(() => VoiceChat.Testing == VoiceChat.Trial.Speak, 12f);
-                same = SameWords(y, VoiceChat.Own.Tape, VoiceChat.Own.TapeN, rate);
-                SaveWav("test_said", y, y.Length, VoiceCodec.Rate);
-                SaveWav("test_heard", VoiceChat.Own.Tape, VoiceChat.Own.TapeN, rate);
-            }
-            else same = 0;
-            VoiceCheck(back && same > 0.85f, "microphone test plays it back, same words " + same.ToString("F3"));
+            yield return WaitFor(() => VoiceChat.Testing == VoiceChat.Trial.Off, 12f);
+            bool over = VoiceChat.Testing == VoiceChat.Trial.Off;
+            VoiceCheck(over && VoiceChat.VerdictBad, "a dead microphone is called one: " + VoiceChat.Verdict);
             VoiceChat.Test(false);
             VoiceChat.FakeMic(null);
+        }
+
+        static float trialSame;
+
+        /// <summary>One round of the microphone test. press = the button is pressed after so many seconds (0 = not at all).</summary>
+        static IEnumerator MicTrial(string what, float[] x, int mode, float sense, float press, float master = 0.8f)
+        {
+            Options.TalkMode = mode;
+            Options.MicSense = sense;
+            Options.MasterVol = master;
+            VoiceChat.FakeMic(x);
+            VoiceChat.NextTrial();
+            if (press > 0)
+            {
+                yield return new WaitForSeconds(press);
+                VoiceChat.NextTrial();
+            }
+            yield return WaitFor(() => VoiceChat.Testing == VoiceChat.Trial.Listen && VoiceChat.Own != null, 12f);
+            trialSame = 0;
+            var own = VoiceChat.Own;
+            if (own == null || VoiceChat.Testing != VoiceChat.Trial.Listen) yield break;
+            int rate = AudioSettings.outputSampleRate;
+            own.Tape = new float[rate * 10];
+            own.TapeN = 0;
+            // (what really leaves the game: the listener's mix, after everything else)
+            float outTop = 0, t0 = Time.unscaledTime;
+            var mix = new float[1024];
+            while (VoiceChat.Testing == VoiceChat.Trial.Listen && Time.unscaledTime - t0 < 12f)
+            {
+                AudioListener.GetOutputData(mix, 0);
+                foreach (float v in mix) outTop = Mathf.Max(outTop, Mathf.Abs(v));
+                yield return null;
+            }
+            trialSame = SameWords(x, own.Tape, own.TapeN, rate);
+            float peak = own.PeakL / AudioListener.volume;
+            outTop /= AudioListener.volume;
+            VoiceCheck(peak > 0.12f && outTop > peak * 0.4f, what + ": same words " + trialSame.ToString("F3") + ", as loud as "
+                + peak.ToString("F2") + ", at the speakers " + outTop.ToString("F2"));
         }
 
         static IEnumerator VoicePages()
@@ -325,9 +365,10 @@ namespace TF
             }
             float same = SameWords(said, o.Tape, o.TapeN, rate);
             SaveWav(file, o.Tape, o.TapeN, rate);
+            float jump = Jump(o.Tape, o.TapeN), had = Jump(said, said.Length);
+            VoiceCheck(jump < had * 1.4f + 0.03f, "no clicks: biggest jump " + jump.ToString("F2") + " (said " + had.ToString("F2") + ")");
             VoiceCheck(same > 0.8f && o.Came > 100, "heard " + Friend().PlayerName + ": " + o.Came + " packets, " + o.Lost
-                + " lost, ran dry " + o.Dry + " times, same words " + same.ToString("F3") + ", biggest jump " + Jump(o.Tape, o.TapeN).ToString("F2") + ", music at "
-                + duck.ToString("F2") + " meanwhile");
+                + " lost, ran dry " + o.Dry + " times, same words " + same.ToString("F3") + ", music at " + duck.ToString("F2") + " meanwhile");
             float l = o.PeakL / AudioListener.volume, r = o.PeakR / AudioListener.volume;
             VoiceCheck(r > l * 1.15f && l > r * 0.4f, "they stand on the right: left " + l.ToString("F2") + ", right " + r.ToString("F2"));
         }
@@ -363,6 +404,9 @@ namespace TF
             VoiceChat.FakeMic(mine);
             yield return new WaitForSeconds(3f);
             VoiceCheck(voiceSent == 0 && !VoiceChat.Sending, "key not held: " + voiceSent + " packets sent");
+            // (a moment of silence: starting again in the middle of a word would be a click of the test's own making)
+            VoiceChat.FakeMic(new float[1]);
+            yield return new WaitForSeconds(0.4f);
             // 2. hold it and talk
             VoiceChat.FakeMic(mine);
             In.FakeHold = Key.B;

@@ -7,7 +7,8 @@ no crackle and no funny pitch, not even for shrunk players.
 ## For players
 * **Hold [B]** and talk. The key can be changed (also to mouse button 4 or 5): Options, Voice.
 * Or choose **Open mic**: you are heard whenever you speak, [B] turns the microphone off and on.
-* **Microphone test** (Options, Voice) plays back what you said, exactly the way it arrives at your friends.
+* **Microphone test** (Options, Voice): START records everything, however quiet. After a pause, after eight seconds or when you press PLAY BACK
+  you hear it the way it arrives at your friends, loud enough even if the game is turned down. Then a line says what is wrong, if anything is.
 * A chip next to the phone chip shows who is talking, and so do the marks round the name above their head.
 * Phone, Crew: one volume and a mute button per friend (remembered by name).
 * Gamepad: no button is free for talking, use the open mic.
@@ -22,7 +23,7 @@ no crackle and no funny pitch, not even for shrunk players.
 | Noise suppression | takes the fan, hiss and hum of the room out |
 | Even out loudness | brings quiet and loud people to the same level (about -20 dB) |
 | Microphone test | the level; with the open mic the knob on it says from which loudness on you are heard |
-| Volume of the others | 0 to 200 % |
+| Volume of the others | 0 to 200 %; the master volume only counts half (its square root), so friends stay audible in a game that is turned down |
 | You hear them | everywhere at full volume, quieter far away (never below half), or only close by (nothing past 30 m) |
 
 The microphone is open only while other people are in the game or a test runs. With [B] nothing leaves the PC unless it is held.
@@ -65,8 +66,13 @@ talks (nothing otherwise), noise in pauses down by 26 to 32 dB, the voice itself
 shouting voices all end within 2.5 dB of each other without a single clipped sample. Opus at 96 kbit/s in the same test: error 8 to 10 dB
 below what can be heard.
 
+## When somebody hears nothing
+`Player.log` (`%USERPROFILE%\AppData\LocalLow\Tank Flippers Crew\Tank Flippers`) has two lines per microphone test: `[TF] Microphone test: <device>,
+… loudest -23 dB … heard 121 of 413 blocks` (what came in) and `… played back: peak 0.44` (what went out). Loudest below -62 dB = the wrong
+or a muted microphone; heard 0 = the knob of the open mic; no line at all = the test was never started.
+
 ## Tests
-* `Tools/run.sh -tf_test voice`: codec in the game, a line that loses every tenth packet, the microphone test, the options tab, choosing a
+* `Tools/run.sh -tf_test voice`: codec in the game, a line that loses every tenth packet, the microphone test (up to the mix that leaves the game; quiet voice, wrong knob, dead microphone), the options tab, choosing a
   key (`vo*`): VOICE OK / FAIL. `-tf_what sound | pages`, `-tf_wav <file>` = this voice instead of the made-up one.
 * `TF_MODE=voice Tools/lan.sh`: two players: key not held = nothing goes out, held = it arrives, from the right side, the open mic, mic off,
   mute (`vh*`, `vj*`, and what arrived as `*_heard.wav`): VOICEHOST OK, VOICEJOIN OK.

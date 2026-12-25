@@ -37,7 +37,7 @@ namespace TF
                 v => Options.EvenVoice = v));
             Add(Row(body, "Microphone test", r =>
             {
-                page.test = BtnAt(r, "", () => VoiceChat.Test(VoiceChat.Testing == VoiceChat.Trial.Off), UIKit.Aqua, 0, 0.5f,
+                page.test = BtnAt(r, "", VoiceChat.NextTrial, UIKit.Aqua, 0, 0.5f,
                     Vector2.zero, new Vector2(200, 50), 23, Color.white);
                 var m = UIKit.Node(r, "Meter");
                 m.Fill(214, 0, 0, 0);
@@ -155,14 +155,15 @@ namespace TF
             }
             if (!on && VoiceChat.Testing != VoiceChat.Trial.Off) VoiceChat.Test(false);
             UIKit.SetLabel(key, waiting ? "PRESS A KEY" : "KEY:  " + VoiceChat.TalkKeyName);
-            UIKit.SetLabel(test, VoiceChat.Testing == VoiceChat.Trial.Off ? "START" : "STOP");
+            UIKit.SetLabel(test, VoiceChat.Testing == VoiceChat.Trial.Off ? "START"
+                : VoiceChat.Testing == VoiceChat.Trial.Speak ? "PLAY BACK" : "STOP");
             sense.handleRect.gameObject.SetActive(openMic);
             sense.interactable = openMic;
             // (the knob keeps 20 away from the ends: the level uses the same scale)
             float w = track.rect.width, k = VoiceChat.Meter;
             fill.sizeDelta = new Vector2(k < 0.01f ? 0 : Mathf.Max(14, 16 + k * (w - 40)), -8);
             fillI.enabled = k >= 0.01f;
-            fillI.color = VoiceChat.Sending ? Skin.Mint : Skin.H("7f93cc");
+            fillI.color = VoiceChat.Opens ? Skin.Mint : Skin.H("7f93cc");
             string s = Help(on, openMic, out bool bad);
             if (hint.text != s) hint.text = s;
             hint.t.color = bad ? Skin.H("ffc07a") : new Color(0.88f, 0.95f, 1f, 0.95f);
@@ -179,8 +180,9 @@ namespace TF
             if (t.Length > 0) { bad = true; return t; }
             if (VoiceChat.Testing == VoiceChat.Trial.Listen) return "This is what your friends hear.";
             if (VoiceChat.Testing == VoiceChat.Trial.Speak) return openMic
-                ? "Say something, then pause. Drag the knob just above the noise of your room: only what is louder is sent."
+                ? "Say something, then pause to hear it. The knob belongs between the noise of your room and your voice."
                 : "Say something, then pause: you hear yourself exactly the way your friends do.";
+            if (VoiceChat.Verdict.Length > 0) { bad = VoiceChat.VerdictBad; return VoiceChat.Verdict; }
             return openMic ? "You are heard whenever you speak. " + k + " turns your microphone off and on."
                 : "Hold " + k + " while you talk. Nothing is sent the rest of the time.";
         }

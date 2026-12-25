@@ -29,7 +29,7 @@ namespace TF
         readonly float[] power = new float[Bins], smooth = new float[Bins], low = new float[Bins], lowNext = new float[Bins],
             noise = new float[Bins], busy = new float[Bins], clean = new float[Bins], cut = new float[Bins];
         Biquad rumble = Biquad.HighPass(75, Rate), rumble2 = Biquad.HighPass(75, Rate);
-        int age, sinceLow;
+        int age, sinceLow, spoken;
         float hush = 1f, quietFor;
         // the limiter looks 5 ms ahead
         const int Step = 64, Ahead = 4;
@@ -159,7 +159,10 @@ namespace TF
             {
                 float want = Math.Max(-12f, Math.Min(24f, Target - Loud)), way = want - Lift;
                 // (down quickly, up gently: a shout is tamed at once, a pause pumps nothing up)
-                Lift += Math.Max(-0.35f, Math.Min(0.09f, way * 0.04f));
+                // (the very first words: much quicker, or somebody with a quiet microphone starts out whispering)
+                float hurry = spoken < 60 ? 5f : 1f;
+                spoken++;
+                Lift += Math.Max(-0.35f * hurry, Math.Min(0.09f * hurry, way * 0.04f * hurry));
             }
             float now = gain * (float)Math.Pow(10, Lift / 20);
             Array.Copy(wait, Block, wait, 0, Step * Ahead);

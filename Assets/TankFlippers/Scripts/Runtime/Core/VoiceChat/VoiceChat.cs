@@ -343,13 +343,15 @@ namespace TF
         {
             const float Sec = Block / (float)Rate;
             bool open;
-            if (Testing == Trial.Speak) open = Heard(Options.TalkMode == 1 ? Options.MicSense : 0.75f);
-            else if (Testing == Trial.Listen || !Live) open = false;
+            if (Testing == Trial.Speak)
+            {
+                Record(Sec);
+                return;
+            }
+            if (Testing == Trial.Listen || !Live) open = false;
             else if (Options.TalkMode == 0) open = TalkKeyHeld;
             else open = !MicOff && Heard(Options.MicSense);
-            holdT = open ? Testing == Trial.Speak ? 0.9f : Options.TalkMode == 0 ? 0.12f : 0.45f : holdT - Sec;
-            // (the test listens for eight seconds at most)
-            if (Testing == Trial.Speak && said.Count > 8 * Rate / VoiceCodec.PacketLen) holdT = 0;
+            holdT = open ? Options.TalkMode == 0 ? 0.12f : 0.45f : holdT - Sec;
             if (holdT <= 0)
             {
                 if (Sending) End(true);
@@ -418,6 +420,7 @@ namespace TF
             Sending = false;
             holdT = 0;
             if (Testing != Trial.Speak) return;
+            Judge();
             Testing = Trial.Listen;
             saidAt = 0;
         }
@@ -429,13 +432,62 @@ namespace TF
             if (InTest == on) return;
             if (on && Sending) I.End();
             I.said.Clear();
-            I.holdT = 0;
+            I.holdT = I.trialT = I.pauseT = 0;
+            I.loudest = -99f;
+            I.blocksIn = I.blocksOpen = 0;
+            Opens = false;
+            Verdict = "";
             Sending = false;
             Testing = on ? Trial.Speak : Trial.Off;
-            if (I.own != null) I.own.Silence();
+            if (I.own == null) return;
+            I.own.Silence();
+            I.own.PeakL = I.own.PeakR = 0;
         }
 
         static bool InTest => Testing != Trial.Off;
+
+        /// <summary>The button of the test: record, play it back, stop.</summary>
+        public static void NextTrial()
+        {
+            if (Testing == Trial.Speak && Sending) I.End();
+            else Test(Testing == Trial.Off);
+        }
+
+        /// <summary>What the last test found ("" = none yet), and is that a problem?</summary>
+        public static string Verdict { get; private set; } = "";
+        public static bool VerdictBad { get; private set; }
+        /// <summary>The voice would go out right now (the test records the rest, too, so that there is always something to hear).</summary>
+        public static bool Opens { get; private set; }
+        float trialT, pauseT, loudest;
+        int blocksIn, blocksOpen;
+
+        /// <summary>The test records everything from the start, until a pause after the first words or for eight seconds.</summary>
+        void Record(float sec)
+        {
+            Opens = Heard(Options.TalkMode == 1 ? Options.MicSense : 0.8f);
+            blocksIn++;
+            if (Opens) blocksOpen++;
+            loudest = Mathf.Max(loudest, clean.Loud);
+            trialT += sec;
+            pauseT = Opens ? 0 : pauseT + sec;
+            if (!Sending) Begin();
+            else if (trialT > 8f || (blocksOpen > 20 && pauseT > 1.2f)) End(true);
+            else Add(back[(backN - 1) % Back]);
+        }
+
+        void Judge()
+        {
+            Opens = false;
+            bool nothing = Trouble == Silent || loudest < -62f, shut = Options.TalkMode == 1 && blocksOpen < 10;
+            VerdictBad = nothing || shut;
+            Verdict = nothing ? "Hardly anything came from this microphone. Choose another one, or turn up its volume."
+                : shut ? "You were too quiet for the knob, so the others would hear nothing: drag it to the left."
+                : "Did that sound clear? Then you are all set.";
+            Debug.Log("[TF] Microphone test: " + (string.IsNullOrEmpty(micName) ? "Windows default" : micName) + ", "
+                + (mic != null ? mic.frequency + " Hz, " + micCh + " channels, " : "") + trialT.ToString("F1") + " s, loudest "
+                + loudest.ToString("F0") + " dB, turned up by " + clean.Lift.ToString("F0") + " dB, heard " + blocksOpen + " of " + blocksIn
+                + " blocks, " + said.Count + " packets");
+        }
 
         void PlayBack()
         {
@@ -447,10 +499,13 @@ namespace TF
             }
             // (in small portions, as it would come in from the others)
             while (saidAt < said.Count && own.Waiting < 0.3f) own.Receive(said[saidAt++]);
-            own.Place(0f, Options.MasterVol * Options.VoiceVol);
+            // (loud enough to judge it, however quiet the game is set)
+            own.Place(0f, Mathf.Max(0.5f, Volume));
             if (saidAt < said.Count || own.Active) return;
             said.Clear();
-            Testing = Trial.Speak;
+            Testing = Trial.Off;
+            Debug.Log("[TF] Microphone test played back: peak " + Mathf.Max(own.PeakL, own.PeakR).ToString("F2") + ", "
+                + AudioSettings.outputSampleRate + " Hz");
         }
 
         // ================================================================== the others
@@ -475,6 +530,10 @@ namespace TF
             }
         }
 
+        /// <summary>How loud voices are. They follow the master volume only half the way: who turns a loud game down still wants to
+        /// understand their friends.</summary>
+        static float Volume => Mathf.Sqrt(Options.MasterVol) * Options.VoiceVol;
+
         void Others(float dt)
         {
             var cam = PlayerController.Cam;
@@ -498,7 +557,7 @@ namespace TF
                 else if (Options.HearMode == 2) near = 1f - Mathf.InverseLerp(6f, 30f, far);
                 // (somebody right in front of your nose has no side)
                 if (Options.HearMode != 0 && far > 0.1f) side = to.x / far * Mathf.InverseLerp(0.6f, 2f, far);
-                o.Place(side, near * Options.MasterVol * Options.VoiceVol * VolumeOf(p.PlayerName));
+                o.Place(side, near * Volume * VolumeOf(p.PlayerName));
                 if (o.Talking && o.Level > 0.02f && p.rig != null) p.rig.talkT = Mathf.Max(p.rig.talkT, 0.15f);
             }
             foreach (var id in gone)
