@@ -763,6 +763,7 @@ Research with sources, who lives with whom, and the design: [`docs/VIVARIUMS.md`
 ### Six more goofy animals (owner request 2026-12-25: "add 2 goofy animals per type")
 * ✅ **Aquarium:** Snorkel Bass (mask, snorkel, rubber duck ring: it can't swim), Taxi Boxfish (four wheels, a lit roof sign). **Terrarium:** Caravan Tortoise (awning, satellite dish, fairy lights), Viking Dragon (horned helmet, braided beard, a shield on its back).
   **Vivarium:** Lifeguard Frog (sunglasses, whistle, lifebuoy), Handbag Caiman (sun hat, pearls, a handbag cut from a holiday shirt).
+* ✅ Turned parts of nine animals were inside out (the taxi's wheels, the bass's goggles, the caiman's hat, the frog's whistle, the caravan's dish; the older Baguette Python, Business Gecko, Frog Prince, Loch Mess): `lathe` wound them inwards. Rebuilt; no shape changed.
 * ✅ All in FishMart under "Oddities" from the level of their rarity. Now and then one lives in a customer's terrarium, or is an extra guest in a vivarium if it gets along with everybody there.
 * Co-op version **TF-1.0.15**: every player needs the new build. Old saves load.
 * ✅ Found while merging: the five new items of the playtest (sip bowls, dustpan, Travel Tank) stood in the middle of `ItemDB`, so every aquascape and vivarium piece in an older save would have turned into a different one. They come after the
