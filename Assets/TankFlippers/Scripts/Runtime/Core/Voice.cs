@@ -3,117 +3,257 @@ using UnityEngine;
 
 namespace TF
 {
-    /// <summary>What people sound like when they talk: a language nobody speaks. Every written word always turns into the same soft
-    /// syllables ("fish" sounds the same in every sentence and out of every mouth), spoken by a small voice made of a humming throat
-    /// and four resonances of the mouth. Rendered on another thread, one clip per sentence.</summary>
+    /// <summary>What people sound like when they talk: a language nobody speaks, said by voices that sound like people. Every named person
+    /// has a
+    /// voice of their own, everybody else gets one that goes with their age and build. The recordings (Resources/Talk, one file per voice
+    /// with
+    /// two dozen sentences, talk.txt = where each one starts, its mood and how far the mouth is open) are made by
+    /// Tools/voice/people.py.</summary>
     public class Voice : MonoBehaviour
     {
-        /// <summary>One person's throat.</summary>
-        public struct Throat
+        /// <summary>One sentence: s says, q asks, e is delighted, a is furious, o is hurt, h hums.</summary>
+        struct Line
         {
-            /// <summary>Hz of the voice, size of the mouth (1 = a grown-up, bigger = a smaller head), syllables' length (1 = normal), air
-            /// in the voice 0..1, gravel in it 0..1, how much the tune goes up and down.</summary>
-            public float pitch, mouth, slow, air, rasp, tune;
+            public char mood;
+            public float at, len;
+            public string lips;
         }
 
-        const int SR = 22050;
+        class Bank
+        {
+            public string name;
+            public readonly List<Line> lines = new List<Line>();
+            public ResourceRequest load;
+            public AudioClip clip;
+            public int last = -1;
+        }
 
         class Talk
         {
-            public System.Threading.Tasks.Task<float[]> work;
-            public Transform who;
-            public Vector3 at;
-            public float vol;
-        }
-
-        class Source
-        {
-            public AudioSource s;
+            public Bank bank;
+            public Line line;
+            public CharRig rig;
             public Transform who;
             public Vector3 up;
+            public float vol, pitch, wait;
         }
+
+        class Mouth
+        {
+            public AudioSource s;
+            public Talk t;
+            public bool hush;
+        }
+
+        /// <summary>Seconds per letter of `lips` (LIP in people.py).</summary>
+        const float LipStep = 0.04f;
 
         static Voice host;
+        static Dictionary<string, Bank> banks;
         readonly List<Talk> waiting = new List<Talk>();
-        readonly List<Source> sources = new List<Source>();
+        readonly List<Mouth> mouths = new List<Mouth>();
 
-        /// <summary>A throat to go with a body: bearded men rumble,
-        /// small and slim people sound brighter; the rest is luck (`seed`).</summary>
-        public static Throat Of(CharLook l, int seed)
+        // ------------------------------------------------------------------ who has which voice
+        /// <summary>In the order of `Crowd.cast`.</summary>
+        static readonly string[] Cast =
         {
-            float R(int i) => Tex.Hash(seed, i * 13 + 5, 77);
-            bool beard = l != null && l.beard, high = l != null && l.high, old = l != null && l.old;
-            float tall = l != null ? l.height : 1f, wide = l != null ? l.width + l.belly * 0.4f : 1f;
-            float p = beard ? Mathf.Lerp(88f, 118f, R(1)) : high || old ? Mathf.Lerp(178f, 250f, R(1)) : Mathf.Lerp(112f, 205f, R(1));
-            p *= Mathf.Pow(1f / Mathf.Clamp(tall, 0.6f, 1.4f), 0.9f) / Mathf.Pow(Mathf.Clamp(wide, 0.8f, 1.6f), 0.35f);
-            return new Throat
+            "", "edna", "student", "dentist", "mum", "chef", "lady", "kraken", "farmer", "curator", "keeper", "shark", "dave", "tanaka",
+                "ranger",
+            "police", "butler", "baroness", "moss", "director", "marina", "sparky", "volta", "crystal", "bruno", "juno", "desk", "nurse",
+        };
+
+        /// <summary>The players only ever cry out (HurtView), in the order of `CharArt.PlayerNames`.</summary>
+        static readonly string[] Heroes = { "man4", "woman4", "dave", "man3", "lad", "big1", "man5", "woman3", "kid1", "woman5", "man1",
+            "man2" };
+
+        public static string NameOf(CharLook l, int seed)
+        {
+            if (l != null && l.hero >= 0) return Heroes[l.hero % Heroes.Length];
+            var p = l?.npc;
+            if (p == null) return "man" + (1 + (seed & 0x7fffffff) % 5);
+            if (p.no < 100) return Cast[Mathf.Clamp(p.no, 1, Cast.Length - 1)];
+            int n = p.no;
+            switch (p.body)
             {
-                pitch = Mathf.Clamp(p, 74f, 330f),
-                mouth = Mathf.Clamp(Mathf.Lerp(0.93f, 1.24f, Mathf.InverseLerp(85f, 260f, p)) + (R(2) - 0.5f) * 0.1f, 0.86f, 1.36f),
-                slow = Mathf.Lerp(0.86f, 1.2f, R(3)) * (old ? 1.12f : 1f),
-                air = Mathf.Lerp(0.05f, 0.3f, R(4)),
-                rasp = beard ? 0.35f : R(5) < 0.2f ? 0.4f : 0.08f,
-                tune = Mathf.Lerp(0.7f, 1.35f, R(6)),
-            };
+                case "Toddler": return "toddler";
+                case "Kid": return n % 2 == 0 ? "kid1" : "kid2";
+                case "Granny": return n % 2 == 0 ? "granny1" : "granny2";
+                case "Grandpa": return n % 2 == 0 ? "grandpa1" : "grandpa2";
+            }
+            if (p.lash) return "woman" + (1 + n * 5 % 6);
+            if (p.roles.Contains("s")) return "lad";
+            return p.beard && p.belly > 0.2f ? n % 2 == 0 ? "big1" : "big2" : "man" + (1 + n * 3 % 5);
         }
 
-        /// <summary>A body says something: with the voice that goes with it, nodding along.</summary>
-        public static void Say(CharRig rig, string text, int seed, float vol = 0.9f)
+        // ------------------------------------------------------------------ what a written line sounds like
+        /// <summary>The mood of a line, from its face and its punctuation.</summary>
+        public static char MoodOf(string text, Face face = Face.Neutral)
         {
-            if (rig == null) return;
-            var t = Of(rig.made, seed);
-            rig.talkT = Mathf.Clamp(text.Length * 0.055f, 0.5f, 2.6f) * t.slow;
-            Say(rig.transform, rig.height * 0.92f, text, t, vol);
+            string low = text.ToLowerInvariant();
+            if (low.Contains("aaa") || low.StartsWith("ow") || low.StartsWith("ouch") || low.StartsWith("argh")) return 'o';
+            bool bang = text.IndexOf('!') >= 0;
+            if (face == Face.Angry || bang && Shouted(text)) return 'a';
+            if (face == Face.Laugh) return 'e';
+            int letters = 0;
+            foreach (char c in text) if (char.IsLetter(c)) letters++;
+            if (letters < 4 || low.StartsWith("hm") || text[0] == '*') return 'h';
+            return text.TrimEnd(' ', '*', '"').EndsWith("?") ? 'q' : bang ? 'e' : 's';
         }
 
-        /// <summary>Somebody says something: `who` = the body it comes from (it follows them).</summary>
-        public static void Say(Transform who, float headY, string text, Throat t, float vol = 1f)
+        /// <summary>A WORD in capitals.</summary>
+        static bool Shouted(string text)
         {
-            if (string.IsNullOrEmpty(text) || who == null) return;
+            int run = 0;
+            foreach (char c in text)
+            {
+                run = char.IsUpper(c) ? run + 1 : 0;
+                if (run >= 3) return true;
+            }
+            return false;
+        }
+
+        /// <summary>About as long as reading it would take, and not the one from just now.</summary>
+        static int Pick(Bank b, char mood, string text)
+        {
+            float want = Mathf.Clamp(text.Length * 0.058f, 0.3f, 4f);
+            int best = -1, second = -1;
+            float d1 = 99, d2 = 99;
+            for (int i = 0; i < b.lines.Count; i++)
+            {
+                if (b.lines[i].mood != mood || i == b.last) continue;
+                float d = Mathf.Abs(b.lines[i].len - want);
+                if (d < d1) (second, d2, best, d1) = (best, d1, i, d);
+                else if (d < d2) (second, d2) = (i, d);
+            }
+            if (best < 0) return b.last >= 0 && b.lines[b.last].mood == mood ? b.last : mood == 's' ? -1 : Pick(b, 's', text);
+            return second >= 0 && d2 < d1 + 0.5f && (HashOf(text) & 1) == 1 ? second : best;
+        }
+
+        static uint HashOf(string s)
+        {
+            uint h = 2166136261;
+            foreach (char c in s) h = (h ^ c) * 16777619;
+            return h ^ h >> 15;
+        }
+
+        static void ReadTable()
+        {
+            banks = new Dictionary<string, Bank>();
+            var file = Resources.Load<TextAsset>("Talk/talk");
+            if (file == null) return;
+            Bank b = null;
+            foreach (var row in file.text.Split('\n'))
+            {
+                var c = row.Trim().Split(' ');
+                if (c.Length == 1 && c[0].Length > 0) banks[c[0]] = b = new Bank { name = c[0] };
+                else if (c.Length == 4 && b != null)
+                    b.lines.Add(new Line { mood = c[0][0], at = int.Parse(c[1]) * 0.001f, len = int.Parse(c[2]) * 0.001f, lips = c[3] });
+            }
+        }
+
+        // ------------------------------------------------------------------ talking
+        /// <summary>A body says something: with the voice that goes with it, the lips and the head moving along.</summary>
+        public static void Say(CharRig rig, string text, int seed, float vol = 0.9f, Face face = Face.Neutral)
+        {
+            if (rig == null || string.IsNullOrEmpty(text)) return;
+            if (banks == null) ReadTable();
+            rig.talkT = Mathf.Clamp(text.Length * 0.055f, 0.5f, 2.6f);
+            var cam = PlayerController.Cam;
+            // (too far away to hear)
+            if (cam != null && (cam.transform.position - rig.transform.position).sqrMagnitude > 24f * 24f) return;
+            if (!banks.TryGetValue(NameOf(rig.made, seed), out var b)) return;
             if (host == null)
             {
                 var go = new GameObject("Voices");
                 DontDestroyOnLoad(go);
                 host = go.AddComponent<Voice>();
             }
-            var cam = PlayerController.Cam;
-            // (too far away to hear)
-            if (cam != null && (cam.transform.position - who.position).sqrMagnitude > 24f * 24f) return;
-            if (host.waiting.Count > 3) return;
-            host.waiting.Add(new Talk { work = System.Threading.Tasks.Task.Run(() => Render(text, t)), who = who, at = Vector3.up * headY,
-                vol = vol });
+            int i = Pick(b, MoodOf(text, face), text);
+            if (i < 0 || host.waiting.Count > 5) return;
+            b.last = i;
+            // nobody in town has exactly the voice of somebody else, and nobody says the same thing twice in quite the same way
+            int no = rig.made?.npc != null && rig.made.npc.no >= 100 ? rig.made.npc.no : 0;
+            float pitch = 1f + (no == 0 ? 0f : (no * 37 % 11 - 5) * 0.011f) + ((HashOf(text) >> 8 & 15) - 7.5f) * 0.002f;
+            host.waiting.RemoveAll(w => w.who == rig.transform);
+            host.waiting.Add(new Talk { bank = b, line = b.lines[i], rig = rig, who = rig.transform, up = Vector3.up * (rig.height * 0.92f),
+                vol = vol, pitch = pitch });
+        }
+
+        /// <summary>Is the recording there yet? (The first word of a voice takes a moment.)</summary>
+        static bool Ready(Bank b)
+        {
+            if (b.clip == null)
+            {
+                if (b.load == null) b.load = Resources.LoadAsync<AudioClip>("Talk/" + b.name);
+                if (!b.load.isDone) return false;
+                b.clip = b.load.asset as AudioClip;
+                if (b.clip == null) return false;
+            }
+            if (b.clip.loadState == AudioDataLoadState.Unloaded) b.clip.LoadAudioData();
+            return b.clip.loadState == AudioDataLoadState.Loaded;
         }
 
         void Update()
         {
+            float dt = Time.unscaledDeltaTime;
             for (int i = waiting.Count - 1; i >= 0; i--)
             {
                 var w = waiting[i];
-                if (!w.work.IsCompleted) continue;
+                w.wait += dt;
+                bool gone = w.who == null || w.wait > 2f;
+                if (!gone && !Ready(w.bank)) continue;
                 waiting.RemoveAt(i);
-                if (w.work.IsFaulted || w.who == null || w.work.Result.Length < 100) continue;
-                // the same mouth says one thing at a time
-                Source src = null;
-                foreach (var s in sources) if (s.who == w.who) src = s;
-                if (src == null) foreach (var s in sources) if (!s.s.isPlaying) { src = s; break; }
-                if (src == null)
-                {
-                    if (sources.Count >= 6) continue;
-                    src = new Source { s = NewSource() };
-                    sources.Add(src);
-                }
-                if (src.s.clip != null) Destroy(src.s.clip);
-                var d = w.work.Result;
-                var clip = AudioClip.Create("talk", d.Length, 1, SR, false);
-                clip.SetData(d, 0);
-                src.who = w.who;
-                src.up = w.at;
-                src.s.transform.position = w.who.position + w.at;
-                src.s.clip = clip;
-                src.s.volume = w.vol * Options.MasterVol * Options.SfxVol;
-                src.s.Play();
+                if (!gone) Begin(w);
             }
-            foreach (var s in sources) if (s.s.isPlaying && s.who != null) s.s.transform.position = s.who.position + s.up;
+            foreach (var m in mouths) if (m.t != null) Go(m, dt);
+        }
+
+        void Begin(Talk w)
+        {
+            // the same mouth says one thing at a time: what it was saying breaks off
+            foreach (var o in mouths) if (o.t != null && o.t.who == w.who) o.hush = true;
+            Mouth m = null;
+            foreach (var o in mouths) if (o.t == null) { m = o; break; }
+            if (m == null)
+            {
+                if (mouths.Count >= 8) return;
+                m = new Mouth { s = NewSource() };
+                OnMouth?.Invoke(m.s);
+                mouths.Add(m);
+            }
+            m.t = w;
+            m.hush = false;
+            m.s.transform.position = w.who.position + w.up;
+            m.s.clip = w.bank.clip;
+            m.s.pitch = w.pitch;
+            m.s.volume = Loud(w);
+            m.s.time = w.line.at;
+            m.s.Play();
+            if (w.rig != null) w.rig.talkT = w.line.len / w.pitch;
+        }
+
+        static float Loud(Talk t) => t.vol * Options.MasterVol * Options.SfxVol;
+
+        void Go(Mouth m, float dt)
+        {
+            var t = m.t;
+            float at = m.s.isPlaying ? m.s.time - t.line.at : 99f;
+            if (m.hush) m.s.volume -= dt * 12f;
+            // (the pause behind each sentence is 0.16 s: room enough to stop in)
+            if (at > t.line.len + 0.03f || m.hush && m.s.volume <= 0.01f || t.who == null)
+            {
+                m.s.Stop();
+                m.s.clip = null;
+                if (t.rig != null && !m.hush) (t.rig.talkOpen, t.rig.talkT) = (-1f, 0f);
+                m.t = null;
+                return;
+            }
+            m.s.transform.position = t.who.position + t.up;
+            if (m.hush || t.rig == null) return;
+            int k = Mathf.Clamp((int)(at / LipStep), 0, t.line.lips.Length - 1);
+            char c = t.line.lips[k];
+            t.rig.talkOpen = (c <= '9' ? c - '0' : c - 'a' + 10) / 15f;
+            t.rig.talkT = Mathf.Max(0.05f, (t.line.len - at) / t.pitch);
         }
 
         AudioSource NewSource()
@@ -122,214 +262,43 @@ namespace TF
             g.transform.SetParent(transform);
             var s = g.AddComponent<AudioSource>();
             s.playOnAwake = false;
-            s.spatialBlend = 1;
+            // (somebody on your left is on your left, but never only in one ear)
+            s.spatialBlend = 1f;
+            s.spread = 60f;
             s.rolloffMode = AudioRolloffMode.Linear;
-            s.minDistance = 1.6f;
-            s.maxDistance = 20f;
+            s.minDistance = 2f;
+            s.maxDistance = 22f;
             s.dopplerLevel = 0;
+            s.priority = 40;
             return s;
         }
 
-        // ------------------------------------------------------------------ the language
-        struct Seg
+        // ------------------------------------------------------------------ for the tests
+        public static System.Action<AudioSource> OnMouth;
+        /// <summary>How many mouths are speaking right now.</summary>
+        public static int Speaking
         {
-            public float len, f1, f2, f3, voice, noise, noiseF, pitch;
-        }
-
-        static readonly float[][] Vowels =
-        {
-            new[] { 700f, 1180f, 2500f }, // a
-            new[] { 480f, 1880f, 2520f }, // e
-            new[] { 310f, 2180f, 2900f }, // i
-            new[] { 460f, 840f, 2450f },  // o
-            new[] { 330f, 760f, 2300f },  // u
-            new[] { 400f, 1480f, 2250f }, // ö
-        };
-        const string Onsets = "lmnvbdgwyhslmnbkrt";
-
-        static uint HashOf(string s)
-        {
-            uint h = 2166136261;
-            foreach (char c in s) h = (h ^ c) * 16777619;
-            h ^= h >> 13;
-            h *= 0x5bd1e995;
-            return h ^ h >> 15;
-        }
-
-        /// <summary>The sound of a sentence, 1 = full scale.</summary>
-        public static float[] Render(string text, Throat t)
-        {
-            var segs = new List<Seg>(96);
-            // sentence by sentence, at most about nine words: nobody wants to hear all of it
-            var words = new List<(string w, char end)>();
-            var sb = new System.Text.StringBuilder();
-            bool tag = false;
-            foreach (char c0 in text + " ")
+            get
             {
-                char c = char.ToLowerInvariant(c0);
-                if (c == '<') tag = true;
-                if (tag) { if (c == '>') tag = false; continue; }
-                if (char.IsLetterOrDigit(c)) { sb.Append(c); continue; }
-                if (c == '\'') continue;
-                if (sb.Length > 0) { words.Add((sb.ToString(), c)); sb.Clear(); }
-                else if (words.Count > 0 && c != ' ') words[words.Count - 1] = (words[words.Count - 1].w, c);
-            }
-            if (words.Count == 0) return new float[0];
-            bool shout = text.IndexOf('!') >= 0;
-            int most = shout ? 7 : 9, n = Mathf.Min(words.Count, most);
-            char last = words[words.Count - 1].end;
-            for (int i = 0; i < n; i++)
-            {
-                var (w, end) = words[i];
-                uint h = HashOf(w);
-                int syl = w.Length <= 3 ? 1 : w.Length <= 7 ? 2 : 3, stress = (int)(h >> 27) % syl;
-                float at = i / (float)Mathf.Max(1, n - 1);
-                for (int k = 0; k < syl; k++)
-                {
-                    uint q = h * (uint)(k * 2 + 1) ^ h >> (k * 5 + 3);
-                    q ^= q >> 11;
-                    // the tune: down over the sentence, up on the stressed syllable, up at the end of a question
-                    float p = 1.08f - 0.17f * at + (k == stress ? 0.13f : 0f) * t.tune + ((q >> 9 & 15) / 15f - 0.5f) * 0.12f * t.tune;
-                    if (i == n - 1 && last == '?') p += 0.1f + 0.22f * (k + 1f) / syl;
-                    if (shout) p = 1.12f + (p - 0.96f) * 1.35f;
-                    Syllable(segs, Onsets[(int)(q % (uint)Onsets.Length)], Vowels[(int)((q >> 5) % 6)],
-                        (q >> 13 & 7) < 2 ? Vowels[(int)((q >> 17) % 6)] : null, k == syl - 1 ? (int)(q >> 20 & 7) : 7,
-                        p, (k == stress ? 1.2f : 0.86f) * (i == n - 1 && k == syl - 1 ? 1.45f : 1f) * t.slow * (shout ? 0.9f : 1f));
-                }
-                if (i < n - 1 && end != ' ' && end != '-') segs.Add(new Seg { len = 0.15f * t.slow, f1 = 450, f2 = 1300, f3 = 2400,
-                    pitch = 1f });
-            }
-            return Speak(segs, t, shout ? 1f : 0.85f);
-        }
-
-        static void Syllable(List<Seg> o, char on, float[] v, float[] glide, int coda, float p, float len)
-        {
-            void S(float l, float f1, float f2, float f3, float voice, float noise = 0, float nf = 3000) =>
-                o.Add(new Seg { len = l, f1 = f1, f2 = f2, f3 = f3, voice = voice, noise = noise, noiseF = nf, pitch = p });
-            switch (on)
-            {
-                case 'l': S(0.055f * len, 340, 1150, 2650, 0.55f); break;
-                case 'r': S(0.05f * len, 360, 1080, 1500, 0.55f); break;
-                case 'm': S(0.065f * len, 250, 950, 2200, 0.42f); break;
-                case 'n': S(0.055f * len, 260, 1500, 2350, 0.42f); break;
-                case 'w': S(0.055f * len, 300, 640, 2200, 0.6f); break;
-                case 'y': S(0.05f * len, 280, 2150, 2900, 0.55f); break;
-                case 'v': S(0.055f * len, 300, 1050, 2250, 0.4f, 0.05f, 3600); break;
-                case 'h': S(0.05f * len, v[0], v[1], v[2], 0.05f, 0.16f, v[1]); break;
-                case 's': S(0.085f * len, 320, 1500, 2500, 0f, 0.2f, 2900); break; // ("sh")
-                case 'b':
-                case 'd':
-                case 'g':
-                {
-                    float f2 = on == 'b' ? 850 : on == 'd' ? 1750 : 1350;
-                    S(0.035f, 220, f2, 2300, 0.14f);
-                    S(0.012f, 300, f2, 2400, 0.4f, 0.13f, f2 * 1.5f);
-                    break;
-                }
-                default: // k, t
-                {
-                    float f2 = on == 't' ? 1800 : 1500;
-                    S(0.04f, 260, f2, 2400, 0f);
-                    S(0.022f, 300, f2, 2500, 0.05f, 0.22f, on == 't' ? 3600 : 1900);
-                    break;
-                }
-            }
-            S(0.115f * len, v[0], v[1], v[2], 1f);
-            if (glide != null) S(0.075f * len, glide[0], glide[1], glide[2], 0.85f);
-            if (coda == 0) S(0.06f * len, 260, 1400, 2300, 0.38f);      // n
-            else if (coda == 1) S(0.06f * len, 350, 1000, 2600, 0.45f); // l
-            else if (coda == 2) S(0.07f * len, 340, 1500, 2500, 0.05f, 0.12f, 2700); // sh
-            else if (coda == 3) S(0.065f * len, 250, 900, 2200, 0.38f); // m
-        }
-
-        // ------------------------------------------------------------------ throat and mouth
-        struct Reso
-        {
-            float a, b, c, y1, y2;
-
-            public void Tune(float f, float bw)
-            {
-                float r = Mathf.Exp(-Mathf.PI * bw / SR);
-                c = -r * r;
-                b = 2f * r * Mathf.Cos(2f * Mathf.PI * Mathf.Min(f, SR * 0.45f) / SR);
-                a = 1f - b - c;
-            }
-
-            public float Run(float x)
-            {
-                float y = a * x + b * y1 + c * y2 + 1e-18f;
-                y2 = y1;
-                y1 = y;
-                return y;
+                int n = 0;
+                if (host != null) foreach (var m in host.mouths) if (m.t != null && m.s.isPlaying) n++;
+                return n;
             }
         }
 
-        static float[] Speak(List<Seg> segs, Throat t, float loud)
+        /// <summary>How many sentences of each mood a voice has ("" = there is no such voice).</summary>
+        public static string Moods(string name)
         {
-            float total = 0.12f;
-            foreach (var s in segs) total += s.len;
-            int n = (int)((total + 0.35f) * SR);
-            var d = new float[n];
-            var rng = new System.Random((int)(t.pitch * 100f) + segs.Count);
-            float Rnd() => (float)rng.NextDouble() * 2f - 1f;
-            Reso r1 = default, r2 = default, r3 = default, r4 = default, rn = default;
-            float f1 = 450, f2 = 1300, f3 = 2400, voice = 0, noise = 0, nf = 2500, pitch = 1f, ph = 0, last = 0, wob = 0, jit = 0,
-                gate = 1, lp = 0;
-            int seg = 0;
-            float left = segs[0].len + 0.02f;
-            const int Block = 48;
-            float kF = 1f - Mathf.Exp(-Block / (0.02f * SR)), kA = 1f - Mathf.Exp(-Block / (0.009f * SR)),
-                kP = 1f - Mathf.Exp(-Block / (0.05f * SR));
-            for (int i = 0; i < n; i++)
+            if (banks == null) ReadTable();
+            if (!banks.TryGetValue(name, out var b)) return "";
+            string o = "";
+            foreach (char m in "sqeaoh")
             {
-                if (i % Block == 0)
-                {
-                    left -= Block / (float)SR;
-                    while (left <= 0 && seg < segs.Count) { seg++; if (seg < segs.Count) left += segs[seg].len; }
-                    var s = seg < segs.Count ? segs[seg] : new Seg { f1 = f1, f2 = f2, f3 = f3, noiseF = nf, pitch = pitch * 0.96f };
-                    f1 += (s.f1 - f1) * kF;
-                    f2 += (s.f2 - f2) * kF;
-                    f3 += (s.f3 - f3) * kF;
-                    nf += (s.noiseF - nf) * 0.5f;
-                    voice += (s.voice - voice) * kA;
-                    noise += (s.noise - noise) * kA;
-                    pitch += (s.pitch - pitch) * kP;
-                    r1.Tune(f1 * t.mouth, 75f + t.air * 60f);
-                    r2.Tune(f2 * t.mouth, 95f + t.air * 60f);
-                    r3.Tune(f3 * t.mouth, 150f);
-                    r4.Tune(3500f * t.mouth, 260f);
-                    rn.Tune(nf * t.mouth, 900f);
-                    wob += (Rnd() - wob) * 0.12f;
-                }
-                // the throat opens slowly and falls shut: that is the buzz
-                float f0 = t.pitch * pitch * (1f + wob * 0.03f + jit * 0.02f * (1f + t.rasp * 4f)
-                    + 0.012f * Mathf.Sin(i * 2f * Mathf.PI * 5.2f / SR));
-                ph += f0 / SR;
-                if (ph >= 1f)
-                {
-                    ph -= 1f;
-                    jit = Rnd();
-                    gate = t.rasp > 0.2f && rng.NextDouble() < t.rasp * 0.3f ? 0.55f : 1f;
-                }
-                float g = ph < 0.42f ? ph / 0.42f * (ph / 0.42f) * (3f - 2f * ph / 0.42f)
-                    : ph < 0.6f ? 1f - (ph - 0.42f) / 0.18f * ((ph - 0.42f) / 0.18f) : 0f;
-                float buzz = (g - last) * 5f * gate;
-                last = g;
-                float air = Rnd() * t.air * 0.12f * (0.35f + g);
-                float x = (buzz + air) * voice;
-                float y = r4.Run(r3.Run(r2.Run(r1.Run(x)))) + rn.Run(Rnd() * noise) * 0.9f;
-                // (soft on top: a voice from under a scarf)
-                lp += (y - lp) * 0.62f;
-                d[i] = lp;
+                int n = 0;
+                foreach (var l in b.lines) if (l.mood == m) n++;
+                o += m + n.ToString() + " ";
             }
-            // a little cave round it
-            int e1 = (int)(0.037f * SR), e2 = (int)(0.061f * SR), e3 = (int)(0.093f * SR);
-            for (int i = n - 1; i >= e3; i--) d[i] += d[i - e1] * 0.13f + d[i - e2] * 0.1f + d[i - e3] * 0.07f;
-            float peak = 0.001f;
-            foreach (var v in d) peak = Mathf.Max(peak, Mathf.Abs(v));
-            float k = 0.8f * loud / peak;
-            for (int i = 0; i < n; i++) d[i] *= k * Mathf.Min(1f, Mathf.Min(i / 120f, (n - 1 - i) / 1500f));
-            return d;
+            return o;
         }
     }
 }

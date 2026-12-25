@@ -78,12 +78,14 @@ namespace TF
             vignette = Skin.Img(game, Tex.FromTex(Tex.Vignette), new Color(0, 0, 0, 0.32f), "Vignette");
             vignette.rectTransform.Fill();
 
+            SpeechLabels.Build(game);
             BuildAim();
             BuildStats();
             BuildVoice();
             BuildJob();
             BuildHotbar();
             BuildTankCard();
+            Taken = new[] { jobPanel, hintPill, moneyPill };
 
             // ---- toasts: a stack on the left, under the phone chip
             toastRoot = UIKit.Node(root, "Toasts");
@@ -135,6 +137,9 @@ namespace TF
             cardShown = null;
             cardLinger = 0;
         }
+
+        /// <summary>Places on the screen that belong to something else (SpeechLabels stays clear of them).</summary>
+        public static RectTransform[] Taken { get; private set; } = new RectTransform[0];
 
         static Image Mid(Image i, float size)
         {

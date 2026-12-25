@@ -18,6 +18,8 @@ namespace TF
         public BoxCollider waterVolume;                   // trigger covering the inside (layer Water)
         public Collider substrateCol;
         public float baseY;      // local y of substrate top
+        /// <summary>The top of what the tank stands on (0 = it stands on the floor).</summary>
+        public float StandTop => spec.stand == 0 || spec.Pond ? 0 : spec.standHeight;
         public float glassBottom;// local y of glass bottom
         public float level = 1f; // 0..1
         public float murk;
@@ -161,6 +163,7 @@ namespace TF
             PlaceBackGear();
 
             SetWater(level, murk, waterType);
+            TankLines.Home(this);
         }
 
         /// <summary>Bottom and top rims, corner posts.</summary>

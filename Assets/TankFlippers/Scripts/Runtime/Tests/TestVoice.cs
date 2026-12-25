@@ -52,11 +52,11 @@ namespace TF
                 "The big tank in the back is full of algae again.", "Can you bring me the brush and the long hose?",
                 "Watch out, the piranha is looking at your fingers!", "I think we are done here, let's go home.",
             };
-            var throat = Voice.Of(null, seed);
+            var throat = SynthVoice.Of(seed);
             for (int k = seed; o.Count < seconds * VoiceCodec.Rate; k++)
             {
                 var up = new Resampler(22050, VoiceCodec.Rate);
-                foreach (float v in Voice.Render(say[k % say.Length], throat))
+                foreach (float v in SynthVoice.Render(say[k % say.Length], throat))
                 {
                     up.Push(v * 0.5f);
                     while (up.Pull(22050.0 / VoiceCodec.Rate, out float y)) o.Add(y);

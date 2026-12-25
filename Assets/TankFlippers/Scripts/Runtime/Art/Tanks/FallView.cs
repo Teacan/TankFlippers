@@ -82,6 +82,9 @@ namespace TF
 
         static float[] Path(PM m) => m == PM.S_Waterfall ? Low : m == PM.S_WaterfallTall ? Tall : Steps;
 
+        /// <summary>Where the water comes out of the rock (the piece's own space).</summary>
+        public Vector3 Spring { get { var a = Path(model); return new Vector3(-a[0], a[2], -a[1]); } }
+
         void Build()
         {
             var a = Path(model);

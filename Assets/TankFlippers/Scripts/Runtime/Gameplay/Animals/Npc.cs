@@ -16,7 +16,7 @@ namespace TF
         public Vector3 goal;
         public byte mood;          // 0 idle/busy, 1 watching, 2 browsing, 3 angry
         public CharRig rig;
-        TextMeshPro bubble, nameTag;
+        TextMeshPro nameTag;
         Transform eyeIcon, phone;
         float bubbleT;
         float watchPulse;
@@ -43,21 +43,16 @@ namespace TF
             var it = go.AddComponent<Interact>();
             it.kind = IK.Customer;
             it.id = id;
-            // name tag + speech bubble
-            n.nameTag = MakeText(go.transform, new Vector3(0, n.rig.height + 0.35f, 0), 1.6f, new Color(1, 1, 1, 0.85f));
+            // the name, close above the hair (what they say is a label on the screen: UI/Hud/SpeechLabels.cs)
+            n.nameTag = MakeText(go.transform, new Vector3(0, n.rig.height + 0.13f, 0), 1.35f, new Color(1, 1, 1, 0.85f));
             n.nameTag.text = name;
-            // the speech bubble grows upwards from above the watch eye, so a shout never sits behind it
-            n.bubble = MakeText(go.transform, new Vector3(0, n.rig.height + 0.8f, 0), 2.2f, Color.white);
-            n.bubble.alignment = TextAlignmentOptions.Bottom;
-            n.bubble.rectTransform.pivot = new Vector2(0.5f, 0);
-            n.bubble.text = "";
             // "watching" eye icon
             var mb = new MB();
             mb.Sphere(Vector3.zero, new Vector3(0.16f, 0.1f, 0.02f), 8, 12, Mats.Glow(new Color32(255, 255, 255, 255)));
             mb.Sphere(new Vector3(0, 0, -0.02f), new Vector3(0.06f, 0.06f, 0.01f), 6, 8, Mats.Glow(new Color32(20, 20, 30, 255)));
             mb.Sphere(new Vector3(0, 0, 0.02f), new Vector3(0.06f, 0.06f, 0.01f), 6, 8, Mats.Glow(new Color32(20, 20, 30, 255)));
             var eye = Mats.MakeObj("WatchEye", mb.ToMesh("eye"), Mats.Vertex, go.transform, false);
-            eye.transform.localPosition = new Vector3(0, n.rig.height + 0.62f, 0);
+            eye.transform.localPosition = new Vector3(0, n.rig.height + 0.34f, 0);
             n.eyeIcon = eye.transform;
             eye.SetActive(false);
             // phone prop in hand for "busy" customers
@@ -87,10 +82,9 @@ namespace TF
 
         public void Say(string s)
         {
-            if (bubble == null) return;
-            bubble.text = s;
             bubbleT = 4.5f;
-            Voice.Say(rig, s, id * 31 + look);
+            SpeechLabels.Say(transform, rig.height, npcName, s, kind != 1 || mood == 3);
+            Voice.Say(rig, s, id * 31 + look, 0.9f, mood == 3 ? Face.Angry : reactT > 0 ? face : Face.Neutral);
         }
 
         // ------------------------------------------------------------------ reactions (hit by a tool / thrown prop)
@@ -376,22 +370,17 @@ namespace TF
             if (cam)
             {
                 var face = Quaternion.LookRotation(cam.transform.forward);
-                if (bubble) bubble.transform.rotation = face;
                 if (nameTag)
                 {
                     nameTag.transform.rotation = face;
                     // fade out up close so it never sits across the face, and while the crosshair label already names them
                     float a = Mathf.Clamp01((Vector3.Distance(cam.transform.position, nameTag.transform.position) - 1.1f) / 0.9f) * 0.85f;
-                    if (PhotoMode.On || PlayerTools.I != null && PlayerTools.I.targetName == npcName) a = 0;
+                    if (PhotoMode.On || PlayerTools.I != null && PlayerTools.I.targetName == npcName || SpeechLabels.Busy(transform)) a = 0;
                     if (Mathf.Abs(nameTag.color.a - a) > 0.01f) nameTag.color = new Color(1, 1, 1, a);
                 }
                 if (eyeIcon) eyeIcon.rotation = face;
             }
-            if (bubbleT > 0)
-            {
-                bubbleT -= dt;
-                if (bubbleT <= 0 && bubble) bubble.text = "";
-            }
+            bubbleT -= dt;
             if (mood == 3 && bubbleT <= 0) mood = 1;
         }
     }

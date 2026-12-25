@@ -126,6 +126,8 @@ Tools/radio.sh                         # the radio in seven parts, one after the
 Tools/run.sh -tf_test title            # title screen screenshot + does a pointer hit every menu entry: MENU OK (-tf_ui 1.25 = another UI scale, works in every test)
 Tools/run.sh -tf_test showcase|fish    # tank showcase / fish gallery (-tf_page N)
 Tools/run.sh -tf_test chars            # everybody who isn't a player: rows, next to the players, walks, gestures, hits, sitting, faces (ch0..ch8): CHARS OK / FAIL. In parts: -tf_what cast,town,walk,ways,hits,sit,faces
+Tools/run.sh -tf_test talk             # the townspeople's voices (all there, right mood, lips, loudness) and where their words stand on the screen (ta_*; -tf_what voices | labels): TALK OK / FAIL
+Tools/run.sh -tf_test lines            # tubes and cables on 22 tanks with every kind of gear (li_*; -tf_from -tf_to); -tf_what places = on every tank of the shop (0) and the jobs (lp_*): LINES OK / FAIL
 Tools/run.sh -tf_test folk             # the same people in the game: every shopkeeper at the counter, 12 walkers, shoppers (fo*): FOLK OK / FAIL
 Tools/run.sh -tf_test heroes           # the 12 playable characters: line-ups, portraits, 6 expressions, walk, sit, wave, dance, tool, swim (hr_*); -tf_from 8 / -tf_to 11 = a range, -tf_only N = one
 Tools/run.sh -tf_test pick             # character select, each character picked once (pick0..pick11)
@@ -312,7 +314,7 @@ Tests/               the automated tests (TestBot + one file per subject)
   (`Spots` = the same numbers as in `p_vet.py`). A remedy alone stops at 60 % (`World.DoseOnly`). Water that made somebody ill is `Stale`: no filter and no plant clears it. PlayFx kind 11 = a remedy.
 * **Voice chat** ([`docs/VOICE.md`](docs/VOICE.md)): `Core/VoiceChat/`: `VoiceChat` (microphone, talk key, what goes out, who is heard how loud), `VoiceClean` (noise, level, limiter), `VoiceCodec` + `VoiceTables` (own 48 kHz codec: changing it = a new
   `NetBoot.Version`), `VoiceOut` (one per other player), sent with `NetPlayer.VoiceRpc`. The owner wants it **clean: no radio effect, no beeps, no pitch gags**. Tests never open the real microphone (`VoiceChat.FakeMic`). UI: `Menus/MenuVoice.cs`, `Hud/HudVoice.cs`, `CrewVoice` in the Crew app.
-  `VoiceChat.Duck` turns the music down. (`Core/Voice.cs` is something else: the made-up language of the townspeople.)
+  `VoiceChat.Duck` turns the music down. (`Core/Voice.cs` is something else: the made-up language of the townspeople. `Tests/SynthVoice.cs` = the made-up speaker of the tests.)
 * **What isn't drawn** (`Core/Sight.cs`): right before the world camera draws, everything of the town, the walkers, cars and tanks is checked: behind a wall (`RoomWalls`, made by `EnvArt.Room`: walls with their openings), not to be seen
   through any door or window of the room you are in, or only a few dots big → `Renderer.forceRenderingOff` / `ShadowsOnly`. Never use these two on such renderers for anything else. A new hole in a wall must be in `openings` / `windows` of `Room(...)`,
   or what is behind it disappears. Bushes and undergrowth of the town go into `Plot(p)` / `Plot(p).low` (`Greens`): cells with a coarse copy for far away (component `Detail`: which of the two, and from what size on). Things added to the town after it was built are always drawn (`Sight.Learn` runs once); new moving things: `Sight.Add`. A wall without a `Room` hides nothing. `Sight.On = false` = everything is drawn.
@@ -392,7 +394,12 @@ Tests/               the automated tests (TestBot + one file per subject)
     has the hand-picked tree / bush / grass / flower sets. Every caller keeps a procedural fallback.
   * **Terrarium by hand** (`ToolId.Glove`, `Gameplay/Tools/ToolsTerra.cs`): the glove takes one animal at a time (no net in terrariums), [R] front doors, the thermostat dial (`TankRt.dial`), sweeping the floor out (`Gameplay/Views/PanView.cs`),
     shrunk in a terrarium you walk (`Gameplay/Player/Stroll.cs`) and hungry animals hunt you (`Game/World/WorldSnack.cs`, server); a bite = `HurtView` (the arm is off for a while).
-  * **Voices** (`Core/Voice.cs`): everybody speaks a made-up language out of syllables, one voice per character and `look`. **Pickaxe** (`Gameplay/Tools/PickSwing.cs`). **Prices** (`PropRt.mark`, `Workshop.Willing`, `Cmd.Price`).
+  * **Voices** (`Core/Voice.cs`): everybody speaks a made-up language, **recorded** (the owner found the old synthesizer robotic): `Resources/Talk/<name>.ogg` + `talk.txt` (where each sentence starts, its mood, its lips), one bank per person or a
+    few passers-by together, made by `python Tools/voice/people.py [names]` with a speech model that is not in the repo (its header says where it comes from). `Voice.Pick` takes a sentence of the right mood and never the same twice.
+  * **What they say** (`UI/Hud/SpeechLabels.cs`): drawn on the screen, right above the head, never outside the picture; a speaker behind you or out of sight = at the edge, with the name. It keeps off `HUD.Taken`: add new HUD panels at the top there.
+  * **Tubes and cables** (`Art/Tanks/TankLines.cs`, `TankLinesPower.cs`, `TankLinesWet.cs`): one mesh per tank, made new when what is installed changes (`Sign()`), without a collider, on every peer for itself. A new filter, pump, lamp or heater
+    needs a line in `TankGear()` (where its cable or tap is), and its model no loose stub of its own. Outside filters look for free floor (`FloorSpot`), plugs for a wall (`RoomWalls`), else a socket in the floor.
+  * **Pickaxe** (`Gameplay/Tools/PickSwing.cs`). **Prices** (`PropRt.mark`, `Workshop.Willing`, `Cmd.Price`).
   * **Carrying** (`Gameplay/Player/Carry.cs`): every held prop gets a `CarryStyle` (Two hands on its sides, a Handle fist,
     or the Palm under it) from its measured shape (`Carry.Of`, cached per prop: bounds, handle point for bucket / case /
     sacks / fish bag, the palm support spot and side grips found by `MeshRay` on the real mesh). `NetPlayer.HoldPoint`

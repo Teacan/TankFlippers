@@ -150,6 +150,10 @@ scrolls. Prompts switch to pad buttons as soon as you touch the pad. Bumps and k
 text are Windows system fonts and are **not** in the repository: the editor copies them from
 `C:\Windows\Fonts` on project open (`TFSetup.EnsureFonts`). On other systems the UI falls back to Changa One.
 
+### Voices of the townspeople
+Their made-up language was recorded with the speech model [Kokoro 82M](https://huggingface.co/hexgrad/Kokoro-82M) (Apache License 2.0; trained
+among others on Koniwa, CC BY 3.0, and SIWIS, CC BY 4.0). Only the recordings are in the repository, the model is not.
+
 ---
 
 ## Project layout

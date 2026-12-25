@@ -1,5 +1,4 @@
 using System.Collections.Generic;
-using TMPro;
 using UnityEngine;
 
 namespace TF
@@ -7,64 +6,12 @@ namespace TF
     /// <summary>Shopkeepers, walkers and what they say.</summary>
     public partial class TownView
     {
-        // ------------------------------------------------------------------ speech bubbles
-        class Bubble { public TextMeshPro t; public Transform follow; public float h, life; }
-        readonly List<Bubble> bubbles = new List<Bubble>();
-
-        public void Say(Transform who, float height, string text)
+        // ------------------------------------------------------------------ talking
+        /// <summary>Somebody in town says something: heard, and read above their head. `toMe` = to the player (a shopkeeper), not just to anybody.</summary>
+        public void Say(Transform who, float height, string text, string name = null, bool toMe = false)
         {
-            var rig = who.GetComponent<CharRig>();
-            Voice.Say(rig, text, who.GetHashCode(), 0.8f);
-            text = "<mark=#141a33d8 padding=\"18,18,8,8\">" + text + "</mark>";
-            foreach (var b in bubbles) if (b.follow == who)
-            {
-                b.t.text = text;
-                b.life = 3.4f;
-                return;
-            }
-            var go = new GameObject("Bubble");
-            go.transform.SetParent(transform, false);
-            var tm = go.AddComponent<TextMeshPro>();
-            tm.font = UIKit.Bold;
-            tm.fontSize = 1.5f;
-            tm.alignment = TextAlignmentOptions.Bottom;
-            tm.textWrappingMode = TextWrappingModes.Normal;
-            tm.rectTransform.sizeDelta = new Vector2(2.2f, 1.2f);
-            tm.rectTransform.pivot = new Vector2(0.5f, 0f);
-            tm.color = Color.white;
-            tm.text = text;
-            bubbles.Add(new Bubble { t = tm, follow = who, h = height, life = 3.4f });
-        }
-
-        void UpdateBubbles(float dt)
-        {
-            var cam = PlayerController.Cam;
-            for (int i = bubbles.Count - 1; i >= 0; i--)
-            {
-                var b = bubbles[i];
-                b.life -= dt;
-                if (b.life <= 0 || b.follow == null)
-                {
-                    if (b.t) Destroy(b.t.gameObject);
-                    bubbles.RemoveAt(i);
-                    continue;
-                }
-                b.t.transform.position = b.follow.position + Vector3.up * (b.h + 0.28f + Mathf.Max(0, 3.4f - b.life) * 0.03f);
-                float near = 1f;
-                if (cam != null)
-                {
-                    var to = b.t.transform.position - cam.transform.position;
-                    float dist = to.magnitude;
-                    b.t.transform.rotation = Quaternion.LookRotation(to);
-                    // roughly the same size on screen near and far; fade out right in front of the camera
-                    b.t.transform.localScale = Vector3.one * Mathf.Clamp(dist / 7f, 0.45f, 1.8f);
-                    near = Mathf.Clamp01((dist - 2.2f) / 1.5f);
-                }
-                b.t.enabled = near > 0.01f;
-                var c = b.t.color;
-                c.a = Mathf.Clamp01(b.life / 0.5f) * near;
-                b.t.color = c;
-            }
+            Voice.Say(who.GetComponent<CharRig>(), text, who.GetHashCode(), 0.8f);
+            SpeechLabels.Say(who, height, name, text, toMe);
         }
 
         // ------------------------------------------------------------------ shopkeepers
@@ -116,7 +63,7 @@ namespace TF
                 {
                     kr.greetT = Time.time;
                     kr.waveT = 1.6f;
-                    Say(kr.rig.transform, kr.rig.height, kr.k.lines[rng.Next(kr.k.lines.Length)]);
+                    Say(kr.rig.transform, kr.rig.height, kr.k.lines[rng.Next(kr.k.lines.Length)], null, true);
                 }
                 kr.wasNear = near;
                 kr.waveT -= dt;

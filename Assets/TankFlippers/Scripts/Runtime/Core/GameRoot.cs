@@ -63,6 +63,7 @@ namespace TF
                 case "packs": yield return TestBot.PacksTest(); break;
                 case "chars": yield return TestBot.Chars(world); break;
                 case "folk": yield return TestBot.Townsfolk(); break;
+                case "talk": yield return TestBot.Talking(); break;
                 case "heroes": yield return RunHeroGallery(); break;
                 case "title": yield return TestBot.Title(); break;
                 case "radio": yield return TestBot.RadioTest(); break;
@@ -89,6 +90,7 @@ namespace TF
                 case "toollook": yield return TestBot.ToolLook(); break;
                 case "looks": yield return TestBot.LooksTest(); break;
                 case "backs": yield return TestBot.Backs(world); break;
+                case "lines": yield return TestBot.Lines(world); break;
                 case "terra": yield return TestBot.Terra(transform); break;
                 case "scape": yield return TestBot.Scape(transform); break;
                 case "viv": yield return TestBot.Viv(transform); break;

@@ -69,6 +69,7 @@ namespace TF
         bool fresh = true;
         Gesture gest;
         float gestT, gestLen, nextGest = 3f, talkStyle, mouthT;
+        bool mouthOpen;
         int shown;
         Vector2 idleLook;
         float idleLookT;
@@ -923,10 +924,14 @@ namespace TF
         {
             if (rig.talkT > 0 && expr == 0)
             {
-                // a mouth that moves: closed, open, closed
                 mouthT -= dt;
-                if (mouthT <= 0) mouthT = 0.24f;
-                if (mouthT < 0.12f) expr = BodyArt.ExprTalk;
+                if (rig.talkOpen >= 0f)
+                {
+                    // open and shut with the words you hear
+                    if (mouthT <= 0 && mouthOpen != rig.talkOpen > (mouthOpen ? 0.3f : 0.45f)) (mouthOpen, mouthT) = (!mouthOpen, 0.07f);
+                }
+                else if (mouthT <= 0) (mouthOpen, mouthT) = (!mouthOpen, 0.12f);
+                if (mouthOpen) expr = BodyArt.ExprTalk;
             }
             if (expr != shown)
             {

@@ -26,12 +26,14 @@ namespace TF
             mb.Cylinder(Vector3.zero, 0.24f, 0.08f, 0.08f, 20, body);
             mb.Cylinder(new Vector3(0, 0.24f, 0), 0.04f, 0.085f, 0.07f, 20, broken ? C("6b5b4b") : C("4fd1c5"));
             mb.Torus(new Vector3(0, 0.12f, 0), 0.081f, 0.006f, 20, 4, C("8899aa"));
-            var hose = new List<Vector3> { new Vector3(0.03f, 0.27f, 0), new Vector3(0.05f, 0.4f, 0.02f),
-                new Vector3(0.05f, 0.52f, 0.12f) };
-            mb.Tube(hose, new List<float> { 0.012f, 0.012f, 0.012f }, 8, C("9fd8c0"));
-            var hose2 = new List<Vector3> { new Vector3(-0.03f, 0.27f, 0), new Vector3(-0.05f, 0.42f, 0.03f),
-                new Vector3(-0.05f, 0.52f, 0.12f) };
-            mb.Tube(hose2, new List<float> { 0.012f, 0.012f, 0.012f }, 8, C("9fd8c0"));
+            // the taps: here TankLines puts the hoses on
+            Color32 tap = broken ? C("5a5048") : C("2f8f7c");
+            mb.RoundBox(new Vector3(0, 0.287f, 0), new Vector3(0.05f, 0.024f, 0.115f), 0.008f, tap, 2);
+            for (int i = -1; i <= 1; i += 2)
+            {
+                mb.Cylinder(new Vector3(0, 0.29f, i * 0.035f), 0.045f, 0.0125f, 0.011f, 10, C("22272e"));
+                mb.RoundBox(new Vector3(0.034f, 0.292f, i * 0.035f), new Vector3(0.034f, 0.01f, 0.014f), 0.004f, C(broken ? "7a4a3a" : "ff6a4a"), 1);
+            }
             mb.Box(new Vector3(0, 0.15f, 0.08f), new Vector3(0.06f, 0.03f, 0.004f), broken ? C("442222") : G("4fd1c5"));
             if (broken) Cracks(mb, new Vector3(0, 0.1f, 0.081f), rng);
         }
@@ -44,7 +46,7 @@ namespace TF
             for (int i = 0; i < 5; i++)
                 mb.Box(new Vector3(-0.08f + i * 0.04f, 0.12f, 0.091f), new Vector3(0.02f, 0.16f, 0.004f), C("2a2a2a"));
             mb.Box(new Vector3(0.09f, 0.21f, 0.091f), new Vector3(0.03f, 0.03f, 0.006f), broken ? C("550000") : G("ff3030"));
-            mb.Cylinder(new Vector3(0.06f, 0.24f, 0.05f), 0.25f, 0.018f, 0.018f, 10, C("444444"));
+            for (int i = -1; i <= 1; i += 2) mb.Cylinder(new Vector3(0, 0.255f, i * 0.045f), 0.05f, 0.018f, 0.015f, 10, C("444444"));
             if (broken) Cracks(mb, new Vector3(0, 0.12f, 0.091f), rng);
         }
 
@@ -65,10 +67,8 @@ namespace TF
             // suction cups
             mb.Sphere(new Vector3(0, 0.05f, 0.022f), new Vector3(0.012f, 0.012f, 0.006f), 4, 8, C("e0f0ff"));
             mb.Sphere(new Vector3(0, len - 0.05f, 0.022f), new Vector3(0.012f, 0.012f, 0.006f), 4, 8, C("e0f0ff"));
-            // cable
-            var cable = new List<Vector3> { new Vector3(0, len + 0.05f, 0), new Vector3(0, len + 0.12f, -0.02f),
-                new Vector3(0, len + 0.1f, -0.12f) };
-            mb.Tube(cable, new List<float> { 0.005f, 0.005f, 0.005f }, 5, C("1a1a1a"));
+            // the sleeve the cable comes out of (TankLines goes on from here)
+            mb.Cylinder(new Vector3(0, len + 0.045f, 0), 0.022f, 0.009f, 0.0065f, 8, C("1a1a1a"));
         }
 
         static void BuildLightBar(MB mb, PM m, bool broken)
@@ -99,9 +99,10 @@ namespace TF
             mb.Sphere(new Vector3(0, 0.06f, 0), new Vector3(0.04f, 0.012f, 0.03f), 4, 8, Mats.Shade(body, 0.8f));
             for (int i = 0; i < 4; i++)
                 mb.Cylinder(new Vector3(-0.045f + i * 0.03f, 0, 0.03f), 0.006f, 0.008f, 0.008f, 6, C("222222"));
-            var tube = new List<Vector3> { new Vector3(0.06f, 0.03f, 0), new Vector3(0.12f, 0.05f, 0.02f),
-                new Vector3(0.16f, 0.25f, 0.06f) };
-            mb.Tube(tube, new List<float> { 0.005f, 0.005f, 0.005f }, 5, C("c8f0d0"));
+            // the nipple for the air line, at the back
+            mb.Push(new Vector3(0, 0.034f, -0.036f), Quaternion.Euler(-90, 0, 0));
+            mb.Cylinder(Vector3.zero, 0.02f, 0.0075f, 0.0055f, 8, C("d8e4ea"));
+            mb.Pop();
             if (broken) Cracks(mb, new Vector3(0, 0.03f, 0.041f), rng);
         }
 
@@ -190,11 +191,6 @@ namespace TF
                 mb.Pop();
                 mb.Box(new Vector3(0, 0.024f + h * 0.78f, zc - d * 0.5f - 0.086f), new Vector3(0.08f, 0.018f, 0.004f), broken ? C("332a40")
                     : G("b070ff"));
-                // its power cable, off to the lawn
-                var cable = new List<Vector3> { new Vector3(w * 0.42f, 0.024f + h * 0.78f, zc - d * 0.5f - 0.05f),
-                    new Vector3(w * 0.5f + 0.04f, 0.04f, zc - d * 0.5f - 0.06f),
-                    new Vector3(w * 0.5f + 0.1f, 0.006f, zc - d * 0.5f - 0.02f) };
-                mb.Tube(cable, new List<float> { 0.006f, 0.006f, 0.006f }, 5, black);
             }
             if (broken) Cracks(mb, new Vector3(0, 0.024f + h * 0.4f, zc - d * 0.5f - 0.002f), rng);
         }

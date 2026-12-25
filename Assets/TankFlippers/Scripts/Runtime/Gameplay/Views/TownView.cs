@@ -52,7 +52,6 @@ namespace TF
             UpdatePeds(dt);
             UpdateCars(dt);
             UpdateLights();
-            UpdateBubbles(dt);
             Fountain(dt);
             BuildBay(dt);
             Beacon();

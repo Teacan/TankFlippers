@@ -1,9 +1,10 @@
 # Tank Flippers: Game State and Roadmap
 
-_Last updated: 2026-12-25 (voice chat; everybody who isn't a player is new: customers, shopkeepers, passers-by, patients)._ **Update this file every time you push** (move items, add the date).
+_Last updated: 2026-12-25 (recorded voices, readable speech, tubes and cables on every tank)._ **Update this file every time you push** (move items, add the date).
 
 | Date | What came in (details in section 3) |
 | --- | --- |
+| 2026-12-25 | Townspeople have recorded voices instead of a synthesizer, their words can always be read, and everything on a tank is connected: cables, sockets, hoses, air lines. |
 | 2026-12-25 | Voice chat for co-op with its own options tab: microphone, talk key, noise suppression, a test that plays you back. |
 | 2026-12-25 | All NPCs reworked: 27 with a name and 52 passers-by from Blender, in the style of the players, with walks, gestures and faces of their own. |
 | 2026-12-25 | Treatment jobs: six illnesses, the vet's case, unlocked at levels 8 to 10. Six more goofy animals, two per kind of home. |
@@ -777,6 +778,17 @@ Research with sources, who lives with whom, and the design: [`docs/VIVARIUMS.md`
 * ✅ Found on the way: since the terrariums the prize fish of Villa Goldfinch (and the fish of the week in Reef & Ripple) could be a toad or a gecko, sitting in an aquarium. Now it is always a fish.
 * Models: `Tools/blender/n_kit.py`, `n_cast.py`, `n_shops.py`, `n_people.py`, to look at in `people.blend`. Nothing changed on the wire: same co-op version **TF-1.0.15**, old saves load.
 * Tests: `chars` (gallery, in parts), new `folk` (shopkeepers at their counters, walkers, shoppers); also run: `heroes`, `faces`, `town`, `heist`, `night`, `caught`, `care`, `tanklife`, `venues`, `houses` (all thirteen), `bugs2`, `play`, `saveload`, `loadtime`, `perf`, `lan.sh`.
+
+### Voices, words, tubes (owner playtest 2026-12-25: "the npc talk noise is too robotic and not like a good voice", "connect everything on tanks with sense, use tubes or whatever is normal", "the text from the NPCs is way too high, you often can't even see it")
+* ✅ **Recorded voices:** the made-up language is spoken by a real speech model now, not by a synthesizer: 48 recordings, a voice of their own for everybody with a name, the passers-by share the rest. Six moods (calm, happy, angry, …), lips follow the
+  sound, never the same sentence twice in a row. Made by `Tools/voice/people.py`; the game only has the finished sound files.
+* ✅ **Words you can read:** they used to float far above the head. Now they stand right over it on the screen, never outside the picture; when a customer speaks behind you, they appear at the edge with the name. Several people at once don't cover each other.
+* ✅ **Everything is connected** (`TankLines`): cables run over the rim to a power strip at the stand with a drip loop, and on to a socket in the nearest wall. Canister and turbo filters stand on the floor beside the tank with an intake pipe and a spray
+  bar, air pumps have a line with a check valve down to the stone, protein skimmers their air hose, terrariums a misting line along the lid, vivariums a pipe from the pump to the waterfall, ponds a garden socket post on the lawn.
+  2,900 to 7,100 triangles per tank, at most 5 ms, made only when something is installed or taken out.
+* Co-op version **TF-1.0.17**: every player needs the new build (some gear changed its size). Old saves load.
+* Tests: new `talk` and `lines` (also `-tf_what places`: every tank of the shop and the 16 places). all OK: talk, folk, shop, bench, setup, pond, terra (shop, mess), viv, selltank, move, saveload, voice, cleanfeel, tanklife, care, caught, backs (floors), shapes, shrink, play, town, heist, loadtime, lan (identical sums)
+* 🟡 Judged by numbers and pictures only: whether the voices are pleasant needs the owner's ear.
 
 ### Treatment jobs and the vet's case (owner request 2026-12-25: "research the top 2 illnesses of terrarium, vivarium and aquarium animals and the remedy, model a doctor's case with all the remedies, add treatment jobs, but unlocked later in the game by level")
 * ✅ **Research** with sources in [`docs/VET.md`](docs/VET.md): white spot and fin rot (fish), soft bones and stuck shed (reptiles), skin fungus and red leg (amphibians).

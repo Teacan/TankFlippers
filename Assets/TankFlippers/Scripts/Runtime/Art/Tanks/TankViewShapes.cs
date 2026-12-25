@@ -9,6 +9,8 @@ namespace TF
         // ------------------------------------------------------------------ unusual shapes (Glass Act)
         bool shaped;
         List<Vector2> outline;
+        /// <summary>The outline of a tank with bent or slanted glass (null = a plain box).</summary>
+        public List<Vector2> Bent => shaped ? outline : null;
 
         /// <summary>The glass of pane i along the shape's outline, in the pane's own space (x along its chord, z outward).
         /// Dirt maps by local x/y, so the usual pane dirt / cleaning works on the bent glass too.</summary>

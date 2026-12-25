@@ -19,6 +19,8 @@ namespace TF
         /// <summary>Townsfolk move by themselves (elbows, knees, habits): everything below about poses is the players'.</summary>
         [System.NonSerialized] public NpcMotion npc;
         public float talkT;
+        /// <summary>How far the mouth is open while they speak (0 shut .. 1), -1 = nobody knows: it just moves.</summary>
+        public float talkOpen = -1f;
         /// <summary>In pain (an arm short, HurtView): it shows on the face, and the shoulders heave.</summary>
         public bool hurt;
         /// <summary>The playable characters are chibi: big heads on short legs, eyes at 1.0 to 1.4 m, while their players looked
