@@ -5,7 +5,7 @@ using UnityEngine;
 namespace TF
 {
     /// <summary>Finds z-fighting (-tf_test zfight): triangles of different colours that lie on top of each other in the same plane
-    /// and face the same way. -tf_loc N = that location only (default: the shop with the town, then every job), -tf_what props =
+    /// and face the same way. -tf_from -tf_to = which places (0 = the shop with the town, then every job), -tf_what props =
     /// every prop model, tool and vehicle on its own. Prints the worst overlaps with their object names, how much of each can be seen
     /// (the rest is inside or behind something) and "ZFIGHT n" = the pairs in sight.</summary>
     public static class ZFight
@@ -34,6 +34,7 @@ namespace TF
         {
             public Vector3 p, n;
             public float area;
+            public string cols;
         }
 
         static readonly List<Tri> tris = new List<Tri>();
@@ -153,7 +154,8 @@ namespace TF
                 }
                 h.area += ar;
                 h.n++;
-                h.spots.Add(new Spot { p = at, n = A.n, area = ar });
+                h.spots.Add(new Spot { p = at, n = A.n, area = ar,
+                    cols = ColorUtility.ToHtmlStringRGB(A.col) + "/" + ColorUtility.ToHtmlStringRGB(B.col) });
             }
             foreach (var kv in buckets)
             {
@@ -263,7 +265,7 @@ namespace TF
             h.spots.Sort((x, y) => y.area.CompareTo(x.area));
             string s = "  places:";
             for (int i = 0; i < h.spots.Count && i < 8; i++)
-                s += " " + (h.spots[i].area * 1e4f).ToString("0") + h.spots[i].p.ToString("0.00");
+                s += " " + (h.spots[i].area * 1e4f).ToString("0") + h.spots[i].p.ToString("0.00") + h.spots[i].cols;
             return s;
         }
 

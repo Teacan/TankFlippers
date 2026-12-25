@@ -29,6 +29,8 @@ to `FishSpecies.length`; bones: `root, chest, neck, head, jaw, tail1…n`, legs 
 standing on z = 0. Vertex colours are linear, vertex alpha 0 = glows. A long body that
 bends (the snakes) sets `Body.rings`: the decimated belly has no points along the body otherwise and turns into a polygon when it coils. A new coat of an existing animal is one more entry in its `skins`.
 
+**After every export of a prop:** `python Tools/blender/check_out.py`. Blender draws both sides of a face, the game only the front: a cup that is wound the wrong way looks fine in the picture here and shows its far inner wall there.
+
 **New animal:** a function here → `go.sh` → a line at the END of the last list in `CritterDB` (now `Goofy()`, which also holds two fish). **New prop:** a function here → a `PM` at the end of the enum → `PropArt.IsBlend` → an
 `Add(…).Ld()` at the end of `ItemDB.Terra`. **New wall or floor:** a tile → a row at the end of `BackArt` / `FloorArt` + its `PM`, then `TerraSets`.
 
