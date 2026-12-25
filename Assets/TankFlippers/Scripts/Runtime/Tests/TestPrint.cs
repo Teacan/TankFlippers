@@ -100,11 +100,12 @@ namespace TF
                         catch (Exception e) { Log("tool " + t + ": " + e.GetType().Name); }
                         Print("tool " + t + " " + tier + (hand ? " hand" : ""), on);
                     }
-            for (int i = 0; i < CharArt.PlayerCount + 40; i++)
+            int named = CharArt.PlayerCount + Crowd.Looks;
+            for (int i = 0; i < named + Crowd.Count; i++)
             {
                 var on = new GameObject("Body");
                 CharArt.Build(on.transform, i < CharArt.PlayerCount ? CharArt.PlayerLook(i)
-                    : CharArt.NpcLook(i - CharArt.PlayerCount, i * 7), 0);
+                    : CharArt.Of(i < named ? Crowd.Named(i - CharArt.PlayerCount + 1) : Crowd.Citizen(i - named)), 0);
                 Print("body " + i, on);
                 if (i % 10 == 0) yield return null;
             }

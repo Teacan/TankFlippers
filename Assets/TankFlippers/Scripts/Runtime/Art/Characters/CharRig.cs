@@ -15,7 +15,9 @@ namespace TF
         public Transform palmR, palmL, fistR; // markers on each hand: the palm's centre, the middle of the fist
         public float height = 1.75f;
         /// <summary>What this body was built from (its voice goes with it), and how long it goes on talking.</summary>
-        public CharLook made;
+        [System.NonSerialized] public CharLook made;
+        /// <summary>Townsfolk move by themselves (elbows, knees, habits): everything below about poses is the players'.</summary>
+        [System.NonSerialized] public NpcMotion npc;
         public float talkT;
         /// <summary>In pain (an arm short, HurtView): it shows on the face, and the shoulders heave.</summary>
         public bool hurt;
@@ -70,7 +72,7 @@ namespace TF
         bool wasGrounded = true;
         float legY;
         Vector3 legL0, legR0;
-        float phase, blinkT = 2f, breathPhase = -1f, swimPhase, swimBlend;
+        float phase, breathPhase = -1f, swimPhase, swimBlend;
         Quaternion headBase;
 
         void Start()
@@ -197,6 +199,12 @@ namespace TF
         void LateUpdate()
         {
             float dt = Time.deltaTime;
+            if (npc != null)
+            {
+                emoteT += dt;
+                npc.Step(dt);
+                return;
+            }
             float sp = Mathf.Clamp(speed, 0, 7);
             phase += dt * (3.0f + sp * 1.7f) * cadence * (sp > 0.15f ? 1 : 0);
             float swing = Mathf.Clamp01(sp / 3.5f) * 38f;
@@ -380,18 +388,6 @@ namespace TF
                 if (eyes) eyes.gameObject.SetActive(!BodyArt.ExprHidesEyes(expr));
             }
             if (face) face.Tick(dt, exprShown, hasLook, eyeLook);
-            else if (eyes)
-            {
-                blinkT -= dt;
-                float sy = 1;
-                if (blinkT < 0.12f) sy = 0.1f;
-                if (blinkT < 0) blinkT = 2f + Random.value * 3f;
-                // wide eyes when shocked, a squint when angry
-                var es = exprShown == BodyArt.ExprShocked ? new Vector3(1.16f, 1.22f, 1f)
-                    : exprShown == BodyArt.ExprAngry ? new Vector3(1f, 0.68f, 1f)
-                    : Vector3.one;
-                eyes.localScale = new Vector3(es.x, es.y * sy, es.z);
-            }
         }
     }
 }

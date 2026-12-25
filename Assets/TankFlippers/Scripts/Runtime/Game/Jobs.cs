@@ -271,8 +271,9 @@ namespace TF
                 j.stars = 3;
                 j.title = new[] { "The Goldfinch Job", "Ocean's Fish-teen", "Heist at Villa Goldfinch",
                     "Grand Theft Aquarium" }[rng.Next(4)];
+                // (her tank is full of water: nothing that belongs into a terrarium)
                 var prize =
-                    FishDB.All.FindAll(s => s.water != Water.Salt && s.cat == FishCat.Normal && (int)s.rarity >= 2
+                    FishDB.All.FindAll(s => s.critter == null && s.water != Water.Salt && s.cat == FishCat.Normal && (int)s.rarity >= 2
                         && s.rarity != Rarity.Legendary);
                 var p = prize.Count > 0 ? prize[rng.Next(prize.Count)] : FishDB.All[0];
                 j.fish = p.id; // the prize fish species

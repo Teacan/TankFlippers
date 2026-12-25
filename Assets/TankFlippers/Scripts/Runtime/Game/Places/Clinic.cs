@@ -194,15 +194,17 @@ namespace TF
             // a raised front to lean on, a stripe, a screen, a phone, a bell, a pot of brushes
             mb.RoundBox(new Vector3(0, 1.02f, 0.3f), new Vector3(2.66f, 0.24f, 0.05f), 0.015f, C("ffffff"), 1);
             mb.RoundBox(new Vector3(0, 1.16f, 0.27f), new Vector3(2.7f, 0.04f, 0.2f), 0.012f, C("40b0c0"), 1);
-            mb.RoundBox(new Vector3(0.55f, 1.2f, -0.02f), new Vector3(0.52f, 0.34f, 0.03f), 0.012f, C("2b3a4a"), 1);
-            mb.Box(new Vector3(0.55f, 1.2f, -0.037f), new Vector3(0.47f, 0.29f, 0.004f), G("a8ecf4"));
-            mb.Box(new Vector3(0.55f, 0.97f, -0.02f), new Vector3(0.05f, 0.14f, 0.03f), C("2b3a4a"));
-            mb.RoundBox(new Vector3(0.55f, 0.93f, -0.19f), new Vector3(0.4f, 0.02f, 0.14f), 0.006f, C("e8eef0"), 1);
+            mb.RoundBox(new Vector3(0.95f, 1.16f, -0.02f), new Vector3(0.5f, 0.32f, 0.03f), 0.012f, C("2b3a4a"), 1);
+            mb.Box(new Vector3(0.95f, 1.16f, -0.037f), new Vector3(0.45f, 0.27f, 0.004f), G("a8ecf4"));
+            mb.Box(new Vector3(0.95f, 0.95f, -0.02f), new Vector3(0.05f, 0.14f, 0.03f), C("2b3a4a"));
+            mb.RoundBox(new Vector3(0.88f, 0.93f, -0.19f), new Vector3(0.4f, 0.02f, 0.14f), 0.006f, C("e8eef0"), 1);
             mb.RoundBox(new Vector3(-0.15f, 0.945f, -0.08f), new Vector3(0.18f, 0.05f, 0.2f), 0.015f, C("d8404c"), 1);
             mb.Capsule(new Vector3(-0.15f, 0.99f, -0.16f), 0.16f, 0.022f, C("b02a38"));
             mb.Cylinder(new Vector3(-0.75f, 1.18f, 0.27f), 0.008f, 0.05f, 0.05f, 16, C("2b3a4a"));
             mb.Sphere(new Vector3(-0.75f, 1.188f, 0.27f), new Vector3(0.042f, 0.034f, 0.042f), C("ffcf4a"), 8, 14);
             mb.Sphere(new Vector3(-0.75f, 1.226f, 0.27f), 0.008f, C("ffcf4a"), 5, 7);
+            // she's short: a step to stand on
+            mb.RoundBox(new Vector3(0.05f, 0.09f, -0.65f), new Vector3(1.1f, 0.18f, 0.6f), 0.015f, C("40b0c0"), 1);
             EnvArt.Obj("Desk", mb, root, at, 180);
             Piece(root, "DJaws", at + new Vector3(-0.95f, 1.18f, -0.27f), 160, 0.75f);
             Piece(root, "DGlassTeeth", at + new Vector3(0.35f, 1.18f, -0.27f), 200);

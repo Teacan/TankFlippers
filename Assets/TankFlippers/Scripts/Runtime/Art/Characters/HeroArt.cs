@@ -383,7 +383,7 @@ namespace TF
 
             float Px(int i) => (i / (float)(N - 1) * 2f - 1f) * R;
 
-            void Tri(Vector3 a, Vector3 b, Vector3 c)
+            public void Tri(Vector3 a, Vector3 b, Vector3 c)
             {
                 float den = (b.y - c.y) * (a.x - c.x) + (c.x - b.x) * (a.y - c.y);
                 if (Mathf.Abs(den) < 1e-10f) return;
@@ -480,9 +480,9 @@ namespace TF
         }
 
         /// <summary>A cap of the unit ball around +z.</summary>
-        static void Cap(MB mb, float deg, float r, Color32 c, float sx = 1f, float sy = 1f, float ox = 0f, float oy = 0f)
+        static void Cap(MB mb, float deg, float r, Color32 c, float sx = 1f, float sy = 1f, float ox = 0f, float oy = 0f, int lat = 4,
+            int lon = 18)
         {
-            const int lat = 4, lon = 18;
             int st = mb.VertCount;
             for (int j = 0; j <= lat; j++)
                 for (int i = 0; i <= lon; i++)
@@ -500,6 +500,43 @@ namespace TF
                 }
         }
 
+        /// <summary>The three parts of an eye, round the middle of a ball of radius 1.</summary>
+        internal static MB EyeBall(int lat = 14, int lon = 20)
+        {
+            var mb = new MB();
+            mb.Sphere(Vector3.zero, 1f, H("fdfaf4"), lat, lon);
+            return mb;
+        }
+
+        internal static MB EyePupil(Face f, int lat = 4, int lon = 18)
+        {
+            var mb = new MB();
+            float sy = f.rx / f.ry;
+            var glint = Mats.Glow(new Color32(255, 255, 255, 255));
+            Cap(mb, f.irisA + 3.5f, 1.03f, Sh(f.iris, 0.55f), 1f, sy, 0, 0, lat, lon);
+            Cap(mb, f.irisA, 1.05f, f.iris, 1f, sy, 0, 0, lat, lon);
+            Cap(mb, f.pupilA, 1.07f, H("15121c"), f.slit > 1f ? f.slit : 1f, sy / (f.slit > 1f ? f.slit * 1.5f : 1f), 0, 0, lat, lon);
+            Cap(mb, 8.5f, 1.1f, glint, 1f, sy, 0.24f, 0.26f, lat, lon);
+            Cap(mb, 4f, 1.1f, glint, 1f, sy, -0.2f, -0.2f, lat, lon);
+            return mb;
+        }
+
+        internal static MB EyeLid(Face f, float s, int lat = 8, int lon = 20)
+        {
+            var mb = new MB();
+            BodyArt.Blob(mb, Vector3.zero, d => d * 1.13f, lat, lon, (d, p) => f.lid, ph => Mathf.PI * 0.5f);
+            mb.Torus(Vector3.zero, 1.12f, 0.055f, lon + 2, 6, f.lashes ? f.lash : Sh(f.lid, 0.72f));
+            if (f.lashes)
+                for (int q = 0; q < 3; q++)
+                {
+                    float a = (38f + q * 19f) * Mathf.Deg2Rad;
+                    var d = V(s * Mathf.Sin(a), 0, Mathf.Cos(a));
+                    mb.Tube(new[] { d * 1.1f, d * 1.36f + Vector3.up * 0.12f, d * 1.55f + Vector3.up * 0.34f },
+                        new[] { 0.09f, 0.075f, 0.02f }, 6, f.lash);
+                }
+            return mb;
+        }
+
         static void Eyes(Ctx c, Face f, Transform parent)
         {
             var hf = c.rig.gameObject.AddComponent<HeroFace>();
@@ -514,32 +551,13 @@ namespace TF
                 float s = i == 0 ? -1f : 1f, k = i == 0 ? f.eyeL : f.eyeR;
                 var eye = Node(c, "Eye" + i, root, V(s * f.ex, f.ey, f.F(s * f.ex, f.ey) - f.rz * f.sink), E(0, s * f.yaw, s * f.roll));
                 eye.localScale = V(f.rx * k, f.ry * k, f.rz);
-                var ball = new MB();
-                ball.Sphere(Vector3.zero, 1f, H("fdfaf4"), 14, 20);
-                Mesh(c, "Ball", ball, eye);
-                var pu = new MB();
-                Cap(pu, f.irisA + 3.5f, 1.03f, Sh(f.iris, 0.55f), 1f, f.rx / f.ry);
-                Cap(pu, f.irisA, 1.05f, f.iris, 1f, f.rx / f.ry);
-                Cap(pu, f.pupilA, 1.07f, H("15121c"), f.slit > 1f ? f.slit : 1f, f.rx / f.ry / (f.slit > 1f ? f.slit * 1.5f : 1f));
-                Cap(pu, 8.5f, 1.1f, Mats.Glow(new Color32(255, 255, 255, 255)), 1f, f.rx / f.ry, 0.24f, 0.26f);
-                Cap(pu, 4f, 1.1f, Mats.Glow(new Color32(255, 255, 255, 255)), 1f, f.rx / f.ry, -0.2f, -0.2f);
+                Mesh(c, "Ball", EyeBall(), eye);
                 var pn = Node(c, "Pupil" + i, eye, Vector3.zero);
-                Mesh(c, "PupilMesh", pu, pn);
+                Mesh(c, "PupilMesh", EyePupil(f), pn);
                 hf.pupils[i] = pn;
                 pn.localRotation = E(0, hf.cross[i], 0);
-                var lb = new MB();
-                BodyArt.Blob(lb, Vector3.zero, d => d * 1.13f, 8, 20, (d, p) => f.lid, ph => Mathf.PI * 0.5f);
-                lb.Torus(Vector3.zero, 1.12f, 0.055f, 22, 6, f.lashes ? f.lash : Sh(f.lid, 0.72f));
-                if (f.lashes)
-                    for (int q = 0; q < 3; q++)
-                    {
-                        float a = (38f + q * 19f) * Mathf.Deg2Rad;
-                        var d = V(s * Mathf.Sin(a), 0, Mathf.Cos(a));
-                        lb.Tube(new[] { d * 1.1f, d * 1.36f + Vector3.up * 0.12f, d * 1.55f + Vector3.up * 0.34f },
-                            new[] { 0.09f, 0.075f, 0.02f }, 6, f.lash);
-                    }
                 var ln = Node(c, "Lid" + i, eye, Vector3.zero);
-                Mesh(c, "Lid" + (i == 0 ? "L" : "R"), lb, ln);
+                Mesh(c, "Lid" + (i == 0 ? "L" : "R"), EyeLid(f, s), ln);
                 hf.lids[i] = ln;
                 ln.localRotation = E(0, 0, hf.lidRoll[i]) * E(hf.lidOpen[i], 0, 0);
             }
@@ -559,7 +577,7 @@ namespace TF
             }
         }
 
-        static void FaceMesh(MB mb, Face f, int expr)
+        internal static void FaceMesh(MB mb, Face f, int expr)
         {
             var F = f.F;
             var M = f.Fm ?? f.F;
@@ -651,6 +669,10 @@ namespace TF
                         x => my - 0.019f - x * x * 0.014f + Mathf.Sin(x * 9f + 1f) * 0.0035f, w * 1.08f, 0, 0.019f, 0.017f, false);
                     for (int k = -2; k <= 2; k++)
                         Line(M, u => new Vector2(k * w * 0.4f, my - 0.022f + u * 0.034f), 2, 0.0014f, 0.0014f, Sh(teeth, 0.6f), 0.006f);
+                    break;
+                case BodyArt.ExprTalk:
+                    Mouth(x => my + 0.009f - x * x * 0.004f, x => my + 0.005f - w * 0.42f * Mathf.Sqrt(Mathf.Max(0, 1 - x * x)), w * 0.72f,
+                        0, 0.011f, 0, true);
                     break;
                 default: Neutral(); break;
             }

@@ -311,7 +311,8 @@ namespace TF
                 lab.transform.localRotation = Quaternion.Euler(0, sx > 0 ? -90 : 90, 0);
             }
             // the ranger himself, at the wheel
-            var rig = CharArt.Build(root, CharArt.NpcLook(14, 3), Layers.Default);
+            var rig = CharArt.Build(root, CharArt.NpcLook(14), Layers.Default);
+            rig.emote = 11;
             rig.transform.localPosition = new Vector3(0, 0.45f, -0.75f);
             // the searchlight: a lamp, a real spot light and a soft beam cone
             beamPivot = new GameObject("Beam").transform;

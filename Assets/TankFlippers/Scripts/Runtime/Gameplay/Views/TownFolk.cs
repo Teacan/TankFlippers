@@ -80,9 +80,9 @@ namespace TF
 
         public const int Walkers = 26;
         public static CharRig Walker(int i, Transform parent) =>
-            Folk.Get("walker" + i, parent, tf => CharArt.Build(tf, CharArt.NpcLook(0, 300 + i * 13), Layers.Default));
+            Folk.Get("walker" + i, parent, tf => CharArt.Build(tf, CharArt.NpcLook(0, i), Layers.Default));
         public static CharRig ShopKeeper(int i, int look, Transform parent) =>
-            Folk.Get("keeper" + i + "/" + look, parent, tf => CharArt.Build(tf, CharArt.NpcLook(look, 900 + i * 17), Layers.Default));
+            Folk.Get("keeper" + i + "/" + look, parent, tf => CharArt.Build(tf, CharArt.NpcLook(look, 30 + i), Layers.Default));
 
         void BuildKeepers()
         {

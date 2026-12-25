@@ -42,9 +42,9 @@ namespace TF
         public static Throat Of(CharLook l, int seed)
         {
             float R(int i) => Tex.Hash(seed, i * 13 + 5, 77);
-            bool beard = l != null && l.extra == 1, longHair = l != null && (l.hair_ == 2 || l.hair_ == 4), old = l != null && l.extra == 6;
+            bool beard = l != null && l.beard, high = l != null && l.high, old = l != null && l.old;
             float tall = l != null ? l.height : 1f, wide = l != null ? l.width + l.belly * 0.4f : 1f;
-            float p = beard ? Mathf.Lerp(88f, 118f, R(1)) : longHair || old ? Mathf.Lerp(178f, 250f, R(1)) : Mathf.Lerp(112f, 205f, R(1));
+            float p = beard ? Mathf.Lerp(88f, 118f, R(1)) : high || old ? Mathf.Lerp(178f, 250f, R(1)) : Mathf.Lerp(112f, 205f, R(1));
             p *= Mathf.Pow(1f / Mathf.Clamp(tall, 0.6f, 1.4f), 0.9f) / Mathf.Pow(Mathf.Clamp(wide, 0.8f, 1.6f), 0.35f);
             return new Throat
             {

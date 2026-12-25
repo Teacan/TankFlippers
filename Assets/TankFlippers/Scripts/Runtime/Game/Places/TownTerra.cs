@@ -331,7 +331,7 @@ namespace TF
             var ct = new MB();
             TownArt.CounterTill(ct, 2.4f, moss, C("f0e2c0"));
             EnvArt.Obj("Counter", ct, root, new Vector3(X0 + 2.5f, 0, Z0 + 1.9f), 90);
-            info.keepers.Add(new Keeper { pos = new Vector3(X0 + 1.3f, 0, Z0 + 1.9f), yaw = 90, look = 17, store = StoreScales,
+            info.keepers.Add(new Keeper { pos = new Vector3(X0 + 1.3f, 0, Z0 + 1.9f), yaw = 90, look = 25, store = StoreScales,
                 lines = new[]
                     { "Welcome to Scales & Tails! Mind the tail.",
                         "Everything here has lungs. Please don't pour water in. Except into the two by the back wall: those have a pool.",

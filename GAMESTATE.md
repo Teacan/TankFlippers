@@ -1,10 +1,11 @@
 # Tank Flippers: Game State and Roadmap
 
-_Last updated: 2026-12-25 (voice chat; treatment jobs with the vet's case; six more goofy animals; together with the owner's playtest)._ **Update this file every time you push** (move items, add the date).
+_Last updated: 2026-12-25 (voice chat; everybody who isn't a player is new: customers, shopkeepers, passers-by, patients)._ **Update this file every time you push** (move items, add the date).
 
 | Date | What came in (details in section 3) |
 | --- | --- |
 | 2026-12-25 | Voice chat for co-op with its own options tab: microphone, talk key, noise suppression, a test that plays you back. |
+| 2026-12-25 | All NPCs reworked: 27 with a name and 52 passers-by from Blender, in the style of the players, with walks, gestures and faces of their own. |
 | 2026-12-25 | Treatment jobs: six illnesses, the vet's case, unlocked at levels 8 to 10. Six more goofy animals, two per kind of home. |
 | 2026-12-25 | Owner playtest, 25 points: high grass and bushes, photo mode, shop prices, voices, the glove, sweeping, shrinking into terrariums, the dentist's rooms, … Every house has real rooms. Performance measured again. |
 | 2026-12-25 | Droppings, shed skins and rubbish can be picked out of a tank by hand, and you can see where they lie. |
@@ -677,7 +678,7 @@ the new `-tf_test shapes` (SHAPES OK, z01..z06 + zs0..zs7) and the regression ru
 * ✅ Fixed on the way: left hands were drawn inside out (NPCs too); sitting left the legs at hip height.
 * Checked: `heroes`, `pick`, `title`, `chars`, `play`, `carry`, `arms`, `faces`, `shrink`, `ride`, `ui`, `lan.sh`, `lan4.sh` (with new
   characters) and Play in the editor.
-* 🟡 Customers and passers-by keep the older, more realistic heads. They look plain next to the players.
+* ✅ Customers and passers-by kept the older, more realistic heads until 2026-12-25 (see "Everybody else, reworked").
 
 ### Empty world in the editor (owner report 2026-12-22: "I load in, press play solo, should spawn, and nothing happens")
 * ✅ **The world never loaded in the editor.** `World` created a `MaterialPropertyBlock` in a field initializer. The editor
@@ -758,6 +759,21 @@ Research with sources, who lives with whom, and the design: [`docs/VIVARIUMS.md`
 * Co-op version **TF-1.0.16**: every player needs the new build. Saves are unchanged.
 * Tests: `voice` and `TF_MODE=voice Tools/lan.sh` with a made-up voice.
 * 🟡 **Never tried with a real microphone** (tests must not listen to the owner's room) nor over the internet: Options, Voice, Microphone test is the quick check. A gamepad has no free button for talking: use the open microphone.
+
+### Everybody else, reworked (owner, 2026-12-25: "rework all the NPCs")
+* ✅ **27 people with a name**, each modelled in Blender after what they do: Grandma Edna with knitting needles in her bun and fish on her slippers, the student with two different shoes, Dr. Molar with a tooth for a
+  quiff, the chef with a fish behind his apron, Lady Goldfinch with a goldfinch nesting in her hair, Professor Kraken with one tentacle for an arm, the farmer with a duck on her hat, the lighthouse keeper as a
+  ghost, the loan shark (a shark), the ranger, the baroness, Mr. Moss, … The shopkeepers are six new people: Marina, Sparky, Volta, Crystal, Bruno and Juno; the dentist has a nurse and a receptionist.
+* ✅ **52 passers-by** out of 16 bodies, 8 heads and 35 hairstyles, hats, beards and glasses, picked by hand so that none looks like a random mix (`Crowd`). Customers in the shop are the same on every PC (name + id).
+  Four patients with a scarf round the cheek sit at the dentist's.
+* ✅ **They move like cartoon people** (`NpcMotion`): twelve walks (shuffle, march, strut, sneak, waddle, glide, bounce, …) with feet that stay where they are put down, bending knees and elbows; hands find the hips, the
+  pockets, the back, the chin. Standing around they look at their watch, scratch, shrug, flex, sip, push their glasses up, bow, laugh. Talking, phoning, working, being hit, soaked, slapped with a fish or furious: all new.
+* ✅ **Living faces** like the players': eyes that wander and blink, eight expressions. Somebody who caught you stealing looks angry now.
+* ✅ Cost: 16,000 triangles and 2 draw calls each (10 before), 0.6 s for all 83 (behind the title screen). `perf -tf_what places -tf_groups 1`, old people → new: the walkers cost 0.23 to 0.30 → 0.14 to 0.31 ms;
+  whole pictures: hill 6.7 → 6.4, front of the shop 4.2 → 3.9, ring road 5.0 → 5.1, harbour road 5.3 → 5.2 ms. Loading a town takes as long as before.
+* ✅ Found on the way: since the terrariums the prize fish of Villa Goldfinch (and the fish of the week in Reef & Ripple) could be a toad or a gecko, sitting in an aquarium. Now it is always a fish.
+* Models: `Tools/blender/n_kit.py`, `n_cast.py`, `n_shops.py`, `n_people.py`, to look at in `people.blend`. Nothing changed on the wire: same co-op version **TF-1.0.15**, old saves load.
+* Tests: `chars` (gallery, in parts), new `folk` (shopkeepers at their counters, walkers, shoppers); also run: `heroes`, `faces`, `town`, `heist`, `night`, `caught`, `care`, `tanklife`, `venues`, `houses` (all thirteen), `bugs2`, `play`, `saveload`, `loadtime`, `perf`, `lan.sh`.
 
 ### Treatment jobs and the vet's case (owner request 2026-12-25: "research the top 2 illnesses of terrarium, vivarium and aquarium animals and the remedy, model a doctor's case with all the remedies, add treatment jobs, but unlocked later in the game by level")
 * ✅ **Research** with sources in [`docs/VET.md`](docs/VET.md): white spot and fin rot (fish), soft bones and stuck shed (reptiles), skin fungus and red leg (amphibians).

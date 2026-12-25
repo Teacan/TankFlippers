@@ -6,13 +6,12 @@ namespace TF
     /// <summary>The people in Dr. Molar's practice: patients who wait, one who has stopped waiting,
     /// a nurse with a drill and somebody on the
     /// phone. Every player sees them on their own (nothing goes over the net and nothing in the game depends on them).</summary>
-    [DefaultExecutionOrder(200)]
     public class ClinicView : MonoBehaviour
     {
         class Guest
         {
             public CharRig rig;
-            public float jiggle, holdCheek, glance;
+            public float glance;
             public Vector3 look;
         }
 
@@ -49,25 +48,25 @@ namespace TF
             foreach (int i in new[] { 1, 3, 6 })
             {
                 Locations.WaitChair(i, out var p, out float yaw);
-                var g = new Guest { rig = Figure("wait" + n, 0, 520 + n * 31, p + Quaternion.Euler(0, yaw, 0) * new Vector3(0, 0.26f,
-                    0.17f), yaw), holdCheek = n == 1 ? 1 : 0,
+                var g = new Guest { rig = Figure("wait" + n, Crowd.Patient(n), p + Quaternion.Euler(0, yaw, 0) * new Vector3(0, 0.26f,
+                    0.17f), yaw),
                     look = new Vector3(0.8f, 1.05f, -3.6f) };
                 guests.Add(g);
                 n++;
             }
             var c = Locations.DentChair;
-            victim = Figure("victim", 0, 777, c + new Vector3(0, 0.4f, -0.1f), 0);
-            nurse = Figure("nurse", 3, 641, c + new Vector3(-0.72f, 0, -0.62f), 82);
-            desk = Figure("desk", 0, 903, new Vector3(2.3f, 0, 3.2f), 180);
+            victim = Figure("victim", Crowd.Patient(3), c + new Vector3(0, 0.4f, -0.1f), 0);
+            nurse = Figure("nurse", Crowd.Named(27), c + new Vector3(-0.72f, 0, -0.62f), 82);
+            desk = Figure("desk", Crowd.Named(26), new Vector3(2.3f, 0.18f, 3.2f), 180);
         }
 
-        CharRig Figure(string key, int look, int seed, Vector3 pos, float yaw)
+        CharRig Figure(string key, Person who, Vector3 pos, float yaw)
         {
             var go = new GameObject("Clinic_" + key);
             go.transform.SetParent(root, false);
             go.transform.localPosition = pos;
             go.transform.localRotation = Quaternion.Euler(0, yaw, 0);
-            var rig = CharArt.Build(go.transform, CharArt.NpcLook(look, seed), Layers.Default);
+            var rig = CharArt.Build(go.transform, CharArt.Of(who), Layers.Default);
             Sight.Add(go, 0.9f, 1.4f);
             return rig;
         }
@@ -99,6 +98,7 @@ namespace TF
             nurse.emote = drilling > 0.1f ? 4 : 0;
             nurse.hasLook = true;
             nurse.lookAt = Head(victim);
+            Pose();
         }
 
         /// <summary>Somebody's appointment, over and over: chat, drill, scream, silence.</summary>
@@ -151,25 +151,20 @@ namespace TF
             }
         }
 
-        // ------------------------------------------------------------------ poses (after the rigs' own)
-        void LateUpdate()
+        // ------------------------------------------------------------------ poses (NpcMotion does the rest)
+        void Pose()
         {
-            if (root == null || nurse == null) return;
             float fright = Mathf.Clamp01(1f - scream / 2.6f);
             for (int i = 0; i < guests.Count; i++) Sit(guests[i], i, fright);
-            Lie(victim);
-            // the drill hand works close to the mouth
-            if (nurse.armR != null && drilling > 0.05f)
-                nurse.armR.localRotation = Quaternion.Euler(-72f + Mathf.Sin(t * 31f) * 2.5f * drilling, 0, -14f + Mathf.Sin(t * 5f) * 5f);
-            if (nurse.armL != null && drilling > 0.05f) nurse.armL.localRotation = Quaternion.Euler(-64f, 0, 16f);
-        }
-
-        /// <summary>Puts a body so that its hips are at `hip` (above its own origin) and its back leans by `lean` degrees.</summary>
-        static void Hips(CharRig g, float hip, float lean, float roll)
-        {
-            var q = Quaternion.Euler(lean, 0, roll);
-            g.body.localRotation = q;
-            g.body.localPosition = new Vector3(0, hip, 0) - q * new Vector3(0, g.hip, 0);
+            victim.emote = 5;
+            victim.hasLook = false;
+            var v = victim.npc;
+            v.lying = true;
+            v.seat = 0.27f;
+            v.seatLean = -52f;
+            v.pain = step == 2 ? 1f : drilling * 0.35f;
+            // the drill works close to the mouth
+            nurse.npc.workAt = nurse.transform.InverseTransformPoint(victim.head.TransformPoint(0, 0.1f, 0.3f));
         }
 
         void Sit(Guest g, int i, float fright)
@@ -177,39 +172,21 @@ namespace TF
             var rig = g.rig;
             rig.emote = 5;
             rig.expr = fright > 0.05f ? BodyArt.ExprShocked : BodyArt.ExprNeutral;
+            var n = rig.npc;
+            n.seat = 0.28f;
+            n.seatLean = -8f;
+            n.fright = fright;
+            n.soreCheek = i == 1;
             if (scream > 3f && t > g.glance)
             {
                 // the fish, the neighbour, nothing at all
                 g.glance = t + R(3f, 8f);
                 int k = r.Next(4);
                 g.look = k < 2 ? new Vector3(0.8f, 1.05f, -3.6f) : k == 2 ? new Vector3(0, 1.4f, 3.5f) : new Vector3(-2.4f, 0.5f, -0.5f);
-                g.jiggle = r.NextDouble() < 0.5 ? 1f : 0f;
+                n.tap = r.NextDouble() < 0.5 ? 1f : 0f;
             }
             rig.hasLook = true;
             rig.lookAt = root.TransformPoint(fright > 0f ? new Vector3(-2.3f, 1.5f, -4.6f) : g.look);
-            float shiver = Mathf.Sin(t * 47f + i) * fright;
-            Hips(rig, 0.28f, -12f + 10f * fright, shiver * 1.6f);
-            float tap = Mathf.Max(0, Mathf.Sin(t * 13f + i)) * 5f * g.jiggle;
-            if (rig.legL != null) rig.legL.localRotation = Quaternion.Euler(-48f - 34f * fright, 0, -5f);
-            if (rig.legR != null) rig.legR.localRotation = Quaternion.Euler(-48f - tap - 34f * fright, 0, 5f);
-            if (rig.armL != null) rig.armL.localRotation = Quaternion.Euler(Mathf.Lerp(-34f, -128f, fright), 0, Mathf.Lerp(8f, 26f,
-                fright));
-            if (rig.armR != null)
-                rig.armR.localRotation = g.holdCheek > 0 ? Quaternion.Euler(-146f + Mathf.Sin(t * 2f) * 3f, 0, -30f)
-                    : Quaternion.Euler(Mathf.Lerp(-34f, -128f, fright), 0, Mathf.Lerp(-8f, -26f, fright));
-        }
-
-        void Lie(CharRig g)
-        {
-            g.emote = 5;
-            float pain = step == 2 ? 1f : drilling * 0.35f, kick = Mathf.Sin(t * 19f) * 26f * pain, shake = Mathf.Sin(t * 43f) * pain;
-            Hips(g, 0.27f, -52f, shake * 2.5f);
-            if (g.legL != null) g.legL.localRotation = Quaternion.Euler(-86f - Mathf.Max(0, kick), 0, -7f);
-            if (g.legR != null) g.legR.localRotation = Quaternion.Euler(-86f - Mathf.Max(0, -kick), 0, 7f);
-            // hands on the rests, or up in the air
-            if (g.armL != null) g.armL.localRotation = Quaternion.Euler(-18f - 110f * pain + shake * 12f, 0, -16f - 20f * pain);
-            if (g.armR != null) g.armR.localRotation = Quaternion.Euler(-18f - 110f * pain - shake * 12f, 0, 16f + 20f * pain);
-            g.hasLook = false;
         }
 
         // ------------------------------------------------------------------ the drill
