@@ -61,7 +61,7 @@ Tools/voice/bench.sh junk                        # broken packets must not crash
 Tools/voice/bench.sh train sp0 sp1 low0 low1 high0 high1 | python Tools/voice/learn.py   # new tables (= a new format)
 ```
 Results on 2026-12-25: error 25 dB below the voice and typically 10 dB below what can be heard, 65 to 110 kbit/s while somebody
-talks (nothing otherwise), noise in pauses down by 26 to 32 dB, the voice itself by about 1 dB, clean voices 0.0 dB; quiet, normal and
+talks (nothing otherwise), noise in pauses down by 26 to 32 dB, the voice itself by about 1 dB, clean voices by 0.4 dB at most; quiet, normal and
 shouting voices all end within 2.5 dB of each other without a single clipped sample. Opus at 96 kbit/s in the same test: error 8 to 10 dB
 below what can be heard.
 
