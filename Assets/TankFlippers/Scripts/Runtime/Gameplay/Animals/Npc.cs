@@ -33,7 +33,8 @@ namespace TF
             n.look = look;
             n.npcName = name;
             n.goal = pos;
-            n.rig = CharArt.Build(go.transform, CharArt.NpcLook(look, id * 31 + (kind == 1 ? Random.Range(0, 1000) : 0)), Layers.Default);
+            // (somebody without a look of their own is whoever goes with their name: the same person on every PC)
+            n.rig = CharArt.Build(go.transform, CharArt.Of(look > 0 ? Crowd.Named(look) : Crowd.Pick(name, id)), Layers.Default);
             var col = go.AddComponent<CapsuleCollider>();
             col.center = new Vector3(0, 0.9f, 0);
             col.height = 1.8f;
@@ -60,15 +61,9 @@ namespace TF
             n.eyeIcon = eye.transform;
             eye.SetActive(false);
             // phone prop in hand for "busy" customers
-            if (kind == 0 && n.rig.handR != null)
+            if (kind == 0 && n.rig.palmR != null)
             {
-                var pm = new MB();
-                pm.RoundBox(Vector3.zero, new Vector3(0.08f, 0.15f, 0.015f), 0.01f, new Color32(30, 30, 40, 255), 2);
-                pm.Box(new Vector3(0, 0, 0.009f), new Vector3(0.068f, 0.13f, 0.002f), Mats.Glow(new Color32(120, 200, 255, 255)));
-                var ph = Mats.MakeObj("Phone", pm.ToMesh("phone"), Mats.Vertex, n.rig.handR, false);
-                ph.transform.localPosition = new Vector3(0, -0.05f, 0.05f);
-                ph.transform.localRotation = Quaternion.Euler(-60, 0, 0);
-                n.phone = ph.transform;
+                n.phone = NpcArt.Phone(n.rig);
             }
             return n;
         }
@@ -128,7 +123,7 @@ namespace TF
                 from.y = 0;
                 rig.reactFrom = from.sqrMagnitude > 1e-4f ? from.normalized : Vector3.forward;
                 if (kind == NpcHit.Bonk)
-                    Fx.Stars(rig.head != null ? rig.head.position + Vector3.up * 0.2f : transform.position + Vector3.up * 1.9f, 10);
+                    Fx.Stars(rig.head != null ? rig.head.position + Vector3.up * 0.4f : transform.position + Vector3.up * 1.9f, 10);
             }
         }
 
@@ -163,7 +158,7 @@ namespace TF
             if (face == Face.Sputter && reactT > 0 && rig.head != null && (spitT -= dt) <= 0)
             {
                 spitT = Random.Range(0.25f, 0.6f);
-                Fx.Spray(rig.head.TransformPoint(0.01f, 0.045f, 0.16f), rig.head.forward + Vector3.up * 0.25f, 3);
+                Fx.Spray(rig.head.TransformPoint(0.01f, 0.08f, 0.24f), rig.head.forward + Vector3.up * 0.25f, 3);
             }
             bool dizzy = face == Face.Dizzy && reactT > 0 && rig.head != null;
             if (dizzy && stars == null) stars = MakeStars();
@@ -172,7 +167,7 @@ namespace TF
                 if (stars.gameObject.activeSelf != dizzy) stars.gameObject.SetActive(dizzy);
                 if (dizzy)
                 {
-                    stars.position = rig.head.TransformPoint(0, 0.3f, 0);
+                    stars.position = rig.head.TransformPoint(0, 0.5f, 0);
                     stars.rotation = Quaternion.Euler(Mathf.Sin(Time.time * 2f) * 10f, Time.time * 220f, 0);
                     stars.localScale = Vector3.one * Mathf.Clamp01(reactT / 0.4f);
                 }
@@ -305,7 +300,7 @@ namespace TF
             }
             if (rig != null)
             {
-                rig.expr = (int)face;
+                rig.expr = (int)(face == Face.Neutral && mood == 3 ? Face.Angry : face);
                 if (reactT > 0) rig.reactAge += dt; else rig.react = -1;
             }
             ReactFx(dt);
@@ -369,7 +364,7 @@ namespace TF
                 }
             }
             else rig.hasLook = false;
-            rig.emote = reactT > 0 ? 0 : mood == 0 && kind == 0 && speed == 0 ? 6 : mood == 3 ? 8 : 0;
+            rig.emote = reactT > 0 ? 0 : mood == 0 && kind == 0 && speed == 0 ? 6 : mood == 3 ? 10 : 0;
             if (phone) phone.gameObject.SetActive(rig.emote == 6);
             if (eyeIcon)
             {

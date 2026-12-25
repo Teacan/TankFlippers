@@ -232,10 +232,14 @@ namespace TF
                 {
                     FishRt lf = null;
                     foreach (var f in w.fish.Values) if (f.a.uid == lootUid) lf = f;
-                    var lhp = lf.v.transform.position;
                     int ltid = jt.id, luid = lootUid, lbid = loot.id;
-                    Cmd(x => x.B(TF.Cmd.NetCatch).I(luid).I(ltid).V(lhp));
-                    yield return new WaitForSeconds(0.3f);
+                    // (a lively fish may dodge the net a few times)
+                    for (int k = 0; k < 14 && lf.c == FC.Tank; k++)
+                    {
+                        var lhp = lf.v.transform.position;
+                        Cmd(x => x.B(TF.Cmd.NetCatch).I(luid).I(ltid).V(lhp));
+                        yield return new WaitForSeconds(0.3f);
+                    }
                     Cmd(x => x.B(TF.Cmd.NetRelease).B(0).I(lbid).V(loot.T.position));
                     yield return new WaitForSeconds(0.3f);
                 }

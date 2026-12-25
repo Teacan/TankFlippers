@@ -60,8 +60,9 @@ namespace TF
                 case "carry": yield return TestBot.CarryTest(); break;
                 case "windows": yield return TestBot.WindowsTest(); break;
                 case "packs": yield return TestBot.PacksTest(); break;
-                case "chars": yield return RunCharGallery(); break;
-                    case "heroes": yield return RunHeroGallery(); break;
+                case "chars": yield return TestBot.Chars(world); break;
+                case "folk": yield return TestBot.Townsfolk(); break;
+                case "heroes": yield return RunHeroGallery(); break;
                 case "title": yield return TestBot.Title(); break;
                 case "radio": yield return TestBot.RadioTest(); break;
                 case "radiohost": yield return TestBot.RadioLan(true); break;
@@ -310,91 +311,6 @@ namespace TF
                 yield return new WaitForSeconds(1.2f);
                 yield return Boot.Shot("hr_swim");
             }
-            Application.Quit();
-        }
-
-        /// <summary>-tf_test chars: the player characters and every NPC look in rows (front, three-quarter and
-        /// close-up shots), to review body art.</summary>
-        IEnumerator RunCharGallery()
-        {
-            Boot.SetSky(Mats.Hex("8ab8e0"), Mats.Hex("c8e0f0"), Mats.Hex("506070"), 0, 0);
-            Boot.SetLighting(new Color(1f, 0.96f, 0.9f), 1.25f, new Vector3(40, 160, 0), new Color(0.62f, 0.68f, 0.8f),
-                new Color(0.4f, 0.38f, 0.34f));
-            var floor = GameObject.CreatePrimitive(PrimitiveType.Plane);
-            floor.transform.SetParent(world, false);
-            floor.transform.localScale = new Vector3(6, 1, 3);
-            floor.GetComponent<MeshRenderer>().sharedMaterial = Mats.Toon(Mats.Hex("d8d0c4"));
-            const float RowGap = 2.6f;
-            var looks = new System.Collections.Generic.List<CharLook>();
-            for (int i = 0; i < CharArt.PlayerCount; i++) looks.Add(CharArt.PlayerLook(i));
-            for (int i = 1; i <= 15; i++) looks.Add(CharArt.NpcLook(i, 7));
-            for (int i = 0; i < 4; i++) looks.Add(CharArt.NpcLook(0, 20 + i));
-            var rigs = new System.Collections.Generic.List<CharRig>();
-            for (int i = 0; i < looks.Count; i++)
-            {
-                var holder = new GameObject("C" + i).transform;
-                holder.SetParent(world, false);
-                int pl = CharArt.PlayerCount, row = i < pl ? i / 6 : 2 + (i - pl) / 8, col = i < pl ? i % 6 : (i - pl) % 8;
-                float half = i < pl ? 2.5f : 3.5f;
-                holder.localPosition = new Vector3((col - half) * (i < pl ? 1.25f : 0.95f), 0, row * RowGap);
-                holder.localRotation = Quaternion.Euler(0, 180, 0);
-                rigs.Add(CharArt.Build(holder, looks[i], 0));
-            }
-            Boot.Cam.fieldOfView = 40;
-            for (int row = 0; row < 5; row++)
-            {
-                float z = row * RowGap;
-                // nobody in the way
-                foreach (var r in rigs) r.transform.parent.gameObject.SetActive(r.transform.parent.localPosition.z > z - 0.1f);
-                Boot.Cam.transform.position = new Vector3(0, 1.1f, z - 5.6f);
-                Boot.Cam.transform.rotation = Quaternion.Euler(4, 0, 0);
-                yield return new WaitForSeconds(0.6f);
-                yield return Boot.Shot("ch" + row + "_front");
-            }
-            foreach (var r in rigs) r.transform.parent.gameObject.SetActive(true);
-            // three-quarter view of the players, then a close-up of the first two (body detail)
-            Boot.Cam.transform.position = new Vector3(-0.2f, 1.25f, -2.6f);
-            Boot.Cam.transform.rotation = Quaternion.Euler(8, 32, 0);
-            yield return new WaitForSeconds(0.3f);
-            yield return Boot.Shot("ch3_threequarter");
-            Boot.Cam.transform.position = new Vector3(-2.5f, 1.0f, -1.5f);
-            Boot.Cam.transform.rotation = Quaternion.Euler(4, 0, 0);
-            yield return new WaitForSeconds(0.3f);
-            yield return Boot.Shot("ch4_close");
-            // side view (silhouette) and walking
-            foreach (var r in rigs) r.transform.parent.localRotation = Quaternion.Euler(0, 90, 0);
-            Boot.Cam.transform.position = new Vector3(0, 1.1f, -5.6f);
-            Boot.Cam.transform.rotation = Quaternion.Euler(4, 0, 0);
-            yield return new WaitForSeconds(0.3f);
-            yield return Boot.Shot("ch5_side");
-            foreach (var r in rigs) r.speed = 2.2f;
-            yield return new WaitForSeconds(0.45f);
-            yield return Boot.Shot("ch6_walk");
-            // swimming (a tiny diver in a tank, at full size here): the crawl, then treading water
-            for (int i = 0; i < rigs.Count; i++)
-            {
-                var r = rigs[i];
-                r.swim = 1f;
-                r.speed = 0.7f;
-                r.transform.parent.localPosition += Vector3.up * 0.55f;
-                r.transform.localPosition = Vector3.up * 0.9f;
-                r.transform.localRotation = Quaternion.Euler(75f, 0, 0);
-                r.transform.localPosition -= r.transform.localRotation * Vector3.up * 0.9f;
-            }
-            Boot.Cam.transform.position = new Vector3(-1.9f, 1.75f, -3.4f);
-            Boot.Cam.transform.rotation = Quaternion.Euler(10, 0, 0);
-            yield return new WaitForSeconds(1.2f);
-            yield return Boot.Shot("ch7_swim");
-            yield return new WaitForSeconds(0.37f);
-            yield return Boot.Shot("ch7b_swim");
-            foreach (var r in rigs)
-            {
-                r.speed = 0f;
-                r.transform.localRotation = Quaternion.Euler(12f, 0, 0);
-                r.transform.localPosition = Vector3.zero;
-            }
-            yield return new WaitForSeconds(1.2f);
-            yield return Boot.Shot("ch8_tread");
             Application.Quit();
         }
 

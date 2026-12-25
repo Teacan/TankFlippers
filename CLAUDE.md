@@ -122,7 +122,8 @@ python Tools/blender/check_out.py      # are parts of the Blender models inside 
 Tools/radio.sh                         # the radio in seven parts, one after the other, aloud (~6 min): every song audible, rotation, knobs, day / night / chase, pictures, two players in sync: RADIO OK per part, RADIO SYNC OK
 Tools/run.sh -tf_test title            # title screen screenshot + does a pointer hit every menu entry: MENU OK (-tf_ui 1.25 = another UI scale, works in every test)
 Tools/run.sh -tf_test showcase|fish    # tank showcase / fish gallery (-tf_page N)
-Tools/run.sh -tf_test chars            # every player and NPC look: front, side, three-quarter, close-up, walking (ch0..ch6)
+Tools/run.sh -tf_test chars            # everybody who isn't a player: rows, next to the players, walks, gestures, hits, sitting, faces (ch0..ch8): CHARS OK / FAIL. In parts: -tf_what cast,town,walk,ways,hits,sit,faces
+Tools/run.sh -tf_test folk             # the same people in the game: every shopkeeper at the counter, 12 walkers, shoppers (fo*): FOLK OK / FAIL
 Tools/run.sh -tf_test heroes           # the 12 playable characters: line-ups, portraits, 6 expressions, walk, sit, wave, dance, tool, swim (hr_*); -tf_from 8 / -tf_to 11 = a range, -tf_only N = one
 Tools/run.sh -tf_test pick             # character select, each character picked once (pick0..pick11)
 Tools/lan.sh                           # host + client on one PC: van ride (VAN SYNC OK), then a job; "sums" lines must be identical
@@ -400,13 +401,16 @@ Tests/               the automated tests (TestBot + one file per subject)
     `Cmd.NetCatch` (39) per fish and the server validates distance to the hoop.
 * **Art:** `MB` mesh builder (transform stack, primitives, rounded boxes), `Mats` (material cache, `Toon`,
   `Vertex`), `Tex` (procedural textures), `FishArt`, `PropArt`, `EnvArt`, `HouseArt` (building exteriors from an `ExtStyle`, yard props, neighbour houses, hedges), `VanArt` (the shop van),
-  `CharArt` (NPCs, `CharRig` animation, names / colours of the 12 players; lofted torso, clothing by `CharLook.top`),
+  `CharArt` (builds a figure from a `CharLook`, names / colours of the 12 players; `CharRig` = what the game sets on it: speed, emote, expr, react, lookAt),
+  `Crowd` / `NpcArt` / `NpcMotion` (everybody who isn't a player: `Crowd.cs` = the list, `cast` 1–27 with a name (= `look` in jobs, keepers and the net) and 52 passers-by put together from pieces;
+  `NpcArt` turns the Blender models `N_*` into one skinned mesh, paints it (a vertex's uv.x = its slot in `Slots`) and gives it eyes and mouths; `NpcMotion.Step` = walk, knees, elbows, hands (`Reach…`), habits and idle
+  gestures). A new person = a function in `Tools/blender/n_*.py`, a row in `Crowd.cs`; look at it with `chars -tf_what cast`. Customers get theirs from `Crowd.Pick(name, id)`: same on every PC),
   `HeroArt` / `Heroes` / `HeroesStreet` / `HeroRig` (the 12 player characters: `CharLook.hero` picks a builder, 0-7 in `Heroes.cs`, 8-11 in `HeroesStreet.cs`; `HeroArt` has the
   kit: `Body` lofts with colour `Band`s, `Soft`, `Curve`, `Decal`, `Skull`, `Eyes`, `Faces`; `HeroRig` has spring bones, the
   living face, bubbles and the bowl pilot). A new character = a builder, a row in `CharArt` (name, blurb, colour, look), `PlayerCount`,
   a `case` in `HeroArt.Build`, and a `CrewSpot` in `Menus` (the title is a crew photo: `Seated` sit in front, only `Standing` ones wave).
   A beak or a jaw is `Face.own` (built per expression),
-  `BodyArt` (`CharLook`, heads with jaw / nose / irises, hair, beards, five-finger `Hand` and `GripHand` around
+  `BodyArt` (`CharLook`, expressions, five-finger `Hand` and `GripHand` around
   a pole), `ToolArt` (viewmodels), `GearArt` (world tools, water trailer, nozzles), `TankView`, `Fx` (particles).
   `MB.Clear()` + `MB.Fill(mesh)` rebuild a mesh in place (the hose tube is rebuilt every frame).
 * **UI** (`UI/`), the look is "wet and inked": `Skin` = the kit everything is built from: `Glass` (dark tank glass, HUD), `PaperCard`,

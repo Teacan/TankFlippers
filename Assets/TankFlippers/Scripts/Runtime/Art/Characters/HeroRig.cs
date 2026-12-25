@@ -15,17 +15,18 @@ namespace TF
             public Vector3 tip;
             public float k, d, max, sway, freq, phase;
             public Vector3 pos, vel, lastTarget;
-            public bool init;
+            public bool init, hangs;
         }
 
         readonly List<Bone> bones = new List<Bone>();
 
-        /// <summary>tip = where the end of the part is in the bone's own space. sway = idle waving in degrees.</summary>
+        /// <summary>tip = where the end of the part is in the bone's own space. sway = idle waving in degrees. hangs = it hangs down as the
+        /// figure stands, whatever the limb it is on does (a bag on an arm).</summary>
         public void Add(Transform t, Vector3 tip, float stiff = 110f, float damp = 9f, float maxDeg = 35f, float sway = 0f,
-            float freq = 1.5f, float phase = 0f)
+            float freq = 1.5f, float phase = 0f, bool hangs = false)
         {
             bones.Add(new Bone { t = t, rest = t.localRotation, tip = tip, k = stiff, d = damp, max = maxDeg, sway = sway, freq = freq,
-                phase = phase });
+                phase = phase, hangs = hangs });
         }
 
         void OnEnable()
@@ -46,7 +47,7 @@ namespace TF
                 if (b.sway > 0)
                     q *= Quaternion.Euler(Mathf.Sin(now * b.freq + b.phase) * b.sway, 0,
                         Mathf.Cos(now * b.freq * 0.77f + b.phase * 1.7f) * b.sway);
-                var restRot = b.t.parent.rotation * q;
+                var restRot = (b.hangs ? transform : b.t.parent).rotation * q;
                 var restDir = restRot * b.tip;
                 float len = b.tip.magnitude * sc;
                 var pivot = b.t.position;

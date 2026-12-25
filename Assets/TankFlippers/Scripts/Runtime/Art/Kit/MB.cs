@@ -61,6 +61,9 @@ namespace TF
         /// <summary>Triangle indices so far in the current sub-mesh; with <see cref="FlipFrom"/> for mirrored parts.</summary>
         public int TriCount => subs[sub].Count;
 
+        /// <summary>The corners of all triangles of the first sub-mesh.</summary>
+        public List<int> Tris => subs[0];
+
         /// <summary>Turns round every triangle added since <paramref name="start"/>: a part built under a mirroring Push
         /// (a left hand) comes out inside out otherwise, and only its far side is drawn.</summary>
         public void FlipFrom(int start)

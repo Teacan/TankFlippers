@@ -1,4 +1,5 @@
 using System.Collections;
+using System.Collections.Generic;
 using UnityEngine;
 
 namespace TF
@@ -344,8 +345,7 @@ namespace TF
                 yield break;
             }
             cust.goal = cust.transform.position;
-            int faces = cust.rig.faces != null ? cust.rig.faces.Length : 0;
-            Log("customer " + cust.npcName + " expressions " + faces);
+            var faces = new HashSet<Mesh>();
             // close-up of the face, one shot per expression
             var headP = cust.rig.head.position + cust.rig.head.up * 0.12f;
             var fwd = cust.transform.forward;
@@ -359,6 +359,8 @@ namespace TF
                 stand.y = World.I.root.position.y;
                 yield return LookFrom(stand, headP);
                 yield return Boot.Shot("e0" + f + "_" + (Face)f);
+                foreach (var mf in cust.rig.head.GetComponentsInChildren<MeshFilter>())
+                    if (mf.sharedMesh != null && mf.sharedMesh.name.StartsWith("face")) faces.Add(mf.sharedMesh);
             }
             // body language: each hit kind from the player's side, shot mid-reaction from a few metres
             NpcHit[] kinds = { NpcHit.Bonk, NpcHit.Spray, NpcHit.Spray, NpcHit.Spray, NpcHit.Shove, NpcHit.FishSlap };
@@ -376,7 +378,8 @@ namespace TF
                 yield return Boot.Shot("e1" + i + "_" + kinds[i] + "_" + fs[i]);
                 yield return new WaitForSeconds(2.4f - at[i]);
             }
-            Log("wet after sprays " + cust.wet.ToString("0.00") + (faces == 6 && cust.wet > 0.3f ? "  FACES OK" : "  FACES FAIL"));
+            Log("customer " + cust.npcName + " expressions " + faces.Count);
+            Log("wet after sprays " + cust.wet.ToString("0.00") + (faces.Count == 6 && cust.wet > 0.3f ? "  FACES OK" : "  FACES FAIL"));
             Session.Leave(false);
             yield return new WaitForSeconds(0.5f);
             Application.Quit();

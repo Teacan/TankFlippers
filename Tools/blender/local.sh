@@ -7,4 +7,4 @@ printf 'TF_TOOLS=r"%s"\nCLEAR=False\nWHAT=[%s]\nSHOT="%s"\nRES=%s\nPER=%s\nVIEWS
 cat Tools/blender/run.py >> $f; echo 'print("RESULT", result)' >> $f
 [ -n "$BLEND" ] && { echo >> $f; cat Tools/blender/save.py >> $f; echo 'print("SAVED", result)' >> $f; }
 export BLENDER_USER_RESOURCES="$(cygpath -w "$PWD/Tools/out/blender/user")"
-nice -n 10 "${BLENDER_EXE:-/e/SteamLibrary/steamapps/common/Blender/blender.exe}" --background ${BLEND:+Tools/blender/$BLEND} --python $f 2>&1 | grep -E "RESULT|SAVED|Error|error" ; rm -f $f
+nice -n 10 "${BLENDER_EXE:-/e/SteamLibrary/steamapps/common/Blender/blender.exe}" --background ${BLEND:+Tools/blender/$BLEND} --python $f 2>&1 | grep -E "RESULT|SAVED|COUNT|Error|error" ; rm -f $f

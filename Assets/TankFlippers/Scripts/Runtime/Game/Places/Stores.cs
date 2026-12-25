@@ -187,7 +187,7 @@ namespace TF
             {
                 foreach (var s in FishDB.All) if (s.cat == FishCat.Normal && s.rarity == Rarity.Rare && s.water != Water.Brackish)
                 {
-                    rare[0] = s;
+                    if (s.critter == null) rare[0] = s;
                     if (r.NextDouble() < 0.3) break;
                 }
             }
@@ -279,7 +279,7 @@ namespace TF
             var counter = new MB();
             TownArt.CounterTill(counter, 3.2f, C("1a8a9a"), C("f4f0e4"));
             EnvArt.Obj("Counter", counter, root, new Vector3(X0 + 2.7f, 0, 1.2f), 90);
-            info.keepers.Add(new Keeper { pos = new Vector3(X0 + 1.5f, 0, 1.2f), yaw = 90, look = 3, store = StoreFish,
+            info.keepers.Add(new Keeper { pos = new Vector3(X0 + 1.5f, 0, 1.2f), yaw = 90, look = 20, store = StoreFish,
                 lines = new[] { "Welcome to Reef & Ripple!", "Bags are free. Fish are not.", "Please don't tap the glass.",
                     "Fresh stock every morning!", "Hold a bag and buy more of the same: same bag!" } });
             Label(root, "Buy fish right out of the tanks. Same fish again? Same bag!", new Vector3(X0 + 0.12f, 2.3f, 1.2f), 90, 0.16f,
@@ -407,14 +407,14 @@ namespace TF
             desk.Disc(new Vector3(0.6f, 1.5f, 0.05f), 0.11f, 14, Vector3.up, G("fff0c0"));
             for (int i = 0; i < 4; i++) desk.Sphere(new Vector3(0.1f + i * 0.12f, 1.0f, 0.2f), 0.03f, TownArt.CarColors[i], 4, 6);
             Station(root, IK.RepairDesk, desk, info.repairDesk, 180, "PARTS COUNTER", H("ffd040"));
-            info.keepers.Add(new Keeper { pos = info.repairDesk + new Vector3(0, 0, 1.0f), yaw = 180, look = 5, store = StoreElectro,
+            info.keepers.Add(new Keeper { pos = info.repairDesk + new Vector3(0, 0, 1.0f), yaw = 180, look = 21, store = StoreElectro,
                 lines = new[] { "Broken pump? Hand it over.", "I fix anything that hums.",
                     "Bring broken gear here, I'll fix it on the spot.", "Don't lick the batteries." } });
             // till by the door
             var till = new MB();
             TownArt.CounterTill(till, 2.6f, C("2a2c34"), C("ffd040"));
             EnvArt.Obj("Counter", till, root, new Vector3(-62.0f, 0, 30.2f), 90);
-            info.keepers.Add(new Keeper { pos = new Vector3(-63.2f, 0, 30.2f), yaw = 90, look = 7, store = StoreElectro,
+            info.keepers.Add(new Keeper { pos = new Vector3(-63.2f, 0, 30.2f), yaw = 90, look = 22, store = StoreElectro,
                 lines = new[] { "Welcome to Sparky's!", "If it hums, we sell it.", "Batteries not included. Ever.",
                     "Cheaper than online, and no waiting!" } });
             // the workshop where hopeless cases go, in the back corner
@@ -516,7 +516,7 @@ namespace TF
             cmb.Box(new Vector3(-0.3f, 1.35f, 0), new Vector3(0.7f, 0.45f, 0.04f), C("1a1a22"));
             cmb.Box(new Vector3(-0.3f, 1.35f, 0.022f), new Vector3(0.62f, 0.37f, 0.005f), G("40e0ff"));
             Station(root, IK.TankCounter, cmb, info.tankCounter, 90, "CUSTOM TANKS", H("40e0ff"));
-            info.keepers.Add(new Keeper { pos = info.tankCounter + new Vector3(-1.0f, 0, 0), yaw = 90, look = 9, store = StoreGlass,
+            info.keepers.Add(new Keeper { pos = info.tankCounter + new Vector3(-1.0f, 0, 0), yaw = 90, look = 23, store = StoreGlass,
                 lines = new[] { "Welcome to Glass Act!", "Any size, any style. Tell me your dream tank.",
                     "Custom tanks are built while you wait.", "Mind the silicone, it's still wet." } });
             // workshop: glass rack, cutting table, the build bay where orders come together
@@ -538,7 +538,7 @@ namespace TF
             EnvArt.Obj("PickupPad", pad, root, info.glassBay, 0, false);
             Label(root, "PICK-UP", info.glassBay + new Vector3(0, 0.02f, 0.9f), 0, 0.2f, H("ffd040")).transform.localRotation =
                 Quaternion.Euler(90, 180, 0);
-            info.keepers.Add(new Keeper { pos = new Vector3(123.9f, 0, -8.9f), yaw = -135, look = 11, store = StoreGlass,
+            info.keepers.Add(new Keeper { pos = new Vector3(123.9f, 0, -8.9f), yaw = -135, look = 24, store = StoreGlass,
                 lines = new[] { "Measure twice, cut once.", "Silicone is drying. Don't poke it.",
                     "Your tank will be on the pad when it's done.", "I've cut myself zero times. Today." } });
             EnvArt.Obj("Crate", EnvArt.Crate(new Vector3(1.0f, 0.8f, 1.0f), C("b08850")), root, new Vector3(126.5f, 0, -12.6f), 10);

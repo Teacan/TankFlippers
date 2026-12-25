@@ -75,6 +75,18 @@ Animals of the shore, pool fish and 28 pieces for land and water ([`docs/VIVARIU
 `g_goofy.py` = Snorkel Bass, Taxi Boxfish, Caravan Tortoise, Viking Dragon, Lifeguard Frog, Handbag Caiman. `dress(module, function, name)` builds an animal of another script and hands over the model
 before it is exported: the way to put an existing animal in a costume. `repaint` colours over its coat, `words` sets block letters from boxes (sharp on a small skin).
 
+## Everybody who isn't a player (`n_kit.py`, `n_cast.py`, `n_shops.py`, `n_people.py`, `people.blend`)
+
+`n_kit.py` = the kit: `Folk(name, palette)` with `frame` (heights of the joints), `trunk`, `arm`, `leg`, `cloth` (skirts and coats: a spring bone, below the hip they go along with the legs), `head`, `nose`, `on_head`, `patch`, `button`,
+`glasses`. Paint is a slot (`SLOTS`), not a colour: the game chooses the colours of the passers-by. Everything is made of soft volumes, few and big (the game inks every small bump black).
+`n_cast.py` (looks 1–19) and `n_shops.py` (20–27) = one function per person, `n_people.py` = bodies `b_…`, heads `f_…`, hair `h_…`, hats `c_…`, beards `w_…`, glasses `g_…`. The eyes and the mouth of a picture are stand-ins, the
+game makes living ones at `@eye` and `@mouth`.
+
+```bash
+EXTRA="n_kit n_cast n_shops n_people" Tools/blender/local.sh "$PWD/Tools/out/a.png" 4 "((22,8),)" "(1600,900)" n_cast.edna n_people.b_tee   # build, export, picture
+"$BLENDER_EXE" --background --python Tools/blender/n_save.py     # everybody into people.blend (exports nothing), then scrub.py people.blend
+```
+
 ## Measures
 
 A piece is in metres, seen from the front (x to the right, y away from you), standing on z = 0 with its foot about 2 cm deep in the floor. Keep it under ~25 k triangles: moss cards add up.
