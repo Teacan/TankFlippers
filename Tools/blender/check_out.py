@@ -6,6 +6,9 @@ import numpy as np
 
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "../../Assets/TankFlippers/Resources/Terra")
 SHEETS = ("TBeachChair", "THammock", "TTent", "TWaterBowl", "TJungleRuin")  # cloth, a water surface, a splinter: no closed shells to measure
+# Animals wear cloth, fins and window panes: thin sheets with an open edge, which measure as nothing in particular. So many triangles are those.
+THIN = {"ChiliRasbora": 30, "CountCrabula": 816, "FrilledDragon": 672, "FrogPrince": 308, "Halfbeak": 30, "MarbledHatchetfish": 112, "Mudskipper": 128,
+        "SilverMono": 30, "SnorkelBass": 48, "SplashTetra": 60, "TaxiBoxfish": 396}
 
 
 def load(path):
@@ -59,10 +62,10 @@ if __name__ == "__main__":
     for f in sorted(glob.glob(ROOT + "/*.bytes")):
         name = os.path.basename(f)[:-6]
         m = load(f)
-        if names and name not in names or name in SHEETS or m is None or m[2] & 4:
+        if names and name not in names or name in SHEETS or m is None:
             continue
         b = bad_shells(m[0], m[1])
-        if len(b):
+        if len(b) > THIN.get(name, 0):
             n += 1
             print(name, len(b), "of", len(m[1]), "triangles inside out, e.g. at", np.round(m[0][m[1][b[0], 0]], 2).tolist())
     print("INSIDE OUT", n, "OK" if n == 0 else "FAIL")
