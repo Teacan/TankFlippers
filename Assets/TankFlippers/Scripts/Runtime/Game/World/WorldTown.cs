@@ -297,11 +297,22 @@ namespace TF
             S_Van();
         }
 
+        /// <summary>Server: something thrown hit the van: in it goes, exactly as if it had been carried over ([E]). What doesn't belong
+        /// in there bounces off as from any wall. True when it's gone.</summary>
+        bool ThrownIntoVan(PropRt p, Collider hit)
+        {
+            if (hit == null || p.thrower == NoOne || NetPlayer.Get(p.thrower) == null) return false;
+            var st = hit.GetComponentInParent<Interact>();
+            if (st == null || st.kind != IK.Van) return false;
+            if (AtShop) { VanStash(p.thrower, p); return !props.ContainsKey(p.id); }
+            return locId != 0 && PackIntoVan(p.thrower, p);
+        }
+
         void VanStash(ulong from, PropRt held)
         {
             var np = NetPlayer.Get(from);
             if (np == null || !AtShop) return;
-            if (Vector3.Distance(np.transform.position, vanPos) > 7f) return;
+            if (Vector3.Distance(np.transform.position, vanPos) > (held.holder == from ? 7f : 20f)) return;
             if (held.def.model == PM.CleanTable)
             {
                 S_Toast("Fold the table up first (hold [F]), then it fits in the van.", ToastKind.Info, from);
@@ -480,6 +491,7 @@ namespace TF
             }
             Meta.I.money -= cost;
             S_Stat(Stat.Spent, cost);
+            Meta.I.fresh.Remove(d.id);
             if (d.cat == ItemCat.Supply)
             {
                 int idx = ItemDB.SupplyIdx(d.id);

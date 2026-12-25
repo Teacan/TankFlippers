@@ -75,8 +75,15 @@ namespace TF
             var tex = Tex.Noisy(grassA, grassB, 6f, 11, "grass" + ColorUtility.ToHtmlStringRGB(grassA));
             var m = Mats.Toon(Color.white, tex, false, 0.1f, 0.02f, "grass" + ColorUtility.ToHtmlStringRGB(grassA));
             m.SetTextureScale(Mats._BaseMap, new Vector2(0.5f, 0.5f));
+            lawns.Add(m);
             return m;
         }
+
+        static readonly HashSet<Material> lawns = new HashSet<Material>();
+
+        /// <summary>Does something grow on this ground: 1 a lawn, 2 wild land, 3 the far hills (nothing), 0 it isn't ground at
+        /// all.</summary>
+        public static int LawnKind(Material m) => m == landTex ? 2 : m == landFlat ? 3 : lawns.Contains(m) ? 1 : 0;
 
         /// <summary>Extra lawn (with a collider) around the lot so the world doesn't end behind the house.</summary>
         static void Ground(Transform root, Rect r, Color grassA, Color grassB)
@@ -117,16 +124,15 @@ namespace TF
             return go;
         }
 
-        /// <summary>Lawn grass: clumps from the nature pack (lit) or the procedural blades (unlit, so the outline pass
-        /// doesn't ink every blade). One number from `rng` either way.</summary>
+        /// <summary>Lawn grass that is always there, clumps from the nature pack (without it the <see cref="Meadow"/> round the player
+        /// does it all).
+        /// One number from `rng` either way.</summary>
         static void Tufts(Transform root, string name, System.Random rng, Rect area, int count, Color32 tb, Color32 tt,
             System.Func<float, float, bool> ok)
         {
             var r = new System.Random(rng.Next());
             var pk = NatureArt.Lawn(r, area, count / 3, ok);
-            if (pk != null) { Mats.MakeObj(name, pk.ToMesh(name), Mats.Vertex, root, false); return; }
-            var t = HouseArt.GrassTufts(r, area, count, tb, tt, ok);
-            Mats.MakeObj(name, t.ToMesh(name), Mats.Particle(null, false), root, false);
+            if (pk != null) Mats.MakeObj(name, pk.ToMesh(name), Mats.Vertex, root, false);
         }
 
         public static MB TrashBin(Color32 c)

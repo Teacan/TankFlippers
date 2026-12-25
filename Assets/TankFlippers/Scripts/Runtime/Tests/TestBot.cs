@@ -30,6 +30,23 @@ namespace TF
             HUD.CloseAllPopups();
         }
 
+        /// <summary>The old floor out: sweeps it up and takes every full dustpan away (at the end the last one too).</summary>
+        static IEnumerator SweepOut(TankRt t, string shot = null)
+        {
+            var w = World.I;
+            int tid = t.id;
+            for (int k = 0; k < 40 && t.gravelOut < 1f; k++)
+            {
+                Cmd(x => x.B(TF.Cmd.Scoop).I(tid));
+                yield return new WaitForSeconds(0.08f);
+                if (k == 3 && shot != null) yield return Boot.Shot(shot);
+                var pan = w.HeldBy(NetBoot.LocalId);
+                if (pan != null && pan.def.id == ItemDB.Dustpan && pan.count >= 100) w.S_RemoveProp(pan);
+            }
+            var last = w.HeldBy(NetBoot.LocalId);
+            if (last != null && last.def.id == ItemDB.Dustpan) w.S_RemoveProp(last);
+        }
+
         static IEnumerator LookFrom(Vector3 pos, Vector3 target)
         {
             var d = target - (pos + Vector3.up * NetPlayer.EyeH);

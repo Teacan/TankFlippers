@@ -259,6 +259,25 @@ namespace TF
             foreach (var l in Lots) pads.Add(new Pad { r = l.pad, h = l.at.y });
         }
 
+        /// <summary>Bushes along the walls of a house and in the corners of its garden.</summary>
+        static void HouseBushes(Lot l, Quaternion q, System.Random r)
+        {
+            float Rf() => (float)r.NextDouble();
+            void At(float x, float z, float size)
+            {
+                var p = G3(l.at + q * new Vector3(x, 0, z), -0.05f);
+                NatureArt.Bush(Plot(p), r, p, size);
+            }
+            for (float x = l.b.min.x + 0.5f; x < l.b.max.x - 0.3f; x += 1.0f + Rf() * 0.9f)
+                if (Mathf.Abs(x - l.doorX) > 1.5f && Rf() < 0.7f) At(x, l.b.max.z + 0.5f, 0.55f + Rf() * 0.2f);
+            foreach (float k in new[] { -1f, 1f })
+                for (float z = l.b.min.z; z < l.b.max.z - 1f; z += 1.6f + Rf() * 2f)
+                    if (Rf() < 0.45f) At(k > 0 ? l.b.max.x + 0.55f : l.b.min.x - 0.55f, z, 0.6f + Rf() * 0.35f);
+            for (int i = 0, n = 2 + r.Next(4); i < n; i++)
+                At(Mathf.Lerp(l.b.min.x - 0.6f, l.b.max.x + 0.6f, Rf()), l.b.min.z - 0.9f - Rf() * Mathf.Max(0.2f, LotBack - 1.4f), 0.7f
+                    + Rf() * 0.5f);
+        }
+
         // ------------------------------------------------------------------ building them
         static System.Collections.IEnumerator Buildings(Transform root, System.Random rng)
         {
@@ -303,6 +322,7 @@ namespace TF
                             EnvArt.Obj("Hedge", HouseArt.Hedge(hl, 0.6f, 0.5f, r, C("4a8a3a")), root, hp, l.yaw, false, HouseArt.HedgeMat);
                         }
                     }
+                    HouseBushes(l, q, new System.Random(r.Next()));
                     if (!l.slope && r.NextDouble() < 0.6 && Mathf.Abs(l.doorX) + 4.2f < l.w * 0.5f + 1f)
                         ParkedCar(G3(door + q * new Vector3(l.doorX > 0 ? -4.2f : 4.2f, 0, 2.9f)), l.yaw + (r.NextDouble() < 0.5 ? 0 : 180),
                             r);

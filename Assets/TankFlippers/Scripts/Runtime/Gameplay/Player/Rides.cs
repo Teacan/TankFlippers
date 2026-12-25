@@ -86,6 +86,11 @@ namespace TF
         /// <summary>Leaves on the water (and the turtles' raft): their origin is the water line.</summary>
         public static bool Afloats(PM m) => m == PM.S_Frogbit || m == PM.S_TurtleRaft || m >= PM.S_PondLily && m <= PM.S_GiantPad;
 
+        /// <summary>Never sinks: put it into any water and it pops up (frogbit, and above all the duck).</summary>
+        public static bool Buoyant(PM m) => Afloats(m) || m == PM.RubberDuck;
+        /// <summary>How deep it sits in the water.</summary>
+        public static float Draft(PM m) => Afloats(m) ? 0f : KindOf(m).draft;
+
         /// <summary>The ride of a placed decor prop: only the right models, and only if it's the right size for a tiny diver
         /// (9 to 50 cm across).</summary>
         public static RideKind KindOf(PropRt p)
@@ -556,11 +561,13 @@ namespace TF
                 scanT = 0.5f;
                 afloat.Clear();
                 foreach (var p in w.props.Values)
-                    if (p.count == 1 && p.holder == World.NoOne && p.tank >= 0 && p.slot < 0 && Floats(p.def.model)) afloat.Add(p.id);
+                    if (p.holder == World.NoOne && p.tank >= 0 && p.slot < 0 && (Buoyant(p.def.model) || p.count == 1
+                        && Floats(p.def.model)))
+                        afloat.Add(p.id);
             }
             foreach (var id in afloat)
             {
-                if (!w.props.TryGetValue(id, out var p) || p.v == null || p.holder != World.NoOne || p.tank < 0 || p.count != 1) continue;
+                if (!w.props.TryGetValue(id, out var p) || p.v == null || p.holder != World.NoOne || p.tank < 0) continue;
                 if (w.RiderOf(id) != World.NoOne || !w.tanks.TryGetValue(p.tank, out var t) || t.v == null) continue;
                 var k = KindOf(p.def.model);
                 var tv = t.v;
@@ -578,12 +585,98 @@ namespace TF
                 float bob = Time.time * 1.9f + id * 1.7f;
                 float surf = tv.FloatLocal - k.draft * sc;
                 bool floating = surf > ground + 0.002f;
+                if (Buoyant(p.def.model) && floating) Shove(w, p, t, ref lp, surf, dt);
                 lp.y = Mathf.Lerp(lp.y, floating ? surf + Mathf.Sin(bob) * 0.0012f : ground, 1 - Mathf.Exp(-3f * dt));
                 var q = p.T.rotation * Quaternion.Inverse(k.fix) * Quaternion.Euler(0, -k.yawOff, 0);
                 var rock = floating ? Quaternion.Euler(Mathf.Sin(bob * 0.9f) * 1.6f, 0, Mathf.Sin(bob * 0.7f) * 2.2f) : Quaternion.identity;
                 p.T.SetPositionAndRotation(tt.TransformPoint(lp),
                     Quaternion.Euler(0, q.eulerAngles.y, 0) * rock * Quaternion.Euler(0, k.yawOff, 0) * k.fix);
             }
+        }
+
+        class Bob
+        {
+            public Vector3 vel, sent;
+            public float spin, squeak, still;
+            public bool moved;
+        }
+
+        readonly Dictionary<int, Bob> bobs = new Dictionary<int, Bob>();
+
+        /// <summary>The duck gets out of nobody's way: a net, a brush or a diver pushes it across the water, it bumps off the glass,
+        /// turns, squeaks and drifts to a stop. Every peer moves its own; when it lies still the server tells them where.</summary>
+        void Shove(World w, PropRt p, TankRt t, ref Vector3 lp, float surf, float dt)
+        {
+            if (!bobs.TryGetValue(p.id, out var b)) bobs[p.id] = b = new Bob { sent = lp };
+            var tv = t.v;
+            float r = Radius(p);
+            b.squeak -= dt;
+            foreach (var np in NetPlayer.All)
+            {
+                if (np == null) continue;
+                bool tiny = w.TinyState(np.OwnerClientId) == World.TinyTank;
+                if (tiny)
+                {
+                    var dl = tv.WorldToLocal(np.transform.position);
+                    if (Mathf.Abs(dl.y - surf) < 0.09f) Bump(b, tv, ref lp, dl, r + 0.03f, 0.25f, dt);
+                    continue;
+                }
+                if (!np.toolEngaged || !tv.InsideTank(np.AimPoint, 0.02f)) continue;
+                // (the hoop near the surface, or the pole that goes down to it)
+                var hoop = tv.WorldToLocal(np.AimPoint);
+                bool net = np.tool == (int)ToolId.Net;
+                float under = surf - hoop.y;
+                if (under < (net ? 0.13f : 0.08f)) Bump(b, tv, ref lp, hoop, r + (net ? 0.1f : 0.05f), 0.7f, dt);
+                else
+                {
+                    var d = tv.transform.InverseTransformDirection(
+                        WorldTool.PoleDir(tv, np.AimPoint, np.transform.position + Vector3.up * 1.5f, out _));
+                    if (d.y > 0.05f) Bump(b, tv, ref lp, hoop + d * (under / d.y), r + 0.015f, 0.7f, dt);
+                }
+            }
+            b.vel.y = 0;
+            if (b.vel.sqrMagnitude > 1e-7f)
+            {
+                var to = lp + b.vel * dt;
+                float hx = tv.spec.size.x * 0.5f - r - 0.01f, hz = tv.spec.size.z * 0.5f - r - 0.01f, zb = -hz + tv.backInset;
+                if (Mathf.Abs(to.x) > hx) { to.x = Mathf.Clamp(to.x, -hx, hx); b.vel.x *= -0.55f; b.spin += b.vel.z * 300f; }
+                if (to.z > hz || to.z < zb) { to.z = Mathf.Clamp(to.z, Mathf.Min(zb, hz),
+                    hz); b.vel.z *= -0.55f; b.spin -= b.vel.x * 300f; }
+                // (the bank of a pool: it doesn't waddle ashore)
+                if (tv.Viv && tv.BedY(to.x, to.z) > surf) { b.vel *= -0.5f; to = lp; }
+                to.y = lp.y;
+                lp = to;
+                b.vel *= Mathf.Exp(-1.3f * dt);
+                p.T.Rotate(0, b.spin * dt, 0, Space.World);
+                b.spin *= Mathf.Exp(-1.6f * dt);
+                b.moved = true;
+            }
+            if (!NetBoot.IsServer || !b.moved || b.vel.magnitude > 0.012f) { b.still = 0; return; }
+            b.vel = Vector3.zero;
+            b.still += dt;
+            if (b.still < 0.6f) return;
+            b.moved = false;
+            if ((lp - b.sent).sqrMagnitude < 0.0004f) return;
+            b.sent = lp;
+            w.S_Settle(p, tv.LocalToWorld(lp));
+        }
+
+        static void Bump(Bob b, TankView tv, ref Vector3 lp, Vector3 by, float reach, float power, float dt)
+        {
+            var d = lp - by;
+            d.y = 0;
+            float m = d.magnitude;
+            if (m >= reach) return;
+            var n = m > 1e-3f ? d / m : Vector3.right;
+            lp += n * Mathf.Min(reach - m, dt * 0.9f);
+            float into = Vector3.Dot(b.vel, n);
+            if (into < power * 0.45f) b.vel += n * (power * 0.45f - into);
+            b.spin += Mathf.Sign(n.x * n.z + 0.01f) * 160f * dt * 6f;
+            if (b.squeak > 0) return;
+            b.squeak = 0.7f;
+            var at = tv.LocalToWorld(lp);
+            Fx.Ring(at, 0.14f);
+            Sfx.At(SfxId.Squeak, at, 0.22f, Random.Range(1.5f, 1.9f));
         }
 
         /// <summary>Dust behind the car, bubbles from the propeller, a bow wave and wake on the boats, sparkles under the UFO.</summary>

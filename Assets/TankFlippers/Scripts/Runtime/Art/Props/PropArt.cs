@@ -41,7 +41,7 @@ namespace TF
 
         /// <summary>A model from Blender (terrariums): it has the enum's name in Resources/Terra.</summary>
         public static bool IsBlend(PM m) => m >= PM.TCorkTunnel && m <= PM.CritterBox || m == PM.TCritterMix || m == PM.TPoolPump
-            || m == PM.TRiverPump || IsNatural(m);
+            || m == PM.TRiverPump || m >= PM.TSipBowl && m <= PM.TDustpan || IsNatural(m);
         /// <summary>A piece of an aquascape: real textures (NatArt) instead of flat colours, and a hull of its own to touch.</summary>
         public static bool IsNatural(PM m) => m >= PM.S_ZenStones && m <= PM.S_MMiniChristmas || m >= PM.S_Waterfall && m <= PM.S_GiantPad;
 
@@ -201,7 +201,8 @@ namespace TF
                 case PM.FloorShells: case PM.FloorSlate:
                 case PM.FloorBark: case PM.FloorMarbles: case PM.FloorZen: case PM.FloorGlacier: case PM.FloorGold:
                 case PM.TFCoco: case PM.TFDesert: case PM.TFForest: case PM.TFCork: case PM.TFMud: case PM.TFBeech: case PM.TFLeca:
-                case PM.FAquaSand: case PM.FGardenSand: case PM.FAquaSoil: case PM.FBrook: case PM.FBlackEarth: BuildGravelBag(mb, m); break;
+                case PM.FAquaSand: case PM.FGardenSand: case PM.FAquaSoil: case PM.FBrook: case PM.FBlackEarth: BuildGravelBag(mb,
+                    m); break;
                 case PM.FloorMoss: case PM.FloorGrass: case PM.FloorClover: case PM.FloorSeagrass: case PM.TFSphagnum: case PM.TFCarpet:
                 case PM.TFPaper: BuildSoftFloorSample(mb, m); break;
                 case PM.FloorTiles: case PM.FloorPlanks: BuildFloorSample(mb, m); break;

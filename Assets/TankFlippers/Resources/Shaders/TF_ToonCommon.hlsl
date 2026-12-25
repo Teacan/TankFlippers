@@ -28,7 +28,8 @@ CBUFFER_START(UnityPerMaterial)
     half _SwimAmp;
     half _SwimFreq;
     half _SwimSpeed;
-    half _SwimPhase;
+    float _SwimPhase;
+    half _SwimBend;
     half _SwimHead;
     half _SwimTail;
     half _FlapAmp;
@@ -70,9 +71,11 @@ float3 TF_Deform(float3 posOS, float alpha)
     posOS.y = max(posOS.y, _FloorY);
     float denom = max(0.0001, _SwimHead - _SwimTail);
     float t = saturate((_SwimHead - posOS.z) / denom);
-    float w = t * t * 0.85 + 0.15 * t;
+    // how far each part of a fish swings while it swims (measured on real ones): the head a little, the shoulders least, the tail most
+    float w = 0.2 - 0.825 * t + 1.625 * t * t;
+    // (whoever changes the speed of a beat has to add up the phase himself and leave the speed at 0: time x speed jumps)
     float ph = _Time.y * _SwimSpeed + _SwimPhase;
-    posOS.x += sin(ph + posOS.z * _SwimFreq) * _SwimAmp * w;
+    posOS.x += sin(ph + posOS.z * _SwimFreq) * _SwimAmp * w + _SwimBend * (t - 0.4) * (t - 0.4);
     // flap (rays / pectoral wings): bend tips up/down with distance from centre line
     posOS.y += sin(ph * 0.5 + posOS.z * 2.0) * _FlapAmp * posOS.x * posOS.x * 4.0;
     return posOS;

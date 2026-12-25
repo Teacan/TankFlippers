@@ -14,6 +14,11 @@ namespace TF
         public Quaternion armTargetL = Quaternion.identity;
         public Transform palmR, palmL, fistR; // markers on each hand: the palm's centre, the middle of the fist
         public float height = 1.75f;
+        /// <summary>What this body was built from (its voice goes with it), and how long it goes on talking.</summary>
+        public CharLook made;
+        public float talkT;
+        /// <summary>In pain (an arm short, HurtView): it shows on the face, and the shoulders heave.</summary>
+        public bool hurt;
         /// <summary>The playable characters are chibi: big heads on short legs, eyes at 1.0 to 1.4 m, while their players looked
         /// out from 1.62 m. `size` scales the whole figure up towards the camera's height (sizeK); where they have to fit into
         /// something built for the plain figure (a van seat, a ride, the menu's class photo) it goes back to 1.</summary>
@@ -288,6 +293,14 @@ namespace TF
             bool reacting = react >= 0;
             if (reacting)
                 ReactPose(ref aL, ref aR, ref lL, ref lR, ref bodyTilt, ref bodyYaw, ref bodyRoll, ref bodyY, ref bodyOff, ref headAdd);
+            if (hurt && !reacting)
+            {
+                float sob = Mathf.Sin(Time.time * 9f), slow = Mathf.Sin(Time.time * 2.1f);
+                bodyTilt += 7f + sob * 1.2f;
+                bodyRoll += slow * 2.5f;
+                bodyY += Mathf.Abs(sob) * 0.006f;
+                headAdd *= Quaternion.Euler(6f + sob * 2f, slow * 7f, 8f * slow);
+            }
             bool five = owner != null && owner.fiveT >= 0f && !reacting;
             if (five) HighFive.Body(owner, ref bodyY, ref bodyTilt);
             float limbK = 1 - Mathf.Exp(-(reacting ? 24 : 14) * dt);
@@ -332,7 +345,15 @@ namespace TF
                         eyeLook = new Vector2(yaw - Mathf.DeltaAngle(0, now.y), pitch - Mathf.DeltaAngle(0, now.x));
                     }
                 }
-                head.localRotation = Quaternion.Slerp(head.localRotation, target * headAdd, 1 - Mathf.Exp(-(reacting ? 20 : 8) * dt));
+                if (talkT > 0f)
+                {
+                    // nodding along with their own words
+                    talkT -= dt;
+                    target *= Quaternion.Euler(Mathf.Sin(Time.time * 15f) * 3.4f - 1.5f, Mathf.Sin(Time.time * 4.1f) * 3f,
+                        Mathf.Sin(Time.time * 6.3f) * 3.2f);
+                }
+                head.localRotation = Quaternion.Slerp(head.localRotation, target * headAdd,
+                    1 - Mathf.Exp(-(reacting || talkT > 0f ? 20 : 8) * dt));
             }
             if (gripR && gripR.activeSelf != gripping)
             {
@@ -346,7 +367,9 @@ namespace TF
             }
             // the players' own moods: laughing when they wave or dance, seeing stars when stunned
             if (hero && react < 0)
-                expr = emote == 1 || emote == 2 || emote == 3 || owner != null && owner.fiveUp > 0.3f ? BodyArt.ExprLaugh
+                expr = PhotoMode.On && owner != null && owner.IsOwner && PhotoMode.FaceNow >= 0 ? PhotoMode.FaceNow
+                    : hurt ? BodyArt.ExprHurt
+                    : emote == 1 || emote == 2 || emote == 3 || owner != null && owner.fiveUp > 0.3f ? BodyArt.ExprLaugh
                     : emote == 8 ? BodyArt.ExprDizzy
                     : BodyArt.ExprNeutral;
             if (faces != null && expr != exprShown && expr >= 0 && expr < faces.Length)

@@ -35,6 +35,14 @@ namespace TF
         public static PM BigOne(Biome b, System.Random r) => Big[(int)b][r.Next(Big[(int)b].Length)];
         public static PM SmallOne(Biome b, System.Random r) => Small[(int)b][r.Next(Small[(int)b].Length)];
 
+        /// <summary>Something to drink from.</summary>
+        public static PM Bowl(Biome b, System.Random r)
+        {
+            int k = r.Next(5);
+            return k < 2 ? PM.TWaterBowl : k == 2 ? PM.TSipBowl : k == 3
+                && b == Biome.Rainforest ? PM.TDripBottle : k == 4 ? PM.TFrogSip : PM.TWaterBowl;
+        }
+
         /// <summary>The climate a land floor belongs to (bare glass and aquarium floors: woodland).</summary>
         public static Biome OfFloor(int sub)
         {

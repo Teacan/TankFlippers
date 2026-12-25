@@ -73,7 +73,8 @@ namespace TF
             // handles, in the model's own coordinates (PropArt)
             Vector3? g = null;
             var m = p.def.model;
-            if (m == PM.TCarrier || m == PM.CritterBox) { g = new Vector3(0, 0.222f, 0); s.curl = 0.9f; } // (the handle on the lid)
+            if (m == PM.TCarrier || m == PM.CritterBox) { g = new Vector3(0, 0.2265f, 0); s.curl = 0.9f; } // (the handle on the lid)
+            else if (m == PM.Bucket && World.Travel) g = new Vector3(0, 0.43f, 0);
             else if (m == PM.Bucket) g = new Vector3(0, 0.445f, 0.042f);                       // the grip on top of the wire bail
             else if (m == PM.TableCase) g = new Vector3(0, 0.528f, 0);                    // the leather handle
             else if (m == PM.FishBag) { g = new Vector3(0, 0.183f, 0); s.curl = 0.95f; }  // the knot

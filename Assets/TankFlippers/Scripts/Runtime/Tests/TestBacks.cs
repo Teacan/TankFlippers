@@ -388,11 +388,7 @@ namespace TF
             t.level = 0;
             t.v.SetWater(0, 0, t.type);
             yield return new WaitForSeconds(0.4f);
-            for (int k = 0; k < 24 && t.gravelOut < 1f; k++)
-            {
-                Cmd(x => x.B(TF.Cmd.Scoop).I(tid));
-                yield return new WaitForSeconds(0.06f);
-            }
+            yield return SweepOut(t);
             var mat = w.S_SpawnProp(ItemDB.FloorItem(FloorArt.Moss), t.v.transform.position + Vector3.up * 2, Quaternion.identity,
                 false, -1, -1, 0, 0, -1, 0, NetBoot.LocalId);
             int mid = mat.id;

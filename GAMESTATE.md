@@ -1,9 +1,10 @@
 # Tank Flippers: Game State and Roadmap
 
-_Last updated: 2026-12-25 (droppings and rubbish can be picked out of a tank by hand)._ **Update this file every time you push** (move items, add the date).
+_Last updated: 2026-12-25 (owner playtest, 25 points; real rooms in every house; performance measured again)._ **Update this file every time you push** (move items, add the date).
 
 | Date | What came in (details in section 3) |
 | --- | --- |
+| 2026-12-25 | Owner playtest, 25 points: high grass and bushes, photo mode, shop prices, voices, the glove, sweeping, shrinking into terrariums, the dentist's rooms, … Every house has real rooms. Performance measured again. |
 | 2026-12-25 | Droppings, shed skins and rubbish can be picked out of a tank by hand, and you can see where they lie. |
 | 2026-12-24 | Code clean-up. Dirt on leaves can be scrubbed off. A high five you can see. Performance measured and improved. The van's lettering. Vivariums. Aquascapes. |
 | 2026-12-23 | Terrariums. Owner playtest, 9 points. New HUD and menus, tests without a window. Tank backdrops and floors. Flipper FM. Owner round 11. The street crew. |
@@ -746,6 +747,49 @@ Research with sources, who lives with whom, and the design: [`docs/VIVARIUMS.md`
 * ✅ Older saves load (format unchanged); co-op version **TF-1.0.11**: every player needs the new build.
 * Tests: `viv` (pics, shop, job, setup, store), `scape -tf_what job -tf_from 16`, and with two players `TF_MODE=viv Tools/lan.sh`. Run again after it, all OK: `scape` job, `terra` shop and job, `saveload`, `shop`, `zfight`, `hud`, `water`, `tanklife`, `play`, and copies of older saves.
 * 🟡 Judged from still pictures and logs: how the animals' swimming and diving looks in motion needs a human eye.
+
+### Real rooms in every house (owner, 2026-12-25: "check whether all houses have several rooms; if not, rework them so they feel real")
+Eleven of the job places were one room with a tank in it. Now, each room with a door, light, furniture and its own joke on the wall:
+* ✅ **Sushi Zen:** kitchen (range, a tuna on the block), WC, tatami room. **Dr. Kraken's lab:** specimens, operating theatre, control room with a bunk. **BigFin Farm:** hatchery, feed store with a garden door, office.
+  **Oceanarium:** pump room, sick bay for fish, divers' room. **Lighthouse:** galley with a stove, the spiral stairs to the lamp, the keeper's cabin. **Splashtopia:** lockers, showers and toilets, snack kitchen, first aid.
+* ✅ **The two garden houses** behind the ponds were closed boxes: now kitchen, living room (koi: a tea room), bedroom and bathroom, in through the terrace door.
+* ✅ **Stores and zoo:** a staff room behind Reef & Ripple, a workshop in Sparky's, an animal kitchen and a nursery in the zoo's Rainforest House.
+* 32 new pieces of furniture made in Blender (`Tools/blender/p_rooms.py`). Customers walk through the new rooms. Test: `houses` (all 13 job houses, nobody in the furniture, every room photographed from both ends).
+* Left as they are: Scales & Tails and Glass Act's neighbours (no room on their lots behind the shop floor).
+
+### Owner playtest (2026-12-25, 25 points)
+1. ✅ **Grass everywhere**, high grass, flowers, ferns, new bushes (`Meadow.cs`, `TF_Grass.shader`): 8,000 to 21,000 plants round the player, none on asphalt or in houses; they bend away from whoever walks through.
+2. ✅ **Unpacked items** land on the ground instead of floating. 3. ✅ **The pickaxe** winds up far too long, whirls, bounces off and makes the miner's eyes jump.
+4. ✅ **Prompts** sit low, above the tool bar, no longer in the middle of the view. 5. ✅ **Everybody talks** in a made-up language, one voice per character.
+6. ✅ **A net with fish in it** can't be swapped away: put them somewhere first. 7. ✅ **New items after a level-up** wear a NEW sign until you looked at them, then never again.
+8. ✅ **The dentist's:** reception, waiting room with patients, treatment room with a screaming patient, X-ray, lab, WC. 9. ✅ **The critter carrier** is a closed box with a floor, air holes and a door.
+10. ✅ **Terrariums by glove:** reach in, one animal at a time. 11. ✅ **Front doors** open and shut ([R]). 12. ✅ **Thrown into the van** = stowed.
+13. ✅ **Nobody climbs through the lid** any more. 14. ✅ **The brush** leaves decor alone unless you are in the tank.
+15. ✅ **Shrunk into a terrarium** you walk on the ground and pick up droppings; hungry animals hunt you. A bite throws you out, big again, one arm short for a while: bone, cartoon blood, a face that hurts.
+16. ✅ **Thermostat** at the top left of a terrarium: turn it to the right spot. 17. ✅ **Water bowls** (three). 18. ✅ **Fewer snails and less lime** in the shop.
+19. ✅ **Prices** ([P]): +5, +10, +15 %: half, a fifth, at most one in twenty customers still buys. 20. ✅ **The rubber duck** always floats; the net pushes it about.
+21. ✅ **Fish swim** with a wave from the head to the tail instead of shaking. 22. ✅ **The sunken rowboat** isn't see-through any more.
+23. ✅ **Travel Tank:** an upgrade of the bucket, a little tank to carry. 24. ✅ **Changing the floor** = sweeping it up with hand broom and dustpan, then into the trash can.
+25. ✅ **Photo mode** ([K]): the world stands still, the camera flies; formats for shop pages and social media up to 4K, blur, filters, poses, faces.
+* Co-op version **TF-1.0.14**: every player needs the new build. Old saves load.
+
+### Performance after the 25 points (owner, 2026-12-25: "after all of it do performance checks and see if anything needs optimising")
+Measured with `perf -tf_what places` (RX 6950 XT, High, 1080p), before → after the work below. The meadows themselves are cheap (0.1 to 0.4 ms); what cost was the thousands of new bushes, and a great many small things.
+
+| View | ms per picture | triangles |
+|---|---|---|
+| hill meadow (the worst place) | 7.3 → 6.2 (163 fps) | 15.1 → 9.4 million |
+| trail | 2.7 → 2.4 (413 fps) | 3.4 → 2.1 million |
+| in front of the shop | 4.4 → 3.7 (269 fps) | 8.9 → 5.9 million |
+| ring road | 5.5 → 4.7 (212 fps) | 10.9 → 8.4 million |
+| harbour road | 5.7 → 5.1 (197 fps) | 12.2 → 9.3 million |
+
+* ✅ **Bushes far away are simpler** (`Greens` in `Town.cs`, `NatureArt.Coarse`, `Detail` in `Sight.cs`): plants stand in cells of 32 m; from about 40 m on (depends on the quality level) a coarse copy is drawn, and knee-high plants not at all.
+* ✅ **Small scenery is joined** (`Game/Places/Bundle.cs`): furniture, fences and garden plants of the houses you only see from outside become one mesh per room and material; 6,467 → 4,818 things to look after.
+* ✅ None of it shows: `perf -tf_what sight`, 128 views, at most 0.27 % of the pixels differ.
+* ✅ **Loading:** the town builds in 8.2 instead of 9.9 s (behind the title screen), starting a game takes 0.8 instead of 1.4 s, the first trip to a job freezes the picture for 0.4 to 0.55 instead of 1.2 s
+  (dirt masks are worked out on all cores, fish are modelled behind the title screen), every later trip 0.12 to 0.3 s.
+* ✅ The new rooms run at 200 to 430 fps. Nothing else needed work: the parts left over cost 0.1 to 0.5 ms each.
 
 ### Droppings can be picked up (owner, 2026-12-25: "how do I get rid of the animals' droppings?")
 * ✅ **You couldn't.** Empty hands stopped at the pane, and no spot in front of a tank lets you look over the rim down to the floor (0 of 9 spots, any height). The tests had never noticed: they took the droppings out by command. Now empty hands

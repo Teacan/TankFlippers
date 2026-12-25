@@ -19,6 +19,9 @@ python Tools/blender/mcp.py run Tools/blender/save.py     # sorts everything int
 | `lizards.py` | the lizard body: lofted torso, head, legs, toes, tail, eyes, mouth, scales |
 | `c_leopard.py`, `c_lizards.py`, `c_more.py`, `c_crawl.py` | the animals: geckos, dragons, skink, iguana, salamander / chameleons, frogs, tortoises / snakes, tarantula, scorpion, mantis, snail, T. rex |
 | `p_plants.py`, `p_decor.py`, `p_gear.py` | plants / caves, branches, rocks, ornaments / lamps, UV bars, rain, lid, doors, carrier, spray bottle, food, droppings |
+| `p_play.py`, `p_clinic.py`, `p_rooms.py` | glove, broom, dustpan, water bowls, the Travel Tank / the dentist's practice / the furniture of the job houses' back rooms |
+| `p_meadow.py` | grass, high grass, flowers, ferns, bushes, stumps (drawn by `Gameplay/Views/Meadow.cs`) |
+| `local.sh` | builds single models in a Blender of its own, exports them and renders one picture: `EXTRA="p_decor p_gear p_rooms" Tools/blender/local.sh out.png 4 "((30,20),)" "(1400,700)" p_rooms.pod` |
 | `p_tiles.py`, `p_posters.py` | repeating reliefs for walls (0.5 m) and floors (0.36 m) / the three posters |
 
 **Conventions.** Blender +Y = forward, +Z = up; the exporter turns it into Unity's (x, z, y). Animals are 1 unit long (nose to tail), the game scales them

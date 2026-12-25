@@ -124,6 +124,12 @@ namespace TF
                 Mats.MakeObj("hand", mb.ToMesh("icon_hand"), Mats.Vertex, root, false);
                 return;
             }
+            if (t == ItemDB.BucketTool)
+            {
+                Mats.MakeObj("travel", PropArt.Get(PM.TCarryTank), Mats.Vertex, root,
+                    false).transform.localRotation = Quaternion.Euler(12, 205, 0);
+                return;
+            }
             GameObject g;
             ToolArt.IconMode = true;
             try { g = ToolArt.Build(t, root, false, tier); }
@@ -138,6 +144,7 @@ namespace TF
             switch (t)
             {
                 case ToolId.Net: return Quaternion.Euler(0, 0, 45) * side * Quaternion.Euler(0, 0, 70); // hoop turned to the viewer
+                case ToolId.Glove: return Quaternion.Euler(0, 0, 45) * side * Quaternion.Euler(0, 0, 80); // the palm to the viewer
                 // the yarn fanned out, seen from above
                 case ToolId.Mop: return Quaternion.Euler(0, 0, 45) * side * Quaternion.Euler(0, 0, 80);
                 case ToolId.Sponge: return Quaternion.Euler(0, 0, 20) * side * Quaternion.Euler(-25, 0, 0);

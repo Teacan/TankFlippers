@@ -285,10 +285,16 @@ namespace TF
 
         public static CharRig Build(Transform parent, CharLook l, int layer)
         {
-            if (l.hero >= 0) return HeroArt.Build(parent, l, layer);
+            if (l.hero >= 0)
+            {
+                var hr = HeroArt.Build(parent, l, layer);
+                hr.made = l;
+                return hr;
+            }
             var root = new GameObject("Char");
             root.transform.SetParent(parent, false);
             var rig = root.AddComponent<CharRig>();
+            rig.made = l;
             float H = l.height, Wd = l.width;
             var body = new GameObject("Body").transform;
             body.SetParent(root.transform, false);
@@ -339,8 +345,9 @@ namespace TF
             if (skull != null)
             {
                 // one small mesh per expression (mouth, brows, drawn-on eyes); CharRig.expr picks the visible one
-                rig.faces = new GameObject[BodyArt.ExprCount];
-                for (int e = 0; e < BodyArt.ExprCount; e++)
+                // (nobody bites the customers: they can do without the last one)
+                rig.faces = new GameObject[BodyArt.ExprHurt];
+                for (int e = 0; e < BodyArt.ExprHurt; e++)
                 {
                     var fb = new MB();
                     BodyArt.FaceParts(fb, l, skull, e);

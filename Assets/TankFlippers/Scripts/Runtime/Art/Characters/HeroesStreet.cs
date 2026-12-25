@@ -496,6 +496,7 @@ namespace TF
                     : e == BodyArt.ExprLaugh ? 1f
                     : e == BodyArt.ExprAngry ? 0.16f
                     : e == BodyArt.ExprDizzy ? 0.4f
+                    : e == BodyArt.ExprHurt ? 0.7f
                     : e == BodyArt.ExprSputter ? 0.1f
                     : 0f, wide = e == BodyArt.ExprSputter ? 0.68f : e == BodyArt.ExprShocked ? 0.86f : 1f;
                 float smirk = e == BodyArt.ExprNeutral ? 0.012f : 0f;
@@ -761,6 +762,7 @@ namespace TF
                 float open = e == BodyArt.ExprShocked ? 0.9f
                     : e == BodyArt.ExprLaugh ? 1f
                     : e == BodyArt.ExprDizzy ? 0.45f
+                    : e == BodyArt.ExprHurt ? 0.75f
                     : e == BodyArt.ExprSputter ? 0.15f
                     : e == BodyArt.ExprAngry ? -0.05f
                     : 0.06f;

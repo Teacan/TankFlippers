@@ -235,9 +235,10 @@ namespace TF
         }
 
         /// <summary>Expressions <see cref="FaceParts"/> can build (same order as the NPC Face enum).</summary>
-        public const int ExprNeutral = 0, ExprShocked = 1, ExprAngry = 2, ExprLaugh = 3, ExprSputter = 4, ExprDizzy = 5, ExprCount = 6;
+        public const int ExprNeutral = 0, ExprShocked = 1, ExprAngry = 2, ExprLaugh = 3, ExprSputter = 4, ExprDizzy = 5,
+            ExprHurt = 6, ExprCount = 7;
         /// <summary>Expressions that draw their own closed / squeezed / spiral eyes (the eyeballs are hidden).</summary>
-        public static bool ExprHidesEyes(int e) => e == ExprLaugh || e == ExprSputter || e == ExprDizzy;
+        public static bool ExprHidesEyes(int e) => e == ExprLaugh || e == ExprSputter || e == ExprDizzy || e == ExprHurt;
 
         /// <summary>Mouth, brows (and for some expressions eyes / puffed cheeks) on a head built with face = false.</summary>
         public static void FaceParts(MB hb, CharLook l, Vector3[,] P, int expr)

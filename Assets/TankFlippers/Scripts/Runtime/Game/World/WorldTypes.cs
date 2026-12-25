@@ -13,7 +13,7 @@ namespace TF
             Chat = 20, Meta = 21, NpcSpawn = 22, NpcGoal = 23, NpcRemove = 24, NpcSay = 25, PropContent = 26,
             Sound = 27, Popup = 28, DirtClear = 29, Caught = 30, Hose = 31, NpcReact = 32, Air = 33, Lights = 34, Gravel = 35,
             PropParts = 36, Night = 37, Van = 38, Bench = 39, Tiny = 40, Growth = 41, TankMove = 42, Puddle = 43, Ride = 44, Lift = 45,
-            Feed = 46, Backdrop = 47, Climate = 48, HighFive = 49, Radio = 60;
+            Feed = 46, Backdrop = 47, Climate = 48, HighFive = 49, Door = 50, Price = 51, Hurt = 52, Radio = 60;
     }
 
     public class TankRt
@@ -57,6 +57,13 @@ namespace TF
         public float companyAt, grumbleSince, grumbleSaid = -99;
         // 255 = the mix, else a Diet
         public float temp = 24f, hum = 45f, sentTemp = -99, sentHum = -99;
+        /// <summary>What the thermostat of a terrarium is set to (the dial on the front glass; it needs a heat lamp).</summary>
+        public float dial = World.RoomTemp;
+        /// <summary>The front doors of a terrarium stand open. Server: for how long, and how long with nobody near.</summary>
+        public bool doors;
+        /// <summary>Percent on top of the usual price for the fish in a display tank.</summary>
+        public byte mark;
+        public float doorT, alone;
         public TerraMap map;
         public List<PropRt> local /* a display terrarium in a store, not part of the world */;
         public float climWarnAt = -99;
@@ -71,6 +78,8 @@ namespace TF
         public int tank = -1, slot = -1;
         public ulong holder = World.NoOne;
         public bool broken;
+        /// <summary>Percent on top of the usual price (on a sales shelf).</summary>
+        public byte mark;
         public int content = -1, count;     // package / fish-bag content (item id or species id)
         public int dirtSeed;
         public byte dirtAmt;

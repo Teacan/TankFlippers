@@ -22,7 +22,8 @@ namespace TF
         CritterView crit;
         MaterialPropertyBlock mpb;
         FishArt.FishVisual vis;
-        float phase, flopT, curSpeed;
+        float phase, flopT, curSpeed, push, lastYaw, turn;
+        bool yawKnown;
         public Transform model;
         /// <summary>Slower tail beats for the big ones (giant tanks).</summary>
         public float rate = 1f;
@@ -79,6 +80,34 @@ namespace TF
             if (crit != null) crit.Nom();
         }
 
+        /// <summary>The beat of the tail follows the way through the water: a fish gets about two thirds of its length further with every
+        /// beat, beats hard to get going and glides with a still body when it slows down. It bends into its turns.</summary>
+        void Swim(float dt, out float amp, out float bend)
+        {
+            float was = curSpeed;
+            curSpeed = Mathf.Lerp(curSpeed, swimSpeed01, 1f - Mathf.Exp(-5f * dt));
+            float yaw = transform.eulerAngles.y, d = yawKnown && dt > 0f ? Mathf.DeltaAngle(lastYaw, yaw) / dt : 0f;
+            lastYaw = yaw;
+            yawKnown = true;
+            turn = Mathf.Lerp(turn, Mathf.Clamp(d, -400f, 400f), 1f - Mathf.Exp(-7f * dt));
+            float gain = dt > 0f ? (curSpeed - was) / dt : 0f;
+            push = Mathf.Lerp(push, Mathf.Clamp01(0.55f + gain * 2.2f + Mathf.Abs(turn) * 0.002f), 1f - Mathf.Exp(-6f * dt));
+            amp = bend = 0f;
+            if (dead) return;
+            if (flopping)
+            {
+                amp = vis.swimAmp * 2.2f;
+                phase = Mathf.Repeat(phase + 22f * dt, Mathf.PI * 4f);
+                return;
+            }
+            amp = vis.swimAmp * Mathf.Lerp(0.3f, 1.5f, Mathf.Clamp01(curSpeed * 1.1f)) * Mathf.Lerp(0.35f, 1.15f, push);
+            bend = vis.bend * Mathf.Clamp(turn / 200f, -1f, 1f);
+            float L = Mathf.Max(0.03f, species.length), way = curSpeed * 1.6f * Mathf.Clamp(species.length * 1.6f, 0.06f,
+                0.5f) * species.speed;
+            float beat = Mathf.Clamp(Mathf.PI * 2f * way / (0.66f * L), 2.6f, 21f) * Mathf.Lerp(0.6f, 1.1f, push) * rate;
+            phase = Mathf.Repeat(phase + beat * dt, Mathf.PI * 4f); // (4 pi: the wings of a ray beat half as fast)
+        }
+
         void Update()
         {
             if (rend == null) return;
@@ -96,15 +125,13 @@ namespace TF
                 model.localPosition = Vector3.Lerp(model.localPosition, dead ? Vector3.up * crit.Tall * 0.9f : Vector3.zero, dt * 4f);
                 return;
             }
-            curSpeed = Mathf.Lerp(curSpeed, swimSpeed01, dt * 4f);
-            float amp = vis.swimAmp * (dead ? 0f : flopping ? 2.2f : Mathf.Lerp(0.6f, 1.5f, curSpeed));
-            float spd = flopping ? 22f : Mathf.Lerp(5f, 16f, curSpeed) * rate;
-            phase += dt * (flopping ? 1 : 0);
+            Swim(dt, out float amp, out float bend);
             rend.GetPropertyBlock(mpb);
             mpb.SetFloat(Mats._SwimAmp, amp);
             mpb.SetFloat(Mats._SwimFreq, vis.swimFreq);
-            mpb.SetFloat(Mats._SwimSpeed, spd);
+            mpb.SetFloat(Mats._SwimSpeed, 0f);
             mpb.SetFloat(Mats._SwimPhase, phase);
+            mpb.SetFloat(Mats._SwimBend, bend);
             mpb.SetFloat(Mats._FlapAmp, dead ? 0 : vis.flap);
             mpb.SetFloat(Mats._Pale, dead ? 1f : pale);
             mpb.SetFloat(Mats._Highlight, highlight);
@@ -127,8 +154,8 @@ namespace TF
             else
             {
                 model.localPosition = Vector3.Lerp(model.localPosition, Vector3.zero, dt * 6f);
-                float bank = 0;
-                model.localRotation = Quaternion.Slerp(model.localRotation, Quaternion.Euler(0, 0, bank), dt * 6f);
+                float bank = Mathf.Clamp(-turn * 0.075f, -14f, 14f);
+                model.localRotation = Quaternion.Slerp(model.localRotation, Quaternion.Euler(0, 0, bank), 1f - Mathf.Exp(-6f * dt));
             }
             bool puffer = species != null && species.behave == Behave.Puffer;
             if (puffer || nomT > 0)

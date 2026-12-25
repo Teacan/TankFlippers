@@ -15,6 +15,8 @@ namespace TF
             public Material body;
             public Material parts;
             public float swimAmp, swimFreq, flap;
+            /// <summary>How far it bends into a turn (parts of its length).</summary>
+            public float bend;
             public Material[] Mats => mesh != null && mesh.subMeshCount < 2 ? new[] { body } : new[] { body, parts };
         }
 
@@ -23,11 +25,13 @@ namespace TF
         public static FishVisual Get(FishSpecies s)
         {
             if (cache.TryGetValue(s.id, out var v)) return v;
+            double began = LoadProf.Clock;
             v = s.critter != null ? new FishVisual { mesh = CritterArt.Still(s.critter), body = CritterArt.Mat(s.critter),
                 parts = CritterArt.Mat(s.critter) }
                 : s.blend != null ? Modelled(s)
                 : Build(s);
             cache[s.id] = v;
+            LoadProf.fishMs += LoadProf.Clock - began;
             return v;
         }
 
@@ -40,7 +44,7 @@ namespace TF
             bool shrimp = s.blend == "CherryShrimp";
             return new FishVisual { mesh = BlendArt.Mesh(s.blend), body = m, parts = m, swimAmp = shrimp ? 0.012f
                 : s.blend == "SilverMono" || s.blend == "MarbledHatchetfish" ? 0.035f
-                : 0.05f, swimFreq = 5.5f, flap = 0f };
+                : 0.05f, swimFreq = 5.5f, flap = 0f, bend = shrimp ? 0f : 0.3f };
         }
 
         // ------------------------------------------------------------------ body model
@@ -207,6 +211,10 @@ namespace TF
                 : 0.055f;
             vis.swimFreq = s.body == Body.Eel ? 11f : 5.5f;
             vis.flap = s.body == Body.Ray ? 0.12f : 0f;
+            vis.bend = s.body == Body.Eel ? 0.55f
+                : s.body == Body.Fish || s.body == Body.Shark || s.body == Body.Axolotl ? 0.34f
+                : s.body == Body.Disc || s.body == Body.Blob || s.body == Body.Banana ? 0.16f
+                : 0f;
             return vis;
         }
 

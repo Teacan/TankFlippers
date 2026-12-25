@@ -123,7 +123,7 @@ namespace TF
             Application.Quit();
         }
 
-        /// <summary>Houses with back wings (Edna 1, Dorm 2, Pemberton 4, Villa 6): a shot into every wing room through its door,
+        /// <summary>Every job house with rooms behind (or, 12 and 13, in the garden house): a shot into every room through its door,
         /// one of the back of the house, and the resident must not stand inside furniture and must walk to her spots round
         /// the house (hs01..). Prints HOUSES OK / FAIL.</summary>
         public static IEnumerator Houses()
@@ -138,8 +138,20 @@ namespace TF
             var rng = new System.Random(7);
             bool ok = true;
             int shot = 1;
-            foreach (int loc in new[] { 1, 2, 4, 6 })
+            // (-tf_loc 5,7 = only those places, -tf_pics 1 = no waiting for the residents to walk about)
+            bool pics = Boot.HasArg("pics");
+            foreach (var one in Boot.Arg("loc", "1,2,3,4,5,6,7,8,9,10,11,12,13").Split(','))
             {
+                int loc = int.Parse(one);
+                // (0 = the staff rooms of the stores, 17 = the keepers' rooms in the zoo's Rainforest House: pictures only)
+                if (loc == 0)
+                {
+                    yield return RoomViews("hc0", new[] { ("staffdoor", new Vector3(46.1f, 0, -8.6f), new Vector3(46.1f, 1.2f, -13f)),
+                        ("staff", new Vector3(46.1f, 0, -10.75f), new Vector3(43.5f, 1f, -12.6f)),
+                        ("workshopdoor", new Vector3(-92.4f, 0, 35.4f), new Vector3(-93.6f, 1.2f, 39f)),
+                        ("workshop", new Vector3(-92.9f, 0, 38.95f), new Vector3(-95f, 0.9f, 41f)) }, true);
+                    continue;
+                }
                 var j = Jobs.Make(loc, rng, Meta.I.Level);
                 Meta.I.board.Insert(0, j);
                 Cmd(w => w.B(TF.Cmd.AcceptJob).I(0));
@@ -152,18 +164,51 @@ namespace TF
                 Vector3 W(float x, float y, float z) => rt.TransformPoint(new Vector3(x, y, z));
                 // every wing room: one shot from its doorway into the room, one from the far corner back at the door
                 int rooms = info.wing.Count;
+                if (loc == 17)
+                {
+                    yield return RoomViews("hc17", new[] { ("doors", new Vector3(3f, 0, -1f), new Vector3(9.5f, 1.4f, -7f)),
+                        ("kitchen", new Vector3(9.6f, 0, -6.9f), new Vector3(12f, 0.9f, -9.6f)),
+                        ("nurserydoor", new Vector3(-6f, 0, -2f), new Vector3(-9.6f, 1.4f, -6.5f)),
+                        ("nursery", new Vector3(-9.6f, 0, -6.9f), new Vector3(-12.6f, 0.8f, -9.4f)) }, false);
+                    Cmd(w => w.B(TF.Cmd.Abandon));
+                    yield return new WaitForSeconds(2.5f);
+                    continue;
+                }
                 foreach (var ws in info.wing)
                 {
                     string nm = ws.kind.ToString().ToLower();
-                    var inDoor = ws.door + new Vector3(0, 0, -0.45f);
+                    var inDoor = new Vector3(Mathf.Clamp(ws.door.x, ws.min.x + 0.45f, ws.max.x - 0.45f), 0,
+                        Mathf.Clamp(ws.door.z, ws.min.z + 0.45f, ws.max.z - 0.35f));
                     yield return LookFrom(W(inDoor.x, 0, inDoor.z), W(ws.Center.x, 0.9f, ws.min.z));
                     yield return new WaitForSeconds(0.3f);
                     yield return Boot.Shot("hs" + (shot++).ToString("00") + "_l" + loc + "_" + nm);
                     float cx = ws.door.x < ws.Center.x ? ws.max.x - 0.45f : ws.min.x + 0.45f;
+                    // (furniture in that corner: a step nearer)
+                    for (int k = 0; k < 5 && NavGrid.Stuck(W(cx, 0, ws.min.z + 0.45f)); k++) cx = Mathf.Lerp(cx, ws.Center.x, 0.35f);
                     yield return LookFrom(W(cx, 0, ws.min.z + 0.45f), W(ws.door.x, 1.2f, ws.door.z));
                     yield return new WaitForSeconds(0.3f);
                     yield return Boot.Shot("hs" + (shot++).ToString("00") + "_l" + loc + "_" + nm + "_back");
                 }
+                // the dentist: the waiting room from the door and back, the reception, the chair from its foot end
+                if (loc == 3)
+                    foreach (var (nm, from, to) in new[] { ("wait", new Vector3(0.3f, 0, 3.4f), new Vector3(-1.2f, 1.1f, -3f)),
+                        ("waitback", new Vector3(3.2f, 0, -3.2f), new Vector3(-2.2f, 0.9f, 3f)), ("desk", new Vector3(0.6f, 0, 0.2f),
+                            new Vector3(2.6f, 1f, 2.7f)),
+                        ("patients", new Vector3(-1.4f, 0, -0.9f), new Vector3(-4.1f, 0.8f, -1f)), ("chair", new Vector3(-2.1f, 0, -4.9f),
+                            new Vector3(-3.1f, 0.9f, -7.2f)),
+                        ("chairside", new Vector3(-1.75f, 0, -6.9f), new Vector3(-3.3f, 0.95f, -7f)) })
+                    {
+                        yield return LookFrom(W(from.x, 0, from.z), W(to.x, to.y, to.z));
+                        yield return new WaitForSeconds(0.3f);
+                        yield return Boot.Shot("hs" + (shot++).ToString("00") + "_l3_" + nm);
+                    }
+                // where the residents like to stand must be free floor
+                foreach (var sp in info.roam)
+                    if (NavGrid.Stuck(W(sp.x, sp.y, sp.z)))
+                    {
+                        ok = false;
+                        Log("  loc " + loc + ": a spot inside something " + sp.ToString("0.00") + "  FAIL");
+                    }
                 // the back of the house from the garden
                 float backZ = info.wing.Count > 0 ? info.wing[0].min.z : -6f;
                 yield return LookFrom(W(-6f, 0, backZ - 5f), W(0, 1.4f, backZ + 1.5f));
@@ -178,7 +223,7 @@ namespace TF
                 float moved = 0;
                 var last = p0;
                 // (they may stop and watch for a while before they set off)
-                for (int k = 0; k < (moved < 1f ? 110 : 40) && cust != null; k++)
+                for (int k = 0; !pics && k < (moved < 1f ? 110 : 40) && cust != null; k++)
                 {
                     yield return new WaitForSeconds(0.5f);
                     moved = Mathf.Max(moved, Vector3.Distance(cust.transform.position, p0));
@@ -194,12 +239,24 @@ namespace TF
                 bool roomsOk = rooms >= (loc == 2 ? 2 : 3);
                 Log("loc " + loc + ": wing rooms " + rooms + ", roam spots " + info.roam.Count + ", customer stuck " + stuck + ", moved "
                     + moved.ToString("0.0") + " m");
-                if (!roomsOk || stuck || moved < 1.0f) ok = false;
+                if (!roomsOk || stuck || moved < 1.0f && !pics && info.roam.Count > 0) ok = false;
                 Cmd(w => w.B(TF.Cmd.Abandon));
                 yield return new WaitForSeconds(2.5f);
                 HUD.CloseAllPopups();
             }
             yield return Finish(ok ? "HOUSES OK" : "HOUSES FAIL");
+        }
+
+        /// <summary>A picture of each of these views (root-local; `land` = on the town's ground).</summary>
+        static IEnumerator RoomViews(string tag, (string name, Vector3 from, Vector3 to)[] views, bool land)
+        {
+            foreach (var (name, from, to) in views)
+            {
+                float y = land ? Locations.LandY(from.x, from.z) : 0;
+                yield return LookFrom(World.I.root.TransformPoint(from + Vector3.up * y), World.I.root.TransformPoint(to + Vector3.up * y));
+                yield return new WaitForSeconds(0.3f);
+                yield return Boot.Shot(tag + "_" + name);
+            }
         }
 
         /// <summary>The big venues (16 Castellane Manor, 17 Wildwood Zoo; the ocean park has its own test, Park): tank counts and

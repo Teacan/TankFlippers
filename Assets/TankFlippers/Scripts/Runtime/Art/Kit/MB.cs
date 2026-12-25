@@ -503,12 +503,43 @@ namespace TF
             }
         }
 
-        public void Append(Mesh mesh, Matrix4x4 mat, Color32 tint, int submeshTarget = -1)
+        /// <summary>A mesh's data, read out once.</summary>
+        sealed class Source
         {
-            var vs = mesh.vertices;
-            var ns = mesh.normals;
-            var uvs = mesh.uv;
-            var cs = mesh.colors32;
+            public Vector3[] vs, ns;
+            public Vector2[] uvs;
+            public Color32[] cs;
+            public int[][] tris;
+
+            public Source(Mesh m)
+            {
+                vs = m.vertices;
+                ns = m.normals;
+                uvs = m.uv;
+                cs = m.colors32;
+                tris = new int[m.subMeshCount][];
+                for (int s = 0; s < tris.Length; s++) tris[s] = m.GetTriangles(s);
+            }
+        }
+
+        static readonly Dictionary<Mesh, Source> kept = new Dictionary<Mesh, Source>();
+
+        /// <summary>Append for a model that never changes and is used often (a bush, a tree): its data is read only once.</summary>
+        public void AppendKept(Mesh mesh, Matrix4x4 mat, Color32 tint)
+        {
+            if (!kept.TryGetValue(mesh, out var s)) kept[mesh] = s = new Source(mesh);
+            Append(s, mat, tint, -1);
+        }
+
+        public void Append(Mesh mesh, Matrix4x4 mat, Color32 tint, int submeshTarget = -1) =>
+            Append(new Source(mesh), mat, tint, submeshTarget);
+
+        void Append(Source src, Matrix4x4 mat, Color32 tint, int submeshTarget)
+        {
+            var vs = src.vs;
+            var ns = src.ns;
+            var uvs = src.uvs;
+            var cs = src.cs;
             int prevSub = sub;
             Push(mat);
             int baseIdx = V.Count;
@@ -518,10 +549,10 @@ namespace TF
                 Vert(vs[i], ns != null && ns.Length == vs.Length ? ns[i]
                     : Vector3.up, uvs != null && uvs.Length == vs.Length ? uvs[i] : Vector2.zero, c);
             }
-            for (int s = 0; s < mesh.subMeshCount; s++)
+            for (int s = 0; s < src.tris.Length; s++)
             {
                 Sub(submeshTarget >= 0 ? submeshTarget : s);
-                var tris = mesh.GetTriangles(s);
+                var tris = src.tris[s];
                 for (int i = 0; i < tris.Length; i += 3) Tri(baseIdx + tris[i], baseIdx + tris[i + 1], baseIdx + tris[i + 2]);
             }
             Pop();

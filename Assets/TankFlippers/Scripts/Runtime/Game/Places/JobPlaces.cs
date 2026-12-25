@@ -3,7 +3,7 @@ using UnityEngine;
 
 namespace TF
 {
-    /// <summary>The day jobs from Grandma Edna to Splashtopia (1 to 11).</summary>
+    /// <summary>The day jobs from Grandma Edna to Splashtopia (1 to 11; 3, the dentist, is in Clinic.cs).</summary>
     public static partial class Locations
     {
         // ------------------------------------------------------------------ 1: Grandma Edna
@@ -97,44 +97,6 @@ namespace TF
             info.music = 2;
         }
 
-        // ------------------------------------------------------------------ 3: Dentist
-        static void Dentist(Transform root, LocInfo info, System.Random rng)
-        {
-            Lights(H("ffffff"), 1.3f, new Vector3(50, 20, 0), H("c0d0e0"), H("708090"), H("6ab0f0"), H("e0f4ff"), H("a0b0c0"));
-            var st = new RoomStyle { wallA = H("e8f4f4"), wallB = H("d0e8e8"), wallPattern = 3, floorA = H("e0e8ec"), floorB = H("b8c8d0"),
-                floorType = 1, height = 2.9f, trim = H("40b0c0") };
-            float D = 8;
-            st.ext = new ExtStyle { wall = 2, wallC = H("f4f8f8"), trim = H("40b0c0"), roof = 1, awning = H("40b0c0"), door = H("40b0c0"),
-                canopy = false, plinth = H("9aa8ac"), number = "88" };
-            Room(root, new Vector3(-4.5f, 0, -D / 2), new Vector3(4.5f, 0, D / 2), st, new List<Vector4> { new Vector4(0, 0, 1.6f, 2.3f) },
-                new List<Vector4> { new Vector4(0, -2.8f, 2.0f, 1.3f) });
-            HouseFront(root, info, rng, D, H("78c868"), H("60b058"), false, 0, 1);
-            FacadeSign(root, "DR. MOLAR  ·  DENTAL", new Vector3(0, 2.8f, D / 2 + 0.21f), new Vector2(3.4f, 0.5f), C("40b0c0"), C("ffffff"),
-                Color.white, 0.3f);
-            for (int i = 0; i < 5; i++)
-                EnvArt.Obj("Chair" + i, EnvArt.Chair(C("40b0c0")), root, new Vector3(-3.9f, 0, -2f + i * 0.75f), 90);
-            for (int i = 0; i < 4; i++)
-                EnvArt.Obj("ChairR" + i, EnvArt.Chair(C("40b0c0")), root, new Vector3(3.9f, 0, -1.5f + i * 0.75f), -90);
-            EnvArt.Obj("Desk", EnvArt.Counter(2.4f, C("ffffff"), C("40b0c0")), root, new Vector3(2.2f, 0, 2.8f), 180);
-            EnvArt.Obj("Table", EnvArt.Table(new Vector3(0.9f, 0.4f, 0.5f), C("e0e0e0")), root, new Vector3(-2.5f, 0, 0), 90);
-            EnvArt.Obj("Plant", EnvArt.PottedPlant(rng, 1.3f), root, new Vector3(-4.0f, 0, 3.4f), 0);
-            var tooth = new MB();
-            tooth.Sphere(new Vector3(0, 0.25f, 0), new Vector3(0.25f, 0.22f, 0.18f), C("ffffff"));
-            tooth.Capsule(new Vector3(-0.1f, 0.05f, 0), 0.25f, 0.07f, C("ffffff"));
-            tooth.Capsule(new Vector3(0.1f, 0.05f, 0), 0.25f, 0.07f, C("ffffff"));
-            EnvArt.Obj("ToothSign", tooth, root, new Vector3(-2.0f, 2.0f, -3.9f), 0, false);
-            EnvArt.Obj("CeilLamp1", EnvArt.CeilingLamp(C("ffffff")), root, new Vector3(-2, 2.9f, 0), 0, false);
-            EnvArt.Obj("CeilLamp2", EnvArt.CeilingLamp(C("ffffff")), root, new Vector3(2, 2.9f, 0), 0, false);
-            PointLight(root, new Vector3(0, 2.5f, 0), H("f0f8ff"), 9, 0.9f);
-            info.tankSlots.Add(new TankSlot
-                { spec = new TankSpec { size = new Vector3(1.6f, 0.6f, 0.45f), frame = 6, stand = 2, standHeight = 0.7f, substrate = 4,
-                    background = 1, seed = rng.Next() }, pos = new Vector3(0.8f, 0, -3.6f), yaw = 0 });
-            info.customerPos = new Vector3(2.2f, 0, 3.4f);
-            info.customerYaw = 180;
-            info.customerLook = 3;
-            info.music = 1;
-        }
-
         // ------------------------------------------------------------------ 4: Pemberton House
         static void Pemberton(Transform root, LocInfo info, System.Random rng)
         {
@@ -195,7 +157,12 @@ namespace TF
             float D = 9;
             st.ext = new ExtStyle { wall = 3, wallC = H("5a3e2c"), trim = H("2a1a10"), roofTex = 1, roofC = H("3a3e48"),
                 awning = H("c83a2a"), door = H("c83a2a"), plinth = H("5a5650"), pitch = 26f, canopy = false };
-            Room(root, new Vector3(-5, 0, -D / 2), new Vector3(5, 0, D / 2), st, new List<Vector4> { new Vector4(0, 0, 1.4f, 2.3f) },
+            st.ext.plain = 2;
+            Wing(root, info, -D / 2, 4.4f, 2.7f, st.ext, new WingLook { trim = H("2a1a10"), door = C("c83a2a"), bathWall = H("e8dcc0"),
+                bathWall2 = H("d4c49c"), bathFloorA = H("5a4a3c"), bathFloorB = H("3a2e26") }, SushiRooms, 1105);
+            var open = new List<Vector4> { new Vector4(0, 0, 1.4f, 2.3f) };
+            WingDoors(open, -5f, 5f, SushiRooms);
+            Room(root, new Vector3(-5, 0, -D / 2), new Vector3(5, 0, D / 2), st, open,
                 new List<Vector4> { new Vector4(0, -3, 2.2f, 1.2f), new Vector4(0, 3, 2.2f, 1.2f) });
             HouseFront(root, info, rng, D, H("5a8a48"), H("4a7a3a"), true, 0, 1);
             FacadeSign(root, "SUSHI ZEN", new Vector3(0, 2.86f, D / 2 + 0.21f), new Vector2(2.6f, 0.55f), C("2a1a10"), C("c83a2a"),
@@ -210,6 +177,8 @@ namespace TF
                 ln.Cylinder(new Vector3(0, -0.3f, 0), 0.05f, 0.1f, 0.1f, 10, C("2a1a10"));
                 EnvArt.Obj("SushiLantern", ln, root, new Vector3(lx, 1.95f, D / 2 + 0.6f), 0, false);
             }
+            DoorPlates(root, SushiRooms, -D / 2, C("c83a2a"), H("ffe8c0"), "KITCHEN", "WC", "TATAMI");
+            Piece(root, "RCat", new Vector3(1.35f, 0, 3.95f), 200, 1f, Box(0.5f, 0.9f, 0.44f));
             EnvArt.Obj("Bar", EnvArt.Counter(5.0f, C("3a2418"), C("e8d8b0")), root, new Vector3(0, 0, -1.5f), 0);
             for (int i = 0; i < 6; i++)
             {
@@ -234,6 +203,8 @@ namespace TF
             info.customerPos = new Vector3(1.8f, 0, -2.6f);
             info.customerYaw = 160;
             info.customerLook = 5;
+            info.roam.AddRange(new[] { new Vector3(1.8f, 0, -2.6f), new Vector3(-1.4f, 0, -2.6f), new Vector3(3.6f, 0, 0.6f),
+                new Vector3(0, 0, 2.6f) });
             info.music = 3;
         }
 
@@ -305,7 +276,13 @@ namespace TF
             float D = 10;
             st.ext = new ExtStyle { wall = 4, wallC = H("8a9298"), trim = H("3a3e44"), roof = 1, door = H("5a6a5a"), canopy = false,
                 plinth = H("5a5e60"), number = "13" };
-            Room(root, new Vector3(-6, 0, -D / 2), new Vector3(6, 0, D / 2), st, new List<Vector4> { new Vector4(0, 4, 1.2f, 2.2f) }, null);
+            st.ext.plain = 2;
+            Wing(root, info, -D / 2, 4.6f, 2.8f, st.ext, new WingLook { trim = H("2a2a30"), door = C("5a6a5a"), leaves = true }, LabRooms,
+                1107);
+            var open = new List<Vector4> { new Vector4(0, 4, 1.2f, 2.2f) };
+            WingDoors(open, -6f, 6f, LabRooms);
+            Room(root, new Vector3(-6, 0, -D / 2), new Vector3(6, 0, D / 2), st, open, null);
+            DoorPlates(root, LabRooms, -D / 2, C("ffd23a"), Ink, "SPECIMENS", "THEATRE", "CONTROL");
             HouseFront(root, info, rng, D, H("3a5a3a"), H("2a4a30"), true, 4.0f, 1);
             FacadeSign(root, "KRAKEN LABS", new Vector3(4, 2.72f, D / 2 + 0.21f), new Vector2(2.3f, 0.42f), C("1a1e24"), C("3a3e44"),
                 H("60ff90"), 0.3f, true);
@@ -336,6 +313,8 @@ namespace TF
             info.customerPos = new Vector3(3.8f, 0, 1.0f);
             info.customerYaw = 250;
             info.customerLook = 7;
+            info.roam.AddRange(new[] { new Vector3(3.4f, 0, 0), new Vector3(0, 0, -2.6f), new Vector3(-3f, 0, 0.6f), new Vector3(1.6f, 0,
+                2.8f) });
             info.music = 5;
         }
 
@@ -348,9 +327,15 @@ namespace TF
             float D = 16;
             st.ext = new ExtStyle { wall = 3, wallC = H("b03a2a"), trim = H("f4f0e8"), roof = 3, roofC = H("5a5050"), door = H("b03a2a"),
                 plinth = H("7a7468") };
-            Room(root, new Vector3(-9, 0, -D / 2), new Vector3(9, 0, D / 2), st, new List<Vector4> { new Vector4(0, 0, 4.0f, 3.6f) },
+            st.ext.plain = 2;
+            Wing(root, info, -D / 2, 4.6f, 3.0f, st.ext, new WingLook { trim = H("4a6a8a"), door = C("4a6a8a"), leaves = true },
+                FarmRooms, 1108);
+            var open = new List<Vector4> { new Vector4(0, 0, 4.0f, 3.6f) };
+            WingDoors(open, -9f, 9f, FarmRooms);
+            Room(root, new Vector3(-9, 0, -D / 2), new Vector3(9, 0, D / 2), st, open,
                 new List<Vector4> { new Vector4(2, 0, 6f, 1.4f), new Vector4(3, 0, 6f, 1.4f) });
             HouseFront(root, info, rng, D, H("8ad070"), H("70b860"), false, 0, 2);
+            DoorPlates(root, FarmRooms, -D / 2, C("4a6a8a"), Color.white, "HATCHERY", "FEED", "OFFICE");
             for (int i = 0; i < 6; i++)
                 EnvArt.Obj("Barrel" + i, EnvArt.Barrel(i % 2 == 0 ? C("2f6fb0") : C("e0a030")), root, new Vector3(-8.2f, 0, -6 + i * 1.0f),
                     0);
@@ -370,6 +355,8 @@ namespace TF
             info.customerPos = new Vector3(5.0f, 0, 3.0f);
             info.customerYaw = 200;
             info.customerLook = 8;
+            info.roam.AddRange(new[] { new Vector3(0, 0, -3.6f), new Vector3(-5f, 0, -3.4f), new Vector3(5f, 0, -3.4f), new Vector3(3f, 0,
+                3f) });
             info.music = 1;
         }
 
@@ -382,8 +369,13 @@ namespace TF
             float D = 16;
             st.ext = new ExtStyle { wall = 2, wallC = H("e8f0f4"), trim = H("40c0ff"), roof = 1, door = H("1a6a9a"), plinth = H("7a8a94"),
                 canopy = false };
-            Room(root, new Vector3(-10, 0, -D / 2), new Vector3(10, 0, D / 2), st, new List<Vector4> { new Vector4(0, 0, 3.0f, 3.0f) },
-                null);
+            st.ext.plain = 2;
+            Wing(root, info, -D / 2, 5.0f, 3.2f, st.ext, new WingLook { trim = H("40c0ff"), door = C("1a6a9a"), leaves = true },
+                OceanRooms, 1109);
+            var open = new List<Vector4> { new Vector4(0, 0, 3.0f, 3.0f) };
+            WingDoors(open, -10f, 10f, OceanRooms);
+            Room(root, new Vector3(-10, 0, -D / 2), new Vector3(10, 0, D / 2), st, open, null);
+            DoorPlates(root, OceanRooms, -D / 2, C("40c0ff"), H("0e2c44"), "PUMPS", "SICK BAY", "DIVERS");
             HouseFront(root, info, rng, D, H("78c868"), H("60b058"), false, 0, 1);
             FacadeSign(root, "OCEANARIUM", new Vector3(0, 4.5f, D / 2 + 0.22f), new Vector2(8.4f, 1.3f), C("1a6a9a"), C("40c0ff"),
                 Color.white, 1.0f);
@@ -438,6 +430,8 @@ namespace TF
             info.customerPos = new Vector3(6.0f, 0, 3.5f);
             info.customerYaw = 200;
             info.customerLook = 9;
+            info.roam.AddRange(new[] { new Vector3(0, 0, 0), new Vector3(6f, 0, -2.2f), new Vector3(-6f, 0, -2.2f), new Vector3(8.6f, 0,
+                -4.6f) });
             info.music = 4;
         }
 
@@ -450,7 +444,11 @@ namespace TF
             float D = 8;
             st.ext = new ExtStyle { wall = 1, wallC = H("8a8a86"), wallC2 = H("b8b5ac"), trim = H("e8e4da"), roofC = H("3a4048"),
                 chimney = true, door = H("2a4a5a"), number = "1887" };
-            Room(root, new Vector3(-4, 0, -D / 2), new Vector3(4, 0, D / 2), st, new List<Vector4> { new Vector4(0, 0, 1.2f, 2.2f) },
+            st.ext.plain = 2;
+            Wing(root, info, -D / 2, 4.4f, 3.2f, st.ext, new WingLook { trim = H("2a1a10"), door = C("2a4a5a") }, LightRooms, 1110);
+            var open = new List<Vector4> { new Vector4(0, 0, 1.2f, 2.2f) };
+            WingDoors(open, -4f, 4f, LightRooms);
+            Room(root, new Vector3(-4, 0, -D / 2), new Vector3(4, 0, D / 2), st, open,
                 new List<Vector4> { new Vector4(2, 0, 1f, 1f) });
             roomRects.Add(Rect.MinMaxRect(5.4f, -4.4f, 9.8f, 0.8f));
             HouseFront(root, info, rng, D, H("4a6050"), H("3a5040"), true, 0, 3);
@@ -480,6 +478,7 @@ namespace TF
             info.customerPos = new Vector3(2.5f, 0, 1.5f);
             info.customerYaw = 220;
             info.customerLook = 10;
+            info.roam.AddRange(new[] { new Vector3(0.2f, 0, -2.2f), new Vector3(-2.6f, 0, 0.6f), new Vector3(0.4f, 0, 2.4f) });
             info.music = 5;
         }
 
@@ -492,7 +491,13 @@ namespace TF
             float D = 20;
             st.ext = new ExtStyle { doorLeaf = false, wall = 2, wallC = H("ffd0e8"), trim = H("ff60a0"), roof = 1, door = H("40c8e0"),
                 plinth = H("40c8e0"), canopy = false, parapet = 0.9f };
-            Room(root, new Vector3(-12, 0, -D / 2), new Vector3(12, 0, D / 2), st, new List<Vector4> { new Vector4(0, 0, 4f, 4f) }, null);
+            st.ext.plain = 2;
+            Wing(root, info, -D / 2, 5.0f, 3.2f, st.ext, new WingLook { trim = H("ff60a0"), door = C("40c8e0"), leaves = true },
+                SplashRooms, 1111);
+            var open = new List<Vector4> { new Vector4(0, 0, 4f, 4f) };
+            WingDoors(open, -12f, 12f, SplashRooms);
+            Room(root, new Vector3(-12, 0, -D / 2), new Vector3(12, 0, D / 2), st, open, null);
+            DoorPlates(root, SplashRooms, -D / 2, C("ff60a0"), Color.white, "LOCKERS", "SHOWERS", "SNACKS", "FIRST AID");
             HouseFront(root, info, rng, D, H("80e070"), H("68c858"), false, 0, 1);
             FacadeSign(root, "SPLASHTOPIA", new Vector3(0, 5.9f, D / 2 + 0.22f), new Vector2(12.5f, 2.0f), C("ff60a0"), C("ffd040"),
                 H("fff8c0"), 1.5f);
@@ -523,6 +528,7 @@ namespace TF
             info.customerPos = new Vector3(7.0f, 0, 2.0f);
             info.customerYaw = 200;
             info.customerLook = 11;
+            info.roam.AddRange(new[] { new Vector3(0, 0, -1.8f), new Vector3(6f, 0, 0), new Vector3(-6f, 0, 0), new Vector3(11f, 0, -5f) });
             info.music = 4;
         }
     }

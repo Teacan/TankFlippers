@@ -24,7 +24,9 @@ namespace TF
         readonly List<(PropRt p, Vector3 at, bool person)> spills = new List<(PropRt, Vector3, bool)>();
         /// <summary>A full fish bucket holds this many litres; its <see cref="PropRt.count"/> is the percent full and its
         /// <see cref="PropRt.content"/> the <see cref="Water"/> type (0 or less = fresh).</summary>
-        public const float BucketLitres = 10f;
+        public static float BucketLitres => Travel ? 20f : 10f;
+        /// <summary>The bucket has been upgraded to a little tank with a handle and a lid.</summary>
+        public static bool Travel => Meta.I != null && Meta.I.ToolTier(ItemDB.BucketTool) >= 2;
         /// <summary>Below this many percent a bucket counts as empty: fish in it dry out and the net won't drop fish in.</summary>
         public const int BucketLow = 15;
         const float MaxPuddleL = 80f;
@@ -385,6 +387,7 @@ namespace TF
                 var inB = FishIn(FC.Bucket, p.id);
                 float litres = BucketPct(p) / 100f * BucketLitres;
                 if (inB.Count == 0 && litres < 0.3f) return; // an empty bucket just bonks
+                if (Travel && tank == null) return; // (it has a lid)
                 nFish = inB.Count;
                 if (tank != null)
                 {

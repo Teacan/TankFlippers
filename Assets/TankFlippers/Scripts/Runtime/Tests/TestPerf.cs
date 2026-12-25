@@ -11,6 +11,8 @@ namespace TF
     // as the real game.
     // -tf_what all (default: 0 to 8 finished tanks in the shop, both stores, the street, sizes, quality levels (pq_N), what each part of
     // the picture costs) | quick (without the parts) | parts (only the shop and its parts)
+    // places (-tf_loc 5,8,11: main room, every room behind and the front garden of these job places; without: the meadows of the town),
+    // each view also without the grass
     // tank (each finished tank on its own) | census, census8, big (what is in the picture: groups, sizes, materials, the heaviest things)
     // sight (Core/Sight.cs hides what can't be seen: every view with and without, do the pictures differ? The town and a full shop, or with
     // -tf_from / -tf_to the job places): SIGHT OK / FAIL
@@ -375,6 +377,100 @@ namespace TF
                 yield return SightLook(n, p);
         }
 
+        /// <summary>What each group of the town costs in this view (-tf_groups 1).</summary>
+        static IEnumerator PerfGroups(string name, PerfRow r)
+        {
+            var f = new PerfRow();
+            var by = new Dictionary<string, List<Renderer>>();
+            foreach (var m in Object.FindObjectsByType<Renderer>(FindObjectsInactive.Exclude))
+            {
+                if (!m.enabled) continue;
+                string k = PerfGroup(m.transform, World.I.root);
+                if (!by.TryGetValue(k, out var l)) by[k] = l = new List<Renderer>();
+                l.Add(m);
+            }
+            foreach (var kv in by)
+            {
+                if (kv.Value.Count < 20) continue;
+                // (with it right before: someone else may use this PC)
+                yield return PerfRun(f, 0.12f);
+                foreach (var m in kv.Value) m.enabled = false;
+                yield return PerfRun(r, 0.12f);
+                foreach (var m in kv.Value) m.enabled = true;
+                if (f.all - r.all > 0.08f || f.main - r.main > 0.08f)
+                    Log("group  " + name.PadRight(18) + kv.Key.PadRight(24) + kv.Value.Count.ToString().PadLeft(6) + " things: "
+                        + (f.all - r.all).ToString("0.00") + " ms, processor " + (f.main - r.main).ToString("0.00") + " ms, "
+                        + (f.tris - r.tris) / 1000 + "k triangles");
+            }
+        }
+
+        /// <summary>One view with everything and the same without the grass.</summary>
+        static IEnumerator PerfView(string name, PerfRow r)
+        {
+            yield return new WaitForSeconds(0.25f);
+            yield return PerfRun(r, 0.25f);
+            string s = PerfText(r);
+            float with = r.all;
+            Meadow.On = false;
+            yield return null;
+            yield return PerfRun(r, 0.25f);
+            Meadow.On = true;
+            Log("place  " + name.PadRight(28) + s + ", grass " + (with - r.all).ToString("0.00") + " ms");
+        }
+
+        static IEnumerator PerfPlaces(PerfRow r)
+        {
+            var w = World.I;
+            string locs = Boot.Arg("loc");
+            if (locs == null)
+            {
+                Vector3 R(float x, float y, float z) => w.root.TransformPoint(new Vector3(x, Locations.LandY(x, z) + y, z));
+                foreach (var (n, at, look) in new[] { ("hill meadow", R(9f, 0, 196f), R(20f, 0.5f, 170f)), ("trail", R(30f, 0, 120f),
+                    R(20f, 1f, 150f)), ("front of the shop", R(-3f, 0, 9.5f), R(40f, 2f, 12f)), ("ring road", R(20f, 0, 14f),
+                    R(70f, 1f, 0f)), ("harbour road", R(0f, 0, -40f), R(40f, 1f, -40f)) })
+                {
+                    yield return LookFrom(at, look);
+                    yield return PerfView(n, r);
+                    if (Boot.HasArg("groups")) yield return PerfGroups(n, r);
+                    else yield return PerfLogic(n);
+                }
+                yield break;
+            }
+            Meta.I.xp = 30000;
+            foreach (var one in locs.Split(','))
+            {
+                int loc = int.Parse(one);
+                if (w.locId != 0) Cmd(x => x.B(TF.Cmd.Abandon));
+                yield return new WaitForSeconds(0.3f);
+                Meta.I.board.Insert(0, Jobs.Make(loc, new System.Random(loc), Meta.I.Level));
+                Cmd(x => x.B(TF.Cmd.AcceptJob).I(0));
+                yield return new WaitForSeconds(0.3f);
+                Cmd(x => x.B(TF.Cmd.Travel).I(1));
+                float until = Time.time + 12f;
+                while (w.locId != loc && Time.time < until) yield return null;
+                yield return new WaitForSeconds(1.2f);
+                HUD.CloseAllPopups();
+                Boot.Cam.targetTexture = perfRt;
+                Vector3 P(float x, float y, float z) => w.root.TransformPoint(new Vector3(x, y, z));
+                var t = FirstTank();
+                if (t != null)
+                {
+                    var f = t.v.transform.TransformPoint(new Vector3(0.6f, 0, t.v.spec.size.z * 0.5f + 2.6f / t.v.K));
+                    yield return LookFrom(f, t.v.transform.position + Vector3.up);
+                    yield return PerfView(loc + " tank", r);
+                }
+                foreach (var ws in w.info.wing)
+                {
+                    yield return LookFrom(P(Mathf.Clamp(ws.door.x, ws.min.x + 0.45f, ws.max.x - 0.45f), 0, Mathf.Clamp(ws.door.z,
+                        ws.min.z + 0.45f, ws.max.z - 0.35f)), P(ws.Center.x, 0.9f, ws.min.z));
+                    yield return PerfView(loc + " " + ws.kind, r);
+                }
+                yield return LookFrom(w.root.TransformPoint(w.info.van) + new Vector3(2.5f, 0, 2.5f), P(0, 1.5f, 0));
+                yield return PerfView(loc + " from the van", r);
+                yield return PerfLogic(loc.ToString());
+            }
+        }
+
         public static IEnumerator Perf()
         {
             string what = Boot.Arg("what") ?? "all";
@@ -481,6 +577,13 @@ namespace TF
                 PerfCensus("shop");
                 yield return LookFrom(R(-3f, 0, 9.5f), R(40f, 2f, 12f));
                 PerfCensus("in front of the shop");
+                yield return LookFrom(R(9f, 0, 196f), R(20f, 0.5f, 170f));
+                yield return null;
+                Boot.Cam.Render();
+                PerfCensus("hill meadow");
+                Boot.Cam.targetTexture = null;
+                Offscreen.Aim(false);
+                yield return Boot.Shot("pf_hill");
                 Log("PERF OK");
                 Session.Leave(false);
                 yield return new WaitForSeconds(0.3f);
@@ -550,6 +653,16 @@ namespace TF
                 }
                 Log("sight: " + sightViews + " views, " + sightBad + " differ, worst " + sightWorst.ToString("0.00") + "%");
                 Log(sightBad == 0 ? "SIGHT OK" : "SIGHT FAIL");
+                Boot.Cam.targetTexture = null;
+                Session.Leave(false);
+                yield return new WaitForSeconds(0.3f);
+                Application.Quit();
+                yield break;
+            }
+            if (what == "places")
+            {
+                yield return PerfPlaces(r);
+                Log("PERF OK");
                 Boot.Cam.targetTexture = null;
                 Session.Leave(false);
                 yield return new WaitForSeconds(0.3f);

@@ -36,6 +36,26 @@ namespace TF
         // ------------------------------------------------------------------ fonts
         /// <summary>The Segoe UI fonts are Windows system fonts and may not be redistributed, so they are not in git.
         /// They are copied from the local Windows font folder; without them the UI falls back to Changa One.</summary>
+        /// <summary>A build throws every camera effect out that no volume profile uses. The photo mode makes its profile while the game runs, so
+        /// this one, which nothing else needs, says: keep blur and film grain.</summary>
+        static void EnsurePhotoLook()
+        {
+            const string path = "Assets/TankFlippers/Resources/Materials/PhotoLook.asset";
+            if (AssetDatabase.LoadAssetAtPath<UnityEngine.Rendering.VolumeProfile>(path) != null) return;
+            var p = ScriptableObject.CreateInstance<UnityEngine.Rendering.VolumeProfile>();
+            AssetDatabase.CreateAsset(p, path);
+            var dof = p.Add<UnityEngine.Rendering.Universal.DepthOfField>();
+            dof.name = "DepthOfField";
+            dof.mode.Override(UnityEngine.Rendering.Universal.DepthOfFieldMode.Bokeh);
+            var grain = p.Add<UnityEngine.Rendering.Universal.FilmGrain>();
+            grain.name = "FilmGrain";
+            grain.intensity.Override(0.3f);
+            AssetDatabase.AddObjectToAsset(dof, p);
+            AssetDatabase.AddObjectToAsset(grain, p);
+            EditorUtility.SetDirty(p);
+            AssetDatabase.SaveAssets();
+        }
+
         public static void EnsureFonts()
         {
             const string dir = "Assets/TankFlippers/Resources/Fonts";
@@ -268,6 +288,7 @@ namespace TF
         {
             NetPrefabs.EnsureHashes();
             EnsureFonts();
+            EnsurePhotoLook();
             string outDir = Environment.GetEnvironmentVariable("TF_BUILD_DIR");
             if (string.IsNullOrEmpty(outDir)) outDir = Path.GetFullPath("Build");
             Directory.CreateDirectory(outDir);

@@ -82,12 +82,8 @@ namespace TF
             }
             yield return new WaitForSeconds(1.2f);
             int sub0 = t.v.spec.substrate & 63;
-            for (int k = 0; k < 24 && t.gravelOut < 1f; k++)
-            {
-                Cmd(w => w.B(TF.Cmd.Scoop).I(tid));
-                yield return new WaitForSeconds(0.08f);
-                if (k == 10) { yield return FaceTank(t, 1.0f, -0.1f); yield return Boot.Shot("k04_scooping"); }
-            }
+            yield return FaceTank(t, 1.0f, -0.1f);
+            yield return SweepOut(t, "k04_scooping");
             yield return new WaitForSeconds(0.5f);
             bool bare = t.gravelOut >= 1f && (t.v.spec.substrate & 64) != 0 && t.v.GravelOut >= 0.99f;
             yield return FaceTank(t, 1.0f, -0.1f);
@@ -140,11 +136,7 @@ namespace TF
             {
                 int jtid = jt.id;
                 yield return FaceTank(jt, 1.0f, -0.1f);
-                for (int k = 0; k < 24 && jt.gravelOut < 1f; k++)
-                {
-                    Cmd(w => w.B(TF.Cmd.Scoop).I(jtid));
-                    yield return new WaitForSeconds(0.06f);
-                }
+                yield return SweepOut(jt);
                 yield return new WaitForSeconds(0.3f);
                 int decorIn = 0;
                 foreach (var p in World.I.props.Values) if (p.tank == jtid && p.slot < 0) decorIn++;

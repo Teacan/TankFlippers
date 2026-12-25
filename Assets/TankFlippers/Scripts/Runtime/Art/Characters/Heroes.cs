@@ -631,6 +631,7 @@ namespace TF
                         case BodyArt.ExprLaugh:
                             L(u => new Vector2(x + (u * 2 - 1) * 0.022f, y - 0.008f + Mathf.Sin(u * Mathf.PI) * 0.022f), 10, 0.0065f);
                             break;
+                        case BodyArt.ExprHurt:
                         case BodyArt.ExprSputter:
                             L(u => new Vector2(x + s * (Mathf.Abs(u * 2 - 1) * 0.034f - 0.016f), y + (u * 2 - 1) * 0.018f), 8, 0.006f);
                             break;
@@ -657,6 +658,13 @@ namespace TF
                             return new Vector2(x * 0.034f, -0.024f - (1 - x * x) * 0.028f);
                         }, 12, 0.005f);
                         L(u => new Vector2((u * 2 - 1) * 0.034f, -0.024f), 3, 0.005f);
+                        break;
+                    case BodyArt.ExprHurt:
+                        L(u =>
+                        {
+                            float x = u * 2 - 1;
+                            return new Vector2(x * 0.034f, -0.03f - x * x * 0.013f + Mathf.Sin(u * 22f) * 0.0035f);
+                        }, 22, 0.0052f);
                         break;
                     case BodyArt.ExprSputter: L(u => new Vector2((u * 2 - 1) * 0.012f, -0.034f), 2, 0.0075f); break;
                     case BodyArt.ExprDizzy:

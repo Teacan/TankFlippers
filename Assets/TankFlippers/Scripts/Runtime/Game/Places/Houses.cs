@@ -20,7 +20,13 @@ namespace TF
 
     public static partial class Locations
     {
-        public enum RoomKind { Kitchen, Bath, Bedroom }
+        /// <summary>(from Surgery on: the dentist's, Clinic.cs; from SushiKitchen on: Rooms.cs)</summary>
+        public enum RoomKind
+        {
+            Kitchen, Bath, Bedroom, Living, Surgery, XRay, Lab, Toilet, SushiKitchen, Tatami, Specimens, Theatre, Console, Hatchery,
+                FeedStore, Office,
+            Pumps, SickBay, Divers, Galley, Stairs, Cabin, Lockers, Showers, Snacks, FirstAid, Stock
+        }
 
         /// <summary>One room of a back wing: its x range (inner faces, root-local), what it is, the x of its door from the
         /// main room, and whether a door in its back wall leads out to the garden.</summary>
@@ -54,6 +60,10 @@ namespace TF
             public Color bedWall = H("e8dcec"), bedWall2 = H("d4c4dc"), carpetA = H("8a7a9a"), carpetB = H("6a5a7a");
             public Color32 sheet = C("6a8ac8"), bedWood = C("7a5a3a"), wardrobe = C("8a6a4a");
             public Color trim = H("f4f0ea");
+            public Color32 door = C("8a6a4a");
+            /// <summary>Doors in the doorways to the main room (homes leave them open).</summary>
+            public bool leaves;
+            public bool clinic;
             public int bedPattern = 1;
         }
 
@@ -217,7 +227,25 @@ namespace TF
                             new Vector3(rcx, 0, tub ? z0 + 1.0f : z0 + 1.2f), 0, false);
                         break;
                     }
+                    case RoomKind.Surgery: st = SurgeryRoom(root, r, z0, z1, h, BackWin); break;
+                    case RoomKind.XRay: st = XRayRoom(root, r, z0, z1, h); break;
+                    case RoomKind.Lab: st = LabRoom(root, r, z0, z1, h, BackWin); break;
+                    case RoomKind.Toilet:
+                        st = look.clinic ? ClinicStyle(h, H("a9d8da")) : new RoomStyle { wallA = look.bathWall, wallB = look.bathWall2,
+                            wallPattern = 6, floorA = look.bathFloorA, floorB = look.bathFloorB, floorType = 4, height = h,
+                                trim = look.trim,
+                            wainscot = 0 };
+                        ToiletRoom(root, r, z0, z1, st, look.door, BackWin);
+                        break;
                     default:
+                        st = Furnish(r.kind, new Fit { root = root, x0 = r.x0, x1 = r.x1, z0 = z0, z1 = z1, h = h, door = r.door,
+                            look = look,
+                            win = BackWin, spot = Spot });
+                        if (look.leaves && bdWall != 1)
+                            AutoDoor.Hang(root, new Vector3(r.door, 0, z1 + WingGap * 0.5f), Quaternion.Euler(0, 180, 0), DoorW, DoorH,
+                                AutoDoor.Kind.Panel, look.door, look.trim);
+                        break;
+                    case RoomKind.Bedroom:
                     {
                         st = new RoomStyle { wallA = look.bedWall, wallB = look.bedWall2, wallPattern = look.bedPattern,
                             floorA = look.carpetA, floorB = look.carpetB, floorType = 3, height = h, trim = look.trim };

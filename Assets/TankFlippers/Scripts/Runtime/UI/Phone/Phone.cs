@@ -378,13 +378,13 @@ namespace TF
             {
                 case App.Home:
                     return m.Unread + "|" + (m.job != null) + "|" + m.money + "|" + TimeText() + "|" + m.board.Count + "|" + m.Level + "|"
-                        + m.PerkPoints + "|" + RadioKey();
+                        + m.PerkPoints + "|" + m.fresh.Count + "|" + RadioKey();
                 case App.Jobs:
                     return m.board.Count + "|" + m.active + "|" + (m.job != null ? m.job.seed : 0) + "|" + m.Level + "|"
                         + (w != null ? w.locId : -1) + "|" + m.day;
                 case App.AquaMart:
                     return m.money / 1 + "|" + m.Level + "|" + m.upgrades.Count + "|" + martCat + "|" + string.Join(",", m.supplies) + "|"
-                        + lookPart + string.Join(",", m.look) + "|" + string.Join(",", m.lookOwned);
+                        + lookPart + string.Join(",", m.look) + "|" + string.Join(",", m.lookOwned) + "|" + m.fresh.Count;
                 case App.FishMart: return m.money + "|" + m.Level + "|" + fishFilter + "|" + m.DexCount(1);
                 case App.Dex: return m.DexCount(1) + "|" + m.DexCount(2) + "|" + m.DexCount(3) + "|" + dexSel + "|" + dexFilter;
                 case App.Messages: return m.inbox.Count + "|" + m.Unread;
@@ -545,6 +545,7 @@ namespace TF
                 int badge = a.app == App.Messages ? m.Unread
                     : a.app == App.Jobs && m.job == null ? m.board.Count
                     : a.app == App.Perks ? m.PerkPoints
+                    : a.app == App.AquaMart ? m.fresh.Count
                     : 0;
                 if (badge > 0)
                 {
@@ -625,13 +626,14 @@ namespace TF
         }
 
         /// <summary>One tab of a row; the open one is lit in the app's colour.</summary>
-        static void Tab(Transform row, string label, string glyph, bool on, Color accent, Action act, float size = 19)
+        static Button Tab(Transform row, string label, string glyph, bool on, Color accent, Action act, float size = 19)
         {
-            UIKit.Button(row, label, act, on ? accent : Skin.H("29356e"), on ? UIKit.Ink : new Color(1, 1, 1, 0.92f), size, "Tab", glyph);
+            return UIKit.Button(row, label, act, on ? accent : Skin.H("29356e"), on ? UIKit.Ink : new Color(1, 1, 1, 0.92f), size, "Tab",
+                glyph);
         }
 
         /// <summary>A tab with its picture above its name (for rows of many).</summary>
-        static void IconTab(Transform row, string label, string glyph, bool on, Color accent, Action act)
+        static Button IconTab(Transform row, string label, string glyph, bool on, Color accent, Action act)
         {
             var b = UIKit.Button(row, label, act, on ? accent : Skin.H("29356e"), on ? UIKit.Ink : new Color(1, 1, 1, 0.92f), 14, "Tab");
             var t = b.GetComponentInChildren<TextMeshProUGUI>();
@@ -643,6 +645,16 @@ namespace TF
             t.overflowMode = TextOverflowModes.Overflow;
             var g = Skin.Glyph(b.transform, glyph, on ? UIKit.Ink : Color.white, 0.5f, 1, new Vector2(0, -9), 33);
             g.rectTransform.pivot = new Vector2(0.5f, 1);
+            return b;
+        }
+
+        /// <summary>A small dot on the corner of a tab: something new is in there.</summary>
+        static void NewDot(Button tab, bool on)
+        {
+            if (!on) return;
+            var d = Skin.Bubble(tab.transform, 16, UIKit.Coral, null, "New");
+            d.anchorMin = d.anchorMax = Vector2.one;
+            d.anchoredPosition = new Vector2(-7, -7);
         }
 
         TextMeshProUGUI T(Transform p, string s, float size, Color c, float x, float y, float w, float h, TMP_FontAsset f = null,

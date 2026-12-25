@@ -28,6 +28,15 @@ namespace TF
         }
     }
 
+    /// <summary>Many small things in one mesh (the town's bushes): `size` = one of them, what decides "too small". `lod`: drawn only
+    /// near by, or only from further away in its place.</summary>
+    public sealed class Detail : MonoBehaviour
+    {
+        public const byte Near = 1, Far = 2;
+        public byte lod;
+        public float size;
+    }
+
     /// <summary>What the camera can't see is not drawn: things of the town behind the walls of the room you are in (or of the house you
     /// look at), and things too small to matter from where you stand. The town is thousands of objects; the graphics card would draw all of
     /// them, three times, behind the wallpaper. Runs right before the world camera draws, so it is never a picture late. Only
@@ -40,7 +49,7 @@ namespace TF
         public static int Behind, Small, ShadowOnly, Count;
 
         // e = half its box; size = what decides "too small"; inside = in a room: its shadow stays in there
-        struct Thing { public float3 c, e; public float r, size; public byte inside; }
+        struct Thing { public float3 c, e; public float r, size; public byte inside, lod; }
         struct Wall { public float3 a, dir, up, n; public float len, top, low; public int h0, h1; }
 
         [BurstCompile(FloatPrecision.Standard, FloatMode.Fast)]
@@ -59,7 +68,7 @@ namespace TF
             public bool room;
             public float3x3 roomR;
             public float3 eye;
-            public float far, shadow;
+            public float far, shadow, lodAt;
             public int wallN;
 
             public void Execute(int i)
@@ -67,6 +76,7 @@ namespace TF
                 var t = things[i];
                 float3 to = t.c - eye;
                 float d = math.length(to);
+                if (t.lod != 0 && d > lodAt == (t.lod == Detail.Near)) { now[i] = 1; return; }
                 if (d < t.r + 0.6f) { now[i] = 0; return; }
                 // (a little nearer to come back than to go: nothing flickers on the limit)
                 if (d > t.size * far * (old[i] == 1 ? 0.95f : 1f)) { now[i] = 1; return; }
@@ -238,7 +248,13 @@ namespace TF
                 var e = tmp != null || rad > b.extents.magnitude + 0.01f ? Vector3.one * rad : b.extents;
                 box.Add(e);
                 lit.Add((byte)(inside == 0 || r.shadowCastingMode == ShadowCastingMode.Off || rad > 3f ? 1 : 0));
-                one.Add(new Thing { c = c, e = e, r = rad + 0.03f, size = size, inside = inside });
+                var many = r.GetComponent<Detail>();
+                if (many != null)
+                {
+                    size = many.size;
+                    if (rad > 8f) inside = 0;
+                }
+                one.Add(new Thing { c = c, e = e, r = rad + 0.03f, size = size, inside = inside, lod = many != null ? many.lod : (byte)0 });
             }
             still = one.Count;
             for (int i = 0; i < still; i++)
@@ -448,10 +464,13 @@ namespace TF
             {
                 if (!wasOn) return;
                 wasOn = false;
-                for (int i = 0; i < still; i++) if (old[i] != 0 || lit[i] == 2)
+                for (int i = 0; i < still; i++)
                 {
-                    Set(rends[i], modes[i], 0);
-                    old[i] = 0;
+                    // (everything, but never a thing and its coarse copy)
+                    byte s = things[i].lod == Detail.Far ? (byte)1 : (byte)0;
+                    if (old[i] == s && lit[i] != 2) continue;
+                    Set(rends[i], modes[i], s);
+                    old[i] = s;
                 }
                 foreach (var m in movers) if (m.state != 0) { Set(m.r, m.m, 0); m.state = 0; }
                 foreach (var t in tanks) if (t.v != null)
@@ -537,7 +556,9 @@ namespace TF
             float dots = Options.Quality >= 3 ? 0.0035f : Options.Quality == 2 ? 0.005f : Options.Quality == 1 ? 0.0075f : 0.011f,
                 far = 1f / (dots * Mathf.Tan(cam.fieldOfView * 0.5f * Mathf.Deg2Rad));
             var job = new Look { things = things, walls = walls, holes = holes, gates = gates, gateN = gn, old = old, now = now, eye = eye,
-                far = far, shadow = QualityShadow, wallN = wn, room = room != null };
+                far = far, shadow = QualityShadow, wallN = wn, room = room != null,
+                // (not before its shadow is out of reach; a zoomed camera sees further)
+                lodAt = (QualityShadow + 26f) * Mathf.Max(1f, 0.7265f / Mathf.Tan(cam.fieldOfView * 0.5f * Mathf.Deg2Rad)) };
             if (room != null)
             {
                 var tr = room.transform;

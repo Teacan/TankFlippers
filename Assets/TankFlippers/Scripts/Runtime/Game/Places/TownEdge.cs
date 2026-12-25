@@ -20,31 +20,37 @@ namespace TF
             return r.NextDouble() < 0.3 ? Maple(r) : Tree(r);
         }
 
-        /// <summary>The nature pack's small plants all over the town (nothing without the pack): bushes and wildflowers
+        /// <summary>Small plants all over the town (<see cref="NatureArt"/>): bushes and wildflowers
         /// in the gaps between lots, mushrooms and ferns under the trees, logs, stumps and thickets in the belt.
         /// Pure decoration (no colliders), from its own Random.</summary>
-        static void Undergrowth(System.Random r)
+        static System.Collections.IEnumerator Undergrowth(System.Random r)
         {
-            if (!NatureArt.HasPlants) return;
             float Rf() => (float)r.NextDouble();
             bool Open(float x, float z, float m) => Free(MM(x - m, z - m, x + m, z + m)) && !InsideRoom(x, z)
                 && Clear(new Vector3(x, 0, z));
             // bushes, often with a few flowers and grass round them
             int bushes = 0;
-            for (int i = 0; i < 18000 && bushes < (TownJobs ? 1500 : 650); i++)
+            for (int i = 0; i < 30000 && bushes < (TownJobs ? 2600 : 1100); i++)
             {
                 float x = HillX0 + 3f + Rf() * (HillX1 - HillX0 - 6f), z = ZLo + Rf() * (HillZ0 - 4f - ZLo);
                 if (!Open(x, z, 0.7f)) continue;
                 var p = G3(x, z, -0.05f);
-                NatureArt.Bush(Chunk(p), r, p);
+                NatureArt.Bush(Plot(p), r, p);
+                // rarely alone
+                for (int k = 0, n = r.Next(3); k < n; k++)
+                {
+                    var q = G3(p + Quaternion.Euler(0, Rf() * 360f, 0) * Vector3.forward * (0.7f + Rf() * 0.5f), -0.05f);
+                    if (Open(q.x, q.z, 0.4f)) NatureArt.Bush(Plot(q), r, q, 0.55f + Rf() * 0.25f);
+                }
                 for (int k = 0, n = r.Next(4); k < n; k++)
                 {
                     var q = G3(p + new Vector3(Rf() - 0.5f, 0, Rf() - 0.5f) * 2.4f, -0.02f);
-                    if (r.NextDouble() < 0.5) NatureArt.Flower(Chunk(q), r, q);
-                    else NatureArt.GrassClump(Chunk(q), r, q, true);
+                    if (r.NextDouble() < 0.5) NatureArt.Flower(Plot(q).low, r, q);
+                    else NatureArt.GrassClump(Plot(q).low, r, q, true);
                 }
                 taken.Add(MM(x - 0.5f, z - 0.5f, x + 0.5f, z + 0.5f));
                 bushes++;
+                if (bushes % 120 == 0) yield return null;
             }
             // wildflower meadows and grass in the open gaps
             for (int i = 0, placed = 0; i < 36000 && placed < (TownJobs ? 8000 : 4200); i++)
@@ -52,10 +58,12 @@ namespace TF
                 float x = HillX0 + 3f + Rf() * (HillX1 - HillX0 - 6f), z = ZLo + Rf() * (HillZ0 - 4f - ZLo);
                 if (!Open(x, z, 0.15f)) continue;
                 var p = G3(x, z, -0.02f);
-                if (r.NextDouble() < 0.18) NatureArt.Flower(Chunk(p), r, p);
-                else NatureArt.GrassClump(Chunk(p), r, p);
+                if (r.NextDouble() < 0.18) NatureArt.Flower(Plot(p).low, r, p);
+                else NatureArt.GrassClump(Plot(p).low, r, p);
                 placed++;
+                if (placed % 500 == 0) yield return null;
             }
+            yield return null;
             // under the trees: mushrooms, ferns, the odd stump
             foreach (var t in treeSpots)
             {
@@ -65,8 +73,8 @@ namespace TF
                     float a = Rf() * Mathf.PI * 2f, d = 0.45f + Rf() * 0.9f;
                     var p = G3(t + new Vector3(Mathf.Cos(a) * d, 0, Mathf.Sin(a) * d), -0.02f);
                     if (InsideRoom(p.x, p.z)) continue;
-                    if (r.NextDouble() < 0.6) NatureArt.Mushroom(Chunk(p), r, p);
-                    else NatureArt.GrassClump(Chunk(p), r, p, true);
+                    if (r.NextDouble() < 0.6) NatureArt.Mushroom(Plot(p).low, r, p);
+                    else NatureArt.GrassClump(Plot(p).low, r, p, true);
                 }
             }
             // the belt round the town: thickets, logs and stumps, mushrooms, tall grass
@@ -74,6 +82,7 @@ namespace TF
             {
                 float x, z;
                 int band = i % 4;
+                if (i % 500 == 0) yield return null;
                 if (band == 0 && !TownJobs) { x = HillX0 - 23f + Rf() * 410f; z = -80f - Rf() * 22f; }
                 else if (band <= 1) { x = HillX0 - 23f + Rf() * 410f; z = HillZ0 + 4f + Rf() * 20f; }
                 else if (band == 2) { x = HillX0 - 2f - Rf() * 20f; z = BeltLo + Rf() * (HillZ0 + 28f - BeltLo); }
@@ -81,11 +90,11 @@ namespace TF
                 var p = new Vector3(x, BeltY(x, z), z);
                 double k = r.NextDouble();
                 if (TrailDist(x, z) < 1.6f) continue;
-                if (k < 0.3) NatureArt.Bush(Chunk(p), r, p, 1.25f);
-                else if (k < 0.36) NatureArt.Log(Chunk(p), r, p);
-                else if (k < 0.5) NatureArt.Mushroom(Chunk(p), r, p);
-                else if (k < 0.62) NatureArt.Flower(Chunk(p), r, p);
-                else NatureArt.GrassClump(Chunk(p), r, p, k > 0.85);
+                if (k < 0.3) NatureArt.Bush(Plot(p), r, p, 1.25f);
+                else if (k < 0.36) NatureArt.Log(Plot(p), r, p);
+                else if (k < 0.5) NatureArt.Mushroom(Plot(p).low, r, p);
+                else if (k < 0.62) NatureArt.Flower(Plot(p).low, r, p);
+                else NatureArt.GrassClump(Plot(p).low, r, p, k > 0.85);
             }
         }
 
@@ -145,7 +154,7 @@ namespace TF
                 if (z > HillZ0 && x > HillX0 + 0.5f && x < HillX1 - 0.5f) Solid(p + Vector3.up * 1.1f, new Vector3(0.4f, 2.2f, 0.4f));
             }
             yield return null;
-            Undergrowth(new System.Random(rng.Next()));
+            yield return Undergrowth(new System.Random(rng.Next()));
             yield return null;
             // the land beyond: the forest hill, foothills and mountains (they replaced the old horizon hills)
             Land(root);

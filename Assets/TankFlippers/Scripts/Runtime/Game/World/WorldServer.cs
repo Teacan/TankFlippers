@@ -14,7 +14,7 @@ namespace TF
             TableTurn = 49, Shelve = 50, BayBuy = 51, Night = 52, Unboard = 53, Poach = 54,
             VanSeat = 55, VanLeave = 56, VanPose = 57, VanHonk = 58, StoreBuy = 59, CustomOrder = 60, Bench = 61, Tiny = 62,
             Bucket = 63, Mop = 64, Chest = 65, Heist = 66, Lift = 67, SetShelf = 68, PackShelf = 69, CareUse = 70, Look = 71, Backdrop = 72,
-            Mist = 73, FishLine = 91, Radio = 90;
+            Mist = 73, Door = 74, Dial = 75, Price = 76, FishLine = 91, Radio = 90;
     }
 
     public partial class World
@@ -95,6 +95,10 @@ namespace TF
             if (!metaDirty) return;
             metaDirty = false;
             statsPending = false;
+            int more = Meta.I.Unlocked();
+            if (more > 0)
+                S_Toast(more == 1 ? "Something new in the shops! It wears a NEW sign until you get one."
+                    : more + " new things in the shops! They wear a NEW sign until you get one.", ToastKind.Good);
             statsFlushT = Time.unscaledTime + 2f;
             var mw = new W();
             Meta.I.Write(mw);

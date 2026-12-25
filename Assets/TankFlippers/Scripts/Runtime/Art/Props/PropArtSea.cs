@@ -456,10 +456,17 @@ namespace TF
         static void BuildRowboat(MB mb)
         {
             Color32 w = C("8a5a32"), w2 = C("b07a46");
-            var prof = new List<Vector2> { new Vector2(0.001f, 0), new Vector2(0.04f, 0.01f), new Vector2(0.058f, 0.04f),
-                new Vector2(0.06f, 0.075f) };
-            mb.Push(Vector3.zero, Quaternion.Euler(0, 0, 8), new Vector3(1f, 1f, 2.1f));
-            mb.Lathe(prof, 14, w);
+            // the hull: up the outside, over the rim, down the inside (a shell without an inside vanishes from above)
+            Color32 inner = C("6e4626"), rim = C("c08a52");
+            var tilt = Quaternion.Euler(0, 0, 8);
+            var stretch = new Vector3(1f, 1f, 2.1f);
+            mb.Push(Vector3.zero, tilt, stretch);
+            mb.Lathe(new List<Vector2> { new Vector2(0.001f, 0), new Vector2(0.04f, 0.01f), new Vector2(0.053f, 0.027f),
+                new Vector2(0.058f, 0.045f), new Vector2(0.06f, 0.073f) }, 20, w);
+            mb.Lathe(new List<Vector2> { new Vector2(0.06f, 0.073f), new Vector2(0.0592f, 0.075f), new Vector2(0.0545f, 0.075f),
+                new Vector2(0.0538f, 0.073f) }, 20, rim);
+            mb.Lathe(new List<Vector2> { new Vector2(0.0538f, 0.073f), new Vector2(0.052f, 0.045f), new Vector2(0.047f, 0.029f),
+                new Vector2(0.036f, 0.016f), new Vector2(0.001f, 0.008f) }, 20, inner);
             mb.Pop();
             for (int i = -1; i <= 1; i++) mb.Box(new Vector3(0, 0.05f, i * 0.06f), new Vector3(0.1f, 0.006f, 0.022f), w2);
             mb.Push(new Vector3(0.03f, 0.06f, 0), Quaternion.Euler(80, 10, 0));

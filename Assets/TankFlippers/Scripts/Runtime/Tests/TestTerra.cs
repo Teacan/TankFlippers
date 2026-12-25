@@ -53,6 +53,7 @@ namespace TF
             else if (what == "job") yield return TerraJob(false);
             else if (what == "setup") yield return TerraJob(true);
             else if (what == "mess") yield return TerraMess();
+            else if (what == "stroll") yield return TerraStroll();
             else yield return TerraShop();
             Log(backsOk ? "TERRA OK (" + what + ")" : "TERRA FAIL (" + what + ")");
             Session.Leave(false);
@@ -266,6 +267,14 @@ namespace TF
             while (t < max && !f()) { t += Time.deltaTime; yield return null; }
         }
 
+        /// <summary>Turn the thermostat to what its animals like (the player has to stand in front of it).</summary>
+        static void TurnDial(TankRt t)
+        {
+            World.I.ClimateWant(t, out float wt, out _, out _, out _, out _, out _);
+            int id = t.id;
+            Cmd(x => x.B(TF.Cmd.Dial).I(id).B((byte)Mathf.RoundToInt(wt * 5f)));
+        }
+
         static string Clim(TankRt t) => t.temp.ToString("0.0") + " °C, " + t.hum.ToString("0") + "%";
 
         static PropRt Give(int item, int content = -1, int count = 0) =>
@@ -393,11 +402,11 @@ namespace TF
             Bk("nothing left to pick up", w.Mess(t.id) == 0);
         }
 
-        static IEnumerator PressKey(UnityEngine.InputSystem.Key k)
+        static IEnumerator PressKey(UnityEngine.InputSystem.Key k, float wait = 0.4f)
         {
             In.FakeKey = k;
             In.FakeKeyFrame = Time.frameCount + 1;
-            yield return new WaitForSeconds(0.4f);
+            yield return new WaitForSeconds(wait);
         }
 
         /// <summary>A terrarium in the shop from the box to the first night: set up, floor, wall, lamp, rain, decor, animals, climate,
@@ -473,6 +482,7 @@ namespace TF
             yield return Boot.Shot("te03_moved_in");
             var c0 = Clim(t);
             float t0 = t.temp;
+            TurnDial(t);
             yield return WaitFor(() => w.ClimateOk(t), 60f);
             w.ClimateWant(t, out float wt, out float wh, out _, out _, out _, out _);
             Bk("climate " + c0 + " -> " + Clim(t) + ", wanted " + wt.ToString("0") + " °C / " + wh.ToString("0") + "%",
@@ -515,13 +525,13 @@ namespace TF
             yield return new WaitForSeconds(0.6f);
             In.FakeLMB = false;
             Bk("sprayed: " + h0.ToString("0") + "% -> " + t.hum.ToString("0") + "%", t.hum > h0 + 8f);
-            // net -> carrier -> back
+            // glove -> carrier -> back
             var car = FindProp(p => p.def.id == ItemDB.Carrier)
                 ?? w.S_SpawnProp(ItemDB.Carrier, PlayerController.I.transform.position + PlayerController.I.transform.right * 0.8f,
                     Quaternion.identity);
             int cid = car.id;
             w.TestPut(car, t.v.transform.position + t.v.transform.forward * 1.1f + t.v.transform.right * 0.7f);
-            PlayerTools.I.SetTool(ToolId.Net);
+            PlayerTools.I.SetTool(ToolId.Glove);
             yield return FaceTank(t, 0.7f, 0f);
             yield return new WaitForSeconds(0.4f);
             yield return Boot.Shot("te10_net");
@@ -542,7 +552,7 @@ namespace TF
             }
             yield return Boot.Shot("te10b_in_there");
             In.FakeLMB = false;
-            Bk("in the net: " + w.CountFish(FC.Net, (int)me) + " after " + nt.ToString("0.0") + " s", w.CountFish(FC.Net, (int)me) > 0);
+            Bk("in the glove: " + w.CountFish(FC.Net, (int)me) + " after " + nt.ToString("0.0") + " s", w.CountFish(FC.Net, (int)me) > 0);
             yield return new WaitForSeconds(0.3f);
             yield return Boot.Shot("te11_netted");
             yield return LookFrom(car.T.position + new Vector3(0.1f, 0, 0) + t.v.transform.forward * 0.9f, car.T.position);
@@ -916,11 +926,10 @@ namespace TF
                         }
                     yield return new WaitForSeconds(0.2f);
                 }
-                if (j.Has(Task.GravelSwap)) for (int i = 0; i < 40 && t.gravelOut < 1f; i++)
+                if (j.Has(Task.GravelSwap))
                 {
                     foreach (var p in new List<PropRt>(w.props.Values)) if (p.tank == tid && ItemDB.IsJunk(p.def.id)) w.S_RemoveProp(p);
-                    Cmd(x => x.B(TF.Cmd.Scoop).I(tid));
-                    yield return new WaitForSeconds(0.05f);
+                    yield return SweepOut(t);
                 }
                 if (j.Has(Task.GravelSwap) || setup)
                 {
@@ -1023,6 +1032,7 @@ namespace TF
             {
                 int tid = t.id;
                 yield return FaceTank(t, 0.8f, 0f);
+                TurnDial(t);
                 w.ClimateWant(t, out float wt, out float wh, out _, out _, out _, out _);
                 for (int i = 0; i < 40 && t.hum < wh; i++)
                 {

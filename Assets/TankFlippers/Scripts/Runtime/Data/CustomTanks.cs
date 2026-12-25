@@ -210,7 +210,7 @@ namespace TF
                 + (s.viv > 0 ? " vivarium" : s.water == Water.Land ? " terrarium" : " tank");
         }
 
-        public static bool IsJunk(int id) => id == Boot || id == Can || id == Sock || id == Droppings || id == ShedSkin;
+        public static bool IsJunk(int id) => id == Boot || id == Can || id == Sock || id == Droppings || id == ShedSkin || id == Dustpan;
 
         public static TankSpec TankSpecFor(int item, int seed)
         {

@@ -195,7 +195,7 @@ namespace TF
                 bool br = k >= 0 && Scapes.All[k].brack;
                 switch (t)
             {
-                case Task.Catch: return "Net everybody (carrier + bucket)";
+                case Task.Catch: return "Catch everybody (glove + net)";
                 case Task.Drain: return "Drain the pool";
                 case Task.Refill: return br ? "Fill the pool: brackish (SALT hose)" : "Fill the pool with freshwater";
                 case Task.Return: return "Bring everybody back home";
@@ -206,14 +206,14 @@ namespace TF
             }
             switch (t)
             {
-                case Task.Catch: return "Net the animals (into the carrier)";
+                case Task.Catch: return "Catch the animals (glove > carrier)";
                 case Task.GlassIn: return "Brush the glass inside";
                 case Task.Gravel: return "Sift the floor clean (vacuum)";
                 case Task.Decor: return "Scrub decor & plants";
                 case Task.Equip: return "Replace the broken lamp or gear";
                 case Task.Return: return "Let the animals back in";
                 case Task.Junk: return "Pick up what they left behind";
-                case Task.GravelSwap: return "New floor (scoop out, pour in)";
+                case Task.GravelSwap: return "New floor (sweep out, pour in)";
                 case Task.Climate: return "Get the climate right";
                 case Task.Pour: return "Pour in the new floor";
                 case Task.Rearrange: return j.Setup ? "Decorate (" + j.decorWanted + " pieces)" : null;
@@ -374,7 +374,7 @@ namespace TF
                 for (int k = 0; k < nd; k++)
                 {
                     var pm = k == 0 ? TerraSets.BigOne(biome, rng)
-                        : k == 1 ? PM.TWaterBowl
+                        : k == 1 ? TerraSets.Bowl(biome, rng)
                         : k % 5 == 4 && spec.size.x > 1.5f ? TerraSets.BigOne(biome, rng)
                         : TerraSets.SmallOne(biome, rng);
                     var d = ItemDB.ByModel(pm);
@@ -431,6 +431,9 @@ namespace TF
                 // cold if the lamp is out, dried out if nobody sprayed
                 ClimateWant(t, out float wt, out float wh, out _, out _, out _, out _);
                 t.temp = lampOut ? RoomTemp : wt;
+                // (and now and then somebody has been playing with the thermostat)
+                if (!lampOut && rng.Next(3) == 0) t.temp = Mathf.Clamp(wt + (rng.Next(2) == 0 ? -6f : 6f), DialMin, DialMax);
+                t.dial = Mathf.Clamp(t.temp, DialMin, DialMax);
                 t.hum = biome == Biome.Desert ? Mathf.Min(wh, RoomHum) : Mathf.Min(wh - 14f, RoomHum + 6f);
                 S_Climate(t);
             }
@@ -537,7 +540,8 @@ namespace TF
             for (int k = 0; k < j.decorWanted; k++)
                 if (plan != null) S_SpawnProp(ItemDB.Package, Next(), LoadRot, false, -1, -1, 0, 0, ItemDB.ByModel(order[k]).id, 1);
                 else S_SpawnProp(ItemDB.Package, Next(), LoadRot, false, -1, -1, 0, 0,
-                    ItemDB.ByModel(k == 0 ? TerraSets.BigOne(biome, rng) : k == 1 ? PM.TWaterBowl : TerraSets.SmallOne(biome, rng)).id, 1);
+                    ItemDB.ByModel(k == 0 ? TerraSets.BigOne(biome, rng) : k == 1 ? TerraSets.Bowl(biome, rng) : TerraSets.SmallOne(biome,
+                        rng)).id, 1);
             JobPeople(j);
         }
 

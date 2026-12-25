@@ -5,7 +5,7 @@ namespace TF
     public enum EquipType : byte { None, Filter, Heater, Light, AirPump, Skimmer }
     public enum ToolId : byte
     {
-        Hands, Net, Sponge, GravelVac, Brush, Hose, Washer, Shrink, Pickaxe, Mop, Mister, Count
+        Hands, Net, Sponge, GravelVac, Brush, Hose, Washer, Shrink, Pickaxe, Mop, Mister, Glove, Count
     }
 
     /// <summary>Prop models built procedurally by PropArt.</summary>
@@ -85,7 +85,11 @@ namespace TF
         S_BaskStones, S_StepStones, S_PebbleShore, S_MudBank, S_LeafLitter, S_TurtleRaft,
         S_Cattail, S_Papyrus, S_Taro, S_Monstera, S_PeaceLily, S_JungleMix, S_Pothos, S_Bromeliad, S_PondLily, S_WaterLettuce, S_Duckweed,
         S_GiantPad,
-        TPoolPump, TRiverPump
+        TPoolPump, TRiverPump,
+        // drink pots, and the bucket's big brother
+        TSipBowl, TFrogSip, TDripBottle, TCarryTank,
+        // what the old floor of a tank is swept onto
+        TDustpan
     }
 
     /// <summary>What a piece from a care tray does when you use it on a tank of your own.</summary>

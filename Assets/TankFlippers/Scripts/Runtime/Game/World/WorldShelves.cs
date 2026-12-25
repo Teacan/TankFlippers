@@ -253,6 +253,43 @@ namespace TF
             }
         }
 
+        // ------------------------------------------------------------------ prices
+        /// <summary>Cmd.Price: the next price for a ware on a sales shelf (0) or for the fish of a display tank (1).</summary>
+        void OnPrice(ulong from, R r)
+        {
+            byte kind = r.B();
+            int id = r.I(), now;
+            if (locId != 0) return;
+            if (kind == 0)
+            {
+                if (!props.TryGetValue(id, out var p) || Workshop.ShelfSlotOf(p) < 0) return;
+                now = p.mark;
+            }
+            else
+            {
+                if (!tanks.TryGetValue(id, out var t) || !t.shop) return;
+                now = t.mark;
+            }
+            E(Op.Price).B(kind).I(id).B((byte)Workshop.NextMark(now));
+            Commit();
+        }
+
+        void ApplyPrice(R r)
+        {
+            byte kind = r.B();
+            int id = r.I();
+            byte mark = r.B();
+            if (kind == 0 && props.TryGetValue(id, out var p)) p.mark = mark;
+            else if (kind == 1 && tanks.TryGetValue(id, out var t)) t.mark = mark;
+        }
+
+        /// <summary>What they say about a price that is too high.</summary>
+        string TooDear(int price, int mark) => mark > 15
+            ? Pick("$" + price + "?! Is it made of gold?", "Ha! Good one. No.", "For that money I want the whole shop.",
+                "$" + price + "? My first car was cheaper!")
+            : Pick("Bit pricey, isn't it?", "I've seen that cheaper across the street.", "Hmm. My wallet says no.",
+                "Call me when it's on sale.");
+
         // ------------------------------------------------------------------ customers
         /// <summary>Sale spots with something on them a customer would pay for (<paramref name="care"/>: only fish care).</summary>
         List<int> WaresForSale(bool care)
@@ -281,7 +318,10 @@ namespace TF
             int price = ware != null ? Workshop.ShelfPrice(ware) : 0;
             float clean = ware != null && ware.v.dirt != null ? ware.v.dirt.LayerAbsClean01(0) : 1f;
             bool care = ware != null && ware.def.cat == ItemCat.Care;
-            if (price > 0 && srng.NextDouble() < (care ? 0.92f : 0.3f + 0.6f * clean))
+            float usual = care ? 0.92f : 0.3f + 0.6f * clean;
+            int mark = ware != null ? ware.mark : 0;
+            double dice = srng.NextDouble();
+            if (price > 0 && dice < Workshop.Willing(usual, mark))
             {
                 var at = ware.T.position + Vector3.up * 0.12f;
                 string nm = Workshop.Name(ware);
@@ -305,6 +345,7 @@ namespace TF
                 S_Stat(Stat.Earned, price);
                 Money(price, "Shopper bought " + (care ? "" : "the ") + nm, n.transform.position + Vector3.up * 2f);
             }
+            else if (price > 0 && dice < usual) E(Op.NpcSay).I(n.id).Str(TooDear(price, mark));
             else E(Op.NpcSay).I(n.id).Str(ware == null ? Pick("Hm, it's gone.", "Someone beat me to it.")
                 : care ? Pick("My fish is on a diet.", "I'll ask my fish first.", "Maybe on payday.")
                 :
@@ -343,10 +384,10 @@ namespace TF
                 var tray = Workshop.OnShelf(this, idx);
                 if (tray == null) continue;
                 int have = Shelves.Units(tray), n = 0;
-                for (int i = 0; i < have; i++) if (srng.NextDouble() < 0.3) n++;
+                for (int i = 0; i < have; i++) if (srng.NextDouble() < Workshop.Willing(0.3f, tray.mark)) n++;
                 if (n == 0) continue;
                 pieces += n;
-                income += n * Shelves.UnitPrice(tray.def);
+                income += n * Workshop.ShelfPrice(tray);
                 if (n < have) SetUnits(tray, have - n); else S_RemoveProp(tray);
             }
         }

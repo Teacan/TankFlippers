@@ -4,8 +4,10 @@ using UnityEngine;
 namespace TF
 {
     /// <summary>Trees, bushes, grass, flowers, mushrooms and logs from the Pandazole nature pack (baked by
-    /// Editor/TFPackArt into Resources/PackArt/Nature). Every function returns null / does nothing when the pack is
-    /// missing, and the callers then build their procedural plants. Callers hand in a private Random (seeded with one
+    /// Editor/TFPackArt into Resources/PackArt/Nature). Without the pack there are our own bushes, toadstools and stumps
+    /// (Tools/blender/p_meadow.py), grass, ferns and wild flowers come from <see cref="Meadow"/>, and for the rest the functions return
+    /// null / do
+    /// nothing and the callers build their procedural plants. Callers hand in a private Random (seeded with one
     /// draw from the shared one), so the town is laid out the same with or without the pack.</summary>
     public static class NatureArt
     {
@@ -73,17 +75,102 @@ namespace TF
             }
         }
 
-        static List<Mesh> Bushes => bushes ?? (bushes = PackArt.Family("Bush_"));
-        static List<Mesh> Mushrooms => mushrooms ?? (mushrooms = PackArt.Family("Mashroom_"));
-        static List<Mesh> Logs => logs ?? (logs = PackArt.Family("Log_"));
+        static List<Mesh> Bushes => bushes ?? (bushes = Or(PackArt.Family("Bush_"), "NBushA", "NBushB", "NBushC", "NBushD", "NBushE"));
+        static List<Mesh> Mushrooms => mushrooms ?? (mushrooms = Or(PackArt.Family("Mashroom_"), "NToadstools"));
+        static List<Mesh> Logs => logs ?? (logs = Or(PackArt.Family("Log_"), "NStump"));
 
-        public static bool HasPlants => Flowers.Count > 0 && Bushes.Count > 0;
+        /// <summary>The pack's models, or without it our own.</summary>
+        static List<Mesh> Or(List<Mesh> pack, params string[] own)
+        {
+            if (pack.Count > 0) return pack;
+            var l = new List<Mesh>();
+            foreach (var n in own) l.Add(BlendArt.Mesh(n));
+            return l;
+        }
 
-        public static void Bush(MB mb, System.Random r, Vector3 p, float size = 1f)
+        /// <summary>A plant and its coarse copy for the distance.</summary>
+        static void Both(Locations.Greens g, Mesh m, Vector3 p, float yaw, float size)
+        {
+            PackArt.Put(g.bush, m, p, yaw, size);
+            PackArt.Put(g.far, Coarse(m), p, yaw, size);
+        }
+
+        public static void Bush(Locations.Greens g, System.Random r, Vector3 p, float size = 1f)
         {
             var l = Bushes;
             if (l.Count == 0) return;
-            PackArt.Put(mb, l[r.Next(l.Count)], p, (float)r.NextDouble() * 360f, size * (0.75f + (float)r.NextDouble() * 0.45f));
+            var m = l[r.Next(l.Count)];
+            float yaw = (float)r.NextDouble() * 360f;
+            Both(g, m, p, yaw, size * (0.75f + (float)r.NextDouble() * 0.45f));
+        }
+
+        static readonly Dictionary<Mesh, Mesh> coarse = new Dictionary<Mesh, Mesh>();
+
+        /// <summary>The same shape with a fraction of the triangles: all corners in one cell of a coarse grid become one.</summary>
+        static Mesh Coarse(Mesh m)
+        {
+            if (coarse.TryGetValue(m, out var c) && c != null) return c;
+            var b = m.bounds;
+            float cell = Mathf.Max(b.size.x, b.size.y, b.size.z) / 5f;
+            var vs = m.vertices;
+            var ns = m.normals;
+            var cs = m.colors32;
+            var of = new Dictionary<Vector3Int, int>();
+            var at = new int[vs.Length];
+            var sumV = new List<Vector3>();
+            var sumN = new List<Vector3>();
+            var sumC = new List<Vector4>();
+            var count = new List<int>();
+            for (int i = 0; i < vs.Length; i++)
+            {
+                var q = (vs[i] - b.min) / cell;
+                var key = new Vector3Int(Mathf.FloorToInt(q.x), Mathf.FloorToInt(q.y), Mathf.FloorToInt(q.z));
+                if (!of.TryGetValue(key, out int k))
+                {
+                    of[key] = k = sumV.Count;
+                    sumV.Add(Vector3.zero);
+                    sumN.Add(Vector3.zero);
+                    sumC.Add(Vector4.zero);
+                    count.Add(0);
+                }
+                at[i] = k;
+                sumV[k] += vs[i];
+                sumN[k] += ns[i];
+                sumC[k] += (Vector4)(Color)cs[i];
+                count[k]++;
+            }
+            for (int k = 0; k < count.Count; k++)
+            {
+                sumV[k] /= count[k];
+                sumC[k] /= count[k];
+                sumN[k] = sumN[k].sqrMagnitude > 1e-6f ? sumN[k].normalized : Vector3.up;
+            }
+            var tri = new List<int>();
+            var had = new HashSet<(int, int, int)>();
+            for (int s = 0; s < m.subMeshCount; s++)
+            {
+                var t = m.GetTriangles(s);
+                for (int i = 0; i + 2 < t.Length; i += 3)
+                {
+                    int x = at[t[i]], y = at[t[i + 1]], z = at[t[i + 2]];
+                    if (x == y || y == z || x == z) continue;
+                    // (the smallest first: the same triangle always looks the same)
+                    var key = x < y && x < z ? (x, y, z) : y < x && y < z ? (y, z, x) : (z, x, y);
+                    if (!had.Add(key)) continue;
+                    tri.Add(x);
+                    tri.Add(y);
+                    tri.Add(z);
+                }
+            }
+            c = new Mesh { name = m.name + "_far" };
+            c.SetVertices(sumV);
+            c.SetNormals(sumN);
+            c.SetUVs(0, new Vector2[sumV.Count]);
+            c.SetColors(sumC.ConvertAll(x => (Color32)(Color)x));
+            c.SetTriangles(tri, 0);
+            c.RecalculateBounds();
+            coarse[m] = c;
+            return c;
         }
 
         /// <summary>One flower, `size` × its pack size, but never taller than `maxH` (foxgloves would reach the windows).</summary>
@@ -104,17 +191,19 @@ namespace TF
             PackArt.Put(mb, l[r.Next(l.Count)], p, (float)r.NextDouble() * 360f, 0.7f + (float)r.NextDouble() * 0.6f);
         }
 
-        public static void Log(MB mb, System.Random r, Vector3 p)
+        public static void Log(Locations.Greens g, System.Random r, Vector3 p)
         {
             var l = Logs;
             if (l.Count == 0) return;
-            PackArt.Put(mb, l[r.Next(l.Count)], p, (float)r.NextDouble() * 360f, 0.8f + (float)r.NextDouble() * 0.3f);
+            var m = l[r.Next(l.Count)];
+            float yaw = (float)r.NextDouble() * 360f;
+            Both(g, m, p, yaw, 0.8f + (float)r.NextDouble() * 0.3f);
         }
 
         public static void GrassClump(MB mb, System.Random r, Vector3 p, bool tall = false)
         {
             var l = PackArt.Pick("Grass_{0:00}", tall ? TallGrassIds : GrassIds);
-            if (l.Count == 0) return;
+            if (l.Count == 0) return; // (the meadow does it)
             PackArt.Put(mb, l[r.Next(l.Count)], p, (float)r.NextDouble() * 360f, (tall ? 0.7f : 0.55f) + (float)r.NextDouble() * 0.3f);
         }
 

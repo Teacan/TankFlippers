@@ -83,9 +83,14 @@ modelled in Blender (`Resources/Terra` and `Resources/Scape`, sources in `Tools/
 | Q / R (holding an item) | Rotate the held item. V (shop): floor grid on / off |
 | Holding a backdrop at a tank: E | Put it up. The old one comes back into your hands |
 | Holding decor or a plant at a tank | Decorate view: the camera zooms in, the glass fades and the piece stands on the gravel. Q / R or the mouse wheel turn it in 15° steps, LMB sets it down |
+| P at a tank or shelf with something for sale (shop) | Set the price. Usual, +5 %, +10 %, +15 % and so on: the dearer it is, the fewer buy it, at +15 % hardly anybody does |
+| Hold LMB at a terrarium (empty hands) | Reach in with the glove and take an animal, one at a time. E at a terrarium or the carrier lets it go |
+| R at a terrarium with front doors | Open / shut the doors |
+| Hold LMB at the thermostat (top left of a terrarium) + move the mouse | Turn the temperature to the right spot |
+| Hold E on the floor of an empty tank (empty hands) | Sweep the old floor out with hand broom and dustpan, then E at the trash can |
 | Hold F at a display tank (shop) | Move it: the ghost snaps to the 25 cm grid, Q / R turn it, LMB sets it down with everything inside |
 | E / F with the fish bucket | E at a tank: scoop water in (it starts empty). F: pour it into the tank or tip it out |
-| E / F with the critter carrier (terrariums) | E at the carrier with a full net: put the animals in. E at a terrarium with the carrier in your hand: let them out |
+| E / F with the critter carrier (terrariums) | E at the carrier with an animal in the glove: put it in. E at a terrarium with the carrier in your hand: let them out |
 | Vivariums (land and a pool) | Legs go into the carrier, fins into the bucket. Drain the pool with the siphon, fill it with a trailer hose (mangroves: the SALT one) |
 | Spray Bottle (appears when there is a terrarium) | Hold LMB at a terrarium: more damp. On people: well |
 | Mop (appears when water is on the floor) | Hold LMB and wipe the puddle up |
@@ -104,8 +109,10 @@ modelled in Blender (`Resources/Terra` and `Resources/Scape`, sources in `Tools/
 | E at a tiny player / E at a tank | Pick them up (they ride on your palm) / drop them into the tank |
 | Tiny: WASD + mouse, Space / Ctrl | Swim in the tank, up / down. Hold LMB: scrub the glass from inside, pull snails, chip lime crust. E at the surface: climb out. Hold R on the floor: grow back |
 | Tiny: E at a decor car / sub / UFO / boat / duck / bathtub | Get in and drive it: W/S, A/D (flyers: Space / Ctrl up / down), Shift boost, LMB honk, mouse orbits the camera, E get out. E at a chest: open / close it |
+| Tiny in a terrarium: W/A/S/D, Shift, Space | Walk, run, jump. E picks up droppings. Watch out: some animals think you are lunch. Hold R: get out |
 | Tiny: 1 – 5, mouse wheel | Tools you take into the tank: Hands, Sponge (glass, decor), Gravel Vac (gravel, snails), Brush (all-rounder) |
 | TAB | Phone (apps include Trophies: 24 crew trophies with bronze / silver / gold tiers, and career stats) |
+| K | Photo mode: the world stands still and the camera flies. LMB takes the picture (up to 4K), formats for shop pages and social media, blur, filters, poses. O opens the folder |
 | T | Chat |
 | Z / X / H | Wave / dance / high five (hand up; a player nearby presses H too, and you clap) |
 | N / M | Radio: next song / on and off (just for you). Stations, songs and volume: Radio app on the phone. E at the boombox on the shop counter: next song |

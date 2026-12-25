@@ -184,6 +184,7 @@ namespace TF
             var key = (mesh, nx, ny, nz);
             if (!maskCache.TryGetValue(key, out var m))
             {
+                double began = LoadProf.Clock;
                 m = new byte[nx * ny * nz];
                 var verts = mesh.vertices;
                 var tris = mesh.triangles;
@@ -247,22 +248,33 @@ namespace TF
                     int iy = Mathf.Clamp(Mathf.FloorToInt(Vector3.Dot(q, vs[di]) / cell + res * 0.5f), 0, res - 1);
                     return iy * res + ix;
                 }
-                foreach (var p in pts)
-                    for (int di = 0; di < dirs.Count; di++)
-                    {
-                        int pi = Pix(di, p, out float dep);
-                        if (dep < maps[di][pi]) maps[di][pi] = dep;
-                    }
-                // 3. mark the trilinear footprint of every visible sample
-                foreach (var p in pts)
+                // (every direction has a map of its own, every sample is judged by itself: the cores share the work, the result is the
+                // same)
+                System.Threading.Tasks.Parallel.For(0, dirs.Count, di =>
                 {
-                    bool vis = false;
-                    for (int di = 0; di < dirs.Count && !vis; di++)
+                    var map = maps[di];
+                    for (int i = 0; i < pts.Count; i++)
                     {
-                        int pi = Pix(di, p, out float dep);
-                        if (dep <= maps[di][pi] + eps) vis = true;
+                        int pi = Pix(di, pts[i], out float dep);
+                        if (dep < map[pi]) map[pi] = dep;
                     }
-                    if (!vis) continue;
+                });
+                var seen = new bool[pts.Count];
+                const int Lot = 2048;
+                System.Threading.Tasks.Parallel.For(0, (pts.Count + Lot - 1) / Lot, lot =>
+                {
+                    for (int i = lot * Lot, end = Mathf.Min(pts.Count, i + Lot); i < end; i++)
+                        for (int di = 0; di < dirs.Count && !seen[i]; di++)
+                        {
+                            int pi = Pix(di, pts[i], out float dep);
+                            seen[i] = dep <= maps[di][pi] + eps;
+                        }
+                });
+                // 3. mark the trilinear footprint of every visible sample
+                for (int n = 0; n < pts.Count; n++)
+                {
+                    if (!seen[n]) continue;
+                    var p = pts[n];
                     float fx = (p.x - min.x) / vx - 0.5f, fy = (p.y - min.y) / vy - 0.5f, fz = (p.z - min.z) / vz - 0.5f;
                     int x0 = Mathf.FloorToInt(fx), y0 = Mathf.FloorToInt(fy), z0 = Mathf.FloorToInt(fz);
                     for (int dz = 0; dz < 2; dz++)
@@ -282,6 +294,7 @@ namespace TF
                     for (int i = 0; i < m.Length; i++) m[i] &= near[i];
                 }
                 maskCache[key] = m;
+                LoadProf.maskMs += LoadProf.Clock - began;
             }
             mask = m;
             maskCells = 0;

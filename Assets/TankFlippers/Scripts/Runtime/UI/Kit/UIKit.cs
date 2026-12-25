@@ -105,6 +105,26 @@ namespace TF
         }
 
         static readonly List<CanvasScaler> Scalers = new List<CanvasScaler>();
+        static readonly List<Canvas> put = new List<Canvas>();
+
+        /// <summary>Everything written on the screen off (photo mode), or what was on back on.</summary>
+        public static void ShowAll(bool on)
+        {
+            if (on)
+            {
+                foreach (var c in put) if (c != null) c.enabled = true;
+                put.Clear();
+                return;
+            }
+            foreach (var cs in Scalers)
+            {
+                var c = cs != null ? cs.GetComponent<Canvas>() : null;
+                if (c == null || !c.enabled) continue;
+                c.enabled = false;
+                put.Add(c);
+            }
+        }
+
         public static void ApplyScale()
         {
             foreach (var cs in Scalers) if (cs) cs.referenceResolution = new Vector2(1920, 1080) / Mathf.Clamp(Options.UiScale, 0.7f, 1.4f);

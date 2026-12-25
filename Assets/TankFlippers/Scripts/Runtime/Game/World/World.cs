@@ -122,6 +122,8 @@ namespace TF
             PlayerController.CamOverride = false;
             info = Locations.Build(loc, seed, root);
             LoadProf.Mark("rest");
+            Meadow.Grow(root);
+            LoadProf.Mark("meadow");
             Locations.SetRoomLights(!lightsOff, true);
             if (Locations.IsNight(loc)) NightView.Attach(this);
             ResetTown();
@@ -320,7 +322,8 @@ namespace TF
                         var wig = wet
                             ? new Vector3(Mathf.Sin(Time.time * 3.1f + idx) * 0.03f, Mathf.Sin(Time.time * 2.3f + idx * 2) * 0.02f, 0)
                             : Vector3.zero;
-                        f.v.transform.position = hp.pos + hp.rot * (new Vector3((idx - 1) * 0.04f, 0, 0) + wig);
+                        f.v.transform.position = hp.pos + hp.rot * ((a.sp.critter != null ? Vector3.zero : new Vector3((idx - 1) * 0.04f,
+                            0, 0)) + wig);
                         f.v.transform.rotation = hp.rot * Quaternion.Euler(0, 90 + (wet ? Mathf.Sin(Time.time * 4f + idx) * 30f : 0), 0);
                         f.v.flopping = !wet || a.sp.critter != null && Mathf.Sin(Time.time * 0.9f + a.uid) > -0.3f;
                         if (wet) f.v.swimSpeed01 = 1f;
@@ -347,7 +350,8 @@ namespace TF
                             float top = PropView.BucketWaterY(pct / 100f) - 0.04f;
                             float y = Mathf.Min(0.17f + (f.a.uid % 3) * 0.03f, top - (f.a.uid % 3) * 0.02f);
                             f.v.transform.position =
-                                b.T.TransformPoint(new Vector3(Mathf.Cos(ang) * 0.07f, Mathf.Max(0.05f, y), Mathf.Sin(ang) * 0.07f));
+                                b.T.TransformPoint(new Vector3(Mathf.Cos(ang) * (Travel ? 0.09f : 0.07f), Mathf.Max(0.05f, y),
+                                    Mathf.Sin(ang) * (Travel ? 0.05f : 0.07f)));
                             f.v.transform.rotation = b.T.rotation * Quaternion.Euler(0, -ang * Mathf.Rad2Deg, 0);
                             f.v.flopping = false;
                             f.v.swimSpeed01 = 0.2f;
@@ -423,6 +427,7 @@ namespace TF
                 if (IsServer)
                 {
                     // back off the surface it hit (never rest half inside a wall), then settle on what's below
+                    if (ThrownIntoVan(p, hit.collider)) return;
                     Vector3 land = hit.collider != null ? hit.point + hit.normal * 0.12f : to;
                     land = SafeGround(land, p.flySafe);
                     float yaw = p.T.eulerAngles.y;

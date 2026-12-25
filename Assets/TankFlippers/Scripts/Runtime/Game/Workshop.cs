@@ -212,15 +212,39 @@ namespace TF
             !ItemDB.IsBag(p.def.model) && p.def.model != PM.CleanTable && p.def.model != PM.TableCase && !Shelves.IsBox(p.def.model)
             && !Shelves.IsShelf(p.def.model);
 
+        // ------------------------------------------------------------------ your own prices
+        /// <summary>What you can put on top of the usual price (percent). Up to 15 % somebody may still pay it, nobody pays more.</summary>
+        public static readonly int[] Marks = { 0, 5, 10, 15, 20, 30 };
+
+        public static int NextMark(int m)
+        {
+            int i = System.Array.IndexOf(Marks, m);
+            return Marks[(i + 1) % Marks.Length];
+        }
+
+        public static int WithMark(int price, int mark) => Mathf.RoundToInt(price * (1f + mark / 100f));
+
+        /// <summary>How likely a customer who would pay the usual price (`chance`) still buys: half of them at +5 %,
+        /// one in five at +10 %, at
+        /// +15 % never more than one in twenty.</summary>
+        public static float Willing(float chance, int mark) => mark <= 0 ? chance
+            : mark <= 5 ? chance * 0.5f
+            : mark <= 10 ? chance * 0.2f
+            : mark <= 15 ? Mathf.Min(chance * 0.1f, 0.05f)
+            : 0f;
+
+        public static string MarkText(int m) => m <= 0 ? "usual price" : "+" + m + " %" + (m > 15 ? ", nobody pays that" : m == 15
+            ? ", hardly anybody pays that" : "");
+
         /// <summary>What a shopper pays for it on a sales shelf: a sparkling item a little over list price, a grubby one about half.
         /// Care trays: the price of one piece. 0 = not for sale.</summary>
         public static int ShelfPrice(PropRt p)
         {
-            if (p.def.cat == ItemCat.Care) return Shelves.UnitPrice(p.def);
+            if (p.def.cat == ItemCat.Care) return WithMark(Shelves.UnitPrice(p.def), p.mark);
             int v = Value(p);
             if (p.broken || v <= 0 || ItemDB.IsJunk(p.def.id)) return 0;
             float clean = p.v != null && p.v.dirt != null ? p.v.dirt.LayerAbsClean01(0) : 1f;
-            return Mathf.Max(1, Mathf.RoundToInt(v * (0.55f + 0.55f * clean)));
+            return Mathf.Max(1, Mathf.RoundToInt(v * (0.55f + 0.55f * clean) * (1f + p.mark / 100f)));
         }
 
         /// <summary>The prop on shelf slot <paramref name="slot"/> (null = empty).</summary>

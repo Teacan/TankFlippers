@@ -189,7 +189,7 @@ namespace TF
             show -= Time.unscaledDeltaTime;
             float want = show > 0 && !hide ? 1 : 0;
             t = Mathf.MoveTowards(t, want, Time.unscaledDeltaTime * (want > 0 ? 2.6f : 3.6f));
-            bool vis = t > 0;
+            bool vis = t > 0 && !PhotoMode.On;
             if (canvas.enabled != vis) canvas.enabled = vis;
             if (!vis) return;
             if (shown != Radio.Version || talk != Radio.Talking) Fill();

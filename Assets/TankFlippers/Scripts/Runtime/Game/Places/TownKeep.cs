@@ -68,6 +68,12 @@ namespace TF
                 if (ItemDB.All[i].model != PM.None) PropArt.Get(ItemDB.All[i].model);
                 return true;
             }
+            i -= ItemDB.All.Count;
+            if (i < FishDB.All.Count)
+            {
+                FishArt.Get(FishDB.All[i]);
+                return true;
+            }
             return false;
         }
 

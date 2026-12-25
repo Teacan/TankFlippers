@@ -237,7 +237,7 @@ namespace TF
             if (!allowed) return "The client didn't ask for new gravel. Leave it in!";
             if (Vector3.Distance(np.transform.position, t.v.transform.position) > Mathf.Max(t.v.spec.size.x, t.v.spec.size.z) * 0.5f + 2.2f)
                 return "";
-            if (t.level > 0.08f) return "Drain the tank first: you can't scoop gravel out of a full tank.";
+            if (t.level > 0.08f) return "Drain the tank first: nobody sweeps under water.";
             if (CountAlive(t.id) > 0) return t.Land ? "Catch the animals first!" : "Catch the fish first!";
             foreach (var p in props.Values)
                 if (p.tank == t.id && p.slot < 0 && p.holder == NoOne && (p.def.cat == ItemCat.Decor || p.def.cat == ItemCat.Plant))

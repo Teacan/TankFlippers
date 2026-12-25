@@ -27,7 +27,7 @@ namespace TF
         int nextGrowthId = 1;
         /// <summary>There are giant tanks here (Sea Life Bay).</summary>
         public bool HasGiants => locId == 18;
-        float growthT = 30f;
+        float growthT = 200f;
         /// <summary>(player, old state, new state) on every peer.</summary>
         public static event System.Action<ulong, byte, byte> OnTiny;
 
@@ -136,6 +136,7 @@ namespace TF
             foreach (var kv in tiny) w.B(Op.Tiny).U(kv.Key).B(kv.Value.state).U(kv.Value.holder).I(kv.Value.tank);
             foreach (var g in growths.Values) w.B(Op.Growth).B(0).I(g.id).I(g.tank).B(g.kind).V(g.pos).V(g.nrm).F(g.size);
             WriteRideSnapshot(w);
+            WriteHurt(w);
             for (int i = 0; i < 8; i++) if ((liftMask & (1 << i)) != 0) w.B(Op.Lift).B((byte)i).B(1);
         }
 
@@ -224,8 +225,7 @@ namespace TF
                     }
                     if (!DiveOk(t, np.transform.position, from)) return;
                     DropAllOf(from);
-                    S_Tiny(from, TinyTank, NoOne, t.id);
-                    S_Fx(0, t.v.transform.TransformPoint(new Vector3(0, t.v.WaterTopLocal, 0)), Vector3.up);
+                    DropInto(from, t);
                     return;
                 }
                 case 2: // pick a tiny player up
@@ -247,11 +247,11 @@ namespace TF
                 {
                     ulong c = CarriedBy(from);
                     if (c == NoOne || !tanks.TryGetValue(a, out var t) || !DiveOk(t, np.transform.position, from)) return;
-                    S_Tiny(c, TinyTank, NoOne, t.id);
-                    S_Fx(0, t.v.transform.TransformPoint(new Vector3(0, t.v.WaterTopLocal, 0)), Vector3.up);
+                    DropInto(c, t);
                     var cp = NetPlayer.Get(c);
                     if (cp != null)
-                        S_Toast(np.PlayerName + " dropped " + cp.PlayerName + " into the tank. Scrub away, tiny!", ToastKind.Info);
+                        S_Toast(np.PlayerName + " dropped " + cp.PlayerName + (t.Land ? " into the terrarium. Bon appetit!"
+                            : " into the tank. Scrub away, tiny!"), ToastKind.Info);
                     return;
                 }
                 case 8: // throw the tiny player you carry (RMB): they sail off and land on their feet, or in a tank
@@ -292,9 +292,10 @@ namespace TF
                 case 9: TinyBoard(from, np, me, a); return;
                 case 10: TinyUnboard(from, r); return;
                 case 11: TinyHonk(from); return;
+                case 13: BagMess(from, np, me, a); return;
                 case 5: // climb out of the tank, grow back
                 {
-                    if (me == null || me.state != TinyTank) return;
+                    if (me == null || me.state != TinyTank && me.state != TinyLand) return;
                     bool big = InGiant(me);
                     // (their body is still in the water until they've moved: don't pull them back in)
                     diveCool[from] = Time.time + 1.2f;
@@ -315,7 +316,7 @@ namespace TF
                     if (!tanks.TryGetValue(g.tank, out var t) || t.v == null) return;
                     var gp = t.v.transform.TransformPoint(g.pos);
                     if (Vector3.Distance(gp, np.transform.position) > 0.35f * (t.v.Giant ? FullU : 1f)) return;
-                    g.hp -= Mathf.Clamp(f, 0, 0.5f);
+                    g.hp -= Mathf.Clamp(f, 0, PickSwing.Damage);
                     if (g.hp > 0) return;
                     E(Op.Growth).B(2).I(g.id).B(1);
                     Commit();
@@ -344,12 +345,19 @@ namespace TF
                 S_Toast("Get closer to the tank.", ToastKind.Info, who);
                 return false;
             }
-            if (t.level < 0.15f)
+            if (t.level < 0.15f && !t.Land)
             {
                 S_Toast("There's no water in that tank to swim in!", ToastKind.Warn, who);
                 return false;
             }
             return true;
+        }
+
+        /// <summary>Into the water, or onto the floor of a terrarium.</summary>
+        void DropInto(ulong id, TankRt t)
+        {
+            S_Tiny(id, t.Land ? TinyLand : TinyTank, NoOne, t.id);
+            if (!t.Land) S_Fx(0, t.v.transform.TransformPoint(new Vector3(0, t.v.WaterTopLocal, 0)), Vector3.up);
         }
 
         static float FlatDist(TankView tv, Vector3 from)
@@ -413,6 +421,11 @@ namespace TF
                         var feet = NetPlayer.Get(id).transform.position + Vector3.up * 0.02f;
                         foreach (var tk2 in tanks.Values)
                         {
+                            if (tk2.Land && tk2.v != null && tk2.v.InsideTank(feet, 0.005f))
+                            {
+                                S_Tiny(id, TinyLand, NoOne, tk2.id);
+                                break;
+                            }
                             if (tk2.v == null || tk2.level < 0.15f || !tk2.v.InsideWater(feet, 0.005f)) continue;
                             S_Tiny(id, TinyTank, NoOne, tk2.id);
                             S_Fx(8, feet, Vector3.up);
@@ -427,16 +440,16 @@ namespace TF
                     }
                 }
             }
+            SnackTick(dt);
             SeatGrowths(dt);
             if (locId != 0) return;
             growthT -= dt;
             if (growthT > 0) return;
-            growthT = 45f + (float)srng.NextDouble() * 40f;
-            foreach (var t in new List<TankRt>(tanks.Values))
-            {
-                if (!t.shop || t.Land || t.level < 0.3f || srng.NextDouble() < 0.45) continue;
-                GrowSome(t, 1);
-            }
+            // (now and then something turns up in one tank of the shop, never in all of them at once)
+            growthT = 240f + (float)srng.NextDouble() * 180f;
+            var wet = new List<TankRt>();
+            foreach (var t in tanks.Values) if (t.shop && !t.Land && t.level >= 0.3f) wet.Add(t);
+            if (wet.Count > 0) GrowSome(wet[srng.Next(wet.Count)], 1);
         }
 
         /// <summary>Tests: shrink someone where they stand (as a friend's zap does).</summary>
@@ -451,6 +464,7 @@ namespace TF
             for (int k = 0; k < n; k++)
             {
                 int snails = GrowthCount(t.id, Snail), crust = GrowthCount(t.id, Crust);
+                int maxSnails = t.shop ? 2 : 6, maxCrust = t.shop ? 3 : 8;
                 if (crust > 0 && srng.NextDouble() < 0.4)
                 {
                     foreach (var g in growths.Values)
@@ -465,10 +479,10 @@ namespace TF
                     continue;
                 }
                 byte kind = srng.NextDouble() < 0.4 ? Snail : Crust;
-                if (kind == Snail && snails >= 6) kind = Crust;
-                if (kind == Crust && crust >= 8)
+                if (kind == Snail && snails >= maxSnails) kind = Crust;
+                if (kind == Crust && crust >= maxCrust)
                 {
-                    if (snails >= 6) return;
+                    if (snails >= maxSnails) return;
                     kind = Snail;
                 }
                 S_SpawnGrowth(t, kind, kind == Snail ? 1f : 0.35f + (float)srng.NextDouble() * 0.4f);

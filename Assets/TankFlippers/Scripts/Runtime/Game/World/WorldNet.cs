@@ -435,10 +435,12 @@ namespace TF
                         float chance = Mathf.Clamp(0.2f + clean * 0.45f + beauty * 0.012f - t.murk * 0.3f, 0.08f, 0.9f);
                         var list = FishIn(FC.Tank, t.id);
                         list.RemoveAll(f => f.a.state == FishState.Dead);
-                        if (list.Count > 0 && srng.NextDouble() < chance)
+                        double dice = srng.NextDouble();
+                        if (list.Count > 0 && dice < Workshop.Willing(chance, t.mark))
                         {
                             var f = list[srng.Next(list.Count)];
-                            int price = Mathf.RoundToInt(f.a.sp.price * (0.9f + 0.5f * clean) * (f.a.sick > 0.3f ? 0.5f : 1f));
+                            int price = Mathf.RoundToInt(f.a.sp.price * (0.9f + 0.5f * clean) * (f.a.sick > 0.3f ? 0.5f : 1f)
+                                * (1f + t.mark / 100f));
                             E(Op.NpcSay).I(n.id)
                                 .Str(Pick("I'll take the " + f.a.sp.name + "!", "Ooh, a " + f.a.sp.name + "! Sold!",
                                     "This " + f.a.sp.name + " is coming home with me.", "Look at this little guy! I'm buying it."));
@@ -453,8 +455,10 @@ namespace TF
                         else
                         {
                             s.t = 1f; // (no fish today, but perhaps something for the ones at home)
-                            string complaint =
-                                clean < 0.6f ? Pick("Ew, this tank is filthy.", "I can't even see the fish...", "Is that algae or a fish?")
+                            string complaint = t.mark > 0 && list.Count > 0 && dice < chance
+                                ? TooDear(Workshop.WithMark(list[0].a.sp.price, t.mark), t.mark)
+                                : clean < 0.6f ? Pick("Ew, this tank is filthy.", "I can't even see the fish...",
+                                    "Is that algae or a fish?")
                                     : beauty < 6 ? Pick("Kind of boring in there.", "Needs more decorations.", "Nice fish, sad tank.")
                                     : Pick("Just looking, thanks!", "Maybe next time.", "Hmm, too expensive.");
                             E(Op.NpcSay).I(n.id).Str(complaint);

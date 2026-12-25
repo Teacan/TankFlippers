@@ -57,6 +57,7 @@ namespace TF
             else bit = needle = null;
             wrist = model != null ? model.transform.Find("Wrist") : null;
             wristPose = wrist != null ? wrist.GetComponent<HandPose>() : null;
+            if (wrist != null) { wristAt = wrist.localPosition; wristRot = wrist.localRotation; }
             equipT = 0;
         }
 
@@ -92,6 +93,7 @@ namespace TF
                 case ToolId.Washer: return new Vector3(0.19f, -0.205f, 0.37f);
                 case ToolId.Shrink: return new Vector3(0.19f, -0.2f, 0.36f);
                 case ToolId.Mister: return new Vector3(0.18f, -0.17f, 0.38f);
+                case ToolId.Glove: return new Vector3(0.23f, -0.3f, 0.2f);
                 case ToolId.Mop: return new Vector3(0.21f, -0.25f, 0.2f);
                 case ToolId.Pickaxe:
                     return Meta.I.ToolTier(ToolId.Pickaxe) >= 2 ? new Vector3(0.19f, -0.2f, 0.36f) : new Vector3(0.22f, -0.3f, 0.4f);
@@ -105,6 +107,7 @@ namespace TF
             switch (t)
             {
                 case ToolId.Net: return new Vector3(-14, -6, 0);
+                case ToolId.Glove: return new Vector3(-9, -7, 0);
                 case ToolId.GravelVac: return new Vector3(10, -6, 0);
                 case ToolId.Brush: return new Vector3(8, -5, 0);
                 case ToolId.Hands: return new Vector3(10, -10, 0);
@@ -137,6 +140,7 @@ namespace TF
                 + new Vector3(sway.x * 0.03f, sway.y * 0.03f, 0);
             var r = rrot + new Vector3(sway.y * 4f, -sway.x * 4f, sway.x * 3f);
             var sc = Vector3.one * (cur == ToolId.Washer ? 0.75f : 1f);
+            var pick = new PickSwing.Pose { spin = Quaternion.identity };
             // coming up with a little overshoot and a twist of the wrist
             float eb = 1f + 2.2f * Mathf.Pow(equipT - 1f, 3f) + 1.2f * Mathf.Pow(equipT - 1f, 2f);
             p.y -= (1 - eb) * 0.35f;
@@ -148,7 +152,7 @@ namespace TF
                 needle.localRotation = Quaternion.Euler(0,
                     Mathf.Lerp(-120f, 96f, press) + (using_ ? (Mathf.PerlinNoise(Time.time * 22f, 0.5f) - 0.5f) * 34f : 0f), 0);
             }
-            if (cur == ToolId.Net && swingT < 1)
+            if ((cur == ToolId.Net || cur == ToolId.Glove) && swingT < 1)
             {
                 float s = Mathf.Sin(swingT * Mathf.PI);
                 p += new Vector3(-0.08f, 0.05f, 0.35f) * s;
@@ -194,35 +198,18 @@ namespace TF
             }
             if (cur == ToolId.Pickaxe)
             {
-                float ph = PlayerTools.PickPhase, hitAt = PlayerTools.PickHit, wind = hitAt - 0.15f;
-                var up = new Vector3(0.01f, 0.06f, -0.04f);
-                var down = new Vector3(-0.03f, -0.05f, 0.1f);
-                // wind up: the pick goes back over the shoulder
-                if (ph > 0f && ph < wind)
-                {
-                    float k = Smooth(ph / wind);
-                    r.x -= 55f * k;
-                    p += up * k;
-                }
-                // the strike
-                else if (ph >= wind && ph < hitAt)
-                {
-                    float k = (ph - wind) / 0.15f;
-                    k *= k;
-                    r.x += Mathf.Lerp(-55f, 75f, k);
-                    p += Vector3.Lerp(up, down, k);
-                }
-                // bounce back
-                else if (ph >= hitAt)
-                {
-                    float k = Smooth((ph - hitAt) / (1f - hitAt));
-                    r.x += Mathf.Lerp(75f, 0f, k);
-                    p += Vector3.Lerp(down, Vector3.zero, k);
-                }
+                pick = PickSwing.At(PlayerTools.PickPhase, PlayerTools.PickCount);
+                p += pick.pos;
+                r += pick.rot;
+                sc = pick.scale;
                 if (PlayerTools.Drilling)
                 {
-                    p += Random.insideUnitSphere * 0.003f + new Vector3(-0.02f, 0.02f, 0.05f);
-                    r += new Vector3(-6f, 0, Random.Range(-2f, 2f));
+                    // holding on for dear life
+                    float j = Time.time * 47f;
+                    p += Random.insideUnitSphere * 0.007f + new Vector3(-0.02f + Mathf.Sin(j * 0.31f) * 0.02f, 0.02f,
+                        0.05f + Mathf.Sin(j) * 0.008f);
+                    r += new Vector3(-6f + Mathf.Sin(j * 0.7f) * 4f, Mathf.Sin(j * 0.23f) * 6f, Random.Range(-7f, 7f));
+                    sc = Vector3.one + new Vector3(1f, -1f, 1f) * (Mathf.Sin(j) * 0.05f);
                 }
                 if (bit != null) bit.localRotation *= Quaternion.Euler(0, 0, (PlayerTools.Drilling ? 2200f : using_ ? 1400f : 0f) * dt);
             }
@@ -250,11 +237,14 @@ namespace TF
             }
             p.z -= kick * 0.08f;
             r.x -= kick * 18f;
-            pos = Vector3.Lerp(pos, p, 1 - Mathf.Exp(-18 * dt));
-            rot = Quaternion.Slerp(rot, Quaternion.Euler(r), 1 - Mathf.Exp(-16 * dt));
+            float quick = cur == ToolId.Pickaxe && PlayerTools.PickPhase > 0f ? 2.6f : 1f;
+            pos = Vector3.Lerp(pos, p, 1 - Mathf.Exp(-18 * quick * dt));
+            rot = Quaternion.Slerp(rot, Quaternion.Euler(r), 1 - Mathf.Exp(-16 * quick * dt));
             model.transform.localPosition = pos;
             model.transform.localRotation = rot;
             model.transform.localScale = sc;
+            letGo = pick.open;
+            if (cur == ToolId.Pickaxe && wrist != null) Toss(pick);
             bool hide = UIState.PhoneOpen || hideModel;
             if (model.activeSelf == hide) model.SetActive(!hide);
             UpdateArm(hide);
@@ -297,10 +287,26 @@ namespace TF
             stroking = true;
         }
 
+        Vector3 wristAt;
+        Quaternion wristRot = Quaternion.identity;
+        float letGo;
+
+        /// <summary>The pick flies or spins by itself, the hand stays where it was.</summary>
+        void Toss(PickSwing.Pose k)
+        {
+            var m = model.transform;
+            var par = m.parent;
+            Vector3 hp = m.TransformPoint(wristAt), mid = new Vector3(0, 0.08f, 0);
+            var hr = m.rotation * wristRot;
+            m.localPosition += k.toss + m.localRotation * (mid - k.spin * mid);
+            m.localRotation *= k.spin;
+            wrist.SetPositionAndRotation(hp, hr);
+        }
+
         /// <summary>The left arm mirrors the right one while swimming.</summary>
         void UpdateLeftArm(bool show)
         {
-            if (!show)
+            if (!show || HurtView.Mine)
             {
                 if (armL != null) armL.Show(false);
                 return;
@@ -368,6 +374,8 @@ namespace TF
                 th = Mathf.Lerp(th, 0.85f, g);
             }
             if (swimArms) { c = 0.22f; th = 0.15f; } // flat hands paddle
+            c = Mathf.Lerp(c, 0.1f, letGo);
+            th = Mathf.Lerp(th, 0.05f, letGo);
             arm.SetHand(c, th);
             var cam = transform.parent;
             if (cam == null) return;
@@ -429,7 +437,7 @@ namespace TF
             }
             Carry.FirstPersonHands(cam, held, out var hr, out var hl, out bool two);
             PoseCarry(carryR, cam, hr, true);
-            if (two && !(fiveL != null && fiveL.gameObject.activeSelf)) PoseCarry(carryL, cam, hl, false);
+            if (two && !HurtView.Mine && !(fiveL != null && fiveL.gameObject.activeSelf)) PoseCarry(carryL, cam, hl, false);
             else carryL.Show(false);
             return true;
         }
@@ -446,6 +454,5 @@ namespace TF
             a.Pose(sh, w, h.rot, Carry.ElbowHint(cam, right));
         }
 
-        static float Smooth(float t) => t * t * (3 - 2 * t);
     }
 }
