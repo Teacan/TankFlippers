@@ -116,6 +116,10 @@ Tools/run.sh -tf_test meadow           # grass, high grass, flowers, bushes in t
 Tools/run.sh -tf_test photo            # photo mode: empty screen, 4K / square / wide pictures, blur, filters, time stands still, everything back (ph_*): PHOTO OK / FAIL
 Tools/run.sh -tf_test perf             # ms per picture and what each part of it costs, 0-8 finished tanks, stores, street, sizes, levels (pf_*, pq_*); add -force-device-index 1 for the PC's other graphics card
                                        # -tf_what quick | parts | tank | census | big | places (the meadows; with -tf_loc 5,8,11 every room of these jobs, and what the grass costs; -tf_groups 1 = what each kind of thing in the town costs); -tf_what sight (-tf_from -tf_to = job places) = does hiding what can't be seen show: SIGHT OK / FAIL
+Tools/run.sh -tf_test room             # the shop's decoration: starter set, hang / stand / tilt, blocked spots, playing with it, taking down, selling, charm, save (rm*): ROOM OK / FAIL; -tf_what gallery = every piece (rg*, rh_*)
+TF_MODE=room Tools/lan.sh              # two players: the guest hangs up a picture, plays the bass, takes the clock down: ROOMHOST OK, ROOMJOIN OK, identical "sums"
+Tools/run.sh -tf_test dress            # what hangs and stands in the job rooms: nothing over a door, a window or something else, a picture of every dressed wall (dr<place>_<room><F B L R>; -tf_loc 5,7 ; -tf_pics 0): DRESS OK / FAIL
+Tools/seq.sh models                    # writes the game's own models to Tools/out/t_models/models: the sitters for the paintings (Tools/art)
 Tools/run.sh -tf_test looks            # every wallpaper and floor, shop and back room, + the Interior tab (lk_*; -tf_from / -tf_to): LOOKS OK / FAIL
 Tools/run.sh -tf_test toollook -tf_what hand # every hand tool in every tier (th_*); -tf_what use = sponge, brush, vac, net at work (tu_*); water = siphon, washer, hose, mop (tw_*): TOOLLOOK OK / FAIL
 TF_MODE=tool Tools/lan.sh              # two players: the client uses every tool, the host watches (tc_*): TOOLHOST OK, identical "sums"
@@ -332,6 +336,12 @@ Tests/               the automated tests (TestBot + one file per subject)
   change or destroy its objects during play. `Folk` keeps the walkers and shopkeepers. After a trip `World.Tidy` frees unused meshes.
 * **Night fishing** (`Gameplay/Player/Fishing.cs`, a part of `NightView`): the minigame runs on the angler's screen; `Cmd.FishLine` 91 → `Op.Night` 6 shows
   the line to the others, `Cmd.Poach` {spot, tier, quality} asks for the catch → `Op.Night` 7 (the leap). `World.OnLake` keeps boats off shore and islands.
+* **Pictures** (`Art/Places/PictureArt.cs`, [`Tools/art`](Tools/art/README.md)): 65 paintings, posters, signs and rugs share one sheet (`Resources/Art/Pictures.jpg`, one material `PictureArt.Mat`): `Picture(name, height, Frame.X)`, `Rug(name, width)`,
+  `Size(name, height)`. They are painted by scripts from the game's own models: never download one. **Who hangs what where:** `Game/Places/Dress.cs`, one method per place (`Pic`, `On`, `Stand`, `Ceil`; walls front +z, back −z, left −x, right +x); it runs
+  after the place's builder and draws no number from the shared seed. Bedrooms, bathrooms and kitchens take theirs from `WingLook` (`bedPic`, `bedDoor`, …).
+* **Shop decoration** (`Data/RoomItems.cs` = catalogue, prices, charm, starter set; `Game/World/WorldRoom.cs` = where something may hang or stand, server and ghost ask the same `RoomBlock`; `Gameplay/Tools/ToolsRoom.cs` = the player's side;
+  `Gameplay/Views/RoomView.cs` = what moves, sings or can be played with; models `Tools/blender/q_decor.py`). A piece is an ordinary prop: `count` 1 = it is up, 0 = small in the hands or on the floor. `Cmd.Room` 78 (0 put up, 1 take down, 2 play), PlayFx kind 12.
+  `RoomItems.Charm()` brings customers sooner (`Pull`, full at `FullCharm`). `LocInfo.wallKeep` = walls that must stay free (signs, switches): add new wall fixtures of the shop there. `World.FirstDecor` puts the starter set up once per save (`Meta.decorated`).
 * **Shop looks** (`Game/ShopLook.cs` catalogue, `Art/Kit/LookTex.cs` patterns, `Meta.look / lookOwned`, `Cmd.Look` 71): four parts
   (shop wall, shop floor, back wall, back floor); `ShopLooks.Refresh` repaints the built rooms on every peer. New looks go at the
   END of their part's list (saved by position).
@@ -452,6 +462,8 @@ Tests/               the automated tests (TestBot + one file per subject)
 * **New fish:** add an `N(...)` line in `FishDB`. Appearance is derived from name / flavour / rarity in `FishArt`
   (check it with `-tf_test fish`).
 * **New item / decor / equipment:** add to `ItemDB` (+ a `PM` model and a builder in `PropArt`). AquaMart lists it automatically by category.
+* **New room decoration:** a function in `q_decor.py` (or a picture, see `Tools/art/README.md`), a `PM` at the end of the enum, a line at the very END of `RoomItems.Fill` (whatever page it is on: saves store item ids by position). As long as
+  `ItemDB.Rooms()` is the last method in `ItemDB`'s constructor, that is the end of all items; after somebody added another method behind it, new pieces need a method of their own after that one.
 * **New command:** add a `Cmd` const (unique byte), a `case` in `World.HandleOne` that calls your `On…` method in `WorldCommands.cs` (or in the file of
   your mechanic; validate everything, since clients may lie), and send it with `NetGame.I.Cmd(new W().B(Cmd.X)…ToArray())`.
 * **New replicated state:** add an `Op` const, write it on the server with `E(Op.X)…; Commit();`, read it in
@@ -548,7 +560,7 @@ Tests/               the automated tests (TestBot + one file per subject)
   end of `loopClips` in `Sfx.Init`.
 * A Float vehicle's `count` means "afloat", a chest's `count` its lid: don't reuse `count` for anything else on decor.
 * **New items go at the END of `ItemDB`'s constructor** (and new `PM` values at the end of the enum): saves store
-  item ids by position. Inserting in the middle shifts every later id. The end is a new method called LAST in the constructor (after `Vet()`), not the end of `Terra()` or `Vivs()`:
+  item ids by position. Inserting in the middle shifts every later id. The end is a new method called LAST in the constructor (after `Rooms()`), not the end of `Terra()` or `Vivs()`:
   five items added there once would have turned every aquascape piece of an old save into another one.
 
 ## Git

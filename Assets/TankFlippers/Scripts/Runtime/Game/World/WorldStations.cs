@@ -73,6 +73,13 @@ namespace TF
                         return;
                     }
                 }
+                float high = spec.size.y + 0.9f;
+                string piece = RoomPieceIn(new Bounds(ToLocalRoot(pos) + Vector3.up * (high * 0.5f), new Vector3(half.x * 2f - 0.06f, high, half.y * 2f - 0.06f)));
+                if (piece != null)
+                {
+                    S_Toast(piece + ". [Hold F] takes it down.", ToastKind.Warn, from);
+                    return;
+                }
                 S_RemoveProp(p);
                 spec.substrate |= 64; // comes bare: build it up from the glass
                 var nt = S_SpawnTank(spec, ToLocalRoot(pos), snapYaw, 0f, 0f, spec.water, 0, 0, true);
@@ -247,6 +254,11 @@ namespace TF
                     break;
                 case IK.DecoTable: Glue(from, held); break;
                 case IK.SellBin:
+                    if (held != null && held.def.model == PM.A_Barnaby)
+                    {
+                        S_Toast("Sell Barnaby? He'd know. He'd always know.", ToastKind.Warn, from);
+                        break;
+                    }
                     if (held != null)
                     {
                         int price;
@@ -258,7 +270,8 @@ namespace TF
                             var s = FishDB.Get(held.content);
                             price = s.price * Mathf.Max(1, held.count) / 2;
                         }
-                        else if (held.def.model == PM.TableCase || Shelves.IsBox(held.def.model)) price = held.def.price / 2;
+                        else if (held.def.model == PM.TableCase || Shelves.IsBox(held.def.model) || held.def.cat == ItemCat.Room)
+                            price = held.def.price / 2;
                         else if (held.def.cat == ItemCat.Care) price = Mathf.Max(1, Workshop.Value(held) / 2);
                         else price = 1;
                         var at = held.T.position;
@@ -271,6 +284,11 @@ namespace TF
                     if (held != null && !held.broken && (jobDecorOrig.ContainsKey(held.id) || IsClientEquipment(held)))
                     {
                         S_Toast("You can't throw away the client's " + held.def.name + "!", ToastKind.Warn, from);
+                        break;
+                    }
+                    if (held != null && held.def.model == PM.A_Barnaby)
+                    {
+                        S_Toast("Barnaby doesn't go in the trash. He built this place.", ToastKind.Warn, from);
                         break;
                     }
                     if (held != null && Ailments.IsVets(held.def.model))

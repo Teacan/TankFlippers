@@ -326,6 +326,9 @@ namespace TF
                             Box(p, V(0.5f, 0.25f), V(0.12f, 0.03f), 0.02f), Box(p, V(0.5f, 0.16f), V(0.08f, 0.03f), 0.02f));
                         return s;
                     };
+                case "frame": // (a picture of a fish on a nail)
+                    return p => U(Sub(Box(p, V(0.5f, 0.43f), V(0.37f, 0.29f), 0.03f), Box(p, V(0.5f, 0.43f), V(0.29f, 0.21f), 0.015f)),
+                        FishAt(p, V(0.51f, 0.43f), 0.4f), Path(p, 0.028f, V(0.3f, 0.72f), V(0.5f, 0.87f), V(0.7f, 0.72f)));
                 case "wall":
                     return p =>
                     {

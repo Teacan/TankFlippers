@@ -272,7 +272,23 @@ namespace TF
                         "coin");
                 }
             }
-            var help = Card(list, new Color(0, 0, 0, 0.3f), 380);
+            if (w != null && w.locId == 0)
+            {
+                int charm = RoomItems.Charm(w), sooner = Mathf.RoundToInt(RoomItems.Pull(charm) * 100f);
+                var deco = Card(list, Mats.Hex("f4f1ea"), 150);
+                T(deco.transform, "CHARM " + charm, 24, UIKit.Ink, 20, 12, 300, 34, UIKit.Title);
+                T(deco.transform, charm == 0 ? "Pictures, plants and odd things bring people in. So far there is nothing to look at."
+                    : charm >= RoomItems.FullCharm ? "Everybody in town talks about your shop. Customers come " + sooner + "% sooner."
+                    : "Customers come " + sooner + "% sooner because the shop looks nice. Every new piece in the sales room helps.",
+                    17, UIKit.Navy3, 20, 46, 490, 48);
+                B(deco.transform, "Decorate", () =>
+                {
+                    martCat = InteriorTab;
+                    interior = 0;
+                    Go(App.AquaMart);
+                }, UIKit.Aqua, 14, 96, 170, 44, 20, true, "wall");
+            }
+            var help = Card(list, new Color(0, 0, 0, 0.3f), 400);
             T(help.transform, "HOW THE SHOP WORKS", 20, UIKit.Sun, 20, 14, 400, 30, UIKit.Title);
             T(help.transform,
                 "• The sign by the front door opens and closes the shop.\n"
@@ -280,9 +296,10 @@ namespace TF
                     + "• Dirty glass or murky water = angry reviews.\n"
                     + "• Fix broken gear on the <b>repair bench</b> in the back and resell or install it.\n"
                     + "• Buy new tanks in AquaMart > Setup.\n"
+                    + "• Pictures and furniture: AquaMart > Interior. [Hold F] takes a piece down again.\n"
                     + "• Terrariums need a lamp, the right damp and someone who picks up the droppings.\n"
                     + "• A vivarium has a pool as well: fill it, hang in a pump, and mix animals that get along. Three happy kinds sell best.",
-                18, Color.white, 20, 46, 490, 330);
+                18, Color.white, 20, 46, 490, 350);
         }
 
         static string TankLabel(TankSpec s)

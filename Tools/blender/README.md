@@ -20,6 +20,7 @@ python Tools/blender/mcp.py run Tools/blender/save.py     # sorts everything int
 | `c_leopard.py`, `c_lizards.py`, `c_more.py`, `c_crawl.py` | the animals: geckos, dragons, skink, iguana, salamander / chameleons, frogs, tortoises / snakes, tarantula, scorpion, mantis, snail, T. rex |
 | `p_plants.py`, `p_decor.py`, `p_gear.py` | plants / caves, branches, rocks, ornaments / lamps, UV bars, rain, lid, doors, carrier, spray bottle, food, droppings |
 | `p_play.py`, `p_clinic.py`, `p_rooms.py` | glove, broom, dustpan, water bowls, the Travel Tank / the dentist's practice / the furniture of the job houses' back rooms |
+| `q_decor.py` | the shop's room decoration (`Q…`): globe, arcade, mirror ball, singing bass, whale, lamps, plants, … What turns by hand is a file of its own (`_Body`, `_Part`; `RoomView`) |
 | `p_meadow.py` | grass, high grass, flowers, ferns, bushes, stumps (drawn by `Gameplay/Views/Meadow.cs`) |
 | `local.sh` | builds single models in a Blender of its own, exports them and renders one picture: `EXTRA="p_decor p_gear p_rooms" Tools/blender/local.sh out.png 4 "((30,20),)" "(1400,700)" p_rooms.pod` |
 | `p_tiles.py`, `p_posters.py` | repeating reliefs for walls (0.5 m) and floors (0.36 m) / the three posters |
@@ -29,7 +30,8 @@ to `FishSpecies.length`; bones: `root, chest, neck, head, jaw, tail1…n`, legs 
 standing on z = 0. Vertex colours are linear, vertex alpha 0 = glows. A long body that
 bends (the snakes) sets `Body.rings`: the decimated belly has no points along the body otherwise and turns into a polygon when it coils. A new coat of an existing animal is one more entry in its `skins`.
 
-**After every export of a prop:** `python Tools/blender/check_out.py`. Blender draws both sides of a face, the game only the front: a cup that is wound the wrong way looks fine in the picture here and shows its far inner wall there.
+**After every export of a prop:** `python Tools/blender/check_out.py`. Blender draws both sides of a face, the game only the front: a cup that is wound the wrong way looks fine in the picture here and shows its far inner wall there. A face made by hand (`bm.faces.new`) with hollow corners needs `bm.normal_update()` before `from_bm`,
+or its triangles lie on top of each other and flicker (`-tf_test zfight` finds that).
 
 **New animal:** a function here → `go.sh` → a line at the END of the last list in `CritterDB` (now `Goofy()`, which also holds two fish). **New prop:** a function here → a `PM` at the end of the enum → `PropArt.IsBlend` → an
 `Add(…).Ld()` at the end of `ItemDB.Terra`. **New wall or floor:** a tile → a row at the end of `BackArt` / `FloorArt` + its `PM`, then `TerraSets`.

@@ -1,7 +1,7 @@
 
 namespace TF
 {
-    public enum ItemCat : byte { Tool, Equipment, Decor, Plant, Supply, Tank, Part, Care }
+    public enum ItemCat : byte { Tool, Equipment, Decor, Plant, Supply, Tank, Part, Care, Room }
     public enum EquipType : byte { None, Filter, Heater, Light, AirPump, Skimmer }
     public enum ToolId : byte
     {
@@ -91,7 +91,19 @@ namespace TF
         // what the old floor of a tank is swept onto
         TDustpan,
         // the vet's case and what is in it (docs/VET.md)
-        VetCase, VetDrops, VetJar, VetSyringe, VetSoak, VetSpray, VetGel
+        VetCase, VetDrops, VetJar, VetSyringe, VetSoak, VetSpray, VetGel,
+        // room decoration for the shop (RoomItems): Blender models with the enum's name, then rugs and pictures from the sheet in
+        // Resources/Art (PictureArt; the name without R_ / A_)
+        QBubble, QSurf, QHelmet, QArcade, QGlobe, QAnchor, QPuffbag, QPalm, QMonstera, QCactus, QCoats, QGrandClock, QVase, QFeeder,
+        QCutout, QNeptune, QFlamingo, QBass, QFishClock, QLifeRing, QOars, QPorthole, QNet, QFlags, QLights, QNeonFish, QNeonWave,
+        QTrinkets, QBooks, QShells, QCork, QHooks, QPlates, QCuckoo, QSconce, QFern, QSwordfish, QShield, QMobile, QWhale, QShip,
+        QLanterns, QMirrorBall,
+        R_Persian, R_Koi, R_Wave, R_Stripe, R_Mat,
+        A_Barnaby, A_Pearl, A_Mona, A_Admiral, A_Vincent, A_Kiss, A_Scream, A_Gothic, A_Adam, A_Watch, A_Keeper, A_Lady, A_Baroness,
+        A_Rider, A_Lion, A_Frogking, A_Rex, A_Family, A_Anemones, A_Stilllife, A_Storm, A_Lilies, A_Starry, A_Wave, A_Pond, A_Mondrian,
+        A_Goldies, A_Stitch, A_Popart, A_Banana, A_Harbour, A_Zoo, A_Bay, A_Splash, A_Surf, A_Jazz, A_Metal, A_Bmovie, A_Brush, A_Dive,
+        A_Hang, A_Menu, A_Fishchart, A_Landchart, A_Anatomy, A_Blueprint, A_Eyechart, A_Evolution, A_Cycle, A_Enamel, A_Teamwork,
+        A_Fins, A_Eotm, A_Lost, A_Farm, A_Carp, A_Map, A_Whale, A_Opening, A_Crayon
     }
 
     /// <summary>What a piece from a care tray does when you use it on a tank of your own.</summary>

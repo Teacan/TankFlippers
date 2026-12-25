@@ -282,7 +282,7 @@ namespace TF
             if (props.TryGetValue(id, out var p))
             {
                 if (p.v.dirt != null) DirtSurface.Registry.Remove(p.v.dirt.id);
-                if (Shelves.IsShelf(p.def.model)) { p.v.gameObject.SetActive(false); NavGrid.Invalidate(); }
+                if (Shelves.IsShelf(p.def.model) || RoomItems.IsUp(p)) { p.v.gameObject.SetActive(false); NavGrid.Invalidate(); }
                 Destroy(p.v.gameObject);
                 props.Remove(id);
             }

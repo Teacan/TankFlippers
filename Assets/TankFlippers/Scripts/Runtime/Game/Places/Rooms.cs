@@ -189,9 +189,7 @@ namespace TF
             f.Back("RConsole", f.x0 + 1.1f, 0.38f, Box(1.9f, 1.85f, 0.74f));
             f.Put("KrakenBed", EnvArt.Bed(C("5a3a8a"), C("3a3a40")), f.x1 - 0.92f, f.z0 + 1.13f);
             f.Left("RCoffee", f.z0 + 2.7f, 0.31f, Box(1.24f, 0.9f, 0.58f));
-            f.Put("KrakenRug", EnvArt.Rug(new Vector2(1.7f, 1.1f), C("5a3a8a"), C("40ff80")), f.x0 + 1.9f, f.z0 + 1.9f, 0, false);
-            f.Put("KrakenPoster", EnvArt.FishPoster(new Vector2(0.8f, 1.0f), C("2a2040"), C("50ff98")), f.x1 - 0.92f, f.z0 + 0.02f, 0,
-                false, 1.75f);
+            WovenRug(f.root, "persian", 1.7f, new Vector3(f.x0 + 1.9f, 0, f.z0 + 1.9f));
             f.Sign(2, f.z1 - 1.3f, 1.6f, "GENIUS ASLEEP.\nKNOCK TWICE,\nTHEN RUN.", C("ffd23a"), Ink, 0.095f);
             f.spot(f.x0 + 1.1f, f.z0 + 1.35f);
             f.spot(f.x0 + 2.1f, f.z1 - 1.0f);
@@ -244,7 +242,7 @@ namespace TF
                 f.z0 + 0.85f, -90);
             f.Put("OfficeSofa", EnvArt.Sofa(C("b03a2a"), 1.5f), f.x1 - 0.5f, f.z0 + 2.6f, -90);
             f.Left("RCoffee", f.z0 + 2.9f, 0.31f, Box(1.24f, 0.9f, 0.58f));
-            f.Put("OfficeRug", EnvArt.Rug(new Vector2(1.8f, 1.3f), C("b03a2a"), C("f4f0e8")), f.Cx, f.z0 + 2.2f, 0, false);
+            WovenRug(f.root, "stripe", 2.0f, new Vector3(f.Cx, 0, f.z0 + 2.2f));
             f.Sign(1, f.z0 + 2.9f, 1.75f, "EMPLOYEE OF THE MONTH:\nTHE PUMP", C("b03a2a"), H("fff0d8"), 0.09f);
             f.spot(f.x0 + 2.4f, f.z0 + 1.7f);
             f.spot(f.Cx, f.z1 - 1.0f);
@@ -298,9 +296,6 @@ namespace TF
             f.Back("RCoffee", f.x1 - 0.75f, 0.31f, Box(1.24f, 0.9f, 0.58f));
             f.Put("DiversBench", HouseArt.Bench(C("c8a070")), f.x0 + 2.4f, f.z0 + 2.4f);
             f.Sign(1, f.z0 + 2.4f, 1.7f, "COUNT YOUR FINGERS.\nTHEN THE SHARKS.", C("e8743a"), H("fff0d8"), 0.1f);
-            f.Put("DiversPoster", EnvArt.FishPoster(new Vector2(1.0f, 1.3f), C("0e2c44"), C("40c0ff")), f.x1 - 0.02f, f.z0 + 2.3f, -90,
-                false,
-                1.7f);
             Piece(f.root, "RRings", new Vector3(f.x1 - 0.55f, 0, f.z1 - 1.5f), -90, 1f, Box(1.4f, 1.0f, 0.8f));
             f.Sign(0, f.x1 - 0.75f, 1.85f, "COFFEE IS NOT\nA WETSUIT WARMER", C("40c0ff"), H("0e2c44"), 0.085f);
             f.spot(f.x0 + 3.2f, f.z0 + 1.4f);
@@ -346,7 +341,6 @@ namespace TF
             f.Put("KeeperBed", EnvArt.Bed(C("3a5a6a"), C("5a3a24")), f.x0 + 0.86f, f.z0 + 1.13f);
             f.win(f.x1 - 0.4f, 0.5f, 0.8f);
             Piece(f.root, "RHelm", new Vector3(f.x1 - 0.005f, 1.6f, f.z0 + 1.5f), -90);
-            f.Put("KeeperPicture", EnvArt.Painting(new Vector2(0.6f, 0.75f), 77), f.x0 + 0.86f, f.z0 + 0.02f, 0, false, 1.75f);
             f.Sign(1, f.z0 + 2.9f, 1.55f, "BACK IN\n5 MINUTES.\n- K., 1887", C("e8dcb8"), H("3a2418"), 0.1f);
             PointLight(f.root, new Vector3(f.x1 - 0.5f, 1.6f, f.z1 - 1.0f), H("ffb040"), 3.5f, 0.8f);
             f.spot(f.x1 - 0.7f, f.z0 + 2.9f);
@@ -367,9 +361,6 @@ namespace TF
             f.Back("RLockers", f.x0 + 2.85f, 0.25f, b);
             Piece(f.root, "RRings", new Vector3(f.x1 - 0.8f, 0, f.z0 + 0.75f), -20, 1f, Box(1.4f, 1.0f, 0.8f));
             f.Put("LockerBench", HouseArt.Bench(C("ff60a0")), f.x0 + 1.9f, f.z0 + 2.0f);
-            f.Put("LockerPoster", EnvArt.FishPoster(new Vector2(0.9f, 1.2f), C("ffd040"), C("ff60a0")), f.x0 + 4.35f, f.z0 + 0.02f, 0,
-                false,
-                1.85f);
             f.Put("LockerPlant", EnvArt.PottedPlant(new System.Random(5), 1.1f), f.x0 + 0.5f, f.z1 - 0.7f);
             f.Sign(1, f.z0 + 2.3f, 1.7f, "NOT LIABLE FOR LOST SOCKS,\nWATCHES OR DAVE.", C("40c8e0"), Color.white, 0.09f);
             f.Sign(2, f.z0 + 2.6f, 1.7f, "NO RUNNING.\nWADDLING IS FINE.", C("ff60a0"), Color.white, 0.11f);
@@ -428,8 +419,6 @@ namespace TF
             f.win(f.x0 + 3.0f, 0.9f, 0.9f);
             Piece(f.root, "RRings", new Vector3(f.x1 - 0.5f, 0, f.z1 - 1.6f), -90, 1f, Box(1.4f, 1.0f, 0.8f));
             f.Put("AidPlant", EnvArt.PottedPlant(new System.Random(3), 1.0f), f.x0 + 0.45f, f.z1 - 0.9f);
-            f.Put("AidPoster", EnvArt.FishPoster(new Vector2(0.8f, 1.05f), C("ffffff"), C("e8505c")), f.x1 - 0.02f, f.z0 + 1.6f, -90, false,
-                1.75f);
             f.Put("AidSofa", EnvArt.Sofa(C("ff9ac0"), 1.6f), f.x0 + 0.5f, f.z0 + 2.75f, 90);
             f.Sign(1, f.z0 + 2.75f, 1.75f, "BRAIN FREEZE: 2 MINUTES.\nDIGNITY: NO KNOWN CURE.", C("e8505c"), Color.white, 0.095f);
             f.spot(f.x0 + 2.2f, f.z0 + 1.6f);
@@ -444,6 +433,7 @@ namespace TF
             for (float x = f.x0 + 1.05f; x < f.x1 - 0.9f; x += 2.15f) f.Back("RStock", x, 0.29f, b);
             f.Left("RCoffee", f.z1 - 0.7f, 0.31f, Box(1.24f, 0.9f, 0.58f));
             f.Sign(2, f.z1 - 0.7f, 1.6f, "EVERY BOX SAYS\n'MISC'", C("ffd23a"), Ink, 0.09f);
+            HangPicture(f.root, "eotm", 0.46f, Frame.Wood, new Vector3(f.x0 + 0.004f, 1.72f, f.z1 - 0.7f), Quaternion.Euler(0, 90, 0));
             return f.Style("d8dcd8", "c4cac4", 0, "8a8f92", "787d80", 2, "5a6a70");
         }
 
@@ -602,8 +592,7 @@ namespace TF
 
         static void LivingRoom(Transform root, float z0, float cx)
         {
-            EnvArt.Obj("LivingRug", EnvArt.Rug(new Vector2(2.8f, 2.0f), C("4a6a8a"), C("f4ecd8")), root, new Vector3(cx, 0, -8.6f), 0,
-                false);
+            WovenRug(root, "wave", 2.9f, new Vector3(cx, 0, -8.6f));
             EnvArt.Obj("LivingTv", EnvArt.TV(1.5f), root, new Vector3(cx, 0, z0 + 0.4f), 0);
             EnvArt.Obj("LivingSofa", EnvArt.Sofa(C("c8503a"), 2.0f), root, new Vector3(cx, 0, -7.5f), 180);
             EnvArt.Obj("LivingTable", EnvArt.Table(new Vector3(1.0f, 0.4f, 0.5f), C("8a6a4a")), root, new Vector3(cx, 0, -8.7f), 0);
@@ -636,8 +625,6 @@ namespace TF
             // the bed's head on the right wall, the wardrobe by the bathroom door, a desk under the window
             EnvArt.Obj("PondBed", EnvArt.Bed(koi ? C("b8504a") : C("6a8ac8"), wood), root, new Vector3(5.85f, 0, -6.5f), -90);
             EnvArt.Obj("PondNight", EnvArt.Nightstand(wood, C("f8e0b0")), root, new Vector3(6.72f, 0, -5.35f), -90);
-            EnvArt.Obj("PondPicture", EnvArt.Painting(new Vector2(0.9f, 0.6f), koi ? 13 : 12), root, new Vector3(6.98f, 1.75f, -6.5f), -90,
-                false);
             EnvArt.Obj("PondWardrobe", EnvArt.Wardrobe(1.2f, wood), root, new Vector3(5.1f, 0, zBed + 0.31f), 0);
             float b = z0;
             EnvArt.Obj("PondTub", EnvArt.Bathtub(C("f6f8fa"), koi), root, new Vector3(6.6f, 0, b + 1.2f), -90);

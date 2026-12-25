@@ -165,7 +165,7 @@ namespace TF
             }
             EnvArt.Obj("Table", EnvArt.Table(new Vector3(1.1f, 0.4f, 0.5f), C("e0e0e0")), root, new Vector3(-2.4f, 0, -0.5f), 90);
             Piece(root, "DMagazines", new Vector3(-2.4f, 0.415f, -0.5f), 90);
-            EnvArt.Obj("Rug", EnvArt.Rug(new Vector2(1.6f, 1.3f), C("ffb52a"), C("fff0c8")), root, new Vector3(-3.45f, 0, 2.75f), 0, false);
+            WovenRug(root, "koi", 1.6f, new Vector3(-3.45f, 0, 2.85f));
             EnvArt.Obj("ToyTable", EnvArt.Table(new Vector3(0.7f, 0.42f, 0.5f), C("d8a868")), root, new Vector3(-3.6f, 0, 2.9f), 0);
             Piece(root, "DBeads", new Vector3(-3.6f, 0.435f, 2.9f), 12);
             EnvArt.Obj("Plant", EnvArt.PottedPlant(rng, 1.3f), root, new Vector3(-4.1f, 0, 1.75f), 0);

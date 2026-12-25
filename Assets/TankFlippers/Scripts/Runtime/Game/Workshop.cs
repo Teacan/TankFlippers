@@ -210,7 +210,7 @@ namespace TF
         /// <summary>Things that go on a shelf (not boxes, buckets, bags of fish or tables).</summary>
         public static bool Shelvable(PropRt p) => p.def.model != PM.Package && p.def.model != PM.TankBox && !ItemDB.IsBucket(p.def.model) &&
             !ItemDB.IsBag(p.def.model) && p.def.model != PM.CleanTable && p.def.model != PM.TableCase && !Shelves.IsBox(p.def.model)
-            && !Shelves.IsShelf(p.def.model);
+            && !Shelves.IsShelf(p.def.model) && p.def.cat != ItemCat.Room;
 
         // ------------------------------------------------------------------ your own prices
         /// <summary>What you can put on top of the usual price (percent). Up to 15 % somebody may still pay it, nobody pays more.</summary>

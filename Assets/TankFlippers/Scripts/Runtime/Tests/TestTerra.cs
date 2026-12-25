@@ -31,6 +31,14 @@ namespace TF
                 foreach (var ot in o.tanks.Values)
                     Bk("tank " + ot.id + ": " + ot.type + " " + ot.v.spec.size.ToString("0.00") + " level " + ot.level.ToString("0.00")
                         + ", " + BackArt.Get(ot.v.spec.background).name + " / " + FloorArt.Get(ot.v.spec.substrate & 63).name, !ot.Land);
+                int up = 0;
+                foreach (var p in o.props.Values) if (RoomItems.IsUp(p)) up++;
+                Bk("decoration: " + up + " of " + RoomItems.Starter.Length + " starter pieces found room, charm " + RoomItems.Charm(o), up > 10);
+                HUD.CloseAllPopups();
+                yield return LookFrom(o.root.TransformPoint(new Vector3(5.2f, 0, 3.6f)), o.root.TransformPoint(new Vector3(-1.5f, 1.6f, -3.4f)));
+                yield return Boot.Shot("teold_shop");
+                yield return LookFrom(o.root.TransformPoint(new Vector3(-5f, 0, -3.6f)), o.root.TransformPoint(new Vector3(3f, 1.5f, 3f)));
+                yield return Boot.Shot("teold_front");
                 Log(backsOk ? "TERRA OK (old)" : "TERRA FAIL (old)");
                 Session.Leave(false);
                 yield return new WaitForSeconds(0.5f);

@@ -21,7 +21,7 @@ namespace TF
 
             // ---- holding something
             if (Inspecting) return InspectUpdate(held, dt);
-            if (ShelfBoxUpdate(held)) { targetName = held.def.name; return false; }
+            if (ShelfBoxUpdate(held) || RoomUpdate(held)) { targetName = held.def.name; return false; }
             if (!reelHandled && RemedyUpdate(held, aim, world))
             {
                 targetName = held.def.name;
@@ -95,7 +95,7 @@ namespace TF
                 LookAtTable(dt, world);
                 return;
             }
-            if (aimProp != null && aimProp.holder == World.NoOne && ShelfHands(dt)) return;
+            if (aimProp != null && aimProp.holder == World.NoOne && (ShelfHands(dt) || RoomHands(dt))) return;
             if (aimProp != null && aimProp.holder == World.NoOne && Workshop.TableOf(world, aimProp) is PropRt onTable)
             {
                 targetName = Workshop.Name(aimProp);

@@ -376,6 +376,7 @@ namespace TF
                 // gear on the sales shelf draws its own shoppers
                 var wares = WaresForSale(false);
                 shopperTimer *= Mathf.Lerp(1f, 0.6f, wares.Count / 10f); // a well-stocked shop gets talked about
+                shopperTimer *= 1f - RoomItems.Pull(RoomItems.Charm(this)); // and so does a pretty one
                 if (wares.Count > 0 && shoppers.Count < 2 && (candidates.Count == 0 || srng.NextDouble() < 0.45 || TestShelfShoppers))
                 {
                     int slot = wares[srng.Next(wares.Count)];
@@ -418,6 +419,7 @@ namespace TF
                     s.state = 1;
                     s.t = 0;
                     E(Op.NpcGoal).I(n.id).V(s.spot).B(2);
+                    if (RoomRemark() is string word) E(Op.NpcSay).I(n.id).Str(word);
                     Commit();
                 }
                 else if (s.state == 1 && s.t > 6f)

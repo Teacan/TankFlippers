@@ -184,6 +184,9 @@ namespace TF
                 case 9: ShrinkBeam.Play(p, d); break;
                 case 10: Rides.HonkFx(p, (PM)Mathf.RoundToInt(d.x)); break;
                 case 11: RemedyFx(p, (Ailment)Mathf.RoundToInt(d.x)); break;
+                case 12: // somebody plays with a piece of room decoration
+                    if (I != null && I.props.TryGetValue(Mathf.RoundToInt(d.x), out var toy) && toy.v.TryGetComponent<RoomView>(out var rv)) rv.Use();
+                    break;
             }
         }
 

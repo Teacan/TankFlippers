@@ -23,7 +23,8 @@ namespace TF
                 units = C("cfdcc0"), worktop = C("8a6a4a"), tile = C("f4e4d4"), kitchenWall = H("f6eedc"), kitchenWall2 = H("e4d8bc"),
                 bathWall = H("f6e0e6"), bathWall2 = H("e8c8d2"), tub = C("f4f0f6"), vanity = C("f0e8ec"),
                 bedWall = H("f0e2e8"), bedWall2 = H("d8b8c8"), bedPattern = 2, carpetA = H("b89aa8"), carpetB = H("98788a"),
-                sheet = C("d88aa8"), bedWood = C("8a5a3a"), wardrobe = C("8a5a3a"),
+                bedPic = "vincent", bathPic = "frogking", kitchenPic = "banana", sheet = C("d88aa8"),
+                    bedWood = C("8a5a3a"), wardrobe = C("8a5a3a"),
             }, wing, 1101);
             var open = new List<Vector4> { new Vector4(0, 1.6f, 1.1f, 2.2f) };
             WingDoors(open, -3.5f, 3.5f, wing);
@@ -31,12 +32,10 @@ namespace TF
                 new List<Vector4> { new Vector4(2, 0, 1.6f, 1.2f) });
             HouseFront(root, info, rng, D, H("7cc860"), H("62b050"), false, 1.6f, 0);
             EnvArt.Obj("Sofa", EnvArt.Sofa(C("c86a8a"), 2.0f), root, new Vector3(0.4f, 0, 1.9f), 180);
-            EnvArt.Obj("Rug", EnvArt.Rug(new Vector2(2.4f, 1.6f), C("8a4a6a"), C("f0c870")), root, new Vector3(0.4f, 0, 0.4f), 0, false);
+            WovenRug(root, "persian", 2.5f, new Vector3(0.4f, 0, 0.4f));
             EnvArt.Obj("Table", EnvArt.Table(new Vector3(0.7f, 0.45f, 0.7f), C("8a5a34"), true), root, new Vector3(0.4f, 0, 0.5f), 0);
             EnvArt.Obj("Lamp", EnvArt.Lamp(C("f4d0a0")), root, new Vector3(-2.9f, 0, 2.9f), 0);
             EnvArt.Obj("Shelf", EnvArt.Shelf(new Vector3(1.0f, 1.8f, 0.35f), C("7a4a2a"), 4, rng), root, new Vector3(2.8f, 0, -1.0f), -90);
-            EnvArt.Obj("Painting", EnvArt.Painting(new Vector2(0.7f, 0.5f), 3), root, new Vector3(-1.5f, 1.7f, 3.42f), 180, false);
-            EnvArt.Obj("Painting2", EnvArt.Painting(new Vector2(0.5f, 0.6f), 5), root, new Vector3(-3.42f, 1.6f, -1.6f), 90, false);
             EnvArt.Obj("Chair", EnvArt.Chair(C("c86a8a")), root, new Vector3(-2.4f, 0, 0.8f), 120);
             EnvArt.Obj("CeilLamp", EnvArt.CeilingLamp(C("f8e0c0")), root, new Vector3(0, 2.8f, 0), 0, false);
             PointLight(root, new Vector3(0, 2.4f, 0), H("ffe0c0"), 7, 0.8f);
@@ -66,7 +65,7 @@ namespace TF
             {
                 units = C("e4e4e0"), worktop = C("3a3a40"), tile = C("d4dce4"), kitchenWall = H("e4ead4"), kitchenWall2 = H("c8d0b4"),
                 kitchenFloorA = H("c8c4bc"), kitchenFloorB = H("8a8680"),
-                bathWall = H("dce8e4"), bathWall2 = H("b8ccc4"), vanity = C("d8d8d4"),
+                bathPic = "eyechart", kitchenPic = "crayon", bathWall = H("dce8e4"), bathWall2 = H("b8ccc4"), vanity = C("d8d8d4"),
             }, wing, 1102);
             var open = new List<Vector4> { new Vector4(0, 1.3f, 1.0f, 2.1f) };
             WingDoors(open, -2.5f, 2.5f, wing);
@@ -84,7 +83,7 @@ namespace TF
                     0, false);
             }
             EnvArt.Obj("Pizza", EnvArt.Crate(new Vector3(0.45f, 0.05f, 0.45f), C("e8c890")), root, new Vector3(0.2f, 0, 1.3f), 17, false);
-            EnvArt.Obj("Poster", EnvArt.Painting(new Vector2(0.6f, 0.9f), 11), root, new Vector3(0.8f, 1.6f, -2.42f), 0, false);
+            WovenRug(root, "wave", 1.7f, new Vector3(0.35f, 0, 0.2f), 90);
             PointLight(root, new Vector3(0.5f, 2.2f, 0), H("d0c0ff"), 6, 0.9f);
             PointLight(root, new Vector3(1.6f, 1.0f, -0.4f), H("40ff80"), 2.5f, 0.6f);
             info.tankSlots.Add(new TankSlot
@@ -113,7 +112,8 @@ namespace TF
             {
                 units = C("f2efe8"), worktop = C("4a4a52"), tile = C("dce8f0"), kitchenWall = H("eef2f4"), kitchenWall2 = H("d4dce4"),
                 bedWall = H("dce6f0"), bedWall2 = H("b8c8dc"), bedPattern = 0, carpetA = H("8a9ab0"), carpetB = H("6a7a90"),
-                sheet = C("e8e4d8"), bedWood = C("6a4a34"), wardrobe = C("f0ece4"),
+                bedPic = "starry", bathPic = "frogking", kitchenPic = "goldies", bedDoor = "lilies",
+                kitchenDoor = "fishchart", sheet = C("e8e4d8"), bedWood = C("6a4a34"), wardrobe = C("f0ece4"),
             }, wing, 1104);
             var open = new List<Vector4> { new Vector4(0, 2.5f, 1.2f, 2.2f) };
             WingDoors(open, -5f, 5f, wing);
@@ -122,7 +122,7 @@ namespace TF
             HouseFront(root, info, rng, D, H("80d068"), H("68b858"), false, 2.5f, 0);
             EnvArt.Obj("Sofa", EnvArt.Sofa(C("5a8ac8"), 2.6f), root, new Vector3(0, 0, 1.6f), 180);
             EnvArt.Obj("TV", EnvArt.TV(1.4f), root, new Vector3(-0.3f, 0, -4.2f), 0);
-            EnvArt.Obj("Rug", EnvArt.Rug(new Vector2(3.0f, 2.2f), C("c86a3a"), C("f0e0a0")), root, new Vector3(0, 0, -0.5f), 0, false);
+            WovenRug(root, "wave", 3.0f, new Vector3(0, 0, -0.5f));
             EnvArt.Obj("Table", EnvArt.Table(new Vector3(1.2f, 0.42f, 0.6f), C("8a5a34")), root, new Vector3(0, 0, 0.2f), 0);
             EnvArt.Obj("Shelf", EnvArt.Shelf(new Vector3(1.2f, 2.0f, 0.4f), C("8a5a34"), 4, rng), root, new Vector3(4.6f, 0, 2.5f), -90);
             for (int i = 0; i < 6; i++)
@@ -228,7 +228,9 @@ namespace TF
                 bathWall = H("f4f0ea"), bathWall2 = H("e0d8cc"), bathFloorA = H("f4f2ee"), bathFloorB = H("c8bca8"), tub = C("fbfaf6"),
                 vanity = C("2a3a4a"),
                 bedWall = H("f0e6d2"), bedWall2 = H("dccaa8"), bedPattern = 2, carpetA = H("8a2a4a"), carpetB = H("6a1a34"),
-                sheet = C("8a2a4a"), bedWood = C("4a2a1a"), wardrobe = C("5a3a24"), trim = H("d4aa3a"),
+                bedPic = "lilies", bedPicHigh = 0.75f, bathPic = "mondrian", kitchenPic = "stilllife", bedDoor = "starry", kitchenDoor = "menu",
+                bathDoor = "wave", sheet = C("8a2a4a"),
+                bedWood = C("4a2a1a"), wardrobe = C("5a3a24"), trim = H("d4aa3a"),
             }, wing, 1106);
             var open = new List<Vector4> { new Vector4(0, 0, 2.2f, 3.0f) };
             WingDoors(open, -7f, 7f, wing);
@@ -238,7 +240,7 @@ namespace TF
             HouseFront(root, info, rng, D, H("78d060"), H("60b850"), false, 0, 0);
             EnvArt.Obj("Sofa1", EnvArt.Sofa(C("8a2a4a"), 2.6f), root, new Vector3(-3.5f, 0, 2.5f), 180);
             EnvArt.Obj("Sofa2", EnvArt.Sofa(C("8a2a4a"), 2.6f), root, new Vector3(3.5f, 0, 2.5f), 180);
-            EnvArt.Obj("Rug", EnvArt.Rug(new Vector2(5f, 3f), C("8a2a4a"), C("d4aa3a")), root, new Vector3(0, 0, 0.5f), 0, false);
+            WovenRug(root, "persian", 4.7f, new Vector3(0, 0, 0.5f));
             for (int i = 0; i < 2; i++)
             {
                 var col = new MB();
@@ -246,11 +248,6 @@ namespace TF
                 col.Box(new Vector3(0, 0.1f, 0), new Vector3(0.6f, 0.2f, 0.6f), C("e8e0d0"));
                 EnvArt.Obj("Column", col, root, new Vector3(i == 0 ? -2.6f : 2.6f, 0, -4.2f), 0);
             }
-            var statue = new MB();
-            statue.Box(new Vector3(0, 0.5f, 0), new Vector3(0.6f, 1f, 0.6f), C("e8e0d0"));
-            statue.Sphere(new Vector3(0, 1.4f, 0), new Vector3(0.35f, 0.5f, 0.3f), C("d4aa3a"), 8, 12);
-            EnvArt.Obj("Statue", statue, root, new Vector3(-6.0f, 0, -4.8f), 0);
-            EnvArt.Obj("Painting", EnvArt.Painting(new Vector2(1.6f, 1.1f), 21), root, new Vector3(0, 3.1f, -5.92f), 0, false);
             EnvArt.Obj("Chandelier", EnvArt.CeilingLamp(C("f4d470")), root, new Vector3(0, 4.0f, 0.5f), 0, false);
             PointLight(root, new Vector3(0, 3.4f, 0.5f), H("fff0c8"), 12, 1.1f);
             info.tankSlots.Add(new TankSlot

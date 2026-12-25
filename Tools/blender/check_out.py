@@ -10,7 +10,9 @@ SHEETS = ("TBeachChair", "THammock", "TTent", "TWaterBowl", "TJungleRuin")  # cl
 THIN = {"ChiliRasbora": 30, "CountCrabula": 816, "FrilledDragon": 672, "FrogPrince": 308, "Halfbeak": 30, "MarbledHatchetfish": 112, "Mudskipper": 128,
         "N_Baroness": 432, "N_G_Sun": 52,
         "SilverMono": 30, "SnorkelBass": 48, "SplashTetra": 60, "TaxiBoxfish": 396,
-        "TWheelCar": 320, "TWheelTruck": 384}  # (the rims: dishes, open at the back)
+        "TWheelCar": 320, "TWheelTruck": 384,  # (the rims: dishes, open at the back)
+        # flags, a towel, leaves, a lampshade, sails: two layers a hair apart, each facing out
+        "QFlags": 1152, "QHooks": 336, "QMonstera": 400, "QSconce": 512, "QShip": 856}
 
 
 def load(path):

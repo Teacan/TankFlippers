@@ -285,11 +285,10 @@ namespace TF
             Label(root, "Buy fish right out of the tanks. Same fish again? Same bag!", new Vector3(X0 + 0.12f, 2.3f, 1.2f), 90, 0.16f,
                 H("1a5a6a"));
             // decoration: posters, plants, bubble columns, a rug
-            EnvArt.Obj("Poster", EnvArt.FishPoster(new Vector2(1.0f, 1.3f), C("2fb8e0"), C("ffd040")), root,
-                new Vector3(X0 + 0.08f, 1.5f, 3.2f), 90, false);
+            HangPicture(root, "bay", 1.2f, Frame.Poster, new Vector3(X0 + 0.01f, 1.6f, 3.2f), Quaternion.Euler(0, 90, 0));
             EnvArt.Obj("Plant", EnvArt.PottedPlant(rng, 1.3f), root, new Vector3(X1 - 0.8f, 0, Z1 - 0.8f), 0);
             EnvArt.Obj("Plant", EnvArt.PottedPlant(rng, 1.1f), root, new Vector3(X1 - 2.6f, 0, Z1 - 0.7f), 0);
-            EnvArt.Obj("Rug", EnvArt.Rug(new Vector2(2.6f, 1.6f), C("1a8a9a"), C("ffd040")), root, new Vector3(CX, 0, Z1 - 1.2f), 0, false);
+            WovenRug(root, "wave", 2.6f, new Vector3(CX, 0, Z1 - 1.2f));
             var bub = new MB();
             foreach (var bx in new[] { -1.6f, 1.6f })
             {
@@ -439,7 +438,7 @@ namespace TF
             neon.RoundBox(Vector3.zero, new Vector3(1.2f, 0.5f, 0.04f), 0.08f, C("1a1a22"), 1);
             EnvArt.Obj("Neon", neon, root, new Vector3(-50f, 1.8f, Z0 + 0.3f), 180, false);
             Label(root, "OPEN", new Vector3(-50f, 1.8f, Z0 + 0.27f), 180, 0.34f, H("ff4fa0"), true);
-            EnvArt.Obj("Rug", EnvArt.Rug(new Vector2(2.6f, 1.6f), C("2a2c34"), C("ffd040")), root, new Vector3(CX, 0, Z0 + 1.2f), 0, false);
+            WovenRug(root, "stripe", 2.6f, new Vector3(CX, 0, Z0 + 1.2f), 180);
         }
 
         // ------------------------------------------------------------------ Glass Act: tanks and custom builds

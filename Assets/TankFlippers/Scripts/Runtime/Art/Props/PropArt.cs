@@ -17,6 +17,7 @@ namespace TF
             var c = broken ? brokenCache : cache;
             if (c.TryGetValue(m, out var mesh)) return mesh;
             if (CareArt.Is(m)) return c[m] = CareArt.Tray(m, 6);
+            if (RoomItems.Is(m)) return c[m] = m < PM.R_Persian ? BlendArt.Mesh(m.ToString()) : PictureArt.Build(m);
             if (IsBlend(m))
                 return c[m] = broken ? Burnt(BlendArt.Mesh(m.ToString())) : BlendArt.Mesh(m == PM.CritterBox ? "TCarrier" : m.ToString());
             // art from the Pandazole pack, if this PC has it imported (Tank Flippers > Import Pandazole Decor):
@@ -49,6 +50,7 @@ namespace TF
         /// terrarium).</summary>
         public static Material Mat(PM m, bool dry = false) => IsNatural(m)
             ? dry || ItemDB.ByModel(m)?.land == true ? NatArt.Still : NatArt.Mat
+            : RoomItems.IsPicture(m) || RoomItems.IsRug(m) ? PictureArt.Mat
             : PropView.IsPlant(m) ? Mats.VertexCullOff
             : Mats.Vertex;
 

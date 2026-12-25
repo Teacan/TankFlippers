@@ -92,7 +92,7 @@ namespace TF
         {
             if (held.def.cat == ItemCat.Equipment) return held.broken ? Mathf.Max(5, held.def.price / 10) : held.def.price * 6 / 10;
             if (held.def.cat == ItemCat.Decor || held.def.cat == ItemCat.Plant) return Workshop.Value(held) / 2;
-            if (held.def.model == PM.TableCase || Shelves.IsBox(held.def.model)) return held.def.price / 2;
+            if (held.def.model == PM.TableCase || Shelves.IsBox(held.def.model) || held.def.cat == ItemCat.Room) return held.def.price / 2;
             if (held.def.cat == ItemCat.Care) return Mathf.Max(1, Workshop.Value(held) / 2);
             if (ItemDB.IsBag(held.def.model)) return FishDB.Get(held.content).price * Mathf.Max(1, held.count) / 2;
             return 1;

@@ -44,6 +44,8 @@ namespace TF
         public Bounds placeArea;
         /// <summary>Root-local zones (doorways) where no tank may stand.</summary>
         public List<Bounds> keepClear = new List<Bounds>();
+        /// <summary>The shop: what hangs on its walls and ceiling for good (switch, sign, lamps). No decoration goes there.</summary>
+        public List<Bounds> wallKeep = new List<Bounds>();
         /// <summary>Root-local spots all over a house (sofa, kitchen sink, bathroom basin, bedroom...) where its residents
         /// potter about. Empty = they keep to <see cref="customerPos"/>.</summary>
         public readonly List<Vector3> roam = new List<Vector3>();

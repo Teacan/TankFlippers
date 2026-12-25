@@ -84,10 +84,12 @@ namespace TF
             bool dirt = def.cat == ItemCat.Decor || def.cat == ItemCat.Plant || def.cat == ItemCat.Equipment;
             var pv = PropView.Create(def.model, root, broken, dirt);
             pv.name = "Prop_" + id + "_" + def.name;
-            if (def.scale != 1f) pv.transform.localScale = Vector3.one * def.scale;
             if (def.cat == ItemCat.Care && count <= 0) count = def.units; // a new tray is full (an empty one is gone)
             var p = new PropRt { id = id, def = def, v = pv, broken = broken, content = content, count = count, dirtSeed = ds,
                 dirtAmt = da };
+            float size = RoomItems.ScaleOf(p);
+            if (size != 1f) pv.transform.localScale = Vector3.one * size;
+            if (def.cat == ItemCat.Room) RoomView.Dress(p);
             var tag = pv.gameObject.AddComponent<PropTag>();
             tag.id = id;
             props[id] = p;
@@ -110,7 +112,7 @@ namespace TF
                 Scapes.Reachable(p, st.v);
             if (id >= nextPropId) nextPropId = id + 1;
             if (def.cat == ItemCat.Care) ShowTray(p);
-            else if (Shelves.IsShelf(def.model)) { NavGrid.Invalidate(); Physics.SyncTransforms(); } // shoppers walk round it
+            else if (Shelves.IsShelf(def.model) || def.cat == ItemCat.Room && p.count == 1) { NavGrid.Invalidate(); Physics.SyncTransforms(); } // shoppers walk round it
         }
 
         void DoPlace(PropRt p, Vector3 pos, Quaternion rot, int tank, int slot)
@@ -124,7 +126,7 @@ namespace TF
             p.T.SetParent(parent, false);
             if (slot >= 0) { p.T.localPosition = Vector3.zero; p.T.localRotation = Quaternion.identity; }
             else { p.T.position = pos; p.T.rotation = rot; }
-            p.T.localScale = Vector3.one * p.def.scale;
+            p.T.localScale = Vector3.one * RoomItems.ScaleOf(p);
             if (PropArt.IsNatural(p.def.model))
             {
                 // (only water moves the leaves)

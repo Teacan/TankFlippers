@@ -35,6 +35,7 @@ namespace TF
                 case Cmd.Dial: OnDial(from, r, np); break;
                 case Cmd.Price: OnPrice(from, r); break;
                 case Cmd.Vet: OnVet(from, r, np); break;
+                case Cmd.Room: RoomCmd(from, r); break;
                 case Cmd.Mop: MopCmd(from, r); break;
                 case Cmd.Chest: ChestCmd(from, r); break;
                 case Cmd.NetRelease: OnNetRelease(from, r); break;
@@ -187,7 +188,7 @@ namespace TF
                 return;
             }
             if (p.def.cat == ItemCat.Equipment && p.slot >= 0) return; // must unmount first
-            if (p.def.model == PM.CleanTable || Shelves.IsShelf(p.def.model)) return; // fold it up first (hold F)
+            if (p.def.model == PM.CleanTable || Shelves.IsShelf(p.def.model) || RoomItems.IsUp(p)) return; // fold it up first (hold F)
             if (BenchLocked(id))
             {
                 S_Toast("It's in pieces! Put it back together first.", ToastKind.Info, from);

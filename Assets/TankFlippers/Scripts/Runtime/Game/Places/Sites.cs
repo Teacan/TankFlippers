@@ -230,6 +230,7 @@ namespace TF
                 case 18: SeaLife(root, info, rng); break;
                 default: Splashtopia(root, info, rng); break;
             }
+            Dress(loc, root, info);
         }
 
         static void StripInteract(Transform t)

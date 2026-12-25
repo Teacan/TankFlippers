@@ -57,7 +57,7 @@ namespace TF
             if (st.ext != null) HouseArt.Exterior(root.transform, min, max, h, st.ext, openings, windows);
             var kept = root.AddComponent<RoomPlan>();
             kept.min = min;
-            kept.max = max;
+            kept.max = new Vector3(max.x, min.y + h, max.z);
             kept.openings = openings;
             kept.windows = windows;
             return root;
@@ -348,7 +348,7 @@ namespace TF
         }
 
         /// <summary>What a room was built from (to repaint it later).</summary>
-        class RoomPlan : MonoBehaviour { public Vector3 min, max; public List<Vector4> openings, windows; }
+        public class RoomPlan : MonoBehaviour { public Vector3 min, max; public List<Vector4> openings, windows; }
 
         /// <summary>New wallpaper, floor and trim colour for a room that stands: built once more out of sight, and the standing
         /// room takes over its materials and mouldings (colliders, windows and the outside stay).</summary>

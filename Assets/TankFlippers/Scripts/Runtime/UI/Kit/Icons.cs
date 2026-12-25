@@ -72,11 +72,15 @@ namespace TF
                 var go = new GameObject("icon");
                 go.transform.SetParent(root, false);
                 go.AddComponent<MeshFilter>().sharedMesh = mesh;
-                go.AddComponent<MeshRenderer>().sharedMaterial = PropArt.IsNatural(d.model) ? NatArt.Still : Mats.Vertex;
+                go.AddComponent<MeshRenderer>().sharedMaterial = PropArt.IsNatural(d.model) ? NatArt.Still
+                    : d.cat == ItemCat.Room ? PropArt.Mat(d.model) : Mats.Vertex;
             }, stock ? new Vector3(-0.42f, -0.3f, -1f)
                 : d.backdrop >= 0 ? new Vector3(-0.3f, -0.12f, -1f)
                 : d.substrate >= 0 ? new Vector3(-0.45f, -1.05f, -1f)
                 : PropArt.IsNatural(d.model) ? new Vector3(-0.3f, -0.28f, -1f)
+                : RoomItems.IsRug(d.model) ? new Vector3(0f, -1.5f, -0.6f)
+                : RoomItems.IsPicture(d.model) ? new Vector3(-0.16f, -0.05f, -1f)
+                : d.cat == ItemCat.Room ? new Vector3(-0.42f, -0.22f, -1f)
                 : new Vector3(-0.8f, 0.55f, -1f));
         }
 

@@ -38,7 +38,7 @@ namespace TF
                     martCat = c;
                     Rebuild(false);
                 });
-                NewDot(tab, i != InteriorTab && AnyNew(d => d.cat == CatOf[c]));
+                NewDot(tab, AnyNew(d => d.cat == (c == InteriorTab ? ItemCat.Room : CatOf[c])));
             }
             if (martCat == InteriorTab) { BuildInterior(); return; }
             bool setup = martCat == SetupTab;
@@ -180,6 +180,7 @@ namespace TF
         {
             martCat = cat;
             martKind = viv ? 2 : land ? 1 : 0;
+            interior = 1;
             if (cat == SetupTab) setupPart = part; else lookPart = part;
             GoPublic((int)App.AquaMart);
         }
@@ -204,7 +205,13 @@ namespace TF
         void BuildInterior()
         {
             var m = Meta.I;
-            var sub = TabRow(90);
+            // things to put up, or what the walls and the floor are made of
+            var kind = TabRow(90);
+            NewDot(Tab(kind, "Decoration", "frame", interior == 0, UIKit.Sun, () => { interior = 0; Rebuild(false); }, 18),
+                AnyNew(d => d.cat == ItemCat.Room));
+            Tab(kind, "Walls and floors", "wall", interior == 1, UIKit.Sun, () => { interior = 1; Rebuild(false); }, 18);
+            if (interior == 0) { BuildDecoration(); return; }
+            var sub = TabRow(138, 42);
             for (int i = 0; i < ShopLooks.Parts; i++)
             {
                 int p = i;
@@ -214,7 +221,7 @@ namespace TF
                     Rebuild(false);
                 }, 18);
             }
-            var list = List(138);
+            var list = List(186);
             var all = ShopLooks.All[lookPart];
             for (int i = 0; i < all.Length; i++)
             {
@@ -248,6 +255,64 @@ namespace TF
                         : m.money >= price ? UIKit.Coral
                         : new Color(0.5f, 0.5f, 0.55f), 14, 98, 120, 44, 22, true);
             }
+        }
+
+        int interior, decoPage;
+
+        /// <summary>Pictures, plants, rugs and curiosities for the shop (<see cref="RoomItems"/>).</summary>
+        void BuildDecoration()
+        {
+            var m = Meta.I;
+            var w = World.I;
+            var sub = TabRow(138, 42, 4);
+            for (int i = 0; i < RoomItems.Pages.Length; i++)
+            {
+                int p = i;
+                NewDot(Tab(sub, RoomItems.Pages[i], null, decoPage == i, UIKit.Aqua, () =>
+                {
+                    decoPage = p;
+                    Rebuild(false);
+                }, 16), AnyNew(d => RoomItems.Get(d.model) is RoomItem x && x.page == p));
+            }
+            var list = List(186);
+            var items = RoomItems.All.Where(x => x.page == decoPage && x.price > 0).OrderBy(x => m.fresh.Contains(x.id) ? 0 : 1)
+                .ThenBy(x => x.level).ThenBy(x => x.price);
+            foreach (var it in items)
+            {
+                bool isNew = m.fresh.Contains(it.id), locked = it.level > m.Level;
+                int have = 0;
+                if (w != null && w.locId == 0) foreach (var p in w.props.Values) if (p.def.model == it.m) have++;
+                var card = Card(list, locked ? Mats.Hex("3a3f5c") : isNew ? Mats.Hex("ffeecb") : Mats.Hex("f4f1ea"), 168);
+                var iconBg = Tile(card.transform, 12, 12, 144, 144, locked ? Skin.H("6a7398") : (Color?)null);
+                var ri = UIKit.Node(iconBg, "Icon").gameObject.AddComponent<RawImage>();
+                ri.rectTransform.Fill(4, 4, 4, 4);
+                ri.texture = Icons.Item(ItemDB.Get(it.id), 160, 160);
+                ri.raycastTarget = false;
+                if (locked) ri.color = new Color(0.45f, 0.45f, 0.55f, 1f);
+                if (have > 0) Bub(card.transform, "check", Skin.Mint, 122, 6, 36);
+                Color ink = locked ? Color.white : UIKit.Ink;
+                T(card.transform, it.name, 22, ink, 170, 12, 344, 34, UIKit.Title);
+                T(card.transform, it.desc, 16, ink * new Color(1, 1, 1, 0.8f), 170, 44, 340, 66);
+                int price = m.Price(it.price), id = it.id;
+                T(card.transform, (locked ? "<color=#ff8a8f>LVL " + it.level + "</color>" : UIKit.Money(price))
+                    + "  <size=58%><color=#" + (locked ? "c8cce0" : "7a5ac8") + ">charm +" + it.charm + "</color></size>",
+                    28, Mats.Hex("1f9a5a"), 170, 118, 240, 40, UIKit.Title);
+                if (!locked)
+                    B(card.transform, "BUY", () => Cmd(x => x.B(TF.Cmd.Buy).I(id).I(1)), m.money >= price ? UIKit.Coral
+                        : new Color(0.5f, 0.5f, 0.55f), 14, 110, 116, 46, 24, true);
+            }
+            var note = Card(list, new Color(0, 0, 0, 0.25f), 84);
+            K(note.transform, "Open the package with [F], look at a wall, the floor or the ceiling and press [LMB]. It pops up to full size.",
+                18, Color.white, 16, 12, 500, 64);
+        }
+
+        /// <summary>For tests: AquaMart's page with room decoration.</summary>
+        public void TestDecoration(int p)
+        {
+            martCat = InteriorTab;
+            interior = 0;
+            decoPage = p;
+            GoPublic((int)App.AquaMart);
         }
 
         // ---------------------------------------------------------------- FishMart

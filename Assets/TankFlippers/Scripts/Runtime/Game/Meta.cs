@@ -104,6 +104,8 @@ namespace TF
         public string shopName = "Barnaby's Bubbles";
         /// <summary>The sign at the shop's door says CLOSED: nobody comes in (see ShopSign).</summary>
         public bool closed;
+        /// <summary>The first pictures and plants have been put up in the shop (World.FirstDecor).</summary>
+        public bool decorated;
         public bool tutorialDone;
         public int ended;
         public byte[] perks = new byte[16];
@@ -281,6 +283,7 @@ namespace TF
             w.I(freshLevel).U16((ushort)fresh.Count);
             foreach (int id in fresh) w.I(id);
             w.Bo(closed);
+            w.Bo(decorated);
         }
 
         /// <summary>Tasks that existed when the save format was fixed; newer ones are written at the end.</summary>
@@ -367,6 +370,7 @@ namespace TF
                 for (int i = 0; i < nf; i++) fresh.Add(r.I());
             }
             closed = r.More && r.Bo();
+            decorated = r.More && r.Bo();
             Recall();
         }
 

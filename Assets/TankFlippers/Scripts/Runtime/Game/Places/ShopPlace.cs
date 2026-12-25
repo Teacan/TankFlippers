@@ -171,9 +171,10 @@ namespace TF
             // computer for ordering
             Station(root, IK.Computer, EnvArt.Desk(C("8a6a4a"), true), new Vector3(5.6f, 0, -3.6f), -90, "SHOP PC", H("40e0ff"));
             // decor
-            EnvArt.Obj("Plant1", EnvArt.PottedPlant(rng, 1.2f), root, new Vector3(-6.3f, 0, 4.3f), 0);
-            EnvArt.Obj("Plant2", EnvArt.PottedPlant(rng, 1.0f), root, new Vector3(6.3f, 0, 4.3f), 0);
-            EnvArt.Obj("Rug", EnvArt.Rug(new Vector2(3.0f, 2.0f), C("2f8fb0"), C("ffd040")), root, new Vector3(0, 0, 3.5f), 0, false);
+            // (plants, rugs, posters and Great-Uncle Barnaby belong to the player now: World.FirstDecor. The numbers two pot plants drew
+            // are still drawn, or the town changes)
+            EnvArt.PottedPlant(rng, 1.2f);
+            EnvArt.PottedPlant(rng, 1.0f);
             // stocked shelving along the left wall + an island in the middle of the floor
             // the real one: gear for sale (shoppers buy what's on it), see ShelfStation
             ShelfStation(root, info, 0, new Vector3(2.4f, 2.0f, 0.5f), C("2f8fb0"), new Vector3(-6.7f, 0, 1.95f), 90, true,
@@ -182,13 +183,6 @@ namespace TF
             EnvArt.ProductShelf(new Vector3(2.4f, 2.0f, 0.5f), C("2f8fb0"), 4, rng);
             EnvArt.ProductShelf(new Vector3(2.0f, 1.3f, 0.45f), C("ff8a2a"), 3, rng);
             EnvArt.ProductShelf(new Vector3(2.0f, 1.3f, 0.45f), C("ff8a2a"), 3, rng);
-            // posters + decor on the walls
-            EnvArt.Obj("Poster1", EnvArt.FishPoster(new Vector2(1.0f, 1.3f), C("ffd040"), C("ff6a3a")), root,
-                new Vector3(-2.5f, 1.9f, -4.97f), 0, false);
-            EnvArt.Obj("Poster2", EnvArt.FishPoster(new Vector2(1.0f, 1.3f), C("2fb8e0"), C("ffd040")), root,
-                new Vector3(2.5f, 1.9f, -4.97f), 0, false);
-            EnvArt.Obj("Poster3", EnvArt.FishPoster(new Vector2(0.8f, 1.0f), C("ff4fa0"), C("40d0ff")), root,
-                new Vector3(6.97f, 1.9f, 0.4f), -90, false);
             EnvArt.Obj("Bench", EnvArt.Sofa(C("ff8a2a"), 1.6f), root, new Vector3(3.2f, 0, 4.3f), 180);
             EnvArt.Obj("Lamp1", EnvArt.Lamp(C("ffd040")), root, new Vector3(5.5f, 0, 4.55f), 0);
             for (int i = 0; i < 3; i++)
@@ -196,7 +190,6 @@ namespace TF
             PointLight(root, new Vector3(-4, 3.0f, 0), H("fff0d8"), 9, 0.9f);
             PointLight(root, new Vector3(4, 3.0f, 0), H("fff0d8"), 9, 0.9f);
             PointLight(root, new Vector3(0, 2.6f, -7.7f), H("ffe8c8"), 10, 1.0f);
-            EnvArt.Obj("Barnaby", EnvArt.Painting(new Vector2(0.8f, 1.0f), 77), root, new Vector3(-6.92f, 1.8f, -2.5f), 90, false);
             // back room: repair bench, sell bin, shelves, delivery
             info.benchPos = new Vector3(-4.5f, 0, -9.4f);
             var bench = new MB();
@@ -270,6 +263,12 @@ namespace TF
             info.placeArea = new Bounds(new Vector3(-1.0f, 0, -0.5f), new Vector3(11.5f, 4, 8.5f));
             info.keepClear.Add(new Bounds(new Vector3(4.5f, 1, -4.0f), new Vector3(1.9f, 4, 2.2f)));   // back-room door
             info.keepClear.Add(new Bounds(new Vector3(0f, 1, 4.0f), new Vector3(2.8f, 4, 2.2f)));      // front door
+            // the light switch, the sign, the neon over the window, three lamps, the board over the studio and the one over the bench
+            info.wallKeep.Add(new Bounds(new Vector3(-1.75f, 1.3f, 4.95f), new Vector3(0.16f, 0.2f, 0.12f)));
+            info.wallKeep.Add(new Bounds(new Vector3(1.75f, 1.62f, 4.95f), new Vector3(0.62f, 0.62f, 0.14f)));
+            for (int i = 0; i < 3; i++) info.wallKeep.Add(new Bounds(new Vector3(-4 + i * 4, 3.15f, 0), new Vector3(0.7f, 0.6f, 0.7f)));
+            info.wallKeep.Add(new Bounds(new Vector3(-2.6f, 1.6f, -5.3f), new Vector3(1.9f, 1.5f, 0.3f)));
+            info.wallKeep.Add(new Bounds(new Vector3(-4.5f, 1.6f, -10f), new Vector3(2.3f, 1.6f, 0.4f)));
             info.shopperDoor = new Vector3(0, 0, 8.0f);
             info.shopperInside = new Vector3(0, 0, 3.0f);
             info.music = 0;

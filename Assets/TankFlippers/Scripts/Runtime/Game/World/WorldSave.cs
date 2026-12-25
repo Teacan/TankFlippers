@@ -324,6 +324,7 @@ namespace TF
             }
             if (!bucket) S_SpawnProp(ItemDB.Bucket, BucketSpot(), Quaternion.identity);
             if (!carrier) S_SpawnProp(ItemDB.Carrier, CarrierSpotByVan(), Quaternion.Euler(0, vanYaw + 90f, 0));
+            FirstDecor();
         }
 
         /// <summary>Where the fish bucket waits: on the ground beside the van, on the side without the hose reels

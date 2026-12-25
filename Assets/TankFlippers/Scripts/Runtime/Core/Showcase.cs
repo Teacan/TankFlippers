@@ -139,7 +139,8 @@ namespace TF
             EnvArt.Obj("Plant", EnvArt.PottedPlant(rng), root, new Vector3(2.8f, 0, 2.7f), 0);
             EnvArt.Obj("Shelf", EnvArt.Shelf(new Vector3(1.2f, 1.9f, 0.35f), Mats.C32("8a5a34"), 4, rng), root,
                 new Vector3(2.4f, 0, -3.25f), 0);
-            EnvArt.Obj("Painting", EnvArt.Painting(new Vector2(0.9f, 0.6f), 4), root, new Vector3(-1.5f, 1.7f, -3.42f), 0, false);
+            var pic = Mats.MakeObj("Painting", PictureArt.Picture("lilies", 0.6f, Frame.Wood), PictureArt.Mat, root);
+            pic.transform.localPosition = new Vector3(-1.5f, 1.7f, -3.49f);
             EnvArt.Obj("CeilLamp", EnvArt.CeilingLamp(Mats.C32("f0f0e0")), root, new Vector3(0, 2.8f, 0), 0, false);
 
             var spec = new TankSpec { size = new Vector3(1.4f, 0.6f, 0.5f), frame = 1, stand = 1, standHeight = 0.72f, substrate = 0,

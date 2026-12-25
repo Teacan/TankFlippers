@@ -39,12 +39,14 @@ namespace TF
             foreach (var col in Physics.OverlapBox(c, new Vector3(half.x - 0.03f, 0.6f, half.y - 0.03f), rot,
                 Layers.M(Layers.Default, Layers.Interact, Layers.Npc, Layers.PlayerBlock), QueryTriggerInteraction.Ignore))
             {
-                if (col.transform.IsChildOf(t.v.transform) || (PropAt(col) is PropRt op2 && !Shelves.IsShelf(op2.def.model))
+                if (col.transform.IsChildOf(t.v.transform) || (PropAt(col) is PropRt op2 && !Shelves.IsShelf(op2.def.model) && !RoomItems.IsUp(op2))
                     || col.GetComponentInParent<NetPlayer>() != null || col.GetComponentInParent<Npc>() != null)
                     continue;
                 return "Something is in the way";
             }
-            return null;
+            // (pictures on the wall behind it and lamps above it)
+            float high = t.v.spec.size.y + t.v.baseY + 0.1f;
+            return RoomPieceIn(new Bounds(new Vector3(local.x, high * 0.5f, local.z), new Vector3(half.x * 2f - 0.06f, high, half.y * 2f - 0.06f)));
         }
 
         void MoveTankCmd(ulong from, int tid, Vector3 worldPos, float yaw)

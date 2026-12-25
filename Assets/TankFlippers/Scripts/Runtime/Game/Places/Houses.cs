@@ -65,6 +65,11 @@ namespace TF
             public bool leaves;
             public bool clinic;
             public int bedPattern = 1;
+            /// <summary>What hangs over the bed, in the bathroom and by the kitchen table.</summary>
+            public string bedPic = "lilies", bathPic = "frogking", kitchenPic = "stilllife";
+            public float bedPicHigh = 0.45f;
+            /// <summary>And on the wall beside the door (null = nothing).</summary>
+            public string bedDoor, bathDoor, kitchenDoor;
         }
 
         /// <summary>The doors a main room needs in its back wall (wall 1) to reach its wing rooms.</summary>
@@ -72,6 +77,23 @@ namespace TF
         {
             float cx = (minX + maxX) * 0.5f;
             foreach (var r in rooms) openings.Add(new Vector4(1, cx - r.door, DoorW, DoorH));
+        }
+
+        /// <summary>Higher rooms get bigger pictures.</summary>
+        static float Tall(float h) => Mathf.Lerp(1f, 1.9f, Mathf.InverseLerp(2.5f, 3.1f, h));
+
+        /// <summary>A picture on the wall with the door, in the middle of the wider side of it (the wardrobe's corner stays
+        /// free).</summary>
+        static void BesideDoor(Transform root, string name, WingRoom r, float z1, float h)
+        {
+            float high = 0.44f * Tall(h);
+            var size = PictureArt.Size(name, high);
+            float a0 = r.x0 + 0.75f, a1 = r.door - 0.62f, b0 = r.door + 0.62f, b1 = r.x1 - 0.75f;
+            bool left = a1 - a0 > b1 - b0;
+            if ((left ? a1 - a0 : b1 - b0) < size.x + 0.15f) return;
+            HangPicture(root, name, high, Frame.Wood, new Vector3(left ? (a0 + a1) * 0.5f : (b0 + b1) * 0.5f, 1.45f + high * 0.45f,
+                z1 - 0.004f),
+                Quaternion.Euler(0, 180, 0));
         }
 
         /// <summary>Builds the wing behind a main room whose back wall's inner face is at z = <paramref name="backZ"/>. Call it
@@ -86,6 +108,7 @@ namespace TF
             var extOpen = new List<Vector4>();
             var extWin = new List<Vector4>();
             var thr = new MB();
+            float tall = Tall(h);
             for (int i = 0; i < rooms.Length; i++)
             {
                 var r = rooms[i];
@@ -168,6 +191,10 @@ namespace TF
                         if (first && bdWall != 2) SideWin(true, z1 - 1.3f, 1.0f, 1.0f);
                         else if (last && bdWall != 3) SideWin(false, z1 - 1.3f, 1.0f, 1.0f);
                         if (bdWall >= 2 && !Scenic) Spot(bdWall == 2 ? r.x0 + 0.7f : r.x1 - 0.7f, cz);
+                        // (by the table, on the wall to the next room)
+                        HangPicture(root, look.kitchenPic, 0.4f * tall, Frame.Wood, new Vector3(last ? r.x0 + 0.004f : r.x1 - 0.004f, 1.66f,
+                            z1 - 1.3f),
+                            Quaternion.Euler(0, last ? 90 : -90, 0));
                         EnvArt.Obj(name + "Rug", EnvArt.Rug(new Vector2(1.4f, 0.7f), C("c86a3a"), C("f0d8a0")), root,
                             new Vector3(Mathf.Clamp(rcx, r.x0 + 1.5f, r.x1 - 0.8f), 0, z0 + 1.0f), 0, false);
                         break;
@@ -199,6 +226,9 @@ namespace TF
                                 new Vector3(loL ? r.x0 + 0.03f : r.x1 - 0.03f, 0, Mathf.Min(z1 - 0.7f, sideZ + 1.0f)), loL ? 90
                                     : -90, false);
                             Spot(loL ? r.x1 - 0.85f : r.x0 + 0.85f, vz);
+                            HangPicture(root, look.bathPic, 0.36f * tall, Frame.White, new Vector3(loL ? r.x0 + 0.004f : r.x1 - 0.004f,
+                                1.62f, sideZ),
+                                Quaternion.Euler(0, loL ? 90 : -90, 0));
                             if (w > 3.4f)
                                 EnvArt.Obj(name + "Plant", EnvArt.PottedPlant(rng, 0.9f), root,
                                     new Vector3(loL ? r.x0 + 0.35f : r.x1 - 0.35f, 0, z1 - 0.4f), 0);
@@ -222,6 +252,9 @@ namespace TF
                                 new Vector3(shL ? r.x1 - 0.03f : r.x0 + 0.03f, 0, Mathf.Min(z1 - 0.8f, z0 + 1.5f)), shL ? -90
                                     : 90, false);
                             Spot(shL ? r.x0 + 0.85f : r.x1 - 0.85f, vz);
+                            HangPicture(root, look.bathPic, 0.36f * tall, Frame.White, new Vector3(shL ? r.x1 - 0.004f : r.x0 + 0.004f,
+                                1.62f,
+                                Mathf.Min(z1 - 0.8f, z0 + 1.5f)), Quaternion.Euler(0, shL ? -90 : 90, 0));
                         }
                         EnvArt.Obj(name + "Mat", EnvArt.Rug(new Vector2(0.9f, 0.55f), C("6ab0d8"), C("f4f8fa")), root,
                             new Vector3(rcx, 0, tub ? z0 + 1.0f : z0 + 1.2f), 0, false);
@@ -263,10 +296,11 @@ namespace TF
                             EnvArt.Obj(name + "Wardrobe", EnvArt.Wardrobe(1.2f, look.wardrobe), root,
                                 new Vector3(wardL ? r.x0 + 0.31f : r.x1 - 0.31f, 0, wz), wardL ? 90
                                     : -90);
-                        EnvArt.Obj(name + "Rug", EnvArt.Rug(new Vector2(1.6f, 1.0f), C("c8b0d8"), C("f8f0e0")), root,
-                            new Vector3(bx, 0, z0 + 2.7f), 0, false);
-                        EnvArt.Obj(name + "Picture", EnvArt.Painting(new Vector2(0.6f, 0.45f), seed % 20 + i), root,
-                            new Vector3(bx, 1.75f, z0 + 0.02f), 0, false);
+                        WovenRug(root, "stripe", Mathf.Min(1.75f, 2f * Mathf.Min(bx - r.x0, r.x1 - bx) - 0.1f),
+                            new Vector3(bx, 0, z0 + 2.75f), 180);
+                        HangPicture(root, look.bedPic, look.bedPicHigh, Frame.Gilt, new Vector3(bx, 1.55f + look.bedPicHigh * 0.55f,
+                            z0 + 0.004f),
+                            Quaternion.identity);
                         Spot(bx, z0 + 2.55f);
                         float gapL = bx - 0.8f - r.x0, gapR = r.x1 - bx - 0.8f;
                         if (Mathf.Max(gapL, gapR) > 0.6f)
@@ -284,6 +318,9 @@ namespace TF
                         break;
                     }
                 }
+                string beside = r.kind == RoomKind.Bedroom ? look.bedDoor : r.kind == RoomKind.Bath ? look.bathDoor
+                    : r.kind == RoomKind.Kitchen ? look.kitchenDoor : null;
+                if (beside != null) BesideDoor(root, beside, r, z1, h);
                 Room(root, new Vector3(r.x0, 0, z0), new Vector3(r.x1, 0, z1), st, open, win);
                 var od = new Vector3(float.NaN, 0, 0);
                 if (bdWall == 1) od = new Vector3(backDoorX, 0, z0);

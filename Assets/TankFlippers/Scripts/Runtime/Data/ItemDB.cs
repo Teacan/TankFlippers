@@ -252,6 +252,7 @@ namespace TF
             Vivs();
             Playtest();
             Vet();
+            Rooms();
         }
 
         /// <summary>What came with the owner's playtest of 2026-12-25. (Behind the vivariums: saves store ids by position.)</summary>
@@ -278,6 +279,18 @@ namespace TF
             Vt(PM.VetSoak, "A lukewarm soak that loosens old skin. Do not pull!");
             Vt(PM.VetSpray, "A fine purple mist against fungus.");
             Vt(PM.VetGel, "Dab it on. The frog will look at you. That's normal.");
+        }
+
+        /// <summary>Pictures, plants, rugs and curiosities for your own shop (the list: RoomItems).</summary>
+        static void Rooms()
+        {
+            RoomItems.Fill();
+            foreach (var r in RoomItems.All)
+            {
+                var d = Add(r.name, ItemCat.Room, r.m, r.price, r.level, 0, r.desc);
+                r.id = d.id;
+                if (r.price == 0) d.Hide(); // (Great-Uncle Barnaby can't be bought)
+            }
         }
 
         static void Vt(PM m, string desc)

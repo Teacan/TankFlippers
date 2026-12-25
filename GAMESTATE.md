@@ -1,9 +1,10 @@
 # Tank Flippers: Game State and Roadmap
 
-_Last updated: 2026-12-25 (owner playtest, 8 points: new cars, open / closed sign, fish that swim round things, full floors, snails, siphon)._ **Update this file every time you push** (move items, add the date).
+_Last updated: 2026-12-25 (room decoration for the shop, new pictures in every house and workplace)._ **Update this file every time you push** (move items, add the date).
 
 | Date | What came in (details in section 3) |
 | --- | --- |
+| 2026-12-25 | Decoration for the shop: 107 pieces to buy, hang up, play with and sell. 65 new paintings, posters and rugs instead of the old ones, in every room where a job takes place. |
 | 2026-12-25 | Owner playtest, 8 points: cars modelled anew, an OPEN / CLOSED sign that really closes the shop, fish swim round things, floors reach the bottom, no gaps in tank corners, chests get clean, snails are pulled off by hand, a siphon you can see working. |
 | 2026-12-25 | Townspeople have recorded voices instead of a synthesizer, their words can always be read, and everything on a tank is connected: cables, sockets, hoses, air lines. |
 | 2026-12-25 | Voice chat for co-op with its own options tab: microphone, talk key, noise suppression, a test that plays you back. |
@@ -780,6 +781,19 @@ Research with sources, who lives with whom, and the design: [`docs/VIVARIUMS.md`
 * Models: `Tools/blender/n_kit.py`, `n_cast.py`, `n_shops.py`, `n_people.py`, to look at in `people.blend`. Nothing changed on the wire: same co-op version **TF-1.0.15**, old saves load.
 * Tests: `chars` (gallery, in parts), new `folk` (shopkeepers at their counters, walkers, shoppers); also run: `heroes`, `faces`, `town`, `heist`, `night`, `caught`, `care`, `tanklife`, `venues`, `houses` (all thirteen), `bugs2`, `play`, `saveload`, `loadtime`, `perf`, `lan.sh`.
 
+### Decoration and pictures (owner, 2026-12-25: "add more room decoration for the shop and rework old paintings and the like, also in the other rooms where you have jobs")
+* ✅ **107 pieces for the shop** (AquaMart > Interior > Decoration, six pages): 59 paintings and posters, 5 rugs, 43 models from Blender (`q_decor.py`). They come in a box, are small in the hands, a frame shows where they fit (green / red and why), [Q/R] turns or tilts
+  them, [Hold F] takes them down again, they can be sold for half the price. Nothing hangs over a door, a window, a sign or another piece; tanks and shelves respect what stands there.
+* ✅ **Some do something:** the bass sings, the arcade machine plays, the globe spins, the cuckoo calls, the food machine drops pellets, somebody blinks inside the diving helmet, clocks show the real time, the mirror ball turns with the radio and throws its dots when the
+  lights are off, whale, ship and lanterns sway. Co-op players see and hear the same.
+* ✅ **Charm:** every different piece in the sales room counts; a nice shop brings customers up to 35 % sooner, and they talk about what they see. The Shop page of the phone shows it.
+* ✅ **65 pictures** (`Tools/art`): the great masters and a wall of posters, retold with the game's own fish and people, painted by a script stroke by stroke (no downloads). One sheet, one material: 21 MB.
+* ✅ **Every job's rooms are dressed** (`Game/Places/Dress.cs`): homes, dentist, sushi bar, villa, lab, farm, oceanarium, lighthouse, Splashtopia, pond houses, manor, zoo, park and all their back rooms. The old painted boxes, fish posters, rugs and statues are gone.
+* A new game starts with a furnished shop; older saves get the same set once, as far as there is room.
+* Co-op version **TF-1.0.19**: every player needs the new build.
+* Tests: new `room` (`-tf_what gallery` = every piece), `dress` (every dressed wall) and `TF_MODE=room Tools/lan.sh` (two players, identical sums). Checked again after it: care, looks, move, selltank, saveload, sign, venues, zfight, houses, play, shop, workshop, loadtime, perf, ui, lan.
+* Found by `zfight` on the way: the arcade machine's sides, the grandfather clock's arch and the monstera's pot had faces in one plane. Fixed in `q_decor.py`.
+
 ### Eight points from the owner's playtest (2026-12-25: "make removing the snails more interactive", "chests aren't cleanable 100 %", "the sucking hose needs some cool effects when squeezing it", "add a closing and open sign for the store", "fish swim through some objects", "some grounds aren't filled to the bottom of the tank", "the cars need to be reworked, the models are very obscure", "the corners of some tanks are see-through")
 * ✅ **Cars** (`t_cars.py`, `CarArt`): four new models from Blender: a small one, a saloon, a pickup and a bus, with a face, real wheels, windows, doors, plates and twelve colours. Some have a job: taxi, police car, ice cream van, the surfers' bus,
   a pickup with a fish tank in the bed. They roll, steer and stand in every car park. The cars of the Asset Store pack are no longer used, so everybody sees the same town.
@@ -1257,7 +1271,7 @@ After that, pick from section 6 (known issues) and section 5 (backlog).
 ## 5. Planned / ideas backlog
 * ⬜ Rearrange jobs with a "client wish" (target layout/theme) and a style score.
 * ⬜ More job modifiers: time pressure, VIP fish, escaped fish on the floor, a dirty-water flood.
-* ⬜ Shop customisation (wallpaper, floor, sign), wall tanks. Custom sizes and 8 shapes: ✅ Glass Act (2026-12-17).
+* ✅ Shop customisation: wallpaper and floor, the shop's name, decoration (2026-12-25). ⬜ Wall tanks. Custom sizes and 8 shapes: ✅ Glass Act (2026-12-17).
 * ✅ Drive the van to jobs (2026-12-18, Harbour Heights). Still open for the town: weather, day/night street lights, a car wash,
   pedestrians that use the zebra crossings, traffic that reacts to the player's van at lights.
 * ⬜ Fish breeding / rare variants in the shop; Fishdex completion rewards.

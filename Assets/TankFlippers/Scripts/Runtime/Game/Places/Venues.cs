@@ -179,7 +179,9 @@ namespace TF
                 bathWall = H("f4f0ea"), bathWall2 = H("dcd2c2"), bathFloorA = H("f4f2ee"), bathFloorB = H("bcae98"), tub = C("fbfaf6"),
                 vanity = C("1e2e3e"),
                 bedWall = H("e8dccc"), bedWall2 = H("d0bc98"), bedPattern = 2, carpetA = H("2a3a6a"), carpetB = H("1e2a50"),
-                sheet = C("2a3a6a"), bedWood = C("3a2414"), wardrobe = C("4a2e1a"), trim = H("d4aa3a"),
+                bedPic = "lady", bedPicHigh = 0.95f, bathPic = "anemones", kitchenPic = "banana", bedDoor = "storm", kitchenDoor = "goldies",
+                bathDoor = "lilies", sheet = C("2a3a6a"),
+                bedWood = C("3a2414"), wardrobe = C("4a2e1a"), trim = H("d4aa3a"),
             }, wing, 1616);
             var open = new List<Vector4> { new Vector4(0, 0, 2.2f, 3.2f) };
             WingDoors(open, -W, W, wing);
@@ -211,14 +213,7 @@ namespace TF
                         new Vector3(-W + 0.22f, 0, galZ0 + 1.6f + i * 2.25f), 90);
             }
             EnvArt.Obj("ReadChair", EnvArt.Sofa(C("2a4a3a"), 1.0f), root, new Vector3(-9.4f, GalTop, -3.4f), 0, false);
-            {
-                var globe = new MB();
-                globe.Cylinder(Vector3.zero, 0.7f, 0.04f, 0.03f, 8, wood);
-                globe.Sphere(new Vector3(0, 0.95f, 0), 0.3f, C("3a7aa8"));
-                globe.Torus(new Vector3(0, 0.95f, 0), 0.33f, 0.015f, 18, 6, gold);
-                EnvArt.Obj("Globe", globe, root, new Vector3(-9.3f, GalTop, 3.2f), 30, false);
-            }
-            // ---- the hall: columns, sofas facing the grand tank, chandeliers, statues, paintings
+            // ---- the hall: columns, sofas facing the grand tank, chandeliers (statues and paintings: Dress.cs)
             foreach (var cp in new[] { new Vector3(-5.2f, 0, -4.6f), new Vector3(5.2f, 0, -4.6f), new Vector3(5.2f, 0, 4.4f),
                 new Vector3(-5.2f, 0, 4.4f) })
             {
@@ -232,8 +227,8 @@ namespace TF
             EnvArt.Obj("Sofa1", EnvArt.Sofa(C("2a3a6a"), 2.8f), root, new Vector3(-2.4f, 0, 1.6f), 180);
             EnvArt.Obj("Sofa2", EnvArt.Sofa(C("2a3a6a"), 2.8f), root, new Vector3(2.4f, 0, 1.6f), 180);
             EnvArt.Obj("CoffeeTable", EnvArt.Table(new Vector3(1.6f, 0.42f, 0.8f), wood), root, new Vector3(0, 0, 0.2f), 0);
-            EnvArt.Obj("Rug", EnvArt.Rug(new Vector2(7f, 4.4f), carpet, gold), root, new Vector3(0, 0, 0.4f), 0, false);
-            EnvArt.Obj("HallRug", EnvArt.Rug(new Vector2(2.2f, 3.4f), carpet, gold), root, new Vector3(0, 0, 5.9f), 0, false);
+            WovenRug(root, "persian", 6.8f, new Vector3(0, 0, 0.4f));
+            WovenRug(root, "persian", 3.4f, new Vector3(0, 0, 5.9f), 90);
             foreach (var lp in new[] { new Vector3(0, Hh, 0.4f), new Vector3(0, Hh, -4.6f), new Vector3(6.5f, Hh, 2f) })
             {
                 var ch = new MB();
@@ -257,19 +252,6 @@ namespace TF
             PointLight(root, new Vector3(0, 3.9f, -4.6f), H("fff0c8"), 10, 0.8f);
             PointLight(root, new Vector3(-9.8f, 4.4f, 1.0f), H("ffe4b0"), 8, 0.7f);
             PointLight(root, new Vector3(6.5f, 3.9f, 2f), H("fff0c8"), 9, 0.6f);
-            foreach (var sx in new[] { -9.6f, 9.6f })
-            {
-                var statue = new MB();
-                statue.Box(new Vector3(0, 0.45f, 0), new Vector3(0.6f, 0.9f, 0.6f), C("e8e0d0"));
-                statue.Box(new Vector3(0, 0.92f, 0), new Vector3(0.66f, 0.06f, 0.66f), gold);
-                statue.Sphere(new Vector3(0, 1.45f, 0), new Vector3(0.28f, 0.48f, 0.24f), marble, 8, 12);
-                statue.Sphere(new Vector3(0, 2.05f, 0), 0.16f, marble, 8, 10);
-                EnvArt.Obj("Statue", statue, root, new Vector3(sx, 0, -6.6f), sx < 0 ? 30 : -30);
-            }
-            EnvArt.Obj("Painting1", EnvArt.Painting(new Vector2(2.6f, 1.3f), 161), root, new Vector3(0, 3.75f, -D / 2 + 0.06f), 0, false);
-            EnvArt.Obj("Painting2", EnvArt.Painting(new Vector2(1.4f, 1.1f), 162), root, new Vector3(W - 0.06f, 3.5f, 1.2f), -90, false);
-            EnvArt.Obj("Painting3", EnvArt.Painting(new Vector2(1.2f, 1.5f), 163), root, new Vector3(6.6f, 2.2f, D / 2 - 0.06f), 180,
-                false);
             EnvArt.Obj("Plant1", EnvArt.PottedPlant(r, 1.5f, C("e8e0d0")), root, new Vector3(9.8f, 0, 6.8f), 0);
             EnvArt.Obj("Plant2", EnvArt.PottedPlant(r, 1.5f, C("e8e0d0")), root, new Vector3(1.9f, 0, 7.0f), 0);
             {

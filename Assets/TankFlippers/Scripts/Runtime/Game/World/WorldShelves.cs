@@ -80,7 +80,8 @@ namespace TF
             // customers have to get at it
             why = Hit(new Vector3(0, 0.7f, s.z * 0.5f + 0.33f), new Vector3(s.x * 0.5f - 0.1f, 0.5f, 0.28f),
                 Layers.M(Layers.Default, Layers.Interact, Layers.Glass), false);
-            return why != null ? "Leave some room in front of it" : null;
+            if (why != null) return "Leave some room in front of it";
+            return RoomPieceIn(new Bounds(new Vector3(local.x, s.y * 0.5f, local.z), new Vector3(hx * 2f - 0.02f, s.y, hz * 2f - 0.02f)));
         }
 
         void SetShelf(ulong from, int id, Vector3 pos, float yaw)
