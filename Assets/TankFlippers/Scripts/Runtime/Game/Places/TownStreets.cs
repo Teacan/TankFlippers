@@ -87,7 +87,7 @@ namespace TF
                 var el = new List<Vector3>();
                 Arc(el, V(DistE - R, HarbourZ - R), R, 90f, 0f);
                 Arc(el, V(DistE - R, CoastZ + R), R, 0f, -90f);
-                grades[n.AddEdge(hB, cB, el, 10f)] = new[] { 58f, HHarbour, -96f, HCoast };
+                grades[n.AddEdge(hB, cB, el, 10f)] = new[] { 58f, HHarbour, -(DistE - R - Ave3 + 2f), HCoast };
             }
             for (int i = 0; i < n.edges.Count; i++) n.Grade(i, grades.TryGetValue(i, out var g) ? g : new float[0]);
             return n;

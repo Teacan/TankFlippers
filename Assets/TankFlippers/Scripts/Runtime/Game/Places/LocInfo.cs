@@ -13,6 +13,19 @@ namespace TF
         public string title = "";
         public string[] fish;
         public int fishN, decor;
+        /// <summary>The zoo: in which house it stands (0 aquariums, 1 terrariums, 2 vivariums); extra = always a clean show tank, never
+        /// part of a job.</summary>
+        public int home;
+        public bool extra;
+        /// <summary>The climate that belongs here (-1 = the job says).</summary>
+        public int biome = -1;
+    }
+    /// <summary>One of the zoo's three houses: its door, and where the client waits when it is today's.</summary>
+    public struct ZooHome
+    {
+        public string name;
+        public Vector3 door, client;
+        public float clientYaw;
     }
     /// <summary>A glass lift up to a giant tank's gallery: root-local cabin floor centre at the bottom, the height it climbs, the yaw
     /// its bottom door faces (the top door is on the opposite side).</summary>
@@ -37,6 +50,12 @@ namespace TF
         public Vector3 loadZone;
         public float loadZoneYaw;
         public List<TankSlot> tankSlots = new List<TankSlot>();
+        /// <summary>The zoo's houses (null anywhere else).</summary>
+        public ZooHome[] homes;
+        /// <summary>The house a job at the zoo is about.</summary>
+        public static int HomeOf(JobOffer j) => j == null || j.water != Water.Land ? 0 : j.Viv ? 2 : 1;
+        /// <summary>The tanks a job is about: all of them, at the zoo those of one house.</summary>
+        public List<TankSlot> SlotsFor(JobOffer j) => homes == null ? tankSlots : tankSlots.FindAll(s => s.home == HomeOf(j) && !s.extra);
         public Vector3 customerPos;
         public float customerYaw;
         public int customerLook;
@@ -112,6 +131,15 @@ namespace TF
         public float doorbellYaw;
         /// <summary>The water trailer's current yaw (it swings behind the van while driving).</summary>
         public float trailerYaw;
+        /// <summary>The water trailer is not behind the van: it was towed to where the water is needed (the zoo). Its spot is that of a van
+        /// it would hang behind.</summary>
+        public bool trailerParked;
+        public Vector3 trailerSpot;
+        public float trailerSpotYaw;
+        /// <summary>How many golf carts stand ready here (the zoo).</summary>
+        public int carts;
+        /// <summary>Where they may drive (root-local x/z).</summary>
+        public Rect cartArea;
         /// <summary>Where the van may drive (root-local x/z). Empty = a box around where it was parked.</summary>
         public Rect driveArea;
         /// <summary>Town (the shop location only): the stores' buy spots, counters, the van's home spot, traffic and walkers.</summary>
@@ -165,7 +193,7 @@ namespace TF
     public enum IK : byte
     {
         Van, SellBin, Bench, Trash, Customer, Computer, Door, SupplyShelf, Bed, Hose, LightSwitch, DecoTable, Shelf, Boat, StoreItem,
-        StoreFish, RepairDesk, TankCounter, HeistDoor, Doorbell, Lift, Radio, OpenSign
+        StoreFish, RepairDesk, TankCounter, HeistDoor, Doorbell, Lift, Radio, OpenSign, Cart
     }
 
     /// <summary>A door of the heist villa that locks: the middle of its opening at floor level (in the middle of the wall),
@@ -202,6 +230,7 @@ namespace TF
                     case IK.Bed: return "Sleep until tomorrow";
                     case IK.LightSwitch: return "Light switch";
                     case IK.Radio: return "Radio";
+                    case IK.Cart: return "Golf cart";
                     case IK.OpenSign: return "Open / closed sign";
                     case IK.DecoTable: return "Decor Studio";
                     case IK.Shelf: return "Shelf";

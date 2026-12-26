@@ -219,6 +219,7 @@ namespace TF
         /// <summary>The direction to walk in: straight on, or round a player who stands in the way. Zero = wait.</summary>
         Vector3 Around(Vector3 pos, Vector3 dir)
         {
+            if (RoundCart(pos, dir, out var past)) return past;
             NetPlayer block = null;
             Vector3 bd = Vector3.zero;
             float near = 1.35f;
@@ -242,11 +243,47 @@ namespace TF
             return Vector3.zero;
         }
 
+        /// <summary>A golf cart stands in the way: along it, on the side that leads on.</summary>
+        bool RoundCart(Vector3 pos, Vector3 dir, out Vector3 way)
+        {
+            way = dir;
+            var cd = CartDrive.I;
+            if (cd == null || !cd.InWay(pos + dir * 0.5f, out _) || cd.InWay(pos, out _)) return false;
+            if (roundSide == 0) roundSide = 1;
+            for (int k = 0; k < 2; k++)
+            {
+                foreach (var a in new[] { 40f, 80f, 120f })
+                {
+                    way = Quaternion.Euler(0, a * roundSide, 0) * dir;
+                    if (cd.InWay(pos + way * 0.5f, out _) || !NavGrid.Clear(pos, pos + way * 0.45f)) continue;
+                    pathGoal = Vector3.positiveInfinity;
+                    return true;
+                }
+                roundSide = -roundSide;
+            }
+            way = Vector3.zero;
+            return true;
+        }
+
+        /// <summary>A cart comes (or stands on their toes): to the side with them, quickly.</summary>
+        bool DodgeCart(float dt)
+        {
+            if (CartDrive.I == null || !CartDrive.I.InWay(transform.position, out var side)) return false;
+            var go = side;
+            if (!NavGrid.Clear(transform.position, transform.position + go * 0.45f)) go = Quaternion.Euler(0, 60f, 0) * side;
+            if (!NavGrid.Clear(transform.position, transform.position + go * 0.45f)) go = Quaternion.Euler(0, -60f, 0) * side;
+            if (!NavGrid.Clear(transform.position, transform.position + go * 0.45f)) return false;
+            transform.position += go * (2.9f * dt);
+            pathGoal = Vector3.positiveInfinity;
+            return true;
+        }
+
         /// <summary>A player walks right up to (or into) them: they take a step out of the way. Returns the speed walked at.</summary>
         float StepAside(float dt)
         {
             excuseCd -= dt;
             asideT -= dt;
+            if (DodgeCart(dt)) return 2.9f;
             Vector3 away = Vector3.zero;
             float near = Personal;
             foreach (var np in NetPlayer.All)

@@ -29,6 +29,7 @@ namespace TF
                     ToBox(f, true);
             }
             VanPlayerLeft(id);
+            CartPlayerLeft(id);
             S_Toast("A crew member left.", ToastKind.Info);
             Discovery.Info.players = NetBoot.NM != null ? Mathf.Max(1, NetBoot.NM.ConnectedClientsIds.Count - 1) : 1;
         }
@@ -265,7 +266,10 @@ namespace TF
             "Excuse me, where's the toilet?", "Is the cleaner part of the show?" };
         static readonly string[] ZooLines = { "Where are the monkeys?", "It's so humid in the fish house.", "Is that a piranha?!",
             "That log just moved.", "Mum, the elephant sneezed on me!", "The lion is asleep. Again.", "Which end of the panda is that?",
-            "I want to be a flamingo when I grow up.", "That monkey has my sandwich.", "Don't feed Grandpa to the hippos." };
+            "I want to be a flamingo when I grow up.", "That monkey has my sandwich.", "Don't feed Grandpa to the hippos.",
+            "There's a panda in the cable car.", "The goats are plotting something.", "I came for the sloth coffee. It's still brewing.",
+            "Mind the golf cart!", "Capybaras in a hot tub. I want to live here.", "That stick has eyes.", "The dome is full of butterflies!",
+            "Do the tigers know the wall is only this high?", "The sea lion plays better than our team." };
         static readonly string[] SeaLines = { "Daddy, a SHARK!", "Look at the jellyfish!", "How deep is it?", "Is the whale real?",
             "Can we touch the starfish?", "Do the sharks eat the cleaners?", "There's a person in the tank!",
             "The octopus on the roof winked at me.", "I dropped my ice cream in the ray pool.", "How do they get the shark to the vet?",

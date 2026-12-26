@@ -119,6 +119,7 @@ namespace TF
         {
             p.holder = NoOne;
             p.flying = false;
+            p.cart = -1;
             p.tank = tank;
             p.slot = slot;
             Transform parent = root;

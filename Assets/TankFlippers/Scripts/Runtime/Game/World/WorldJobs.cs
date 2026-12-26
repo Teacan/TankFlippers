@@ -55,7 +55,9 @@ namespace TF
             S_LoadLocation(j.loc, j.seed);
             long there = sw.ElapsedMilliseconds;
             double masks = LoadProf.maskMs, fishes = LoadProf.fishMs;
+            ZooToday(j);
             PopulateJob(j);
+            ShowTanks(j);
             if (j.Ill != Ailment.None) PopulateVet(j);
             if (sw.ElapsedMilliseconds > 250)
                 Debug.Log("[TF] slow trip to " + j.loc + ": saving " + saved + " ms, the place " + (there - saved) + " ms, what's in it "
@@ -66,7 +68,7 @@ namespace TF
             for (int i = 0; i < Meta.I.prog.Length; i++) Meta.I.prog[i] = 0;
             Meta.I.jobTime = 0;
             S_Meta();
-            S_Popup(j.title, j.blurb + "\n\n<b>Tasks:</b> see the list on the right.\nClient: " + j.client);
+            S_Popup(j.title, j.blurb + ZooHint(j) + "\n\n<b>Tasks:</b> see the list on the right.\nClient: " + j.client);
             Music.Play(info.music);
         }
 
@@ -106,9 +108,10 @@ namespace TF
             }
             int si = Scapes.For(j);
             var scape = si < 0 ? null : Scapes.All[si];
-            for (int ti = 0; ti < info.tankSlots.Count; ti++)
+            var slots = info.SlotsFor(j);
+            for (int ti = 0; ti < slots.Count; ti++)
             {
-                var slot = info.tankSlots[ti];
+                var slot = slots[ti];
                 var spec = slot.spec;
                 spec.water = j.water;
                 var sc = ti == 0 ? scape : null;
@@ -117,8 +120,7 @@ namespace TF
                 bool show = park && ti != todayA && ti != todayB;
                 int dirt = show ? 0 : j.dirt;
                 float murk = dirt / 255f * 0.65f;
-                var t = S_SpawnTank(spec, at, slot.yaw, 1f, murk, j.water, rng.Next(1, 99999), (byte)dirt, false);
-                t.show = show;
+                var t = S_SpawnTank(spec, at, slot.yaw, 1f, murk, j.water, rng.Next(1, 99999), (byte)dirt, false, show);
                 // equipment
                 var types = pond ? new List<EquipType> { EquipType.Filter, EquipType.AirPump }
                     : new List<EquipType> { EquipType.Filter, EquipType.Heater, EquipType.Light,
@@ -132,7 +134,7 @@ namespace TF
                     var ed = pond ? ItemDB.PondEquip(et, tier) : ItemDB.Equip(et, tier);
                     if (ed == null) continue;
                     bool broken = brokenLeft > 0
-                        && (rng.NextDouble() < 0.5 || ti == info.tankSlots.Count - 1 && et == types[types.Count - 1]
+                        && (rng.NextDouble() < 0.5 || ti == slots.Count - 1 && et == types[types.Count - 1]
                             || brokenLeft >= types.Count);
                     if (broken) brokenLeft--;
                     var p = S_SpawnProp(ed.id, Vector3.zero, Quaternion.identity, broken, t.id, (int)et, rng.Next(), (byte)(j.dirt * 0.8f));
@@ -188,8 +190,8 @@ namespace TF
                     jobJunk.Add(p.id);
                 }
                 // fish
-                int nFish = ti == info.tankSlots.Count - 1 ? fishLeft
-                    : Mathf.Min(fishLeft, Mathf.CeilToInt(j.fish * spec.size.x / TotalWidth()));
+                int nFish = ti == slots.Count - 1 ? fishLeft
+                    : Mathf.Min(fishLeft, Mathf.CeilToInt(j.fish * spec.size.x / TotalWidth(j)));
                 if (park) nFish = slot.fishN;
                 fishLeft -= nFish;
                 for (int k = 0; k < nFish; k++)
@@ -258,10 +260,10 @@ namespace TF
         /// <summary>Things that look silly as big as a house.</summary>
         static readonly string[] ParkDecorNo = { "Moss Ball", "Garden Gnome" };
 
-        float TotalWidth()
+        float TotalWidth(JobOffer j)
         {
             float w = 0;
-            foreach (var s in info.tankSlots) w += s.spec.size.x;
+            foreach (var s in info.SlotsFor(j)) w += s.spec.size.x;
             return Mathf.Max(0.1f, w);
         }
 
@@ -280,9 +282,10 @@ namespace TF
                 if ((d.cat == ItemCat.Decor || d.cat == ItemCat.Plant) && (d.water == Water.None || d.water == j.water) && !d.hidden
                     && !d.land && Scapes.Loose(d) && d.price >= 12)
                     decorPool.Add(d);
-            for (int ti = 0; ti < info.tankSlots.Count; ti++)
+            var slots = info.SlotsFor(j);
+            for (int ti = 0; ti < slots.Count; ti++)
             {
-                var slot = info.tankSlots[ti];
+                var slot = slots[ti];
                 var spec = slot.spec;
                 spec.water = j.water;
                 int sub = PickFloor(rng, j.water, def.level, -1);
@@ -306,8 +309,8 @@ namespace TF
                     S_SpawnProp(ItemDB.Package, Next(), vr, false, -1, -1, 0, 0, ed.id, 1);
                 }
                 // the fish, bagged by species (one to three kinds per tank)
-                int nFish = ti == info.tankSlots.Count - 1 ? fishLeft
-                    : Mathf.Min(fishLeft, Mathf.CeilToInt(j.fish * spec.size.x / TotalWidth()));
+                int nFish = ti == slots.Count - 1 ? fishLeft
+                    : Mathf.Min(fishLeft, Mathf.CeilToInt(j.fish * spec.size.x / TotalWidth(j)));
                 fishLeft -= nFish;
                 int kinds = Mathf.Clamp(1 + rng.Next(0, 3), 1, Mathf.Max(1, nFish));
                 for (int k = 0; k < kinds && nFish > 0; k++)
@@ -348,6 +351,7 @@ namespace TF
             // per tank: drained once, then refilled with the right water (tanks can be done one after the other)
             foreach (var t in tanks.Values)
             {
+                if (t.show) continue;
                 if (t.level <= 0.15f) tanksDrained.Add(t.id);
                 if (tanksDrained.Contains(t.id) && t.level >= 0.88f && RightWater(t, j)) tanksRefilled.Add(t.id);
             }
@@ -376,7 +380,7 @@ namespace TF
             int wetN = 0, outN = 0, inN = 0;
             foreach (var t in tanks.Values)
             {
-                if (t.Dry) continue;
+                if (t.Dry || t.show) continue;
                 wetN++;
                 bool was = tanksDrained.Contains(t.id);
                 if (was) outN++;
@@ -421,10 +425,7 @@ namespace TF
             foreach (var id in jobDecorNew) if (props.TryGetValue(id, out var p) && p.tank >= 0) placed++;
             pr[(int)Task.Rearrange] = j.decorWanted == 0 ? 1 : Mathf.Clamp01(placed / (float)j.decorWanted);
             // gravel swap: half for scooping the old bed out, half for a new bag poured in
-            float swap = 0;
-            foreach (var t in tanks.Values)
-                swap += jobGravelPoured.Contains(t.id) ? 0.5f + 0.5f * (1f - t.gravelOut) : 0.5f * t.gravelOut;
-            pr[(int)Task.GravelSwap] = tanks.Count == 0 ? 1 : swap / tanks.Count;
+            pr[(int)Task.GravelSwap] = Avg(t => jobGravelPoured.Contains(t.id) ? 0.5f + 0.5f * (1f - t.gravelOut) : 0.5f * t.gravelOut);
             // setup jobs
             pr[(int)Task.Pour] = Avg(t => 1f - t.gravelOut);
             pr[(int)Task.Install] = pr[(int)Task.Equip];

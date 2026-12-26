@@ -50,7 +50,7 @@ namespace TF
                 pos.x = Mathf.Clamp(pos.x, 0, Offscreen.Width - 1);
                 pos.y = Mathf.Clamp(pos.y, 0, Offscreen.Height - 1);
                 InputState.Change(m.position, pos);
-                m.WarpCursorPosition(pos);
+                if (!Application.isBatchMode) m.WarpCursorPosition(pos); // (tests: hands off the real mouse)
             }
             if (p.buttonSouth.wasPressedThisFrame) SetLeft(m, true);
             else if (clickHeld && !p.buttonSouth.isPressed) SetLeft(m, false);

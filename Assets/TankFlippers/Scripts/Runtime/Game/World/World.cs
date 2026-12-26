@@ -127,6 +127,7 @@ namespace TF
             Locations.SetRoomLights(!lightsOff, true);
             if (Locations.IsNight(loc)) NightView.Attach(this);
             ResetTown();
+            ResetCarts();
             for (int i = 0; i < hoseHolder.Length; i++) hoseHolder[i] = NoOne;
             Hoses.Build(root, info);
             Debug.Log("[TF] Loaded location " + loc + " seed " + seed + " epoch " + ep);
@@ -431,7 +432,7 @@ namespace TF
                 if (IsServer)
                 {
                     // back off the surface it hit (never rest half inside a wall), then settle on what's below
-                    if (ThrownIntoVan(p, hit.collider)) return;
+                    if (ThrownIntoVan(p, hit.collider) || ThrownOnCart(p, hit.collider)) return;
                     Vector3 land = hit.collider != null ? hit.point + hit.normal * 0.12f : to;
                     land = SafeGround(land, p.flySafe);
                     float yaw = p.T.eulerAngles.y;

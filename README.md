@@ -6,7 +6,7 @@ the redesign/renovation loop of a house-flipping game, applied to fish tanks.
 You inherit **Barnaby's Bubbles**, a run-down aquarium shop, plus a **$25,000 debt** to the shark-like
 mega-corporation **AquaCorp**. Drive your van to clients (a grandma's flat, a dorm room, a dentist, a sushi
 bar, a mad scientist's lab, a fish farm, a city aquarium, a haunted lighthouse, and finally a theme
-park's mega tank; later a marble manor, the rainforest house in the middle of Wildwood Zoo (elephants, giraffes, lions, penguins, pandas and more) and the Sea Life Bay ocean park with its 36 m indoor sea). Save the fish, drain and scrub the tank, fix or replace broken equipment, redecorate,
+park's mega tank; later a marble manor, Wildwood Zoo with its 171 animals, where you load a golf cart at the gate and drive to the aquariums, terrariums or vivariums at the back, and the Sea Life Bay ocean park with its 36 m indoor sea). Save the fish, drain and scrub the tank, fix or replace broken equipment, redecorate,
 refill with the *right* water, and put the fish back. Earn money and XP, unlock tools, grow your own
 shop, and fill the **Fishdex** with 106 fish, from guppies to a car-sized Leviathan Guppy and a
 fish made of pure void, and 101 animals with legs (or none), from leopard geckos and vampire crabs to a very small T. rex and a tortoise that is also a caravan.
@@ -85,6 +85,8 @@ modelled in Blender (`Resources/Terra` and `Resources/Scape`, sources in `Tools/
 | Hold LMB on a snail + rock the mouse | Pull it off the glass: work it loose from side to side, then it comes away with a plop (hands, vac or net, and as a tiny diver) |
 | E at the sign by the shop door (from inside or outside) | Turn it round: OPEN = customers come in and buy, CLOSED = nobody comes, whoever is inside leaves, nothing sells overnight |
 | E at a tank with fish (empty hands) | Feed them: shake the food tin over the water |
+| E or F at a golf cart (zoo, empty hands) | Get in: behind the wheel, or beside a friend who drives. W / S drive, A / D steer, Shift faster, Space brake, LMB horn, F get out |
+| E at a golf cart (something in your hands) | Put it on the deck you look at, upper or lower. With empty hands take it off again |
 | E at the trailer reel / G | Grab the FRESH (green) or SALT (blue) hose / hang it back up |
 | Q / R (holding an item) | Rotate the held item. V (shop): floor grid on / off |
 | Holding a backdrop at a tank: E | Put it up. The old one comes back into your hands |

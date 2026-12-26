@@ -306,8 +306,9 @@ namespace TF
             }
             if (cur == Screen_.Connecting && connectingText != null)
             {
-                connectT += dt;
-                connectingText.text = "Connecting to " + connectIp + new string('.', 1 + (int)(connectT * 3) % 3);
+                if (!Session.Preparing) connectT += dt;
+                connectingText.text = (Session.Preparing ? "Getting the town ready" : "Connecting to " + connectIp)
+                    + new string('.', 1 + (int)(Time.unscaledTime * 3) % 3);
                 if (connectT > 15) Session.Leave(false);
             }
             if (cur == Screen_.Title && panel != null) fitTitle?.Invoke();

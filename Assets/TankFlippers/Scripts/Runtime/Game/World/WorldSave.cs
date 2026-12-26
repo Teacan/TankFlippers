@@ -18,7 +18,7 @@ namespace TF
                 w.B(Op.TankSpawn).I(t.id);
                 WriteSpec(w, t.v.spec);
                 w.V(t.v.transform.localPosition).F(t.v.transform.localEulerAngles.y).F(t.level).F(t.murk).B((byte)t.type).I(t.dirtSeed).B(0)
-                    .Bo(t.shop);
+                    .B((byte)((t.shop ? 1 : 0) | (t.show ? 2 : 0)));
             }
             foreach (var p in props.Values)
             {
@@ -55,6 +55,7 @@ namespace TF
             }
             WriteNightSnapshot(w);
             WriteTownSnapshot(w);
+            WriteCartSnapshot(w);
             if (TF.Radio.HasSong)
             {
                 var c = TF.Radio.Now;

@@ -12,7 +12,7 @@ namespace TF
     /// <summary>Creates and drives the NetworkManager. Solo play is a host bound to localhost.</summary>
     public static class NetBoot
     {
-        public const string Version = "TF-1.0.20";
+        public const string Version = "TF-1.0.21";
         public const ushort DefaultPort = 47770;
         public const int DiscoveryPort = 47777;
         /// <summary>The game port: <c>-tf_port N</c> moves test instances off the default so they can run next to a game
@@ -64,7 +64,7 @@ namespace TF
             NM.OnClientDisconnectCallback += OnDisconnect;
             NM.OnTransportFailure += () => Fail("Network transport failure.");
             UT.MaxPacketQueueSize = 512;
-            UT.DisconnectTimeoutMS = 12000;
+            UT.DisconnectTimeoutMS = 20000; // a slow PC stands still for a while when it loads a place
             UT.HeartbeatTimeoutMS = 500;
             UT.ConnectTimeoutMS = 1000;
             UT.MaxConnectAttempts = 12; // 12 s: relayed Hamachi/Tailscale links can be slow to answer

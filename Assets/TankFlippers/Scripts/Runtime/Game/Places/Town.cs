@@ -205,13 +205,20 @@ namespace TF
             var lots = SiteLots();
             yield return TownGround(root, lots);
             LoadProf.Mark("ground");
-            info.driveArea = Rect.MinMaxRect(HillX0 + 3f, TownJobs ? CoastZ - 4.5f : -75f, HillX1 - 3f, HillZ0 - 1f);
+            info.driveArea = Rect.MinMaxRect(HillX0 + 3f, TownJobs ? CoastZ - 4.5f : -75f,
+                (TownJobs ? SouthX1 : HillX1) - 3f, HillZ0 - 1f);
             // invisible town limits (behind the tree line, across the forest hill in the north; the sea wall closes the
             // south). Tall, so they hold on the hill too.
             float zs = TownJobs ? CoastZ - 8f : -78f, zm = (zs + HillZ1) * 0.5f, zl = HillZ1 - zs, xm = (HillX0 + HillX1) * 0.5f,
                 xl = HillX1 - HillX0;
             Wall(root, new Vector3(HillX0, 40, zm), new Vector3(1, 200, zl));
-            Wall(root, new Vector3(HillX1, 40, zm), new Vector3(1, 200, zl));
+            if (!TownJobs) Wall(root, new Vector3(HillX1, 40, zm), new Vector3(1, 200, zl));
+            else // the east side has a step: the zoo lies further out than the rest of the town
+            {
+                Wall(root, new Vector3(HillX1, 40, (SouthZ1 + HillZ1) * 0.5f), new Vector3(1, 200, HillZ1 - SouthZ1));
+                Wall(root, new Vector3((HillX1 + SouthX1) * 0.5f, 40, SouthZ1), new Vector3(SouthX1 - HillX1, 200, 1));
+                Wall(root, new Vector3(SouthX1, 40, (zs + SouthZ1) * 0.5f), new Vector3(1, 200, SouthZ1 - zs));
+            }
             if (!TownJobs) Wall(root, new Vector3(xm, 40, -78), new Vector3(xl, 200, 1));
             Wall(root, new Vector3(xm, 40, HillZ1), new Vector3(xl, 200, 1));
             int nl = SpokenFor(Plan(), taken, keepFree);

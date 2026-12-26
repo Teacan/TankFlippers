@@ -15,7 +15,13 @@ namespace TF
     {
         // the walkable forest hill (inside the town limits) and the town with its tree belt
         public const float HillX0 = -150f, HillX1 = 214f, HillZ0 = 174f, HillZ1 = 249f;
-        const float FlatX0 = -176f, FlatX1 = 240f;
+        /// <summary>South of SouthZ1 the town reaches further east: the zoo has its grounds there.</summary>
+        public const float SouthX1 = 278f, SouthZ1 = -118f;
+        const float FlatX0 = -176f, FlatX1 = 240f, FlatSouth = 304f;
+
+        /// <summary>How far east the town goes at this z.</summary>
+        static float EastX(float z) => TownJobs && z < SouthZ1 ? SouthX1 : HillX1;
+
         static float FlatZ0 => TownJobs ? -1e5f : -96f;
         // the mesh lattice
         const float LandCell = 5f, LandX0 = -470f, LandX1 = 540f, LandZ1 = 702f;
@@ -123,7 +129,8 @@ namespace TF
         /// <summary>How far a point lies outside the flat town and its belt.</summary>
         static float FlatDist(float x, float z)
         {
-            float dx = Mathf.Max(Mathf.Max(FlatX0 - x, x - FlatX1), 0f), dz = Mathf.Max(Mathf.Max(FlatZ0 - z, z - HillZ0), 0f);
+            float east = TownJobs ? Mathf.Lerp(FlatSouth, FlatX1, S01(z, SouthZ1 - 22f, SouthZ1 + 48f)) : FlatX1;
+            float dx = Mathf.Max(Mathf.Max(FlatX0 - x, x - east), 0f), dz = Mathf.Max(Mathf.Max(FlatZ0 - z, z - HillZ0), 0f);
             return Mathf.Sqrt(dx * dx + dz * dz);
         }
 

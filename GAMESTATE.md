@@ -1,9 +1,10 @@
 # Tank Flippers: Game State and Roadmap
 
-_Last updated: 2026-12-25 (no job with an empty hall or a single room any more)._ **Update this file every time you push** (move items, add the date).
+_Last updated: 2026-12-26 (a bigger, livelier zoo with golf carts)._ **Update this file every time you push** (move items, add the date).
 
 | Date | What came in (details in section 3) |
 | --- | --- |
+| 2026-12-26 | Wildwood Zoo is twice as deep: 20 enclosures with 171 animals, golf carts with two decks for your things, cobbled lanes, and an area of its own for aquariums, terrariums and vivariums. |
 | 2026-12-25 | No empty halls: 35 new models fill the villa, the lab, the farm, the oceanarium, the lighthouse, Splashtopia, the manor, the zoo and the ocean park, bare back rooms got furniture, and the ocean park has six staff rooms. |
 | 2026-12-25 | Decoration for the shop: 107 pieces to buy, hang up, play with and sell. 65 new paintings, posters and rugs instead of the old ones, in every room where a job takes place. |
 | 2026-12-25 | Owner playtest, 8 points: cars modelled anew, an OPEN / CLOSED sign that really closes the shop, fish swim round things, floors reach the bottom, no gaps in tank corners, chests get clean, snails are pulled off by hand, a siphon you can see working. |
@@ -781,6 +782,30 @@ Research with sources, who lives with whom, and the design: [`docs/VIVARIUMS.md`
 * ✅ Found on the way: since the terrariums the prize fish of Villa Goldfinch (and the fish of the week in Reef & Ripple) could be a toad or a gecko, sitting in an aquarium. Now it is always a fish.
 * Models: `Tools/blender/n_kit.py`, `n_cast.py`, `n_shops.py`, `n_people.py`, to look at in `people.blend`. Nothing changed on the wire: same co-op version **TF-1.0.15**, old saves load.
 * Tests: `chars` (gallery, in parts), new `folk` (shopkeepers at their counters, walkers, shoppers); also run: `heroes`, `faces`, `town`, `heist`, `night`, `caught`, `care`, `tanklife`, `venues`, `houses` (all thirteen), `bugs2`, `play`, `saveload`, `loadtime`, `perf`, `lan.sh`.
+
+### A bigger zoo with golf carts (owner, 2026-12-26: "make the zoo bigger and livelier, golf carts with 2 storage surfaces for items at the entrance where the car stops, small paved paths you can drive with the cart to the aquarium / terrarium / vivarium area, add more animals, and above all make it feel alive", "more spacious towards the back")
+* ✅ **The grounds** (`Zoo.cs`, `ZooWays.cs`, `ZooFront.cs`, `ZooLake.cs`): 120 × 168 m instead of 60 × 87. The houses with the tanks stand about 75 m behind the gate, with a lake and its wooden bridge in front of them and three more big enclosures behind them.
+  Coast Road, the beach and the sea moved 60 m south to make room; the ocean park and the other coast jobs keep their depth.
+* ✅ **Golf carts** (`WorldCart.cs`, `CartDrive.cs`, `ToolsCart.cs`, `CartArt.cs`, model `z_cart.py`): four under a roof beside the van (zebra, giraffe, tiger, panda), two seats and **two decks** each, eight spots for things. [E] with something in your hands puts it on the deck you look at,
+  empty hands take it off again, thrown things land on it. Loads ride along, lean into the curves and stay on. Every cart honks in its animal's language, flaps its ears and wags its tail. You see yourself at the wheel.
+* ✅ **Cobbled lanes** (`OnZooPaving`): two cart gates with booms, down both sides, round the lake and the houses. Off the cobbles grass flies. Visitors step aside, the houses keep carts out, the booms keep the van out.
+* ✅ **The area for your tanks** (`ZooHouses.cs`, `WorldZoo.cs`): the Rainforest House (aquariums), the new adobe **Terrarium House** and the new glass **Vivarium Dome** with a waterfall, lianas and butterflies. The job decides which one is yours (terrarium and vivarium jobs now come up at the zoo, too);
+  signposts, the board and a beam of light show the way. The tanks of the other two are clean show tanks full of life: they are set up one piece at a time after you have arrived, so the trip takes hardly longer (2.0 s instead of 1.6 s).
+* ✅ **Eleven new enclosures** (`ZooMore.cs`) with 13 new kinds of animals from Blender (`z_zoo.py`): petting farm, kangaroos with a joey, the sea lion show, capybaras in a hot spring, rhinos and ostriches, peacocks on the lawn, red pandas, the aviary, tigers in a temple ruin, goat mountain, bears at a brook. Now 171 animals.
+* ✅ **Life everywhere** (`ZooLife.cs`, `ZooSky.cs`, `ZooMoves.cs`): the Skyride (a cable car for animals only), a keeper who drives round with fodder and stops for people, a food terrace, a carousel, swan boats, ducks in a row, butterflies, 30 visitors with new things to say.
+* ✅ Found while testing: the carts stood so close that nobody fitted between them, and a rail behind them kept you from loading from the van's side.
+* ✅ **Guests aren't thrown out while they join any more** (also found while testing, had nothing to do with the zoo): a guest's PC built the whole town after it had connected and stood still for up to 15 s, and after 12 s the host gave it up. Now the town is built first, in small steps ("Getting the town ready"), then the game connects.
+* ✅ **Tests no longer throw anybody out of the game they are playing** (owner, 2026-12-26). Measured: although it has no window, Unity came to the front now and then when a test started, and let go of the mouse lock every time one ended.
+  Tests and builds now run in a window station of their own, without a screen, a mouse or a keyboard (`Tools/quiet.cs`), and wait while a game is in front (`Tools/playing.ps1`).
+* ✅ The Terrarium House got two loungers under a heat lamp and a dig site: half a dinosaur in a sandpit, waving with its short arm (`h_halls2.dig`).
+* ✅ Seen from the town, all cabins of the Skyride hung inside each other in one spot (found by `zfight`). Now each has its place on the rope.
+  The summit of goat mountain was built three times in one place: its grass flickered, and two goats could stand inside each other up there.
+* ✅ **Dirt under the edge of a stone** (found by `scape -tf_what job`): in finished aquascapes leaves that lie flat under a neighbour's edge got dirty although nobody can see them, and in the Mountain Brook that nearly cost the "spotless" bonus.
+  `Scapes.Seen` now looks from the height of a player's eyes and hides what somebody else's piece covers.
+* ✅ Three tests measured the wrong thing and are corrected: `viv` (job) filled a show tank at the zoo, `perf -tf_what sight` stumbled over the show tanks while they were being set up, and `TF_MODE=scape Tools/lan.sh` still scrubbed decor from outside. `seq.sh` now shows every FAIL of a long test, not just those near the top.
+* Tests: new `cart` (load both decks, drive to the house, unload) and `TF_MODE=cart Tools/lan.sh` (the guest joins late, sees the load, rides along), `zoo -tf_what homes` (the three houses, show tanks, feet on the ground). Checked again after it, all OK: zoo, venues, park, terrain, look, town, meadow, folk, title, loadtime, saveload, play, vet (all six), perf (places, sight 16-18), scape (job); at the zoo: rooms, houses, dress, jobtown, zfight, terra (job), viv (job); with two players: cart, plain, scape.
+* Co-op version **TF-1.0.21**: every player needs the new build. Old saves load.
+* Needs a human at the controls: how the cart feels to drive, whether the way to the houses is the right length.
 
 ### Empty halls and single rooms (owner, 2026-12-25: "if there are still jobs that have empty rooms or only one room, improve them")
 * ✅ **Every job measured** (new test `rooms`: a floor plan of each room, how much of the floor is taken, the biggest empty circle). The homes, the dentist and the sushi bar were fine. Nine big halls were bare, twelve back rooms sparse,

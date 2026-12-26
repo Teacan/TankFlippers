@@ -5,22 +5,29 @@ using Mode = TF.ZooView.Mode;
 
 namespace TF
 {
-    // ====================================================================== 17 Wildwood Zoo: the grounds round the Rainforest House
-    // A real zoo on a 60 x 87 m lot by the sea. Drop-off and gate on the street side (+z), then the promenade with a topiary
-    // elephant, the elephants on its left and the giraffes and zebras on its right (you see them from the street), and the
-    // Rainforest House (the tanks: Venues.ZooHouse, at the origin) in the middle of a ring path. Along the ring: flamingos and
-    // penguins on the left, monkeys and meerkats on the right, lions, pandas and hippos along the back.
-    //      z  51 ---- street ---- drop-off, van, bus stop
-    //      z  36 ---- gate, ticket huts, hedge
-    //         17..33   ELEPHANTS (-x)      | promenade |  GIRAFFES + ZEBRAS (+x)
-    //         10..17   snack stands        | ring path |  snack stands
-    //        -11..10   FLAMINGOS, PENGUINS | the house |  MONKEYS, MEERKATS
-    //        -17..-11                        ring path
-    //        -36..-17  LIONS               |  PANDAS   |  HIPPOS
-    // ZooArt has the animals, ZooView moves them (every peer for itself).
+    // ====================================================================== 17 Wildwood Zoo: the grounds round the three houses
+    // A real zoo on a 120 x 168 m lot by the sea. The car park with the crew's van and the golf carts on the street side (+z), then
+    // the gate and the promenade between the pens, over the lake and on to the plaza with the three houses (all the tanks), far at the
+    // back. Cobbled cart lanes lead there from the two cart gates and go in a loop round the houses and the pens behind them.
+    //   z 108 ---------------------------------- street ----------------------------------
+    //   z  89..108  lawn |  carts, van, loading zone  | crossing |  bus stop, parked cars  | lawn
+    //   z  88 ---------- cart gate (x -31.6) ------- gate ------- cart gate (x +31.6) ------
+    //      69..85   FARM     | lane |  ELEPHANTS  | promenade |  GIRAFFES + ZEBRAS  | lane |  KANGAROOS
+    //      47..65   RHINOS   | lane |  SEA LIONS  | fountain  |  CAPYBARAS          | lane |  CAROUSEL
+    //      22..43   PEACOCKS | lane |        L A K E   with the bridge   | lane |  RED PANDAS
+    //      15 ------------------------------ the plaza lane, part of the loop ----------------
+    //     -11..10   FLAMINGOS, PENGUINS | loop |  VIVARIUMS | AQUARIUMS | TERRARIUMS  | loop |  MONKEYS, MEERKATS
+    //     -36..-17  trees | loop |  AVIARY  |  LIONS  |  PANDAS  |  HIPPOS  |  FOOD TERRACE  | loop | trees
+    //     -39 ------------------------------ the loop's back side ----------------------------
+    //     -60..-44  TIGERS       |      GOAT MOUNTAIN      |       BEARS
+    // Files: Zoo.cs = building blocks and the first pens, ZooMore.cs = the later ones, ZooWays.cs = paths, lanes and furniture, ZooLake.cs
+    // = the lake, ZooFront.cs = gate and car park, ZooHouses.cs = terrarium and vivarium house (the aquariums: Venues.ZooHouse, at the
+    // origin), ZooSky.cs = cable car and food terrace. ZooArt has the animals, ZooView moves them (every peer for itself), World's cart
+    // part (WorldCart.cs) the golf carts.
     public static partial class Locations
     {
-        const float ZooX = 29.6f, ZooBack = -35.6f, ZooGateZ = 36f;
+        /// <summary>The rock walls at the sides and at the back, the back wall of the pens behind the houses, the gate.</summary>
+        const float ZooX = 59.1f, ZooBack = -59.6f, PenBack = -35.6f, ZooGateZ = 88f;
 
         // ------------------------------------------------------------------ building blocks
         static void Tri3(MB mb, Vector3 a, Vector3 b, Vector3 c, Vector3 from, Color32 col)
@@ -412,7 +419,7 @@ namespace TF
 
         // the colours of the place
         static readonly Color32 ZooWood = C("9a6e44"), ZooRock = C("a89c88"), ZooRed = C("b88a6a"),
-            ZooStone = C("b8ae98"), ZooSand = C("e6cf96"), ZooSand2 = C("cfae6c");
+            ZooStone = C("b8ae98"), ZooSand = C("d2b878"), ZooSand2 = C("bb9656");
 
         // ------------------------------------------------------------------ the grounds
         static void ZooHedge(Transform root, System.Random r, float x0, float z0, float x1, float z1, float h = 0.95f)
@@ -437,158 +444,56 @@ namespace TF
                 rng, false);
 
             ZooPaths(root, lot, front);
-            ZooGate(root, r, pv);
+            ZooEntrance(root, r, pv);
             ZooRocks(root, r);
             var gm = new MB(); // everything flat on the ground of the pens
-            ElephantPen(root, r, zv, gm);
-            SavannaPen(root, r, zv, gm);
-            FlamingoPen(root, r, zv, gm);
-            PenguinPool(root, r, zv);
-            MonkeyIsland(root, r, zv, gm);
-            MeerkatPens(root, r, zv, gm);
+            // (a pen is built round its own origin and then moved to its place, with its ground and its animals)
+            void Pen(string name, Vector3 off, System.Action<Transform> build)
+            {
+                var p = ZCols(root, name).transform;
+                p.localPosition = off;
+                zv.Shift = off;
+                gm.Push(off, Quaternion.identity);
+                build(p);
+                gm.Pop();
+                zv.Shift = Vector3.zero;
+            }
+            Pen("Elephants", new Vector3(0, 0, 52f), p => ElephantPen(p, r, zv, gm));
+            Pen("Savanna", new Vector3(0, 0, 52f), p => SavannaPen(p, r, zv, gm));
+            Pen("Flamingos", new Vector3(-29.5f, 0, 0), p => FlamingoPen(p, r, zv, gm));
+            Pen("Penguins", new Vector3(-29.5f, 0, 0), p => PenguinPool(p, r, zv));
+            Pen("Monkeys", new Vector3(29.5f, 0, 0), p => MonkeyIsland(p, r, zv, gm));
+            Pen("Meerkats", new Vector3(29.5f, 0, 0), p => MeerkatPens(p, r, zv, gm));
             BackPens(root, r, zv, gm);
+            ZooLake(root, r, zv, gm);
+            MorePens(root, r, zv, gm);
+            NoShadow(EnvArt.Obj("PenGround", gm, root, Vector3.zero, 0, false));
             ZooJungle(root, r, zv);
+            ZooFurniture(root, r);
+            ZooGreens(root, r);
             ZooDropOff(root, info, r, front);
-        }
-
-        static void ZooPaths(Transform root, Rect lot, float front)
-        {
-            // ================================================== paths
-            {
-                var pm = Mats.Toon(Color.white, Tex.Tiles(H("d6bf94"), H("cab084"), H("ac9468"), 4, true), false, 0.12f, 0.03f, "zoopave");
-                pm.SetTextureScale(Mats._BaseMap, new Vector2(0.4f, 0.4f));
-                var rects = new List<Rect> { Rect.MinMaxRect(-6.7f, 10.2f, 6.7f, 37.4f), Rect.MinMaxRect(-29.2f, 10.2f, -6.7f, 16.8f),
-                    Rect.MinMaxRect(6.7f, 10.2f, 29.2f, 16.8f), Rect.MinMaxRect(-19.8f, -11.2f, -14.9f, 10.2f),
-                    Rect.MinMaxRect(14.9f, -11.2f, 19.8f, 10.2f), Rect.MinMaxRect(-29.2f, -16.8f, 29.2f, -11.2f) };
-                var pave = new MB();
-                foreach (var q in rects)
-                    pave.Box(new Vector3(q.center.x, -0.02f, q.center.y), new Vector3(q.width, 0.1f, q.height),
-                        new Color32(255, 255, 255, 255));
-                var go = Mats.MakeObj("Paving", pave.ToMesh("zoopave"), pm, root, false);
-                go.GetComponent<MeshRenderer>().receiveShadows = true;
-                foreach (var q in rects)
-                {
-                    var bc = go.AddComponent<BoxCollider>();
-                    bc.center = new Vector3(q.center.x, -0.02f, q.center.y);
-                    bc.size = new Vector3(q.width, 0.1f, q.height);
-                }
-                var asp = new MB();
-                asp.Box(new Vector3(0, -0.035f, (37.4f + front) * 0.5f), new Vector3(lot.width - 0.2f, 0.1f, front - 37.4f), C("565a64"));
-                EnvArt.Obj("DropOff", asp, root, Vector3.zero, 0).GetComponent<MeshRenderer>().shadowCastingMode =
-                    UnityEngine.Rendering.ShadowCastingMode.Off;
-                var line = new MB();
-                for (int i = 0; i < 6; i++)
-                    line.Box(new Vector3(12.2f + i * 3.1f, 0.02f, 40.4f), new Vector3(0.12f, 0.03f, 5.2f), C("f0f0e6"));
-                for (int i = 0; i < 8; i++)
-                    line.Box(new Vector3(-3.6f + i * 1.03f, 0.02f, (38f + front) * 0.5f), new Vector3(0.55f, 0.03f, front - 39.2f),
-                        C("f0f0e6"));
-                // paw prints lead the way round
-                void Paw(Vector3 p, float yaw)
-                {
-                    line.Push(p, Quaternion.Euler(0, yaw, 0));
-                    line.Cylinder(new Vector3(0, 0.03f, -0.05f), 0.012f, 0.17f, 0.17f, 14, C("8a6a44"));
-                    for (int k = 0; k < 4; k++)
-                        line.Cylinder(new Vector3(-0.21f + k * 0.14f, 0.03f, k == 0 || k == 3 ? 0.13f : 0.21f), 0.012f, 0.07f, 0.07f, 10,
-                            C("8a6a44"));
-                    line.Pop();
-                }
-                for (int i = 0; i < 9; i++)
-                {
-                    Paw(new Vector3((i % 2 == 0 ? -4.6f : -4.0f), 0, 32f - i * 1.7f), 180);
-                    Paw(new Vector3(-8f - i * 1.05f, 0, i % 2 == 0 ? 13.2f : 13.8f), -90);
-                    Paw(new Vector3(i % 2 == 0 ? -17.6f : -17f, 0, 9f - i * 2.1f), 180);
-                    Paw(new Vector3(-13f + i * 3.2f, 0, i % 2 == 0 ? -14.3f : -13.7f), 90);
-                    Paw(new Vector3(i % 2 == 0 ? 17.6f : 17f, 0, -9f + i * 2.1f), 0);
-                }
-                EnvArt.Obj("ZooLines", line, root, Vector3.zero, 0, false).GetComponent<MeshRenderer>().shadowCastingMode =
-                    UnityEngine.Rendering.ShadowCastingMode.Off;
-            }
-        }
-
-        /// <summary>The gate, the huts and the hedge along the street.</summary>
-        static void ZooGate(Transform root, System.Random r, ParkView pv)
-        {
-            // ================================================== gate, huts, the hedge along the street
-            ZooGate(root, r);
-            ZooHut(root, new Vector3(10.2f, 0, 35.4f), 0, "TICKETS", C("c8402e"));
-            ZooHut(root, new Vector3(-10.2f, 0, 35.4f), 0, "LOST PARENTS", C("2f7fb0"));
-            foreach (var s in new[] { -1f, 1f })
-            {
-                ZooHedge(root, r, s * 12.2f, 35.6f, s * 29.4f, 35.6f, 1.15f);
-                ZBox(ZCols(root, "HedgeCol"), new Vector3(s * 7.4f, 0, 35.7f), new Vector3(s * 29.7f, 0, 35.7f), 0, 5f, 0.5f);
-                var fl = new MB();
-                HouseArt.Flowers(fl, new Vector3(s * 20.8f, 0, 36.5f), 17f, 0.8f, r);
-                EnvArt.Obj("FrontFlowers", fl, root, Vector3.zero, 0, false);
-                Color32[] fcs = { C("e0563a"), C("ffd23f"), C("4aa85a"), C("2f94bc") };
-                for (int i = 0; i < 4; i++) pv.Flag(new Vector3(s * (14.4f + i * 4.6f), 0, 37.0f), fcs[(i + (s > 0 ? 2 : 0)) % 4]);
-            }
-            // the topiary elephant in its flower bed
-            {
-                var bed = new MB();
-                var c = new Vector3(0, 0, 25.4f);
-                bed.Cylinder(c, 0.42f, 2.5f, 2.42f, 32, ZooStone);
-                bed.Cylinder(c + Vector3.up * 0.3f, 0.14f, 2.25f, 2.25f, 32, C("6a4a32"));
-                for (int i = 0; i < 9; i++)
-                {
-                    float a = i * 0.698f;
-                    HouseArt.Flowers(bed, c + new Vector3(Mathf.Cos(a) * 1.95f, 0.42f, Mathf.Sin(a) * 1.95f), 0.8f, 0.6f, r);
-                }
-                var bo = EnvArt.Obj("TopiaryBed", bed, root, Vector3.zero, 0, false);
-                var bc = bo.AddComponent<CapsuleCollider>();
-                bc.center = c + Vector3.up * 0.3f;
-                bc.radius = 2.5f;
-                bc.height = 6.2f;
-                var tp = new MB();
-                ZooArt.Statue(tp, Kind.Elephant, c + Vector3.up * 0.4f, 18f, 0.78f, C("56a03e"));
-                for (int i = 0; i < tp.UV.Count; i++) tp.UV[i] *= 1.4f;
-                EnvArt.Obj("Topiary", tp, root, Vector3.zero, 0, false, HouseArt.HedgeMat);
-            }
-            SignPost(root, new Vector3(3.6f, 0.03f, 18.6f), ("ELEPHANTS", 180, C("6a7a94")), ("GIRAFFES", 0, C("d08a2e")),
-                ("LIONS", 128, C("b8602c")), ("PANDAS", 90, C("3a3a44")), ("HIPPOS", 58, C("8c6a90")), ("MONKEYS", 20, C("8a5a34")),
-                ("PENGUINS", 160, C("2f7fb0")), ("RAINFOREST HOUSE", 90, C("2e7a44")));
-            {
-                // the zoo map
-                var m = new MB();
-                foreach (var sx in new[] { -1.2f, 1.2f }) m.Cylinder(new Vector3(sx, 0, 0), 2.6f, 0.07f, 0.07f, 8, C("7a5636"));
-                m.RoundBox(new Vector3(0, 1.7f, 0), new Vector3(2.7f, 1.8f, 0.1f), 0.04f, C("f4ecd2"), 1);
-                m.Box(new Vector3(0, 1.7f, 0.055f), new Vector3(2.4f, 1.5f, 0.02f), C("a8dc9a"));
-                void Pl(float x, float y, float w, float h, Color32 c) =>
-                    m.Box(new Vector3(x, 1.7f + y, 0.07f), new Vector3(w, h, 0.02f), c);
-                Pl(0, 0.05f, 0.7f, 0.36f, C("2e7a44"));
-                Pl(-0.75f, -0.42f, 0.7f, 0.4f, C("8a98ac"));
-                Pl(0.75f, -0.42f, 0.7f, 0.4f, C("e8b050"));
-                Pl(-0.95f, 0.14f, 0.26f, 0.2f, C("ff8fa8"));
-                Pl(-0.95f, -0.08f, 0.26f, 0.18f, C("6ac8e8"));
-                Pl(0.95f, 0.14f, 0.26f, 0.2f, C("8a5a34"));
-                Pl(0.95f, -0.08f, 0.26f, 0.18f, C("d8b07c"));
-                Pl(-0.75f, 0.52f, 0.6f, 0.3f, C("c8702c"));
-                Pl(0, 0.52f, 0.6f, 0.3f, C("6aa23a"));
-                Pl(0.75f, 0.52f, 0.6f, 0.3f, C("8c6a90"));
-                Pl(0, -0.5f, 0.2f, 0.4f, C("e6d8bc"));
-                Pl(0.02f, -0.66f, 0.12f, 0.06f, C("e0402e"));
-                EnvArt.Obj("ZooMap", m, root, new Vector3(-5.4f, 0.03f, 31.4f), 62);
-                Label(root, "YOU ARE HERE. THE LION IS NOT.", new Vector3(-5.4f, 2.86f, 31.4f), 62, 0.2f, H("2e4a30"));
-            }
+            ZooExtras(root, zv, r);
+            ZooVisitSpots(info);
         }
 
         /// <summary>Rock all round the back and the sides, tall trees behind it.</summary>
         static void ZooRocks(Transform root, System.Random r)
         {
-            // ================================================== rock all round the back and the sides
             RockWall(root, r, new Vector3(-ZooX, 0, ZooBack), new Vector3(ZooX, 0, ZooBack), 3.0f, ZooRock);
             foreach (var s in new[] { -1f, 1f })
             {
-                RockWall(root, r, new Vector3(s * ZooX, 0, ZooBack), new Vector3(s * ZooX, 0, -0.5f), 2.6f, ZooRock, 0.7f);
-                RockWall(root, r, new Vector3(s * ZooX, 0, -0.5f), new Vector3(s * ZooX, 0, 10.4f), 2.2f, ZooRock, 0.7f);
-                RockWall(root, r, new Vector3(s * ZooX, 0, 10.4f), new Vector3(s * ZooX, 0, 35.4f), 1.7f, ZooRock, 0.7f);
+                RockWall(root, r, new Vector3(s * ZooX, 0, ZooBack), new Vector3(s * ZooX, 0, 10.4f), 2.5f, ZooRock, 0.7f);
+                RockWall(root, r, new Vector3(s * ZooX, 0, 10.4f), new Vector3(s * ZooX, 0, ZooGateZ - 0.6f), 1.8f, ZooRock, 0.7f);
             }
-
-            // tall trees between the pens and the ocean park's big white hall, a few on the other side
-            for (int i = 0; i < 13; i++)
+            // tall trees between the pens and the ocean park's big white hall, a few on the other side and at the back
+            for (int i = 0; i < 52; i++)
             {
                 var tr = NatureArt.Tree(i % 3 == 2 ? NatureArt.Kind.Round
                     : NatureArt.Kind.Pine, r, false, 1.25f + 0.35f * (float)r.NextDouble()) ?? Tree(r);
-                TreeObj(root, tr, new Vector3(29.5f, 0, -34.4f + i * 5.2f + (float)r.NextDouble()), (float)r.NextDouble() * 360f);
+                var at = i < 28 ? new Vector3(59.3f, 0, -57.4f + i * 5.2f)
+                    : i < 43 ? new Vector3(-59.3f, 0, -56f + (i - 28) * 9.6f)
+                    : new Vector3(-54f + (i - 43) * 13.5f, 0, -59.9f);
+                TreeObj(root, tr, at + new Vector3(0, 0, i < 43 ? (float)r.NextDouble() : 0), (float)r.NextDouble() * 360f);
             }
         }
 
@@ -598,7 +503,7 @@ namespace TF
             {
                 var pen = Rect.MinMaxRect(-28.7f, 17.3f, -7.2f, 32.9f);
                 LogFence(root, 1.25f, ZooWood, new Vector3(-29f, 0, 17f), new Vector3(-6.9f, 0, 17f), new Vector3(-6.9f, 0, 33.2f),
-                    new Vector3(-29f, 0, 33.2f));
+                    new Vector3(-29f, 0, 33.2f), new Vector3(-29f, 0, 17f));
                 Patch(gm, new Vector3(-18f, 0.012f, 25.1f), 11.4f, 8.3f, 5f, 0.03f, 3, ZooSand, C("dcc080"));
                 Patch(gm, new Vector3(-13.2f, 0.02f, 21.4f), 3.4f, 2.2f, 2.4f, 0.1f, 4, ZooSand2, C("dcc080"));
                 PondPatch(gm, new Vector3(-23.6f, 0.02f, 21.4f), 3.0f, 2.2f, 5, C("a88a54"));
@@ -633,7 +538,7 @@ namespace TF
             {
                 var pen = Rect.MinMaxRect(7.2f, 17.3f, 28.7f, 32.9f);
                 LogFence(root, 1.25f, ZooWood, new Vector3(29f, 0, 17f), new Vector3(6.9f, 0, 17f), new Vector3(6.9f, 0, 33.2f),
-                    new Vector3(29f, 0, 33.2f));
+                    new Vector3(29f, 0, 33.2f), new Vector3(29f, 0, 17f));
                 Patch(gm, new Vector3(18f, 0.012f, 25.1f), 11.4f, 8.3f, 5f, 0.03f, 13, C("d8cc78"), C("b4c060"));
                 Patch(gm, new Vector3(15.2f, 0.02f, 22.6f), 4.2f, 2.4f, 2.4f, 0.1f, 14, C("e6d08a"), C("d8cc78"));
                 PondPatch(gm, new Vector3(24.4f, 0.02f, 29.2f), 2.6f, 1.7f, 15, C("b89a5e"));
@@ -812,7 +717,7 @@ namespace TF
                 {
                     var b = zv.Add(Kind.Monkey, Mode.Climb, Rect.MinMaxRect(20.6f, 0.2f, 28.8f, 9.6f), 0, i > 3 ? 0.7f : 1f, null,
                         perch[i * 2]);
-                    b.perches = perch;
+                    b.perches = zv.Shifted(perch);
                     b.at = i * 2;
                 }
                 InfoBoard(root, new Vector3(19.2f, 0.03f, 5.0f), -90, "MONKEYS", "Hold on to your phone.\nAnd your sandwich.", Kind.Monkey,
@@ -871,8 +776,9 @@ namespace TF
         {
             // ================================================== LIONS, PANDAS, HIPPOS along the back
             GlassFence(root, 0.5f, 2.6f, ZooStone, new Vector3(-29.2f, 0, -17f), new Vector3(29.2f, 0, -17f));
-            RockWall(root, r, new Vector3(-10f, 0, -17.7f), new Vector3(-10f, 0, ZooBack), 2.6f, ZooRock, 0.7f);
-            RockWall(root, r, new Vector3(10f, 0, -17.7f), new Vector3(10f, 0, ZooBack), 2.6f, ZooRock, 0.7f);
+            foreach (var x in new[] { -29.6f, -10f, 10f, 29.6f })
+                RockWall(root, r, new Vector3(x, 0, -17.7f), new Vector3(x, 0, PenBack), 2.6f, ZooRock, 0.7f);
+            RockWall(root, r, new Vector3(-29.6f, 0, PenBack), new Vector3(29.6f, 0, PenBack), 3.0f, ZooRock, 0.7f);
             {
                 Patch(gm, new Vector3(-19.8f, 0.012f, -26.2f), 9.3f, 9.0f, 5f, 0.03f, 53, C("e0c484"), C("c4b868"));
                 PondPatch(gm, new Vector3(-14.0f, 0.02f, -21.4f), 2.2f, 1.6f, 54, C("b89a5e"));
@@ -987,16 +893,11 @@ namespace TF
                 zv.Ripple(new Vector3(25f, wy + 0.02f, -20f), 1f);
                 InfoBoard(root, new Vector3(20f, 0.03f, -15.9f), 0, "HIPPOS", "That is not a log.", Kind.Hippo, 0.2f);
             }
-            {
-                var go = EnvArt.Obj("PenGround", gm, root, Vector3.zero, 0, false).GetComponent<MeshRenderer>();
-                go.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
-            }
         }
 
-        /// <summary>Round the Rainforest House: jungle, macaws, snacks, benches.</summary>
+        /// <summary>Round the Rainforest House: palms, hedges, macaws.</summary>
         static void ZooJungle(Transform root, System.Random r, ZooView zv)
         {
-            // ================================================== round the Rainforest House: jungle, macaws, snacks, benches
             foreach (var s in new[] { -1f, 1f })
             {
                 PalmTree(root, new Vector3(s * 5.2f, 0, 11.6f), r, 1.05f);
@@ -1019,84 +920,6 @@ namespace TF
                     zv.Add(Kind.Macaw, Mode.Perch, new Rect(s * 3.3f - 1f, 11.4f, 2f, 2f), 1.76f, 1.15f, null,
                         new Vector3(s * 3.3f + x, 0, 12.4f), s * 10f + x * 40f);
             }
-            Kiosk(root, "BANANA SPLITS", new Vector3(-26.6f, 0.03f, 13.5f), 90, C("ffe08a"), C("e0a020"), 1);
-            Kiosk(root, "LION'S SHARE BURGERS", new Vector3(26.6f, 0.03f, 13.5f), -90, C("e87a4a"), C("c8402e"), 3);
-            Kiosk(root, "GIFT SAFARI", new Vector3(-11.0f, 0.03f, -12.6f), 180, C("8ac86a"), C("4a9a4a"), 3);
-            foreach (var (bx, bz, by) in new[] { (-5.6f, 27.4f, 90f), (5.6f, 23.4f, -90f), (-22.6f, 15.6f, 180f), (18.2f, 15.6f, 180f),
-                (-15.6f, 0f, -90f), (15.6f, 0f, 90f), (4.2f, -11.9f, 180f), (-14.6f, -12.0f, 180f) })
-                EnvArt.Obj("Bench", HouseArt.Bench(C("8a5a34")), root, new Vector3(bx, 0.03f, bz), by);
-            foreach (var (lx, lz, ly) in new[] { (-6.2f, 19.0f, 90f), (6.2f, 19.0f, -90f), (-6.2f, 31.8f, 90f), (6.2f, 33.0f, -90f),
-                (-19.4f, 10.8f, 90f), (19.4f, 10.8f, -90f), (-15.4f, -11.6f, 180f), (15.4f, -11.6f, 180f) })
-                EnvArt.Obj("ZooLight", HouseArt.StreetLight(false), root, new Vector3(lx, 0, lz), ly, false);
-            {
-                // balloons for sale
-                var b = new MB();
-                b.Box(new Vector3(0, 0.55f, 0), new Vector3(1.0f, 0.7f, 0.6f), C("e0563a"));
-                b.Box(new Vector3(0, 0.94f, 0), new Vector3(1.1f, 0.06f, 0.7f), C("ffd23f"));
-                foreach (var x in new[] { -0.4f, 0.4f })
-                {
-                    b.Push(new Vector3(x, 0.2f, 0.33f), Quaternion.Euler(90, 0, 0));
-                    b.Cylinder(new Vector3(0, -0.03f, 0), 0.06f, 0.2f, 0.2f, 14, C("3a3a40"));
-                    b.Pop();
-                }
-                Color32[] bc = { C("ff5a5a"), C("ffd23f"), C("4ac86a"), C("4aa8f0"), C("ff8ad0"), C("a878f0"), C("ff9a3a") };
-                for (int i = 0; i < 15; i++)
-                {
-                    float a = i * 2.4f, q = 0.16f + 0.05f * i;
-                    var p = new Vector3(Mathf.Cos(a) * q, 2.5f + 0.34f * Mathf.Sin(i * 1.9f) + 0.02f * i, Mathf.Sin(a) * q);
-                    b.Sphere(p, new Vector3(0.2f, 0.25f, 0.2f), bc[i % 7], 8, 10);
-                    b.Cone(p + Vector3.up * -0.29f, 0.06f, 0.035f, 6, bc[i % 7]);
-                    b.Tube(new[] { p + Vector3.up * -0.27f, new Vector3(0, 0.98f, 0) }, new[] { 0.005f, 0.005f }, 3, C("f4f4f0"));
-                }
-                EnvArt.Obj("Balloons", b, root, new Vector3(5.2f, 0.03f, 27.0f), -70f, false).AddComponent<BoxCollider>().center =
-                    new Vector3(0, 0.6f, 0);
-            }
-            foreach (var (tx, tz) in new[] { (-12.9f, 34.4f), (13.0f, 34.4f), (-28.2f, 16.4f), (28.2f, 16.4f) })
-            {
-                var pl = HouseArt.Planter(r, C("7a5636"));
-                EnvArt.Obj("Planter", pl, root, new Vector3(tx, 0, tz), 0);
-            }
-        }
-
-        /// <summary>Bus stop, parked cars, the crew's van.</summary>
-        static void ZooDropOff(Transform root, LocInfo info, System.Random r, float front)
-        {
-            // ================================================== the drop-off: bus stop, parked cars, the crew's van
-            {
-                var bs = new MB();
-                TownArt.BusStop(bs, Vector3.zero, 0);
-                var bso = EnvArt.Obj("ZooBus", bs, root, new Vector3(7.6f, 0, front - 1.9f), 0, false);
-                var bc = bso.AddComponent<BoxCollider>();
-                bc.center = new Vector3(0, 1.2f, -0.6f);
-                bc.size = new Vector3(3.5f, 2.4f, 0.3f);
-                Color32[] cc = { C("4a8ad8"), C("f0c040"), C("d8484a"), C("58b878") };
-                var co = ZCols(root, "ParkedCars");
-                int ci = 0;
-                foreach (var i in new[] { 0, 1, 3, 4 })
-                {
-                    float x = 13.75f + i * 3.1f;
-                    int style = r.Next(4);
-                    CarArt.Park(root, CarArt.Full(style, cc[ci++], style == 3 ? CarArt.Extra.Boards : CarArt.Extra.None),
-                        new Vector3(x, 0.015f, 40.4f), Quaternion.Euler(0, 180, 0));
-                    var b = co.AddComponent<BoxCollider>();
-                    b.center = new Vector3(x, 0.8f, 40.4f);
-                    b.size = new Vector3(1.9f, 1.6f, CarArt.Length(style));
-                }
-            }
-            info.van = new Vector3(-13f, 0, 42.6f);
-            info.vanYaw = 90;
-            Van(root, info.van, info.vanYaw);
-            Spawns(info, new Vector3(0, 0.08f, 38.8f), 180);
-            info.trashPos = new Vector3(-7.6f, 0, 38.6f);
-            Station(root, IK.Trash, TrashBin(C("3a7a4a")), info.trashPos, 0, "TRASH", H("c8ffc8"));
-            info.driveArea = Rect.MinMaxRect(-28.5f, 38f, 28.5f, front + 8f);
-            info.visitSpots.AddRange(new[] { new Vector3(-4.4f, 0, 22f), new Vector3(-4.6f, 0, 29.4f), new Vector3(4.6f, 0, 20.8f),
-                new Vector3(4.4f, 0, 31f), new Vector3(-10.6f, 0, 15.4f), new Vector3(-18.4f, 0, 15.2f), new Vector3(10.4f, 0, 15.4f),
-                new Vector3(18.8f, 0, 14.6f), new Vector3(24.2f, 0, 12.2f), new Vector3(-23.6f, 0, 12.4f),
-                new Vector3(-18.6f, 0, 7.4f), new Vector3(-18.6f, 0, 2.6f), new Vector3(-18.6f, 0, -4.4f), new Vector3(-18.6f, 0, -7.4f),
-                new Vector3(18.6f, 0, 7.4f), new Vector3(18.6f, 0, 2.6f), new Vector3(18.6f, 0, -2.6f), new Vector3(18.6f, 0, -7.6f),
-                new Vector3(-24.6f, 0, -15.2f), new Vector3(-16.6f, 0, -15.4f), new Vector3(-0.4f, 0, -15.4f), new Vector3(2.6f, 0, -15.2f),
-                new Vector3(15.8f, 0, -15.4f), new Vector3(24.4f, 0, -15.2f) });
         }
 
         static Material penguinWater, hippoWater;

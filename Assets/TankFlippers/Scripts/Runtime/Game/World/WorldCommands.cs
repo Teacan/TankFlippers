@@ -96,6 +96,11 @@ namespace TF
                 case Cmd.VanLeave: OnVanLeave(from, r); break;
                 case Cmd.VanPose: OnVanPose(from, r); break;
                 case Cmd.VanHonk: VanHonk(from); break;
+                case Cmd.CartSeat: OnCartSeat(from, r); break;
+                case Cmd.CartLeave: OnCartLeave(from, r); break;
+                case Cmd.CartPose: OnCartPose(from, r); break;
+                case Cmd.CartPut: OnCartPut(from, r); break;
+                case Cmd.CartHonk: OnCartHonk(from); break;
                 case Cmd.Radio:
                 {
                     byte what = r.B(), arg = r.B();
@@ -975,6 +980,7 @@ namespace TF
                 S_Toast("Put down what you're holding first.", ToastKind.Info, from);
                 return;
             }
+            if (CartSeatOf(from) >= 0) return;
             if (vanSeat[0] != NoOne || VanSeatOf(from) >= 0)
             {
                 S_Toast("Not while the van is on the move!", ToastKind.Info, from);

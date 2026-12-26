@@ -11,6 +11,8 @@ namespace TF
 
         public static void ApplyCursor()
         {
+            // Windows has one mouse lock for all programs: a test without a window would take the mouse out of the game somebody plays
+            if (Application.isBatchMode) return;
             bool free = CursorFree || NetPlayer.Local == null;
             Cursor.lockState = free ? CursorLockMode.None : CursorLockMode.Locked;
             Cursor.visible = free;

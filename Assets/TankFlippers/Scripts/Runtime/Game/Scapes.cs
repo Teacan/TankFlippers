@@ -224,7 +224,8 @@ namespace TF
         public const int VivBit = 1 << 29;
         // width and depth of the first tank at the places that can have one (a scape brings its own tank)
         static readonly Dictionary<int, Vector2> room = new Dictionary<int, Vector2> { { 1, new Vector2(0.9f, 0.4f) }, { 2, new Vector2(0.6f, 0.35f) }, { 3, new Vector2(1.6f, 0.45f) },
-            { 4, new Vector2(1.2f, 0.45f) }, { 6, new Vector2(2.4f, 0.7f) }, { 7, new Vector2(1.6f, 0.6f) }, { 8, new Vector2(2.2f, 0.8f) } };
+            { 4, new Vector2(1.2f, 0.45f) }, { 6, new Vector2(2.4f, 0.7f) }, { 7, new Vector2(1.6f, 0.6f) }, { 8, new Vector2(2.2f, 0.8f) },
+            { 17, new Vector2(2.0f, 0.75f) } };
         static bool Fits(ScapeDef s, Vector2 r) => s.size.x <= r.x + 0.03f && s.size.z <= r.y + 0.07f;
 
         static int Choose(JobOffer j)
@@ -236,6 +237,7 @@ namespace TF
                 for (int i = 0; i < All.Length; i++) if (All[i].viv > 0 && Fits(All[i], rm)) wet.Add(i);
                 return wet.Count == 0 ? -1 : wet[new System.Random(j.seed * 37 + 11).Next(wet.Count)];
             }
+            if (j.loc == 17) return -1; // (the zoo's aquariums and terrariums are far too big for a finished one)
             bool land = j.water == Water.Land;
             if (!land && j.water != Water.Fresh) return -1;
             var pool = new List<int>();
@@ -287,9 +289,10 @@ namespace TF
 
         // ------------------------------------------------------------------ where dirt makes sense
         // where a player's eyes are who brushes it: in front of the tank, near and a step back (x, height above the gravel, distance from
-        // the glass)
-        static readonly Vector3[] eyes = { new Vector3(-0.55f, 0.8f, 0.4f), new Vector3(0, 0.8f, 0.4f), new Vector3(0.55f, 0.8f, 0.4f), new Vector3(-0.5f, 0.8f, 0.9f), new Vector3(0, 0.8f, 0.9f),
-            new Vector3(0.5f, 0.8f, 0.9f) };
+        // the glass). Most stands are 75 cm high and the eyes 1.5 m above the ground.
+        const float EyeY = 0.68f;
+        static readonly Vector3[] eyes = { new Vector3(-0.55f, EyeY, 0.4f), new Vector3(0, EyeY, 0.4f), new Vector3(0.55f, EyeY, 0.4f),
+            new Vector3(-0.5f, EyeY, 0.9f), new Vector3(0, EyeY, 0.9f), new Vector3(0.5f, EyeY, 0.9f) };
         static readonly Dictionary<int, List<Vector3>[]> seen = new Dictionary<int, List<Vector3>[]>();
         static readonly Dictionary<(int, int), byte[]> reach = new Dictionary<(int, int), byte[]>();
 
@@ -333,6 +336,7 @@ namespace TF
             float ext = s.size.magnitude * 1.5f + 0.5f, top = s.size.y - 0.04f;
             int res = Mathf.CeilToInt(ext / px);
             var map = new float[res * res];
+            var who = new int[res * res]; // whose point is the nearest one there
             var pix = new int[pts.Count];
             var dep = new float[pts.Count];
             foreach (var l in eyes)
@@ -352,13 +356,21 @@ namespace TF
                     int j = Mathf.Clamp((int)(y / px + res * 0.5f), 0, res - 1) * res + Mathf.Clamp((int)(x / px + res * 0.5f), 0, res - 1);
                     pix[i] = j;
                     dep[i] = d.magnitude;
-                    if (dep[i] < map[j]) map[j] = dep[i];
+                    if (dep[i] < map[j]) { map[j] = dep[i]; who[j] = pts[i].i; }
                 }
                 // (what only shows through a gap narrower than the brush doesn't count either)
                 bool Free(int j, float d) => j < 0 || j >= map.Length || map[j] > d - 0.05f;
+                // (leaves lying under the edge of somebody else's stone are hidden, even if it is only a finger's breadth above them)
+                bool Under(int j, float d, int mine) => j >= 0 && j < map.Length && who[j] != mine && map[j] < d - 0.004f;
                 for (int i = 0; i < pts.Count; i++)
-                    if (pix[i] >= 0 && dep[i] <= map[pix[i]] + 0.012f && Free(pix[i] - 2, dep[i]) && Free(pix[i] + 2, dep[i]) && Free(pix[i] - 2 * res, dep[i]) && Free(pix[i] + 2 * res, dep[i]))
-                        ok[i] = true;
+                {
+                    int j = pix[i], mine = pts[i].i;
+                    float d = dep[i];
+                    if (j < 0 || ok[i] || d > map[j] + 0.012f || Under(j, d, mine)) continue;
+                    int round = (Under(j - 1, d, mine) ? 1 : 0) + (Under(j + 1, d, mine) ? 1 : 0) + (Under(j - res, d, mine) ? 1 : 0)
+                        + (Under(j + res, d, mine) ? 1 : 0);
+                    ok[i] = round < 3 && Free(j - 2, d) && Free(j + 2, d) && Free(j - 2 * res, d) && Free(j + 2 * res, d);
+                }
             }
             for (int i = 0; i < pts.Count; i++) if (ok[i]) own[pts[i].i].Add(pts[i].o);
             Debug.Log("[TF] Scape \"" + s.name + "\": " + pts.Count + " spots looked at in " + sw.ElapsedMilliseconds + " ms");

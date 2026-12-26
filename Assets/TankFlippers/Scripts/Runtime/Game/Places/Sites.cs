@@ -17,7 +17,7 @@ namespace TF
     //    driveway (or the shop's) and the world swaps to that location; the phone / van [E] still quick-travels.
     public static partial class Locations
     {
-        public const float HarbourZ = -148f, CoastZ = -292f, DistW = -134f, DistE = 200f, SiteHalfW = 19f;
+        public const float HarbourZ = -148f, CoastZ = -352f, DistW = -134f, DistE = 262f, SiteHalfW = 19f;
         /// <summary>Set false (-tf_townjobs 0) to build the jobs as the old stand-alone worlds.</summary>
         public static bool TownJobs = true;
 
@@ -49,7 +49,7 @@ namespace TF
             new SiteDef(5, 115f, HarbourZ, 180),
             // Coast Road by the sea: the lighthouse, the water park, the Sea Life park on its huge lot, the zoo
             new SiteDef(10, -92f, CoastZ, 180), new SiteDef(11, -48f, CoastZ, 180), new SiteDef(18, 62f, CoastZ, 180, 58f),
-            new SiteDef(17, 151f, CoastZ, 180, 30f),
+            new SiteDef(17, 182f, CoastZ, 180, 60f),
         };
 
         public static bool InTownSite(int loc) => TownJobs && IsDayJob(loc);
@@ -94,12 +94,12 @@ namespace TF
         static bool IsYardJob(int loc) => loc == 12 || loc == 13;
         /// <summary>Site-local z of the centre of the street in front of the job.</summary>
         // the ocean park and the zoo are deep
-        static float SiteRoadZ(int loc) => IsYardJob(loc) ? 14f : loc == 18 ? 50f : loc == 17 ? 56f : SiteD(loc) + 12f;
+        static float SiteRoadZ(int loc) => IsYardJob(loc) ? 14f : loc == 18 ? 50f : loc == 17 ? 113f : SiteD(loc) + 12f;
 
         /// <summary>The job's lot (site-local x/z): from behind the house to the sidewalk.</summary>
         public static Rect SiteLotLocal(int loc)
         {
-            float back = IsYardJob(loc) ? -11f : loc == 18 ? -40f : loc == 17 ? -36.4f : -SiteD(loc) * 0.5f - 10f;
+            float back = IsYardJob(loc) ? -11f : loc == 18 ? -40f : loc == 17 ? -60.4f : -SiteD(loc) * 0.5f - 10f;
             float hw = SiteHW(loc);
             return Rect.MinMaxRect(-hw, back, hw, SiteRoadZ(loc) - RoadNet.Clear);
         }

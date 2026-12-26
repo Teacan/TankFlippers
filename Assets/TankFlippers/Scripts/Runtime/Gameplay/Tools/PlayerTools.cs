@@ -164,7 +164,7 @@ namespace TF
         static bool AnyTerra()
         {
             if (World.I != null) foreach (var t in World.I.tanks.Values)
-                if (t.Land) return true;
+                if (t.Land && !t.show) return true;
             return false;
         }
 
@@ -172,14 +172,14 @@ namespace TF
         static bool AnyAnimal(bool critter)
         {
             if (World.I != null) foreach (var f in World.I.fish.Values)
-                if (f.a.sp.critter != null == critter) return true;
+                if (f.a.sp.critter != null == critter && !(f.c == FC.Tank && World.I.tanks.TryGetValue(f.cid, out var t) && t.show)) return true;
             return false;
         }
 
         static bool AllDry()
         {
             if (World.I == null || World.I.tanks.Count == 0) return false;
-            foreach (var t in World.I.tanks.Values) if (!t.Dry) return false;
+            foreach (var t in World.I.tanks.Values) if (!t.Dry && !t.show) return false;
             return true;
         }
 
@@ -312,6 +312,11 @@ namespace TF
                 if (!In.Blocked) VanDrive.I.DriveInput(out prompt, out prompt2);
                 LookAtNothing();
             }
+            else if (CartDrive.Seated)
+            {
+                if (!In.Blocked) CartDrive.I.DriveInput(out prompt, out prompt2);
+                LookAtNothing();
+            }
             else if (Rides.Driving)
             {
                 if (!In.Blocked) Rides.I.DriveInput(out prompt, out prompt2);
@@ -414,7 +419,7 @@ namespace TF
         void ChooseTool(World world, PropRt held, int carry)
         {
             // ---------------- tool selection (locked while carrying a trailer hose or with the net in the water)
-            bool seated = NightView.Driving || VanDrive.Seated || Rides.Driving;
+            bool seated = NightView.Driving || VanDrive.Seated || CartDrive.Seated || Rides.Driving;
             if (seated && tool != ToolId.Hands) SetTool(ToolId.Hands);
             byte size = world.TinyState(NetBoot.LocalId);
             bool tinyLock = LocalTiny && size != World.TinyTank && size != World.TinyLand
@@ -509,6 +514,12 @@ namespace TF
             // (a closed store round a job)
             aimStation = main.collider.GetComponentInParent<Interact>();
             if (aimStation != null && !aimStation.enabled) aimStation = null;
+            if (aimProp != null && aimProp.cart >= 0)
+            {
+                // on a golf cart: with full hands you mean the cart, else the thing
+                if (Held != null && tool == ToolId.Hands) aimProp = null;
+                else aimStation = null;
+            }
             aimPlayer = main.collider.GetComponentInParent<NetPlayer>();
             aimNpc = main.collider.GetComponentInParent<Npc>();
             if (aimTank == null && aim.hitN) aimTank = world.TankOf(aim.hn.collider);
@@ -633,7 +644,8 @@ namespace TF
             if (vm != null)
             {
                 vm.using_ = using_;
-                vm.hideModel = engaged || netIn || AtTable || AtBench || NightView.Driving || VanDrive.Seated || Rides.Driving;
+                vm.hideModel = engaged || netIn || AtTable || AtBench || NightView.Driving || VanDrive.Seated || CartDrive.Seated
+                    || Rides.Driving;
             }
             if (tool == ToolId.Sponge && Mathf.Abs(SpongeGrime - grimeShown) >= 0.2f && vm != null)
             {

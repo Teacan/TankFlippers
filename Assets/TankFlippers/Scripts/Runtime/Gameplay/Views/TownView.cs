@@ -58,71 +58,18 @@ namespace TF
         }
 
         // ------------------------------------------------------------------ the beacon: where to drive
-        GameObject beacon;
-        TMPro.TextMeshPro beaconText;
-        string beaconKey;
+        readonly Beam beacon = new Beam();
 
         /// <summary>A tall light over the accepted job's driveway (or, at a job, over the shop's), with its name and
         /// distance, so the van can be driven there through town.</summary>
         void Beacon()
         {
             var j = Meta.I.job;
-            Vector3 at = default;
-            string label = null, key = null;
             if (j != null && w.locId == 0 && Locations.SiteVan(j.loc, out var sv, out _))
-            {
-                at = root.TransformPoint(sv);
-                label = "JOB · " + Locations.Def(j.loc).name;
-                key = "j" + j.loc;
-            }
+                beacon.Show(root, root.TransformPoint(sv), "JOB · " + Locations.Def(j.loc).name);
             else if (j != null && w.locId == j.loc && info.hasHome)
-            {
-                at = root.TransformPoint(info.homeSpot);
-                label = "SHOP · drive in to finish";
-                key = "h";
-            }
-            if (label == null)
-            {
-                if (beacon != null) beacon.SetActive(false);
-                return;
-            }
-            if (beacon == null)
-            {
-                var mb = new MB();
-                Color32 c = Mats.Glow(Mats.C32("ffd23f"));
-                mb.Cylinder(Vector3.zero, 60f, 0.28f, 0.1f, 10, c, false);
-                mb.Torus(new Vector3(0, 0.06f, 0), 3.0f, 0.12f, 32, 6, c);
-                mb.Torus(new Vector3(0, 0.06f, 0), 2.2f, 0.06f, 28, 5, Mats.Glow(Mats.C32("ffffff")));
-                beacon = Mats.MakeObj("Beacon", mb.ToMesh("beacon"), Mats.Vertex, root, false);
-                var tg = new GameObject("BeaconText");
-                tg.transform.SetParent(beacon.transform, false);
-                beaconText = tg.AddComponent<TMPro.TextMeshPro>();
-                beaconText.font = UIKit.Title;
-                beaconText.fontSize = 14;
-                beaconText.alignment = TMPro.TextAlignmentOptions.Center;
-                beaconText.color = Mats.Hex("fff4c8");
-                beaconText.outlineWidth = 0.25f;
-                beaconText.outlineColor = new Color32(30, 30, 40, 255);
-                beaconText.textWrappingMode = TMPro.TextWrappingModes.NoWrap;
-                beaconText.rectTransform.sizeDelta = new Vector2(60, 8);
-            }
-            beacon.SetActive(true);
-            beacon.transform.position = at;
-            var cam = PlayerController.Cam;
-            if (cam == null) return;
-            var d = at - cam.transform.position;
-            d.y = 0;
-            float dist = d.magnitude;
-            float s = Mathf.Clamp(dist / 28f, 0.5f, 9f);
-            beaconText.transform.position = at + Vector3.up * (5f + s * 2.6f);
-            beaconText.transform.localScale = Vector3.one * s;
-            beaconText.transform.rotation = Quaternion.LookRotation(beaconText.transform.position - cam.transform.position);
-            if (key != beaconKey || Time.frameCount % 10 == 0)
-            {
-                beaconKey = key;
-                beaconText.text = label + "\n<size=70%>" + Mathf.RoundToInt(dist) + " m</size>";
-            }
-            beaconText.gameObject.SetActive(dist > 9f);
+                beacon.Show(root, root.TransformPoint(info.homeSpot), "SHOP · drive in to finish");
+            else beacon.Hide();
         }
 
         // ------------------------------------------------------------------ prices on the shelves

@@ -33,6 +33,7 @@ namespace TF
                 case Op.Backdrop: ApplyBackdrop(r); break;
                 case Op.Night: ApplyNight(r); break;
                 case Op.Van: ApplyTown(r); break;
+                case Op.Cart: ApplyCart(r); break;
                 case Op.Bench: ApplyBench(r); break;
                 case Op.Tiny: ApplyTiny(r); break;
                 case Op.Growth: ApplyGrowth(r); break;
@@ -114,9 +115,10 @@ namespace TF
             var type = (Water)r.B();
             int ds = r.I();
             byte da = r.B();
-            bool shop = r.Bo();
+            byte kind = r.B();
             if (!synced) return;
-            DoSpawnTank(id, spec, pos, yaw, lvl, murk, type, ds, da, shop);
+            DoSpawnTank(id, spec, pos, yaw, lvl, murk, type, ds, da, (kind & 1) != 0);
+            tanks[id].show = (kind & 2) != 0;
         }
 
         void ApplyTankWater(R r)
@@ -244,6 +246,7 @@ namespace TF
             {
                 p.holder = h;
                 p.flying = false;
+                p.cart = -1;
                 if (h != NoOne)
                 {
                     if (tanks.TryGetValue(p.tank, out var t) && t.Land && t.v != null) t.v.HoldLid(0.8f);
@@ -264,6 +267,7 @@ namespace TF
             if (props.TryGetValue(id, out var p))
             {
                 p.holder = NoOne;
+                p.cart = -1;
                 p.tank = -1;
                 p.slot = -1;
                 p.T.SetParent(root, true);

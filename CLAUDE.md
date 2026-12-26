@@ -16,6 +16,9 @@ Read this first, then [`GAMESTATE.md`](GAMESTATE.md) (status, next steps, known 
 * **Mind the PC (owner, 2026-12-23: seven test windows at once nearly crashed it).** Do as much as you can without opening
   anything, look what the owner has open and how busy the PC is before a build or a test, test last and **one test at a
   time** (`Tools/seq.sh` does all of that). The test scripts open no window and run at the lowest priority: keep it that way.
+* **Hands off the mouse (owner, 2026-12-26: tests kept throwing them out of the game they were playing).** Even without a window Unity comes to the front when it starts and lets go of the mouse lock when it quits (measured).
+  So the scripts run the game and the editor in a window station of their own (`Tools/quiet.cs`, `"${QUIET[@]}"` in `env.sh`): **never start `TankFlippers.exe -batchmode` or a batch build without it.** Nothing in the game may touch `Cursor.*` or warp the
+  mouse in batch mode. `playing` (`playing.ps1`) sees whether somebody plays: `seq.sh` waits then, `lan.sh` skips. No build and no test while a game is in front.
 * When finishing a session in the editor: stop Play, save the scene, and end with a short summary plus the controls.
 
 ## Environment
@@ -62,7 +65,9 @@ Tools/run.sh -tf_test houses           # every back room of the day jobs 1-13 fr
 Tools/run.sh -tf_test heist            # villa break-in: locked doors, doorbell lure, pick the garden door, kick the front door (hz01..): HEIST OK / FAIL
 Tools/run.sh -tf_test decorate         # pebble bed (front, top, sand swap), decorate view: zoom, panes fade, turn, place (dc01..dc07): DECORATE OK / FAIL
 Tools/run.sh -tf_test venues           # Castellane Manor, Wildwood Zoo: tanks, gallery, visitors (ve01..): VENUES OK / FAIL
-Tools/run.sh -tf_test zoo              # Wildwood Zoo: portraits, every pen, animals stay in, players stay out, free paths (animals_N, pens_N, zo01..): ZOO OK / FAIL
+Tools/run.sh -tf_test zoo              # Wildwood Zoo: portraits, every pen, animals stay in, players stay out, free paths (animals_N, pens_N, zo01..): ZOO OK / FAIL; -tf_what pics (pens and grounds only) | homes (the three houses, their show tanks, the food terrace, do everybody's feet touch the ground: zh00..)
+Tools/run.sh -tf_test cart             # golf carts at the zoo: load both decks, get in, drive through the gate to the house, carts stay outside, unload (ct01..): CART OK / FAIL
+TF_MODE=cart Tools/lan.sh              # two players: the guest joins late, sees what lies on the cart, rides along: CARTHOST OK, CARTJOIN OK, identical "sums"
 Tools/run.sh -tf_test look             # town check-up: every plot from front and side, road joints, crossings, doors (-tf_what lots,sides,roads,nodes,doors); prints "lots N, doubtful N" and DOORS OK / FAIL
 Tools/run.sh -tf_test park             # Sea Life Bay Ocean Park: 5 giant tanks, decks, stairs, ramp, lift, dive in / scrub / climb out, pole tools, visitors (pk01..; -tf_shots 1 = pictures only): PARK OK / FAIL
 TF_MODE=park Tools/lan.sh              # the park with two players: lift, dive, pole sponge; PARK HOST OK, PARK CLIENT OK, identical "sums"
@@ -155,11 +160,11 @@ Tools/run.sh -tf_test netui            # host addresses (pause, Crew app) + join
 * Output goes to `Tools/out/` (git-ignored): `build.log`, `run.log`, `host.log`, `join.log`, `shots/*.png`.
 * **Batch mode fails if the Unity editor has the project open.** Close it, or test inside the editor.
 * Always **look at the screenshots** (Read the PNGs) after visual changes. Bugs hide there.
-* `build.sh` prints `error CS…` lines; `run.sh` prints `[TFTest]` log lines, exceptions and errors.
+* `build.sh` prints `error CS…` lines; `run.sh` prints `[TFTest]` log lines, exceptions and errors, but only the first 60 (`TF_LINES`): a long test's FAIL can be further down. `seq.sh` shows every one.
 * Launch args (`Boot.Arg`): `-tf_test <mode>`, `-tf_shotdir <dir>`, `-tf_shotname`, `-tf_char <0-11>` (works in every test),
   `-tf_joindelay <s>`, `-tf_page <n>`, `-tf_dirty <0-1>`. Explicit `-screen-width` skips saved display options.
 * Automated checks live in `Scripts/Runtime/Tests/` (one file per subject, all parts of `TestBot`): put a new one into the file it belongs to
-  and add a `case` in `GameRoot.Start`. Helpers (`TestBot.cs`): `WaitGame`, `LookFrom`, `FaceTank`, `FirstTank`, `FindProp`, `Cmd(w => …)`, `Boot.Shot(name)`,
+  and add a `case` in `GameRoot.Start`. Helpers (`TestBot.cs`): `WaitGame`, `JobTanks` (a job's own tanks: `w.tanks` has the show tanks in it, too, and grows while they are set up), `LookFrom`, `FaceTank`, `FirstTank`, `FindProp`, `Cmd(w => …)`, `Boot.Shot(name)`,
   `In.FakeLMB/FakeRMB` (hold mouse buttons), `HUD.CloseAllPopups()`, `Phone.I.GoPublic(appIndex)`.
 
 ## Where things are, and how the code is written
@@ -201,7 +206,7 @@ Tests/               the automated tests (TestBot + one file per subject)
   `Radio.Beats / Pulse / Bar(i, n)` = beat clock and spectrum for anything that should move to the music (boombox
   `Gameplay/Views/RadioProp.cs`, the dance emote, `EqBars`). UI: `UI/Kit/RadioCard.cs` (now playing), `UI/Phone/PhoneRadio.cs`, sleeves in `UI/Kit/CoverArt.cs`.
 * **Session** (`Core/Session.cs`): host / join / leave, save slots (`persistentDataPath/slotN.tfsave`), autosave.
-  Solo play = a host bound to localhost.
+  Solo play = a host bound to localhost. `Join` builds the town first (`Session.Preparing`, `Locations.TownReady`), then connects: whoever stands still for more than `DisconnectTimeoutMS` (20 s) after connecting is thrown out.
 * **Networking** (`Net/`): `NetBoot` owns the NetworkManager and Unity Transport (game port **47770**,
   LAN discovery UDP **47777**). `NetHelp` does addresses per network (LAN / Hamachi / Tailscale), directed
   broadcasts, the readable join error and the elevated firewall rule. `NetGame` is the single replicated object; `NetPlayer` is one per player
@@ -246,7 +251,7 @@ Tests/               the automated tests (TestBot + one file per subject)
   van [E] still quick-travel. `TownView.Beacon` marks where to drive. `World.AtShop` (= in town at loc 0) guards cargo,
   stores, the parts counter and custom orders; `InTown` alone only means the van drives. `-tf_townjobs 0` = old worlds.
   Night jobs (14, 15) stay separate worlds. The **big venues** (16 Castellane Manor, 17 Wildwood Zoo, 18 Sea Life Bay;
-  `Locations.IsVenue`, 16 and the zoo's Rainforest House built in `Game/Places/Venues.cs`, the zoo grounds in `Game/Places/Zoo.cs`, 18 in `Game/Places/Park.cs`) are day jobs on wide lots on Coast Road (`SiteHW` = the lot's half width).
+  `Locations.IsVenue`, 16 and the zoo's Rainforest House built in `Game/Places/Venues.cs`, the zoo grounds in `Game/Places/Zoo*.cs`, 18 in `Game/Places/Park.cs`) are day jobs on wide lots on Coast Road (`SiteHW` = the lot's half width).
   `Venues.cs` helpers: `Slab` (a raised floor), `Stairs` (steps + a smooth player ramp), `Rail`. `Locations.Massive(18)` jobs never drain. Venue
   visitors (`WorldNet`, NPC kind 1) wander between tanks. Big tanks: `TankView.DistTo` (distance to the glass, used by the
   net), `DeepReach` (extra brush / vac reach in tall tanks), `PlayerTools.VolMul` (hoses and siphons move litres).
@@ -258,10 +263,14 @@ Tests/               the automated tests (TestBot + one file per subject)
   `RenderPipelineManager.beginCameraRendering` (what is issued anywhere else is missing without a window). `Meadow.Grow(root)` after a place is built; quality levels set the radius. It bends away from whoever walks through.
 * **Photo mode** (`Gameplay/Player/PhotoMode.cs`, `UI/Hud/PhotoBar.cs`): [K]. Blur and film grain live in the volume profile `Resources/Materials/PhotoLook.asset` (made by `TFSetup.EnsurePhotoLook`): URP strips every post effect that no
   profile asset uses, so an effect that is only switched on in code does nothing in a build.
-* **Zoo** (loc 17): `Game/Places/Zoo.cs` builds gate, paths and pens (fence helpers `LogFence` / `GlassFence` / `RockWall` carry
-  colliders up to 5 m), `Art/Animals/ZooArt.cs` makes the animals (`Build(kind)` = a rig with moving parts, `Statue` = baked into a
-  mesh; coats are small painted textures), `Gameplay/Views/ZooView.cs` moves them on every peer for itself (`Add(kind, mode,
-  area, …)`; not networked, nothing in the game may depend on where an animal is).
+* **Zoo** (loc 17; 120 × 168 m, zoo space: +z = street, −z = back, gate at z 88, houses round z 0): `Zoo.cs` (gate, the older pens; fence helpers `LogFence` / `GlassFence` / `RockWall` carry colliders up to 5 m), `ZooMore.cs` (the later pens), `ZooWays.cs`
+  (footpaths, cobbled lanes, signposts; `OnZooPaving`), `ZooFront.cs` (hedge, car park, cart row and gates), `ZooLake.cs`, `ZooSky.cs` (cable car, food terrace). `Art/Animals/ZooArt.cs` makes the older animals (`Build(kind)` = a rig with moving parts, `Statue` = baked into a
+  mesh; coats are small painted textures), `ZooArtBlend.cs` the ones from Blender (`z_zoo.py`), `Gameplay/Views/ZooView.cs` + `ZooMoves.cs` + `ZooLife.cs` (keeper's round, cabins, butterflies, the board and beam to today's house) move everything on every peer for itself
+  (`Add(kind, mode, area, …)`; not networked, nothing in the game may depend on where an animal is).
+  * **Three houses** (`ZooHouses.cs`; `info.homes`, `TankSlot.home` 0 Rainforest House = aquariums, 1 Terrarium House, 2 Vivarium Dome): `LocInfo.HomeOf(job)` = today's house, `info.SlotsFor(job)` = its tanks. **Every loop over a job's tank slots goes over `SlotsFor(j)`, not `tankSlots`.**
+    All other tanks are show tanks (`TankRt.show`, `World/WorldZoo.cs`): spawned step by step after the arrival (`ShowTick`; tests wait for `World.ShowReady`), and left out of everything that counts for the job.
+* **Golf carts** (`info.carts`, `info.cartArea`): `Game/World/WorldCart.cs` (server: seats, poses, `Cmd.CartSeat` 79 … `CartHonk` 83, `Op.Cart` 54), `Gameplay/Player/CartDrive.cs` (the driver's peer simulates, the others follow), `Gameplay/Tools/ToolsCart.cs`, `Art/Places/CartArt.cs`.
+  A thing on a cart is an ordinary prop with `PropRt.cart` = cart * 10 + spot (−1 = on none; spots 0–3 lower deck, 4–7 upper, 8 / 9 = a whole deck for something big): whoever moves, takes or removes a prop has to go through the same code as before, which clears it. Poses of the carts are not saved.
 * **Doors** (`Gameplay/Views/AutoDoor.cs`): `AutoDoor.Hang(...)` in a doorway; `HouseArt.Exterior` does it for every building
   (`ExtStyle.doorLeaf = false` for an open arch). They open for players and NPCs near by, have no collider and are local.
 * **Ocean park** (loc 18; `Game/Places/Park.cs` builds it, `Gameplay/Views/ParkView.cs` animates it on every peer: big swimmers, rides,
@@ -276,7 +285,7 @@ Tests/               the automated tests (TestBot + one file per subject)
   the `H…` constants. Never assume y = 0 in town space: use `Locations.GroundY(info, root, p)` for walkers, cargo and props.
 * **Terrain** (`Game/Places/Terrain.cs`, part of `Locations`): a 5 m height lattice round the town (`LandH` = the analytic height,
   `LandMeshH` = the rendered triangle height, `LandY` = where to stand things: **always place on `LandY`**, never `LandH`).
-  The town area (terraces, see Relief) is x −153…223; the walkable forest hill is x `HillX0`…`HillX1`, z 100…`HillZ1`
+  The town area (terraces, see Relief) is x −153…223 (south of `SouthZ1` it goes on to `SouthX1`, where the zoo is); the walkable forest hill is x `HillX0`…`HillX1`, z 100…`HillZ1`
   (175) with a `LandCollider`; the town walls round it are 120 m tall. `TrailCtl` / `TrailDist` = the Wildwood Trail,
   `InView` = the open meadow below the `Lookout` deck, `HillWood` places the hill's trees, rocks and logs from its own seed.
   Far mountains, rock, snow and haze are vertex colours (no fog). The camera's far clip is 1100 m.

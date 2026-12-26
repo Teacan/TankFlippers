@@ -890,7 +890,7 @@ namespace TF
                     s += Jobs.TaskShortName(t, loc, j.water) + " " + Mathf.RoundToInt(Meta.I.prog[t] * 100) + "%, ";
                 return s;
             }
-            var list = new List<TankRt>(w.tanks.Values);
+            var list = JobTanks();
             int ti = 0;
             foreach (var t in list)
             {

@@ -28,6 +28,9 @@ namespace TF
         static readonly Stack<System.Collections.IEnumerator> work = new Stack<System.Collections.IEnumerator>();
         static int warmAt, warmN, r0, lights0;
 
+        /// <summary>The town stands (its people and the models a job needs may still be missing).</summary>
+        public static bool TownReady => keep != null && work.Count == 0;
+
         /// <summary>Builds the town a few milliseconds at a time (the title screen calls this every frame), then its people and the
         /// models a job needs, so that starting a game and the first trips don't have to wait for them. False = all done.</summary>
         public static bool Warm(float ms)

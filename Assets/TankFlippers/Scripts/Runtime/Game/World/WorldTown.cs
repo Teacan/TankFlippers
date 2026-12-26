@@ -65,7 +65,7 @@ namespace TF
             vanYaw = info.vanHomeYaw + root.eulerAngles.y;
             vanTrailerYaw = vanYaw;
             var van = root.Find("Van");
-            if (van != null) van.gameObject.AddComponent<VanDrive>().Init(this, van, root.Find("WaterTrailer"));
+            if (van != null) van.gameObject.AddComponent<VanDrive>().Init(this, van, info.trailerParked ? null : root.Find("WaterTrailer"));
             var tv = new GameObject("TownView");
             tv.transform.SetParent(root, false);
             tv.AddComponent<TownView>().Init(this);

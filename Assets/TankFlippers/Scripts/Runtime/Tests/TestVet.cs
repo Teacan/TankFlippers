@@ -293,7 +293,7 @@ namespace TF
             yield return Boot.Shot(tag + "7_stuck");
             Log("line at the tank: '" + pt.prompt2 + "'");
             // ---- the cause
-            foreach (var t in new List<TankRt>(w.tanks.Values)) yield return PutRight(w, t, j);
+            foreach (var t in JobTanks()) yield return PutRight(w, t, j);
             yield return WaitFor(() => w.JobCompletion() > 0.99f, 60f);
             foreach (var t in sick) Log("tank " + t.id + ": " + VetState(w, t) + ", cause gone " + w.CauseGone(t, ill));
             yield return VetPics(t0, tag + "8");

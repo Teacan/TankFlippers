@@ -13,7 +13,7 @@ namespace TF
             Chat = 20, Meta = 21, NpcSpawn = 22, NpcGoal = 23, NpcRemove = 24, NpcSay = 25, PropContent = 26,
             Sound = 27, Popup = 28, DirtClear = 29, Caught = 30, Hose = 31, NpcReact = 32, Air = 33, Lights = 34, Gravel = 35,
             PropParts = 36, Night = 37, Van = 38, Bench = 39, Tiny = 40, Growth = 41, TankMove = 42, Puddle = 43, Ride = 44, Lift = 45,
-            Feed = 46, Backdrop = 47, Climate = 48, HighFive = 49, Door = 50, Price = 51, Hurt = 52, Vet = 53, Radio = 60;
+            Feed = 46, Backdrop = 47, Climate = 48, HighFive = 49, Door = 50, Price = 51, Hurt = 52, Vet = 53, Cart = 54, Radio = 60;
     }
 
     public class TankRt
@@ -85,6 +85,8 @@ namespace TF
         public int content = -1, count;     // package / fish-bag content (item id or species id)
         public int dirtSeed;
         public byte dirtAmt;
+        /// <summary>On a golf cart: cart * CartArt.Spots + spot (-1 = not on one).</summary>
+        public int cart = -1;
         public bool flying;
         public Vector3 vel;
         public ulong thrower = World.NoOne;

@@ -149,6 +149,11 @@ namespace TF
         /// the freshly built, identical level geometry before any prop exists.</summary>
         static void LoadingZone(Transform root, LocInfo info, Rect? lot)
         {
+            if (info.hasLoadZone) // the place has chosen its own
+            {
+                LoadPad(root, info.loadZone, info.loadZoneYaw, new Vector2(1.35f, 0.95f));
+                return;
+            }
             Physics.SyncTransforms();
             var door = info.spawns[0];
             door.y = 0;

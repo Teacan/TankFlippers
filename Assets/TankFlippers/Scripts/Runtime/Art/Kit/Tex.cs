@@ -305,6 +305,36 @@ namespace TF
             return t;
         }
 
+        /// <summary>Cobbles in running bond: rounded stones, every one a shade of its own, dark joints (tiles seamlessly).</summary>
+        public static Texture2D Cobbles(Color a, Color b, Color joint, int rows = 8)
+        {
+            string key = "cobbles" + ColorUtility.ToHtmlStringRGB(a) + ColorUtility.ToHtmlStringRGB(b) + rows;
+            if (cache.TryGetValue(key, out var t)) return t;
+            const int S = 256;
+            t = New(S, S, key);
+            float h = S / (float)rows, w = h * 1.6f;
+            int cols = Mathf.RoundToInt(S / w);
+            w = S / (float)cols;
+            for (int y = 0; y < S; y++)
+                for (int x = 0; x < S; x++)
+                {
+                    int ry = (int)(y / h);
+                    float fx = Mathf.Repeat(x + (ry % 2) * w * 0.5f, S);
+                    int rx = (int)(fx / w) % cols;
+                    // distance to the edge of the stone with round corners
+                    float dx = Mathf.Abs(fx - (rx + 0.5f) * w) - (w * 0.5f - 6f), dy = Mathf.Abs(y - (ry + 0.5f) * h) - (h * 0.5f - 6f);
+                    float d = Mathf.Sqrt(Mathf.Max(dx, 0) * Mathf.Max(dx, 0) + Mathf.Max(dy, 0) * Mathf.Max(dy, 0));
+                    var c = Color.Lerp(a, b, Hash(rx, ry, 5)) * (0.93f + 0.12f * Hash(rx, ry, 9));
+                    c *= 1f + 0.05f * Mathf.Clamp01(1f - d / 3f) - 0.12f * Mathf.Clamp01((d - 2.5f) / 2f);
+                    c = Color.Lerp(c, joint, Mathf.Clamp01((d - 4.2f) / 1.2f));
+                    c.a = 1;
+                    t.SetPixel(x, y, c);
+                }
+            t.Apply();
+            cache[key] = t;
+            return t;
+        }
+
         public static Texture2D Noisy(Color a, Color b, float scale, int seed = 0, string tag = "noisy")
         {
             string key = tag + ColorUtility.ToHtmlStringRGB(a) + ColorUtility.ToHtmlStringRGB(b) + scale + seed;

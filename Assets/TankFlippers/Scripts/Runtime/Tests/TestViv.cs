@@ -793,7 +793,7 @@ namespace TF
                 return s;
             }
             TankRt v = null;
-            var list = new List<TankRt>(w.tanks.Values);
+            var list = JobTanks();
             foreach (var x in list) if (x.Viv) v = x;
             Bk("at " + w.locId + " with " + list.Count + " tanks, a vivarium " + (v != null) + ", animals " + w.jobFish.Count,
                 w.locId == loc && v != null);

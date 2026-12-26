@@ -6,6 +6,7 @@
 source "$(dirname "$0")/env.sh"; T="$TOOLS_DIR/out"; : > "$T/seq.txt"
 calm() {
   for i in $(seq 1 60); do
+    if playing; then cpu="somebody is playing, ?"; sleep 20; continue; fi
     # a test of another copy of the project (they have no window): one at a time counts for all of them
     if [ "$(powershell -NoProfile -Command '@(Get-CimInstance Win32_Process | Where-Object { $_.Name -eq "TankFlippers.exe" -and $_.CommandLine -match "-batchmode" }).Count' | tr -d '\r')" != 0 ]; then
       cpu="another test is running, ?"; sleep 10; continue
@@ -20,6 +21,6 @@ for a in "$@"; do
   IFS=: read -r mt t x <<< "$a"; m=${mt%%@*}; g=${mt#$m}; g=${g#@}; d="$T/t_$m$g"
   c=$(calm) || { echo "== $m$g SKIPPED ($c)" >> "$T/seq.txt"; continue; }
   rm -rf "$d"; mkdir -p "$d"; s=$(date +%s)
-  TF_W=${wh%x*} TF_H=${wh#*x} TF_OUT="$d" TF_TIMEOUT=${t:-240} "$TOOLS_DIR/run.sh" -tf_test $m $x > "$d/log.txt" 2>&1
-  { echo "== $m$g ($(( $(date +%s)-s )) s; before: $c)"; grep -v "\.png$" "$d/log.txt" | grep -E "OK|FAIL|DIFF|Exception|rror|EXIT|doubtful|MATCH" | cut -c1-200 | tail -14; } >> "$T/seq.txt"
+  TF_W=${wh%x*} TF_H=${wh#*x} TF_OUT="$d" TF_LINES=${TF_LINES:-600} TF_TIMEOUT=${t:-240} "$TOOLS_DIR/run.sh" -tf_test $m $x > "$d/log.txt" 2>&1
+  { echo "== $m$g ($(( $(date +%s)-s )) s; before: $c)"; grep -v "\.png$" "$d/log.txt" | grep -E "OK|FAIL|DIFF|Exception|rror|EXIT|doubtful|MATCH" | cut -c1-200 | awk '{ l[NR] = $0 } END { for (i = 1; i <= NR; i++) if (i > NR - 14 || l[i] ~ /FAIL|DIFF|xception|EXIT/) print l[i] }'; } >> "$T/seq.txt"
 done; echo DONE >> "$T/seq.txt"

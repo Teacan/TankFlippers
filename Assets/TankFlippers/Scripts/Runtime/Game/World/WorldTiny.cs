@@ -191,7 +191,7 @@ namespace TF
                 {
                     if (me != null || np.tool != (int)ToolId.Shrink || target == from) return;
                     var tp = NetPlayer.Get(target);
-                    if (tp == null || Vector3.Distance(tp.transform.position, np.transform.position) > 16f) return;
+                    if (tp == null || Vector3.Distance(tp.transform.position, np.transform.position) > 16f || CartSeatOf(target) >= 0) return;
                     var tt = TinyOf(target);
                     var at = tp.transform.position + Vector3.up * (tt != null ? 0.06f : 1f);
                     S_Fx(9, np.EyePos + np.Aim * 0.5f, at);

@@ -332,7 +332,8 @@ namespace TF
         {
             Boxes(p, y, axle, out var vc, out var vr, out var tc, out var tr);
             Boxes(pos, yaw, axle, out var ovc, out var ovr, out var otc, out var otr);
-            return Deeper(proxyVan, VanHalf, vc, vr, ovc, ovr) || Deeper(proxyTrailer, TrailerHalf, tc, tr, otc, otr);
+            return Deeper(proxyVan, VanHalf, vc, vr, ovc, ovr)
+                || trailer != null && Deeper(proxyTrailer, TrailerHalf, tc, tr, otc, otr);
         }
 
         bool Deeper(BoxCollider proxy, Vector3 half, Vector3 c, Quaternion r, Vector3 oc, Quaternion or)

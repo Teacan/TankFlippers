@@ -1,5 +1,6 @@
 using System.Collections;
 using System.Collections.Generic;
+using System.Linq;
 using UnityEngine;
 
 namespace TF
@@ -295,12 +296,14 @@ namespace TF
                     maxH = Mathf.Max(maxH, t.v.spec.size.y);
                     maxW = Mathf.Max(maxW, t.v.spec.size.x);
                 }
-                int want = loc == 17 ? 4 : 3;
+                for (float t = 0; !World.I.ShowReady && t < 20f; t += Time.deltaTime) yield return null;
+                int want = loc == 17 ? 4 : 3, own = World.I.tanks.Values.Count(t => !t.show);
                 bool sizeOk = maxW >= 5.9f;
-                Log("loc " + loc + " " + Locations.Def(loc).name + ": tanks " + World.I.tanks.Count + " (biggest " + maxW.ToString("0.0")
+                Log("loc " + loc + " " + Locations.Def(loc).name + ": tanks " + own + " + " + (World.I.tanks.Count - own)
+                    + " to look at (biggest " + maxW.ToString("0.0")
                     + " x " + maxH.ToString("0.0") + " m), fish " + World.I.fish.Count + ", props " + World.I.props.Count + ", npcs "
                     + World.I.npcs.Count + ", tasks 0x" + j.tasks.ToString("X") + ", pay $" + j.pay);
-                if (World.I.tanks.Count != want || !sizeOk) { ok = false; Log("  FAIL: tank count / size"); }
+                if (own != want || !sizeOk) { ok = false; Log("  FAIL: tank count / size"); }
                 // from outside, from inside the door, and at the big tank
                 yield return Aerial(W(14f, 9f, D / 2 + 22f), W(0, 3f, 0), S() + "_outside");
                 yield return LookFrom(W(0.6f, 0, D / 2 - 1.2f), W(0, 1.8f, -D / 2 + 1f));
@@ -359,146 +362,6 @@ namespace TF
                 HUD.CloseAllPopups();
             }
             yield return Finish(ok ? "VENUES OK" : "VENUES FAIL");
-        }
-
-        /// <summary>Wildwood Zoo (17): a portrait of every animal and a look into every pen (sheets animals_N, pens_N, and zo.. shots),
-        /// animals stay in their pens and off the rocks, no way in for players, the paths lead everywhere. ZOO OK / FAIL.</summary>
-        public static IEnumerator Zoo()
-        {
-            Options.Name = "Tester";
-            Options.Char = TestChar(1);
-            Session.Delete(5);
-            Session.Host(5, false);
-            yield return WaitGame();
-            Meta.I.tutorialDone = true;
-            Meta.I.xp = 30000;
-            bool ok = true;
-            void Check(string what, bool good)
-            {
-                Log((good ? "ok    " : "FAIL  ") + what);
-                if (!good) ok = false;
-            }
-            Meta.I.board.Insert(0, Jobs.Make(17, new System.Random(5), Meta.I.Level));
-            Cmd(w => w.B(TF.Cmd.AcceptJob).I(0));
-            yield return new WaitForSeconds(0.3f);
-            Cmd(w => w.B(TF.Cmd.Travel).I(1));
-            yield return new WaitForSeconds(3.0f);
-            HUD.CloseAllPopups();
-            var rt = World.I.root;
-            var info = World.I.info;
-            var zv = ZooView.I;
-            Vector3 W(float x, float y, float z) => rt.TransformPoint(new Vector3(x, y, z));
-            Check("zoo is alive: " + (zv != null ? zv.beasts.Count : 0) + " animals", zv != null && zv.beasts.Count > 50);
-            if (zv == null) { yield return Finish("ZOO FAIL"); yield break; }
-            yield return Boot.Shot("zo01_arrival");
-            PlayerController.ViewOn = true;
-            // ---- portraits: each kind from the front quarter and from the side
-            var an = new Sheet("animals", 4, 4, 640, 480);
-            var seen = new HashSet<ZooArt.Kind>();
-            foreach (var b in zv.beasts)
-            {
-                if (b.mode == ZooView.Mode.Swim || !seen.Add(b.g.kind)) continue;
-                float h = b.g.height * b.g.tf.localScale.y, d = Mathf.Max(h, b.g.length * b.g.tf.localScale.y) * 1.5f + 0.3f;
-                var c = b.g.tf.position + Vector3.up * h * 0.5f;
-                an.Add(c + b.g.tf.rotation * new Vector3(0.7f, 0.25f, 1f).normalized * d, c, 48f);
-                an.Add(c + b.g.tf.rotation * new Vector3(1f, 0.12f, 0.05f).normalized * d, c, 48f);
-            }
-            an.Flush();
-            // ---- pens from where the visitors stand
-            var pens = new Sheet("pens", 4, 5, 720, 450);
-            foreach (var (px, pz, tx, ty,
-                tz) in new[] { (0f, 48f, 0f, 3.2f, 30f), (0f, 34.6f, 0f, 1.8f, 12f), (-6.3f, 24f, -18f, 1.4f, 25f),
-                    (-18f, 15f, -18f, 1.4f, 26f), (6.3f, 27f, 18f, 2f, 25f), (18f, 14f, 18f, 2.2f, 26f), (-18.6f, 5f, -25f, 0.8f, 5f),
-                    (-18.4f, -5.5f, -26f, 0.9f, -6f), (-19.2f, -12.4f, -25f, 0.9f, -6f), (18.4f, 5f, 25f, 2.0f, 5f),
-                (18.6f, -5f, 25f, 0.4f, -6f), (24f, -12.4f, 24.4f, 0.4f, -7f), (-20f, -15.6f, -20f, 1.3f, -27f),
-                (-14f, -15.8f, -22f, 1.2f, -26f), (0f, -15.6f, 0f, 1.2f, -26f), (4f, -15.8f, -2f, 0.8f, -21f),
-                    (20f, -15.4f, 20f, 1.0f, -24f), (14f, -15.6f, 22f, 1.1f, -21f), (-24f, 14f, 10f, 1.4f, 12f), (0f, 22f, 0f, 2.6f, 8f) })
-                pens.Add(W(px, 1.65f, pz), W(tx, ty, tz), 68f);
-            pens.Flush();
-            PlayerController.ViewOn = false;
-            yield return Aerial(W(0f, 34f, 66f), W(0f, 0f, 6f), "zo02_from_street");
-            yield return Aerial(W(34f, 30f, -44f), W(0f, 0f, -4f), "zo03_from_back");
-            yield return Aerial(W(-1f, 7f, 47f), W(0f, 2.4f, 20f), "zo04_gate");
-            // ---- 20 seconds of zoo life: everybody stays in, nobody walks through rocks, and they do move
-            var from = new List<Vector3>();
-            foreach (var b in zv.beasts) from.Add(b.pos);
-            int outs = 0, inRock = 0;
-            string who = "";
-            for (int k = 0; k < 40; k++)
-            {
-                yield return new WaitForSeconds(0.5f);
-                foreach (var b in zv.beasts)
-                {
-                    if (b.mode == ZooView.Mode.Climb || b.mode == ZooView.Mode.Perch || b.mode == ZooView.Mode.Sit) continue;
-                    if (b.pos.x < b.area.xMin - 0.1f || b.pos.x > b.area.xMax + 0.1f || b.pos.z < b.area.yMin - 0.1f
-                        || b.pos.z > b.area.yMax + 0.1f)
-                    {
-                        outs++;
-                        who += " " + b.g.kind + "(out)";
-                    }
-                    if (b.mode != ZooView.Mode.Peek) foreach (var n in b.no)
-                        if (new Vector2(b.pos.x - n.x, b.pos.z - n.y).magnitude < n.z * 0.8f)
-                        {
-                            inRock++;
-                            if (who.Length < 200) who += " " + b.g.kind + "(in " + n + ")";
-                        }
-                }
-            }
-            int moved = 0, walkers = 0;
-            for (int i = 0; i < from.Count; i++)
-                if (zv.beasts[i].speed > 0.2f && zv.beasts[i].mode != ZooView.Mode.Peek && zv.beasts[i].mode != ZooView.Mode.Sit
-                    && zv.beasts[i].mode != ZooView.Mode.Perch)
-                {
-                    walkers++;
-                    if ((zv.beasts[i].pos - from[i]).magnitude > 0.5f) moved++;
-                }
-            Check("animals out of their pens " + outs + ", inside rocks " + inRock + who, outs == 0 && inRock == 0);
-            Check("moved about: " + moved + " of " + walkers, moved > walkers * 0.6f);
-            // ---- no way in for a player, at walking and at jumping height
-            int leaks = 0;
-            foreach (var p in info.visitSpots)
-            {
-                if (Mathf.Abs(p.x) < 14.5f && Mathf.Abs(p.z) < 10.2f) continue;
-                foreach (var b in zv.beasts)
-                {
-                    if (b.mode == ZooView.Mode.Perch) continue;
-                    var c = new Vector3(b.area.center.x, 0, b.area.center.y);
-                    if ((c - p).magnitude > 26f) continue;
-                    foreach (var y in new[] { 0.9f, 2.6f })
-                        if (!Physics.Linecast(rt.TransformPoint(p + Vector3.up * y), rt.TransformPoint(c + Vector3.up * y),
-                            Layers.Solid | (1 << Layers.PlayerBlock), QueryTriggerInteraction.Ignore))
-                        {
-                            leaks++;
-                            if (leaks < 5) Log("  open: " + p + " to " + b.g.kind);
-                        }
-                }
-            }
-            Check("ways into a pen: " + leaks, leaks == 0);
-            // ---- the paths lead from the gate to every spot
-            int lost = 0;
-            foreach (var p in info.visitSpots)
-            {
-                var q = NavGrid.FreeSpot(rt.TransformPoint(p));
-                if (NavGrid.Stuck(q))
-                {
-                    lost++;
-                    Log("  no room at " + p);
-                    continue;
-                }
-                yield return null;
-            }
-            Check("visit spots without room: " + lost, lost == 0);
-            yield return LookFrom(W(-19.2f, 0, -4f), W(-24f, 0.8f, -6f));
-            yield return new WaitForSeconds(0.5f);
-            yield return Boot.Shot("zo05_penguins");
-            yield return LookFrom(W(-14f, 0, 15.6f), W(-17f, 1.6f, 24f));
-            yield return new WaitForSeconds(14f);
-            yield return Boot.Shot("zo06_elephants_come");
-            yield return LookFrom(W(20f, 0, -16.1f), W(20f, 1f, -22f));
-            yield return new WaitForSeconds(4f);
-            yield return Boot.Shot("zo07_hippos");
-            Log("fps " + (1f / Mathf.Max(0.0001f, Time.smoothDeltaTime)).ToString("0"));
-            yield return Finish(ok ? "ZOO OK" : "ZOO FAIL");
         }
 
         /// <summary>-tf_visit N (not a test: nothing drives the player and the game stays open): straight to a job location with a

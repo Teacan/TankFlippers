@@ -1,4 +1,5 @@
 using System.Collections;
+using System.Collections.Generic;
 using UnityEngine;
 
 namespace TF
@@ -60,6 +61,14 @@ namespace TF
         {
             foreach (var t in World.I.tanks.Values) return t;
             return null;
+        }
+
+        /// <summary>The tanks a job is about: all but the clean show tanks standing round them.</summary>
+        static List<TankRt> JobTanks()
+        {
+            var list = new List<TankRt>();
+            foreach (var t in World.I.tanks.Values) if (!t.show) list.Add(t);
+            return list;
         }
 
         /// <summary>Walk to the water trailer and take a hose off its reel (0 fresh, 1 salt).</summary>

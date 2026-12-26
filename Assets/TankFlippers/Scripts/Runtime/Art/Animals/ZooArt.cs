@@ -6,11 +6,12 @@ namespace TF
     /// <summary>The animals of Wildwood Zoo, all code-built: lofted bodies with painted coats (stripes, patches), and a head, legs,
     /// tail, ears, trunk or jaw of their own so ZooView can move them. Nose towards +z, feet at y = 0, metres.
     /// Meshes are built once and shared by every animal of a kind.</summary>
-    public static class ZooArt
+    public static partial class ZooArt
     {
         public enum Kind
         {
-            Elephant, Giraffe, Zebra, Lion, Lioness, Panda, PandaSit, Hippo, Flamingo, Penguin, Monkey, Meerkat, Tortoise, Macaw
+            Elephant, Giraffe, Zebra, Lion, Lioness, Panda, PandaSit, Hippo, Flamingo, Penguin, Monkey, Meerkat, Tortoise, Macaw,
+            Rhino, Tiger, Bear, Capybara, Goat, Sheep, Llama, RedPanda, Kangaroo, KangarooMum, Ostrich, Peacock, Peahen, Duck, SeaLion
         }
 
         /// <summary>One animal's moving parts (null where it has none).</summary>
@@ -20,6 +21,8 @@ namespace TF
             public Transform tf, body, head, tail, jaw, earL, earR, armL, armR;
             public Transform[] legs, trunk;
             public float legLen = 0.5f, length = 1f, height = 1f;
+            /// <summary>The skeleton of the ones made in Blender (else null).</summary>
+            public Bones bl;
         }
 
         static Color32 C(string h) => Mats.C32(h);
@@ -175,7 +178,7 @@ namespace TF
                 Part(b, key, V(x, y, zB), leg, mat) };
 
         // ------------------------------------------------------------------ the animals
-        public static Rig Build(Kind k, Transform parent, float scale = 1f)
+        public static Rig Build(Kind k, Transform parent, float scale = 1f, int coat = 0)
         {
             var root = new GameObject(k.ToString()).transform;
             root.SetParent(parent, false);
@@ -183,6 +186,7 @@ namespace TF
             var body = new GameObject("Body").transform;
             body.SetParent(root, false);
             var g = new Rig { kind = k, tf = root, body = body };
+            if (FromBlender(k)) { FromFile(g, body, coat); return g; }
             switch (k)
             {
                 case Kind.Elephant: Elephant(g, body); break;
@@ -769,6 +773,12 @@ namespace TF
         /// coat.</summary>
         public static void Statue(MB mb, Kind k, Vector3 pos, float yaw, float scale, Color32? tint)
         {
+            if (FromBlender(k))
+            {
+                mb.keepFlush = true;
+                BlendArt.Put(mb, specs[k].model, pos, Quaternion.Euler(0, yaw, 0), scale, tint);
+                return;
+            }
             var tmp = new GameObject("tmp");
             var rig = Build(k, tmp.transform);
             if (rig.trunk != null) Trunk(rig, 1f, 0);

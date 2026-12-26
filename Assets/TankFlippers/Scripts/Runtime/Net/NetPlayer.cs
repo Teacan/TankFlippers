@@ -236,6 +236,8 @@ namespace TF
                 // The van itself follows the driver's NetPos, never this transform: the two would hold each other in place
                 int vs = VanSeat;
                 if (vs >= 0) transform.SetPositionAndRotation(VanDrive.I.SeatWorld(vs), Quaternion.Euler(0, VanDrive.I.Yaw, 0));
+                int cs = CartSeat;
+                if (cs >= 0) transform.SetPositionAndRotation(CartDrive.I.SeatWorld(cs), Quaternion.Euler(0, CartDrive.I.Yaw(cs / 2), 0));
                 if (tag)
                 {
                     var cam = Camera.main;
@@ -269,7 +271,8 @@ namespace TF
             HurtView.Tick(this, dt);
             if (rig != null)
             {
-                int seat = VanSeat;
+                int seat = VanSeat, cart = CartSeat;
+                if (cart >= 0) seat = cart % 2;
                 // driving a decor vehicle (tiny diver): seated or standing on it, facing the way it goes
                 int rideId = World.I != null ? World.I.RideOf(OwnerClientId) : -1;
                 RideKind rk = rideId >= 0 && World.I.props.TryGetValue(rideId, out var rideP) ? Rides.KindOf(rideP.def.model) : default;
@@ -279,7 +282,7 @@ namespace TF
                     : scale < 0.99f ? speed / Mathf.Lerp(0.22f, 1f, Mathf.InverseLerp(World.TinyScale, 1f, scale))
                     : speed;
                 rig.grounded = grounded || seat >= 0 || riding;
-                // seated in the van: the driver holds the wheel, passengers sit back
+                // seated in the van or on a golf cart: the driver holds the wheel, passengers sit back
                 int em = seat == 0 ? 9 : seat > 0 ? 5 : riding ? rk.emote : emote;
                 if (IsOwner && em == emote && PhotoMode.PoseNow >= 0) em = PhotoMode.PoseNow;
                 if (rig.emote != em) { rig.emote = em; rig.emoteT = 0; }
@@ -395,6 +398,8 @@ namespace TF
 
         /// <summary>The van seat this player sits in on this screen (-1: not in the van).</summary>
         int VanSeat => VanDrive.I != null && World.I != null && World.I.InTown ? World.I.VanSeatOf(OwnerClientId) : -1;
+        /// <summary>cart * 2 + seat of the golf cart this player sits in (-1: in none).</summary>
+        int CartSeat => CartDrive.I != null && World.I != null ? World.I.CartSeatOf(OwnerClientId) : -1;
 
         static bool WorldToolKind(int t) => t == (int)ToolId.Sponge || t == (int)ToolId.Brush || t == (int)ToolId.GravelVac
             || t == (int)ToolId.Net || t == (int)ToolId.Hose || t == (int)ToolId.Mop || t == (int)ToolId.Glove
@@ -679,7 +684,7 @@ namespace TF
                 scale = Mathf.Exp(l);
                 if (Mathf.Abs(scale - want) < 1e-3f) scale = want;
             }
-            if (rig != null) rig.Fit(VanSeat >= 0 || (World.I != null && World.I.RideOf(OwnerClientId) >= 0));
+            if (rig != null) rig.Fit(VanSeat >= 0 || CartSeat >= 0 || (World.I != null && World.I.RideOf(OwnerClientId) >= 0));
             if (rig != null && Mathf.Abs(rig.transform.localScale.x - scale) > 1e-5f) rig.transform.localScale = Vector3.one * scale;
             // shrunk players have no collider: they are picked by PlayerOnRay, and must not block aiming at the tank
             // they sit in (or the one their carrier looks at)

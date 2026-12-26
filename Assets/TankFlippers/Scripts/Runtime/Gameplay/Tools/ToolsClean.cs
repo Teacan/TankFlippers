@@ -701,7 +701,8 @@ namespace TF
             point = firstP;
         }
 
-        int Stamp(DirtSurface ds, Vector3 local, float radius, int strength, int layer)
+        /// <summary>One dab of a cleaning tool: here at once, a moment later on every other PC.</summary>
+        internal int Stamp(DirtSurface ds, Vector3 local, float radius, int strength, int layer)
         {
             int removed = ds.Stroke(local, radius, strength, layer);
             if (removed <= 0) return 0;

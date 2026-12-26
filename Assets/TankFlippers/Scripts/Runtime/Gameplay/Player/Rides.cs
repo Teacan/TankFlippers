@@ -151,7 +151,7 @@ namespace TF
         float lhead;           // heading relative to the tank's yaw
         float spd, vy, lastSpd, bobT, startT, honkCd, thudCd, fxT, paddleT;
         float camYaw, camPitch = 16f, camRecenter, chaseYaw;
-        bool showing;
+        static bool showing;
 
         void StartLocal(int id)
         {
@@ -220,8 +220,9 @@ namespace TF
             Sfx.Play(SfxId.Door, 0.35f, 2.2f);
         }
 
-        /// <summary>The local body is first-person invisible (shadows only); riding you see yourself from behind.</summary>
-        void ShowSelf(bool on)
+        /// <summary>The local body is first-person invisible (shadows only); riding (golf carts too) you see yourself from
+        /// behind.</summary>
+        public static void ShowSelf(bool on)
         {
             if (showing == on) return;
             showing = on;

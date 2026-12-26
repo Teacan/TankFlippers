@@ -26,7 +26,7 @@ namespace TF
         /// <summary>Is this player able to lift a hand at all (not at a wheel, not carried about)?</summary>
         public static bool Can(NetPlayer p) => p != null && p.rig != null && World.I != null && World.I.synced
             && World.I.TinyState(p.OwnerClientId) != World.TinyCarried && World.I.RideOf(p.OwnerClientId) < 0
-            && !(World.I.InTown && World.I.VanSeatOf(p.OwnerClientId) >= 0);
+            && !(World.I.InTown && World.I.VanSeatOf(p.OwnerClientId) >= 0) && World.I.CartSeatOf(p.OwnerClientId) < 0;
 
         /// <summary>Somebody near who has a hand up and waits for yours (null = nobody).</summary>
         public static NetPlayer Waiting(NetPlayer me)

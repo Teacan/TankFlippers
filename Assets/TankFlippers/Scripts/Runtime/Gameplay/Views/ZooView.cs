@@ -7,10 +7,14 @@ namespace TF
     /// <summary>The living part of Wildwood Zoo (Locations.ZooHouse builds the pens): every animal wanders, grazes, swims or climbs in
     /// its own pen and comes over to have a look when a player stands at the fence. Runs on every peer for itself (nothing to
     /// sync), also when the zoo is only seen from the town; far away it sleeps.</summary>
-    public class ZooView : MonoBehaviour
+    public partial class ZooView : MonoBehaviour
     {
         public static ZooView I;
-        public enum Mode { Walk, Bathe, Wade, Waddle, Swim, Climb, Peek, Sit, Perch }
+
+        public enum Mode
+        {
+            Walk, Bathe, Wade, Waddle, Swim, Climb, Peek, Sit, Perch, Cruise, Show, Soak, Paddle, Fish, Fly
+        }
 
         public class Beast
         {
@@ -24,15 +28,32 @@ namespace TF
             public bool walking;
             public float t, phase, blend, down, downTo, lie, lieTo, ph, cool, act;
             public List<Vector3> perches;
-            public int at, to;
+            /// <summary>Which perches are joined by a branch (null = it leaps wherever it likes).</summary>
+            public List<(int a, int b)> ways;
+            public int at, to, to0 = -1;
             public float hop = -1f;
+            // (the ones from Blender: up on the hind legs, a fan opened, the landing of a leap)
+            public float stand, standT, fan, fanT, soft;
+            /// <summary>What it plays with (a sea lion's ball), whom it follows (a duckling).</summary>
+            public Transform prop;
+            public Beast leader;
+            /// <summary>Lives outside, among the visitors (a peacock).</summary>
+            public bool free;
+            /// <summary>Walks about in its area (the others sit, climb, swim their round or stay by their hole).</summary>
+            public bool Roams => mode == Mode.Walk || mode == Mode.Bathe || mode == Mode.Wade || mode == Mode.Waddle;
         }
 
         public readonly List<Beast> beasts = new List<Beast>();
         readonly List<(Transform tf, float ph, float amp)> swings = new List<(Transform, float, float)>();
+        readonly List<(Transform tf, float ph, float amp)> bobs = new List<(Transform, float, float)>();
+        readonly List<(Transform tf, Vector3 axis, float speed, Quaternion rest)> spins =
+            new List<(Transform, Vector3, float, Quaternion)>();
+        readonly List<(Transform tf, float ph)> rides = new List<(Transform, float)>();
+        readonly List<Vector3> steams = new List<Vector3>();
         readonly List<(Transform tf, float ph)> ripples = new List<(Transform, float)>();
         Transform root, pen;
         bool live, near = true;
+        int frame;
         float lodT, t, hello;
         System.Random r = new System.Random(77);
 
@@ -49,11 +70,25 @@ namespace TF
         float R(float a, float b) => a + (b - a) * (float)r.NextDouble();
 
         // ------------------------------------------------------------------ who lives here
+        /// <summary>Where the pen that is being built stands: everything given to Add and Ripple is moved by this much.</summary>
+        public Vector3 Shift;
+
+        public List<Vector3> Shifted(List<Vector3> l)
+        {
+            var o = new List<Vector3>();
+            foreach (var p in l) o.Add(p + Shift);
+            return o;
+        }
+
         /// <summary>An animal in its pen (root-local rect, floor height y). Keep-outs are (x, z, radius).</summary>
         public Beast Add(Kind k, Mode m, Rect area, float y = 0f, float scale = 1f, List<Vector3> no = null, Vector3? start = null,
-            float yaw = float.NaN)
+            float yaw = float.NaN, int coat = 0)
         {
-            var b = new Beast { g = ZooArt.Build(k, pen, scale), mode = m, area = area, y = y, no = no ?? new List<Vector3>(),
+            y += Shift.y;
+            area.position += new Vector2(Shift.x, Shift.z);
+            var keep = new List<Vector3>();
+            if (no != null) foreach (var n in no) keep.Add(new Vector3(n.x + Shift.x, n.y + Shift.z, n.z));
+            var b = new Beast { g = ZooArt.Build(k, pen, scale, coat), mode = m, area = area, y = y, no = keep,
                 ph = R(0, 60f), t = R(0.5f, 6f), cool = R(4f, 20f) };
             (b.speed, b.turn, b.amp, b.radius) = k == Kind.Elephant ? (0.95f, 38f, 15f, 1.7f)
                 : k == Kind.Giraffe ? (1.1f, 45f, 13f, 1.3f)
@@ -63,9 +98,10 @@ namespace TF
                 : k == Kind.Hippo ? (0.5f, 40f, 16f, 1.5f)
                 : k == Kind.Flamingo ? (0.35f, 70f, 14f, 0.4f)
                 : k == Kind.Penguin ? (0.45f, 150f, 0f, 0.3f) : k == Kind.Tortoise ? (0.12f, 20f, 16f, 0.7f) : (0.5f, 90f, 0f, 0.3f);
+            if (ZooArt.FromBlender(k)) (b.speed, b.turn, b.amp, b.radius) = ZooArt.Moves(k);
             b.speed *= Mathf.Sqrt(scale);
             b.radius *= scale;
-            b.pos = start ?? Spot(b);
+            b.pos = start.HasValue ? start.Value + Shift : Spot(b);
             b.pos.y = y;
             b.yaw = float.IsNaN(yaw) ? R(0, 360f) : yaw;
             b.goal = b.pos;
@@ -78,13 +114,36 @@ namespace TF
         /// <summary>Something hanging that swings (a tyre on its rope).</summary>
         public void Swing(Transform tf, float amp) => swings.Add((tf, R(0, 6f), amp));
 
+        /// <summary>Something that turns and turns (a wind wheel, a carousel): degrees per second.</summary>
+        public void Spin(Transform tf, Vector3 axis, float speed) => spins.Add((tf, axis, speed, tf.localRotation));
+
+        /// <summary>A carousel animal on its pole, up and down.</summary>
+        public void Ride(Transform tf, float ph) => rides.Add((tf, ph));
+
+        /// <summary>Steam rises here (only while somebody is close enough to see it).</summary>
+        public void Steam(Vector3 at) => steams.Add(at + Shift);
+
+        /// <summary>A thing the animals play with, and an empty spot things can hang on.</summary>
+        public Transform Prop(string name, MB mb) => Mats.MakeObj(name, mb.ToMesh(name), Mats.Vertex, pen).transform;
+
+        public Transform Holder(Vector3 at)
+        {
+            var t = new GameObject("Holder").transform;
+            t.SetParent(pen, false);
+            t.localPosition = at + Shift;
+            return t;
+        }
+
+        /// <summary>Something that floats: it rolls a little and turns on the spot.</summary>
+        public void Bob(Transform tf, float amp) => bobs.Add((tf, R(0, 6f), amp));
+
         /// <summary>A ring that keeps spreading on a water surface.</summary>
         public void Ripple(Vector3 at, float size)
         {
             var mb = new MB();
             mb.Torus(Vector3.zero, 1f, 0.02f, 28, 4, Mats.C32("e6f8ff"));
             var go = Mats.MakeObj("Ripple", mb.ToMesh("ripple"), Mats.Vertex, pen, false);
-            go.transform.localPosition = at;
+            go.transform.localPosition = at + Shift;
             go.transform.localScale = new Vector3(size, 0.3f, size);
             ripples.Add((go.transform, R(0, 1f)));
         }
@@ -165,7 +224,7 @@ namespace TF
             if (lodT <= 0)
             {
                 lodT = 0.4f;
-                bool n = cam == null || (cam.transform.position - root.TransformPoint(new Vector3(0, 0, 5f))).sqrMagnitude < 150f * 150f;
+                bool n = cam == null || (cam.transform.position - root.TransformPoint(new Vector3(0, 0, 14f))).sqrMagnitude < 170f * 170f;
                 if (n != near) { near = n; pen.gameObject.SetActive(n); }
             }
             if (!near) return;
@@ -176,10 +235,32 @@ namespace TF
                 var g = root.InverseTransformPoint(cam.transform.position);
                 if (g.y < 8f) guest = new Vector3(g.x, 0, g.z);
             }
-            foreach (var b in beasts) Live(b, dt, guest);
+            frame++;
+            for (int i = 0; i < beasts.Count; i++)
+            {
+                // far away every third picture is enough
+                var b = beasts[i];
+                if (!guest.HasValue || (guest.Value - b.pos).sqrMagnitude < 45f * 45f) Live(b, dt, guest);
+                else if ((frame + i) % 3 == 0) Live(b, dt * 3f, guest);
+            }
+            Salmons();
             foreach (var s in swings)
                 s.tf.localRotation = Quaternion.Euler(Mathf.Sin(t * 1.7f + s.ph) * s.amp, Mathf.Sin(t * 0.5f + s.ph) * 20f,
                     Mathf.Cos(t * 1.3f + s.ph) * s.amp * 0.3f);
+            foreach (var (tf, axis, speed, rest) in spins)
+                tf.localRotation = rest * Quaternion.AngleAxis(Mathf.Repeat(t * speed, 360f), axis);
+            foreach (var (tf, ph) in rides) tf.localPosition = Vector3.up * (0.28f + Mathf.Sin(t * 1.5f + ph) * 0.24f);
+            Steaming(dt, guest);
+            Flutter(guest);
+            Cabins(dt);
+            Round(dt);
+            Guide();
+            foreach (var (tf, ph, amp) in bobs)
+            {
+                tf.localRotation = Quaternion.Euler(Mathf.Sin(t * 0.9f + ph) * amp * 0.6f, Mathf.Sin(t * 0.23f + ph) * amp * 3f,
+                    Mathf.Sin(t * 1.3f + ph * 2f) * amp);
+                tf.localPosition = Vector3.up * (Mathf.Sin(t * 1.1f + ph) * 0.02f);
+            }
             foreach (var (tf, ph) in ripples)
             {
                 float k = Mathf.Repeat(t * 0.3f + ph, 1f);
@@ -202,6 +283,12 @@ namespace TF
             switch (b.mode)
             {
                 case Mode.Swim: Swim(b, time); return;
+                case Mode.Cruise: Cruise(b, dt, time, guest.HasValue && Off(b, guest.Value) < 16f); return;
+                case Mode.Show: Perform(b, dt, time, guest, guest.HasValue && Off(b, guest.Value) < 12f); return;
+                case Mode.Soak: Soak(b, time, guest, close); return;
+                case Mode.Paddle: Paddle(b, dt, time); return;
+                case Mode.Fish: Fisher(b, dt, time); return;
+                case Mode.Fly: Fly(b, time); return;
                 case Mode.Climb: Climb(b, dt, time, guest, close); return;
                 case Mode.Peek: Peek(b, dt, time, guest, close); return;
                 case Mode.Sit: // the panda has his bamboo, nothing else matters
@@ -228,6 +315,7 @@ namespace TF
             }
             // ---- walkers
             b.cool -= dt;
+            bool hopper = g.kind == Kind.Kangaroo || g.kind == Kind.KangarooMum;
             if (b.walking)
             {
                 var to = b.goal - b.pos;
@@ -237,7 +325,7 @@ namespace TF
                 {
                     b.walking = false;
                     b.t = R(3f, 10f);
-                    bool lion = g.kind == Kind.Lion || g.kind == Kind.Lioness;
+                    bool lion = g.kind == Kind.Lion || g.kind == Kind.Lioness || g.kind == Kind.Tiger || g.kind == Kind.Capybara;
                     if (close && b.t < 9f) { b.t = R(4f, 7f); b.downTo = 0; }
                     else
                     {
@@ -251,9 +339,11 @@ namespace TF
                     b.yaw = Mathf.MoveTowardsAngle(b.yaw, want, b.turn * dt);
                     float sp = b.lie > 0.1f ? 0 : b.speed * Mathf.Clamp01(1.15f - off / 60f) * (b.mode == Mode.Bathe ? 0.6f : 1f);
                     if (off > 60f) sp = b.lie > 0.1f ? 0 : b.speed * 0.12f;
+                    if (hopper) sp *= Leap(b.phase) > 0 ? 1.3f : 0.15f;
                     b.pos += Quaternion.Euler(0, b.yaw, 0) * Vector3.forward * (sp * dt);
                     float stride = b.amp > 1f ? 4f * g.legLen * g.tf.localScale.y * Mathf.Sin(b.amp * Mathf.Deg2Rad) : 0.3f;
-                    b.phase += Mathf.Max(sp, b.speed * 0.4f * Mathf.Clamp01(off / 40f)) * dt / stride;
+                    if (hopper) b.phase += dt / (Leap(b.phase) > 0 ? 0.62f : 0.5f);
+                    else b.phase += Mathf.Max(sp, b.speed * 0.4f * Mathf.Clamp01(off / 40f)) * dt / stride;
                 }
             }
             else
@@ -285,6 +375,7 @@ namespace TF
             }
             b.act = Mathf.Lerp(b.act, look, dt * 3f);
             float idle = Mathf.Sin(time * 0.43f) * 14f * (1f - D);
+            if (g.bl != null) { Animal(b, dt, time, L, D, w, idle, guest, close); return; }
             if (g.tail != null) g.tail.localRotation = Quaternion.Euler(Mathf.Sin(time * 1.1f) * 5f, 0, Mathf.Sin(time * 1.9f) * 16f);
             if (g.kind == Kind.Penguin)
             {
@@ -420,43 +511,38 @@ namespace TF
                     var d = guest.Value - b.pos;
                     b.yaw = Mathf.MoveTowardsAngle(b.yaw, Mathf.Atan2(d.x, d.z) * Mathf.Rad2Deg, 160f * dt);
                 }
+                if (g.bl != null)
+                {
+                    Resting(b, time, scratch);
+                    if (b.t <= 0) NextPerch(b, close);
+                    return;
+                }
                 g.armR.localRotation = Quaternion.Euler(-scratch * (105f + Mathf.Sin(time * 16f) * 12f), 0, 0);
                 g.armL.localRotation = Quaternion.Euler(-12f + Mathf.Sin(time) * 6f, 0, 0);
                 g.head.localRotation = Quaternion.Euler(Mathf.Sin(time * 1.3f) * 7f, Mathf.Round(Mathf.Sin(time * 0.7f) * 1.6f) * 28f,
                     scratch * 14f);
                 g.body.localRotation = Quaternion.identity;
                 g.body.localScale = Vector3.one;
-                if (b.t <= 0)
-                {
-                    for (int i = 0; i < 12; i++)
-                    {
-                        int k = r.Next(b.perches.Count);
-                        float d = (b.perches[k] - b.pos).magnitude;
-                        if (k == b.at || d > 4.2f) continue;
-                        bool busy = false;
-                        foreach (var o in beasts) if (o != b && o.mode == Mode.Climb && (o.at == k || o.hop >= 0 && o.to == k)) busy = true;
-                        if (busy) continue;
-                        b.to = k;
-                        b.hop = 0;
-                        break;
-                    }
-                    b.t = R(1.5f, 7f);
-                    if (close && b.hop >= 0 && r.NextDouble() < 0.18) Sfx.At(SfxId.Chatter, g.tf.position, 0.4f, R(0.9f, 1.25f));
-                }
+                if (b.t <= 0) NextPerch(b, close);
             }
             else
             {
                 Vector3 p = b.perches[b.at], q = b.perches[b.to];
                 float d = (q - p).magnitude;
-                b.hop += dt / (0.35f + d * 0.13f);
+                bool walks = b.ways != null;
+                b.hop += dt / (walks ? 0.15f + d * 1.15f : 0.35f + d * 0.13f);
                 float k = Mathf.Clamp01(b.hop);
-                b.pos = Vector3.Lerp(p, q, k) + Vector3.up * (Mathf.Sin(k * Mathf.PI) * (0.35f + d * 0.16f));
+                b.pos = Vector3.Lerp(p, q, k) + Vector3.up * (walks ? 0 : Mathf.Sin(k * Mathf.PI) * (0.35f + d * 0.16f));
                 var flat = q - p;
                 if (flat.x * flat.x + flat.z * flat.z > 0.01f)
                     b.yaw = Mathf.MoveTowardsAngle(b.yaw, Mathf.Atan2(flat.x, flat.z) * Mathf.Rad2Deg, 720f * dt);
-                g.armL.localRotation = g.armR.localRotation = Quaternion.Euler(-150f * Mathf.Sin(k * Mathf.PI), 0, 0);
-                g.body.localRotation = Quaternion.Euler(28f * Mathf.Sin(k * Mathf.PI), 0, 0);
-                g.body.localScale = new Vector3(1, 1f + 0.14f * Mathf.Sin(k * Mathf.PI), 1);
+                if (g.bl != null) Climbing(b, q - p, k);
+                else
+                {
+                    g.armL.localRotation = g.armR.localRotation = Quaternion.Euler(-150f * Mathf.Sin(k * Mathf.PI), 0, 0);
+                    g.body.localRotation = Quaternion.Euler(28f * Mathf.Sin(k * Mathf.PI), 0, 0);
+                    g.body.localScale = new Vector3(1, 1f + 0.14f * Mathf.Sin(k * Mathf.PI), 1);
+                }
                 if (b.hop >= 1f)
                 {
                     b.at = b.to;
@@ -464,9 +550,40 @@ namespace TF
                     b.pos = q;
                 }
             }
-            g.tail.localRotation = Quaternion.Euler(Mathf.Sin(time * 1.6f) * 10f, Mathf.Sin(time * 1.1f) * 22f, 0);
+            if (g.tail != null) g.tail.localRotation = Quaternion.Euler(Mathf.Sin(time * 1.6f) * 10f, Mathf.Sin(time * 1.1f) * 22f, 0);
             g.tf.localPosition = b.pos;
             g.tf.localRotation = Quaternion.Euler(0, b.yaw, 0);
+        }
+
+        /// <summary>Off to another place within reach where nobody sits.</summary>
+        void NextPerch(Beast b, bool close)
+        {
+            for (int i = 0; i < 16; i++)
+            {
+                int k = r.Next(b.perches.Count);
+                if (b.ways != null)
+                {
+                    var (p, q) = b.ways[r.Next(b.ways.Count)];
+                    // (looked for along the branches; mostly straight on, seldom back)
+                    k = -1;
+                    foreach (var (x, y) in b.ways)
+                        if ((x == b.at || y == b.at) && r.NextDouble() < (x + y - b.at == b.to0 ? 0.08 : 0.5)) k = x + y - b.at;
+                    if (k < 0) continue;
+                }
+                float d = (b.perches[k] - b.pos).magnitude;
+                if (k == b.at || d > 4.2f) continue;
+                bool busy = false;
+                foreach (var o in beasts)
+                    if (o != b && o.mode == Mode.Climb && o.perches.Count == b.perches.Count && (o.at == k || o.hop >= 0 && o.to == k))
+                        busy = true;
+                if (busy) continue;
+                b.to = k;
+                b.to0 = b.at;
+                b.hop = 0;
+                break;
+            }
+            b.t = b.ways != null ? r.NextDouble() < 0.72 ? 0f : R(4f, 14f) : b.g.bl != null ? R(3f, 14f) : R(1.5f, 7f);
+            if (close && b.hop >= 0 && r.NextDouble() < 0.18) Sfx.At(SfxId.Chatter, b.g.tf.position, 0.4f, R(0.9f, 1.25f));
         }
 
         void Peek(Beast b, float dt, float time, Vector3? guest, bool close)

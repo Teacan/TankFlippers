@@ -1,6 +1,7 @@
 """What fills the big halls of the job houses, part two (models H…, 2026-12-25): the aquariums, the water park, the lighthouse, the zoo.
 Metres, front = +y, standing on z = 0, the origin in the middle of the floor."""
 from h_halls import *
+from tflib import _out
 
 STONE, STONE2, SEA, YELLOW = "#8a8f98", "#6e747e", "#58c0d8", "#ffcf3a"
 
@@ -796,4 +797,111 @@ def eggs():
     for s in (-1, 1):
         eye(m, (0.24 + s * 0.036, 0.17, 0.668), 0.03, (0.3, 1, 0))
         m.add(cone((0.24 + s * 0.09, 0.15, 0.665), (0.24 + s * 0.12, 0.13, 0.7), 0.014, 4), INK)
+    return prop(m, "halls")
+
+
+def dig():
+    """A sandpit with half a dinosaur in it: skull, spine and ribs come out of the sand, one short arm waves. Bucket, brush and trowel lie
+    where somebody was called to lunch. 2.6 x 1.8, the frame 0.3 high, the skull 0.72."""
+    m = Model("HDig")
+    A, B, BONE, BONE2 = 1.3, 0.9, "#f4e9cf", "#cdb98e"
+    for s in (-1, 1):
+        box(m, (0, s * (B - 0.06), 0.15), (A, 0.06, 0.15), "#b07a48", 0.025)
+        box(m, (s * (A - 0.06), 0, 0.15), (0.06, B - 0.12, 0.15), "#a06c3e", 0.025)
+        for t in (-1, 1):
+            box(m, (s * (A - 0.07), t * (B - 0.07), 0.18), (0.09, 0.09, 0.18), "#7c4f2c", 0.03)
+    # the sand: heaped up at the edges, swept away round the bones
+    nx, ny = 44, 30
+    X, Y = np.meshgrid(np.linspace(-A + 0.1, A - 0.1, nx), np.linspace(-B + 0.1, B - 0.1, ny), indexing="ij")
+    P = np.stack([X, Y, np.zeros_like(X)], -1).reshape(-1, 3)
+    spine = lambda x: 0.08 + 0.16 * np.sin(1.7 * x + 0.4)
+    near = np.abs(P[:, 1] - spine(P[:, 0]))
+    P[:, 2] = 0.2 + 0.05 * fbm(P, 2.6, 4) - 0.075 * sstep(0.5, 0.2, near) + 0.05 * sstep(0.62, 0.8, np.abs(P[:, 1]))
+    P[:, 2] += 0.12 * np.exp(-((P[:, 0] + 0.75) ** 2 + (P[:, 1] + 0.5) ** 2) / 0.05)
+    T = grid_tris(nx, ny)
+    N = normals(P, T)
+    if N[:, 2].mean() < 0:
+        N, T = -N, T[:, ::-1].copy()
+    # (a closed heap: a skirt down to the floor behind the frame, and a lid below)
+    G = np.arange(nx * ny).reshape(nx, ny)
+    rim = np.concatenate([G[:, 0], G[-1, 1:], G[-2::-1, -1], G[0, -2:0:-1]])
+    k, low = len(rim), P[rim] * V(1, 1, 0) + V(0, 0, 0.03)
+    side = np.array([t for i in range(k) for t in ((i, i + k, (i + 1) % k), ((i + 1) % k, i + k, (i + 1) % k + k))])
+    SP = np.vstack([P[rim], low])
+    SN = SP * V(1, 1, 0)
+    SN /= np.linalg.norm(SN, axis=1, keepdims=True)
+    m.add((SP, _out(SP, side, SN).astype(np.int32), SN), "#d2ab6a")
+    fan = np.array([(i, (i + 1) % k, k) for i in range(k)])
+    BP = np.vstack([low, V(0, 0, 0.03)[None]])
+    BN = np.tile(V(0, 0, -1.0), (k + 1, 1))
+    m.add((BP, _out(BP, fan, BN).astype(np.int32), BN), "#d2ab6a")
+    m.add((P, T.astype(np.int32), N), lambda P, N: mix(mix(full("#e8c98c", P), "#d2ab6a", sstep(0.45, 0.65, noise(P, 9, 2))), "#b98f56",
+        sstep(0.19, 0.13, P[:, 2])))
+    z = lambda x: 0.21 + 0.035 * math.cos(3 * x)
+    # the spine, down to the tip of the tail, and its thorns
+    xs = np.linspace(-1.02, 0.5, 15)
+    for i, x in enumerate(xs):
+        r = 0.026 + 0.03 * sstep(-1.05, -0.1, x)
+        m.add(sphere((x, spine(x), z(x)), (r * 1.15, r, r), 6, 8), BONE)
+        if i > 2:
+            m.add(cone((x, spine(x), z(x) + r * 0.6), (x - 0.03, spine(x), z(x) + r * 2.4), r * 0.55, 5), BONE2)
+    # ribs: out of the spine, over the sand and back into it
+    for i, x in enumerate((-0.32, -0.19, -0.06, 0.07, 0.2)):
+        w = (0.2, 0.27, 0.31, 0.3, 0.24)[i]
+        for s in (-1, 1):
+            q = [(x - 0.02 * k / 6, spine(x) + s * w * math.sin(k / 6 * 1.75), z(x) + 0.15 * math.sin(k / 6 * math.pi) - 0.1 * (k / 6) ** 2) for k in range(7)]
+            m.add(tube(q, np.interp(np.linspace(0, 1, 7), (0, 0.5, 1), (0.026, 0.024, 0.014)), 7), BONE)
+    # the skull looks up: is it lunch time already?
+    b = Body()
+    R = rot(0, -16, 14)
+    C = V(0.72, 0.2, 0.42)
+    at = lambda x, y, zz: tuple(C + R @ V(x, y, zz))
+    b.ell(at(-0.06, 0, 0.06), (0.17, 0.145, 0.14), 0.02, R=R)
+    b.chain([at(0.02, 0, 0.03), at(0.3, 0, -0.01)], [0.115, 0.085], 0.05, flat=(2, 0.85))
+    b.chain([at(-0.14, 0.09, -0.02), at(-0.12, 0.1, -0.13)], [0.045, 0.035], 0.04)
+    b.chain([at(-0.14, -0.09, -0.02), at(-0.12, -0.1, -0.13)], [0.045, 0.035], 0.04)
+    for s in (-1, 1):
+        b.ell(at(0.0, s * 0.125, 0.08), 0.062, 0.015, cut=True)
+        b.ell(at(-0.15, s * 0.15, 0.02), (0.05, 0.05, 0.04), 0.015, cut=True)
+        b.ell(at(0.34, s * 0.05, 0.05), 0.024, 0.01, cut=True)
+    m.body(b, lambda P, N, t: mix(full(BONE, P), BONE2, sstep(0.55, 0.7, noise(P, 14, 5))), 0.014, 1500, 1.0)
+    j = Body()
+    for s in (-1, 1):
+        j.chain([at(-0.13, s * 0.1, -0.16), at(0.05, s * 0.085, -0.21), at(0.28, s * 0.035, -0.17)], [0.04, 0.038, 0.034], 0.03)
+    m.body(j, BONE, 0.014, 500, 1.0)
+    for s in (-1, 1):
+        # eye sockets that still manage to look surprised
+        m.add(sphere(at(0.0, s * 0.088, 0.08), 0.052, 7, 10), "#33261a")
+        m.add(sphere(at(0.022, s * 0.128, 0.098), 0.017, 6, 8), "#fff6dc")
+        for k in range(6):
+            x = 0.06 + k * 0.05
+            y = s * (0.088 - 0.028 * (k / 5) ** 2)
+            m.add(cone(at(x, y, -0.05), at(x, y, -0.05 - (0.062, 0.05, 0.07, 0.05, 0.062, 0.045)[k]), 0.018, 5), "#fffaf0")
+            if k % 2:
+                m.add(cone(at(x - 0.02, y * 0.86, -0.17), at(x - 0.02, y * 0.86, -0.115), 0.014, 5), "#fffaf0")
+    m.add(tube([(0.5, spine(0.5), z(0.5)), (0.58, 0.2, 0.33), tuple(C + R @ V(-0.17, 0, 0.0))], (0.05, 0.045, 0.045), 8), BONE)
+    # the famous little arm
+    arm = [(0.33, -0.19, 0.16), (0.37, -0.25, 0.32), (0.45, -0.27, 0.44)]
+    m.add(tube(arm[:2], (0.024, 0.02), 7), BONE)
+    m.add(tube(arm[1:], (0.02, 0.017), 7), BONE)
+    m.add(sphere(arm[1], 0.03, 6, 8), BONE)
+    for a in (-0.5, 0.45):
+        m.add(cone(arm[2], (0.45 + 0.09 * math.sin(a) + 0.02, -0.27, 0.44 + 0.1 * math.cos(a)), 0.016, 5), "#fffaf0")
+    # tools: a bucket with sand, a brush, a trowel stuck in the heap
+    m.add(lathe([(0.001, 0.0), (0.085, 0.0), (0.115, 0.17), (0.125, 0.175), (0.125, 0.19), (0.105, 0.19), (0.1, 0.15), (0.001, 0.17)], 18,
+        (0.98, -0.52, 0.2)), lambda P, N: mix(full("#e2543e", P), "#e8c98c", (np.hypot(P[:, 0] - 0.98, P[:, 1] + 0.52) < 0.101) * (P[:, 2] > 0.33)))
+    m.add(tube([(0.98 + 0.118 * math.cos(q), -0.52 - 0.05 * math.sin(q), 0.385 + 0.1 * math.sin(q)) for q in np.linspace(0, math.pi, 9)], 0.007, 5),
+        "#f4ead2")
+    Q = rot(0, 0, 28)
+    box(m, (0.38, -0.6, 0.232), (0.11, 0.018, 0.014), "#3a7ac0", 0.012, Q)
+    box(m, tuple(V(0.38, -0.6, 0.232) + Q @ V(0.15, 0, 0)), (0.05, 0.034, 0.013), "#f0dfb0", 0.008, Q)
+    m.add(tube([(-0.75, -0.5, 0.33), (-0.79, -0.52, 0.47)], 0.009, 6), "#8a8f98")
+    m.add(tube([(-0.79, -0.52, 0.46), (-0.825, -0.54, 0.585)], (0.02, 0.024), 9), "#3a9a6a")
+    # string on pegs, very scientific
+    pegs = [(-1.05, 0.62), (-0.1, 0.64), (0.95, 0.6)]
+    for x, y in pegs:
+        m.add(cone((x, y, 0.44), (x, y, 0.16), 0.02, 6), "#b07a48")
+        m.add(sphere((x, y, 0.44), 0.024, 5, 7), "#ff7a3a")
+    for (a, c), (d, e) in zip(pegs[:-1], pegs[1:]):
+        m.add(tube([(a + (d - a) * t, c + (e - c) * t, 0.41 - 0.05 * math.sin(math.pi * t)) for t in np.linspace(0, 1, 7)], 0.005, 4), "#fff2d0")
     return prop(m, "halls")

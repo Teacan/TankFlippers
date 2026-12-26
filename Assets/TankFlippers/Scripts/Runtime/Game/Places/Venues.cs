@@ -179,7 +179,8 @@ namespace TF
                 bathWall = H("f4f0ea"), bathWall2 = H("dcd2c2"), bathFloorA = H("f4f2ee"), bathFloorB = H("bcae98"), tub = C("fbfaf6"),
                 vanity = C("1e2e3e"),
                 bedWall = H("e8dccc"), bedWall2 = H("d0bc98"), bedPattern = 2, carpetA = H("2a3a6a"), carpetB = H("1e2a50"),
-                bedPic = "lady", bedPicHigh = 0.95f, bathPic = "anemones", kitchenPic = "banana", bedDoor = "storm", kitchenDoor = "goldies",
+                bedPic = "lady", bedPicHigh = 0.95f, bathPic = "anemones", kitchenPic = "banana", bedDoor = "storm",
+                kitchenDoor = "goldies",
                 bathDoor = "lilies", sheet = C("2a3a6a"),
                 bedWood = C("3a2414"), wardrobe = C("4a2e1a"), trim = H("d4aa3a"),
             }, wing, 1616);
@@ -364,8 +365,9 @@ namespace TF
                 new Vector3(-10.4f, 0, 2.6f), new Vector3(-10.6f, 0, 0.6f),
                 new Vector3(2.8f, 0, 3.6f), new Vector3(-2.6f, 0, 0.0f), new Vector3(10.6f, 0, -2.0f), new Vector3(0, 0, 7.0f),
                 new Vector3(-6.0f, 0, 4.2f), new Vector3(6.0f, 0, -1.0f) });
-            info.visitors = 16;
+            info.visitors = 30;
             info.music = 2;
+            ZooHomes(root, info, rng);
         }
     }
 }

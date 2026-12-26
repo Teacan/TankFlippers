@@ -84,12 +84,21 @@ namespace TF
             Hook();
             NetBoot.LocalName = NetBoot.Sanitize(Options.Name);
             NetBoot.LocalChar = Options.Char;
-            if (!NetBoot.StartClient(ip, NetBoot.GamePort))
-            {
-                Menus.ShowError(NetBoot.LastError ?? "Could not connect.");
-                return;
-            }
+            joinIp = ip;
             Menus.ShowConnecting(ip);
+        }
+
+        /// <summary>Whom we are about to join. The town gets built first, a few steps per picture: built after connecting it froze this
+        /// PC for up to 15 s, and the host took the guest for gone.</summary>
+        static string joinIp;
+        public static bool Preparing => joinIp != null;
+
+        static void JoinStep()
+        {
+            if (!Locations.TownReady && Locations.Warm(40f)) return;
+            string ip = joinIp;
+            joinIp = null;
+            if (!NetBoot.StartClient(ip, NetBoot.GamePort)) Menus.ShowError(NetBoot.LastError ?? "Could not connect.");
         }
 
         static void OnFailed(string why)
@@ -186,6 +195,7 @@ namespace TF
 
         public static void Tick(float dt)
         {
+            if (joinIp != null) JoinStep();
             if (!NetBoot.IsServer || World.I == null) return;
             autosave += dt;
             if (autosave > 90f && World.I.locId == 0) { autosave = 0; Save(); }
@@ -195,6 +205,7 @@ namespace TF
         public static void Leave(bool save = true)
         {
             if (save) Save();
+            joinIp = null;
             Sfx.StopLoops();
             if (World.I != null)
             {

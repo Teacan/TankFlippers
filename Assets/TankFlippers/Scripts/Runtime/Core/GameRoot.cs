@@ -132,6 +132,9 @@ namespace TF
                 case "houses": yield return TestBot.Houses(); break;
                 case "venues": yield return TestBot.Venues(); break;
                 case "zoo": yield return TestBot.Zoo(); break;
+                case "cart": yield return TestBot.Cart(); break;
+                case "carthost": yield return TestBot.CartHost(); break;
+                case "cartjoin": yield return TestBot.CartJoin(); break;
                 case "photo": yield return TestBot.PhotoTest(); break;
                 case "meadow": yield return TestBot.MeadowTest(); break;
                 case "terrain": yield return TestBot.Terrain(); break;

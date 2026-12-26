@@ -13,13 +13,19 @@ namespace TF
         {
             for (int i = 0; i < s.parts.Length; i++)
             {
-                var d = ItemDB.ByModel(s.parts[i].m);
-                if (d == null) continue;
-                var p = S_SpawnProp(d.id, t.v.LocalToWorld(Scapes.Spot(s, i, t.v)), t.v.transform.rotation * s.Rot(i), false, t.id, -1,
-                    rng.Next(), dirt);
-                if (Rides.Floats(d.model)) { E(Op.PropContent).I(p.id).I(p.content).I(1); Commit(); }
-                if (job) jobDecorOrig[p.id] = d.id;
+                var p = S_ScapePart(t, s, i, dirt, rng);
+                if (job && p != null) jobDecorOrig[p.id] = p.def.id;
             }
+        }
+
+        PropRt S_ScapePart(TankRt t, ScapeDef s, int i, byte dirt, System.Random rng)
+        {
+            var d = ItemDB.ByModel(s.parts[i].m);
+            if (d == null) return null;
+            var p = S_SpawnProp(d.id, t.v.LocalToWorld(Scapes.Spot(s, i, t.v)), t.v.transform.rotation * s.Rot(i), false, t.id, -1,
+                rng.Next(), dirt);
+            if (Rides.Floats(d.model)) { E(Op.PropContent).I(p.id).I(p.content).I(1); Commit(); }
+            return p;
         }
 
         /// <summary>Server: a piece was set down in a tank. Does it float, does it finish a picture?</summary>

@@ -408,7 +408,8 @@ namespace TF
             {
                 if (p == null || n >= 5) continue;
                 var at = p.transform.position;
-                walkers[n++] = new Vector4(at.x, at.y, at.z, 0.55f * Mathf.Clamp(p.scale, 0.05f, 1f));
+                walkers[n++] = new Vector4(at.x, at.y, at.z, (CartDrive.I != null && World.I != null && World.I.CartSeatOf(p.OwnerClientId) >= 0 ? 1.3f : 0.55f)
+                    * Mathf.Clamp(p.scale, 0.05f, 1f));
             }
             var w = World.I;
             if (w != null && w.root != null)

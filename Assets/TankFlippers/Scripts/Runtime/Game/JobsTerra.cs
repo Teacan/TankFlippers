@@ -9,7 +9,10 @@ namespace TF
     {
         /// <summary>Places whose tanks can be terrariums (no ponds, no sushi bar, no show tanks as big as a bus: a gecko gets lost in
         /// there).</summary>
-        public static readonly int[] Places = { 1, 2, 3, 4, 6, 7 };
+        public static readonly int[] Places = { 1, 2, 3, 4, 6, 7, 17 };
+
+        /// <summary>Square metres of terrarium (the zoo has houses of their own for them).</summary>
+        static float Area(int loc, bool viv = false) => loc != 17 ? Jobs.Area(loc) : viv ? 2.4f : 10f;
         public static bool Can(int loc) => System.Array.IndexOf(Places, loc) >= 0;
 
         public static Biome BiomeOf(JobOffer j)
@@ -34,6 +37,7 @@ namespace TF
             { 4, new[] { "Mum, He's Out Again!", "Who Fed Him Pizza?", "Show and Tell Emergency" } },
             { 6, new[] { "Dragons for Lady Goldfinch", "Cold Blood, Old Money", "The Orangery Wing" } },
             { 7, new[] { "Cold-Blooded Research", "Specimen 12 Is Shedding", "Do Not Lick the Specimens" } },
+            { 17, new[] { "Dragon Day at the Zoo", "The Terrarium House Reopens", "Lizards Before Lunch", "Night Shift at Noon" } },
         };
         static readonly Dictionary<int, string[]> Blurbs = new Dictionary<int, string[]>
         {
@@ -49,6 +53,8 @@ namespace TF
                 "Jenkins refuses to go near the glass. Something in there winked at him." } },
             { 7, new[] { "Dr. Kraken now studies animals that breathe air. Mostly. Wear gloves.",
                 "One of them glows, one of them hums and the glass is opaque. The doctor blames the budget." } },
+            { 17, new[] { "The Terrarium House opens at ten, and nobody can see the dragons. They can see us, and they are not impressed.",
+                "Keeper Moss swears the glass was clear before the school trip. All four hundred noses of it." } },
         };
         static readonly string[] SetupTitles = { "A Desert in the Living Room", "Some Rain Required", "Home, Sweet Habitat",
             "Bare Glass, Big Plans", "Jungle in a Box" };
@@ -93,7 +99,7 @@ namespace TF
             j.tasks = t;
             int nt = 0;
             for (int i = 0; i < (int)Task.Count; i++) if (j.Has((Task)i)) nt++;
-            float area = Jobs.Area(loc);
+            float area = Area(loc);
             bool venue = Locations.IsVenue(loc);
             j.fish = Mathf.Clamp(Mathf.RoundToInt(area * (venue ? 0.6f : 1.3f) + rng.Next(0, 3)), 1, venue ? 12 : 7);
             j.pay = Mathf.RoundToInt((75 + def.level * 60 + nt * 20 + area * 42) * (0.9f + (float)rng.NextDouble() * 0.3f)
@@ -131,7 +137,7 @@ namespace TF
             {
                 foreach (var x in l) j.tasks |= 1 << (int)x;
             }
-            float area = Jobs.Area(loc), first = s.size.x * s.size.z;
+            float area = Area(loc, true), first = s.size.x * s.size.z;
             bool venue = Locations.IsVenue(loc);
             int others = loc <= 3 ? 0 : Mathf.Clamp(Mathf.RoundToInt((area - first) * (venue ? 0.5f : 1f)), 0, 6);
             j.fish = s.fish.Length + others;
@@ -178,7 +184,7 @@ namespace TF
                 j.tasks |= 1 << (int)x;
             j.dirt = 70;
             j.decorWanted = 3 + rng.Next(0, 3);
-            float area = Jobs.Area(loc);
+            float area = Area(loc);
             j.fish = Mathf.Clamp(Mathf.RoundToInt(area * (Locations.IsVenue(loc) ? 0.5f : 1.1f) + rng.Next(1, 3)), 1,
                 Locations.IsVenue(loc) ? 10
                     : 6);
@@ -258,6 +264,9 @@ namespace TF
                 "It matches the curtains. That's why I bought it." } },
             { 7, new[] { "Do not lick the specimens. I will not say it again.", "That one has learned to open doors. Hm.",
                 "It sheds every Tuesday. We don't know why." } },
+            { 17, new[] { "That one's a stick. No. No, it isn't.", "He's not dead, he's basking. He's been basking since May.",
+                "Count them when you're done. There should be as many as before. Roughly.",
+                "The cart is for the gear. Not for racing. I saw you." } },
         };
         public static string Line(JobOffer j, System.Random r) => Text(j, Lines, r);
     }
@@ -351,19 +360,40 @@ namespace TF
 
         public static Vector3 TestTerraSpot(System.Random rng, TankView v, int k, int n) => TerraSpot(rng, v, k, n);
 
+        /// <summary>Server: piece k of n in a terrarium: something big, a bowl, plants (null = there is no such piece).</summary>
+        PropRt TerraPiece(TankRt t, Biome biome, int k, int n, byte dirt, System.Random rng)
+        {
+            var pm = k == 0 ? TerraSets.BigOne(biome, rng)
+                : k == 1 ? TerraSets.Bowl(biome, rng)
+                : k % 5 == 4 && t.v.spec.size.x > 1.5f ? TerraSets.BigOne(biome, rng)
+                : TerraSets.SmallOne(biome, rng);
+            var d = ItemDB.ByModel(pm);
+            if (d == null) return null;
+            var lp = TerraSpot(rng, t.v, k, n);
+            lp.y = t.v.baseY - 0.01f;
+            lp = InFront(t.v, d, lp);
+            return S_SpawnProp(d.id, t.v.LocalToWorld(lp),
+                t.v.transform.rotation * Quaternion.Euler(0, k == 0 ? rng.Next(-25, 26) : rng.Next(360), 0), false, t.id, -1, rng.Next(),
+                dirt);
+        }
+
         void PopulateTerra(JobOffer j)
         {
             var rng = new System.Random(j.seed);
             var def = Locations.Def(j.loc);
-            var biome = TerraJobs.BiomeOf(j);
-            int maxR = Mathf.Clamp(def.level / 2, 0, 3), left = j.fish, broken = j.broken, junk = j.junk, slots = info.tankSlots.Count;
+            var ask = TerraJobs.BiomeOf(j);
+            int maxR = Mathf.Clamp(def.level / 2, 0, 3), left = j.fish, broken = j.broken, junk = j.junk;
+            var places = info.SlotsFor(j);
+            int slots = places.Count;
             int si = Scapes.For(j);
             var scape = si < 0 ? null : Scapes.All[si];
             for (int ti = 0; ti < slots; ti++)
             {
-                var slot = info.tankSlots[ti];
+                var slot = places[ti];
                 var spec = slot.spec;
                 spec.water = Water.Land;
+                // (the zoo's Terrarium House has a climate for every window; the vet always comes for one kind of animal)
+                var biome = slot.biome >= 0 && j.Ill == Ailment.None ? (Biome)slot.biome : ask;
                 spec.background = TerraWallPick(rng, biome, def.level);
                 spec.substrate = (spec.substrate & ~127) | TerraFloorPick(rng, biome, def.level, -1);
                 var sc = ti == 0 ? scape : null;
@@ -382,7 +412,8 @@ namespace TF
                 {
                     var ed = ItemDB.LandEquip(et, TerraTier(def.level));
                     if (ed == null) continue;
-                    bool bad = j.Ill == Ailment.Bone ? et == EquipType.Light : broken > 0 && (et == EquipType.AirPump || et == EquipType.Heater || rng.NextDouble() < 0.35);
+                    bool bad = j.Ill == Ailment.Bone ? et == EquipType.Light
+                        : broken > 0 && (et == EquipType.AirPump || et == EquipType.Heater || rng.NextDouble() < 0.35);
                     if (bad)
                     {
                         broken--;
@@ -401,25 +432,15 @@ namespace TF
                 if (sc != null) { nd = 0; S_Scape(t, sc, (byte)Mathf.Clamp(j.dirt + 20, 0, 255), rng); }
                 for (int k = 0; k < nd; k++)
                 {
-                    var pm = k == 0 ? TerraSets.BigOne(biome, rng)
-                        : k == 1 ? TerraSets.Bowl(biome, rng)
-                        : k % 5 == 4 && spec.size.x > 1.5f ? TerraSets.BigOne(biome, rng)
-                        : TerraSets.SmallOne(biome, rng);
-                    var d = ItemDB.ByModel(pm);
-                    if (d == null) continue;
-                    var lp = TerraSpot(rng, t.v, k, nd);
-                    lp.y = t.v.baseY - 0.01f;
-                    lp = InFront(t.v, d, lp);
-                    var dp = S_SpawnProp(d.id, t.v.LocalToWorld(lp),
-                        t.v.transform.rotation * Quaternion.Euler(0, k == 0 ? rng.Next(-25, 26) : rng.Next(360), 0), false, t.id, -1,
-                        rng.Next(), (byte)Mathf.Clamp(j.dirt + 20, 0, 255));
-                    jobDecorOrig[dp.id] = d.id;
+                    var dp = TerraPiece(t, biome, k, nd, (byte)Mathf.Clamp(j.dirt + 20, 0, 255), rng);
+                    if (dp != null) jobDecorOrig[dp.id] = dp.def.id;
                 }
                 if (viv)
                 {
                     var tenants = new List<FishSpecies>();
                     foreach (var who in sc.fish) if (FishDB.ByName(who) is FishSpecies w) tenants.Add(w);
-                    if (JobIll == Ailment.None && Oddball(new System.Random(j.seed * 7 + t.id), biome, true, spec.size, 0.15f, tenants) is FishSpecies guest)
+                    if (JobIll == Ailment.None
+                        && Oddball(new System.Random(j.seed * 7 + t.id), biome, true, spec.size, 0.15f, tenants) is FishSpecies guest)
                         tenants.Add(guest);
                     foreach (var w in tenants)
                     {
@@ -434,7 +455,7 @@ namespace TF
                 }
                 int nf = viv ? 0
                     : ti == slots - 1 ? left
-                    : Mathf.Min(left, Mathf.Max(1, Mathf.RoundToInt(left * spec.size.x / TotalWidth())));
+                    : Mathf.Min(left, Mathf.Max(1, Mathf.RoundToInt(left * spec.size.x / TotalWidth(j))));
                 left -= nf;
                 var folk = nf == 0 ? null : TerraFolk(rng, biome, spec.size, nf, maxR);
                 for (int k = 0; k < nf; k++)
@@ -480,11 +501,11 @@ namespace TF
             {
                 int now = t.v.spec.substrate & 63;
                 jobGravelOrig[t.id] = now;
-                S_SpawnProp(ItemDB.FloorItem(TerraFloorPick(rng, biome, def.level, now)), LoadSpot(loadNext++), LoadRot);
+                S_SpawnProp(ItemDB.FloorItem(TerraFloorPick(rng, TerraSets.OfFloor(now), def.level, now)), LoadSpot(loadNext++), LoadRot);
             }
             for (int k = 0; k < j.decorWanted; k++)
                 S_SpawnProp(ItemDB.Package, LoadSpot(loadNext++), LoadRot, false, -1, -1, 0, 0,
-                    ItemDB.ByModel(TerraSets.SmallOne(biome, rng)).id, 1);
+                    ItemDB.ByModel(TerraSets.SmallOne(ask, rng)).id, 1);
             JobPeople(j);
         }
 
@@ -493,14 +514,16 @@ namespace TF
             var rng = new System.Random(j.seed);
             var def = Locations.Def(j.loc);
             var biome = TerraJobs.BiomeOf(j);
-            int maxR = Mathf.Clamp(def.level / 2, 0, 3), left = j.fish, slots = info.tankSlots.Count;
+            int maxR = Mathf.Clamp(def.level / 2, 0, 3), left = j.fish;
+            var places = info.SlotsFor(j);
+            int slots = places.Count;
             Vector3 Next() => LoadSpot(loadNext++);
             int si = Scapes.For(j);
             var plan = si < 0 ? null : Scapes.All[si];
             for (int ti = 0; ti < slots; ti++)
             {
                 var sc = ti == 0 ? plan : null;
-                var slot = info.tankSlots[ti];
+                var slot = places[ti];
                 var spec = slot.spec;
                 spec.water = Water.Land;
                 spec.background = 0;
@@ -549,7 +572,7 @@ namespace TF
                     left = Mathf.Max(0, left - sc.fish.Length);
                     continue;
                 }
-                int nf = ti == slots - 1 ? left : Mathf.Min(left, Mathf.Max(1, Mathf.RoundToInt(left * spec.size.x / TotalWidth())));
+                int nf = ti == slots - 1 ? left : Mathf.Min(left, Mathf.Max(1, Mathf.RoundToInt(left * spec.size.x / TotalWidth(j))));
                 left -= nf;
                 if (nf <= 0) continue;
                 var folk = TerraFolk(rng, biome, spec.size, nf, maxR);

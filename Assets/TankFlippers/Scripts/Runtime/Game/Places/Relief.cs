@@ -23,7 +23,7 @@ namespace TF
         static bool planJobs;
         static readonly List<Pad> pads = new List<Pad>();
         static float[,] baseH;               // the smooth slope between everything, on a coarse lattice
-        const float BaseCell = 4f, BaseX0 = -200f, BaseX1 = 264f, BaseZ1 = 280f;
+        const float BaseCell = 4f, BaseX0 = -200f, BaseX1 = 328f, BaseZ1 = 280f;
         static float BaseZ0 => TownJobs ? CoastZ - 24f : -140f;
 
         /// <summary>The town's street network (built once; the layout never changes).</summary>
@@ -249,7 +249,7 @@ namespace TF
         // ------------------------------------------------------------------ the ground mesh of the town
         /// <summary>The part of the land drawn (and walked on) at full detail; the coarse land mesh starts at its edge.
         /// All four sides lie on the coarse lattice.</summary>
-        public const float TownX0 = -170f, TownX1 = 235f, TownZ1 = 187f;
+        public const float TownX0 = -170f, TownX1 = 300f, TownZ1 = 187f;
         static float TownZ0 => LandZ0;
         static bool InTownRect(float x, float z) => x >= TownX0 && x <= TownX1 && z >= TownZ0 && z <= TownZ1;
 

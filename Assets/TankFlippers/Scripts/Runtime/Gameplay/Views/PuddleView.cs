@@ -78,7 +78,7 @@ namespace TF
             var d = p - transform.position;
             d.y = 0;
             if (Mathf.Abs(p.y - transform.position.y) > 0.3f || d.magnitude > shown * 0.85f) return;
-            if (slipCd > 0 || pc.Speed < 4.2f || VanDrive.Seated) return;
+            if (slipCd > 0 || pc.Speed < 4.2f || VanDrive.Seated || CartDrive.Seated) return;
             if (Random.value > dt * 3.5f) return;
             slipCd = 4f;
             var fwd = pc.transform.forward;

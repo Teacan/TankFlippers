@@ -246,7 +246,7 @@ namespace TF
                     S_MoveFish(f, f.c, f.cid, a.pos);
                 }
             }
-            ClimateWarn(t, worst);
+            if (!t.show) ClimateWarn(t, worst);
         }
 
         /// <summary>How far a job's terrarium is from the climate its animals want (1 = just right). Once right it stays ticked

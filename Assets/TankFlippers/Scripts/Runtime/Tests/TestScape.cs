@@ -493,6 +493,7 @@ namespace TF
             yield return new WaitForSeconds(2.5f);
             PlayerTools.I.SetTool(ToolId.Brush);
             yield return FaceTank(t, 0.75f, 0.05f);
+            // (from out here the brush only gets at the glass: the dabs on the pieces are what a shrunk player's brush does in there)
             In.FakeLMB = true;
             var mine = new List<PropRt>();
             foreach (var p in World.I.props.Values) if (p.tank == t.id && p.slot < 0 && PropArt.IsNatural(p.def.model)) mine.Add(p);
@@ -502,6 +503,11 @@ namespace TF
                 var p = mine[(int)(k * 1.2f) % mine.Count];
                 PlayerController.I.LookAtPoint(p.v.col.bounds.center + PlayerController.I.transform.right * (Mathf.Sin(k * 14f) * 0.07f)
                     + Vector3.up * (0.03f * Mathf.Sin(k * 5f)));
+                var eye = PlayerController.Cam.transform.position;
+                var to = p.v.col.bounds.center + Random.insideUnitSphere * 0.12f - eye;
+                if (Physics.Raycast(eye, to.normalized, out var h, 3f, Layers.AimNoGlass, QueryTriggerInteraction.Ignore)
+                    && World.I.PropAt(h.collider) is PropRt q && q.tank == t.id && q.v.dirt != null)
+                    PlayerTools.I.Stamp(q.v.dirt, q.v.dirt.ToLocal(h.point), 0.05f, 60, -1);
                 yield return null;
             }
             In.FakeLMB = false;
@@ -511,6 +517,34 @@ namespace TF
             Log("client late sums " + ScapeSums(t, out _, out _));
             yield return new WaitForSeconds(3f);
             Application.Quit();
+        }
+
+        /// <summary>What stands between a player and the dirt that is left on a piece, most of it first.</summary>
+        static string InTheWay(PropRt p, TankRt t)
+        {
+            var ds = p.v.dirt;
+            var names = new Dictionary<string, int>();
+            int all = 0;
+            for (int z = 0; z < ds.nz; z++) for (int y = 0; y < ds.ny; y++) for (int x = 0; x < ds.nx; x++)
+            {
+                int d = ds.data[(z * ds.ny + y) * ds.nx + x];
+                if (d == 0) continue;
+                all += d;
+                var at = ds.rend.transform.TransformPoint(ds.min + Vector3.Scale(ds.size,
+                    new Vector3((x + 0.5f) / ds.nx, (y + 0.5f) / ds.ny, (z + 0.5f) / ds.nz)));
+                var eye = t.v.transform.TransformPoint(new Vector3(0, 0, t.v.spec.size.z * 0.5f + 0.6f));
+                eye.y = World.I.root.position.y + NetPlayer.EyeH;
+                string who = "nothing";
+                if (Physics.Raycast(eye, (at - eye).normalized, out var h, 2.4f, Layers.AimNoGlass, QueryTriggerInteraction.Ignore))
+                    who = World.I.PropAt(h.collider) is PropRt q ? q.def.name + (q.slot >= 0 ? " (gear)" : "") : h.collider.name;
+                names.TryGetValue(who, out int was);
+                names[who] = was + d;
+            }
+            var list = new List<string>(names.Keys);
+            list.Sort((a, b) => names[b].CompareTo(names[a]));
+            string s = "[";
+            foreach (var n in list) s += n + " " + Mathf.RoundToInt(names[n] * 100f / Mathf.Max(1, all)) + "% ";
+            return s.TrimEnd() + "] ";
         }
 
         static IEnumerator ScapeJobs()
@@ -557,7 +591,7 @@ namespace TF
                 w = World.I;
                 w.TestHoldNpc = true;
                 TankRt t = null;
-                foreach (var x in w.tanks.Values) if ((x.v.spec.size - s.size).magnitude < 0.03f) { t = x; break; }
+                foreach (var x in JobTanks()) if ((x.v.spec.size - s.size).magnitude < 0.03f) { t = x; break; }
                 if (t == null) { Bk(s.name + " is not at " + w.locId, false); continue; }
                 int here = 0;
                 foreach (var p in w.props.Values) if (p.tank == t.id && p.slot < 0 && PropArt.IsNatural(p.def.model)) here++;
@@ -581,7 +615,7 @@ namespace TF
                 foreach (var p in w.props.Values) if (p.tank == t.id && p.slot < 0 && !PropArt.IsNatural(p.def.model))
                     p.v.col.enabled = false;
                 Physics.SyncTransforms();
-                foreach (float far in new[] { 0.42f, 0.95f }) foreach (float sx in new[] { -0.65f, -0.2f, 0.2f, 0.65f })
+                foreach (float far in new[] { 0.35f, 0.6f, 0.95f }) for (float sx = -0.8f; sx < 0.81f; sx += 0.2f)
                 {
                     var eye = t.v.transform.TransformPoint(new Vector3(sx, 0, s.size.z * 0.5f + far));
                     eye.y = w.root.position.y + NetPlayer.EyeH;
@@ -599,7 +633,7 @@ namespace TF
                     float cl = p.v.dirt.Clean01;
                     sum += cl;
                     n++;
-                    if (cl < 0.93f) left += p.def.name + " " + Mathf.RoundToInt(cl * 100) + "%  ";
+                    if (cl < 0.93f) left += p.def.name + " " + Mathf.RoundToInt(cl * 100) + "%  " + InTheWay(p, t);
                 }
                 Bk("brush reaches " + Mathf.RoundToInt(sum / Mathf.Max(1, n) * 100) + "% of the dirt on " + n + " pieces"
                     + (left.Length > 0 ? " (" + left.Trim() + ")" : ""), n > 0 && sum / n > 0.93f);

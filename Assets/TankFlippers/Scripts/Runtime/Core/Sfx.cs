@@ -35,7 +35,7 @@ namespace TF
             clips = new AudioClip[(int)SfxId.Count];
             for (int i = 0; i < clips.Length; i++) clips[i] = Make((SfxId)i);
             loopClips = new[] { MakeScrub(), MakeHose(), MakeWasher(), MakeVac(), MakeSwish(), MakeEngine(), MakeSiren(), MakeToyMotor(),
-                MakeRev() };
+                MakeRev(), MakeCartHum() };
             loops = new AudioSource[loopClips.Length];
             for (int i = 0; i < loops.Length; i++)
             {
@@ -601,6 +601,19 @@ namespace TF
                 float gurgle =
                     Mathf.Sin(2 * Mathf.PI * (240 + 120 * Mathf.PerlinNoise(t * 8, 3)) * t) * 0.1f * Mathf.PerlinNoise(t * 14, 4);
                 return Saw(ph) * 0.16f + Tri(ph * 2) * 0.1f + Mathf.Sin(ph * 0.5f) * 0.18f + lp * 0.9f + gurgle;
+            });
+        }
+
+        static AudioClip MakeCartHum()
+        {
+            float ph = 0, lp = 0;
+            return LoopClip("carthum", 1f, (t, i) =>
+            {
+                // a small electric motor and tyres on cobbles: a soft whirr, no engine
+                ph += 2 * Mathf.PI * 164 / SR;
+                lp += (Rnd() - lp) * 0.08f;
+                float cobble = 0.6f + 0.4f * Mathf.Sin(2 * Mathf.PI * 11 * t);
+                return Mathf.Sin(ph) * 0.2f + Tri(ph * 3) * 0.09f + Mathf.Sin(ph * 5f) * 0.05f + lp * 0.8f * cobble;
             });
         }
 

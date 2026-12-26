@@ -63,6 +63,11 @@ namespace TF
             else if (aimTable != null) ClampOnTable(held, world, aimTable);
             else if (StockUpdate(held) || CareAtTank(held)) { }
             else if (aimStation != null && HeistAim(dt, true)) { }
+            else if (aimStation != null && aimStation.kind == IK.Cart)
+            {
+                LoadCart(held, aim);
+                return false;
+            }
             else if (aimStation != null)
             {
                 prompt = "[E] " + StationPrompt(aimStation, held);
@@ -377,6 +382,7 @@ namespace TF
         /// <summary>Empty hands at a station: [E] uses it, a customer can be shoved.</summary>
         void LookAtStation()
         {
+            if (aimStation.kind == IK.Cart) { LookAtCart(); return; }
             targetName = aimStation.kind == IK.Customer ? NpcName(aimStation.id) : "";
             prompt = "[E] " + StationPrompt(aimStation, null);
             if (In.Down(Key.E))

@@ -637,7 +637,7 @@ namespace TF
                         sightBad++;
                         continue;
                     }
-                    foreach (var t in w.tanks.Values)
+                    foreach (var t in JobTanks())
                     {
                         if (k++ >= 3) break;
                         var f = t.v.transform.TransformPoint(new Vector3(0, 0, t.v.spec.size.z * 0.5f + 1.6f / t.v.K));

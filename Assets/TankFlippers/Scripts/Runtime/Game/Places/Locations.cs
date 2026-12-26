@@ -113,8 +113,10 @@ namespace TF
             DressTanks(loc, info);
             if (IsDayJob(loc)) LoadingZone(root, info, InTownSite(loc) ? SiteLotLocal(loc) : (Rect?)null);
             Debug.Log("[TF] Built location " + loc + " in " + sw.ElapsedMilliseconds + " ms" + (info.town ? " (in town)" : ""));
-            info.hoseReels = new[] { TrailerReel(info.van, info.vanYaw, 0), TrailerReel(info.van, info.vanYaw, 1) };
-            info.trailerYaw = info.vanYaw;
+            if (!info.trailerParked) (info.trailerSpot, info.trailerSpotYaw) = (info.van, info.vanYaw);
+            info.hoseReels = new[] { TrailerReel(info.trailerSpot, info.trailerSpotYaw, 0),
+                TrailerReel(info.trailerSpot, info.trailerSpotYaw, 1) };
+            info.trailerYaw = info.trailerSpotYaw;
             if (info.driveArea.width < 1f) info.driveArea = new Rect(info.van.x - 28f, info.van.z - 22f, 56f, 44f);
             float far = 0;
             foreach (var ts in info.tankSlots) far = Mathf.Max(far, Vector3.Distance(ts.pos, info.hoseReels[0]));
@@ -147,7 +149,7 @@ namespace TF
             return EnvArt.Room(root, min, max, st, openings, windows);
         }
 
-        static bool InsideRoom(float x, float z)
+        public static bool InsideRoom(float x, float z)
         {
             foreach (var r in roomRects) if (r.Contains(new Vector2(x, z))) return true;
             return false;
