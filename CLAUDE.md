@@ -40,6 +40,7 @@ Tools/run.sh -tf_test hud              # the whole overlay at work: messages, po
 Tools/run.sh -tf_test play             # solo play-through, writes screenshots p01..p19
 Tools/run.sh -tf_test shop             # shop systems: repair, unbox, buy, plant, bag, sell, steal (s01..s05)
 Tools/run.sh -tf_test saveload         # save → title → load: prints SAVELOAD OK / DIFF
+Tools/run.sh -tf_test oldsaves         # copies of this PC's real saves (slots 0-2) load, save in the new format and load again (os_*; -tf_file PATH = that save instead): OLDSAVES OK / FAIL
 Tools/lan4.sh                          # host + 3 clients: gags, late join, leave/rejoin; prints MATCH per client
 Tools/run.sh -tf_test progression      # debt → finale → refusal → ending: prints PROGRESSION OK / FAIL
 Tools/run.sh -tf_test pond -tf_loc 12  # pond job: block, climb in, scrape, climb out, payout (12 or 13); POND GEAR (pond-only filters / pumps) + POND STEPS CLEAN

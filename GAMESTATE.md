@@ -168,7 +168,7 @@ Legend: ✅ done and verified in an automated run · 🟡 implemented, needs mor
 * ✅ **Shy customers**: now and then somebody comes in who dreams of exactly the animal they are afraid of. Take a calm one in the Grabby Glove, look at them, hold [E]: their courage grows, the animal's nerves too. When it tenses up, let go until it has calmed down. Courage full: they buy it for half as much again, at least $30 more (or leave a tip if the
   animal is not for sale). Nerves full: it jumps, and the customer runs out screaming. New trophy: Exposure Therapy.
 * ✅ Fixed on the way: a customer whose spot was taken by a player walked round and round the crew. Now they settle where they stepped aside (`World.MakeRoom`, `Npc.SpotTaken`). The how-to line of a tool no longer covers the bottom of the key prompts.
-* ✅ Tests: `-tf_test nest` (parts with `-tf_what`), `TF_MODE=nest Tools/lan.sh`. The shop save keeps format 10; older saves load.
+* ✅ Tests: `-tf_test nest` (parts with `-tf_what`), `TF_MODE=nest Tools/lan.sh`. The shop save keeps format 10; older saves load (checked with real ones in format 4, 5, 6 and 9: `-tf_test oldsaves`).
 * Co-op version **TF-1.0.26**: every player needs the new build.
 * Needs a human at the controls: whether calming an animal is fun or too easy, and whether two nights in the incubator are the right wait.
 

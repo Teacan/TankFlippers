@@ -221,7 +221,8 @@ namespace TF
                 if (tank >= 0 && !map.TryGetValue(tank, out tank)) tank = -1;
                 // old saves could hold duplicates
                 if (item == ItemDB.Bucket && bucket != null || item == ItemDB.Carrier && carrier != null) continue;
-                int keepSlot = tank >= 0 ? slot
+                // (an early save has a stone in gear slot 1,065,353,216: it stands on the floor of its tank instead)
+                int keepSlot = tank >= 0 ? slot < tanks[tank].v.slots.Length ? slot : -1
                     : slot <= -100 && (-100 - slot < info.shelfSlots.Count || -100 - slot >= Shelves.First) ? slot
                     : -1; // shelf spots survive too
                 var p = S_SpawnProp(item, root.TransformPoint(pos), root.rotation * rot, broken, tank, keepSlot, 0, 0, content, count);

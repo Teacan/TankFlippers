@@ -137,6 +137,7 @@ namespace TF
                 case "shop": yield return TestBot.Shop(); break;
                 case "move": yield return TestBot.TankMove(); break;
                 case "saveload": yield return TestBot.SaveLoad(); break;
+                case "oldsaves": yield return TestBot.OldSaves(); break;
                 case "tour": yield return TestBot.Tour(); break;
                 case "models": yield return TestBot.ExportModels(); break;
                 case "room": yield return TestBot.RoomTest(); break;

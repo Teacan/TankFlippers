@@ -586,6 +586,63 @@ namespace TF
             Application.Quit();
         }
 
+        /// <summary>How many tanks a save on disk holds, and which version of the shop format it was written in.</summary>
+        static int TanksInSave(string file, out int format)
+        {
+            var r = new R(System.IO.File.ReadAllBytes(file));
+            r.Str();
+            r.I();
+            r.Bytes();
+            format = 1;
+            if (!r.Bo()) return 0;
+            var shop = new R(r.Bytes());
+            int n = shop.I();
+            if (n >= 0) return n;
+            format = -n;
+            return shop.I();
+        }
+
+        /// <summary>-tf_test oldsaves: the real saves of this PC (slots 0 to 2, whatever version wrote them) are copied to the test slot, loaded,
+        /// saved in today's format and loaded again. The originals are only read. (-tf_file PATH: this save instead.)</summary>
+        public static IEnumerator OldSaves()
+        {
+            Options.Name = "Tester";
+            Options.Char = TestChar(3);
+            int seen = 0, good = 0;
+            for (int slot = 0; slot < 3; slot++)
+            {
+                string file = Boot.Arg("file", Session.PathOf(slot));
+                if (!System.IO.File.Exists(file)) continue;
+                seen++;
+                int inFile = TanksInSave(file, out int format);
+                System.IO.File.Copy(file, Session.PathOf(6), true);
+                int money = Session.Peek(6).money;
+                Session.Host(6, false);
+                yield return WaitGame();
+                bool mine = !Session.NewGame && Meta.I.money == money;
+                yield return new WaitForSeconds(1f);
+                string first = ShopState();
+                int tanks = World.I.tanks.Count, fish = World.I.fish.Count, props = World.I.props.Count;
+                yield return Boot.Shot("os_slot" + slot);
+                Session.Leave(true);
+                yield return new WaitForSeconds(1.5f);
+                Session.Host(6, false);
+                yield return WaitGame();
+                yield return new WaitForSeconds(1f);
+                bool ok = mine && tanks == inFile && World.I.tanks.Count == tanks && World.I.props.Count == props && World.I.fish.Count == fish;
+                Log("slot " + slot + ", format " + format + ": " + tanks + " of " + inFile + " tanks, " + fish + " fish, " + props + " things, day " + Meta.I.day + ", $" + Meta.I.money
+                    + ", level " + Meta.I.Level + (ok ? "  OK" : "  FAIL"));
+                if (!ok) Log("first: " + first + "\nthen:  " + ShopState());
+                if (ok) good++;
+                Session.Leave(false);
+                yield return new WaitForSeconds(1.5f);
+                if (file != Session.PathOf(slot)) break;
+            }
+            Session.Delete(6);
+            Log(seen == 0 ? "OLDSAVES OK (no saves on this PC)" : good == seen ? "OLDSAVES OK" : "OLDSAVES FAIL");
+            Application.Quit();
+        }
+
         /// <summary>Progression: pay the debt, the finale appears, a half-done finale is refused, a 5-star one ends the story.</summary>
         public static IEnumerator Progression()
         {
