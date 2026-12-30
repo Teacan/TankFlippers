@@ -215,5 +215,10 @@ namespace TF
         public static Color32 Shade(Color32 c, float f) =>
             new Color32((byte)Mathf.Clamp(c.r * f, 0, 255), (byte)Mathf.Clamp(c.g * f, 0, 255), (byte)Mathf.Clamp(c.b * f, 0, 255), c.a);
         public static Color32 Glow(Color32 c) => new Color32(c.r, c.g, c.b, 0); // vertex alpha 0 = emissive
+        /// <summary>Lit only when it is dark (windows, street lamps): the shader knows it by its vertex alpha (TF_NightGlow).</summary>
+        public static Color32 NightGlow(Color32 c) => new Color32(c.r, c.g, c.b, 131);
+        /// <summary>A window pane: somebody is at home behind about every second one. Always the same for the same spot.</summary>
+        public static Color32 Pane(Color32 c, float x, float y, float house) =>
+            Mathf.Repeat(Mathf.Sin(x * 12.9898f + y * 78.233f + house * 37.719f) * 43758.55f, 1f) < 0.56f ? NightGlow(c) : c;
     }
 }

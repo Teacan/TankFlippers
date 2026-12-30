@@ -116,6 +116,8 @@ namespace TF
         public float style, twist;
         public Wishes.Hint styleHint;
         public int vip = -1;
+        /// <summary>The town's clock: hours since the midnight before day 1 (DayTime). Runs on every PC, the server's counts.</summary>
+        public float hours = DayTime.Morning;
         public int ended;
         public byte[] perks = new byte[16];
         /// <summary>One-off gifts already sent (bit 0: Barnaby's cleaning table).</summary>
@@ -294,6 +296,7 @@ namespace TF
             w.Bo(closed);
             w.Bo(decorated);
             WriteWishes(w);
+            w.F(hours);
         }
 
         /// <summary>Tasks that existed when the save format was fixed; newer ones are written at the end.</summary>
@@ -382,6 +385,7 @@ namespace TF
             closed = r.More && r.Bo();
             decorated = r.More && r.Bo();
             ReadWishes(r);
+            hours = r.More ? r.F() : DayTime.Morning;
             Recall();
         }
 

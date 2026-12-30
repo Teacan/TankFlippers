@@ -802,7 +802,7 @@ namespace TF
             mb.Sphere(new Vector3(0, 4.22f, 0), 0.08f, pole, 5, 7);
             Beam(mb, new Vector3(0, 4.15f, 0), new Vector3(0, 4.28f, 0.95f), 0.06f, 0.06f, pole);
             mb.RoundBox(new Vector3(0, 4.26f, 1.05f), new Vector3(0.34f, 0.12f, 0.5f), 0.04f, pole, 2);
-            mb.Box(new Vector3(0, 4.19f, 1.05f), new Vector3(0.26f, 0.03f, 0.4f), lit ? G("fff2c8") : C("e8e8e0"));
+            mb.Box(new Vector3(0, 4.19f, 1.05f), new Vector3(0.26f, 0.03f, 0.4f), lit ? G("fff2c8") : Mats.NightGlow(C("e8e8e0")));
             return mb;
         }
 
@@ -913,7 +913,7 @@ namespace TF
                     if (f == 0 && Mathf.Abs(x - doorX) < 1.0f) continue;
                     float y = 1.45f + f * 2.6f;
                     mb.Box(new Vector3(x, y, 0.03f), new Vector3(1.0f, 1.2f, 0.05f), trimC);
-                    Color32 g = night ? (rng.NextDouble() < 0.55 ? glassNight : glassDark) : glassDay;
+                    Color32 g = night ? (rng.NextDouble() < 0.55 ? glassNight : glassDark) : Mats.Pane(glassDay, x, y, w + d);
                     mb.Box(new Vector3(x, y, 0.05f), new Vector3(0.82f, 1.02f, 0.03f), g);
                     mb.Box(new Vector3(x, y, 0.07f), new Vector3(0.05f, 1.02f, 0.02f), trimC);
                     mb.Box(new Vector3(x, y, 0.07f), new Vector3(0.82f, 0.05f, 0.02f), trimC);
@@ -924,7 +924,7 @@ namespace TF
             mb.Box(new Vector3(doorX, 1.05f, 0.05f), new Vector3(0.95f, 2.1f, 0.04f), doorC);
             mb.Sphere(new Vector3(doorX + 0.36f, 1.0f, 0.09f), 0.04f, C("e8c050"), 4, 6);
             mb.Box(new Vector3(doorX, 0.04f, 0.4f), new Vector3(1.5f, 0.08f, 0.8f), C("b8b2a8"));
-            mb.Box(new Vector3(doorX + 0.8f, 1.95f, 0.08f), new Vector3(0.12f, 0.18f, 0.12f), night ? G("ffe2a0") : C("2a2a30"));
+            mb.Box(new Vector3(doorX + 0.8f, 1.95f, 0.08f), new Vector3(0.12f, 0.18f, 0.12f), night ? G("ffe2a0") : Mats.NightGlow(C("2a2a30")));
             // gable roof along x
             float o = 0.4f, pitch = 32f, tp = Mathf.Tan(pitch * Mathf.Deg2Rad), half = d * 0.5f + o;
             float slab = half / Mathf.Cos(pitch * Mathf.Deg2Rad);

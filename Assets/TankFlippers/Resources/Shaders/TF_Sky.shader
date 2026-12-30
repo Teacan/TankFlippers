@@ -10,6 +10,7 @@ Shader "TF/Sky"
         _CloudColor ("Cloud", Color) = (1,1,1,1)
         _CloudAmount ("Cloud Amount", Range(0,1)) = 0.5
         _Stars ("Stars", Range(0,1)) = 0
+        _Disc ("Sun or moon there", Range(0,1)) = 1
     }
     SubShader
     {
@@ -24,7 +25,7 @@ Shader "TF/Sky"
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Lighting.hlsl"
             CBUFFER_START(UnityPerMaterial)
                 half4 _TopColor, _HorizonColor, _BottomColor, _SunColor, _CloudColor;
-                half _SunSize, _CloudAmount, _Stars;
+                half _SunSize, _CloudAmount, _Stars, _Disc;
             CBUFFER_END
             struct A { float4 positionOS : POSITION; };
             struct V { float4 positionCS : SV_POSITION; float3 dir : TEXCOORD0; };
@@ -50,8 +51,8 @@ Shader "TF/Sky"
                 half sd = dot(d, l.direction);
                 // by day the sun with a wide glow, by night a small moon with a few grey seas and a tight halo
                 half night = saturate(_Stars), disc = smoothstep(1.0 - _SunSize, 1.0 - _SunSize * lerp(0.8, 0.93, night), sd);
-                col += _SunColor.rgb * disc * (1.0 - night * 0.22 * smoothstep(0.46, 0.6, Noise(d * 34.0)));
-                col += _SunColor.rgb * lerp(pow(saturate(sd), 12.0) * 0.25, pow(saturate(sd), 160.0) * 0.2, night);
+                col += _Disc * _SunColor.rgb * disc * (1.0 - night * 0.22 * smoothstep(0.46, 0.6, Noise(d * 34.0)));
+                col += _Disc * _SunColor.rgb * lerp(pow(saturate(sd), 12.0) * 0.25, pow(saturate(sd), 160.0) * 0.2, night);
                 if (d.y > 0.0)
                 {
                     float2 cp = d.xz / (d.y + 0.25) * 1.6 + _Time.y * 0.01;

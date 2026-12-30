@@ -306,6 +306,7 @@ namespace TF
                     if (Clear(kerb))
                     {
                         Put(lamp, kerb, face);
+                        keepInfo.lamps.Add(kerb + lotOff + Quaternion.Euler(0, face, 0) * new Vector3(0, 4.12f, 1.05f));
                         Solid(kerb + Vector3.up * 2f, new Vector3(0.2f, 4f, 0.2f));
                         // something else on the kerb now and then, two metres on
                         var extra = kerb + d * 2.2f;

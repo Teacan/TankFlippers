@@ -35,7 +35,7 @@ namespace TF
             clips = new AudioClip[(int)SfxId.Count];
             for (int i = 0; i < clips.Length; i++) clips[i] = Make((SfxId)i);
             loopClips = new[] { MakeScrub(), MakeHose(), MakeWasher(), MakeVac(), MakeSwish(), MakeEngine(), MakeSiren(), MakeToyMotor(),
-                MakeRev(), MakeCartHum() };
+                MakeRev(), MakeCartHum(), MakeRain() };
             loops = new AudioSource[loopClips.Length];
             for (int i = 0; i < loops.Length; i++)
             {
@@ -88,7 +88,7 @@ namespace TF
         }
 
         /// <summary>Continuous sounds (0 scrub, 1 hose, 2 washer, 3 vacuum, 4 net swishing through water, 5 jet boat engine, 6 police
-        /// siren, 7 a tiny diver's decor vehicle: a buzzy toy motor).</summary>
+        /// siren, 7 a tiny diver's decor vehicle: a buzzy toy motor, 8 the van's howl, 9 the golf cart, 10 rain).</summary>
         public static void Loop(int idx, bool on, float vol, float pitch)
         {
             if (loops == null) Init();
@@ -625,6 +625,22 @@ namespace TF
                 float f = 700 + 450 * (0.5f - 0.5f * Mathf.Cos(t * Mathf.PI)); // a slow wail up and down
                 ph += 2 * Mathf.PI * f / SR;
                 return (Mathf.Sin(ph) * 0.6f + Tri(ph * 2) * 0.12f) * 0.7f;
+            });
+        }
+
+        /// <summary>Rain: a soft rush with single drops in it.</summary>
+        static AudioClip MakeRain()
+        {
+            float lp = 0, hp = 0, drop = 0, ph = 0, f = 900;
+            return LoopClip("rain", 4f, (t, i) =>
+            {
+                float n = Rnd();
+                lp += (n - lp) * 0.35f;
+                hp += (lp - hp) * 0.02f;
+                if (rng.NextDouble() < 0.0011) { drop = 0.12f + 0.2f * (float)rng.NextDouble(); f = 700f + 1800f * (float)rng.NextDouble(); }
+                drop *= 0.9985f;
+                ph += 2 * Mathf.PI * f / SR;
+                return (lp - hp) * 0.42f + Mathf.Sin(ph) * drop * 0.35f;
             });
         }
 

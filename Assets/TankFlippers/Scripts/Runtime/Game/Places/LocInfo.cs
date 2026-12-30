@@ -59,6 +59,8 @@ namespace TF
         public Vector3 customerPos;
         public float customerYaw;
         public int customerLook;
+        /// <summary>The heads of the street lamps (root-local).</summary>
+        public readonly List<Vector3> lamps = new List<Vector3>();
         public Vector3 trashPos, deliveryPos, sellPos, benchPos;
         public Bounds placeArea;
         /// <summary>Root-local zones (doorways) where no tank may stand.</summary>

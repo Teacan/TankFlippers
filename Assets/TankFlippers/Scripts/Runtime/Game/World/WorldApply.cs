@@ -81,6 +81,12 @@ namespace TF
                 case Op.Popup: ApplyPopup(r); break;
                 case Op.Chat: ApplyChat(r); break;
                 case Op.Meta: ApplyMeta(r); break;
+                case Op.Clock:
+                {
+                    float h = r.F();
+                    if (!IsServer) Meta.I.hours = h;
+                    break;
+                }
                 case Op.NpcSpawn: ApplyNpcSpawn(r); break;
                 case Op.NpcGoal: ApplyNpcGoal(r); break;
                 case Op.NpcSay: ApplyNpcSay(r); break;

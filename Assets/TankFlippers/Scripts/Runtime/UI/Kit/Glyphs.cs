@@ -189,6 +189,16 @@ namespace TF
                 case "bubbles":
                     return p => U(Ring(Circle(p, V(0.38f, 0.36f), 0.21f), 0.045f), Ring(Circle(p, V(0.7f, 0.66f), 0.14f), 0.04f),
                         Ring(Circle(p, V(0.36f, 0.8f), 0.07f), 0.035f));
+                case "cloud":
+                    return p => U(Circle(p, V(0.34f, 0.44f), 0.17f), Circle(p, V(0.53f, 0.56f), 0.22f), Circle(p, V(0.71f, 0.45f), 0.15f),
+                        Box(p, V(0.52f, 0.35f), V(0.3f, 0.075f), 0.07f));
+                case "rain":
+                    return p => U(U(Circle(p, V(0.34f, 0.6f), 0.16f), Circle(p, V(0.53f, 0.7f), 0.2f), Circle(p, V(0.7f, 0.61f), 0.14f)),
+                        Box(p, V(0.52f, 0.52f), V(0.28f, 0.07f), 0.065f), Path(p, 0.035f, V(0.36f, 0.36f), V(0.31f, 0.2f)),
+                        U(Path(p, 0.035f, V(0.54f, 0.36f), V(0.49f, 0.14f)), Path(p, 0.035f, V(0.72f, 0.36f), V(0.67f, 0.2f))));
+                case "fog":
+                    return p => U(Path(p, 0.045f, V(0.2f, 0.7f), V(0.72f, 0.7f)), Path(p, 0.045f, V(0.3f, 0.5f), V(0.82f, 0.5f)),
+                        Path(p, 0.045f, V(0.18f, 0.3f), V(0.66f, 0.3f)));
                 case "crown":
                     return p => U(Poly(p, new[] { V(0.14f, 0.7f), V(0.33f, 0.5f), V(0.5f, 0.8f), V(0.67f, 0.5f), V(0.86f, 0.7f), V(0.78f, 0.3f),
                         V(0.22f, 0.3f) }) - 0.015f, Box(p, V(0.5f, 0.2f), V(0.29f, 0.045f), 0.03f), Circle(p, V(0.14f, 0.74f), 0.055f),

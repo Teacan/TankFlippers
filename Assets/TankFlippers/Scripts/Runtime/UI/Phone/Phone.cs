@@ -449,7 +449,7 @@ namespace TF
         }
 
         // ================================================================== pages
-        string TimeText() => (8 + (int)(Meta.I.jobTime / 120) % 12) + ":" + ((int)(Meta.I.jobTime / 2) % 60).ToString("00");
+        static string TimeText() => DayTime.Clock;
 
         void BuildHome()
         {

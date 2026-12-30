@@ -126,8 +126,10 @@ namespace TF
             LoadProf.Mark("meadow");
             Locations.SetRoomLights(!lightsOff, true);
             if (Locations.IsNight(loc)) NightView.Attach(this);
+            RoomMap.Build(root);
             ResetTown();
             ResetCarts();
+            SkyView.Attach(this);
             for (int i = 0; i < hoseHolder.Length; i++) hoseHolder[i] = NoOne;
             Hoses.Build(root, info);
             Debug.Log("[TF] Loaded location " + loc + " seed " + seed + " epoch " + ep);
@@ -135,6 +137,21 @@ namespace TF
             LoadProf.Mark("after");
             LoadProf.End("" + loc);
             tidyIn = 3;
+        }
+
+        float clockT;
+        /// <summary>The clock runs on every PC by itself; every ten seconds the server says what time it really is.</summary>
+        void TickClock(float dt)
+        {
+            Meta.I.hours += dt * DayTime.Pace;
+            clockT -= dt;
+            if (IsServer && clockT <= 0)
+            {
+                clockT = 10f;
+                E(Op.Clock).F(Meta.I.hours);
+                Commit();
+            }
+            DayTime.Apply();
         }
 
         int tidyIn;
@@ -256,6 +273,7 @@ namespace TF
         {
             float dt = Time.deltaTime;
             Locations.TickLights(dt);
+            TickClock(dt);
             Tidy();
             TickShelfTags(dt);
             airT -= dt;

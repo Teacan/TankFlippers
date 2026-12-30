@@ -97,8 +97,8 @@ namespace TF
             badge.localScale = Vector3.one * (1 + 0.35f * badgePop * Mathf.Abs(Mathf.Sin(badgePop * 9f)));
 
             bool dark = World.I != null && World.I.info != null && World.I.locId >= 14 && World.I.locId <= 15;
-            dayChip.Set("Day " + meta.day);
-            var dg = IconPainter.Glyph(dark ? "night" : "sun");
+            dayChip.Set("Day " + meta.day + (DayTime.Running ? "  <color=#ffffffb0>" + DayTime.Clock + "</color>" : ""));
+            var dg = IconPainter.Glyph(dark ? "night" : DayTime.Running ? DayTime.Glyph : "sun");
             if (dayChip.icon.sprite != dg) dayChip.icon.sprite = dg;
             debtChip.Set(meta.debt > 0 ? "<color=#ffb3b0>Debt</color> " + UIKit.Money(meta.debt) : "<color=#8cff5a>Debt free!</color>");
             debtChip.icon.color = meta.debt > 0 ? UIKit.Coral : UIKit.Lime;

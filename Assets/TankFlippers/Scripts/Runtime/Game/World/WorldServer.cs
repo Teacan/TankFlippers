@@ -109,6 +109,7 @@ namespace TF
         public void S_LoadLocation(int loc, int seed)
         {
             showing = null;
+            if (Locations.IsNight(loc)) Meta.I.hours = DayTime.Tonight(Meta.I.hours);
             E(Op.LoadLoc).I(epoch + 1).I(loc).I(seed);
             Commit();
             jobFish.Clear();

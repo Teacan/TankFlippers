@@ -694,6 +694,7 @@ namespace TF
         public void NewDay(bool slept)
         {
             Meta.I.day++;
+            if (slept) Meta.I.hours = DayTime.NextMorning(Meta.I.hours);
             hotOvernight.Clear();
             // passive shop sales while away
             if (locId == 0)

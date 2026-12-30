@@ -54,6 +54,7 @@ Shader "TF/Grass"
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Lighting.hlsl"
 
             struct Plant { float4 place; float4 tint; }; // xyz + turn, colour of the ground + size
+            #include "TF_Outdoor.hlsl"
             StructuredBuffer<Plant> _Plants;
             // near / far edge of this layer: fades in behind x..y, out before z..w
             float4 _Fade;
@@ -115,9 +116,13 @@ Shader "TF/Grass"
                 float3 blade = ground * lerp(float3(0.96, 1.0, 0.98) * _Blade.x, float3(1.14, 1.0, 0.84) * _Blade.y, tip);
                 float3 albedo = lerp(v.color.rgb, blade, step(0.5, v.color.a));
                 Light sun = GetMainLight(TransformWorldToShadowCoord(at + float3(0, 0.12, 0)));
-                float up = sun.direction.y * 0.5 + 0.5;
-                float band = smoothstep(_Shade.w - 0.035, _Shade.w + 0.035, up) * smoothstep(0.35, 0.65, sun.shadowAttenuation);
-                o.color = albedo * (lerp(_Shade.rgb, float3(1, 1, 1), band) * sun.color + lerp(_TF_AmbientGround, _TF_AmbientSky, 1.0));
+                float open = _TF_Day.x;
+                half3 light = sun.color; half shade = sun.shadowAttenuation; float3 from = sun.direction;
+                TF_SunHere(from, light, shade, open);
+                float up = from.y * 0.5 + 0.5;
+                float band = smoothstep(_Shade.w - 0.035, _Shade.w + 0.035, up) * smoothstep(0.35, 0.65, shade);
+                o.color = albedo * (lerp(_Shade.rgb, float3(1, 1, 1), band) * light + TF_AmbientHere(_TF_AmbientSky, 1.0, open) + TF_Lamps(at, float3(0, 1, 0), open));
+                o.color = TF_Fogged(o.color, at, open);
                 // (a plant that has faded away is no triangle at all)
                 if (k < 0.02) o.positionCS = float4(2, 2, 2, 1);
                 return o;

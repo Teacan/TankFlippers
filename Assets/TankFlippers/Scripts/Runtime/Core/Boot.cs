@@ -125,13 +125,25 @@ namespace TF
             SkyMat.SetColor("_TopColor", top);
             SkyMat.SetColor("_HorizonColor", horizon);
             SkyMat.SetColor("_BottomColor", bottom);
+            SkyMat.SetColor("_CloudColor", Color.white);
             SkyMat.SetFloat("_CloudAmount", clouds);
             SkyMat.SetFloat("_Stars", stars);
-            // (at night the disc is the moon: always as far away as the stars)
-            SkyMat.SetFloat("_SunSize", stars > 0.5f ? 0.0016f : 0.035f);
+            SetDisc(1f, new Color(1f, 0.95f, 0.8f), stars > 0.5f);
             RenderSettings.skybox = SkyMat;
             Cam.clearFlags = CameraClearFlags.Skybox;
         }
+
+        /// <summary>The sun (or, small and as far away as the stars, the moon) in the sky: 0 = not there.</summary>
+        public static void SetDisc(float k, Color c, bool moon)
+        {
+            SkyMat.SetFloat("_Disc", k);
+            SkyMat.SetColor("_SunColor", moon ? new Color(1f, 0.95f, 0.8f) : c);
+            SkyMat.SetFloat("_SunSize", moon ? 0.0016f : 0.035f);
+        }
+
+        /// <summary>Where the place's own sun stands (at noon).</summary>
+        public static Vector3 SunEuler { get; private set; } = new Vector3(48, -35, 0);
+        public static void ResetSun() { if (Sun != null) Sun.transform.rotation = Quaternion.Euler(SunEuler); }
 
         static float baseSun = 1.25f;
         static Color baseSky = Color.gray, baseGround = Color.gray;
@@ -148,7 +160,8 @@ namespace TF
             Shader.SetGlobalFloat("_TF_RoomLight", 1f);
             Sun.color = sunCol;
             Sun.intensity = sunInt;
-            Sun.transform.rotation = Quaternion.Euler(sunEuler);
+            SunEuler = sunEuler;
+            ResetSun();
             Mats.SetAmbient(ambSky, ambGround);
             RenderSettings.ambientLight = Color.Lerp(ambSky, ambGround, 0.5f);
         }

@@ -98,6 +98,9 @@ namespace TF
                 case "vansign": yield return TestBot.VanSign(); break;
                 case "vet": yield return TestBot.Vet(); break;
                 case "wish": yield return TestBot.WishTest(); break;
+                case "sky": yield return TestBot.SkyTest(); break;
+                case "skyhost": yield return TestBot.SkyHost(); break;
+                case "skyjoin": yield return TestBot.SkyJoin(); break;
                 case "wishhost": yield return TestBot.WishHost(); break;
                 case "wishjoin": yield return TestBot.WishJoin(); break;
                 case "vethost": yield return TestBot.VetHost(); break;

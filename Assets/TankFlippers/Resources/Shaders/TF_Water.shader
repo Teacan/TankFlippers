@@ -54,6 +54,7 @@ Shader "TF/Water"
                 half _Pool;
             CBUFFER_END
 
+            #include "TF_Outdoor.hlsl"
             float3 _TF_AmbientSky;
             float _TF_RoomLight; // 1 = room lights on, ~0 = switched off (Boot.SetDim)
 
@@ -184,6 +185,15 @@ Shader "TF/Water"
                         alpha = max(0.10 + 0.80 * far, rim * 0.8);
                     }
                 }
+                half outside = TF_Outside(i.positionWS, N);
+                col *= lerp(1.0, _TF_OutTint.rgb, outside);
+                if (up > 0.5 && outside * _TF_LampN > 0.5)
+                {
+                    // the lamps on the shore lie on the water as broken streaks
+                    float3 rn = normalize(float3(Wave(i.positionWS.xz * 1.9, _Time.y) * 0.07, 1, Wave(i.positionWS.zx * 2.3, _Time.y * 1.2) * 0.07)), r = reflect(-V, rn);
+                    for (int li = 0; li < (int)_TF_LampN; li++) col += _TF_LampCol[li].rgb * pow(saturate(dot(r, normalize(_TF_LampAt[li].xyz - i.positionWS))), 60.0) * 0.5;
+                }
+                col = TF_Fogged(col, i.positionWS, outside);
                 col += _Highlight * half3(0.2, 0.18, 0.05);
                 return half4(col, saturate(alpha));
             }

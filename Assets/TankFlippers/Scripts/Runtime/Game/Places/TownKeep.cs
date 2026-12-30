@@ -178,6 +178,7 @@ namespace TF
             info.storeTanks.AddRange(k.storeTanks);
             info.keepers.AddRange(k.keepers);
             info.walkLanes.AddRange(k.walkLanes);
+            info.lamps.AddRange(k.lamps);
             roomRects.AddRange(keepRooms);
             // open for business, or just scenery round a job
             bool live = !Scenic;

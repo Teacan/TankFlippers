@@ -31,6 +31,9 @@ Shader "TF/Outline"
             float _TF_OutlineScale;
             float _TF_OutlineOff; // the Outline option (0 = on; unset globals read 0, so the editor keeps its lines)
 
+            float4 _TF_FogCol, _TF_Day; float _TF_CamOut;
+            float Clear(float d) { float f = d * _TF_FogCol.a * _TF_Day.x * _TF_CamOut; return exp(-1.4 * f * sqrt(max(f, 0.0))); }
+
             float EyeDepth(float2 uv)
             {
                 return LinearEyeDepth(SampleSceneDepth(uv), _ZBufferParams);
@@ -66,7 +69,7 @@ Shader "TF/Outline"
                 // creases fade out sooner than silhouettes: far-away detail is where the shimmer lives
                 float depthFade = 1.0 - smoothstep(_MaxDist * 0.6, _MaxDist, d0);
                 float normalFade = 1.0 - smoothstep(_MaxDist * 0.35, _MaxDist * 0.7, d0);
-                return max(de * depthFade, ne * normalFade);
+                return max(de * depthFade, ne * normalFade) * Clear(d0);
             }
 
             half4 Frag(Varyings input) : SV_Target
@@ -109,6 +112,8 @@ Shader "TF/Outline"
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/DeclareDepthTexture.hlsl"
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/DeclareNormalsTexture.hlsl"
             float _OutlineThickness, _DepthSens, _NormalSens, _MaxDist, _TF_OutlineScale;
+            float4 _TF_FogCol, _TF_Day; float _TF_CamOut;
+            float Clear(float d) { float f = d * _TF_FogCol.a * _TF_Day.x * _TF_CamOut; return exp(-1.4 * f * sqrt(max(f, 0.0))); }
             float EyeDepth(float2 uv) { return LinearEyeDepth(SampleSceneDepth(uv), _ZBufferParams); }
             float Held(float j1, float j2) { return j1 * j2 > 0 ? min(abs(j1), abs(j2)) : 0; }
 
@@ -125,7 +130,7 @@ Shader "TF/Outline"
                     float thr = _DepthSens * min(d0, min(d1, d2)) + 0.015; de = max(de, smoothstep(thr, thr * 1.6, Held(d1 - d0, d2 - d0)));
                     float j = min(1.0 - dot(n0, SampleSceneNormals(a)), 1.0 - dot(n0, SampleSceneNormals(b))); ne = max(ne, smoothstep(_NormalSens, _NormalSens * 1.5, j));
                 }
-                return max(de * (1.0 - smoothstep(_MaxDist * 0.6, _MaxDist, d0)), ne * (1.0 - smoothstep(_MaxDist * 0.35, _MaxDist * 0.7, d0)));
+                return max(de * (1.0 - smoothstep(_MaxDist * 0.6, _MaxDist, d0)), ne * (1.0 - smoothstep(_MaxDist * 0.35, _MaxDist * 0.7, d0))) * Clear(d0);
             }
             ENDHLSL
         }

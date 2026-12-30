@@ -186,10 +186,13 @@ Shader "TF/Natural"
                 // --- lighting ----------------------------------------------------
                 float4 shadowCoord = TransformWorldToShadowCoord(i.positionWS);
                 Light mainLight = GetMainLight(shadowCoord);
+                half outside = TF_Outside(i.positionWS, N);
+                half3 wet = TF_Wet(albedo, i.positionWS, N, V, outside);
+                TF_SunHere(mainLight.direction, mainLight.color, mainLight.shadowAttenuation, outside);
                 half gloss = _Gloss * lerp(0.35 + 0.8 * sf.h, 0.5, sf.leaf);
                 half3 col = NatLight(N, V, mainLight, albedo, sf.leaf, gloss, true);
 
-                half3 amb = lerp(_TF_AmbientGround, _TF_AmbientSky, N.y * 0.5 + 0.5);
+                half3 amb = TF_AmbientHere(lerp(_TF_AmbientGround, _TF_AmbientSky, N.y * 0.5 + 0.5), N.y, outside);
                 half3 ambient = albedo * amb;
 
                 #if defined(_SCREEN_SPACE_OCCLUSION)
@@ -214,6 +217,8 @@ Shader "TF/Natural"
                     LIGHT_LOOP_END
                 }
                 #endif
+
+                col += albedo * TF_Lamps(i.positionWS, N, outside) + wet;
 
                 // under a tank's own lamp, the room's sun and the ambient light a pale thing burns out: a soft shoulder keeps its colour
                 if (_LightMax > 0.01)
@@ -253,7 +258,7 @@ Shader "TF/Natural"
                     col = lerp(col, half3(1.0, 0.93, 0.5), dirtRing * 0.75 * pulse);
                 }
 
-                col = MixFog(col, i.fogFactor);
+                col = TF_Fogged(col, i.positionWS, outside);
                 return half4(col, sf.alpha);
             }
             ENDHLSL

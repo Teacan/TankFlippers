@@ -229,15 +229,15 @@ namespace TF
             }
             revHeld = rev;
             if (NetPlayer.Local != null) NetPlayer.Local.revving = rev;
-            if (brake) spd = Mathf.MoveTowards(spd, 0, 15f * dt);
+            if (brake) spd = Mathf.MoveTowards(spd, 0, 15f * DayTime.Grip * dt);
             else if (thr > 0.05f)
             {
-                if (spd < -0.2f) spd = Mathf.MoveTowards(spd, 0, 13f * dt);
+                if (spd < -0.2f) spd = Mathf.MoveTowards(spd, 0, 13f * DayTime.Grip * dt);
                 else spd = Mathf.MoveTowards(spd, thr * (boost ? MaxFwd : Cruise), (boost ? 6.5f : 5f) * dt);
             }
             else if (thr < -0.05f)
             {
-                if (spd > 0.2f) spd = Mathf.MoveTowards(spd, 0, 13f * dt);
+                if (spd > 0.2f) spd = Mathf.MoveTowards(spd, 0, 13f * DayTime.Grip * dt);
                 else spd = Mathf.MoveTowards(spd, thr * MaxRev, 4f * dt);
             }
             else spd = Mathf.MoveTowards(spd, 0, 2.4f * dt);
@@ -246,7 +246,7 @@ namespace TF
             float yawRate = spd / Wheelbase * Mathf.Tan(steer * Mathf.Deg2Rad) * Mathf.Rad2Deg;
             if (brake && Mathf.Abs(spd) > 4f)
             {
-                yawRate *= 1.45f;
+                yawRate *= 1.45f + 0.4f * DayTime.Rain; // (she swings round further on a wet road)
                 smokeT -= dt;
                 if (smokeT <= 0)
                 {

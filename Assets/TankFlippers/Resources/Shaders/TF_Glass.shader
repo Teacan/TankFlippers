@@ -52,6 +52,7 @@ Shader "TF/Glass"
                 half _Fade;
             CBUFFER_END
 
+            #include "TF_Outdoor.hlsl"
             float3 _TF_AmbientSky;
             float _TF_RoomLight;
 
@@ -174,6 +175,8 @@ Shader "TF/Glass"
                     col += _Highlight * half3(1.0, 0.85, 0.35) * (0.1 + 0.1 * pulse);
                     alpha = max(alpha, _Highlight * 0.15);
                 }
+                half outside = TF_Outside(i.positionWS, N);
+                col = TF_Fogged(col * lerp(1.0, _TF_OutTint.rgb, outside), i.positionWS, outside);
                 // the decorate view fades the panes (and their dirt) away; a faint edge stays so the tank keeps its shape
                 half keep = 1.0 - _Fade;
                 return half4(col, saturate(alpha) * keep + edge * _EdgeColor.a * 0.25 * _Fade);

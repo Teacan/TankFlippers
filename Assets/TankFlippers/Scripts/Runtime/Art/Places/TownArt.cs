@@ -64,7 +64,7 @@ namespace TF
             {
                 float wx0 = -w * 0.5f + 0.45f, wx1 = doorX - 0.8f;
                 mb.Box(new Vector3((wx0 + wx1) * 0.5f, 1.55f, 0.03f), new Vector3(wx1 - wx0 + 0.16f, 2.3f, 0.06f), trim);
-                mb.Box(new Vector3((wx0 + wx1) * 0.5f, 1.55f, 0.06f), new Vector3(wx1 - wx0, 2.1f, 0.03f), glass);
+                mb.Box(new Vector3((wx0 + wx1) * 0.5f, 1.55f, 0.06f), new Vector3(wx1 - wx0, 2.1f, 0.03f), Mats.NightGlow(glass));
                 for (float x = wx0 + 1.6f; x < wx1 - 0.3f; x += 1.6f)
                     mb.Box(new Vector3(x, 1.55f, 0.08f), new Vector3(0.06f, 2.1f, 0.03f), trim);
                 mb.Box(new Vector3(wx0 + 0.7f, 2.2f, 0.082f), new Vector3(0.5f, 0.06f, 0.005f), glassHi);
@@ -81,7 +81,7 @@ namespace TF
                 if (rx1 - rx0 > 0.6f)
                 {
                     mb.Box(new Vector3((rx0 + rx1) * 0.5f, 1.55f, 0.03f), new Vector3(rx1 - rx0 + 0.16f, 2.3f, 0.06f), trim);
-                    mb.Box(new Vector3((rx0 + rx1) * 0.5f, 1.55f, 0.06f), new Vector3(rx1 - rx0, 2.1f, 0.03f), glass);
+                    mb.Box(new Vector3((rx0 + rx1) * 0.5f, 1.55f, 0.06f), new Vector3(rx1 - rx0, 2.1f, 0.03f), Mats.NightGlow(glass));
                 }
                 // glass door with a push bar
                 mb.Box(new Vector3(doorX, 1.15f, 0.03f), new Vector3(1.3f, 2.4f, 0.06f), trim);
@@ -114,7 +114,7 @@ namespace TF
                 for (float x = -w * 0.5f + 1.4f; x < w * 0.5f - 1f; x += 2.2f)
                 {
                     if (Mathf.Abs(x) < 1.6f) continue;
-                    Window(mb, new Vector3(x, 1.6f, 0), trim, glass, glassHi);
+                    Window(mb, new Vector3(x, 1.6f, 0), trim, Mats.Pane(glass, x, 1.6f, w + d), glassHi);
                 }
             }
             // upper floors
@@ -123,7 +123,7 @@ namespace TF
                 float y = gf + uf * (f - 1) + 1.45f;
                 for (float x = -w * 0.5f + 1.3f; x < w * 0.5f - 0.9f; x += 2.1f)
                 {
-                    Window(mb, new Vector3(x, y, 0), trim, glass, glassHi);
+                    Window(mb, new Vector3(x, y, 0), trim, Mats.Pane(glass, x, y, w + d), glassHi);
                     if (!shop && f >= 1 && r.NextDouble() < 0.3)
                     {
                         // a little balcony with a plant
@@ -140,7 +140,7 @@ namespace TF
                     {
                         float y = f == 0 ? 1.7f : gf + uf * (f - 1) + 1.45f;
                         mb.Box(new Vector3(sd * (w * 0.5f + 0.02f), y, z), new Vector3(0.05f, 1.15f, 0.95f), trim);
-                        mb.Box(new Vector3(sd * (w * 0.5f + 0.04f), y, z), new Vector3(0.03f, 0.97f, 0.77f), glass);
+                        mb.Box(new Vector3(sd * (w * 0.5f + 0.04f), y, z), new Vector3(0.03f, 0.97f, 0.77f), Mats.Pane(glass, z * sd, y, w + d));
                     }
             return shop ? 3.55f : h - 0.5f;
         }

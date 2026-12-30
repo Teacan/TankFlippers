@@ -113,6 +113,7 @@ Tools/run.sh -tf_test viv              # the nine finished vivariums with everyb
 TF_MODE=viv Tools/lan.sh               # two players: the guest fills the pool, lets crabs, fish and shrimp in, feeds them: VIVHOST OK, VIVJOIN OK, identical "sums"
 Tools/run.sh -tf_test vet              # treatment jobs: level gate, letters, 600 offers, then a whole job per illness, wrong bottle first (vt*; -tf_from -tf_to 1..6 = which): VET OK / FAIL
 Tools/run.sh -tf_test wish            # dream tanks (style score) and twists: board, save, order, runaways, VIP, flood, rush (wi*; -tf_what board | style | runaways | vip | flood | rush): WISH OK / FAIL; TF_MODE=wish Tools/lan.sh = two players
+Tools/run.sh -tf_test sky             # clock, light and weather: rules, save, pictures by day / night / rain / fog, a job in the evening, a night job (sk*; -tf_what rules | day | weather | job): SKY OK / FAIL; TF_MODE=sky Tools/lan.sh = two clocks
 TF_MODE=vet Tools/lan.sh               # two players at one patient: the guest takes a remedy out of the case and gives it: VETHOST OK, VETJOIN OK, identical "sums"
 Tools/run.sh -tf_test voice            # voice chat: codec, a line that loses every tenth packet, the microphone test, options tab, choosing the talk key (vo*; -tf_what sound | pages, -tf_wav FILE): VOICE OK / FAIL
 TF_MODE=voice Tools/lan.sh             # two players talk: key not held = nothing sent, held, from which side, open microphone, mic off, mute (vh*, vj*, *_heard.wav): VOICEHOST OK, VOICEJOIN OK
@@ -177,6 +178,7 @@ Data/                the lists: FishDB, CritterDB, ItemDB (+ ItemDef, CustomTank
 Game/                rules without a world: Jobs, Meta (the save), Scapes, Shelves, ShopLook, Trophies, Workshop, Bench
 Game/World/          the running world. World = state, WorldTypes (ops + runtime types), WorldApply (events), WorldCommands (what players ask for), WorldServer (server tick),
                      WorldJobs, WorldSave, WorldSpawn, WorldCatch, WorldStations, WorldLoading, and one file per mechanic (WorldWater, WorldTiny, WorldTerra, WorldHeist, …)
+Game/Sky/            the clock, the light and the weather (DayTime), rooms on a map (RoomMap), rain and lamps (SkyView)
 Game/Places/         everything you can walk through: Locations (the list), ShopPlace, JobPlaces, Houses, Ponds, Venues, Zoo, Park, MoonLake; the town (Town, TownStreets, Stores, RoadNet, Lots, Relief, Terrain, …)
 Gameplay/Player/     In (input), PlayerController, CamShake, Carry, HighFive, Fishing, VanDrive, Rides
 Gameplay/Tools/      PlayerTools (aim, prompts, one frame) and its parts: ToolsHands, ToolsClean, ToolsWater, ToolsNet, ToolsStations, …; WorldTool, ViewModel, Hoses, DirtSurface
@@ -328,6 +330,10 @@ Tests/               the automated tests (TestBot + one file per subject)
   numbers in `Tools/blender/s_banks.py`): stand things on `TankView.BedY(x, z)` / `StandY`, the surface is `FloatLocal`, `PoolDeep` = the deepest spot. Pool fish: `CritterSim.StepPool`; land animals: `Critter.water` (0 stays dry, 1 walks
   through, 2 swims, 3 runs across) and `Critter.pool` (the water it needs); `FishAgent.wet` 5 swims, 6 runs on water, 7 hangs over a branch (`TerraMap.perches`). Who gets along: `Data/Community.cs`; server: `Game/World/WorldViv.cs` (pump, harmony).
   Pump = `EquipType.AirPump` with `.Ld()`; `Art/Tanks/FallView.cs` = the running water. Finished ones: `Scapes.All` with `viv` > 0 (`ScapeDef.fish` = the tenants), jobs `TerraJobs.MakeViv` (`Scapes.VivBit`, `JobOffer.Viv`).
+* **Clock, light, weather**: `Game/Sky/DayTime.cs` works everything out from `Meta.hours` (`World.TickClock` on every PC, the server's every 10 s with `Op.Clock` 55): `Dark`, `Rain`, `Fog`, `Clouds`, `Grip`, the key colours per hour, `SpellSky`. `Apply()` hands it to
+  `Resources/Shaders/TF_Outdoor.hlsl`, which every world shader includes. **`TF_Outside(ws, N)` decides per pixel**: in a room (`RoomMap`, built from all `RoomWalls`) the light stays as `Boot.SetLighting` set it, outside it follows the clock. Title screen and night jobs: `DayTime.Running` is false,
+  all of it is neutral. `SkyView` = rain, lamp glow and the 12 lights nearest to the camera (`LocInfo.lamps`, headlights); `TownSky.cs` = umbrellas. Lit only after dark: vertex colour `Mats.NightGlow(c)` (alpha 131), window panes `Mats.Pane`. Tests: `DayTime.ForceHour` / `ForceSky`.
+  A mesh with endless bounds is drawn by the interface camera as well (over everything): keep bounds small and move it with `PlayerController.Cam`.
 * **Dream tanks and twists**: `Game/Wishes.cs` = themes, texts, who gets what (`Dress`, from the job's own seed) and all the money; `Game/World/WorldWish.cs` = the server's side (order, `StyleScore`, `StartTwist`, `WishTick`, `WishPay`);
   `UI/Hud/HudWish.cs` = the two gold rows. `JobOffer.wish / twist` are written at the END of `Meta` (`WriteWishes`), not in `JobOffer.Write`. Both only add money (a dead VIP is the exception).
 * **Sick animals** ([`docs/VET.md`](docs/VET.md)): `Data/Ailments.cs` = the six illnesses (who, remedy, cause), `Game/JobsVet.cs` = the offers (`VetJobs.Levels` 8 / 9 / 10), `Game/World/WorldVet.cs` = patients (`FishRt.ill / examined / dosed / cure`),

@@ -91,12 +91,29 @@ namespace TF
             var k = Kinds[style];
             var mb = new MB();
             mb.AppendKept(BlendArt.Mesh(k.body), Matrix4x4.identity, White);
+            var lights = wheels ? null : Lights(mb, k.len);
             Paint(mb.C, BlendArt.Lin(paint), BlendArt.Lin(second));
+            if (lights != null) foreach (int i in lights) mb.C[i] = Mats.NightGlow(mb.C[i]);
             if (extra != Extra.None) mb.AppendKept(BlendArt.Mesh(Extras[(int)extra]), Matrix4x4.Translate(k.roof), White);
             for (int i = 0; i < 4 && wheels; i++)
                 mb.AppendKept(BlendArt.Mesh(k.wheel), Matrix4x4.TRS(WheelAt(style, i), Quaternion.Euler(i * 50, 0, 0), Vector3.one * k.r),
                     White);
             return made[key] = mb.ToMesh(key);
+        }
+
+        /// <summary>The lenses of the headlights and the tail lights (before the paint goes on: a red car is not one big lamp). Cars on
+        /// the road switch them on in the dark; parked ones stay dark.</summary>
+        static List<int> Lights(MB mb, float len)
+        {
+            var on = new List<int>();
+            for (int i = 0; i < mb.C.Count; i++)
+            {
+                var c = mb.C[i];
+                float z = mb.V[i].z;
+                bool head = z > len * 0.36f && c.a < 230 && c.r > 150 && c.g > 120, tail = z < -len * 0.36f && c.r > 90 && c.g < c.r * 0.4f && c.b < c.r * 0.4f;
+                if (head || tail) on.Add(i);
+            }
+            return on;
         }
 
         /// <summary>Magenta becomes the paint, cyan the second colour (darker shades of them stay darker shades).</summary>

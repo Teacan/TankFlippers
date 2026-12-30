@@ -158,6 +158,16 @@ Legend: ✅ done and verified in an automated run · 🟡 implemented, needs mor
 
 ## 3. In progress (where the last session stopped)
 
+### Day, night and weather (package 2 of 5, 2026-12-30)
+* ✅ **A clock** that runs by itself (a day = 24 minutes, the same for everybody): dawn, noon, a red evening, a night with a moon. It stands next to the day in the HUD and on the phone. Sleeping jumps to the next morning at eight; night jobs start at ten in the
+  evening. The *day* still counts as before (a job done or a night slept): the clock changes nothing about orders, animals or money.
+* ✅ **After dark**: 271 street lamps with a glow, about every second window lit, headlights and tail lights, the van's beams on the road. In rooms the ceiling light takes over, so nobody has to clean in the dark.
+* ✅ **Weather** in spells of three hours (first day always fine): sun, clouds, fog in the morning, rain. Rain falls only outside, makes the streets shine (puddles, rings, long reflections of the lamps), rattles on the roof, brings out the umbrellas and makes the
+  van brake about 28 % later.
+* ✅ Test: `-tf_test sky` (parts with `-tf_what`), `TF_MODE=sky Tools/lan.sh` (the guest's clock follows the host's). Old saves load and start at eight.
+* Co-op version **TF-1.0.23**: every player needs the new build.
+* Needs a human at the controls: how driving feels in the rain, and whether nights are too dark or too long.
+
 ### Dream tanks and twists (owner's go for the backlog, 2026-12-30: package 1 of 5)
 * ✅ **Dream tanks**: a client who wants new decorations mostly names one of nine themes (nature, reef, zen, pirate, haunted, nonsense, fairy, luxury, space). The boxes in the van hold pieces of the theme and one or two that somebody ordered by mistake.
   A live **style score** in the checklist rates theme, variety, spread, room, tall ones at the back and whether everything stands, and says what is missing most. It only ever adds: up to +40 % tip and +30 % XP, never less pay (owner's decision).
@@ -1326,7 +1336,7 @@ After that, pick from section 6 (known issues) and section 5 (backlog).
 * ✅ Rearrange jobs with a "client wish" (target layout/theme) and a style score (2026-12-30).
 * ✅ More job modifiers: time pressure, VIP fish, escaped fish on the floor, a dirty-water flood (2026-12-30).
 * ✅ Shop customisation: wallpaper and floor, the shop's name, decoration (2026-12-25). ⬜ Wall tanks. Custom sizes and 8 shapes: ✅ Glass Act (2026-12-17).
-* ✅ Drive the van to jobs (2026-12-18, Harbour Heights). Still open for the town: weather, day/night street lights, a car wash,
+* ✅ Drive the van to jobs (2026-12-18, Harbour Heights). ✅ Weather, day and night (2026-12-30). Still open for the town: a car wash,
   pedestrians that use the zebra crossings, traffic that reacts to the player's van at lights.
 * ⬜ Fish breeding / rare variants in the shop; Fishdex completion rewards.
 * ✅ Achievements (crew trophies, saved with the game) and a statistics page: verified 2026-12-17, see section 3.

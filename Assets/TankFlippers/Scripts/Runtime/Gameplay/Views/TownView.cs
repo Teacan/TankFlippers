@@ -36,6 +36,7 @@ namespace TF
         void OnDestroy()
         {
             if (I == this) I = null;
+            UmbrellasDown();
             ViewOff();
         }
 

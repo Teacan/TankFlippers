@@ -194,9 +194,12 @@ Shader "TF/Toon"
                 // --- lighting ----------------------------------------------------
                 float4 shadowCoord = TransformWorldToShadowCoord(i.positionWS);
                 Light mainLight = GetMainLight(shadowCoord);
+                half outside = TF_Outside(i.positionWS, N);
+                half3 wet = TF_Wet(albedo, i.positionWS, N, V, outside);
+                TF_SunHere(mainLight.direction, mainLight.color, mainLight.shadowAttenuation, outside);
                 half3 col = ToonLight(N, V, mainLight, albedo, 1.0, true);
 
-                half3 amb = lerp(_TF_AmbientGround, _TF_AmbientSky, N.y * 0.5 + 0.5);
+                half3 amb = TF_AmbientHere(lerp(_TF_AmbientGround, _TF_AmbientSky, N.y * 0.5 + 0.5), N.y, outside);
                 half3 ambient = albedo * amb;
 
                 #if defined(_SCREEN_SPACE_OCCLUSION)
@@ -222,6 +225,8 @@ Shader "TF/Toon"
                 }
                 #endif
 
+                col += albedo * TF_Lamps(i.positionWS, N, outside) + wet;
+
                 // under a tank's own lamp, the room's sun and the ambient light a pale thing burns out: a soft shoulder keeps its colour
                 if (_LightMax > 0.01)
                 {
@@ -246,7 +251,8 @@ Shader "TF/Toon"
 
                 // emission (material + vertex-alpha glow)
                 col += _EmissionColor.rgb;
-                col += albedo * (1.0 - i.color.a) * _GlowStrength;
+                half late = _Sway > 0.0 ? 0 : TF_NightGlow(i.color.a);
+                col = late > 0.5 ? lerp(col, albedo.r > 2.2 * max(albedo.g, albedo.b) ? half3(1.3, 0.09, 0.05) : half3(1.25, 0.8, 0.36), _TF_Day.y * _TF_Day.x * 0.92) : col + albedo * (1.0 - i.color.a) * _GlowStrength;
 
                 // interact highlight
                 if (_Highlight > 0.001)
@@ -263,7 +269,7 @@ Shader "TF/Toon"
                     col = lerp(col, half3(1.0, 0.93, 0.5), dirtRing * 0.75 * pulse);
                 }
 
-                col = MixFog(col, i.fogFactor);
+                col = TF_Fogged(col, i.positionWS, outside);
                 return half4(col, 1);
             }
             ENDHLSL

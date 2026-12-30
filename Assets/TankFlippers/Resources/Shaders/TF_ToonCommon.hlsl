@@ -2,6 +2,7 @@
 #define TF_TOON_COMMON
 
 #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
+#include "TF_Outdoor.hlsl"
 
 TEXTURE2D(_BaseMap); SAMPLER(sampler_BaseMap);
 TEXTURE3D(_DirtVol); SAMPLER(sampler_DirtVol);

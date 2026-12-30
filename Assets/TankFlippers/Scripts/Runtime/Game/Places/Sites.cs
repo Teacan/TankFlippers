@@ -325,6 +325,7 @@ namespace TF
                 var b = P(new Vector3(wl.z, 0, wl.w));
                 info.walkLanes.Add(new Vector4(a.x, a.z, b.x, b.z));
             }
+            foreach (var l in tinfo.lamps) info.lamps.Add(P(l));
             foreach (var k in tinfo.keepers)
                 info.keepers.Add(new Keeper { pos = P(k.pos), yaw = k.yaw - sy, look = k.look, store = k.store, lines = k.lines });
             info.hasHome = true;

@@ -85,7 +85,8 @@ namespace TF
         {
             public CharRig rig;
             public int lane;
-            public float s, dir, spd, lat, wait, down, hop, chatT;
+            public float s, dir, spd, lat, wait, down, hop, chatT, open;
+            public GameObject umbrella;
             public Vector3 pos;
         }
 
@@ -122,8 +123,10 @@ namespace TF
         {
             var me = PlayerController.I != null ? PlayerController.I.transform.position : Vector3.one * 9999f;
             var van = VanDrive.I;
+            int pi = 0;
             foreach (var p in peds)
             {
+                UpdateUmbrella(p, pi++, dt);
                 var ln = info.walkLanes[p.lane];
                 var a = root.TransformPoint(new Vector3(ln.x, 0, ln.y));
                 var b = root.TransformPoint(new Vector3(ln.z, 0, ln.w));
