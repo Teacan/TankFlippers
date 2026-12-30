@@ -247,6 +247,11 @@ namespace TF
                 }
                 if (bit != null) bit.localRotation *= Quaternion.Euler(0, 0, (PlayerTools.Drilling ? 2200f : using_ ? 1400f : 0f) * dt);
             }
+            if (cur == ToolId.Glove && PlayerTools.I != null && PlayerTools.I.Petting)
+            {
+                p += new Vector3(-0.12f, -0.035f, 0.17f);
+                r += new Vector3(-6f, -8f, 0);
+            }
             if (PlayerTools.SnailHeld)
             {
                 // a fist round the shell (or the pick under it), and the arm goes where the mouse pulls

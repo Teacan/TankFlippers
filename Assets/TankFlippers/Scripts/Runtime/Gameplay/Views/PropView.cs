@@ -91,6 +91,8 @@ namespace TF
             if (m == PM.TCarrier && panes == null) panes = CarrierPanes(rend.transform);
             if (PropArt.HasLid(m)) ChestView.Attach(this, m, brk);
             if (m == PM.VetCase) VetCaseView.Attach(this);
+            if (m == PM.EggNest) NestView.Attach(this);
+            if (m == PM.Incubator) IncubatorView.Attach(this);
             swayAmp = IsPlant(m) && !Stiff(m) && !PropArt.IsNatural(m) ? 2.5f : 0f;
             sway = Random.value * 10f;
         }

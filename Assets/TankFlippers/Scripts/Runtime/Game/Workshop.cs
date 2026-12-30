@@ -122,7 +122,9 @@ namespace TF
             return Mathf.Min(20, b);
         }
 
-        public static string Name(PropRt p) => p.parts != null ? CreationName(p.parts) : p.def.name;
+        public static string Name(PropRt p) => p.parts != null ? CreationName(p.parts)
+            : p.def.model == PM.EggNest && p.count > 0 ? Nests.Name(p.content, p.count)
+            : p.def.name;
 
         /// <summary>"Lava Castle", "Rubber Shipwreck", "Triple Rock": the second-priciest piece names the biggest one.</summary>
         public static string CreationName(List<Part> parts)

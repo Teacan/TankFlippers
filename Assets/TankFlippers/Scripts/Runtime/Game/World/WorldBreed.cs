@@ -34,6 +34,7 @@ namespace TF
                 "Kiddo, have you seen how two of your fish look at each other? Two grown-ups of one kind have CHILDREN if you let them: clean water, a plant to hide the eggs, some food in the evening, and room for more. Eggs hatch after a day, the little ones need two or three more. Put the tank's price tag on NOT FOR SALE (look at it, [P]), or somebody buys Romeo. Every now and then one is born in a colour nobody ordered. Those are worth a fortune. And between you and me: some of them don't only fall for their own kind.");
             if (laid.Length > 0) S_Toast("New eggs: " + laid + ". They hatch tomorrow.", ToastKind.Good);
             if (hatched.Length > 0) S_Toast("Hatched overnight: " + hatched + "!", ToastKind.Good);
+            NestNight();
         }
 
         /// <summary>A letter that comes once (story bit <paramref name="bit"/>).</summary>
@@ -53,7 +54,7 @@ namespace TF
                 S_Young(f, (byte)(f.young - 1));
                 if (f.young == 0) adults++;
             }
-            if (adults > 0) S_Toast(adults == 1 ? "One of your young fish is grown up." : adults + " of your young fish are grown up.", ToastKind.Info);
+            if (adults > 0) S_Toast(adults == 1 ? "One of your young ones is grown up." : adults + " of your young ones are grown up.", ToastKind.Info);
         }
 
         void Lay(TankRt t, Breeding.Look c, StringBuilder laid)
@@ -112,7 +113,7 @@ namespace TF
             foreach (var kv in names)
             {
                 if (news.Length > 0) news.Append(", ");
-                news.Append(kv.Value > 1 ? kv.Value + "x " : "a ").Append(kv.Key);
+                news.Append(kv.Value > 1 ? kv.Value + "x " : A(kv.Key)).Append(kv.Key);
             }
         }
 

@@ -105,7 +105,9 @@ namespace TF
         A_Hang, A_Menu, A_Fishchart, A_Landchart, A_Anatomy, A_Blueprint, A_Eyechart, A_Evolution, A_Cycle, A_Enamel, A_Teamwork,
         A_Fins, A_Eotm, A_Lost, A_Farm, A_Carp, A_Map, A_Whale, A_Opening, A_Crayon,
         // Fishdex rewards (DexGoals, PropArtDex)
-        DexGuppy, DexPearl, DexGlobe, DexHelix
+        DexGuppy, DexPearl, DexGlobe, DexHelix,
+        // terrarium families (Nests, PropArtNest)
+        EggNest, Incubator
     }
 
     /// <summary>What a piece from a care tray does when you use it on a tank of your own.</summary>

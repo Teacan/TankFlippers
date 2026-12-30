@@ -30,6 +30,8 @@ namespace TF
             {
                 if (o == s && same++ == 0) continue;
                 var k = Community.Between(s, o);
+                // (a couple in a nursery forgives each other everything)
+                if (k != Community.Clash.None && t.mark == Breeding.Keep && Nests.Match(s, o) != null) continue;
                 if (k != Community.Clash.None) { with = o; return k; }
             }
             return Community.Clash.None;

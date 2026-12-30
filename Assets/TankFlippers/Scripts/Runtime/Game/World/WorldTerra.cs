@@ -470,10 +470,11 @@ namespace TF
             else
             {
                 int n = Mathf.Max(1, p.count), sp = p.content;
+                byte young = YoungIn(p);
                 S_RemoveProp(p);
                 for (int i = 0; i < n; i++)
                 {
-                    var f = S_SpawnFish(sp, FC.Floor, 0, ToLocalRoot(at), 0, false, false);
+                    var f = S_SpawnFish(sp, FC.Floor, 0, ToLocalRoot(at), 0, false, false, false, false, young);
                     MarkSetupFish(f);
                     list.Add(f);
                 }
@@ -594,7 +595,7 @@ namespace TF
                 v.held = true;
                 v.transform.localPosition = at;
                 v.transform.localRotation = Quaternion.Euler(0, yaw, 0);
-                v.transform.localScale = Vector3.one * k;
+                v.transform.localScale = Vector3.one * (k * Mathf.Lerp(1f, Breeding.Size(World.YoungIn(p)), 0.6f));
                 minis.Add(v);
                 foreach (var r in v.GetComponentsInChildren<Renderer>()) r.gameObject.layer = pv.rend.gameObject.layer;
             }

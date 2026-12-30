@@ -83,6 +83,8 @@ namespace TF
             if (Shelves.IsBox(m) || Shelves.IsShelf(m)) { ShelfArt.Build(mb, m); return; }
             if (m >= PM.DexGuppy && m <= PM.DexHelix) { BuildDex(mb, m); return; }
             var rng = new System.Random((int)m * 977 + 3);
+            if (m == PM.EggNest) { BuildEggNest(mb, rng); return; }
+            if (m == PM.Incubator) { BuildIncubator(mb); return; }
             switch (m)
             {
                 // ===================================================== equipment

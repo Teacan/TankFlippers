@@ -205,7 +205,7 @@ namespace TF
         {
             // the mouse turns / scrubs the object in hand or on the table
             if (Inspecting || AtTable || AtBench) { inspLook += d; return Vector2.zero; }
-            if (dialTank != null) { dialTurn += d.x; return Vector2.zero; }
+            if (dialTank != null || hatchHeld) { dialTurn += d.x; return Vector2.zero; }
             if (snailId >= 0) return SnailLook(d);
             if (!handMode) return d;
             handOff += d;
@@ -352,6 +352,8 @@ namespace TF
                 targetName = reelName;
             }
             if (dialTank != null && (tool != ToolId.Hands || In.Blocked || held != null)) dialTank = null;
+            if (hatchHeld && (tool != ToolId.Hands || In.Blocked || held != null)) hatchHeld = false;
+            PetWatch();
             FiveUpdate();
             if (cardTank == null && aimTank != null && carry < 0) cardTank = aimTank; // the HUD tank card follows whatever tank you look at
             if (tool != ToolId.Net && tool != ToolId.Glove && netIn) LiftNet();
@@ -374,7 +376,7 @@ namespace TF
             }
         }
 
-        /// <summary>Droppings, shed skins, old boots: empty hands get them out of a tank although the pane is in front (no way down to
+        /// <summary>Droppings, shed skins, old boots, nests: empty hands get them out of a tank although the pane is in front (no way down to
         /// the floor over the rim of a tall one). Small things, so a near miss counts.</summary>
         static PropRt JunkNear(World world, TankRt t, in Aim aim)
         {
@@ -382,7 +384,7 @@ namespace TF
             float bestMiss = 1f;
             foreach (var p in world.props.Values)
             {
-                if (p.tank != t.id || p.holder != World.NoOne || !ItemDB.IsJunk(p.def.id) || p.v == null) continue;
+                if (p.tank != t.id || p.holder != World.NoOne || !ItemDB.IsJunk(p.def.id) && p.def.model != PM.EggNest || p.v == null) continue;
                 var b = p.v.col.bounds;
                 float along = Vector3.Dot(b.center - aim.origin, aim.dir);
                 if (along <= 0 || along > aim.reach) continue;

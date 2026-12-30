@@ -83,6 +83,7 @@ namespace TF
                 case Op.Meta: ApplyMeta(r); break;
                 case Op.Wash: washClock = 0; break;
                 case Op.Breed: ApplyBreed(r); break;
+                case Op.Shy: ApplyShy(r); break;
                 case Op.Clock:
                 {
                     float h = r.F();

@@ -254,6 +254,7 @@ namespace TF
             Vet();
             Rooms();
             Dexies();
+            Nursery();
         }
 
         /// <summary>What came with the owner's playtest of 2026-12-25. (Behind the vivariums: saves store ids by position.)</summary>
@@ -303,6 +304,16 @@ namespace TF
             Add("Galaxy in a Bowl", D, PM.DexGlobe, 480, 0, 13, "Contains one medium-sized galaxy. Do not shake. Somebody lives there.").Th("scifi").Hide();
             Add("Family Tree", D, PM.DexHelix, 520, 0, 13, "Two strands, a pearl for every generation, and one uncle nobody talks about.").Th("luxury").Hide();
         }
+
+        /// <summary>Terrarium families: the nest somebody left overnight, and the machine that hatches it.</summary>
+        static void Nursery()
+        {
+            EggNest = Add("Nest", ItemCat.Part, PM.EggNest, 0, 0, 0, "Warm, soft and full of surprises. It wants to go into an incubator. Do not juggle.").Hide().Ld().id;
+            Incubator = Add("Incubator", ItemCat.Tank, PM.Incubator, 160, 2, 0,
+                "For the eggs of your terrarium animals. Put them under the dome, turn the dial until they wobble with joy, sleep twice. Not for breakfast.").Ld().id;
+        }
+
+        public static int EggNest, Incubator;
 
         static void Vt(PM m, string desc)
         {

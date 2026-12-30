@@ -245,10 +245,16 @@ namespace TF
                 if (f.c == FC.Tank && f.cid == t.id && f.young > 0 && f.a.state != FishState.Dead) { young++; days = Mathf.Max(days, f.young); }
             if (young > 0) line("<color=#ffd9b8>" + young + " young, grown up in " + days + (days == 1 ? " day" : " days") + "</color>");
             if (t.eggs != null) return;
+            foreach (var p in World.I.props.Values)
+                if (p.tank == t.id && p.def.model == PM.EggNest)
+                {
+                    line("<color=#ffb48a>●</color> <color=#ffd9b8>" + p.count + (p.count == 1 ? " egg waits" : " eggs wait") + " for an incubator</color>");
+                    return;
+                }
             var all = Breeding.Couples(World.I, t);
             if (all.Count == 0) return;
             var l = all[0];
-            bool mixed = l.a.a.sp.Root != l.b.a.sp.Root;
+            bool mixed = Nests.Wild(l.a.a.sp) != Nests.Wild(l.b.a.sp);
             string who = mixed ? l.a.a.sp.name + " × " + l.b.a.sp.name : l.kid.name + " couple";
             if (l.need.Length > 0) line("<color=#ff8ab8>♥</color> <color=#ffffffb0>They'd like " + l.need + "</color>");
             else line("<color=#ff6fa8>♥</color> <color=#ffc8dc>" + who + ": " + Mathf.RoundToInt(l.chance * 100) + "% tonight" + (t.fed ? "" : ", more if fed") + "</color>");

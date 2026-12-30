@@ -79,6 +79,7 @@ namespace TF
             vignette.rectTransform.Fill();
 
             SpeechLabels.Build(game);
+            HudShy.Build(game);
             BuildAim();
             BuildStats();
             BuildVoice();

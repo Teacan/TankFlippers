@@ -143,6 +143,7 @@ Tools/run.sh -tf_test talk             # the townspeople's voices (all there, ri
 Tools/run.sh -tf_test lines            # tubes and cables on 22 tanks with every kind of gear (li_*; -tf_from -tf_to); -tf_what places = on every tank of the shop (0) and the jobs (lp_*): LINES OK / FAIL
 Tools/run.sh -tf_test swim             # do fish swim through things: six full tanks, how much of the time each is inside something, and a rock dropped on one (sw_*; -tf_only N = the same tank six times); -tf_what corners = can you see through the glass corners (co_*): SWIM OK, CORNERS OK / FAIL
 Tools/run.sh -tf_test breed            # fish families: rules, eggs, colours, hybrids, Fishdex rewards, the special of the day (br*; -tf_what rules | tank | look | dex): BREED OK / FAIL; TF_MODE=breed Tools/lan.sh = two players at one nursery
+Tools/run.sh -tf_test nest             # terrarium families: rules, nest + incubator by hand, shy customers, the four hybrids, Fishdex (ne* nh* nl* nd*; -tf_what rules | eggs | shy | look | dex): NEST OK / FAIL; TF_MODE=nest Tools/lan.sh = the friend hatches and strokes
 Tools/run.sh -tf_test fish -tf_morph 2 # the fish gallery in one colour (1 albino, 2 golden, 3 neon, 4 galaxy)
 Tools/run.sh -tf_test cars             # every kind of car on a stage and in the traffic (cr0..2, cr_t0..4, cr_park): CARS OK / FAIL
 Tools/run.sh -tf_test sign             # the open / closed sign at the shop's door, by hand from both sides (sg00..05): SIGN OK / FAIL
@@ -340,6 +341,9 @@ Tests/               the automated tests (TestBot + one file per subject)
   (`Clutch`, drawn by `EggView`), young fish = `FishRt.young` (days to go, scale `Breeding.Size`), `TankRt.mark == Breeding.Keep` = not for sale. Replicated with `Op.Breed` (57).
   **A colour is a species of its own by id**: `base + morph * 1000`, made by `FishDB.Get(id)` when first asked for (`FishSpecies.Root` = the plain one, never in `FishDB.All`), painted by `MorphArt` from the plain fish's picture. Species with `bred` (hybrids) must stay out of every
   shop, job and random pick. **New species and critters go after `Breeding.AddAll()`** (saves store ids by position). Fishdex: `Meta.morphs` (bits per species), `DexGoals` (rewards, `Cmd.DexClaim` 84), page in `UI/Phone/PhoneDex.cs`.
+* **Terrarium families** (`Data/Nests.cs` = all rules; `Game/World/WorldNest.cs` = server, called from `BreedNight`): a coat is a species of its own, a family = everybody with the same `latin` (`Nests.Wild` / `Kin` / `Match`), hybrids = `Nests.Mixed`. A nest is a prop (`PM.EggNest`, content = up to four kids packed in 7 bits each,
+  count = how many), the incubator too (`Hatchery` packs eggs, progress and dial into content + count), so `Op.PropContent` replicates and the save keeps them. `Cmd.Nest` 86. Views: `NestView.cs`; hands: `ToolsNest.cs`. A box with young ones carries their days in `dirtSeed` (`World.YoungIn`).
+* **Shy customers** (`Game/World/WorldShy.cs`, `Shy` in `Nests.cs`): one at a time (`World.shy`), beside the ordinary `shoppers`. `Cmd.Pet` 85 is sent again and again while [E] is down; the server does trust, nerves and tension, `Op.Shy` 58 carries them, `UI/Hud/HudShy.cs` shows them, `ShyPose` moves the customer.
 * **Clock, light, weather**: `Game/Sky/DayTime.cs` works everything out from `Meta.hours` (`World.TickClock` on every PC, the server's every 10 s with `Op.Clock` 55): `Dark`, `Rain`, `Fog`, `Clouds`, `Grip`, the key colours per hour, `SpellSky`. `Apply()` hands it to
   `Resources/Shaders/TF_Outdoor.hlsl`, which every world shader includes. **`TF_Outside(ws, N)` decides per pixel**: in a room (`RoomMap`, built from all `RoomWalls`) the light stays as `Boot.SetLighting` set it, outside it follows the clock. Title screen and night jobs: `DayTime.Running` is false,
   all of it is neutral. `SkyView` = rain, lamp glow and the 12 lights nearest to the camera (`LocInfo.lamps`, headlights); `TownSky.cs` = umbrellas. Lit only after dark: vertex colour `Mats.NightGlow(c)` (alpha 131), window panes `Mats.Pane`. Tests: `DayTime.ForceHour` / `ForceSky`.
@@ -537,6 +541,8 @@ Tests/               the automated tests (TestBot + one file per subject)
 * `WaitForEndOfFrame` never returns without a window: take pictures with `Boot.Shot` only.
 * The `pad` test swaps in a virtual mouse and keyboard; never warp or drive the real cursor in a test (someone may be using the PC).
 * Anything drawn with `Graphics.Render…` must be issued in `RenderPipelineManager.beginCameraRendering`, or pictures without a window don't have it.
+* An NPC steps aside for players and then walks back to its `goal`: if a player stands ON the goal it used to circle for ever (`Npc.SpotTaken` stops that).
+  An NPC that has to hold still for something gets a new goal where it stands (`World.MakeRoom`).
 * Never use `??` or `?.` on UnityEngine.Object (destroyed objects aren't null). Use explicit `!= null`.
 * Toon shader: specular only from the main light and only on curved surfaces (flat floors got hard blobs).
 * Viewmodels must be destroyed with `PlayerTools` (or they float over the title screen).

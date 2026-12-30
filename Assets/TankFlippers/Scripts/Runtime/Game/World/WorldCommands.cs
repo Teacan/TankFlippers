@@ -137,6 +137,8 @@ namespace TF
                 case Cmd.BagRelease: OnBagRelease(from, r, np); break;
                 case Cmd.Feed: OnFeed(from, r); break;
                 case Cmd.DexClaim: OnDexClaim(from, r); break;
+                case Cmd.Pet: OnPet(from, r, np); break;
+                case Cmd.Nest: OnNest(from, r, np); break;
                 case Cmd.DropAll: OnDropAll(from); break;
                 case Cmd.ReadMsg:
                 {
@@ -859,9 +861,10 @@ namespace TF
                 if (no != null) { S_Toast(no, ToastKind.Warn, from); return; }
                 var near = np != null ? t.v.WorldToLocal(np.AimPoint) : Vector3.zero;
                 int cn = Mathf.Max(1, p.count);
+                byte young = YoungIn(p);
                 S_RemoveProp(p);
                 for (int i = 0; i < cn; i++)
-                    MarkSetupFish(S_SpawnFish(cs.id, FC.Tank, tid, DropSpot(t, cs, near), 0, false, false));
+                    MarkSetupFish(S_SpawnFish(cs.id, FC.Tank, tid, DropSpot(t, cs, near), 0, false, false, false, false, young));
                 S_SplashIn(t);
                 S_Sound(SfxId.Clack, t.v.transform.position);
                 ClimateHint(t, cs, from);

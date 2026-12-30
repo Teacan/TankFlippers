@@ -13,6 +13,7 @@ namespace TF
             if (moveTank >= 0 && MoveUpdate(held)) return false;
             if (held == null)
             {
+                if (HatchDial(dt)) return true;
                 if (DialUpdate(dt)) return dialTank != null;
                 EmptyHands(aim, dt, reelHandled, world);
                 DoorOffer();
@@ -38,6 +39,7 @@ namespace TF
             bool isPackage = held.def.model == PM.Package || held.def.model == PM.TankBox;
             if (isPackage) extra = "[F] Open   ";
             if (held.def.model == PM.TableCase) extra = "[F] Unfold the cleaning table here   ";
+            if (held.def.model == PM.EggNest) extra = "They belong into an incubator   ";
             int bucketPct = held.def.model == PM.Bucket ? World.BucketPct(held)
                 : 0, bucketFish = held.def.model == PM.Bucket ? world.CountFish(FC.Bucket, held.id) : 0;
             LookIntoBucket(held, world, bucketPct, bucketFish, ref extra);
@@ -61,6 +63,7 @@ namespace TF
                 : null;
             if (reelHandled) { }
             else if (aimTable != null) ClampOnTable(held, world, aimTable);
+            else if (held.def.model == PM.EggNest && aimProp != null && aimProp.def.model == PM.Incubator) EggsToIncubator(held);
             else if (StockUpdate(held) || CareAtTank(held)) { }
             else if (aimStation != null && HeistAim(dt, true)) { }
             else if (aimStation != null && aimStation.kind == IK.Cart)
@@ -121,6 +124,11 @@ namespace TF
                 LookAtCase(aim);
                 return;
             }
+            if (aimProp != null && aimProp.holder == World.NoOne && aimProp.def.model == PM.Incubator)
+            {
+                LookAtIncubator(dt, world);
+                return;
+            }
             if (aimProp != null && aimProp.tank >= 0 && aimTank != null && Examine(dt, world, aimTank))
             {
                 // (a leaf in the way doesn't keep the doctor from the patients)
@@ -138,6 +146,8 @@ namespace TF
             if (aimStation != null)
             {
                 LookAtStation();
+                if (aimNpc != null && world.shy is ShyRt shy && shy.npc == aimNpc.id && shy.here && shy.state < 2)
+                    prompt2 = "Dreams of " + Shy.Names[(int)shy.want] + ": hold a calm one out to them with the Grabby Glove";
                 return;
             }
             if (aimPlayer != null && aimPlayer != np)
@@ -336,6 +346,7 @@ namespace TF
                         + (bf > 0 ? ", " + bf + " fish inside" : "");
                 }
                 if (aimProp.def.model == PM.TCarrier) prompt2 = CarrierText(aimProp);
+                if (aimProp.def.model == PM.EggNest) prompt2 = "They need an incubator (AquaMart: Setup, Terrarium)";
                 if (aimProp.def.id == ItemDB.CustomTank) prompt2 = "Contains: " + ItemDB.CustomName(aimProp.content);
                 else if (aimProp.def.model == PM.Package || aimProp.def.model == PM.TankBox)
                 {

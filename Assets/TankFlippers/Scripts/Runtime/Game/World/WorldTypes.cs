@@ -14,7 +14,7 @@ namespace TF
             Sound = 27, Popup = 28, DirtClear = 29, Caught = 30, Hose = 31, NpcReact = 32, Air = 33, Lights = 34, Gravel = 35,
             PropParts = 36, Night = 37, Van = 38, Bench = 39, Tiny = 40, Growth = 41, TankMove = 42, Puddle = 43, Ride = 44, Lift = 45,
             Feed = 46, Backdrop = 47, Climate = 48, HighFive = 49, Door = 50, Price = 51, Hurt = 52, Vet = 53, Cart = 54, Clock = 55, Wash = 56,
-            Breed = 57,
+            Breed = 57, Shy = 58,
             Radio = 60;
     }
 

@@ -412,6 +412,7 @@ namespace TF
             // CritterDB)
             CritterDB.AddAll();
             Breeding.AddAll();
+            CritterDB.AddMixed();
         }
 
         /// <summary>Fish that live in garden ponds (pond jobs roll from these).</summary>

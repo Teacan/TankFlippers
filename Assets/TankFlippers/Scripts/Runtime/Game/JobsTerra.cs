@@ -321,13 +321,13 @@ namespace TF
 
         /// <summary>Now and then somebody lives there who is in no book: a goofy land animal that fits the tank, the climate and
         /// whoever lives there already (null = not this time).</summary>
-        static FishSpecies Oddball(System.Random rng, Biome b, bool pool, Vector3 size, float chance, List<FishSpecies> with)
+        internal static FishSpecies Oddball(System.Random rng, Biome b, bool pool, Vector3 size, float chance, List<FishSpecies> with)
         {
             if (rng.NextDouble() >= chance) return null;
             var can = new List<FishSpecies>();
             foreach (var s in FishDB.All)
             {
-                if (s.critter == null || s.cat == FishCat.Normal || s.critter.biome != b || s.critter.pool != Water.None != pool) continue;
+                if (s.critter == null || s.bred || s.cat == FishCat.Normal || s.critter.biome != b || s.critter.pool != Water.None != pool) continue;
                 if (s.length > Mathf.Max(0.16f, size.x * 0.55f)) continue;
                 if (with != null)
                 {

@@ -8,8 +8,8 @@ mega-corporation **AquaCorp**. Drive your van to clients (a grandma's flat, a do
 bar, a mad scientist's lab, a fish farm, a city aquarium, a haunted lighthouse, and finally a theme
 park's mega tank; later a marble manor, Wildwood Zoo with its 171 animals, where you load a golf cart at the gate and drive to the aquariums, terrariums or vivariums at the back, and the Sea Life Bay ocean park with its 36 m indoor sea). Save the fish, drain and scrub the tank, fix or replace broken equipment, redecorate,
 refill with the *right* water, and put the fish back. Earn money and XP, unlock tools, grow your own
-shop, and fill the **Fishdex** with 106 fish, from guppies to a car-sized Leviathan Guppy and a
-fish made of pure void, and 101 animals with legs (or none), from leopard geckos and vampire crabs to a very small T. rex and a tortoise that is also a caravan.
+shop, and fill the **Fishdex** with 114 fish, from guppies to a car-sized Leviathan Guppy and a
+fish made of pure void, and 105 animals with legs (or none), from leopard geckos and vampire crabs to a very small T. rex and a tortoise that is also a caravan.
 
 Up to **4 players** over LAN or direct IP (Netcode for GameObjects).
 
@@ -53,6 +53,10 @@ Up to **4 players** over LAN or direct IP (Netcode for GameObjects).
 | **Terrariums** | Glass boxes without water: leopard geckos, bearded dragons, chameleons, pythons, tortoises, dart frogs, tarantulas and more. Keep them warm (heat lamps), damp (spray bottle, rain systems), fed (crickets, worms, salad, nectar) and clean (droppings, shed skins). 36 plants and decorations, 13 walls, 10 floors, a store of their own (Scales & Tails) and jobs at clients who keep them. |
 | **Vivariums** | Land and water in one tank: a bank of earth, a pebble beach and a pool with a waterfall that really runs. Crabs, newts, toads, mudskippers, turtles, a basilisk that sprints across the water and a boa folded over its branch, with shrimp and tiny fish below. Who gets along with whom is taken from real keepers ([docs/VIVARIUMS.md](docs/VIVARIUMS.md)); nine finished ones to build or to clean. |
 | **Treatment jobs** | From level 8 the vet, Dr. Gill, sends you to sick animals: first fish, then reptiles (9), then amphibians (10). Examine them, find the right one of six remedies in the vet's case, give it, and put right what made them ill. The six illnesses are real ones ([docs/VET.md](docs/VET.md)). |
+| **Families** | Two grown-ups that like their tank have children. Fish lay eggs overnight, terrarium animals leave a nest that wants to go into an incubator: turn its dial until the eggs wobble with joy. Rare colours and coats are inherited, and twelve mixed children (a Fallen Angel, a Popcorn Snake, an Undecided Chameleon …) exist nowhere else. The Fishdex pays for it. |
+| **Shy customers** | They dream of exactly the animal they are afraid of. Hold a calm one out to them in the Grabby Glove, let go when it tenses up, and they go home with a new friend. Or screaming. |
+| **Clients' wishes** | Every client dreams of a certain style of tank (a bonus if you hit it), and now and then something happens: a rush job, a VIP fish, runaways, a flood. |
+| **Day, night, weather** | A clock that runs by itself: dawn, noon, red evenings, lit windows and street lamps, rain, fog and storms. |
 | **Repair** | Broken filters, heaters and pumps can be fixed at the repair bench (timing minigame plus a Spare Parts Kit), then installed or sold. |
 | **Stealing** | Pocket a client's fish (F with the net). If the customer is watching you get fined on the spot; otherwise they might notice at payout. |
 | **Town and land** | The town climbs a mountainside in terraces: the harbour and Coast Road by the sea, Main Street in the middle, the Hillcrest plateaus 64 m above the beach, snow-capped mountains all round. North of the town the Wildwood Trail climbs a forest hill to the Harbour View lookout over the rooftops. |

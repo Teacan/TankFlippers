@@ -243,6 +243,15 @@ namespace TF
             return Vector3.zero;
         }
 
+        /// <summary>A player stands exactly where they want to go, and they are nearly there: near enough (they used to walk round and round).</summary>
+        bool SpotTaken(Vector3 pos)
+        {
+            if (Flat(goal - pos).magnitude > 1.7f) return false;
+            foreach (var np in NetPlayer.All)
+                if (InTheWay(np, goal, out var d) && d.magnitude < 0.6f) return true;
+            return false;
+        }
+
         /// <summary>A golf cart stands in the way: along it, on the side that leads on.</summary>
         bool RoundCart(Vector3 pos, Vector3 dir, out Vector3 way)
         {
@@ -358,9 +367,9 @@ namespace TF
             var to = next - pos;
             to.y = 0;
             float speed = 0;
-            if (to.magnitude > 0.08f && reactT < 1.1f) // stand still for the first second of a reaction
+            if (to.magnitude > 0.08f && reactT < 1.1f && !SpotTaken(pos)) // stand still for the first second of a reaction
             {
-                speed = mood == 3 ? 2.4f : 1.3f;
+                speed = mood == 3 || World.I != null && World.I.shy is ShyRt sc && sc.npc == id && sc.state == 3 ? 2.6f : 1.3f;
                 var way = Around(pos, to.normalized);
                 if (way == Vector3.zero) speed = 0; // someone is in the way and there's no way round: wait
                 else
@@ -396,6 +405,7 @@ namespace TF
             }
             else rig.hasLook = false;
             rig.emote = reactT > 0 ? 0 : mood == 0 && kind == 0 && speed == 0 ? 6 : mood == 3 ? 10 : 0;
+            if (World.I != null) World.I.ShyPose(this, speed, dt);
             if (phone) phone.gameObject.SetActive(rig.emote == 6);
             if (eyeIcon)
             {

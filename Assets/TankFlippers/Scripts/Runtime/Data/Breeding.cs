@@ -107,6 +107,7 @@ namespace TF
         public const byte Keep = 255;
         /// <summary>Of a hundred nights, how many end with eggs when everything is just right; by rarity.</summary>
         static readonly float[] luck = { 0.8f, 0.65f, 0.45f, 0.26f, 0.14f };
+        internal static float Luck(FishSpecies kid) => luck[(int)kid.rarity];
 
         /// <summary>The hybrids. (They come after everything else in the FishDB: saves store species by position.)</summary>
         internal static void AddAll()
@@ -183,9 +184,10 @@ namespace TF
         /// <summary>The couples of a tank of your own. The first one is the likeliest.</summary>
         public static List<Look> Couples(World w, TankRt t)
         {
+            if (t != null && t.Land) return Nests.Couples(w, t);
             couples.Clear();
             grown.Clear();
-            if (w == null || t == null || !t.shop || t.Land || t.v == null) return couples;
+            if (w == null || t == null || !t.shop || t.v == null) return couples;
             int all = 0;
             foreach (var f in w.fish.Values)
             {
@@ -284,7 +286,7 @@ namespace TF
             G(Track.Species, 8, 200), G(Track.Species, 20, 600, PM.DexGuppy), G(Track.Species, 40, 1500), G(Track.Species, 70, 3000, PM.DexPearl),
             G(Track.Species, 110, 6000), G(Track.Species, 160, 12000),
             G(Track.Colours, 2, 250), G(Track.Colours, 8, 1200, PM.DexGlobe), G(Track.Colours, 20, 3500), G(Track.Colours, 45, 9000),
-            G(Track.Hybrids, 1, 300), G(Track.Hybrids, 4, 1500, PM.DexHelix), G(Track.Hybrids, 8, 5000),
+            G(Track.Hybrids, 1, 300), G(Track.Hybrids, 4, 1500, PM.DexHelix), G(Track.Hybrids, 8, 5000), G(Track.Hybrids, 12, 9000),
         };
 
         public static readonly string[] Names = { "Species", "Colours", "Hybrids" };
@@ -296,6 +298,7 @@ namespace TF
             if (t == Track.Colours) return m.MorphCount();
             int n = 0;
             foreach (var h in Breeding.Hybrids) if (m.dex[h.Kid.id] >= 3) n++;
+            foreach (var h in Nests.Mixed) if (m.dex[h.Kid.id] >= 3) n++;
             return n;
         }
 

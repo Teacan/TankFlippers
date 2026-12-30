@@ -355,7 +355,7 @@ namespace TF
         void QueueSpill(PropRt p, Vector3 at, bool person)
         {
             if (!IsServer || p == null) return;
-            if (!ItemDB.IsBucket(p.def.model) && !ItemDB.IsBag(p.def.model)) return;
+            if (!ItemDB.IsBucket(p.def.model) && !ItemDB.IsBag(p.def.model) && p.def.model != PM.EggNest) return;
             foreach (var s in spills) if (s.p == p) return;
             spills.Add((p, at, person));
         }
@@ -383,6 +383,7 @@ namespace TF
         {
             if (p == null || !props.ContainsKey(p.id) || root == null) return;
             if (p.def.model == PM.TCarrier || p.def.model == PM.CritterBox) { SpillCritters(p, at); return; }
+            if (p.def.model == PM.EggNest) { Scramble(p, at); return; }
             var tank = WaterTankAt(at);
             int nFish;
             if (p.def.model == PM.Bucket)

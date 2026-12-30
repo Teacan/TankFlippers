@@ -50,7 +50,7 @@ namespace TF
                     : dst == 2 ? "<color=#c07a10><b>CAUGHT</b></color> on a job. Keep one in your shop to collect it."
                     : "<color=#5a6478><b>SEEN</b></color> only. Catch one and bring it home.";
                 T(card.transform, status, 18, UIKit.Ink, 24, (up > 0 ? 434 : 458) - up, 490, 30);
-                Hybrid mix = s.bred ? System.Array.Find(Breeding.Hybrids, q => q.Kid == s) : null;
+                Hybrid mix = !s.bred ? null : System.Array.Find(s.critter != null ? Nests.Mixed : Breeding.Hybrids, q => q.Kid == s);
                 T(card.transform,
                     s.desc + (mix != null ? "\n<color=#c0306a><b>Parents</b></color>  " + mix.a + " × " + mix.b : "") + (s.critter == null ? ""
                         : "\n\n<color=#b0642a><b>Home</b></color>  " + s.critter.Climate
@@ -221,7 +221,12 @@ namespace TF
             var how = Card(c, new Color(0, 0, 0, 0.3f), 92);
             T(how.transform, "Two grown-ups, clean water, a plant and some food: eggs overnight. Mark the tank <b>not for sale</b>, or a customer buys one of the parents.",
                 17, new Color(1, 1, 1, 0.95f), 18, 11, 490, 74);
-            foreach (var h in Breeding.Hybrids)
+            var land = Card(c, new Color(0, 0, 0, 0.3f), 92);
+            T(land.transform, "In a terrarium: the right climate, clean glass and a hiding place. Their eggs need an <b>incubator</b> (AquaMart, Setup). Special coats run in the family.",
+                17, new Color(1, 1, 1, 0.95f), 18, 11, 490, 74);
+            var both = new System.Collections.Generic.List<Hybrid>(Breeding.Hybrids);
+            both.AddRange(Nests.Mixed);
+            foreach (var h in both)
             {
                 bool have = m.dex[h.Kid.id] >= 3;
                 var card = Card(c, have ? Mats.Hex("f4f1ea") : new Color(0, 0, 0, 0.3f), 104);

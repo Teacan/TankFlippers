@@ -352,6 +352,28 @@ namespace TF
             last = null;
         }
 
+        /// <summary>The four mixed children (<see cref="Nests.Mixed"/>), behind the fish hybrids. Coats: Tools/art/hybrid_skins.py.</summary>
+        internal static void AddMixed()
+        {
+            void Kid(string skin)
+            {
+                last.skin = skin;
+                lastSp.bred = true;
+            }
+            A("Leopard Dragon", "Pogona macularia", R, Go, "BeardedDragon", CritKind.Lizard, De, Diet.Insects, 0.34f, 0.9f, Behave.Lazy, 23, 31, 38, 30, 45, false, false,
+                "Spots from mum, beard from dad, and the walk of somebody who wears designer from nose to tail.").Pr(420);
+            Kid("leopard");
+            A("Popcorn Snake", "Pantherophis cinematicus", R, Go, "CornSnake", CritKind.Snake, Wo, Diet.Mice, 0.75f, 0.7f, Behave.Lazy, 24, 30, 32, 45, 60, true, false,
+                "Buttery on top, striped like the bag underneath. Goes quiet at once when the lights go down.").Pr(520);
+            Kid("popcorn");
+            A("Bubblegum Frog", "Agalychnis masticans", E, Go, "RedEyedTreeFrog", CritKind.Frog, Ra, Diet.Insects, 0.09f, 1.2f, Behave.Normal, 22, 28, 0, 65, 90, true, false,
+                "Sticks to glass, leaves and the underside of tables. Blows a bubble when it is content.").Pr(760);
+            Kid("bubblegum");
+            A("Undecided Chameleon", "Chamaeleo fortasse", E, Ab, "VeiledChameleon", CritKind.Chameleon, Ra, Diet.Insects, 0.3f, 0.5f, Behave.Lazy, 23, 30, 32, 50, 85, true, false,
+                "Could not agree on a colour, so it wears all of them. Ask again in five minutes.").Pr(980);
+            Kid("undecided");
+        }
+
         /// <summary>The climate an enclosure should have for the animals in it: where their ranges meet (or the middle, if they never
         /// do).</summary>
         public static bool Want(IEnumerable<FishSpecies> who, out float t, out float h, out float t0, out float t1, out float h0, out float h1)

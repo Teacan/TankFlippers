@@ -202,6 +202,7 @@ namespace TF
             }
             f.a.dryTime = 0;
             f.a.stress = 0;
+            cameFrom[uid] = tankId;
             S_MoveFish(f, FC.Net, (int)from, Vector3.zero);
             S_Fx((byte)(t.Land && f.a.sp.critter != null ? 1 : 0), wp, Vector3.up);
             S_Sound(SfxId.Catch, wp);

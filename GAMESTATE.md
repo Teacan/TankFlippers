@@ -1,9 +1,10 @@
 # Tank Flippers: Game State and Roadmap
 
-_Last updated: 2026-12-26 (a bigger, livelier zoo with golf carts)._ **Update this file every time you push** (move items, add the date).
+_Last updated: 2026-12-30 (terrarium families and shy customers, package 5 of 5)._ **Update this file every time you push** (move items, add the date).
 
 | Date | What came in (details in section 3) |
 | --- | --- |
+| 2026-12-30 | Five packages from the idea list: clients with a dream tank and mishaps on the job, day / night / weather, traffic with manners and a car wash, fish families with rare colours, terrarium families with an incubator and shy customers. |
 | 2026-12-26 | Wildwood Zoo is twice as deep: 20 enclosures with 171 animals, golf carts with two decks for your things, cobbled lanes, and an area of its own for aquariums, terrariums and vivariums. |
 | 2026-12-25 | No empty halls: 35 new models fill the villa, the lab, the farm, the oceanarium, the lighthouse, Splashtopia, the manor, the zoo and the ocean park, bare back rooms got furniture, and the ocean park has six staff rooms. |
 | 2026-12-25 | Decoration for the shop: 107 pieces to buy, hang up, play with and sell. 65 new paintings, posters and rugs instead of the old ones, in every room where a job takes place. |
@@ -157,6 +158,19 @@ Legend: ✅ done and verified in an automated run · 🟡 implemented, needs mor
 ---
 
 ## 3. In progress (where the last session stopped)
+
+### Terrarium families, an incubator and shy customers (package 5 of 5, 2026-12-30)
+* ✅ **Nests**: two grown-ups of one family in a terrarium of your own (right climate, clean glass, no droppings, something to hide behind) leave a nest overnight: 1 to 4 eggs, plain brown, with golden dots (a special coat is in there) or in two colours that don't go together (a mixed couple). The tank card says how likely tonight is.
+* ✅ **The incubator** (AquaMart, Setup, Terrarium, $160, level 2): take the nest out by hand, put it under the dome, turn the dial. The eggs show how they feel: they wobble with joy, shiver (too cold) or sweat (too hot). Two nights at the right temperature, three at an almost right one; far off costs an egg a night. Then small faces look
+  out, and the young ones move into a terrarium in a box and grow up in two or three days. Whoever throws a nest gets scrambled eggs.
+* ✅ **Coats are inherited**: every coat (Albino, Blizzard, Banana, Snow, ...) belongs to a family. Two parents in one coat pass it on three times out of four, one alone about every third time.
+* ✅ **Four hybrids** that nobody sells: Leopard Dragon, Popcorn Snake, Bubblegum Frog, Undecided Chameleon. The Fishdex has them on its *Family* page, with a new reward for twelve hybrids.
+* ✅ **Shy customers**: now and then somebody comes in who dreams of exactly the animal they are afraid of. Take a calm one in the Grabby Glove, look at them, hold [E]: their courage grows, the animal's nerves too. When it tenses up, let go until it has calmed down. Courage full: they buy it for half as much again, at least $30 more (or leave a tip if the
+  animal is not for sale). Nerves full: it jumps, and the customer runs out screaming. New trophy: Exposure Therapy.
+* ✅ Fixed on the way: a customer whose spot was taken by a player walked round and round the crew. Now they settle where they stepped aside (`World.MakeRoom`, `Npc.SpotTaken`). The how-to line of a tool no longer covers the bottom of the key prompts.
+* ✅ Tests: `-tf_test nest` (parts with `-tf_what`), `TF_MODE=nest Tools/lan.sh`. The shop save keeps format 10; older saves load.
+* Co-op version **TF-1.0.26**: every player needs the new build.
+* Needs a human at the controls: whether calming an animal is fun or too easy, and whether two nights in the incubator are the right wait.
 
 ### Fish families and a Fishdex that pays (package 4 of 5, 2026-12-30)
 * ✅ **Breeding**: two healthy grown-ups of one kind in a clean tank with a plant lay eggs overnight (more likely with food, a heater and several plants). They hatch a day later, the young are grown up after two or three days. The tank card says how likely tonight is, or
@@ -1363,7 +1377,7 @@ After that, pick from section 6 (known issues) and section 5 (backlog).
 * ✅ Achievements (crew trophies, saved with the game) and a statistics page: verified 2026-12-17, see section 3.
 * ✅ Controller support: verified with a virtual pad 2026-12-17 (`-tf_test pad`), see section 3. Not yet: chat and emotes (Z / X) on the pad.
 * 🟡 Blender-made assets: the terrarium animals, plants and decor (2026-12-23), the aquascapes and the vivariums (2026-12-24). The pipeline in `Tools/blender` works for anything else too.
-* ⬜ Terrariums: breeding (eggs, an incubator), animals to handle for shy customers. ✅ Half water: the vivariums (2026-12-24).
+* ✅ Terrariums: breeding (eggs, an incubator), animals to handle for shy customers (2026-12-30). ✅ Half water: the vivariums (2026-12-24).
 
 ## 6. Known issues
 * 🟡 New tool mechanics need tuning by feel (see section 3); automated tests pass.

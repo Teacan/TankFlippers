@@ -54,6 +54,7 @@ namespace TF
                 w.B(Op.NpcSpawn).I(n.id).I(n.kind).V(n.transform.position).F(n.transform.eulerAngles.y).I(n.look).Str(n.npcName);
                 w.B(Op.NpcGoal).I(n.id).V(n.goal).B(n.mood);
             }
+            WriteShySnapshot(w);
             WriteNightSnapshot(w);
             WriteTownSnapshot(w);
             WriteCartSnapshot(w);

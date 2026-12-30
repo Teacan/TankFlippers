@@ -371,7 +371,9 @@ namespace TF
             }
             if (locId != 0) { ServerVisitors(dt); return; }
             // shop: shoppers come in, look at display tanks, buy fish
+            ServerShy(dt);
             shopperTimer = Meta.I.closed ? Mathf.Max(shopperTimer, 1f) : shopperTimer - dt;
+            if (shopperTimer <= 0 && CallShy()) shopperTimer = 20f + (float)srng.NextDouble() * 15f;
             if (shopperTimer <= 0)
             {
                 shopperTimer = 22f + (float)srng.NextDouble() * 20f;
@@ -522,6 +524,7 @@ namespace TF
                 return;
             }
             S_Toast("The shop is closed. No customers until you turn the sign again.", ToastKind.Info);
+            ShyGoesHome();
             bool said = false;
             foreach (var s in shoppers)
             {

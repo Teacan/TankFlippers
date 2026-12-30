@@ -263,6 +263,11 @@ namespace TF
                         S_Toast("Sell Barnaby? He'd know. He'd always know.", ToastKind.Warn, from);
                         break;
                     }
+                    if (held != null && held.def.model == PM.Incubator && Hatchery.Of(held).n > 0)
+                    {
+                        S_Toast("Somebody lives in there! Take them out first.", ToastKind.Warn, from);
+                        break;
+                    }
                     if (held != null)
                     {
                         int price;
@@ -274,7 +279,7 @@ namespace TF
                             var s = FishDB.Get(held.content);
                             price = s.price * Mathf.Max(1, held.count) / 2;
                         }
-                        else if (held.def.model == PM.TableCase || Shelves.IsBox(held.def.model) || held.def.cat == ItemCat.Room)
+                        else if (held.def.model == PM.TableCase || held.def.model == PM.Incubator || Shelves.IsBox(held.def.model) || held.def.cat == ItemCat.Room)
                             price = held.def.price / 2;
                         else if (held.def.cat == ItemCat.Care) price = Mathf.Max(1, Workshop.Value(held) / 2);
                         else price = 1;
@@ -312,6 +317,7 @@ namespace TF
                     }
                     break;
                 case IK.Customer:
+                    if (shy != null && shy.npc == id) { ShyTalk(shy); break; }
                     if (customerNpc >= 0 && npcs.TryGetValue(customerNpc, out var n))
                     {
                         string line = Meta.I.job != null ? Story.CustomerLine(Meta.I.job, srng) : "Thank you dear!";

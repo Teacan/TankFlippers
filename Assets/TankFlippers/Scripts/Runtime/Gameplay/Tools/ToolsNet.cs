@@ -88,6 +88,7 @@ namespace TF
             {
                 targetName = aimNpc.npcName;
                 prompt = inNet > 0 && !glove ? "[LMB] FISH SLAP (they won't like it)" : "";
+                if (glove) ShyOffer(world, inNet, dt);
             }
             else
             {

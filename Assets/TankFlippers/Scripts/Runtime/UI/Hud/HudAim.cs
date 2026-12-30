@@ -19,6 +19,9 @@ namespace TF
         KeyText prompt, prompt2;
         string askKey = "";
 
+        /// <summary>How high the words at the bottom of the screen reach right now (HudShy stands on top of them).</summary>
+        public static float WordsTop => I == null || I.aimTag == null ? 0f : I.aimTag.anchoredPosition.y + I.aimTag.sizeDelta.y;
+
         void BuildAim()
         {
             holdBack = Mid(Skin.Img(game, Skin.Donut, new Color(0.02f, 0.03f, 0.12f, 0.62f), "HoldBack"), 64);
@@ -69,7 +72,7 @@ namespace TF
             ring.enabled = on && (pt.aimTank != null || pt.aimProp != null || pt.aimStation != null);
             // only the dot and the ring sit in the view; the words stand in a stack above the hotbar (over the name of the tool you just
             // picked and its how-to line, while those are up)
-            float lift = Mathf.Max(nameCg.alpha > 0.02f ? 46f : 0f, hintCg.alpha > 0.02f ? 50f + hintTag.sizeDelta.y : 0f);
+            float lift = Mathf.Max(nameCg.alpha > 0.02f ? 46f : 0f, hintCg.alpha > 0.02f ? 70f + hintTag.sizeDelta.y : 0f);
             askY = Mathf.Lerp(askY, AskY + lift, 1 - Mathf.Exp(-14f * dt));
             ask.anchoredPosition = new Vector2(0, askY);
             aimTag.anchoredPosition = new Vector2(0, askY + (askA > 0.02f ? ask.sizeDelta.y + 6 : 0));
