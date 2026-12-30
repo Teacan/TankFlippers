@@ -10,9 +10,9 @@ namespace TF
         bool drying;
         static float slipCd;
         static int slipFrame;
-        static Material mat;
+        static Material mat, mud;
 
-        public static PuddleView Create(Transform parent, int id)
+        public static PuddleView Create(Transform parent, int id, bool dirty = false)
         {
             var mb = new MB();
             // wobbly outline from the id, so every peer draws the same puddle
@@ -38,7 +38,16 @@ namespace TF
                 mat.SetColor("_FoamColor", new Color(0.92f, 1f, 1f, 0.55f));
                 mat.SetFloat("_WaveAmp", 0f);
             }
-            var go = Mats.MakeObj("Puddle_" + id, mb.ToMesh("puddle"), mat, parent, false);
+            if (mud == null)
+            {
+                mud = Mats.Water();
+                mud.renderQueue = 3001;
+                mud.SetColor(Mats._ShallowColor, new Color(0.52f, 0.46f, 0.26f, 0.6f));
+                mud.SetColor(Mats._DeepColor, new Color(0.3f, 0.27f, 0.14f, 0.8f));
+                mud.SetColor("_FoamColor", new Color(0.72f, 0.7f, 0.5f, 0.6f));
+                mud.SetFloat("_WaveAmp", 0f);
+            }
+            var go = Mats.MakeObj("Puddle_" + id, mb.ToMesh("puddle"), dirty ? mud : mat, parent, false);
             go.layer = Layers.Water;
             go.GetComponent<MeshRenderer>().shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
             var pv = go.AddComponent<PuddleView>();

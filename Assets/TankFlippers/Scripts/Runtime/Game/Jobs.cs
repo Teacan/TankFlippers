@@ -386,6 +386,8 @@ namespace TF
             }
             VetJobs.Board(m, rng, level);
             if (m.debt <= 0 && m.ended == 0) m.board.Insert(0, Make(11, rng, level));
+            Wishes.Dress(m);
+            Story.Dreams(m);
         }
     }
 
@@ -421,6 +423,23 @@ namespace TF
             m.story |= 512;
             m.AddMsg("Juno (Scales & Tails)",
                 "It's me again! Forget what I said about no water. Some of my customers have a VIVARIUM: land on one side, a pool on the other, one roof. The rules: legs go into the CARRIER, fins go into the BUCKET, then change the pool with your hoses (mangroves want the SALT hose, the rest wants fresh). A POOL PUMP keeps it clear and makes the waterfalls run. And if you build your own: ask who gets along BEFORE you put them together. Crabs and shrimp? Friends. Newts and other people's frogs? Never. The tank card tells you who is sulking.");
+        }
+
+        /// <summary>The first dream tank and the first twist on the board each get a letter (story bits: 1024 to 4096 are the vet's).</summary>
+        public static void Dreams(Meta m)
+        {
+            if ((m.story & 8192) == 0 && m.board.Exists(j => j.wish > 0))
+            {
+                m.story |= 8192;
+                m.AddMsg("Dispatch",
+                    "New trend: DREAM TANKS. Clients name a theme and order the pieces; the boxes are in the van. Not everything in there fits, they order at night. Pick what suits the theme, spread it out, tall ones to the back. The better it looks, the bigger the tip!");
+            }
+            if ((m.story & 16384) == 0 && m.board.Exists(j => j.twist != Twist.None))
+            {
+                m.story |= 16384;
+                m.AddMsg("Dispatch",
+                    "Heads up: some of the new jobs are... special. Rush jobs, VIP fish, fish on the carpet, flooded living rooms. The job card tells you. They pay extra if you keep your nerve.");
+            }
         }
 
         public static void OnNewDay()

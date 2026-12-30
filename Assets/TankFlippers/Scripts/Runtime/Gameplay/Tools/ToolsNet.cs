@@ -95,7 +95,8 @@ namespace TF
                 foreach (var f in world.fish.Values)
                     if (f.c == FC.Floor && Vector3.Distance(f.v.transform.position, aimPoint) < 0.5f)
                     {
-                        targetName = f.a.sp.name + (f.a.sp.critter != null ? " (on the run!)" : " (on the floor!)");
+                        targetName = (f.a.uid == Meta.I.vip && Meta.I.job != null ? Wishes.VipName(Meta.I.job) + ", " : "")
+                            + f.a.sp.name + (f.a.sp.critter != null ? " (on the run!)" : " (on the floor!)");
                         wrong = f.a.sp.critter != null != glove;
                         prompt = wrong ? glove ? "Slippery! Take the net for fish" : "Take the Grabby Glove for this one" : "[LMB] Catch";
                         break;

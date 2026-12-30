@@ -10,6 +10,8 @@ namespace TF
         public int id;
         public Vector3 pos;
         public float litres, sentL;
+        /// <summary>Dirty water (a flooded job): drawn brown.</summary>
+        public bool dirty;
         public PuddleView v;
     }
 
@@ -58,7 +60,7 @@ namespace TF
         {
             byte sub = r.B();
             int id = r.I();
-            if (sub == 0)
+            if (sub != 1)
             {
                 var pos = r.V();
                 float l = r.F();
@@ -67,7 +69,8 @@ namespace TF
                 p.pos = pos;
                 p.litres = l;
                 p.sentL = l;
-                if (p.v == null) p.v = PuddleView.Create(root, id);
+                p.dirty = sub == 2;
+                if (p.v == null) p.v = PuddleView.Create(root, id, p.dirty);
                 p.v.Set(pos, PuddleRadius(l));
                 if (id >= nextPuddleId) nextPuddleId = id + 1;
             }
@@ -80,7 +83,7 @@ namespace TF
 
         void WritePuddleSnapshot(W w)
         {
-            foreach (var p in puddles.Values) w.B(Op.Puddle).B(0).I(p.id).V(p.pos).F(p.litres);
+            foreach (var p in puddles.Values) w.B(Op.Puddle).B(p.dirty ? (byte)2 : (byte)0).I(p.id).V(p.pos).F(p.litres);
         }
 
         void ClearPuddles() { puddles.Clear(); spills.Clear(); } // the views go with the location's root
@@ -102,7 +105,7 @@ namespace TF
 
         // ------------------------------------------------------------------ server
         /// <summary>Spill water at a world point: it runs down to the floor and joins a puddle there, or starts one.</summary>
-        public void S_Puddle(Vector3 world, float litres)
+        public void S_Puddle(Vector3 world, float litres, bool dirty = false)
         {
             if (litres < 0.05f || root == null) return;
             var at = world;
@@ -128,9 +131,9 @@ namespace TF
             {
                 float l = Mathf.Min(MaxPuddleL, best.litres + litres);
                 var np = Vector3.Lerp(best.pos, lp, Mathf.Clamp01(litres / Mathf.Max(0.01f, l)) * 0.5f); // it creeps toward the new water
-                E(Op.Puddle).B(0).I(best.id).V(np).F(l);
+                E(Op.Puddle).B(best.dirty ? (byte)2 : (byte)0).I(best.id).V(np).F(l);
             }
-            else E(Op.Puddle).B(0).I(nextPuddleId++).V(lp).F(Mathf.Min(MaxPuddleL, litres));
+            else E(Op.Puddle).B(dirty ? (byte)2 : (byte)0).I(nextPuddleId++).V(lp).F(Mathf.Min(MaxPuddleL, litres));
             Commit();
         }
 
@@ -150,7 +153,7 @@ namespace TF
                 if (p.litres <= 0.05f) (gone ??= new List<PuddleRt>()).Add(p);
                 else if (Mathf.Abs(PuddleRadius(p.litres) - PuddleRadius(p.sentL)) > 0.03f)
                 {
-                    E(Op.Puddle).B(0).I(p.id).V(p.pos).F(p.litres);
+                    E(Op.Puddle).B(p.dirty ? (byte)2 : (byte)0).I(p.id).V(p.pos).F(p.litres);
                 }
             }
             if (gone != null) foreach (var p in gone) E(Op.Puddle).B(1).I(p.id);
@@ -174,7 +177,7 @@ namespace TF
                 S_Sound(SfxId.Sparkle, wp);
                 if (puddles.Count <= 1) S_Toast("Floor's dry. Nice mopping!", ToastKind.Good, from);
             }
-            else E(Op.Puddle).B(0).I(id).V(p.pos).F(l);
+            else E(Op.Puddle).B(p.dirty ? (byte)2 : (byte)0).I(id).V(p.pos).F(l);
             Commit();
         }
 

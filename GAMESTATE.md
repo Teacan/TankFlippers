@@ -158,6 +158,16 @@ Legend: ✅ done and verified in an automated run · 🟡 implemented, needs mor
 
 ## 3. In progress (where the last session stopped)
 
+### Dream tanks and twists (owner's go for the backlog, 2026-12-30: package 1 of 5)
+* ✅ **Dream tanks**: a client who wants new decorations mostly names one of nine themes (nature, reef, zen, pirate, haunted, nonsense, fairy, luxury, space). The boxes in the van hold pieces of the theme and one or two that somebody ordered by mistake.
+  A live **style score** in the checklist rates theme, variety, spread, room, tall ones at the back and whether everything stands, and says what is missing most. It only ever adds: up to +40 % tip and +30 % XP, never less pay (owner's decision).
+* ✅ **Twists** from level 3 on, about every third job, shown on the job card: *Rush* (a bonus that melts, the pay stays), *VIP fish* (wears a crown; its mood drops on the floor, in long net rides and dry buckets; dead = the lawyer's bill), *Runaways* (two to four
+  animals lie on the floor when you arrive, arrows show them), *Flood* (brown puddles to mop).
+* ✅ Two trophies (Taste Maker, Crisis Manager), two letters from Dispatch. Old saves load (the new fields sit at the end of `Meta`).
+* ✅ Test: `-tf_test wish` (parts with `-tf_what`), `TF_MODE=wish Tools/lan.sh` (the guest joins a flooded pirate job late, mops and decorates).
+* Co-op version **TF-1.0.22**: every player needs the new build.
+* Needs a human at the controls: whether the rush times feel right and whether the tips are worth the effort.
+
 ### Owner feedback round (2026-12-16), worked through in this order
 1. ✅ Bubbles kept rising in a drained tank. Now they only emit while water covers the air stone, live just long
    enough to reach the surface and pop there; the rate comes from working air gear (pump 26/s, filter 9/s, else 3/s).
@@ -1313,8 +1323,8 @@ After that, pick from section 6 (known issues) and section 5 (backlog).
    The public GitHub repo exists (`Teacan/TankFlippers`); every big step is pushed to `origin main`.
 
 ## 5. Planned / ideas backlog
-* ⬜ Rearrange jobs with a "client wish" (target layout/theme) and a style score.
-* ⬜ More job modifiers: time pressure, VIP fish, escaped fish on the floor, a dirty-water flood.
+* ✅ Rearrange jobs with a "client wish" (target layout/theme) and a style score (2026-12-30).
+* ✅ More job modifiers: time pressure, VIP fish, escaped fish on the floor, a dirty-water flood (2026-12-30).
 * ✅ Shop customisation: wallpaper and floor, the shop's name, decoration (2026-12-25). ⬜ Wall tanks. Custom sizes and 8 shapes: ✅ Glass Act (2026-12-17).
 * ✅ Drive the van to jobs (2026-12-18, Harbour Heights). Still open for the town: weather, day/night street lights, a car wash,
   pedestrians that use the zebra crossings, traffic that reacts to the player's van at lights.

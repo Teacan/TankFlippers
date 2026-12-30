@@ -91,7 +91,7 @@ namespace TF
         static readonly string[] All =
             ("jobs,mart,fish,dex,msg,bank,shop,crew,perks,bay,night,trophy,radio,net,sponge,brush,drain,refill,gravel,coral,cog,sack,plug,return,box,drop,tank,check,bubbles,back,prev,next,play,pause,"
                 +
-                "sun,phone,van,coin,clock,cross,plus,heart,bang,info,skull,mask,leaf,castle,user,wrench,food,light,stock,shelf,wall,weed,snail,boot,swap,up,left,right,enter,leave,save,trash,help,note,pad,monitor,speaker,power,wifi").Split(
+                "sun,phone,van,coin,clock,cross,plus,heart,bang,info,skull,mask,leaf,castle,user,wrench,food,light,stock,shelf,wall,weed,snail,boot,swap,up,left,right,enter,leave,save,trash,help,note,pad,monitor,speaker,power,wifi,crown").Split(
                 ',');
 
         public static void Warm()

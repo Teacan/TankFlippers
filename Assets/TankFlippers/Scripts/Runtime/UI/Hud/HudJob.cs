@@ -116,7 +116,7 @@ namespace TF
             {
                 jobKey = key;
                 string sig = key + "|" + meta.shopName + "|" + world.locId + "|" + (world.info != null ? world.info.name : "")
-                    + (atJob ? "|" + j.title + j.client + j.decorWanted + string.Join(",", Jobs.Order(j)) : "");
+                    + (atJob ? "|" + j.title + j.client + j.decorWanted + "|" + j.wish + "|" + (int)j.twist + "|" + string.Join(",", Jobs.Order(j)) : "");
                 if (sig != jobSig) { jobSig = sig; FillJob(world, meta, j, atJob); }
             }
             string outList = atJob ? world.jobOut : "";
@@ -170,6 +170,7 @@ namespace TF
                     r.pop = Mathf.MoveTowards(r.pop, 0, dt * 2f);
                     r.ring.transform.parent.localScale = Vector3.one * (1 + 0.45f * Mathf.Sin(r.pop * Mathf.PI));
                 }
+                UpdateBonus(meta, j, dt);
                 int sec = Mathf.FloorToInt(meta.jobTime);
                 jobTime.text = (sec / 60) + ":" + (sec % 60).ToString("00");
                 jobCount.text = done + " / " + taskRows.Count;
@@ -203,6 +204,7 @@ namespace TF
         {
             foreach (var r in taskRows) Destroy(r.rt.gameObject);
             taskRows.Clear();
+            FillBonus(null, 0);
             bool shop = world.locId == 0, night = world.locId == 14 || world.locId == 15, salt = atJob && j.water == Water.Salt;
             string g = shop ? "shop" : night ? "night" : atJob ? "drop" : "van";
             if (g != jobGlyphName)
@@ -264,6 +266,8 @@ namespace TF
                 r.pct.textWrappingMode = TextWrappingModes.NoWrap;
                 yy -= 39;
             }
+            float extra = FillBonus(j, yy - 3);
+            if (extra > 0) yy -= extra + 3;
             jobBaseH = -yy + 8;
         }
     }

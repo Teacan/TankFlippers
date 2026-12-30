@@ -59,6 +59,7 @@ namespace TF
             PopulateJob(j);
             ShowTanks(j);
             if (j.Ill != Ailment.None) PopulateVet(j);
+            StartTwist(j);
             if (sw.ElapsedMilliseconds > 250)
                 Debug.Log("[TF] slow trip to " + j.loc + ": saving " + saved + " ms, the place " + (there - saved) + " ms, what's in it "
                     + (sw.ElapsedMilliseconds - there) + " ms (new dirt masks " + (LoadProf.maskMs - masks).ToString("F0")
@@ -222,7 +223,9 @@ namespace TF
                 }
             }
             // decor to add
-            for (int k = 0; k < j.decorWanted; k++)
+            if (j.wish > 0) foreach (int id in WishOrder(j, rng))
+                S_SpawnProp(ItemDB.Package, LoadSpot(loadNext++), LoadRot, false, -1, -1, 0, 0, id, 1);
+            else for (int k = 0; k < j.decorWanted; k++)
             {
                 var d = decorPool[rng.Next(decorPool.Count)];
                 S_SpawnProp(ItemDB.Package, LoadSpot(loadNext++), LoadRot, false, -1, -1, 0, 0, d.id, 1);
@@ -323,7 +326,8 @@ namespace TF
                     jobStockTotal += c;
                 }
             }
-            for (int k = 0; k < j.decorWanted; k++)
+            if (j.wish > 0) foreach (int id in WishOrder(j, rng)) S_SpawnProp(ItemDB.Package, Next(), vr, false, -1, -1, 0, 0, id, 1);
+            else for (int k = 0; k < j.decorWanted; k++)
             {
                 var d = decorPool[rng.Next(decorPool.Count)];
                 S_SpawnProp(ItemDB.Package, Next(), vr, false, -1, -1, 0, 0, d.id, 1);
@@ -439,6 +443,7 @@ namespace TF
             if (j.Has(Task.Climate)) pr[(int)Task.Climate] = Avg(ClimateProgress);
             if (j.Night) NightProgress(j);
             if (j.Ill != Ailment.None) VetProgress();
+            WishProgress(j);
             var outNow = OutOfTankList();
             if (outNow != jobOut) jobOut = outNow;
             S_Meta();
@@ -560,7 +565,7 @@ namespace TF
             if (comp < 0.35f) sb.Append("<color=#ff9a40>" + j.client + " is not impressed with the half-done job.</color>\n");
             int timeBonus = 0;
             float par = 240 + j.stars * 120;
-            if (comp > 0.9f && Meta.I.jobTime < par)
+            if (comp > 0.9f && Meta.I.jobTime < par && j.twist != Twist.Rush)
             {
                 timeBonus = Mathf.RoundToInt(j.pay * 0.2f);
                 sb.Append("Speed bonus: +$" + timeBonus + "\n");
@@ -599,16 +604,18 @@ namespace TF
             if (wet > 0.3f)
             {
                 wetPenalty = Mathf.RoundToInt(15 + wet * 4);
+                if (j.twist == Twist.Flood) wetPenalty = Mathf.Min(wetPenalty, j.pay / 8); // (it was like that when they came)
                 sb.Append("<color=#ff9a40>Water on " + j.client + "'s floor (" + Mathf.RoundToInt(Mathf.Max(1, wet)) + " L): -$"
                     + wetPenalty + "</color>\n");
             }
             int dosePenalty = Mathf.Min(vetWrong, 5) * WrongDose;
             if (dosePenalty > 0) sb.Append("<color=#ff9a40>Wrong medicine (" + vetWrong + "x): -$" + dosePenalty + "</color>\n");
-            int total = Mathf.Max(0, pay + timeBonus + spotlessBonus - deathPenalty - missPenalty - stealPenalty - lostPenalty - wetPenalty
+            int extra = WishPay(j, comp, sb, out float wishXp);
+            int total = Mathf.Max(0, pay + timeBonus + spotlessBonus + extra - deathPenalty - missPenalty - stealPenalty - lostPenalty - wetPenalty
                 - dosePenalty);
             // 5 stars = spotless
             int stars = Mathf.Clamp(Mathf.RoundToInt(comp * 4.4f + (spotless ? 0.6f : 0f) - dead - (stealPenalty > 0 ? 2 : 0)), 1, 5);
-            int xp = Mathf.RoundToInt((40 + j.pay * 0.15f) * (0.4f + stars * 0.12f) * (0.25f + 0.75f * comp) * (spotless ? 1.35f : 1f));
+            int xp = Mathf.RoundToInt((40 + j.pay * 0.15f) * (0.4f + stars * 0.12f) * (0.25f + 0.75f * comp) * (spotless ? 1.35f : 1f) * wishXp);
             sb.Append("\n<size=140%>Total: <b>$" + total + "</b></size>\n");
             sb.Append(new string('★', stars) + new string('☆', 5 - stars) + "   +" + xp + " XP"
                 + (spotless ? " <color=#7ff0ff>(spotless +35%)</color>" : ""));
@@ -622,7 +629,8 @@ namespace TF
             if (Meta.I.Level > oldLevel)
                 sb.Append("\n\n<color=#ffd040>LEVEL UP! You are now level " + Meta.I.Level + "!</color>" + VetJobs.News(oldLevel,
                     Meta.I.Level));
-            S_Popup("JOB COMPLETE: " + j.title, sb.ToString());
+            lastReport = sb.ToString();
+            S_Popup("JOB COMPLETE: " + j.title, lastReport);
             Story.OnJobDone(j, stars);
             // remove the offer
             if (Meta.I.active >= 0 && Meta.I.active < Meta.I.board.Count) Meta.I.board.RemoveAt(Meta.I.active);

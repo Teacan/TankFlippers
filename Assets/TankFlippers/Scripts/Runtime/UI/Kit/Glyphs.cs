@@ -189,6 +189,10 @@ namespace TF
                 case "bubbles":
                     return p => U(Ring(Circle(p, V(0.38f, 0.36f), 0.21f), 0.045f), Ring(Circle(p, V(0.7f, 0.66f), 0.14f), 0.04f),
                         Ring(Circle(p, V(0.36f, 0.8f), 0.07f), 0.035f));
+                case "crown":
+                    return p => U(Poly(p, new[] { V(0.14f, 0.7f), V(0.33f, 0.5f), V(0.5f, 0.8f), V(0.67f, 0.5f), V(0.86f, 0.7f), V(0.78f, 0.3f),
+                        V(0.22f, 0.3f) }) - 0.015f, Box(p, V(0.5f, 0.2f), V(0.29f, 0.045f), 0.03f), Circle(p, V(0.14f, 0.74f), 0.055f),
+                        Circle(p, V(0.5f, 0.85f), 0.055f), Circle(p, V(0.86f, 0.74f), 0.055f));
                 case "skull":
                     return p => Sub(U(Circle(p, V(0.5f, 0.58f), 0.31f), Box(p, V(0.5f, 0.25f), V(0.17f, 0.13f), 0.05f)),
                         U(Circle(p, V(0.38f, 0.54f), 0.09f), Circle(p, V(0.62f, 0.54f), 0.09f),

@@ -135,6 +135,7 @@ namespace TF
             jobHome.Clear();
             jobPool.Clear();
             ResetVet();
+            ResetWish();
             jobStockTotal = 0;
             jobBrought.Clear();
             loadNext = 0;
@@ -248,6 +249,7 @@ namespace TF
             foreach (var t in tanks.Values) TickTank(t, dt);
             TickLooseFish(dt);
             VetTick(dt);
+            WishTick(dt);
             // water level changes
             waterSendTimer += dt;
             if (waterSendTimer > 0.1f)

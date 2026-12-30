@@ -89,6 +89,11 @@ namespace TF
                         : "<color=#1f9a5a>FRESHWATER</color>") + "</b> · " + j.fish + (j.water == Water.Land ? " animals · " : " fish · ")
                         + tasks, 17, ink, 20, y, 490, 40);
                 y += Fit(tk, 490) + 10;
+                if (j.wish > 0)
+                    y += Badge(card.transform, y, "castle", Skin.H(Wishes.Of(j).col), "DREAM TANK · " + Wishes.Of(j).name.ToUpper(),
+                        "tip up to +$" + Wishes.StylePay(j, 1));
+                if (j.twist != Twist.None)
+                    y += Badge(card.transform, y, Wishes.Glyph(j.twist), Skin.H(Wishes.Col(j.twist)), Wishes.Title(j.twist), Wishes.Promise(j));
                 T(card.transform, UIKit.Money(j.pay), 40, locked ? Color.white : Mats.Hex("1f9a5a"), 20, y, 220, 56, UIKit.Title);
                 UIKit.Size(card, y + 76);
                 int idx = i;
@@ -100,6 +105,27 @@ namespace TF
                         "check");
             }
             if (m.tutorialDone && VetJobs.Open(m.Level) < VetJobs.Levels.Length) VetTeaser(list, m);
+        }
+
+        /// <summary>A coloured strip on a job card: what is special about it and what that pays. Returns the height it takes.</summary>
+        static float Badge(Transform card, float y, string glyph, Color c, string title, string pay)
+        {
+            var b = UIKit.Panel(card, c, 14, "Badge");
+            b.raycastTarget = false;
+            b.rectTransform.At(0, 1, new Vector2(16, -y), new Vector2(498, 40));
+            Skin.Glyph(b.transform, glyph, Color.white, 0, 0.5f, new Vector2(10, 0), 25);
+            var t = UIKit.Text(b.transform, title, 18, Color.white, UIKit.Title, TextAlignmentOptions.MidlineLeft, "T");
+            t.rectTransform.Fill(44, 0, 220, 0);
+            var p = UIKit.Text(b.transform, pay, 17, Color.white, UIKit.Bold, TextAlignmentOptions.MidlineRight, "P");
+            p.rectTransform.Fill(230, 0, 14, 0);
+            foreach (var x in new[] { t, p })
+            {
+                x.textWrappingMode = TextWrappingModes.NoWrap;
+                x.enableAutoSizing = true;
+                x.fontSizeMin = 11;
+                x.fontSizeMax = x.fontSize;
+            }
+            return 46;
         }
 
         /// <summary>The vet's treatment jobs that are still to come: which kind of home at which level.</summary>

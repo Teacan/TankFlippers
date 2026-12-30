@@ -275,6 +275,8 @@ namespace TF
                 }
                 else if (p.flying) FlyProp(p, dt);
             }
+            FishCrown.Follow(this, Meta.I.vip);
+            FloorMark.Follow(this);
             if (IsServer) RunSpills(); // outside the loop: a bursting bag removes its prop
             // fish visuals
             foreach (var f in fish.Values)

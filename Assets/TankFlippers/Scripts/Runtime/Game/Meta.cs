@@ -18,6 +18,10 @@ namespace TF
         public int tasks;              // bitmask of Task
         public int fish, broken, junk, decorWanted, dirt; // dirt 0..255
         public bool story;
+        /// <summary>The look the client dreams of (<see cref="Wishes.All"/>, 0 = none) and what is special about today. Not in Write / Read:
+        /// saves had no room for them there, <see cref="Meta"/> writes them at its end.</summary>
+        public byte wish;
+        public Twist twist;
         public bool Has(Task t) => (tasks & (1 << (int)t)) != 0;
         /// <summary>A brand-new bare tank to set up from scratch (gravel, decor, gear, water, fish).</summary>
         public bool Setup => Has(Task.Stock);
@@ -107,6 +111,11 @@ namespace TF
         /// <summary>The first pictures and plants have been put up in the shop (World.FirstDecor).</summary>
         public bool decorated;
         public bool tutorialDone;
+        /// <summary>The wish and the twist of the job the crew is on (World.WishProgress): style score, what it lacks, how the twist goes
+        /// (0..1), and the VIP's fish number (-1 = none).</summary>
+        public float style, twist;
+        public Wishes.Hint styleHint;
+        public int vip = -1;
         public int ended;
         public byte[] perks = new byte[16];
         /// <summary>One-off gifts already sent (bit 0: Barnaby's cleaning table).</summary>
@@ -284,6 +293,7 @@ namespace TF
             foreach (int id in fresh) w.I(id);
             w.Bo(closed);
             w.Bo(decorated);
+            WriteWishes(w);
         }
 
         /// <summary>Tasks that existed when the save format was fixed; newer ones are written at the end.</summary>
@@ -371,7 +381,35 @@ namespace TF
             }
             closed = r.More && r.Bo();
             decorated = r.More && r.Bo();
+            ReadWishes(r);
             Recall();
+        }
+
+        void WriteWishes(W w)
+        {
+            w.U16((ushort)board.Count);
+            foreach (var b in board) w.B(b.wish).B((byte)b.twist);
+            w.B(job != null ? job.wish : (byte)0).B(job != null ? (byte)job.twist : (byte)0);
+            w.F(style).B((byte)styleHint).F(twist).I(vip);
+        }
+
+        void ReadWishes(R r)
+        {
+            style = twist = 0;
+            vip = -1;
+            if (!r.More) return;
+            int n = r.U16();
+            for (int i = 0; i < n; i++)
+            {
+                byte a = r.B(), b = r.B();
+                if (i < board.Count) { board[i].wish = a; board[i].twist = (Twist)b; }
+            }
+            byte ja = r.B(), jb = r.B();
+            if (job != null) { job.wish = ja; job.twist = (Twist)jb; }
+            style = r.F();
+            styleHint = (Wishes.Hint)r.B();
+            twist = r.F();
+            vip = r.I();
         }
 
         public int Unread
