@@ -222,18 +222,22 @@ namespace TF
             return Marks[(i + 1) % Marks.Length];
         }
 
+        /// <summary>The same for the fish of a tank; after the highest price comes "not for sale".</summary>
+        public static int NextTankMark(int m) => m == Marks[Marks.Length - 1] ? Breeding.Keep : m == Breeding.Keep ? 0 : NextMark(m);
+
         public static int WithMark(int price, int mark) => Mathf.RoundToInt(price * (1f + mark / 100f));
 
         /// <summary>How likely a customer who would pay the usual price (`chance`) still buys: half of them at +5 %,
         /// one in five at +10 %, at
         /// +15 % never more than one in twenty.</summary>
         public static float Willing(float chance, int mark) => mark <= 0 ? chance
+            : mark == Breeding.Keep ? 0f
             : mark <= 5 ? chance * 0.5f
             : mark <= 10 ? chance * 0.2f
             : mark <= 15 ? Mathf.Min(chance * 0.1f, 0.05f)
             : 0f;
 
-        public static string MarkText(int m) => m <= 0 ? "usual price" : "+" + m + " %" + (m > 15 ? ", nobody pays that" : m == 15
+        public static string MarkText(int m) => m == Breeding.Keep ? "not for sale" : m <= 0 ? "usual price" : "+" + m + " %" + (m > 15 ? ", nobody pays that" : m == 15
             ? ", hardly anybody pays that" : "");
 
         /// <summary>What a shopper pays for it on a sales shelf: a sparkling item a little over list price, a grubby one about half.

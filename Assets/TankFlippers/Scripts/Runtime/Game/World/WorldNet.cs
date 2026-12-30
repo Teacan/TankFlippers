@@ -440,7 +440,7 @@ namespace TF
                         beauty += ScapeBeauty(t);
                         float chance = Mathf.Clamp(0.2f + clean * 0.45f + beauty * 0.012f - t.murk * 0.3f, 0.08f, 0.9f);
                         var list = FishIn(FC.Tank, t.id);
-                        list.RemoveAll(f => f.a.state == FishState.Dead);
+                        list.RemoveAll(f => f.a.state == FishState.Dead || f.young > 0);
                         double dice = srng.NextDouble();
                         if (list.Count > 0 && dice < Workshop.Willing(chance, t.mark))
                         {
@@ -461,7 +461,10 @@ namespace TF
                         else
                         {
                             s.t = 1f; // (no fish today, but perhaps something for the ones at home)
-                            string complaint = t.mark > 0 && list.Count > 0 && dice < chance
+                            string complaint = t.mark == Breeding.Keep
+                                ? Pick("Not for sale? Look at them, they're in love!", "Aww. Will there be babies?", "Call me when they have grown-up kids.",
+                                    "A nursery! I'll be very quiet.")
+                                : t.mark > 0 && list.Count > 0 && dice < chance
                                 ? TooDear(Workshop.WithMark(list[0].a.sp.price, t.mark), t.mark)
                                 : clean < 0.6f ? Pick("Ew, this tank is filthy.", "I can't even see the fish...",
                                     "Is that algae or a fish?")

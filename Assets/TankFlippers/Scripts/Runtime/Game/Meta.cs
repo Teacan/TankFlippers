@@ -122,6 +122,11 @@ namespace TF
         public float vanDirt = 0.36f;
         public int ended;
         public byte[] perks = new byte[16];
+        /// <summary>The colours of each species that lived in the shop so far (bit 0 = <see cref="Morph.Albino"/>...), the Fishdex rewards
+        /// already picked up (<see cref="DexGoals"/>, a bit each), and the day the FishMart's special was last bought.</summary>
+        public readonly byte[] morphs = new byte[256];
+        public int dexPaid, specialDay;
+
         /// <summary>One-off gifts already sent (bit 0: Barnaby's cleaning table).</summary>
         public int gifts;
         /// <summary>The shop's interior (see <see cref="ShopLooks"/>): what is up on each of the four surfaces, and a bit per
@@ -255,6 +260,16 @@ namespace TF
             return n;
         }
 
+        /// <summary>How many different colour variants the crew has collected.</summary>
+        public int MorphCount()
+        {
+            int n = 0;
+            foreach (byte b in morphs) for (int i = 0; i < Morphs.Kinds; i++) if ((b & 1 << i) != 0) n++;
+            return n;
+        }
+
+        public bool HasMorph(FishSpecies s, Morph m) => (morphs[s.Root.id] & 1 << (int)m - 1) != 0;
+
         /// <summary>The same for the terrarium animals only.</summary>
         public int DexLand(int lvl)
         {
@@ -300,6 +315,8 @@ namespace TF
             WriteWishes(w);
             w.F(hours);
             w.F(vanDirt);
+            w.Bytes(morphs);
+            w.I(dexPaid).I(specialDay);
         }
 
         /// <summary>Tasks that existed when the save format was fixed; newer ones are written at the end.</summary>
@@ -390,6 +407,14 @@ namespace TF
             ReadWishes(r);
             hours = r.More ? r.F() : DayTime.Morning;
             vanDirt = r.More ? r.F() : 0.36f;
+            Array.Clear(morphs, 0, morphs.Length);
+            if (r.More)
+            {
+                var mb = r.Bytes();
+                Array.Copy(mb, morphs, Mathf.Min(mb.Length, morphs.Length));
+            }
+            dexPaid = r.More ? r.I() : 0;
+            specialDay = r.More ? r.I() : 0;
             Recall();
         }
 

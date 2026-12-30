@@ -276,6 +276,7 @@ namespace TF
             TickClock(dt);
             TickWash(dt);
             VanMud.Tick(dt);
+            Love.Tick(this, dt);
             Tidy();
             TickShelfTags(dt);
             airT -= dt;

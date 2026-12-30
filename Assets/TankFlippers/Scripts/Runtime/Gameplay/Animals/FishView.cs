@@ -104,6 +104,11 @@ namespace TF
             return itchT < 0f ? Mathf.Sin(-itchT / 0.7f * Mathf.PI * 3f) * 55f * Mathf.Clamp01(illK * 1.5f) : 0f;
         }
 
+        float growTo;
+
+        /// <summary>A night older: swells to its new size.</summary>
+        public void GrowTo(float scale) => growTo = scale;
+
         float nomT;
 
         /// <summary>Just swallowed a bite: a little lunge and a full-cheeks pulse.</summary>
@@ -148,10 +153,29 @@ namespace TF
             phase = Mathf.Repeat(phase + beat * dt, Mathf.PI * 4f); // (4 pi: the wings of a ray beat half as fast)
         }
 
+        float glitterT;
+
+        /// <summary>Golden and galaxy fish catch the light now and then, neon ones trail a little glow.</summary>
+        void Glitter(float dt)
+        {
+            glitterT -= dt;
+            if (glitterT > 0f || !rend.isVisible) return;
+            glitterT = species.morph == Morph.Galaxy ? Random.Range(0.7f, 1.8f) : Random.Range(1.6f, 4f);
+            var at = model.TransformPoint(new Vector3(0, Random.Range(-0.3f, 0.6f) * species.height * 0.5f, Random.Range(-0.35f, 0.35f)));
+            Fx.Glint(at, Mathf.Clamp(size * transform.lossyScale.x * 0.35f, 0.012f, 0.05f));
+        }
+
         void Update()
         {
             if (rend == null) return;
             float dt = Time.deltaTime;
+            if (growTo > 0f)
+            {
+                float s = Mathf.MoveTowards(transform.localScale.x, growTo, dt * 0.12f);
+                transform.localScale = Vector3.one * s;
+                if (Mathf.Approximately(s, growTo)) growTo = 0f;
+            }
+            if (species.morph >= Morph.Golden && !dead) Glitter(dt);
             glow = Mathf.MoveTowards(glow, 0f, dt * 5f);
             float lit = Mathf.Max(highlight, glow * (0.75f + 0.25f * Mathf.Sin(Time.time * 7f))), wan = dead ? 1f : Mathf.Max(pale, illK * (ill == Ailment.None ? 0f : 0.3f));
             if (crit != null)

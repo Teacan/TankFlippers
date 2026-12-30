@@ -10,8 +10,10 @@ namespace TF
         static Icons inst;
         Camera cam;
         readonly Dictionary<string, RenderTexture> cache = new Dictionary<string, RenderTexture>();
-        readonly Queue<(string key, RenderTexture rt, System.Action<Transform> build, Vector3 view, string focus)> queue =
-            new Queue<(string, RenderTexture, System.Action<Transform>, Vector3, string)>();
+        // what was asked for last is drawn first (the page somebody looks at now, not the long one they left), each page in its own order
+        readonly List<(string key, RenderTexture rt, System.Action<Transform> build, Vector3 view, string focus)> queue =
+            new List<(string, RenderTexture, System.Action<Transform>, Vector3, string)>();
+        int pageFrame = -1, pageAt;
         static readonly Vector3 Stage = new Vector3(0, -800, 0);
 
         static Icons Inst
@@ -180,12 +182,22 @@ namespace TF
                 h = big ? h * 2 : h * 3 / 2;
                 key += big ? "_x2" : "_x15";
             }
-            if (I.cache.TryGetValue(key, out var rt) && rt != null && rt.IsCreated()) return rt;
+            if (I.pageFrame != Time.frameCount) { I.pageFrame = Time.frameCount; I.pageAt = 0; }
+            if (I.cache.TryGetValue(key, out var rt) && rt != null && rt.IsCreated())
+            {
+                // (still waiting behind another page: it comes along to the front)
+                int at = I.queue.Count > 0 ? I.queue.FindIndex(I.pageAt, q => q.rt == rt) : -1;
+                if (at < 0) return rt;
+                var wait = I.queue[at];
+                I.queue.RemoveAt(at);
+                I.queue.Insert(I.pageAt++, wait);
+                return rt;
+            }
             // (drawn with 4x MSAA into a borrowed texture, see Render)
             rt = new RenderTexture(w, h, 0, RenderTextureFormat.ARGB32) { name = key };
             rt.Create();
             I.cache[key] = rt;
-            I.queue.Enqueue((key, rt, build, view, focus));
+            I.queue.Insert(I.pageAt++, (key, rt, build, view, focus));
             return rt;
         }
 
@@ -220,7 +232,9 @@ namespace TF
             int n = 0;
             while (queue.Count > 0 && n < 3)
             {
-                var q = queue.Dequeue();
+                var q = queue[0];
+                queue.RemoveAt(0);
+                pageAt = Mathf.Max(0, pageAt - 1);
                 Render(q.rt, q.build, q.view, q.focus);
                 n++;
             }

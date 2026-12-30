@@ -271,7 +271,7 @@ namespace TF
                 if (!tanks.TryGetValue(id, out var t) || !t.shop) return;
                 now = t.mark;
             }
-            E(Op.Price).B(kind).I(id).B((byte)Workshop.NextMark(now));
+            E(Op.Price).B(kind).I(id).B((byte)(kind == 1 ? Workshop.NextTankMark(now) : Workshop.NextMark(now)));
             Commit();
         }
 
@@ -414,6 +414,7 @@ namespace TF
             E(Op.Feed).I(t.id).V(at).U(from).B(t.foodKind);
             Commit();
             t.foodKind = 255;
+            S_Fed(t, true);
         }
 
         void UseCare(ulong from, int id, int tid, Vector3 at)

@@ -136,6 +136,7 @@ namespace TF
                 case Cmd.Chat: OnChat(r, np); break;
                 case Cmd.BagRelease: OnBagRelease(from, r, np); break;
                 case Cmd.Feed: OnFeed(from, r); break;
+                case Cmd.DexClaim: OnDexClaim(from, r); break;
                 case Cmd.DropAll: OnDropAll(from); break;
                 case Cmd.ReadMsg:
                 {

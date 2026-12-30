@@ -676,8 +676,8 @@ namespace TF
                 if (f.c != FC.Pocket && f.c != FC.Net) continue;
                 if (f.a.state == FishState.Dead) continue;
                 ulong who = (ulong)f.cid;
-                if (!carry.TryGetValue(who, out var l)) carry[who] = l = new List<(int, float, bool, FC, bool)>();
-                l.Add((f.a.sp.id, f.a.sick, f.stolen, f.c, f.hot));
+                if (!carry.TryGetValue(who, out var l)) carry[who] = l = new List<(int, float, bool, FC, bool, byte)>();
+                l.Add((f.a.sp.id, f.a.sick, f.stolen, f.c, f.hot, f.young));
             }
         }
 
@@ -685,7 +685,7 @@ namespace TF
         {
             foreach (var kv in carry)
                 foreach (var e in kv.Value)
-                    S_SpawnFish(e.sp, e.c, (int)kv.Key, Vector3.zero, e.sick, false, false, e.stolen, e.hot);
+                    S_SpawnFish(e.sp, e.c, (int)kv.Key, Vector3.zero, e.sick, false, false, e.stolen, e.hot, e.young);
             carry.Clear();
         }
 
@@ -718,7 +718,7 @@ namespace TF
                     foreach (var f in FishIn(FC.Tank, t.id))
                     {
                         if (f.a.state == FishState.Dead) { S_RemoveFish(f); continue; }
-                        if (srng.NextDouble() < chance && !Meta.I.closed)
+                        if (srng.NextDouble() < chance && !Meta.I.closed && t.mark != Breeding.Keep && f.young == 0)
                         {
                             int price = Mathf.RoundToInt(f.a.sp.price * (0.9f + 0.5f * clean) * (f.a.sick > 0.3f ? 0.5f : 1f) * priceMul);
                             income += price;
@@ -801,6 +801,7 @@ namespace TF
                     }
                 }
                 ResendShopDirt();
+                BreedNight();
             }
             Jobs.GenerateBoard(Meta.I, srng);
             Story.OnNewDay();

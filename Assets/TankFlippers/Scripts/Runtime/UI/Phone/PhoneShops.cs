@@ -339,6 +339,7 @@ namespace TF
             int maxR = lvl >= 8 ? 3 : lvl >= 5 ? 2 : lvl >= 3 ? 1 : 0;
             var all = FishDB.All.Where(s =>
             {
+                if (s.bred) return false;
                 bool odd = s.cat != FishCat.Normal;
                 if (fishFilter == 2) { if (!odd) return false; }
                 else
@@ -355,6 +356,7 @@ namespace TF
                 var c = Card(list, new Color(0, 0, 0, 0.3f), 100);
                 T(c.transform, "Nothing in stock yet. Catch odd fish on jobs to unlock them here!", 20, Color.white, 16, 16, 500, 80);
             }
+            if (fishFilter != 3) SpecialCard(list, m);
             foreach (var s in all)
             {
                 float dn = s.critter != null ? 18 : 0; // (one line more: the climate and the menu)
@@ -383,6 +385,30 @@ namespace TF
                 if (m.money >= sprice * 3)
                     B(card.transform, "x3", () => Cmd(x => x.B(TF.Cmd.BuyFish).I(id).I(3)), UIKit.Navy3, 126, 70 + dn, 66, 48, 22, true);
             }
+        }
+
+        /// <summary>One fish in a rare colour, every other day or so: the first parent for somebody's breeding plans.</summary>
+        void SpecialCard(RectTransform list, Meta m)
+        {
+            var s = Morphs.Special(m.day, m.Level);
+            if (s == null) return;
+            bool sold = m.specialDay == m.day;
+            var col = Skin.H(Morphs.Cols[(int)s.morph]);
+            var card = Card(list, Color.Lerp(col, Color.white, 0.72f), 150);
+            var iconBg = Tile(card.transform, 13, 34, 154, 104, col);
+            var ri = UIKit.Node(iconBg, "Icon").gameObject.AddComponent<RawImage>();
+            ri.rectTransform.Fill(5, 5, 5, 5);
+            ri.texture = Icons.Fish(s);
+            ri.raycastTarget = false;
+            if (sold) ri.color = new Color(0.4f, 0.4f, 0.45f, 0.8f);
+            T(card.transform, "<color=#b0245a>★ SPECIAL OF THE DAY</color>  one only", 16, UIKit.Ink, 16, 7, 480, 26, UIKit.Bold);
+            T(card.transform, s.name, 23, UIKit.Ink, 180, 34, 330, 34, UIKit.Title);
+            T(card.transform, "A rare colour, and it runs in the family.", 15.5f, UIKit.Ink, 180, 66, 340, 24);
+            int price = Morphs.SpecialPrice(s), id = s.id;
+            T(card.transform, sold ? "Sold!" : UIKit.Money(price), 28, sold ? UIKit.Navy3 : Mats.Hex("1f9a5a"), 180, 94, 160, 40, UIKit.Title);
+            if (!sold)
+                B(card.transform, "BUY", () => Cmd(x => x.B(TF.Cmd.BuyFish).I(id).I(1)), m.money >= price ? UIKit.Coral
+                    : new Color(0.5f, 0.5f, 0.55f), 14, 90, 104, 48, 23, true);
         }
 
         // ---------------------------------------------------------------- FishBay

@@ -233,6 +233,7 @@ namespace TF
                             break;
                         }
                     }
+                    if (s.pattern == Pattern.Traffic || s.pattern == Pattern.Sandwich) c = Silly(s, u, hy, sx, c);
                     // subtle shading noise
                     c *= 0.94f + 0.08f * n;
                     c.a = 1;
@@ -242,6 +243,40 @@ namespace TF
             tex.SetPixels(px);
             tex.Apply(true);
             return tex;
+        }
+
+        /// <summary>The coats of two hybrids: a traffic light, and a sandwich in layers.</summary>
+        static Color Silly(FishSpecies s, float u, float hy, float sx, Color c)
+        {
+            if (s.pattern == Pattern.Traffic)
+            {
+                // a black box on each side with the three lights in it, a yellow edge round it (blue and yellow parents)
+                float y = Mathf.Asin(Mathf.Clamp(hy, -1f, 1f)) / (Mathf.PI * 0.5f), x = (u - 0.56f) / 0.115f;
+                float box = Mathf.Max(Mathf.Abs(x), Mathf.Abs(y) / 0.52f);
+                if (box < 1.22f) c = s.c2;
+                if (box < 1f) c = new Color(0.09f, 0.1f, 0.13f);
+                string[] lamp = { "ff3a30", "ffc21f", "3aff6a" };
+                for (int i = 0; i < 3; i++)
+                {
+                    float ly = 0.33f - i * 0.33f, d = Mathf.Sqrt(x * x * 0.55f + (y - ly) * (y - ly) / 0.021f);
+                    if (d < 1f) c = Color.Lerp(Color.white, Mats.Hex(lamp[i]), Mathf.Clamp01(0.55f + d * 0.6f));
+                }
+                if (u < 0.16f || u > 0.86f) c = Color.Lerp(c, s.c3, 0.75f);
+                return c;
+            }
+            float w = hy + 0.05f * Mathf.Sin(u * 23f) + 0.025f * Mathf.Sin(u * 41f + sx);
+            if (hy > 0.32f || hy < -0.42f)
+            {
+                // toast: a darker crust along the edge
+                float n = Tex.Fbm(u * 16f, hy * 9f + sx * 4f, 5);
+                c = Color.Lerp(s.belly, s.c1, 0.35f + n * 0.7f);
+                return Mathf.Abs(hy - 0.36f) < 0.05f || Mathf.Abs(hy + 0.46f) < 0.05f ? Mats.Shade(s.c1, 0.72f) : c;
+            }
+            return w > 0.16f ? Color.Lerp(s.c2, new Color(0.75f, 0.95f, 0.45f), 0.35f + 0.35f * Mathf.Sin(u * 50f))
+                : w > 0.0f ? s.c3
+                : w > -0.13f ? new Color(1f, 0.8f, 0.2f)
+                : w > -0.24f ? new Color(0.98f, 0.66f, 0.62f)
+                : Mats.Hex("f8f0dc");
         }
 
         static float SpotField(float x, float y, int seed)

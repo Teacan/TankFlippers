@@ -100,6 +100,9 @@ namespace TF
                 case "wish": yield return TestBot.WishTest(); break;
                 case "sky": yield return TestBot.SkyTest(); break;
                 case "traffic": yield return TestBot.TrafficTest(); break;
+                case "breed": yield return TestBot.BreedTest(); break;
+                case "breedhost": yield return TestBot.BreedHost(); break;
+                case "breedjoin": yield return TestBot.BreedJoin(); break;
                 case "traffichost": yield return TestBot.TrafficHost(); break;
                 case "trafficjoin": yield return TestBot.TrafficJoin(); break;
                 case "skyhost": yield return TestBot.SkyHost(); break;
@@ -346,17 +349,17 @@ namespace TF
             Boot.SetSky(Mats.Hex("203040"), Mats.Hex("406080"), Mats.Hex("101820"), 0, 0);
             Boot.SetLighting(Color.white, 1.2f, new Vector3(30, 150, 0), new Color(0.6f, 0.65f, 0.8f), new Color(0.35f, 0.32f, 0.3f));
             int page = int.Parse(Boot.Arg("page", "0"));
-            int per = 36;
+            int per = 36, morph = int.Parse(Boot.Arg("morph", "0")); // (-tf_morph 1-4: everybody in that colour)
             for (int p = page; p * per < FishDB.Count; p++)
             {
                 foreach (Transform t in world) Destroy(t.gameObject);
                 yield return null;
-                Showcase.BuildFishGallery(world, p * per, per);
+                Showcase.BuildFishGallery(world, p * per, per, morph);
                 Boot.Cam.transform.position = new Vector3(0, 1.05f, -1.45f);
                 Boot.Cam.transform.rotation = Quaternion.identity;
                 Boot.Cam.fieldOfView = 50;
                 yield return new WaitForSeconds(0.8f);
-                yield return Boot.Shot("fish_" + p);
+                yield return Boot.Shot("fish_" + p + (morph > 0 ? "_" + (Morph)morph : ""));
             }
             Application.Quit();
         }

@@ -8,6 +8,8 @@ namespace TF
     public static partial class TestBot
     {
         static bool wishBad;
+        /// <summary>Bytes that version TF-1.0.25 added at the end of the Meta (colours, rewards, the special).</summary>
+        const int NewTail = 4 + 256 + 4 + 4;
 
         static void WishCheck(string name, bool ok, string more = "")
         {
@@ -62,7 +64,7 @@ namespace TF
             var bytes = w.ToArray();
             var back = new Meta();
             back.Read(new R(bytes));
-            var cut = new byte[bytes.Length - (2 + Meta.I.board.Count * 2 + 2 + 4 + 1 + 4 + 4 + 4 + 4)];
+            var cut = new byte[bytes.Length - (2 + Meta.I.board.Count * 2 + 2 + 4 + 1 + 4 + 4 + 4 + 4 + NewTail)];
             System.Array.Copy(bytes, cut, cut.Length);
             var old = new Meta();
             old.Read(new R(cut));

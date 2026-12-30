@@ -28,9 +28,10 @@ namespace TF
             foreach (var f in fish.Values)
             {
                 w.B(Op.FishSpawn).I(f.a.uid).I(f.a.sp.id).B((byte)f.c).I(f.cid).V(f.c == FC.Tank ? f.a.pos : f.v.transform.localPosition)
-                    .B(f.a.flags).F(f.a.sick).Bo(f.a.state == FishState.Dead).Bo(f.a.owned).Bo(f.stolen).Bo(f.hot);
+                    .B((byte)(f.a.flags & 15 | f.young << 4)).F(f.a.sick).Bo(f.a.state == FishState.Dead).Bo(f.a.owned).Bo(f.stolen).Bo(f.hot);
             }
             foreach (var f in fish.Values) if (f.ill != Ailment.None) WriteVet(w.B(Op.Vet), f);
+            WriteBreedSnapshot(w);
             if (lightsOff) w.B(Op.Lights).Bo(true);
             foreach (var p in props.Values) if (p.parts != null) WriteParts(w.B(Op.PropParts), p.id, p.parts);
             foreach (var t in tanks.Values)
@@ -99,6 +100,7 @@ namespace TF
                 // v8: the climate
                 w.B((byte)Mathf.Clamp(Mathf.RoundToInt(t.temp * 5f), 0, 255)).B((byte)Mathf.Clamp(Mathf.RoundToInt(t.hum * 2f), 0, 255));
                 w.B((byte)Mathf.RoundToInt(t.dial * 5f)).B(t.mark); // v9: its thermostat, and the price of its fish
+                WriteClutch(w, t); // v10
                 // v2: the exact dirt volumes (4 panes, gravel, v7: the back wall), RLE like the network snapshots
                 for (int i = 0; i < Surfaces; i++)
                 {
@@ -130,7 +132,7 @@ namespace TF
             {
                 if (!Keep(f)) continue;
                 int tank = f.c == FC.Tank ? f.cid : -2; // -2 = in the bucket
-                w.I(f.a.sp.id).I(tank).V(f.a.pos).F(f.a.sick).Bo(f.a.state == FishState.Dead).Bo(f.hot);
+                w.I(f.a.sp.id).I(tank).V(f.a.pos).F(f.a.sick).Bo(f.a.state == FishState.Dead).Bo(f.hot).B(f.young); // (its age: v10)
             }
             // v5: snails and mineral crust inside the tanks
             int ng = 0;
@@ -168,6 +170,7 @@ namespace TF
                 if (ver >= 8) { temp = r.B() / 5f; hum = r.B() / 2f; }
                 float dial = ver >= 9 ? r.B() / 5f : temp;
                 byte dear = ver >= 9 ? r.B() : (byte)0;
+                var eggs = ver >= 10 ? ReadClutch(r, out bool fed) : NoClutch(out fed);
                 var clear = info.ClearOfDoors(pos, Mathf.Max(spec.size.x, spec.size.z) * 0.5f + 0.15f); // old saves: never wall off a door
                 if (clear != pos) shift[oldId] = clear - pos;
                 var t = S_SpawnTank(spec, clear, yaw, lvl, murk, type, Meta.I.day * 7 + i, dirt, true);
@@ -176,6 +179,9 @@ namespace TF
                 t.hum = hum;
                 t.dial = Mathf.Clamp(dial, DialMin, DialMax);
                 t.mark = dear;
+                if (dear > 0) { E(Op.Price).B(1).I(t.id).B(dear); Commit(); }
+                S_Fed(t, fed);
+                if (eggs != null) S_Clutch(t, eggs.at, eggs.kids);
                 if (t.Land) S_Climate(t);
                 if (ver >= 2)
                     for (int k = 0; k < (ver >= 7 ? 6 : 5); k++)
@@ -236,7 +242,8 @@ namespace TF
                 float sick = r.F();
                 bool dead = r.Bo();
                 bool hot = ver >= 4 && r.Bo();
-                if (tank >= 0 && map.TryGetValue(tank, out var nt2)) S_SpawnFish(sp, FC.Tank, nt2, pos, sick, dead, false, false, hot);
+                byte age = ver >= 10 ? r.B() : (byte)0;
+                if (tank >= 0 && map.TryGetValue(tank, out var nt2)) S_SpawnFish(sp, FC.Tank, nt2, pos, sick, dead, false, false, hot, age);
                 else if (tank == -2 && FishDB.Get(sp).critter != null)
                 {
                     if (carrier != null) S_SpawnFish(sp, FC.Bucket, carrier.id, Vector3.zero, sick, dead, false, false, hot);
@@ -244,7 +251,7 @@ namespace TF
                 else if (tank == -2 && bucket != null)
                 {
                     BucketWaterFor(bucket);
-                    S_SpawnFish(sp, FC.Bucket, bucket.id, Vector3.zero, sick, dead, false, false, hot);
+                    S_SpawnFish(sp, FC.Bucket, bucket.id, Vector3.zero, sick, dead, false, false, hot, age);
                 }
             }
             if (ver >= 5)
@@ -277,8 +284,8 @@ namespace TF
         }
 
         /// <summary>v6 = v5 plus the air pump hand-out for older shops (same layout), v7 = a sixth surface: the back wall,
-        /// v8 = temperature and humidity of every tank.</summary>
-        const int ShopFormat = 9;
+        /// v8 = temperature and humidity of every tank, v9 = thermostats and prices, v10 = eggs and young fish.</summary>
+        const int ShopFormat = 10;
 
         static DirtSurface TankSurface(TankRt t, int i) => i < 4 ? t.v.panes[i] : i == 4 ? t.v.gravel : t.v.backDirt;
 

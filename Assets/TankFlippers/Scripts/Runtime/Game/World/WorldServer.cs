@@ -15,7 +15,7 @@ namespace TF
             VanSeat = 55, VanLeave = 56, VanPose = 57, VanHonk = 58, StoreBuy = 59, CustomOrder = 60, Bench = 61, Tiny = 62,
             Bucket = 63, Mop = 64, Chest = 65, Heist = 66, Lift = 67, SetShelf = 68, PackShelf = 69, CareUse = 70, Look = 71, Backdrop = 72,
             Mist = 73, Door = 74, Dial = 75, Price = 76, Vet = 77, Room = 78, CartSeat = 79, CartLeave = 80, CartPose = 81,
-            CartPut = 82, CartHonk = 83, FishLine = 91, Radio = 90;
+            CartPut = 82, CartHonk = 83, DexClaim = 84, FishLine = 91, Radio = 90;
     }
 
     public partial class World
@@ -45,8 +45,8 @@ namespace TF
         readonly HashSet<int> jobGravelPoured = new HashSet<int>();
         readonly Dictionary<int, int> jobBack = new Dictionary<int, int>(); // setup jobs: tank -> the backdrop the client bought
         public byte[] shopData;
-        readonly Dictionary<ulong, List<(int sp, float sick, bool stolen, FC c, bool hot)>> carry =
-            new Dictionary<ulong, List<(int, float, bool, FC, bool)>>();
+        readonly Dictionary<ulong, List<(int sp, float sick, bool stolen, FC c, bool hot, byte young)>> carry =
+            new Dictionary<ulong, List<(int, float, bool, FC, bool, byte)>>();
 
         // ------------------------------------------------------------------ server helpers
         public void S_Toast(string text, ToastKind k = ToastKind.Info, ulong to = NoOne)
@@ -170,10 +170,10 @@ namespace TF
         }
 
         public FishRt S_SpawnFish(int sp, FC c, int cid, Vector3 pos, float sick = 0, bool dead = false, bool owned = true,
-            bool stolen = false, bool hot = false)
+            bool stolen = false, bool hot = false, byte young = 0)
         {
             int uid = nextFishId++;
-            E(Op.FishSpawn).I(uid).I(sp).B((byte)c).I(cid).V(pos).B(0).F(sick).Bo(dead).Bo(owned).Bo(stolen).Bo(hot);
+            E(Op.FishSpawn).I(uid).I(sp).B((byte)c).I(cid).V(pos).B((byte)(young << 4)).F(sick).Bo(dead).Bo(owned).Bo(stolen).Bo(hot);
             Commit();
             Dex(sp, 1);
             DexIfShop(sp, c, cid);
@@ -213,6 +213,11 @@ namespace TF
 
         void Dex(int sp, byte lvl)
         {
+            if (sp >= Morphs.Step)
+            {
+                if (lvl >= 3) DexColour(FishDB.Get(sp));
+                sp %= Morphs.Step;
+            }
             if (sp < 0 || sp >= Meta.I.dex.Length) return;
             if (Meta.I.dex[sp] < lvl)
             {

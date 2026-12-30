@@ -190,6 +190,7 @@ namespace TF
             Line(PatientsLine(tk));
             Line(wants);
             if (tk.Land) Line(Company(tk));
+            else if (tk.shop && World.I.locId == 0) NurseryLines(tk, Line);
             Line(grow);
             if (cardPlants.text != pl) cardPlants.text = pl;
             cardPlants.rectTransform.sizeDelta = new Vector2(CardW - 34, Mathf.Max(24, plLines * 24));
@@ -232,6 +233,25 @@ namespace TF
             else if (n == 0 && dead == 0)
                 foot = "<color=#ffffffaa>no fish</color>" + (tk.murk > 0.15f ? "  <color=#d8c890>cloudy</color>" : "");
             cardFoot.text = foot;
+        }
+
+        /// <summary>The nursery: eggs, young ones, and what the couple in here is up to tonight (or waiting for).</summary>
+        static void NurseryLines(TankRt t, System.Action<string> line)
+        {
+            if (t.eggs != null)
+                line("<color=#ffb48a>●</color> <color=#ffd9b8>" + t.eggs.kids.Length + (t.eggs.kids.Length == 1 ? " egg, hatches" : " eggs, hatch") + " tomorrow</color>");
+            int young = 0, days = 0;
+            foreach (var f in World.I.fish.Values)
+                if (f.c == FC.Tank && f.cid == t.id && f.young > 0 && f.a.state != FishState.Dead) { young++; days = Mathf.Max(days, f.young); }
+            if (young > 0) line("<color=#ffd9b8>" + young + " young, grown up in " + days + (days == 1 ? " day" : " days") + "</color>");
+            if (t.eggs != null) return;
+            var all = Breeding.Couples(World.I, t);
+            if (all.Count == 0) return;
+            var l = all[0];
+            bool mixed = l.a.a.sp.Root != l.b.a.sp.Root;
+            string who = mixed ? l.a.a.sp.name + " × " + l.b.a.sp.name : l.kid.name + " couple";
+            if (l.need.Length > 0) line("<color=#ff8ab8>♥</color> <color=#ffffffb0>They'd like " + l.need + "</color>");
+            else line("<color=#ff6fa8>♥</color> <color=#ffc8dc>" + who + ": " + Mathf.RoundToInt(l.chance * 100) + "% tonight" + (t.fed ? "" : ", more if fed") + "</color>");
         }
 
         /// <summary>Treatment jobs: the diagnosis (once somebody examined them) and how far the cure is.</summary>

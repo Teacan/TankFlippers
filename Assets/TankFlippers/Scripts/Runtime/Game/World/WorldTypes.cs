@@ -14,6 +14,7 @@ namespace TF
             Sound = 27, Popup = 28, DirtClear = 29, Caught = 30, Hose = 31, NpcReact = 32, Air = 33, Lights = 34, Gravel = 35,
             PropParts = 36, Night = 37, Van = 38, Bench = 39, Tiny = 40, Growth = 41, TankMove = 42, Puddle = 43, Ride = 44, Lift = 45,
             Feed = 46, Backdrop = 47, Climate = 48, HighFive = 49, Door = 50, Price = 51, Hurt = 52, Vet = 53, Cart = 54, Clock = 55, Wash = 56,
+            Breed = 57,
             Radio = 60;
     }
 
@@ -71,6 +72,17 @@ namespace TF
         public List<PropRt> local /* a display terrarium in a store, not part of the world */;
         public float climWarnAt = -99;
         public byte foodKind = 255;
+        /// <summary>The eggs in there (null: none), and whether somebody fed them since the last night (that puts them in the mood).</summary>
+        public Clutch eggs;
+        public bool fed;
+    }
+
+    /// <summary>Eggs waiting to hatch in a tank: what is in each one, and where they lie (tank space).</summary>
+    public class Clutch
+    {
+        public int[] kids;
+        public Vector3 at;
+        public EggView view;
     }
 
     public class PropRt
@@ -123,6 +135,8 @@ namespace TF
         public bool Sick => ill != Ailment.None && cure < 1f && a.state != FishState.Dead;
         /// <summary>Server: the recovery everybody knows about.</summary>
         public float sentCure;
+        /// <summary>Days until it is grown up (0 = it is).</summary>
+        public byte young;
     }
 
     public class PropTag : MonoBehaviour { public int id; }

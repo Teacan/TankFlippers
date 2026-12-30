@@ -253,6 +253,7 @@ namespace TF
             Playtest();
             Vet();
             Rooms();
+            Dexies();
         }
 
         /// <summary>What came with the owner's playtest of 2026-12-25. (Behind the vivariums: saves store ids by position.)</summary>
@@ -291,6 +292,16 @@ namespace TF
                 r.id = d.id;
                 if (r.price == 0) d.Hide(); // (Great-Uncle Barnaby can't be bought)
             }
+        }
+
+        /// <summary>What the Fishdex gives away for a growing collection. No shop has them.</summary>
+        static void Dexies()
+        {
+            var D = ItemCat.Decor;
+            Add("The Golden Guppy", D, PM.DexGuppy, 260, 0, 10, "Awarded for outstanding services to small fish. It is hollow, but so are most awards.").Th("luxury").Hide();
+            Add("Giant Pearl", D, PM.DexPearl, 420, 0, 12, "Found by a collector, given to a collector. The clam is still a little cross about it.").Th("reef").Hide();
+            Add("Galaxy in a Bowl", D, PM.DexGlobe, 480, 0, 13, "Contains one medium-sized galaxy. Do not shake. Somebody lives there.").Th("scifi").Hide();
+            Add("Family Tree", D, PM.DexHelix, 520, 0, 13, "Two strands, a pearl for every generation, and one uncle nobody talks about.").Th("luxury").Hide();
         }
 
         static void Vt(PM m, string desc)

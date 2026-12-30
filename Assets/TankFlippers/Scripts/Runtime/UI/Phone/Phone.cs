@@ -385,8 +385,9 @@ namespace TF
                 case App.AquaMart:
                     return m.money / 1 + "|" + m.Level + "|" + m.upgrades.Count + "|" + martCat + "|" + string.Join(",", m.supplies) + "|"
                         + lookPart + string.Join(",", m.look) + "|" + string.Join(",", m.lookOwned) + "|" + m.fresh.Count;
-                case App.FishMart: return m.money + "|" + m.Level + "|" + fishFilter + "|" + m.DexCount(1);
-                case App.Dex: return m.DexCount(1) + "|" + m.DexCount(2) + "|" + m.DexCount(3) + "|" + dexSel + "|" + dexFilter;
+                case App.FishMart: return m.money + "|" + m.Level + "|" + fishFilter + "|" + m.DexCount(1) + "|" + m.day + "|" + m.specialDay;
+                case App.Dex: return m.DexCount(1) + "|" + m.DexCount(2) + "|" + m.DexCount(3) + "|" + dexSel + "|" + dexFilter + "|" + m.MorphCount()
+                    + "|" + m.dexPaid;
                 case App.Messages: return m.inbox.Count + "|" + m.Unread;
                 case App.Bank: return m.money + "|" + m.debt + "|" + m.jobsDone;
                 case App.Shop: return m.shopName + "|" + (w != null ? w.tanks.Count + "|" + w.locId : "") + "|" + m.day;
@@ -547,6 +548,7 @@ namespace TF
                     : a.app == App.Jobs && m.job == null ? m.board.Count
                     : a.app == App.Perks ? m.PerkPoints
                     : a.app == App.AquaMart ? m.fresh.Count
+                    : a.app == App.Dex ? DexGoals.Waiting(m)
                     : 0;
                 if (badge > 0)
                 {

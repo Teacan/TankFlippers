@@ -158,6 +158,17 @@ Legend: ✅ done and verified in an automated run · 🟡 implemented, needs mor
 
 ## 3. In progress (where the last session stopped)
 
+### Fish families and a Fishdex that pays (package 4 of 5, 2026-12-30)
+* ✅ **Breeding**: two healthy grown-ups of one kind in a clean tank with a plant lay eggs overnight (more likely with food, a heater and several plants). They hatch a day later, the young are grown up after two or three days. The tank card says how likely tonight is, or
+  what the couple is missing. A tank has room for a certain number, then it stops. [P] on the price tag goes on to **not for sale** (a little "Nursery" sign hangs on the glass), so nobody buys the parents. Barnaby explains it in a letter as soon as a tank has a couple.
+* ✅ **Rare colours**: Albino, Golden, Neon, Galaxy for all fish species, worth two to eight times as much. They turn up by chance (5 %) and are inherited (two parents of one colour: three out of four). The FishMart has a coloured **special of the day** now and then, one only.
+* ✅ **Eight hybrids** that no shop sells: Rock Star, Laser Swordtail, Traffic Tang, Club Sandwich, Clownpuffer, Fallen Angel, Sea Unicorn, Twilight Tetra.
+* ✅ **Fishdex**: new tab *Family* (hybrids as shadows, their parents half known, all colours so far), rare colours on every page, 13 **collector's rewards** (money and four pieces no shop has: Golden Guppy, Giant Pearl, Galaxy in a Bowl, Family Tree). New trophies: Stork Service, Colour
+  Blind Date.
+* ✅ Tests: `-tf_test breed` (parts with `-tf_what`), `TF_MODE=breed Tools/lan.sh`, `-tf_test fish -tf_morph 1..4`. Shop save format 10; older saves load.
+* Co-op version **TF-1.0.25**: every player needs the new build.
+* Needs a human at the controls: whether breeding earns too much or too little over a week of play.
+
 ### Traffic with manners and a car wash (package 3 of 5, 2026-12-30)
 * ✅ **Zebra crossings**: people walk on over the street and round corners instead of turning back at every junction. At lights they wait until the cars have red (and enough time is left), elsewhere cars stop for them. Cars that turn off let them finish.
 * ✅ **The van among the traffic**: standing first at a red light nobody honks; sleep through the green one and the car behind honks and shouts. Run a red light and cars brake with squealing tyres, honk and shout, people jump. All players see the same lights now.
@@ -1348,7 +1359,7 @@ After that, pick from section 6 (known issues) and section 5 (backlog).
 * ✅ Shop customisation: wallpaper and floor, the shop's name, decoration (2026-12-25). ⬜ Wall tanks. Custom sizes and 8 shapes: ✅ Glass Act (2026-12-17).
 * ✅ Drive the van to jobs (2026-12-18, Harbour Heights). ✅ Weather, day and night (2026-12-30). ✅ Car wash, zebra crossings, traffic that
   reacts to the van at lights (2026-12-30).
-* ⬜ Fish breeding / rare variants in the shop; Fishdex completion rewards.
+* ✅ Fish breeding / rare variants in the shop; Fishdex completion rewards (2026-12-30).
 * ✅ Achievements (crew trophies, saved with the game) and a statistics page: verified 2026-12-17, see section 3.
 * ✅ Controller support: verified with a virtual pad 2026-12-17 (`-tf_test pad`), see section 3. Not yet: chat and emotes (Z / X) on the pad.
 * 🟡 Blender-made assets: the terrarium animals, plants and decor (2026-12-23), the aquascapes and the vivariums (2026-12-24). The pipeline in `Tools/blender` works for anything else too.

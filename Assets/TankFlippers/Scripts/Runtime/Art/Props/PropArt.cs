@@ -81,6 +81,7 @@ namespace TF
         static void Build(MB mb, PM m, bool broken)
         {
             if (Shelves.IsBox(m) || Shelves.IsShelf(m)) { ShelfArt.Build(mb, m); return; }
+            if (m >= PM.DexGuppy && m <= PM.DexHelix) { BuildDex(mb, m); return; }
             var rng = new System.Random((int)m * 977 + 3);
             switch (m)
             {

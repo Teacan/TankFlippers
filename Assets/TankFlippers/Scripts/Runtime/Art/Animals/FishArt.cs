@@ -26,7 +26,8 @@ namespace TF
         {
             if (cache.TryGetValue(s.id, out var v)) return v;
             double began = LoadProf.Clock;
-            v = s.critter != null ? new FishVisual { mesh = CritterArt.Still(s.critter), body = CritterArt.Mat(s.critter),
+            v = s.morph != Morph.None ? MorphArt.Dress(Get(s.Root), s)
+                : s.critter != null ? new FishVisual { mesh = CritterArt.Still(s.critter), body = CritterArt.Mat(s.critter),
                 parts = CritterArt.Mat(s.critter) }
                 : s.blend != null ? Modelled(s)
                 : Build(s);
@@ -198,6 +199,7 @@ namespace TF
                 Vector3 eyeL = new Vector3(-0.17f, 0.18f, 0.32f), eyeR = new Vector3(0.17f, 0.18f, 0.32f);
                 Eye(mb, eyeL, new Vector3(-0.4f, 0.3f, 0.8f).normalized, 0.11f * s.eyeSize, true, s);
                 Eye(mb, eyeR, new Vector3(0.4f, 0.3f, 0.8f).normalized, 0.11f * s.eyeSize, true, s);
+                if (s.Has(Feat.Sunglasses)) BuildRockStar(mb);
             }
 
             var vis = new FishVisual();
@@ -274,6 +276,37 @@ namespace TF
                 }
         }
 
+        /// <summary>What turns a rock into a rock star: shades, a mohawk and a gold chain.</summary>
+        static void BuildRockStar(MB mb)
+        {
+            Color32 black = new Color32(18, 16, 26, 255), gold = new Color32(255, 200, 60, 255);
+            foreach (float x in new[] { -0.17f, 0.17f })
+            {
+                mb.Push(new Vector3(x * 1.12f, 0.2f, 0.43f), Quaternion.Euler(-12, x * 130f, 0));
+                mb.RoundBox(Vector3.zero, new Vector3(0.24f, 0.15f, 0.035f), 0.017f, black, 3);
+                mb.RoundBox(new Vector3(-0.05f, 0.025f, 0.014f), new Vector3(0.07f, 0.03f, 0.012f), 0.005f, new Color32(150, 140, 190, 255), 2);
+                mb.Pop();
+            }
+            mb.RoundBox(new Vector3(0, 0.225f, 0.46f), new Vector3(0.12f, 0.03f, 0.03f), 0.012f, black, 2);
+            for (int i = 0; i < 7; i++)
+            {
+                float t = i / 6f, z = Mathf.Lerp(0.26f, -0.32f, t), y = 0.2f - 0.1f * t * t;
+                mb.Push(new Vector3(0, y, z), Quaternion.Euler(-34f * t - 6f, 0, 0), new Vector3(0.35f, 1f, 1f));
+                mb.Cone(Vector3.zero, 0.24f - 0.05f * Mathf.Abs(t - 0.4f), 0.085f, 8, i % 2 == 0 ? new Color32(255, 58, 138, 255) : new Color32(255, 120, 190, 255));
+                mb.Pop();
+            }
+            var chain = new List<Vector3>();
+            var r = new List<float>();
+            for (int i = 0; i <= 12; i++)
+            {
+                float a = Mathf.Lerp(-1.15f, 1.15f, i / 12f);
+                chain.Add(new Vector3(Mathf.Sin(a) * 0.36f, -0.02f - 0.07f * Mathf.Cos(a), Mathf.Cos(a) * 0.46f));
+                r.Add(0.016f);
+            }
+            mb.Tube(chain, r, 6, gold);
+            mb.Sphere(new Vector3(0, -0.12f, 0.47f), new Vector3(0.05f, 0.05f, 0.02f), 8, 12, gold);
+        }
+
         static void BuildSeahorse(MB mb, FishSpecies s)
         {
             // S-shaped body along a path in the YZ plane, head on top facing +Z
@@ -320,6 +353,23 @@ namespace TF
             {
                 Vector3 p = path[i];
                 mb.Torus(p, rad[i] * 0.95f, 0.008f, 10, 4, Mats.Shade((Color32)s.c1, 0.8f));
+            }
+            if (s.Has(Feat.Horn))
+            {
+                // a sea unicorn: the horn, and a mane in all colours
+                mb.Push(head + new Vector3(0, 0.07f, 0.07f), Quaternion.Euler(38, 0, 0));
+                for (int i = 0; i < 6; i++)
+                    mb.Cylinder(new Vector3(0, i * 0.035f, 0), 0.036f, 0.034f - i * 0.0052f, 0.03f - i * 0.0052f, 10,
+                        i % 2 == 0 ? new Color32(255, 214, 90, 255) : new Color32(255, 246, 214, 255), true);
+                mb.Pop();
+                Color32[] mane = { Mats.C32("ff5a8a"), Mats.C32("ffb03a"), Mats.C32("ffe85a"), Mats.C32("5ae07a"), Mats.C32("4ab8ff"), Mats.C32("a878ff") };
+                for (int i = 0; i < 9; i++)
+                {
+                    var p = i < 3 ? head + new Vector3(0, 0.09f - i * 0.045f, -0.06f - i * 0.02f) : path[n - (i - 3) * 2];
+                    float back = i < 3 ? 0f : rad[n - (i - 3) * 2] * 0.8f;
+                    for (int k = -1; k <= 1; k++)
+                        Leaf(mb, p + new Vector3(k * 0.02f, 0, -back), new Vector3(k * 0.35f, 0.25f, -1f).normalized, 0.17f - i * 0.008f, 0.045f, mane[(i + k + 6) % 6]);
+                }
             }
             if (s.Has(Feat.Leaves))
             {

@@ -188,12 +188,13 @@ namespace TF
         }
 
         /// <summary>Fish gallery used for testing the procedural fish generator.</summary>
-        public static void BuildFishGallery(Transform root, int start, int count)
+        public static void BuildFishGallery(Transform root, int start, int count, int morph = 0)
         {
             int cols = 6;
             for (int i = 0; i < count && start + i < FishDB.Count; i++)
             {
                 var s = FishDB.Get(start + i);
+                if (morph > 0 && s.critter == null) s = FishDB.Get(Morphs.Id(s, (Morph)morph));
                 var fv = FishView.Create(s, root, 0.18f / Mathf.Max(0.05f, s.length) * (s.length > 1 ? 1.2f : 1f));
                 fv.transform.localPosition = new Vector3((i % cols - (cols - 1) * 0.5f) * 0.32f, 1.6f - (i / cols) * 0.22f, 0);
                 fv.transform.localRotation = Quaternion.Euler(0, 90, 0);

@@ -304,7 +304,7 @@ namespace TF
                 var hotOnes = new List<FishRt>();
                 foreach (var f in net)
                 {
-                    int price = f.a.state == FishState.Dead ? 1 : Mathf.Max(3, f.a.sp.price / 2);
+                    int price = f.a.state == FishState.Dead ? 1 : Mathf.Max(f.young > 0 ? 1 : 3, Mathf.RoundToInt(f.a.sp.price * (f.young > 0 ? 0.15f : 0.5f)));
                     total += price;
                     Meta.I.fishSold++;
                     if (f.hot && f.a.state != FishState.Dead) hotOnes.Add(f);

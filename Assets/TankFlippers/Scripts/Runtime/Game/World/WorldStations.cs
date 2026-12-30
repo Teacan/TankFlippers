@@ -150,9 +150,13 @@ namespace TF
         public void BuyFish(ulong from, int sp, int count)
         {
             var s = FishDB.Get(sp);
-            int cost = Meta.I.Price(s.price) * count;
+            bool special = s.morph != Morph.None;
+            if (s.bred || special && !SpecialOpen(sp)) return;
+            if (special) count = 1;
+            int cost = special ? Morphs.SpecialPrice(s) : Meta.I.Price(s.price) * count;
             if (Meta.I.money < cost) { S_Toast("Not enough money!", ToastKind.Bad, from); return; }
             Meta.I.money -= cost;
+            if (special) Meta.I.specialDay = Meta.I.day;
             S_Stat(Stat.Spent, cost);
             if (locId == 0) S_SpawnProp(ItemDB.BagFor(s), DeliveryPoint(), Quaternion.identity, false, -1, -1, 0, 0, sp, count);
             else pendingDeliveries.Add((ItemDB.BagFor(s), sp, count));

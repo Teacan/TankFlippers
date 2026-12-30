@@ -196,7 +196,7 @@ namespace TF
             var s = FishDB.Get(sp);
             var a = new FishAgent { uid = uid, sp = s, pos = pos, flags = flags, sick = sick, owned = owned, yaw = (uid * 77) % 360 };
             a.state = dead ? FishState.Dead : FishState.Swim;
-            var f = new FishRt { a = a, stolen = stolen };
+            var f = new FishRt { a = a, stolen = stolen, young = (byte)(flags >> 4) };
             f.v = FishView.Create(s, root);
             f.v.name = "Fish_" + uid + "_" + s.name;
             fish[uid] = f;
@@ -239,7 +239,7 @@ namespace TF
             f.v.transform.SetParent(parent, false);
             bool inGiant = c == FC.Tank && t0 != null && t0.v != null && t0.v.Giant;
             f.v.rate = inGiant ? 1.4f / Mathf.Sqrt(t0.v.K) : 1f;
-            f.v.transform.localScale = Vector3.one * (inGiant ? GiantFish(f.a.sp) / t0.v.K : 1f);
+            f.v.transform.localScale = Vector3.one * (inGiant ? GiantFish(f.a.sp) / t0.v.K : 1f) * Breeding.Size(f.young);
             f.v.transform.localPosition = pos;
             f.v.dead = dead;
             f.v.pale = sick;

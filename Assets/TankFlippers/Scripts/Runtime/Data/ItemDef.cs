@@ -103,7 +103,9 @@ namespace TF
         A_Rider, A_Lion, A_Frogking, A_Rex, A_Family, A_Anemones, A_Stilllife, A_Storm, A_Lilies, A_Starry, A_Wave, A_Pond, A_Mondrian,
         A_Goldies, A_Stitch, A_Popart, A_Banana, A_Harbour, A_Zoo, A_Bay, A_Splash, A_Surf, A_Jazz, A_Metal, A_Bmovie, A_Brush, A_Dive,
         A_Hang, A_Menu, A_Fishchart, A_Landchart, A_Anatomy, A_Blueprint, A_Eyechart, A_Evolution, A_Cycle, A_Enamel, A_Teamwork,
-        A_Fins, A_Eotm, A_Lost, A_Farm, A_Carp, A_Map, A_Whale, A_Opening, A_Crayon
+        A_Fins, A_Eotm, A_Lost, A_Farm, A_Carp, A_Map, A_Whale, A_Opening, A_Crayon,
+        // Fishdex rewards (DexGoals, PropArtDex)
+        DexGuppy, DexPearl, DexGlobe, DexHelix
     }
 
     /// <summary>What a piece from a care tray does when you use it on a tank of your own.</summary>

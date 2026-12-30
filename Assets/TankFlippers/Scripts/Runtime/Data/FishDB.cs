@@ -13,7 +13,7 @@ namespace TF
     public enum Pattern : byte
     {
         Plain, VStripes, HStripes, Spots, Gradient, ClownBands, Patches, NeonLine, Scales, Rainbow, Tiger, Polka, Galaxy, Checker, Barcode,
-        Swirl, Mosaic, Bones, Stitches, Bread, Eyespot, Waffle, Speckle, Banded
+        Swirl, Mosaic, Bones, Stitches, Bread, Eyespot, Waffle, Speckle, Banded, Traffic, Sandwich
     }
 
     [Flags]
@@ -58,6 +58,13 @@ namespace TF
         /// <summary>A fish modelled in Blender (Resources/Terra, nose at z = 0.5, one unit long) instead of built from its body plan; its
         /// coat.</summary>
         public string blend, skin;
+        /// <summary>A colour variant (<see cref="Morphs"/>) and the plain fish it is one of.</summary>
+        public Morph morph;
+        public FishSpecies root;
+        /// <summary>A hybrid: only ever born in somebody's own tank, never for sale, never on a job.</summary>
+        public bool bred;
+        public FishSpecies Root => root ?? this;
+        internal FishSpecies Copy() => (FishSpecies)MemberwiseClone();
 
         public bool Has(Feat f) => (feats & f) != 0;
 
@@ -125,7 +132,15 @@ namespace TF
         public static readonly List<FishSpecies> All = new List<FishSpecies>();
         static readonly Dictionary<int, FishSpecies> byId = new Dictionary<int, FishSpecies>();
 
-        public static FishSpecies Get(int id) => byId.TryGetValue(id, out var s) ? s : All[0];
+        /// <summary>A species by its id; the colour variants (<see cref="Morphs"/>) are made on first use.</summary>
+        public static FishSpecies Get(int id)
+        {
+            if (byId.TryGetValue(id, out var s)) return s;
+            int m = id / Morphs.Step;
+            if (m < 1 || m > Morphs.Kinds || !byId.TryGetValue(id % Morphs.Step, out s) || s.critter != null) return All[0];
+            return byId[id] = Morphs.Make(s, (Morph)m);
+        }
+
         public static int Count => All.Count;
 
         internal static FishSpecies N(string name, string latin, Water w, Rarity r, FishCat cat, string desc)
@@ -396,6 +411,7 @@ namespace TF
             // ================================================================ LAND (terrariums; keep last, new ones go to the end of
             // CritterDB)
             CritterDB.AddAll();
+            Breeding.AddAll();
         }
 
         /// <summary>Fish that live in garden ponds (pond jobs roll from these).</summary>
@@ -430,7 +446,7 @@ namespace TF
             var list = new List<FishSpecies>();
             foreach (var s in All)
             {
-                if (s.name == "Leviathan Guppy") continue;
+                if (s.name == "Leviathan Guppy" || s.bred) continue;
                 if (s.water != w) continue;
                 if ((int)s.rarity > maxRarity) continue;
                 if (cat.HasValue && s.cat != cat.Value) continue;
@@ -453,7 +469,7 @@ namespace TF
             var pool = new List<(FishSpecies, float)>();
             foreach (var s in All)
             {
-                if (s.water != w || s.name == "Leviathan Guppy") continue;
+                if (s.water != w || s.name == "Leviathan Guppy" || s.bred) continue;
                 if (!allowHorror && s.cat == FishCat.Horror) continue;
                 if (!allowWeird && (s.cat == FishCat.Absurd || s.cat == FishCat.Goofy)) continue;
                 float wgt;
