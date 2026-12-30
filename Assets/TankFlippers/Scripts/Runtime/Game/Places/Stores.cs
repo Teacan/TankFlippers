@@ -585,11 +585,11 @@ namespace TF
                 }
         }
 
-        static void GasStation(Transform root, System.Random rng)
+        static void GasStation(Transform root, LocInfo info, System.Random rng)
         {
             var gs = new MB();
             TownArt.GasStation(gs, Vector3.zero);
-            var at = new Vector3(115f, 0, 30.5f);
+            var at = new Vector3(120.9f, 0, 30.5f);
             Put(gs, at);
             foreach (var x in new[] { -4.5f, 4.5f }) foreach (var z in new[] { -2.5f, 2.5f })
                 Solid(at + new Vector3(x, 2.4f, z), new Vector3(0.4f, 4.8f, 0.4f));
@@ -600,6 +600,40 @@ namespace TF
             Solid(at + new Vector3(0, 2f, 13.5f), new Vector3(10f, 4f, 6f));
             SignBoard(root, "FUEL UP", at + new Vector3(0, 5.15f, -3.8f), 180, new Vector2(4f, 0.6f), C("e8403a"), C("f4f2ec"), H("ffffff"),
                 0.42f);
+            CarWash(root, info, new Vector3(104.7f, 0, 28.8f));
+        }
+
+        /// <summary>The Soapy Whale beside the pumps: in from the street, out at the back and round to the road again.</summary>
+        static void CarWash(Transform root, LocInfo info, Vector3 at)
+        {
+            var mb = new MB();
+            WashArt.Bay(mb);
+            Put(mb, at);
+            // asphalt from the street through the bay, round the back and past the pumps, with arrows
+            var ground = new MB();
+            WashArt.Apron(ground, 101.3f - at.x, 113.9f - at.x, 127.9f - at.x, 20.5f - at.z, 25.6f - at.z, 46.2f - at.z);
+            Put(ground, at);
+            info.hasWash = true;
+            info.wash = at + lotOff;
+            info.washYaw = 0;
+            float x = WashArt.HalfW, z = WashArt.HalfL, h = WashArt.High;
+            foreach (float s in new[] { -1f, 1f })
+            {
+                Solid(at + new Vector3(s * x, 0.6f, 0), new Vector3(0.2f, 1.2f, z * 2f));
+                foreach (float e in new[] { -1f, 1f }) Solid(at + new Vector3(s * x, h * 0.5f, e * z), new Vector3(0.36f, h, 0.36f));
+            }
+            Solid(at + new Vector3(-x - 0.5f, 0.5f, 0.2f), new Vector3(0.6f, 1f, 3.6f));
+            Label(root, "THE SOAPY WHALE", at + new Vector3(0, h + 0.09f, -z - 0.21f), 180, 0.5f, H("ffffff"));
+            Label(root, "BYE-BYE, MUD!", at + new Vector3(0, h + 0.09f, z + 0.21f), 0, 0.5f, H("ffffff"));
+            // the board with the price, by the way in
+            var pole = new MB();
+            pole.Box(new Vector3(0, 1.3f, 0), new Vector3(0.12f, 2.6f, 0.12f), C("a8acb4"));
+            var sign = at + new Vector3(x + 0.75f, 0, -z - 0.4f);
+            Put(pole, sign);
+            SignBoard(root, "CAR WASH  $" + World.WashPrice, sign + new Vector3(0, 2.5f, -0.08f), 180, new Vector2(1.9f, 0.46f), C("ff7ab0"),
+                C("ffffff"), H("ffffff"), 0.3f);
+            SignBoard(root, "Drive in, stop, sing along", sign + new Vector3(0, 2.0f, -0.08f), 180, new Vector2(1.9f, 0.34f), C("1f3a6e"),
+                C("ffffff"), H("ffffff"), 0.17f);
         }
     }
 }

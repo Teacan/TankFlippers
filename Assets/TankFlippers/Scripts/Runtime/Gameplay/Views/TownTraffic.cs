@@ -13,7 +13,7 @@ namespace TF
         class Car
         {
             public Transform tf;
-            public float s, spd, blockedT, carT, honkCd, len, wid = 1.85f;
+            public float s, spd, blockedT, carT, honkCd, fright, len, wid = 1.85f;
             public Transform[] wheels;
             public bool[] front;
             public float wheelR, spin, steer;
@@ -53,7 +53,6 @@ namespace TF
 
         void BuildCars()
         {
-            net = info.roads;
             if (net == null || net.edges.Count == 0) return;
             int n = net.edges.Count > 24 ? 30 : 20;
             for (int i = 0; i < n; i++)
@@ -204,7 +203,7 @@ namespace TF
             if (n.lights)
             {
                 bool ns = RoadNet.NorthSouth(arm);
-                int st = RoadNet.LightState(node, ns, t);
+                int st = RoadNet.LightState(node, ns, LightClock);
                 if (st == 0) return false;
                 if (st == 1 && c.path.len - c.s > c.len * 0.5f + 3f) return false; // amber: only if we can't stop
                 foreach (var o in cars) if (o != c && o.turning && o.node == node && RoadNet.NorthSouth(net.ArmDir(node, o.edge)) != ns)
@@ -230,9 +229,13 @@ namespace TF
             obstacles.Clear();
             if (PlayerController.I != null && !VanDrive.Seated) obstacles.Add(PlayerController.I.transform.position);
             foreach (var np in NetPlayer.All) if (np != null && np != NetPlayer.Local) obstacles.Add(np.transform.position);
+            int vanFrom = obstacles.Count;
+            WatchVan(dt);
+            var vanWay = Vector3.forward;
             if (van != null)
             {
                 var vr = Quaternion.Euler(0, van.Yaw, 0);
+                vanWay = vr * Vector3.forward;
                 obstacles.Add(van.Pos);
                 obstacles.Add(van.Pos + vr * new Vector3(0, 0, 2.2f));
                 obstacles.Add(van.Pos + vr * new Vector3(0, 0, -2.2f));
@@ -251,9 +254,10 @@ namespace TF
                 if (!c.turning && toEnd < 14f) want = Mathf.Min(want, Mathf.Lerp(5f, want, toEnd / 14f)); // slow down for the junction
                 float look = c.len * 0.5f + 2.5f + c.spd * 0.7f;
                 float gap = 99f;
-                bool byPlayer = false, byCar = false;
-                foreach (var o in obstacles)
+                bool byPlayer = false, byCar = false, byVan = false;
+                for (int oi = 0; oi < obstacles.Count; oi++)
                 {
+                    var o = obstacles[oi];
                     var d = o - p;
                     d.y = 0;
                     float fd = Vector3.Dot(d, f), sd = Mathf.Abs(Vector3.Dot(d, side));
@@ -261,8 +265,17 @@ namespace TF
                     {
                         gap = Mathf.Min(gap, fd - c.len * 0.5f);
                         byPlayer = true;
+                        byVan |= oi >= vanFrom;
                     }
                 }
+                // the van is about to cut across: brake for where it will be
+                if (van != null && Mathf.Abs(van.Speed) > 3f && Mathf.Abs(Vector3.Dot(f, vanWay)) < 0.6f && (van.Pos - p).sqrMagnitude < 900f)
+                    for (int k = 1; k <= 3; k++)
+                    {
+                        var d = van.Pos + vanWay * (van.Speed * 0.33f * k) - p;
+                        float fd = Vector3.Dot(d, f);
+                        if (fd > 0 && fd < look + 1.5f && Mathf.Abs(Vector3.Dot(d, side)) < 2f) gap = Mathf.Min(gap, fd - c.len * 0.5f - 1f);
+                    }
                 foreach (var o in cars)
                 {
                     if (o == c) continue;
@@ -278,7 +291,13 @@ namespace TF
                 // the stop line
                 if (!c.turning && !c.go && toEnd < 9f) c.go = CanEnter(c);
                 if (!c.turning && !c.go) gap = Mathf.Min(gap, toEnd - c.len * 0.5f + 1.2f);
+                gap = Mathf.Min(gap, ZebraGap(c));
                 if (gap < 99f) want = Mathf.Min(want, Mathf.Max(0, (gap - 1.2f) * 1.4f));
+                if (c.fright > 0)
+                {
+                    c.fright -= dt;
+                    want = 0;
+                }
                 c.spd = Mathf.MoveTowards(c.spd, want, (want < c.spd ? 9f : 3f) * dt);
                 if (c.spd < 0.3f && byPlayer) c.blockedT += dt; else c.blockedT = 0;
                 // never drive into another car: the footprint a step ahead must be free of every car in front
@@ -311,13 +330,9 @@ namespace TF
                 }
                 // stuck behind another car for ages (a jam in a junction): leave quietly and come back elsewhere
                 if (c.spd < 0.3f && byCar) c.carT += dt; else c.carT = 0;
-                if (c.carT > 6f && !Respawn(c)) c.carT = 3f;
+                if (c.carT > 9f && !Respawn(c)) c.carT = 5f;
                 c.honkCd -= dt;
-                if (c.blockedT > 1.6f && c.honkCd <= 0)
-                {
-                    c.honkCd = 5f + (float)rng.NextDouble() * 4f;
-                    Sfx.At(SfxId.Horn, p + Vector3.up, 0.6f, 1.25f + (float)rng.NextDouble() * 0.3f);
-                }
+                Impatient(c, byVan);
                 c.s += step;
                 c.spin = Mathf.Repeat(c.spin + step / c.wheelR * Mathf.Rad2Deg, 360f);
                 for (int guard = 0; guard < 3 && c.s >= c.path.len; guard++)
@@ -351,7 +366,9 @@ namespace TF
                 }
                 PlaceCar(c, 1 - Mathf.Exp(-10 * dt));
             }
-            if (testing) MaxOverlaps = Mathf.Max(MaxOverlaps, CountOverlaps());
+            if (!testing) return;
+            MaxOverlaps = Mathf.Max(MaxOverlaps, CountOverlaps());
+            CountGrazes();
         }
 
         readonly List<Vector3> obs = new List<Vector3>();
@@ -412,7 +429,7 @@ namespace TF
         {
             foreach (var sg in signals)
             {
-                int st = RoadNet.LightState(sg.node, sg.ns, t); // 0 red, 1 amber, 2 green
+                int st = RoadNet.LightState(sg.node, sg.ns, LightClock); // 0 red, 1 amber, 2 green
                 if (st == sg.shown) continue;
                 sg.shown = st;
                 sg.lit[0].SetActive(st == 0);

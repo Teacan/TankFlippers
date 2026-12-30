@@ -158,6 +158,16 @@ Legend: ✅ done and verified in an automated run · 🟡 implemented, needs mor
 
 ## 3. In progress (where the last session stopped)
 
+### Traffic with manners and a car wash (package 3 of 5, 2026-12-30)
+* ✅ **Zebra crossings**: people walk on over the street and round corners instead of turning back at every junction. At lights they wait until the cars have red (and enough time is left), elsewhere cars stop for them. Cars that turn off let them finish.
+* ✅ **The van among the traffic**: standing first at a red light nobody honks; sleep through the green one and the car behind honks and shouts. Run a red light and cars brake with squealing tyres, honk and shout, people jump. All players see the same lights now.
+* ✅ **The Soapy Whale**, a car wash beside the gas station (which moved 6 m to the east): driving makes the van muddy (rain more so; after about 2.4 km it is filthy and somebody writes WASH ME on the back window). Drive in, stop, $12: brushes, foam, rinse, sparkle.
+  A clean van earns a small tip (6 % of the pay, at least $5) at the next job. Whoever stands in the bay on foot is scrubbed as well. New trophy: Bubble Bath.
+* ✅ **Gamepad chat wheel**: hold LB + RB, point the right stick (or the d-pad), let go: four quick phrases, wave, dance, hand up, or the chat line.
+* ✅ Tests: `-tf_test traffic` (parts with `-tf_what`), `TF_MODE=traffic Tools/lan.sh`, `pad` covers the wheel. Old saves load; the van starts a little dusty.
+* Co-op version **TF-1.0.24**: every player needs the new build.
+* Needs a human at the controls: driving into the bay with the trailer, a real gamepad, whether the honking is funny or annoying.
+
 ### Day, night and weather (package 2 of 5, 2026-12-30)
 * ✅ **A clock** that runs by itself (a day = 24 minutes, the same for everybody): dawn, noon, a red evening, a night with a moon. It stands next to the day in the HUD and on the phone. Sleeping jumps to the next morning at eight; night jobs start at ten in the
   evening. The *day* still counts as before (a job done or a night slept): the clock changes nothing about orders, animals or money.
@@ -1336,8 +1346,8 @@ After that, pick from section 6 (known issues) and section 5 (backlog).
 * ✅ Rearrange jobs with a "client wish" (target layout/theme) and a style score (2026-12-30).
 * ✅ More job modifiers: time pressure, VIP fish, escaped fish on the floor, a dirty-water flood (2026-12-30).
 * ✅ Shop customisation: wallpaper and floor, the shop's name, decoration (2026-12-25). ⬜ Wall tanks. Custom sizes and 8 shapes: ✅ Glass Act (2026-12-17).
-* ✅ Drive the van to jobs (2026-12-18, Harbour Heights). ✅ Weather, day and night (2026-12-30). Still open for the town: a car wash,
-  pedestrians that use the zebra crossings, traffic that reacts to the player's van at lights.
+* ✅ Drive the van to jobs (2026-12-18, Harbour Heights). ✅ Weather, day and night (2026-12-30). ✅ Car wash, zebra crossings, traffic that
+  reacts to the van at lights (2026-12-30).
 * ⬜ Fish breeding / rare variants in the shop; Fishdex completion rewards.
 * ✅ Achievements (crew trophies, saved with the game) and a statistics page: verified 2026-12-17, see section 3.
 * ✅ Controller support: verified with a virtual pad 2026-12-17 (`-tf_test pad`), see section 3. Not yet: chat and emotes (Z / X) on the pad.

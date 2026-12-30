@@ -24,12 +24,14 @@ namespace TF
             rng = new System.Random(world.locSeed * 7 + 3);
             LoadProf.Mark("van");
             BuildKeepers();
+            BuildZebras();
             BuildPeds();
             LoadProf.Mark("people");
             BuildCars();
             LoadProf.Mark("cars");
             BuildLights();
             RefreshTags();
+            BuildWash();
             LoadProf.Mark("signals");
         }
 
@@ -53,6 +55,7 @@ namespace TF
             UpdatePeds(dt);
             UpdateCars(dt);
             UpdateLights();
+            UpdateWash(dt);
             Fountain(dt);
             BuildBay(dt);
             Beacon();

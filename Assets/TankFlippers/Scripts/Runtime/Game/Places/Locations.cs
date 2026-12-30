@@ -172,6 +172,8 @@ namespace TF
                     var w = Mats.MakeObj("Wheel" + wi++, wm.ToMesh("vanwheel"), Mats.Vertex, go.transform);
                     w.transform.localPosition = new Vector3(sd * VanArt.WheelX, VanArt.WheelR, wz);
                 }
+            VanMud.Cover(go);
+            VanMud.WashMe(go.transform);
             var it = go.AddComponent<Interact>();
             it.kind = IK.Van;
             VanLettering(go.transform);
@@ -220,6 +222,7 @@ namespace TF
             var mb = new MB();
             GearArt.Trailer(mb);
             var tr = EnvArt.Obj("WaterTrailer", mb, root, vanPos, vanYaw, false);
+            VanMud.Cover(tr);
             var bc = tr.AddComponent<BoxCollider>();
             bc.center = new Vector3(0, 1.2f, GearArt.TrailerZ);
             bc.size = new Vector3(1.9f, 1.8f, 3.0f);

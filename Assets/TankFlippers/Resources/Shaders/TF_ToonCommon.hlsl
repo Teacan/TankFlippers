@@ -121,6 +121,31 @@ float TF_Noise(float3 x)
                      lerp(TF_Hash(i + float3(0,1,1)), TF_Hash(i + float3(1,1,1)), f.x), f.y), f.z);
 }
 
+float TF_Fbm(float3 p);
+
+// --- The shop van (_DirtEnabled 3): mud from the sills up, dust over everything; in the car wash _DirtMin is the plane of the brushes
+// (xyz = the way they go, w = how far they are) and _DirtSize.x what they are doing: 1 = leaving foam behind, 2 = rinsing it off
+half3 TF_Mud(half3 albedo, float3 p, float3 pw)
+{
+    half amt = _DirtAmount;
+    float n = TF_Fbm(p * 2.6), n2 = TF_Noise(p * 11.0 + 3.0);
+    half low = saturate(1.3 - p.y * 0.62), rear = smoothstep(-2.0, -2.3, p.z) * smoothstep(-2.6, -2.4, p.z);
+    half3 dust = half3(0.42, 0.33, 0.24), mud = lerp(_DirtColor2.rgb, _DirtColor.rgb, n2);
+    half cover = smoothstep(n - 0.05, n + 0.05, amt * (0.28 + 1.05 * low + 0.35 * rear) - 0.03);
+    half3 c = lerp(albedo, dust, saturate(amt * (0.22 + 0.25 * low + 0.45 * rear)));
+    c = lerp(c, mud, cover * 0.92);
+    if (_DirtSize.x > 0.5)
+    {
+        float d = dot(pw, _DirtMin.xyz) - _DirtMin.w + (n - 0.5) * 0.35;
+        half behind = smoothstep(-0.12, 0.12, _DirtSize.x < 1.5 ? d : -d);
+        half3 foam = lerp(half3(0.72, 0.88, 0.97), half3(1, 1, 1), smoothstep(0.35, 0.65, TF_Noise(p * 7.0)));
+        half suds = smoothstep(n - 0.2, n + 0.1, 0.62);
+        half3 soaped = lerp(c, foam, suds);
+        c = _DirtSize.x < 1.5 ? lerp(c, soaped, behind) : lerp(soaped, albedo, behind);
+    }
+    return c;
+}
+
 float TF_Fbm(float3 p)
 {
     float v = 0.0;

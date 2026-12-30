@@ -151,10 +151,12 @@ Shader "TF/Toon"
                 albedo = lerp(albedo, lerp(half3(lum, lum, lum), half3(0.85, 0.9, 0.75), 0.4), _Pale * 0.75);
 
                 // --- dirt --------------------------------------------------------
-                half dirtVal = _DirtAmount;
+                bool van = _DirtEnabled > 2.5;
+                if (van) albedo = TF_Mud(albedo, i.positionOS, i.positionWS);
+                half dirtVal = van ? 0 : _DirtAmount;
                 half dirtRing = 0;
                 float3 dirtAt = i.positionOS;
-                if (_DirtEnabled > 0.5)
+                if (_DirtEnabled > 0.5 && !van)
                 {
                     if (_DirtEnabled > 1.5) { float2 at = (i.uv - _BaseMap_ST.zw) / _BaseMap_ST.xy; dirtAt = float3(at.x, i.positionOS.y * 0.25, at.y); } // gravel: the middle of this stone
                     float3 uvw = (dirtAt - _DirtMin.xyz) / max(_DirtSize.xyz, 0.0001);

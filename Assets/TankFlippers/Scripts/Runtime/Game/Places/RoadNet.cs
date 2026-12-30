@@ -323,6 +323,14 @@ namespace TF
             return c >= 11f && c < 19f ? 2 : c >= 19f && c < 21f ? 1 : 0;
         }
 
+        /// <summary>How many more seconds the cars of one axis have red (0 = they may drive).</summary>
+        public static float RedLeft(int node, bool northSouth, float t)
+        {
+            float c = Mathf.Repeat(t + node * 7.3f, 22f);
+            if (northSouth) return c < 10f ? 0 : 22f - c;
+            return c < 11f ? 11f - c : c < 21f ? 0 : 33f - c;
+        }
+
         public static bool NorthSouth(Vector3 dir) => Mathf.Abs(dir.z) > Mathf.Abs(dir.x);
     }
 }

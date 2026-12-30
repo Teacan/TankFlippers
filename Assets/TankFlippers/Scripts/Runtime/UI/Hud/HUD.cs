@@ -85,6 +85,7 @@ namespace TF
             BuildJob();
             BuildHotbar();
             BuildTankCard();
+            BuildWheel();
             Taken = new[] { jobPanel, hintPill, moneyPill };
 
             // ---- toasts: a stack on the left, under the phone chip
@@ -168,7 +169,7 @@ namespace TF
                     ClosePopup();
             }
             // chat
-            if (UIState.ChatOpen && Keyboard.current != null && Keyboard.current.escapeKey.wasPressedThisFrame) CloseChat();
+            if (UIState.ChatOpen && (In.PadBack || Keyboard.current != null && Keyboard.current.escapeKey.wasPressedThisFrame)) CloseChat();
             if (UIState.ChatOpen && !chatInput.isFocused && Time.frameCount > chatOpenFrame + 2) chatInput.ActivateInputField();
             // (the song card sits in the chat's corner: the chat stands on top of it)
             chatLift = Mathf.Lerp(chatLift, RadioCard.Showing ? RadioCard.Top + 12 - 88 : 0, 1 - Mathf.Exp(-9 * dt));
@@ -188,6 +189,7 @@ namespace TF
             UpdateAim(pt, dt);
             if (pt != null) UpdateHotbar(pt, dt);
             UpdateTankCard(pt, dt);
+            UpdateWheel(dt);
 
             // underwater: a soft teal wash, gently pulsing
             // the full-screen pass does the real work

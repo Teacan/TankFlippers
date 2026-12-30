@@ -610,7 +610,7 @@ namespace TF
             }
             int dosePenalty = Mathf.Min(vetWrong, 5) * WrongDose;
             if (dosePenalty > 0) sb.Append("<color=#ff9a40>Wrong medicine (" + vetWrong + "x): -$" + dosePenalty + "</color>\n");
-            int extra = WishPay(j, comp, sb, out float wishXp);
+            int extra = WishPay(j, comp, sb, out float wishXp) + CleanTip(j, sb);
             int total = Mathf.Max(0, pay + timeBonus + spotlessBonus + extra - deathPenalty - missPenalty - stealPenalty - lostPenalty - wetPenalty
                 - dosePenalty);
             // 5 stars = spotless

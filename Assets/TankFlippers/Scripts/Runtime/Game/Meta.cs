@@ -118,6 +118,8 @@ namespace TF
         public int vip = -1;
         /// <summary>The town's clock: hours since the midnight before day 1 (DayTime). Runs on every PC, the server's counts.</summary>
         public float hours = DayTime.Morning;
+        /// <summary>How muddy the shop van is, 0..1 (it comes a little dusty; the car wash cleans it).</summary>
+        public float vanDirt = 0.36f;
         public int ended;
         public byte[] perks = new byte[16];
         /// <summary>One-off gifts already sent (bit 0: Barnaby's cleaning table).</summary>
@@ -297,6 +299,7 @@ namespace TF
             w.Bo(decorated);
             WriteWishes(w);
             w.F(hours);
+            w.F(vanDirt);
         }
 
         /// <summary>Tasks that existed when the save format was fixed; newer ones are written at the end.</summary>
@@ -386,6 +389,7 @@ namespace TF
             decorated = r.More && r.Bo();
             ReadWishes(r);
             hours = r.More ? r.F() : DayTime.Morning;
+            vanDirt = r.More ? r.F() : 0.36f;
             Recall();
         }
 

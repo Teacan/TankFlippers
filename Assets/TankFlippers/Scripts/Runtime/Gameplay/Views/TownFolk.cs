@@ -85,9 +85,12 @@ namespace TF
         {
             public CharRig rig;
             public int lane;
-            public float s, dir, spd, lat, wait, down, hop, chatT, open;
+            public float s, dir, spd, lat, wait, down, hop, chatT, open, stood;
             public GameObject umbrella;
-            public Vector3 pos;
+            public Vector3 pos, from, to, slip; // slip: what is left of a small step sideways at the last corner
+            public Leg leg;
+            public int kerb, next;
+            public bool turned;
         }
 
         readonly List<Ped> peds = new List<Ped>();
@@ -127,12 +130,11 @@ namespace TF
             foreach (var p in peds)
             {
                 UpdateUmbrella(p, pi++, dt);
-                var ln = info.walkLanes[p.lane];
-                var a = root.TransformPoint(new Vector3(ln.x, 0, ln.y));
-                var b = root.TransformPoint(new Vector3(ln.z, 0, ln.w));
-                var ab = b - a;
-                float len = Mathf.Max(1f, ab.magnitude);
-                var fwd = ab / len;
+                Stretch(p, out var la, out var lb);
+                var a = root.TransformPoint(la);
+                var ab = root.TransformPoint(lb) - a;
+                float len = Mathf.Max(0.3f, ab.magnitude);
+                var fwd = ab.sqrMagnitude > 0.01f ? ab.normalized : p.rig.transform.parent.forward;
                 var side = new Vector3(fwd.z, 0, -fwd.x);
                 float move = 0;
                 if (p.down > 0)
@@ -159,6 +161,7 @@ namespace TF
                     p.wait -= dt;
                     if (p.wait <= 0) p.rig.emote = 0;
                 }
+                else if (p.leg == Leg.Wait) AtKerb(p, dt);
                 else
                 {
                     // politely stop for the player
@@ -168,18 +171,33 @@ namespace TF
                         p.lat = Mathf.MoveTowards(p.lat, p.lat >= 0 ? 0.8f : -0.8f, dt * 1.5f);
                         move = p.spd * 0.3f;
                     }
-                    else move = p.spd;
+                    else move = p.leg == Leg.Cross ? p.spd * 1.5f : p.spd;
                     p.s += move * p.dir * dt / len;
                     if (p.s > 1f || p.s < 0f)
                     {
                         p.s = Mathf.Clamp01(p.s);
-                        p.dir = -p.dir;
-                        p.wait = 0.8f + (float)rng.NextDouble() * 2.5f;
-                        if (rng.NextDouble() < 0.35) p.rig.emote = 6;
+                        if (Onward(p))
+                        {
+                            Stretch(p, out la, out lb);
+                            a = root.TransformPoint(la);
+                            ab = root.TransformPoint(lb) - a;
+                            if (ab.sqrMagnitude > 0.01f) fwd = ab.normalized;
+                            side = new Vector3(fwd.z, 0, -fwd.x);
+                            p.slip = p.pos - (a + ab * p.s + side * p.lat);
+                            p.slip.y = 0;
+                            if (p.slip.sqrMagnitude > 4f) p.slip = Vector3.zero;
+                        }
+                        else
+                        {
+                            p.dir = -p.dir;
+                            p.wait = 0.8f + (float)rng.NextDouble() * 2.5f;
+                            if (rng.NextDouble() < 0.35) p.rig.emote = 6;
+                        }
                     }
                 }
                 p.hop = Mathf.Max(0, p.hop - dt);
-                p.pos = a + ab * p.s + side * p.lat;
+                p.slip = Vector3.MoveTowards(p.slip, Vector3.zero, dt * 0.9f);
+                p.pos = a + ab * p.s + side * p.lat + p.slip;
                 p.pos.y = Locations.GroundY(info, root, p.pos) + 0.03f;
                 p.rig.transform.parent.position = p.pos + Vector3.up * (Mathf.Sin(Mathf.Clamp01(p.hop / 0.35f) * Mathf.PI) * 0.3f);
                 var face = fwd * p.dir;

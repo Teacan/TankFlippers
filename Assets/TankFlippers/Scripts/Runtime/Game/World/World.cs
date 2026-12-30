@@ -274,6 +274,8 @@ namespace TF
             float dt = Time.deltaTime;
             Locations.TickLights(dt);
             TickClock(dt);
+            TickWash(dt);
+            VanMud.Tick(dt);
             Tidy();
             TickShelfTags(dt);
             airT -= dt;

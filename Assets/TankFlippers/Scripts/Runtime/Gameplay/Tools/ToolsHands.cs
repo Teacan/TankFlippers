@@ -688,7 +688,7 @@ namespace TF
         string NpcName(int id) => World.I != null && World.I.npcs.TryGetValue(id, out var n) ? n.npcName : "";
 
         /// <summary>[H]: hand up (and down again). The clap itself comes as soon as another hand is up near by: FiveUpdate.</summary>
-        void HandUp()
+        public void HandUp()
         {
             if (np.fiveT >= 0f || !HighFive.Can(np)) return;
             if (np.emote == 3) { HandDown(); return; }

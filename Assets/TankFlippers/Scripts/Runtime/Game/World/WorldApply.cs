@@ -81,6 +81,7 @@ namespace TF
                 case Op.Popup: ApplyPopup(r); break;
                 case Op.Chat: ApplyChat(r); break;
                 case Op.Meta: ApplyMeta(r); break;
+                case Op.Wash: washClock = 0; break;
                 case Op.Clock:
                 {
                     float h = r.F();

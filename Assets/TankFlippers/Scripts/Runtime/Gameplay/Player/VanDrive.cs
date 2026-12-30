@@ -210,11 +210,12 @@ namespace TF
         // ------------------------------------------------------------------ driving (the driver's peer)
         void Drive(float dt)
         {
-            var mv = In.Blocked ? Vector2.zero : In.Move;
-            bool brake = In.G(Key.Space), boost = In.G(Key.LeftShift);
+            bool held = w.Washing && w.InBay(pos, yaw) == 2; // (the brushes have her)
+            var mv = In.Blocked || held ? Vector2.zero : In.Move;
+            bool brake = held || In.G(Key.Space), boost = In.G(Key.LeftShift);
             float thr = mv.y;
             // gas and brake together ([W] + [S], or [W] + [Space]): she stands still and howls; let go of the brake to launch
-            bool gas = thr > 0.05f || In.G(Key.W) || In.G(Key.UpArrow), foot = brake || gas && (In.G(Key.S) || In.G(Key.DownArrow));
+            bool gas = !held && (thr > 0.05f || In.G(Key.W) || In.G(Key.UpArrow)), foot = brake || gas && (In.G(Key.S) || In.G(Key.DownArrow));
             bool rev = gas && foot;
             if (rev) { charge = Mathf.Min(1f, charge + dt / 1.3f); brake = true; }
             else
@@ -480,7 +481,9 @@ namespace TF
             chaseYaw = Mathf.LerpAngle(chaseYaw, visYaw, 1 - Mathf.Exp(-5f * dt));
             // looking along the slope the van is on (half of it, eased)
             pitchK = Mathf.Lerp(pitchK, -Pitch * 0.55f * Mathf.Cos(camYaw * Mathf.Deg2Rad), 1 - Mathf.Exp(-3f * dt));
-            var crot = Quaternion.Euler(camPitch + pitchK, chaseYaw + camYaw, 0);
+            // near the car wash the camera ducks under its header
+            bayK = Mathf.MoveTowards(bayK, w.InBay(visPos, visYaw) > 0 ? 1 : 0, dt * 1.5f);
+            var crot = Quaternion.Euler(Mathf.Lerp(camPitch, Mathf.Min(camPitch, 4f), bayK) + pitchK, chaseYaw + camYaw, 0);
             var focus = visPos + Vector3.up * 1.7f;
             float want = 8f + Mathf.Clamp01(Mathf.Abs(visSpd) / MaxFwd) * 1.8f;
             var dir = crot * Vector3.back;
@@ -492,9 +495,26 @@ namespace TF
             camDist = allowed < camDist ? allowed : Mathf.Lerp(camDist, allowed, 1 - Mathf.Exp(-3f * dt));
             var cpos = focus + dir * camDist;
             cpos.y = Mathf.Max(cpos.y, Gy(cpos) + 0.4f);
+            var aim = focus + Vector3.up * 0.4f;
+            WashRide(dt, ref cpos, ref aim);
             PlayerController.CamOverride = true;
             PlayerController.CamPos = cpos;
-            PlayerController.CamRot = Quaternion.LookRotation(focus + Vector3.up * 0.4f - cpos);
+            PlayerController.CamRot = Quaternion.LookRotation(aim - cpos);
+        }
+
+        float bayK, washCam, washRide;
+
+        /// <summary>While the brushes work: a slow ride along the side of the bay, over the splash wall.</summary>
+        void WashRide(float dt, ref Vector3 cam, ref Vector3 aim)
+        {
+            bool on = w.Washing && w.InBay(visPos, visYaw) == 2;
+            washCam = Mathf.MoveTowards(washCam, on ? 1 : 0, dt * 1.3f);
+            if (washCam <= 0) return;
+            if (on) washRide = w.washClock / World.WashTime;
+            float k = Mathf.SmoothStep(0, 1, washCam);
+            var side = w.info.wash + Quaternion.Euler(0, w.info.washYaw, 0) * new Vector3(5.6f, 2.7f, Mathf.Lerp(-4.6f, 4.4f, washRide));
+            cam = Vector3.Lerp(cam, w.root.TransformPoint(side), k);
+            aim = Vector3.Lerp(aim, visPos + Vector3.up * 1.15f, k);
         }
 
         /// <summary>Called by PlayerTools while seated: prompts, honking, getting out.</summary>
@@ -505,6 +525,11 @@ namespace TF
                 prompt2 = "[W]/[S] drive · [A]/[D] steer · [Shift] boost · [Space] handbrake (with [W]: rev) · [LMB] honk · [N] next song";
                 prompt = Mathf.Abs(spd) < 2f ? "[F] Get out" : Mathf.RoundToInt(Mathf.Abs(spd) * 3.6f) + " km/h";
                 if (revHeld) prompt = charge > 0.95f ? "Let go of the brake!" : "Revving up...";
+                int bay = w.InBay(visPos, visYaw);
+                if (w.Washing && bay == 2) prompt = "Scrub, scrub, scrub...";
+                else if (bay > 0)
+                    prompt2 = Meta.I.vanDirt < 0.05f ? "The Soapy Whale: spotless! Drive on out at the back."
+                        : "The Soapy Whale: drive in between the walls and stop for a wash ($" + World.WashPrice + ")";
                 if (w.vanCargoCount > 0) prompt2 = "Cargo: " + w.vanCargoCount + " (park at the shop to unload) · " + prompt2;
                 if (In.GDown(Key.F) && Mathf.Abs(spd) < 2f) { HopOut(); return; }
             }

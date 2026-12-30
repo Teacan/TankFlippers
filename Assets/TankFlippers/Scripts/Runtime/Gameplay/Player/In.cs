@@ -87,10 +87,11 @@ namespace TF
         // Layout (Xbox names): left stick move, right stick look, RT = LMB, LT = RMB, A jump, X interact (E),
         // Y pocket / use (F), B back, LB / RB previous / next tool, L3 sprint (latches until the stick lets go),
         // R3 crouch, d-pad: left / right rotate (Q / R), down drop (G), up high five (H), View phone, Menu pause.
+        // LB + RB held together: the chat wheel (chat, wave, dance; HudWheel), picked with the right stick or the d-pad.
         /// <summary>True while the gamepad was the last thing touched: prompts then name pad buttons.</summary>
         public static bool PadActive;
         static int padFrame = -1;
-        static bool sprintLatch;
+        static bool sprintLatch, stickBusy;
 
         /// <summary>Right stick in "mouse pixels" for this frame (response curve x·|x| for fine aiming).</summary>
         static Vector2 PadLook
@@ -98,8 +99,24 @@ namespace TF
             get
             {
                 if (P == null) return Vector2.zero;
+                if (WheelHeld) stickBusy = true;
+                else if (P.rightStick.ReadValue().sqrMagnitude < 0.06f) stickBusy = false;
+                if (stickBusy) return Vector2.zero; // (it points at the chat wheel, or just did)
                 var r = P.rightStick.ReadValue();
                 return r * r.magnitude * 2400f * Time.unscaledDeltaTime;
+            }
+        }
+
+        /// <summary>Both shoulder buttons down: the chat wheel is open (its right stick and d-pad do nothing else meanwhile).</summary>
+        public static bool WheelHeld => P != null && P.leftShoulder.isPressed && P.rightShoulder.isPressed;
+
+        public static Vector2 WheelStick
+        {
+            get
+            {
+                if (P == null) return Vector2.zero;
+                var r = P.rightStick.ReadValue();
+                return r.sqrMagnitude > 0.2f ? r : P.dpad.ReadValue();
             }
         }
 
@@ -117,7 +134,9 @@ namespace TF
         static UnityEngine.InputSystem.Controls.ButtonControl Pad(Key k)
         {
             var p = P;
-            if (p == null) return null;
+            if (p == null || WheelHeld && (k == UnityEngine.InputSystem.Key.Q || k == UnityEngine.InputSystem.Key.R
+                || k == UnityEngine.InputSystem.Key.G || k == UnityEngine.InputSystem.Key.H))
+                return null;
             switch (k)
             {
                 case UnityEngine.InputSystem.Key.E: return p.buttonWest;
@@ -185,6 +204,8 @@ namespace TF
 
         static readonly (string key, string pad)[] PadNames =
         {
+            ("[Z] wave   [X] dance   [H] high five   [T] chat", "[LB+RB] wave, dance, chat   [H] high five"),
+            ("[Z] [X] [H]", "[LB+RB] [H]"), ("[T]", "[LB+RB]"),
             ("[Hold LMB]", "[Hold RT]"), ("[Hold RMB]", "[Hold LT]"), ("[Hold E]", "[Hold X]"), ("[Hold F]", "[Hold Y]"),
             ("[F with net]", "[Y with net]"),
             ("[LMB]", "[RT]"), ("[RMB]", "[LT]"), ("[E]", "[X]"), ("[F]", "[Y]"), ("[G]", "[D-pad ▼]"), ("[H]", "[D-pad ▲]"),

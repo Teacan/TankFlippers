@@ -81,7 +81,7 @@ namespace TF
             var o = new W();
             Meta.I.Write(o);
             var bytes = o.ToArray();
-            var cut = new byte[bytes.Length - 4];
+            var cut = new byte[bytes.Length - 8];
             System.Array.Copy(bytes, cut, cut.Length);
             var back = new Meta();
             back.Read(new R(bytes));

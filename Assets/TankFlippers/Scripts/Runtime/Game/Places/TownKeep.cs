@@ -179,6 +179,9 @@ namespace TF
             info.keepers.AddRange(k.keepers);
             info.walkLanes.AddRange(k.walkLanes);
             info.lamps.AddRange(k.lamps);
+            info.hasWash = k.hasWash;
+            info.wash = k.wash;
+            info.washYaw = k.washYaw;
             roomRects.AddRange(keepRooms);
             // open for business, or just scenery round a job
             bool live = !Scenic;

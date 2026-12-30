@@ -112,6 +112,38 @@ namespace TF
             Check(hint.Contains("RT]") && !hint.Contains("LMB"), "tool hint names pad buttons: '" + hint + "'");
             yield return Boot.Shot("pd01_pad_hint");
 
+            // 2b) both shoulder buttons: the chat wheel; the right stick points, letting go picks
+            var tool1 = PlayerTools.I.tool;
+            IEnumerator WheelPick(Vector2 stick, string shot)
+            {
+                PadSet(padState.WithButton(GamepadButton.LeftShoulder, true));
+                yield return new WaitForSecondsRealtime(0.05f);
+                PadSet(padState.WithButton(GamepadButton.RightShoulder, true));
+                yield return new WaitForSecondsRealtime(0.1f);
+                var st = padState;
+                st.rightStick = stick;
+                PadSet(st);
+                yield return new WaitForSecondsRealtime(0.3f);
+                if (shot != null) yield return Boot.Shot(shot);
+                PadSet(padState.WithButton(GamepadButton.LeftShoulder, false).WithButton(GamepadButton.RightShoulder, false));
+                yield return new WaitForSecondsRealtime(0.1f);
+                st = padState;
+                st.rightStick = Vector2.zero;
+                PadSet(st);
+                yield return new WaitForSecondsRealtime(0.4f);
+            }
+            float yaw1 = NetPlayer.Local.yaw;
+            yield return WheelPick(new Vector2(0.7f, -0.7f), "pd01b_chat_wheel");
+            Check(HUD.LastChat.Contains("Need help!"), "the wheel says 'Need help!' (" + HUD.LastChat + ")");
+            Check(PlayerTools.I.tool == tool1, "the tool stays in hand (" + PlayerTools.I.tool + ")");
+            yield return WheelPick(new Vector2(-1f, 0), null);
+            Check(NetPlayer.Local.emote == 1, "the wheel waves (" + NetPlayer.Local.emote + ")");
+            Check(Mathf.Abs(Mathf.DeltaAngle(yaw1, NetPlayer.Local.yaw)) < 12f, "the camera holds still meanwhile");
+            yield return WheelPick(new Vector2(0, 1f), null);
+            Check(UIState.ChatOpen, "the wheel opens the chat line");
+            yield return PadPress(GamepadButton.East);
+            Check(!UIState.ChatOpen, "B closes the chat line");
+
             // 3) View opens the phone; the left stick steers the cursor onto the Trophies app; A opens it
             yield return PadPress(GamepadButton.Select);
             yield return new WaitForSecondsRealtime(0.6f);

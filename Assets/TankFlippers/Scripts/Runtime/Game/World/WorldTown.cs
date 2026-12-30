@@ -86,6 +86,8 @@ namespace TF
                     vanPos = r.V();
                     vanYaw = r.F();
                     vanTrailerYaw = r.F();
+                    float mud = r.B() / 255f;
+                    if (!IsServer) Meta.I.vanDirt = mud;
                     break;
                 case 2: vanCargoCount = r.I(); break;
                 case 3:
@@ -194,7 +196,10 @@ namespace TF
             p.y = Locations.GroundY(info, root, p);
             float y = Mathf.Repeat(yaw, 360f), ty = Mathf.Repeat(tyaw, 360f);
             // everyone learns where the van is (the driver streams this at 4 Hz), so it stays put when the driver gets out
-            E(Op.Van).B(1).V(p).F(y).F(ty);
+            var step = p - vanPos;
+            step.y = 0;
+            VanRolled(step.magnitude);
+            E(Op.Van).B(1).V(p).F(y).F(ty).B((byte)(Meta.I.vanDirt * 255f));
             Commit();
             if (AtShop && !vanAway)
             {

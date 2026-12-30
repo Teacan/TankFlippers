@@ -261,7 +261,7 @@ namespace TF
             yield return null;
             MegaMart(root, rng);
             LoadProf.Mark("mart");
-            OnTerrace(root, info, GasOff, t => GasStation(t, rng));
+            OnTerrace(root, info, GasOff, t => GasStation(t, info, rng));
             LoadProf.Mark("gas");
             yield return null;
             yield return Buildings(root, new System.Random(rng.Next()));

@@ -60,6 +60,9 @@ namespace TF
         public float customerYaw;
         public int customerLook;
         /// <summary>The heads of the street lamps (root-local).</summary>
+        public bool hasWash;               // the car wash in town: the middle of its bay, vans come in from behind its -z end
+        public Vector3 wash;
+        public float washYaw;
         public readonly List<Vector3> lamps = new List<Vector3>();
         public Vector3 trashPos, deliveryPos, sellPos, benchPos;
         public Bounds placeArea;

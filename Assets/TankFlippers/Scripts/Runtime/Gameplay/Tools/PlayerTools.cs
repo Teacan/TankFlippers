@@ -561,18 +561,8 @@ namespace TF
         {
             if (In.Down(Key.Tab)) Phone.Toggle();
             if (In.Down(Key.T)) HUD.OpenChat();
-            if (In.Down(Key.Z))
-            {
-                np.emote = 1;
-                emoteT = 2.2f;
-                dancing = false;
-            }
-            if (In.Down(Key.X))
-            {
-                dancing = !dancing;
-                np.emote = dancing ? 2 : 0;
-                emoteT = dancing ? 999 : 0;
-            }
+            if (In.Down(Key.Z)) Wave();
+            if (In.Down(Key.X)) Dance();
             if (In.Down(Key.H)) HandUp();
             if (In.Down(Key.G))
             {
@@ -581,6 +571,21 @@ namespace TF
                 else if (held != null) Cmd(w => w.B(TF.Cmd.DropAll));
                 else if (world.CountFish(FC.Net, (int)NetBoot.LocalId) > 0) Cmd(w => w.B(TF.Cmd.NetDrop).V(aimPoint));
             }
+        }
+
+        public void Wave()
+        {
+            np.emote = 1;
+            emoteT = 2.2f;
+            dancing = false;
+        }
+
+        /// <summary>Starts dancing, or stops.</summary>
+        public void Dance()
+        {
+            dancing = !dancing;
+            np.emote = dancing ? 2 : 0;
+            emoteT = dancing ? 999 : 0;
         }
 
         /// <summary>A reel of the water trailer: take the hose off, hang it back.</summary>

@@ -283,13 +283,13 @@ namespace TF
         void SendChat(string s)
         {
             s = s.Trim();
-            if (s.Length > 0 && NetGame.I != null)
-            {
-                var w = new W();
-                w.B(Cmd.Chat).Str(s);
-                NetGame.I.Cmd(w.ToArray());
-            }
+            if (s.Length > 0) Send(s);
             CloseChat();
+        }
+
+        static void Send(string s)
+        {
+            if (NetGame.I != null) NetGame.I.Cmd(new W().B(Cmd.Chat).Str(s).ToArray());
         }
 
         void CloseChat()
