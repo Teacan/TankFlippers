@@ -43,7 +43,7 @@ namespace TF
             // lots that are spoken for: our shop, the three stores, the park, Mega Mart, the gas station, the roundabout
             used.AddRange(new[] { MM(-16, -13.5f, 16, 12.6f), MM(31, -15, 61, 12.6f), Shift(GlassLot, GlassOff),
                 Shift(SparkyLot, SparkyOff),
-                MM(-19, 19, 19, 50), MM(28, 23, 66, 62), Shift(GasLot, GasOff), MM(64, 0, 96, 33) });
+                MM(-19, 19, 19, 50), MM(28, 23, 66, 62), Shift(GasLot, GasOff), MM(64, 0, 96, 33), MartGate });
             // the sidewalk in front of driveways, car parks and store doors stays clear
             keep.AddRange(new[] { MM(-14, 10, 11, 14), MM(35, 10, 57, 14), Shift(MM(101, 10, 129, 14), GlassOff),
                 Shift(MM(-68, 19, -44, 23), SparkyOff),

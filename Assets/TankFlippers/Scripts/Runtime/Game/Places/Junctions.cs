@@ -158,43 +158,28 @@ namespace TF
             {
                 var e = net.edges[a.edge];
                 bool start = e.a == ni;
-                // a point on the road this far from the node, and the way out there
-                void On(float s, System.Action draw)
+                // paint on the road: s metres from the node, l long, from x to x + w (to the right on the way out). It lies on the
+                // road wherever that starts to climb.
+                void Paint(float s, float l, float x, float w)
                 {
-                    // (as steep as the road there: level lines sank into a street that starts to climb)
-                    var a0 = RoadNet.At(e.pts, e.cum, start ? s - 0.4f : e.len - s + 0.4f, out _);
-                    var a1 = RoadNet.At(e.pts, e.cum, start ? s + 0.4f : e.len - s - 0.4f, out _);
-                    mb.Push((a0 + a1) * 0.5f, Quaternion.LookRotation(a1 - a0));
-                    draw();
-                    mb.Pop();
+                    float at = start ? s : e.len - s;
+                    var on = RoadNet.Sub(e.pts, e.cum, at - l * 0.5f, at + l * 0.5f);
+                    if (!start) on.Reverse();
+                    Ribbon(mb, on, x, x + w, 0.013f, line);
                 }
+                void Zebra(float s, float l) { for (float x = -Hf + 0.25f; x < Hf - 0.55f; x += 0.9f) Paint(s, l, x, 0.5f); }
+                void GiveWay(float s) { for (float x = -Hf + 0.3f; x < -0.2f; x += 0.7f) Paint(s, 0.3f, x, 0.4f); }
                 if (n.round > 0)
                 {
                     // give way to the ring
-                    On(n.round + 0.9f, () =>
-                    {
-                        for (float x = -Hf + 0.3f; x < -0.2f; x += 0.7f)
-                            mb.Box(new Vector3(x + 0.2f, 0.007f, 0), new Vector3(0.4f, 0.014f, 0.3f), line);
-                    });
-                    On(n.round + 5.6f, () =>
-                    {
-                        for (float x = -Hf + 0.5f; x < Hf - 0.3f; x += 0.9f)
-                            mb.Box(new Vector3(x, 0.007f, 0), new Vector3(0.5f, 0.014f, 2.6f), line);
-                    });
+                    GiveWay(n.round + 0.9f);
+                    Zebra(n.round + 5.6f, 2.6f);
                     continue;
                 }
-                On(7.0f, () =>
-                {
-                    for (float x = -Hf + 0.5f; x < Hf - 0.3f; x += 0.9f)
-                        mb.Box(new Vector3(x, 0.007f, 0), new Vector3(0.5f, 0.014f, 2.8f), line);
-                });
+                Zebra(7.0f, 2.8f);
                 // stop line (lights) or a dashed give-way line (side road of a T)
-                if (n.lights) On(8.85f, () => mb.Box(new Vector3(-Hf * 0.5f, 0.007f, 0), new Vector3(Hf - 0.2f, 0.014f, 0.3f), line));
-                else if (net.IsStem(ni, a.edge)) On(8.85f, () =>
-                {
-                    for (float x = -Hf + 0.3f; x < -0.2f; x += 0.7f)
-                        mb.Box(new Vector3(x + 0.2f, 0.007f, 0), new Vector3(0.4f, 0.014f, 0.3f), line);
-                });
+                if (n.lights) Paint(8.85f, 0.3f, -Hf + 0.1f, Hf - 0.2f);
+                else if (net.IsStem(ni, a.edge)) GiveWay(8.85f);
             }
         }
     }

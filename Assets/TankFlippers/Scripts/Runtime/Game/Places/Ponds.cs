@@ -38,7 +38,18 @@ namespace TF
             Outside(root, new Vector3(0, 0, 3f), new Vector2(40, 28), koi ? H("6aa850") : H("7cc860"), koi ? H("5a9844") : H("62b050"), rng,
                 true, false,
                 Rect.MinMaxRect(pc.x - ow * 0.5f, pc.z - od * 0.5f, pc.x + ow * 0.5f, pc.z + od * 0.5f));
-            if (onLot) { info.van = new Vector3(-12f, 0, 3.2f); info.vanYaw = 0; }
+            if (onLot)
+            {
+                info.van = new Vector3(YardDriveX, 0, 3.2f);
+                info.vanYaw = 0;
+                // the driveway beside the garden, under the van and its trailer and out to the sidewalk
+                float z0 = info.van.z - 7.5f, z1 = SiteRoadZ(12) - RoadNet.Clear;
+                var dr = new MB();
+                dr.Box(new Vector3(YardDriveX, 0.004f, (z0 + z1) * 0.5f), new Vector3(3.0f, 0.03f, z1 - z0), C("b8b4ac"));
+                for (float z = z0 + 2f; z < z1 - 0.5f; z += 2f)
+                    dr.Box(new Vector3(YardDriveX, 0.02f, z), new Vector3(3.0f, 0.004f, 0.025f), C("a9a59d"));
+                EnvArt.Obj("Driveway", dr, root, Vector3.zero, 0, false);
+            }
             else { info.van = new Vector3(-3.2f, 0, 11.6f); info.vanYaw = 90; }
             Van(root, info.van, info.vanYaw);
             Spawns(info, new Vector3(0, 0.05f, 9.6f), 180);
@@ -108,6 +119,9 @@ namespace TF
                 info.music = 1;
             }
         }
+
+        /// <summary>Site-local x of the driveway beside a pond garden.</summary>
+        const float YardDriveX = -12f;
 
         static MB PicketFence(float len, Color32 wood)
         {

@@ -70,6 +70,7 @@ Tools/run.sh -tf_test zoo              # Wildwood Zoo: portraits, every pen, ani
 Tools/run.sh -tf_test cart             # golf carts at the zoo: load both decks, get in, drive through the gate to the house, carts stay outside, unload (ct01..): CART OK / FAIL
 TF_MODE=cart Tools/lan.sh              # two players: the guest joins late, sees what lies on the cart, rides along: CARTHOST OK, CARTJOIN OK, identical "sums"
 Tools/run.sh -tf_test look             # town check-up: every plot from front and side, road joints, crossings, doors (-tf_what lots,sides,roads,nodes,doors); prints "lots N, doubtful N" and DOORS OK / FAIL
+Tools/run.sh -tf_test roads            # do the streets join? looks straight down on every 12 cm of every street (holes, grass, steps, open edges, ways in, things on the lanes) + map.png of the whole town (-tf_what net,scan,drive,sites,map,nodes; -tf_loc N = town round a job; -tf_at "x,z;x,z" = pictures of places): ROADS OK / FAIL
 Tools/run.sh -tf_test park             # Sea Life Bay Ocean Park: 5 giant tanks, decks, stairs, ramp, lift, dive in / scrub / climb out, pole tools, visitors (pk01..; -tf_shots 1 = pictures only): PARK OK / FAIL
 TF_MODE=park Tools/lan.sh              # the park with two players: lift, dive, pole sponge; PARK HOST OK, PARK CLIENT OK, identical "sums"
 Tools/run.sh -tf_test terrain          # hills + terraced town from the air, land collider = mesh, walk up the trail, lookout deck, hill limit (tr01..tr09): TERRAIN OK / FAIL
@@ -558,6 +559,9 @@ Tests/               the automated tests (TestBot + one file per subject)
   keep reading old versions when you change `SaveShop`/`LoadShop`.
 * A remote player's `transform` may be moved by a van seat or a carrier's hand. Anything that should follow where they really
   are (the van follows its driver) reads `NetPlayer.NetPos`, or the two hold each other in place (`Tools/lan.sh`: VAN SYNC).
+* A lot that is driven into needs an entry in `TownStreets.WaysIn()`: there the kerb is lowered and the paving runs through the sidewalk. Its own
+  paving has to reach the sidewalk (5.3 m from the middle of the street), or a strip of lawn stays between. Road paint on a street that climbs
+  is laid with `Ribbon` / `Junctions.Paint`, never as a flat box (it floats or sinks). Check with `-tf_test roads`.
 * Town colliders: the van's box test hits everything on Default / Glass / Interact / PlayerBlock. Keep the driveway in
   front of the shop (x −14…8, z 8…13) free of solids, or the van can't swing out (a sign and a lamp there blocked it).
 * A packed custom tank (`ItemDB.PackSpec` v3) is a NEGATIVE number: test it with `!= -1`, never with `>= 0`. The format is full: a 26th backdrop or a

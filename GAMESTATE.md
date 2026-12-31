@@ -1,9 +1,10 @@
 # Tank Flippers: Game State and Roadmap
 
-_Last updated: 2026-12-30 (terrarium families and shy customers, package 5 of 5)._ **Update this file every time you push** (move items, add the date).
+_Last updated: 2026-12-31 (every street checked from above)._ **Update this file every time you push** (move items, add the date).
 
 | Date | What came in (details in section 3) |
 | --- | --- |
+| 2026-12-31 | Every street checked from above: closed kerbs, driveways to every lot, paint that lies on the slopes, walls beside Avenue 2. A test that measures it and draws a map of the town. |
 | 2026-12-30 | Five packages from the idea list: clients with a dream tank and mishaps on the job, day / night / weather, traffic with manners and a car wash, fish families with rare colours, terrarium families with an incubator and shy customers. |
 | 2026-12-26 | Wildwood Zoo is twice as deep: 20 enclosures with 171 animals, golf carts with two decks for your things, cobbled lanes, and an area of its own for aquariums, terrariums and vivariums. |
 | 2026-12-25 | No empty halls: 35 new models fill the villa, the lab, the farm, the oceanarium, the lighthouse, Splashtopia, the manor, the zoo and the ocean park, bare back rooms got furniture, and the ocean park has six staff rooms. |
@@ -158,6 +159,14 @@ Legend: ✅ done and verified in an automated run · 🟡 implemented, needs mor
 ---
 
 ## 3. In progress (where the last session stopped)
+
+### Do all the streets join? (owner request 2026-12-31: "check whether the streets are all cleanly connected, and send a top-down view of the map")
+* ✅ **The network was sound**: 17 of 17 junctions connected, 27 streets, no dead end, 124 turns that meet without a gap, nothing in the way on 7.9 km of lanes.
+* ✅ **What did not join, now fixed**: kerbs had no back face (a thin green slit between road and sidewalk along every street); centre lines and zebras floated or sank up to 3 cm where a street starts to climb; Mega Mart's car park had a strip of lawn instead of an entrance;
+  the two pond jobs (Hendersons, Koi Garden) had no driveway at all; the kerb ran unbroken across every driveway (it is lowered now, 22 ways in); lawn slits in front of the stores' car parks; an open drop of 2 to 7 m beside Avenue 2 at Guppy Park and Mega Mart
+  (a stone retaining wall with a railing now).
+* ✅ Test: `-tf_test roads` rasters every street from straight above at 12 cm and also draws `map.png`, the whole town from above; `-tf_loc N` checks the town round a job.
+* Co-op version **TF-1.0.27**: every player needs the new build.
 
 ### Terrarium families, an incubator and shy customers (package 5 of 5, 2026-12-30)
 * ✅ **Nests**: two grown-ups of one family in a terrarium of your own (right climate, clean glass, no droppings, something to hide behind) leave a nest overnight: 1 to 4 eggs, plain brown, with golden dots (a special coat is in there) or in two colours that don't go together (a mixed couple). The tank card says how likely tonight is.

@@ -94,8 +94,8 @@ namespace TF
         }
 
         // ------------------------------------------------------------------ roads, kerbs, markings
-        /// <summary>A strip along a polyline between two side offsets (right of travel = +), with an optional kerb face.</summary>
-        static void Ribbon(MB mb, List<Vector3> pts, float o0, float o1, float y, Color32 c, float face = 0f)
+        /// <summary>A strip along a polyline between two side offsets (right of travel = +).</summary>
+        static void Ribbon(MB mb, List<Vector3> pts, float o0, float o1, float y, Color32 c)
         {
             int start = mb.VertCount;
             for (int i = 0; i < pts.Count; i++)
@@ -109,65 +109,158 @@ namespace TF
                 int a = start + i * 2, b = a + 1, cc = a + 3, d = a + 2;
                 if (o1 > o0) mb.Quad(a, d, cc, b); else mb.Quad(a, b, cc, d);
             }
-            if (face <= 0f) return;
-            // the vertical face at o0 (a kerb facing the road)
-            int fs = mb.VertCount;
-            for (int i = 0; i < pts.Count; i++)
-            {
-                var sd = RoadNet.Side(pts, i);
-                var n = -sd.normalized * Mathf.Sign(o1 - o0);
-                mb.Vert(pts[i] + sd * o0 + Vector3.up * (y - face), n, Vector2.zero, Mats.Shade(c, 0.82f));
-                mb.Vert(pts[i] + sd * o0 + Vector3.up * y, n, Vector2.zero, Mats.Shade(c, 0.82f));
-            }
-            for (int i = 0; i < pts.Count - 1; i++)
-            {
-                int a = fs + i * 2, b = a + 1, cc = a + 3, d = a + 2;
-                if (o1 > o0) mb.Quad(a, d, cc, b); else mb.Quad(a, b, cc, d);
-            }
         }
 
-        /// <summary>The outer edge of a sidewalk: a low wall down into the ground beside it.</summary>
-        static void Skirt(MB mb, List<Vector3> pts, float o, float y, float depth, Color32 c)
-        {
-            int start = mb.VertCount;
-            for (int i = 0; i < pts.Count; i++)
-            {
-                var sd = RoadNet.Side(pts, i) * o;
-                var n = sd.normalized;
-                mb.Vert(pts[i] + sd + Vector3.up * y, n, Vector2.zero, c);
-                mb.Vert(pts[i] + sd + Vector3.up * (y - depth), n, Vector2.zero, c);
-            }
-            for (int i = 0; i < pts.Count - 1; i++)
-            {
-                int a = start + i * 2, b = a + 1, cc = a + 3, d = a + 2;
-                if (o > 0) mb.Quad(a, d, cc, b); else mb.Quad(a, b, cc, d);
-            }
-        }
-
-        /// <summary>Dashes along a polyline (centre lines, give-way lines).</summary>
-        static void Dashes(MB mb, List<Vector3> pts, float off, float dash, float gap, float w, Color32 c)
+        /// <summary>Dashes along a polyline (centre lines), from m0 behind its start to m1 before its end. They follow every bend and
+        /// slope of the road (straight ones sank in or hung over where a street starts to climb).</summary>
+        static void Dashes(MB mb, List<Vector3> pts, float m0, float m1, float dash, float gap, float w, Color32 c)
         {
             var cum = new float[pts.Count];
             for (int i = 1; i < pts.Count; i++) cum[i] = cum[i - 1] + Vector3.Distance(pts[i - 1], pts[i]);
-            float len = cum[pts.Count - 1];
-            for (float s = gap * 0.5f; s + dash < len; s += dash + gap)
+            for (float s = m0 + gap * 0.5f; s + dash < cum[pts.Count - 1] - m1; s += dash + gap)
+                Ribbon(mb, RoadNet.Sub(pts, cum, s, s + dash), -w * 0.5f, w * 0.5f, 0.009f, c);
+        }
+
+        /// <summary>How much of a street's end the zebra crossing and its stop line take up (no centre line there).</summary>
+        static float PaintClear(RoadNet net, int node) => net.nodes[node].round > 0 ? 3.6f : net.nodes[node].edges.Count >= 3 ? 3.9f : 0f;
+
+        /// <summary>The kerb and the sidewalk on one side of a street (sg 1 = right of its direction), closed on every side. At the ways
+        /// into the lots the kerb is lowered to the asphalt.</summary>
+        static void Kerbside(MB mb, List<Vector3> mid, float sg, List<WayIn> ways)
+        {
+            Color32 conc = C("c9c5bd"), joint = C("a9a59d"), curb = C("dedad2"), drive = C("b8b4ac");
+            const float Hf = RoadNet.Half, Ck = RoadNet.Half + 0.14f, Cl = RoadNet.Clear, Ease = 0.6f, Low = 0.014f;
+            var cum = new float[mid.Count];
+            for (int i = 1; i < mid.Count; i++) cum[i] = cum[i - 1] + Vector3.Distance(mid[i - 1], mid[i]);
+            float len = cum[mid.Count - 1];
+            // where on this side the ways in are
+            var open = new List<Vector2>();
+            foreach (var wy in ways)
+                for (int i = 0; i + 1 < mid.Count; i++)
+                {
+                    Vector3 a = mid[i], d = mid[i + 1] - a;
+                    var v = new Vector3(wy.at.x - a.x, 0, wy.at.y - a.z);
+                    var u = new Vector3(d.x, 0, d.z);
+                    float l = u.magnitude, along = Vector3.Dot(v, u / l), off = (v.x * u.z - v.z * u.x) / l * sg;
+                    // (one right at the end of a street goes on in the next)
+                    float before = i == 0 ? wy.half + Ease : 0, after = i == mid.Count - 2 ? wy.half + Ease : 0;
+                    if (along < -before || along > l + after || off < Hf || off > Cl + 0.5f) continue;
+                    float at = cum[i] + along * d.magnitude / l;
+                    open.Add(new Vector2(at - wy.half, at + wy.half));
+                    break;
+                }
+            float Kerb(float s)
             {
-                var a = RoadNet.At(pts, cum, s, out var d);
-                var b = RoadNet.At(pts, cum, s + dash, out _);
+                float k = 1f;
+                foreach (var o in open) k = Mathf.Min(k, Mathf.Clamp01(Mathf.Max(o.x - s, s - o.y) / Ease));
+                return k;
+            }
+            // the street's own points and those where a kerb goes down or up
+            var at0 = new List<float>(cum);
+            foreach (var o in open)
+                foreach (var s in new[] { o.x - Ease, o.x, o.y, o.y + Ease }) if (s > 0.05f && s < len - 0.05f) at0.Add(s);
+            at0.Sort();
+            var pts = new List<Vector3>();
+            var ks = new List<float>();
+            float last = -1f;
+            foreach (var s in at0)
+            {
+                if (s - last < 0.01f) continue;
+                last = s;
+                pts.Add(RoadNet.At(mid, cum, s, out _));
+                ks.Add(Kerb(s));
+            }
+            // a strip along the street from (o0, y0) to (o1, y1); `n`: which way it faces, sideways (0 = up)
+            void Strip(float o0, System.Func<float, float> y0, float o1, System.Func<float, float> y1,
+                System.Func<float, Color32> c, float n)
+            {
+                int st = mb.VertCount;
+                for (int i = 0; i < pts.Count; i++)
+                {
+                    var sd = RoadNet.Side(pts, i) * sg;
+                    var nr = n == 0 ? Vector3.up : sd.normalized * n;
+                    mb.Vert(pts[i] + sd * o0 + Vector3.up * y0(ks[i]), nr, Vector2.zero, c(ks[i]));
+                    mb.Vert(pts[i] + sd * o1 + Vector3.up * y1(ks[i]), nr, Vector2.zero, c(ks[i]));
+                }
+                for (int i = 0; i + 1 < pts.Count; i++)
+                {
+                    int a = st + i * 2;
+                    if (sg > 0 == n <= 0) mb.Quad(a, a + 2, a + 3, a + 1); else mb.Quad(a, a + 1, a + 3, a + 2);
+                }
+            }
+            float Top(float k) => Mathf.Lerp(Low, 0.07f, k);
+            float In(float k) => Mathf.Lerp(Low, 0.035f, k);
+            Color32 Pave(float k) => Color32.Lerp(drive, conc, k);
+            Color32 face = Mats.Shade(curb, 0.82f), back = Mats.Shade(curb, 0.9f), skirt = Mats.Shade(conc, 0.85f);
+            Strip(Hf, _ => -0.005f, Hf, Top, _ => face, -1f);
+            Strip(Hf, Top, Ck, Top, _ => curb, 0);
+            Strip(Ck, k => In(k) - 0.01f, Ck, Top, _ => back, 1f);
+            Strip(Ck, In, Cl, _ => 0.035f, Pave, 0);
+            Strip(Cl, _ => -0.285f, Cl, _ => 0.035f, _ => skirt, 1f);
+            // paving joints across it
+            for (float s = 0.8f; s < len; s += 1.6f)
+            {
+                if (Kerb(s) < 1f) continue;
+                var p = RoadNet.At(mid, cum, s, out var d);
                 var sd = new Vector3(d.z, 0, -d.x).normalized;
-                var m = (a + b) * 0.5f + sd * off;
-                mb.Push(m + Vector3.up * 0.004f, Quaternion.LookRotation((b - a).sqrMagnitude > 1e-4f ? b - a : d));
-                mb.Box(Vector3.zero, new Vector3(w, 0.008f, (b - a).magnitude), c);
+                mb.Push(p + sd * sg * (Ck + Cl) * 0.5f + Vector3.up * 0.038f, Quaternion.LookRotation(d));
+                mb.Box(Vector3.zero, new Vector3(Cl - Ck, 0.004f, 0.025f), joint);
                 mb.Pop();
             }
         }
 
+        /// <summary>A way from the street into a lot: a point on the outer edge of the sidewalk (town space) and half its width.</summary>
+        public struct WayIn { public string name; public Vector2 at; public float half; public int loc; }
+
+        /// <summary>The driveway of a job's lot: where it meets the street (site-local x; the van stands there), half its width.</summary>
+        static void SiteDrive(int loc, out float x, out float half)
+        {
+            half = 1.7f;
+            switch (loc)
+            {
+                case 1: x = -3.0f; break;
+                case 4: x = -2.1f; break;
+                case 7: x = -0.6f; break;
+                case 12:
+                case 13: x = YardDriveX; break;
+                case 17: x = -11.6f; half = 4.5f; break; // the car parks of the zoo and the Sea Life park
+                case 18: x = -17f; half = 5f; break;
+                default: x = -3.2f; break;
+            }
+        }
+
+        /// <summary>Every way from a street into a lot: our driveway, the stores' car parks, the job sites.</summary>
+        public static List<WayIn> WaysIn()
+        {
+            const float N = StreetZ + RoadNet.Clear, S = StreetZ - RoadNet.Clear;
+            var l = new List<WayIn>
+            {
+                new WayIn { name = "our shop", at = new Vector2(ShopVan.x - 2.4f, S), half = 5.1f },
+                new WayIn { name = "Reef & Ripple", at = new Vector2(46f, S), half = 9.5f },
+                new WayIn { name = "Mega Mart", at = new Vector2(MartGate.center.x, N), half = MartGate.width * 0.5f },
+                new WayIn { name = "Glass Act", at = new Vector2(115f + GlassOff.x, S), half = 12f },
+                new WayIn { name = "Sparky's Spares", at = new Vector2(-56f + SparkyOff.x, N), half = 10f },
+                new WayIn { name = "gas station", at = new Vector2(114.6f + GasOff.x, N), half = 13.1f },
+            };
+            if (TownJobs)
+                foreach (int loc in SiteLocs())
+                {
+                    SiteDrive(loc, out float x, out float half);
+                    var p = SiteToTown(loc, new Vector3(x, 0, SiteRoadZ(loc) - RoadNet.Clear));
+                    l.Add(new WayIn { name = Def(loc).name, at = new Vector2(p.x, p.z), half = half, loc = loc });
+                }
+            return l;
+        }
+
+        /// <summary>Mega Mart's car park meets Main Street here (the rest of its edge is a strip of lawn).</summary>
+        static readonly Rect MartGate = MM(36.8f, StreetZ + RoadNet.Clear, 46.2f, 23.5f);
+
         static void Streets(Transform root, LocInfo info, RoadNet net, System.Random rng)
         {
             var mb = new MB();
-            Color32 asphalt = C("5a5a64"), line = C("f0f0e0"), conc = C("c9c5bd"), joint = C("a9a59d"), curb = C("dedad2"),
-                yellow = C("f2c43a");
-            const float Hf = RoadNet.Half, Wk = RoadNet.Walk;
+            Color32 asphalt = C("5a5a64"), line = C("f0f0e0"), joint = C("a9a59d"), yellow = C("f2c43a"), park = C("6a6a72");
+            const float Hf = RoadNet.Half;
+            var ways = WaysIn();
             for (int ei = 0; ei < net.edges.Count; ei++)
             {
                 var e = net.edges[ei];
@@ -178,27 +271,11 @@ namespace TF
                 for (int i = 0; i + 1 < cuts.Length; i++) Ribbon(mb, mid, cuts[i], cuts[i + 1], 0f, asphalt);
                 Ribbon(mb, mid, Hf - 0.32f, Hf - 0.22f, 0.008f, line);
                 Ribbon(mb, mid, -Hf + 0.22f, -Hf + 0.32f, 0.008f, line);
-                Dashes(mb, mid, 0f, 2f, 2f, 0.14f, line);
+                Dashes(mb, mid, PaintClear(net, e.a), PaintClear(net, e.b), 2f, 2f, 0.14f, line);
                 // kerbs and sidewalks on both sides
                 foreach (var sg in new[] { 1f, -1f })
                 {
-                    Ribbon(mb, mid, sg * Hf, sg * (Hf + 0.14f), 0.07f, curb, 0.075f);
-                    Ribbon(mb, mid, sg * (Hf + 0.14f), sg * (Hf + Wk), 0.035f, conc);
-                    Skirt(mb, mid, sg * (Hf + Wk), 0.035f, 0.32f, Mats.Shade(conc, 0.85f));
-                }
-                // paving joints across the sidewalks
-                var cum = new float[mid.Count];
-                for (int i = 1; i < mid.Count; i++) cum[i] = cum[i - 1] + Vector3.Distance(mid[i - 1], mid[i]);
-                for (float s = 0.8f; s < cum[mid.Count - 1]; s += 1.6f)
-                {
-                    var p = RoadNet.At(mid, cum, s, out var d);
-                    var sd = new Vector3(d.z, 0, -d.x).normalized;
-                    foreach (var sg in new[] { 1f, -1f })
-                    {
-                        mb.Push(p + sd * sg * (Hf + 0.14f + (Wk - 0.14f) * 0.5f) + Vector3.up * 0.038f, Quaternion.LookRotation(d));
-                        mb.Box(Vector3.zero, new Vector3(Wk - 0.14f, 0.004f, 0.025f), joint);
-                        mb.Pop();
-                    }
+                    Kerbside(mb, mid, sg, ways);
                 }
             }
             // junctions
@@ -209,7 +286,10 @@ namespace TF
                 if (net.nodes[ni].round > 0) Roundabout(mb, net, ni, rng);
             }
             // car parks: fish store front, Mega Mart, Glass Act yard, Sparky's
-            mb.Box(new Vector3(46f, 0.004f, 7.9f), new Vector3(19f, 0.02f, 6.4f), C("6a6a72"));
+            // (each of them right up to the sidewalk)
+            const float South = StreetZ - RoadNet.Clear, North = StreetZ + RoadNet.Clear;
+            mb.Box(new Vector3(46f, 0.004f, (4.7f + South) * 0.5f), new Vector3(19f, 0.02f, South - 4.7f), park);
+            mb.Box(new Vector3(MartGate.center.x, 0.004f, MartGate.center.y), new Vector3(MartGate.width, 0.02f, MartGate.height), park);
             TownArt.ParkingBays(mb, 37.5f, 54.4f, 10.4f, 4.8f);
             mb.Box(new Vector3(39.8f, 0.004f, 34.0f), new Vector3(19.6f, 0.02f, 21f), C("6a6a72")); // (Scales & Tails stands on the corner)
             mb.Box(new Vector3(56.8f, 0.004f, 41.45f), new Vector3(14.4f, 0.02f, 6.1f), C("6a6a72"));
@@ -217,18 +297,18 @@ namespace TF
             for (int row = 0; row < 2; row++)
                 for (float x = 31.5f; x <= 49f; x += 2.7f)
                     mb.Box(new Vector3(x, 0.016f, row == 0 ? 29.0f : 37.6f), new Vector3(0.1f, 0.01f, 4.8f), line);
-            mb.Box(new Vector3(115f, 0.004f, 8.0f) + GlassOff, new Vector3(24f, 0.02f, 6.2f), C("8a8a90"));
+            mb.Box(new Vector3(115f, 0.004f, (4.9f + South) * 0.5f) + GlassOff, new Vector3(24f, 0.02f, South - 4.9f), C("8a8a90"));
             for (float x = 104f; x < 127f; x += 1.2f)
                 mb.Box(new Vector3(x, 0.016f, 5.2f) + GlassOff, new Vector3(0.6f, 0.01f, 0.25f), yellow);
-            mb.Box(new Vector3(-56f, 0.004f, 24.4f) + SparkyOff, new Vector3(20f, 0.02f, 4.6f), C("6a6a72"));
+            mb.Box(new Vector3(-56f, 0.004f, (North + 26.7f) * 0.5f) + SparkyOff, new Vector3(20f, 0.02f, 26.7f - North), park);
             for (float x = -65f; x <= -47f; x += 2.7f)
                 mb.Box(new Vector3(x, 0.016f, 24.4f) + SparkyOff, new Vector3(0.1f, 0.01f, 4.4f), line);
             // our driveway (van + trailer) out to the sidewalk
             float vx = info.van.x, vz = info.van.z, z0 = StreetZ - StreetHalf;
-            mb.Box(new Vector3(vx - 2.4f, 0.004f, vz), new Vector3(10.2f, 0.03f, 3.0f), C("b8b4ac"));
-            mb.Box(new Vector3(vx + 2.2f, 0.004f, (vz + 1.5f + z0 - 1.8f) * 0.5f), new Vector3(7.2f, 0.03f, z0 - 1.8f - vz - 1.5f),
-                C("b8b4ac"));
-            for (float x = vx - 7.3f; x < vx + 2.6f; x += 2.0f) mb.Box(new Vector3(x, 0.02f, vz), new Vector3(0.025f, 0.004f, 3.0f), joint);
+            float pad0 = vz - 1.5f, pad1 = z0 - 1.8f, padZ = (pad0 + pad1) * 0.5f, padL = pad1 - pad0;
+            mb.Box(new Vector3(vx - 2.4f, 0.004f, padZ), new Vector3(10.2f, 0.03f, padL), C("b8b4ac"));
+            for (float x = vx - 7.3f; x < vx + 2.6f; x += 2.0f)
+                mb.Box(new Vector3(x, 0.02f, padZ), new Vector3(0.025f, 0.004f, padL), joint);
             foreach (var c in mb.Cells(48f)) EnvArt.Obj("Streets", c, root, Vector3.zero, 0, false);
 
             // walkers stroll the inner half of every straight stretch of sidewalk, and through the park

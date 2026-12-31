@@ -440,12 +440,15 @@ namespace TF
                         Vector3 ra = new Vector3(da.z, 0, -da.x).normalized * sg, rb = new Vector3(db.z, 0, -db.x).normalized * sg;
                         Vector3 pa = a + ra * Off, pb = b + rb * Off, m = (pa + pb) * 0.5f, o = (ra + rb).normalized;
                         float drop = m.y - LandH(m.x + o.x * 3.2f, m.z + o.z * 3.2f);
+                        // where a level lot is cut into the slope right beside the street: a wall holds the street up
+                        bool cliff = Held(Chunk(m), pa - ra * 0.35f, pb - rb * 0.35f, o);
                         if (Mathf.Abs(drop) < 1.0f) continue;
                         var rc = MM(Mathf.Min(pa.x, pb.x) - 0.1f, Mathf.Min(pa.z, pb.z) - 0.1f, Mathf.Max(pa.x, pb.x) + 0.1f,
                             Mathf.Max(pa.z, pb.z) + 0.1f);
                         bool free = true;
                         foreach (var t in lotRects) if (t.Overlaps(rc)) { free = false; break; }
-                        if (!free || !Clear(m)) continue;
+                        if (!free && !cliff || !Clear(m)) continue;
+                        if (cliff) { pa -= ra * 0.2f; pb -= rb * 0.2f; m = (pa + pb) * 0.5f; }
                         var run = pb - pa;
                         float len = run.magnitude;
                         float yaw = YawOf(run);
@@ -481,6 +484,45 @@ namespace TF
                     }
                 }
             }
+        }
+
+        /// <summary>A stone wall from the outer edge of a sidewalk (a to b, `o` = away from the street) down to the ground beside it, where
+        /// that lies more than half a metre lower. Courses of blocks and a coping; the railing stands on it.</summary>
+        static bool Held(MB mb, Vector3 a, Vector3 b, Vector3 o)
+        {
+            const float Row = 0.5f, Block = 1.1f, Thick = 0.22f;
+            Vector3 ga = a + o * 0.7f, gb = b + o * 0.7f;
+            float g = Mathf.Min(LandH(ga.x, ga.z), LandH(gb.x, gb.z));
+            if (Mathf.Max(a.y - LandH(ga.x, ga.z), b.y - LandH(gb.x, gb.z)) < 0.5f) return false;
+            Color32 stone = C("a59a88"), cap = C("c8beac");
+            var d = b - a;
+            float len = new Vector2(d.x, d.z).magnitude, bottom = g - 0.3f;
+            var u = new Vector3(d.x, 0, d.z) / len;
+            Vector3 P(float s, float y) => new Vector3(a.x + u.x * s + o.x * Thick, y, a.z + u.z * s + o.z * Thick);
+            float Top(float s) => Mathf.Lerp(a.y, b.y, s / len) - 0.02f;
+            bool right = Vector3.Dot(Vector3.Cross(Vector3.up, u), o) > 0;
+            int r0 = Mathf.FloorToInt(bottom / Row), r1 = Mathf.CeilToInt(Mathf.Max(a.y, b.y) / Row);
+            // (counted along the street, so the blocks go on from one piece of wall to the next)
+            float run0 = a.x * u.x + a.z * u.z;
+            for (int r = r0; r <= r1; r++)
+            {
+                float y0 = Mathf.Max(bottom, r * Row), y1 = (r + 1) * Row, shift = r % 2 == 0 ? 0 : Block * 0.5f;
+                for (int k = Mathf.FloorToInt((run0 - shift) / Block); k * Block + shift < run0 + len; k++)
+                {
+                    float s0 = Mathf.Max(0, k * Block + shift - run0), s1 = Mathf.Min(len, (k + 1) * Block + shift - run0);
+                    float t0 = Mathf.Min(y1, Top(s0)), t1 = Mathf.Min(y1, Top(s1));
+                    if (s1 - s0 < 0.01f || t0 <= y0 && t1 <= y0) continue;
+                    t0 = Mathf.Max(t0, y0);
+                    t1 = Mathf.Max(t1, y0);
+                    var c = Mats.Shade(stone, 0.8f + 0.28f * Hash01(k, r, (int)(a.x + a.z)));
+                    if (right) mb.QuadFace(P(s0, y0), P(s0, t0), P(s1, t1), P(s1, y0), c);
+                    else mb.QuadFace(P(s0, y0), P(s1, y0), P(s1, t1), P(s0, t0), c);
+                }
+            }
+            mb.Push((a + b) * 0.5f + o * (Thick * 0.5f + 0.03f), Quaternion.LookRotation(d));
+            mb.Box(new Vector3(0, 0.03f, 0), new Vector3(Thick + 0.08f, 0.12f, d.magnitude + 0.02f), cap);
+            mb.Pop();
+            return true;
         }
 
         /// <summary>A public stairway straight up or down the slope between two streets (north-south, 2.4 m wide): stone
