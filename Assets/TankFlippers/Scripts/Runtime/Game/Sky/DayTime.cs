@@ -18,6 +18,8 @@ namespace TF
         /// <summary>Tests: a fixed hour / weather (-1 = as the clock says).</summary>
         public static float ForceHour = -1;
         public static int ForceSky = -1;
+        /// <summary>How bright the day is outside (1 = as everywhere in the town).</summary>
+        public static float Gain = 1f;
 
         public static float Hour => ForceHour >= 0 ? ForceHour : Meta.I != null ? Mathf.Repeat(Meta.I.hours, 24f) : 12f;
         /// <summary>A clock runs here: not on the title screen, not on the night jobs (they have a night of their own).</summary>
@@ -180,7 +182,9 @@ namespace TF
             Boot.SetDisc(disc, k.sun, k.stars > 0.35f);
 
             var room = Boot.Sun.color.linear * Mathf.Max(0.02f, Boot.Sun.intensity);
-            var o = k.sun.linear * k.sunK;
+            var o = k.sun.linear * (k.sunK * Gain);
+            k.sky *= Gain;
+            k.ground *= Gain;
             // (by day the ambient light is a plain number as everywhere else in the game; at night it goes down much further)
             k.sky = Color.Lerp(k.sky, k.sky.linear * 1.15f, k.dark);
             k.ground = Color.Lerp(k.ground, k.ground.linear * 1.15f, k.dark);

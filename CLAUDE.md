@@ -68,6 +68,7 @@ Tools/run.sh -tf_test decorate         # pebble bed (front, top, sand swap), dec
 Tools/run.sh -tf_test venues           # Castellane Manor, Wildwood Zoo: tanks, gallery, visitors (ve01..): VENUES OK / FAIL
 Tools/run.sh -tf_test zoo              # Wildwood Zoo: portraits, every pen, animals stay in, players stay out, free paths (animals_N, pens_N, zo01..): ZOO OK / FAIL; -tf_what pics (pens and grounds only) | homes (the three houses, their show tanks, the food terrace, do everybody's feet touch the ground: zh00..)
 Tools/run.sh -tf_test zootown          # the zoo as you drive up to it from the town: every animal whole and in its pen, cabins on the rides, nothing left behind by the far-view system (zt01..): ZOOTOWN OK / FAIL
+Tools/run.sh -tf_test cavewalk         # the Sea Life cave in the mountain: pictures and a walk through all of it, feet on the floor, never stuck (-tf_what pics|walk|speed|film): CAVEWALK OK / FAIL. `-tf_cave` without a test = walk round in it yourself
 Tools/run.sh -tf_test cart             # golf carts at the zoo: load both decks, get in, drive through the gate to the house, carts stay outside, unload (ct01..): CART OK / FAIL
 TF_MODE=cart Tools/lan.sh              # two players: the guest joins late, sees what lies on the cart, rides along: CARTHOST OK, CARTJOIN OK, identical "sums"
 Tools/run.sh -tf_test look             # town check-up: every plot from front and side, road joints, crossings, doors (-tf_what lots,sides,roads,nodes,doors); prints "lots N, doubtful N" and DOORS OK / FAIL

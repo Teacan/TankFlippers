@@ -101,6 +101,25 @@ namespace TF
             else if (s.volume <= 0.001f && s.isPlaying) s.Stop();
         }
 
+        /// <summary>One of those as a sound that comes from a place (a waterfall: 10): full up to `near` metres, gone at `far`.</summary>
+        public static AudioSource Source(int idx, Transform parent, Vector3 at, float near, float far)
+        {
+            if (loopClips == null) Init();
+            var s = new GameObject("Sound").AddComponent<AudioSource>();
+            s.transform.SetParent(parent, false);
+            s.transform.localPosition = at;
+            s.clip = loopClips[idx];
+            s.loop = true;
+            s.spatialBlend = 1f;
+            s.dopplerLevel = 0;
+            s.rolloffMode = AudioRolloffMode.Linear;
+            s.minDistance = near;
+            s.maxDistance = far;
+            s.volume = 0;
+            s.Play();
+            return s;
+        }
+
         public static void StopLoops()
         {
             if (loops == null) return;

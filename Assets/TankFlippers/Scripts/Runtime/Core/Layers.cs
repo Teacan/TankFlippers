@@ -16,6 +16,9 @@ namespace TF
         public const int PlayerBlock = 16;
         /// <summary>Customers, shoppers, visitors: aimed at like everything else, but they never push a player about.</summary>
         public const int Npc = 17;
+        /// <summary>What stands or swims behind the glass of the cave (<see cref="SeaCave"/>): the lamps in there light only this, and
+        /// those of the visitors' side only the rest.</summary>
+        public const int Wet = 20;
 
         public static int M(params int[] layers)
         {

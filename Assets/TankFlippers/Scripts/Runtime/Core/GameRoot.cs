@@ -48,6 +48,11 @@ namespace TF
                 yield return TestBot.Visit(visit);
                 yield break;
             }
+            if (test == null && Boot.HasArg("cave"))
+            {
+                yield return TestBot.CaveTrial();
+                yield break;
+            }
             switch (test)
             {
                 case "showcase": yield return RunShowcase(true); break;
@@ -151,6 +156,7 @@ namespace TF
                 case "venues": yield return TestBot.Venues(); break;
                 case "zoo": yield return TestBot.Zoo(); break;
                 case "zootown": yield return TestBot.ZooTown(); break;
+                case "cavewalk": yield return TestBot.CaveWalk(); break;
                 case "cart": yield return TestBot.Cart(); break;
                 case "carthost": yield return TestBot.CartHost(); break;
                 case "cartjoin": yield return TestBot.CartJoin(); break;

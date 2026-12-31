@@ -1,9 +1,10 @@
 # Tank Flippers: Game State and Roadmap
 
-_Last updated: 2026-12-31 (whole animals in the town's zoo)._ **Update this file every time you push** (move items, add the date).
+_Last updated: 2026-12-31 (the Sea Life cave)._ **Update this file every time you push** (move items, add the date).
 
 | Date | What came in (details in section 3) |
 | --- | --- |
+| 2026-12-31 | A cave for Sea Life Bay: halls and tunnels in a mountain with tanks set into the rock, a waterfall, a giant tank. You can walk through it with `-tf_cave`; it moves into the town with the rebuild. |
 | 2026-12-31 | The animals of the zoo are whole again when you come from the town, and so are the rides in both parks. A second plan for the town (not built yet). |
 | 2026-12-31 | Every property has a border: 146 plots with continuous fences, hedges and walls, gates that open by themselves, driveways for the job vans, one green for all lawns. A test that walks the whole town looking for gaps. |
 | 2026-12-31 | Every street checked from above: closed kerbs, driveways to every lot, paint that lies on the slopes, walls beside Avenue 2. A test that measures it and draws a map of the town. |
@@ -161,6 +162,14 @@ Legend: ✅ done and verified in an automated run · 🟡 implemented, needs mor
 ---
 
 ## 3. In progress (where the last session stopped)
+
+### The town is rebuilt, and Sea Life goes into a mountain (owner, 2026-12-31: "yes, rebuild it, but keep the Sea Life idea at the beach, as a breeding station with pools IN the sea where animals can be bred")
+* ✅ **The cave** (`Cavern` = a rock volume meshed from a distance field, `SeaCave*` = halls, tunnels, tanks behind openings in the rock,
+  `CaveLife` = who swims there and which zone is awake). Lamps behind the glass light only layer `Wet`, so water light never leaks onto the visitors' side.
+  `-tf_test cavewalk`: 327 m on foot in 94 s, never stuck, feet at most 3 cm off the floor, 1.21 M triangles.
+* 🟡 The rebuild after plan 2 (a flat core by the sea, three suburbs with winding streets, gentle ground from -3 to +7 m, the zoo in the east, the
+  mountain with Sea Life in the south-west).
+* ⬜ The breeding station at the beach.
 
 ### Animals in pieces, and a new plan for the town (owner, 2026-12-31: "the animals are partly broken", "the world is generated very oddly, the slopes are too steep")
 * ✅ **Whole animals.** Seen from the town (not on a job there) heads, legs and coats hung in the air where an animal had stood when the town was built: they had been merged into the scenery (`Bundle`), or were hidden by their old place (`Sight`).
