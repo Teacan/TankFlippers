@@ -45,6 +45,7 @@ namespace TF
             {
                 float x = HillX0 + 3f + Rf() * (EastX(ZLo) - HillX0 - 6f), z = ZLo + Rf() * (HillZ0 - 4f - ZLo);
                 if (x > EastX(z) - 3f || !Open(x, z, 0.7f)) continue;
+                if (i % 3 != 0 && Mown(x, z)) continue; // (somebody looks after the gardens)
                 var p = G3(x, z, -0.05f);
                 NatureArt.Bush(Plot(p), r, p);
                 // rarely alone
@@ -68,6 +69,7 @@ namespace TF
             {
                 float x = HillX0 + 3f + Rf() * (EastX(ZLo) - HillX0 - 6f), z = ZLo + Rf() * (HillZ0 - 4f - ZLo);
                 if (x > EastX(z) - 3f || !Open(x, z, 0.15f)) continue;
+                if (i % 5 != 0 && Mown(x, z)) continue;
                 var p = G3(x, z, -0.02f);
                 if (r.NextDouble() < 0.18) NatureArt.Flower(Plot(p).low, r, p);
                 else NatureArt.GrassClump(Plot(p).low, r, p);
@@ -157,7 +159,7 @@ namespace TF
                 float yaw = (float)rng.NextDouble() * 360f;
                 // the meadow below the lookout and the trail stay open; on the hill the trees stand on the slope and
                 // (inside the town limits) have trunks you bump into
-                if (InView(x, z) || TrailDist(x, z) < 3f) continue;
+                if (InView(x, z) || TrailDist(x, z) < 3f || OnBorder(x, z)) continue;
                 var p = new Vector3(x, BeltY(x, z), z);
                 Put(tree, p, yaw);
                 if (z > HillZ0) beltSpots.Add(new Vector2(x, z));

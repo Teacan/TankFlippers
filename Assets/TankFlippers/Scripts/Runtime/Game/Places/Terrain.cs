@@ -181,7 +181,7 @@ namespace TF
         // ------------------------------------------------------------------ colours
         static Color L(string hex) => H(hex).linear;
         static Color avgTex;
-        static Material landTex, landFlat;
+        static Material landTex, landFlat, landMown;
         // the land's colours (looked up once: the ground is coloured on several threads)
         static readonly Color LGrass = L("6fc05a"), LDry = L("a3b35f"), LWood = L("3f7a34"), LRockA = L("8b877f"), LRockB = L("6f6b66"),
             LSnow = L("eef2f6"), LHaze = L("b9cde0");
@@ -195,6 +195,10 @@ namespace TF
             landTex = Mats.Toon(Color.white, Tex.Noisy(Color.white, ratio, 6f, 11, "landgrass"), false, 0.1f, 0.02f, "landgrass");
             Mats.Behind(landTex, 28);
             landTex.SetTextureScale(Mats._BaseMap, new Vector2(0.5f, 0.5f));
+            // (the same green: only what grows on it is different)
+            landMown = Mats.Toon(Color.white, Tex.Noisy(Color.white, ratio, 6f, 11, "landgrass"), false, 0.1f, 0.02f, "landmown");
+            Mats.Behind(landMown, 28);
+            landMown.SetTextureScale(Mats._BaseMap, new Vector2(0.5f, 0.5f));
             landFlat = Mats.Behind(Mats.Toon(Color.white, null, false, 0.1f, 0f, "landflat"), 28);
         }
 
@@ -205,6 +209,19 @@ namespace TF
         /// <summary>The hill forest (inside and just past the north limits): denser up the hill, clearings by noise.</summary>
         static float HillForest(float x, float z)
             => S01(Pn(x, z, 0.03f, 61.7f), 0.25f, 0.55f) * (0.35f + 0.65f * S01(z, HillZ0 + 6f, HillZ0 + 35f));
+
+        /// <summary>How far a point lies outside the settled land: in the town every lawn, garden and verge has one and the same green, the
+        /// dark forest floor and the haze begin past it.</summary>
+        static float Outskirts(float x, float z)
+        {
+            float D(float east, float north)
+            {
+                float dx = Mathf.Max(Mathf.Max(HillX0 - x, x - east), 0f), dz = Mathf.Max(z - north, 0f);
+                return Mathf.Sqrt(dx * dx + dz * dz);
+            }
+            float d = D(HillX1, HillZ0 + 12f); // (two lots on Hillcrest reach over its edge)
+            return TownJobs ? Mathf.Min(d, D(SouthX1, SouthZ1)) : d;
+        }
 
         static bool InHillWood(float x, float z) => x > HillX0 - 23f && x < HillX1 + 23f && z > HillZ0 && z < HillZ0 + 112f;
 
@@ -218,13 +235,16 @@ namespace TF
             Color c = grass;
             c = Color.Lerp(c, LDry, S01(nd, 0.55f, 0.8f) * (1f - S01(slope, 0.25f, 0.5f)) * S01(h, 4f, 25f) * 0.7f);
             float fw = InHillWood(x, z) ? (InView(x, z) ? 0f : HillForest(x, z)) : FarForest(x, z, h, slope);
-            c = Color.Lerp(c, LWood, fw * 0.7f);
-            float rock = Mathf.Max(S01(slope, 0.8f, 1.2f), S01(h, 68f + 22f * nr, 92f + 22f * nr));
+            float d = Outskirts(x, z), wild = S01(d, 0f, 18f);
+            c = Color.Lerp(c, LWood, fw * wild * 0.7f);
+            // (the banks between the terraces are green, too: only what is as steep as a wall is bare)
+            float rock = Mathf.Max(S01(slope, Mathf.Lerp(1.15f, 0.8f, wild), Mathf.Lerp(1.6f, 1.2f, wild)),
+                S01(h, 68f + 22f * nr, 92f + 22f * nr));
             c = Color.Lerp(c, Color.Lerp(LRockA, LRockB, nr), rock);
             float snow = S01(h, 106f + 18f * ns, 120f + 18f * ns) * (1f - 0.8f * S01(slope, 1.0f, 1.5f));
             c = Color.Lerp(c, LSnow, snow);
             rs = Mathf.Max(rock, snow);
-            c = Color.Lerp(c, LHaze, Haze(x, z));
+            c = Color.Lerp(c, LHaze, Haze(x, z) * S01(d, 0f, 90f));
             c.a = 1;
             return c;
         }
@@ -418,7 +438,7 @@ namespace TF
                 int mseed = pr.Next();
                 float yaw = (float)pr.NextDouble() * 360f, keep = (float)pr.NextDouble();
                 if (keep > HillForest(x, z)) continue;
-                if (InView(x, z) || TrailDist(x, z) < 3f || Vector2.Distance(new Vector2(x, z), Lookout) < 14f || Crowded(x, z)) continue;
+                if (OnBorder(x, z) || InView(x, z) || TrailDist(x, z) < 3f || Vector2.Distance(new Vector2(x, z), Lookout) < 14f || Crowded(x, z)) continue;
                 var p = new Vector3(x, BeltY(x, z), z);
                 Put(BeltTree(new System.Random(mseed)), p, yaw);
                 if (Inside(x, z, 0.5f)) Solid(p + Vector3.up * 1.1f, new Vector3(0.4f, 2.2f, 0.4f));

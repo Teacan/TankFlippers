@@ -83,7 +83,7 @@ namespace TF
 
         /// <summary>Does something grow on this ground: 1 a lawn, 2 wild land, 3 the far hills (nothing), 0 it isn't ground at
         /// all.</summary>
-        public static int LawnKind(Material m) => m == landTex ? 2 : m == landFlat ? 3 : lawns.Contains(m) ? 1 : 0;
+        public static int LawnKind(Material m) => m == landTex ? 2 : m == landFlat ? 3 : m == landMown || lawns.Contains(m) ? 1 : 0;
 
         /// <summary>Extra lawn (with a collider) around the lot so the world doesn't end behind the house.</summary>
         static void Ground(Transform root, Rect r, Color grassA, Color grassB)
@@ -235,7 +235,7 @@ namespace TF
         {
             var mb = new MB();
             Color32 yel = C("ffc82e"), dark = C("2c2f38");
-            const float lw = 0.09f, y = 0.012f, th = 0.012f;
+            const float lw = 0.09f, y = 0.026f, th = 0.012f; // (on a driveway, too)
             // a dark painted bed, the yellow border, then diagonal hatching across it
             mb.Box(new Vector3(0, y - 0.004f, 0), new Vector3(half.x * 2f, th, half.y * 2f), dark);
             mb.Box(new Vector3(0, y, half.y - lw * 0.5f), new Vector3(half.x * 2f, th, lw), yel);
@@ -334,15 +334,38 @@ namespace TF
                 mb.Box(new Vector3(0, 0.025f, zk), new Vector3(2 * L, 0.09f, 0.14f), curb);
             }
             // driveway under the van and trailer, out to the road
-            float vx = info.van.x, vz = info.van.z;
-            mb.Box(new Vector3(vx - 2.4f, 0.004f, vz), new Vector3(10.2f, 0.03f, 3.0f), C("b8b4ac"));
+            float vx = info.van.x, vz = info.van.z, d0 = vx - 1.4f, d1 = vx + 1.4f, padX = vx + 2.7f;
+            Color32 slab = C("b8b4ac");
+            if (tm)
+            {
+                // (ahead of the van and round to its left, or beside the path where that is in the way)
+                SiteDrive(siteNow, out float dx, out float half);
+                d0 = dx - half;
+                d1 = padX = dx + half;
+                if (doorX < d0 + 0.8f) d0 = Mathf.Max(d0, doorX + 0.7f);
+                // the inside of the bend
+                float cz = vz + 1.5f, cut = Mathf.Min(1.6f, walk0 - cz - 0.4f);
+                if (cut > 0.3f)
+                    mb.QuadFace(new Vector3(d0 + 0.01f, 0.019f, cz - 0.01f), new Vector3(d0 - cut, 0.019f, cz - 0.01f),
+                        new Vector3(d0 - cut * 0.35f, 0.019f, cz + cut * 0.35f), new Vector3(d0 + 0.01f, 0.019f, cz + cut), slab);
+            }
+            mb.Box(new Vector3((vx - 7.5f + padX) * 0.5f, 0.004f, vz), new Vector3(padX - vx + 7.5f, 0.03f, 3.0f), slab);
             if (walk0 - vz - 1.5f > 0.1f)
-                mb.Box(new Vector3(vx, 0.004f, (vz + 1.5f + walk0) * 0.5f), new Vector3(2.8f, 0.03f, walk0 - vz - 1.5f), C("b8b4ac"));
-            for (float x = vx - 7.3f; x < vx + 2.6f; x += 2.0f) mb.Box(new Vector3(x, 0.02f, vz), new Vector3(0.025f, 0.004f, 3.0f), joint);
+                mb.Box(new Vector3((d0 + d1) * 0.5f, 0.004f, (vz + 1.5f + walk0) * 0.5f),
+                    new Vector3(d1 - d0, 0.03f, walk0 - vz - 1.5f), slab);
+            for (float x = vx - 7.3f; x < padX - 0.1f; x += 2.0f)
+                mb.Box(new Vector3(x, 0.02f, vz), new Vector3(0.025f, 0.004f, 3.0f), joint);
+            if (tm) for (float z = vz + 1.5f; z < walk0 - 0.6f; z += 2f)
+                mb.Box(new Vector3((d0 + d1) * 0.5f, 0.02f, z), new Vector3(d1 - d0, 0.004f, 0.025f), joint);
             // stepping-stone path from the door to the sidewalk
             for (float z = front + 0.7f; z < walk0 - 0.25f; z += 0.62f)
                 for (int k = -1; k <= 1; k += 2)
                 {
+                    if (tm && z > vz - 1.75f && (z < vz + 1.75f || doorX > d0))
+                    {
+                        for (int skip = 0; skip < 3; skip++) r.NextDouble(); // (the rest of the yard stays as it was)
+                        continue;
+                    }
                     mb.Push(new Vector3(doorX + k * 0.31f + ((float)r.NextDouble() - 0.5f) * 0.06f, 0.008f, z),
                         Quaternion.Euler(0, ((float)r.NextDouble() - 0.5f) * 8f, 0));
                     mb.Box(Vector3.zero, new Vector3(0.56f, 0.04f, 0.52f), Mats.Shade(pave, 0.9f + (float)r.NextDouble() * 0.15f));
@@ -363,7 +386,8 @@ namespace TF
             if (yard == 0)
             {
                 Color32[] boxes = { C("2a4a8a"), C("c83a2a"), C("2a2a30"), C("3a6a3a"), C("f4f0e8") };
-                EnvArt.Obj("Mailbox", HouseArt.Mailbox(boxes[r.Next(boxes.Length)]), root, new Vector3(doorX + 1.0f, 0, walk0 - 0.4f), 0,
+                EnvArt.Obj("Mailbox", HouseArt.Mailbox(boxes[r.Next(boxes.Length)]), root,
+                    new Vector3(doorX + (tm ? -1.35f : 1.0f), 0, walk0 - 0.4f), 0,
                     false);
                 EnvArt.Obj("Gnome", Gnome(r), root, new Vector3(doorX - 1.5f, 0, front + 1.5f), 160f, false);
             }
@@ -371,9 +395,10 @@ namespace TF
             {
                 foreach (var k in new[] { -1.35f, 1.35f })
                     EnvArt.Obj("Planter", HouseArt.Planter(r, C("5a6a78")), root, new Vector3(doorX + k, 0, front + 0.8f), 0, false);
-                EnvArt.Obj("Bench", HouseArt.Bench(C("b08050")), root, new Vector3(doorX + 2.4f, 0, front + 3.2f), -90);
+                EnvArt.Obj("Bench", HouseArt.Bench(C("b08050")), root, new Vector3(doorX + 2.4f, 0, front + (tm ? 2.4f : 3.2f)), -90);
             }
-            if (yard == 0 || yard >= 2)
+            if (tm) SiteFence(root, siteNow, doorX);
+            else if (yard == 0 || yard >= 2)
                 foreach (var fx in new[] { -13.5f, 13.5f })
                 {
                     if (Mathf.Abs(fx) < Mathf.Max(Mathf.Abs(hmin.x), Mathf.Abs(hmax.x)) + 0.6f) continue;
@@ -467,11 +492,14 @@ namespace TF
             // grass tufts on the front lawn (off the path, driveway and beds)
             // unlit (the outline pass would ink every thin blade black), coloured like the sunlit lawn
             Color32 tb = Mats.Shade((Color32)grassB, night ? 0.9f : 1.05f), tt = Mats.Shade((Color32)grassA, night ? 1.1f : 1.38f);
-            float tx = tm ? Mathf.Min(-lotClip.Value.xMin, lotClip.Value.xMax) - 0.4f : 22f;
-            Tufts(root, "Tufts", r, Rect.MinMaxRect(-tx, front, tx, walk0 - 0.1f), 900, tb, tt, (x, z) =>
-                Mathf.Abs(x - doorX) > 0.85f && !(x > vx - 7.6f && x < vx + 2.8f && Mathf.Abs(z - vz) < 1.7f)
-                    && !(Mathf.Abs(x - vx) < 1.6f && z > vz)
-                    && !(z < front + 1.1f && x > hmin.x - 0.4f && x < hmax.x + 0.4f) && !InsideRoom(x, z)
+            // (on a town lot a few clumps all over it, so that front and back are one lawn)
+            float tx = tm ? Mathf.Min(-lotClip.Value.xMin, lotClip.Value.xMax) - 0.6f : 22f;
+            var clumps = Rect.MinMaxRect(-tx, tm ? lotClip.Value.yMin + 0.6f : front, tx, walk0 - (tm ? 0.6f : 0.1f));
+            Tufts(root, "Tufts", r, clumps, tm ? 540 : 900,
+                tb, tt, (x, z) =>
+                (Mathf.Abs(x - doorX) > 0.85f || z < front) && !(x > vx - 7.6f && x < padX + 0.1f && Mathf.Abs(z - vz) < 1.7f)
+                    && !(x > d0 - 0.2f - Mathf.Clamp01(vz + 3.1f - z) * 1.5f && x < d1 + 0.2f && z > vz)
+                    && !(z < front + 1.1f && z > hmin.z - 0.4f && x > hmin.x - 0.4f && x < hmax.x + 0.4f) && !InsideRoom(x, z)
                     || (z > front + 1.1f && Mathf.Abs(x) > 14f));
             if (yard != 3 && !tm)
             {

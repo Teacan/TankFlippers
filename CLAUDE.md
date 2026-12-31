@@ -71,6 +71,7 @@ Tools/run.sh -tf_test cart             # golf carts at the zoo: load both decks,
 TF_MODE=cart Tools/lan.sh              # two players: the guest joins late, sees what lies on the cart, rides along: CARTHOST OK, CARTJOIN OK, identical "sums"
 Tools/run.sh -tf_test look             # town check-up: every plot from front and side, road joints, crossings, doors (-tf_what lots,sides,roads,nodes,doors); prints "lots N, doubtful N" and DOORS OK / FAIL
 Tools/run.sh -tf_test roads            # do the streets join? looks straight down on every 12 cm of every street (holes, grass, steps, open edges, ways in, things on the lanes) + map.png of the whole town (-tf_what net,scan,drive,sites,map,nodes; -tf_loc N = town round a job; -tf_at "x,z;x,z" = pictures of places): ROADS OK / FAIL
+Tools/run.sh -tf_test plots            # is every property closed off? borders, fences through things, one green, can you walk out everywhere (+ reach.png), pictures, the van's way out of every job (-tf_what edge,clash,green,walk,views,drive; drive takes -tf_from / -tf_to; views -tf_spot "x/z/toX/toZ" = one place): PLOTS OK / FAIL
 Tools/run.sh -tf_test park             # Sea Life Bay Ocean Park: 5 giant tanks, decks, stairs, ramp, lift, dive in / scrub / climb out, pole tools, visitors (pk01..; -tf_shots 1 = pictures only): PARK OK / FAIL
 TF_MODE=park Tools/lan.sh              # the park with two players: lift, dive, pole sponge; PARK HOST OK, PARK CLIENT OK, identical "sums"
 Tools/run.sh -tf_test terrain          # hills + terraced town from the air, land collider = mesh, walk up the trail, lookout deck, hill limit (tr01..tr09): TERRAIN OK / FAIL
@@ -185,7 +186,7 @@ Game/                rules without a world: Jobs, Meta (the save), Scapes, Shelv
 Game/World/          the running world. World = state, WorldTypes (ops + runtime types), WorldApply (events), WorldCommands (what players ask for), WorldServer (server tick),
                      WorldJobs, WorldSave, WorldSpawn, WorldCatch, WorldStations, WorldLoading, and one file per mechanic (WorldWater, WorldTiny, WorldTerra, WorldHeist, …)
 Game/Sky/            the clock, the light and the weather (DayTime), rooms on a map (RoomMap), rain and lamps (SkyView)
-Game/Places/         everything you can walk through: Locations (the list), ShopPlace, JobPlaces, Houses, Ponds, Venues, Zoo, Park, MoonLake; the town (Town, TownStreets, Stores, RoadNet, Lots, Relief, Terrain, …)
+Game/Places/         everything you can walk through: Locations (the list), ShopPlace, JobPlaces, Houses, Ponds, Venues, Zoo, Park, MoonLake; the town (Town, TownStreets, Stores, RoadNet, Lots, Gardens, Relief, Terrain, …)
 Gameplay/Player/     In (input), PlayerController, CamShake, Carry, HighFive, Fishing, VanDrive, Rides
 Gameplay/Tools/      PlayerTools (aim, prompts, one frame) and its parts: ToolsHands, ToolsClean, ToolsWater, ToolsNet, ToolsStations, …; WorldTool, ViewModel, Hoses, DirtSurface
 Gameplay/Animals/    FishSim, CritterSim, TerraMap, their views, Npc + NavGrid
@@ -280,6 +281,12 @@ Tests/               the automated tests (TestBot + one file per subject)
     All other tanks are show tanks (`TankRt.show`, `World/WorldZoo.cs`): spawned step by step after the arrival (`ShowTick`; tests wait for `World.ShowReady`), and left out of everything that counts for the job.
 * **Golf carts** (`info.carts`, `info.cartArea`): `Game/World/WorldCart.cs` (server: seats, poses, `Cmd.CartSeat` 79 … `CartHonk` 83, `Op.Cart` 54), `Gameplay/Player/CartDrive.cs` (the driver's peer simulates, the others follow), `Gameplay/Tools/ToolsCart.cs`, `Art/Places/CartArt.cs`.
   A thing on a cart is an ordinary prop with `PropRt.cart` = cart * 10 + spot (−1 = on none; spots 0–3 lower deck, 4–7 upper, 8 / 9 = a whole deck for something big): whoever moves, takes or removes a prop has to go through the same code as before, which clears it. Poses of the carts are not saved.
+* **Gardens** (`Game/Places/Gardens.cs`, part of `Locations`): who owns which land. `PlanGardens` (end of `Plan()`) lets every building's plot grow to
+  its neighbours, `Estates()` lists the big lots by hand (with their openings), `Mown(x, z)` = inside a plot (short grass, `landMown`; the colour is the
+  same everywhere). `TownFences` closes them all, `SiteFence` a job's lot (`SiteStyles` = which fence belongs to which job). The builder `Fences` ends a
+  fence by itself at buildings, trunks, shelters (every `Solid`) and never puts two on one line. The fences themselves are in `Art/Places/FenceArt.cs`,
+  gates are `AutoDoor.Gate`. A new store, car park or stairway needs its opening in `Estates()`; a new job its style in `SiteStyles`. Trees keep off the
+  borders with `OnBorder`. Check with `-tf_test plots`.
 * **Doors** (`Gameplay/Views/AutoDoor.cs`): `AutoDoor.Hang(...)` in a doorway; `HouseArt.Exterior` does it for every building
   (`ExtStyle.doorLeaf = false` for an open arch). They open for players and NPCs near by, have no collider and are local.
 * **Ocean park** (loc 18; `Game/Places/Park.cs` builds it, `Gameplay/Views/ParkView.cs` animates it on every peer: big swimmers, rides,
@@ -562,6 +569,10 @@ Tests/               the automated tests (TestBot + one file per subject)
 * A lot that is driven into needs an entry in `TownStreets.WaysIn()`: there the kerb is lowered and the paving runs through the sidewalk. Its own
   paving has to reach the sidewalk (5.3 m from the middle of the street), or a strip of lawn stays between. Road paint on a street that climbs
   is laid with `Ribbon` / `Junctions.Paint`, never as a flat box (it floats or sinks). Check with `-tf_test roads`.
+* The van drives forwards out of its spot in a curve and needs the way out up to 9 m AHEAD of where it stands: a job's driveway (`SiteDrive`) lies 6 m in front
+  of `info.van`, not beside it. A fence, tree or bench there locks the van in: `-tf_test plots -tf_what drive`.
+* A test that goes from job to job uses `GoTo(loc)` (there is no way straight from one job to the next) and checks `World.I.locId` afterwards, or it looks at
+  the same place every time and says OK.
 * Town colliders: the van's box test hits everything on Default / Glass / Interact / PlayerBlock. Keep the driveway in
   front of the shop (x −14…8, z 8…13) free of solids, or the van can't swing out (a sign and a lamp there blocked it).
 * A packed custom tank (`ItemDB.PackSpec` v3) is a NEGATIVE number: test it with `!= -1`, never with `>= 0`. The format is full: a 26th backdrop or a

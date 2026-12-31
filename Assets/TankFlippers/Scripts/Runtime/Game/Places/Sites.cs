@@ -209,8 +209,12 @@ namespace TF
                 Mathf.Min(r.yMax, l.yMax));
         }
 
+        /// <summary>The place that is being built (its yard asks for it).</summary>
+        static int siteNow;
+
         static void BuildSite(int loc, System.Random rng, Transform root, LocInfo info)
         {
+            siteNow = loc;
             switch (loc)
             {
                 case 1: Edna(root, info, rng); break;

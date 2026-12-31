@@ -1,9 +1,10 @@
 # Tank Flippers: Game State and Roadmap
 
-_Last updated: 2026-12-31 (every street checked from above)._ **Update this file every time you push** (move items, add the date).
+_Last updated: 2026-12-31 (every property fenced in)._ **Update this file every time you push** (move items, add the date).
 
 | Date | What came in (details in section 3) |
 | --- | --- |
+| 2026-12-31 | Every property has a border: 146 plots with continuous fences, hedges and walls, gates that open by themselves, driveways for the job vans, one green for all lawns. A test that walks the whole town looking for gaps. |
 | 2026-12-31 | Every street checked from above: closed kerbs, driveways to every lot, paint that lies on the slopes, walls beside Avenue 2. A test that measures it and draws a map of the town. |
 | 2026-12-30 | Five packages from the idea list: clients with a dream tank and mishaps on the job, day / night / weather, traffic with manners and a car wash, fish families with rare colours, terrarium families with an incubator and shy customers. |
 | 2026-12-26 | Wildwood Zoo is twice as deep: 20 enclosures with 171 animals, golf carts with two decks for your things, cobbled lanes, and an area of its own for aquariums, terrariums and vivariums. |
@@ -159,6 +160,19 @@ Legend: ✅ done and verified in an automated run · 🟡 implemented, needs mor
 ---
 
 ## 3. In progress (where the last session stopped)
+
+### Properties with proper borders (owner request 2026-12-31: "can you enclose the plots properly? They are very open, fences don't run through, the colour of the lawn is different")
+* ✅ **Who owns what**: every house, shop and block of flats in the streets has a plot that reaches to its neighbours', to the street and to the edge of its terrace (125 gardens), our shop, the three stores, Sparky's, Mega Mart,
+  the gas station and Guppy Park have theirs, and so do the job lots (146 properties, 11 km of border).
+* ✅ **Closed all round**: 5.6 km of fence in seven kinds (picket, boards, rails, iron between stone pillars, hedge, low wall, bamboo) that follow the slope without steps or gaps, one fence between two neighbours. Openings only for paths, driveways and
+  car parks. Each job has a border that suits it: bamboo round the sushi bar and the koi garden, iron round the villa and the manor, rails round the farm.
+* ✅ **Garden gates** at every path and behind every house. They swing open for whoever comes and fall shut again, made like the fence they hang in.
+* ✅ **One green**: lawns of plots, job lots and the land between them have the same colour (measured on both sides of every border: 2.6 % apart at most). Inside a plot the grass is short, outside it grows high.
+* ✅ **Driveways that work**: the van needs up to 9 m ahead of its spot to swing out, so the drive of every job lies there now (it was a loose opening beside the van). Parked cars at the houses stand on two paved strips behind a double gate.
+* ✅ Sheds, vegetable beds, washing lines, paddling pools and trampolines in the gardens, so there is something to see over the fence.
+* ✅ Test: `-tf_test plots` looks for gaps along every border, for fences through houses or trees, compares the greens, walks the whole town (168,000 m²) for places nobody gets out of and drives the van out of all 17 driveways.
+* ✅ Costs 0.3 ms a picture outdoors (in front of the shop 4.2 → 4.4 ms, ring road 4.9 → 5.2 ms), nothing indoors, and a third of a second when the town is built.
+* Co-op version **TF-1.0.28**: every player needs the new build.
 
 ### Do all the streets join? (owner request 2026-12-31: "check whether the streets are all cleanly connected, and send a top-down view of the map")
 * ✅ **The network was sound**: 17 of 17 junctions connected, 27 streets, no dead end, 124 turns that meet without a gap, nothing in the way on 7.9 km of lanes.

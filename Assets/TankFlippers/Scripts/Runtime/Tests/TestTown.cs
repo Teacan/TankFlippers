@@ -155,7 +155,7 @@ namespace TF
             {
                 // every door shut, then with somebody walking up from outside and standing in it
                 var doors = new Sheet("doors");
-                int stuck = 0, all = 0;
+                int stuck = 0, all = 0, gates = 0;
                 var lastPos = Vector3.one * 999f;
                 float NpcAt(Vector3 p)
                 {
@@ -166,6 +166,7 @@ namespace TF
                 foreach (var d in Object.FindObjectsByType<AutoDoor>(FindObjectsSortMode.None))
                 {
                     var o = d.transform;
+                    if (d.IsGate && gates++ % 12 != 0) continue; // (hundreds of garden gates, all alike)
                     all++;
                     Vector3 eye = d.Center + o.forward * 3.6f + o.right * 1.2f + Vector3.up * 0.3f;
                     if (d.Open01 > 0.02f && all > 1)

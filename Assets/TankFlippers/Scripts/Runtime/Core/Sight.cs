@@ -35,6 +35,8 @@ namespace TF
         public const byte Near = 1, Far = 2;
         public byte lod;
         public float size;
+        /// <summary>No plants: a wall, a hedge, a fence. No grass grows through it (<see cref="Meadow"/>).</summary>
+        public bool solid;
     }
 
     /// <summary>What the camera can't see is not drawn: things of the town behind the walls of the room you are in (or of the house you

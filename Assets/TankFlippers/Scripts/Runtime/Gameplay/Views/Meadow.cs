@@ -127,7 +127,7 @@ namespace TF
                 if (f == null || f.sharedMesh == null) continue;
                 // (grass may stand between flowers and toadstools; the bushes count once)
                 var many = r.GetComponent<Detail>();
-                if (many != null && many.lod != Detail.Near) continue;
+                if (many != null && many.lod != Detail.Near && !many.solid) continue;
                 var mats = r.sharedMaterials;
                 for (int s = 0; s < mats.Length && s < f.sharedMesh.subMeshCount; s++)
                 {

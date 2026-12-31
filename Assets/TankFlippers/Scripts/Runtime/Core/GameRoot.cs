@@ -101,6 +101,7 @@ namespace TF
                 case "sky": yield return TestBot.SkyTest(); break;
                 case "traffic": yield return TestBot.TrafficTest(); break;
                 case "roads": yield return TestBot.RoadsTest(); break;
+                case "plots": yield return TestBot.PlotsTest(); break;
                 case "breed": yield return TestBot.BreedTest(); break;
                 case "nest": yield return TestBot.NestTest(); break;
                 case "nesthost": yield return TestBot.NestHost(); break;

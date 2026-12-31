@@ -51,6 +51,7 @@ namespace TF
             PlanLots(plan);   // every house on a level terrace of its own (Lots.cs) ...
             PadBuckets();
             BuildBase();      // ... which the slope then follows
+            PlanGardens(plan);
             return plan;
         }
 
@@ -358,10 +359,10 @@ namespace TF
                     var ix = new Dictionary<int, int>();
                     int Vx(int i, int j, int s)
                     {
-                        int key = (i * nz + j) * 2 + s;
+                        int key = (i * nz + j) * 3 + s;
                         if (ix.TryGetValue(key, out var v)) return v;
                         Color c = col[i, j];
-                        if (s == 0) c = new Color(c.r / avgTex.r, c.g / avgTex.g, c.b / avgTex.b, 1f);
+                        if (s != 1) c = new Color(c.r / avgTex.r, c.g / avgTex.g, c.b / avgTex.b, 1f);
                         return ix[key] = mb.Vert(new Vector3(gx[i], hs[i, j] - 0.01f - sink[i, j], gz[j]), nrm[i, j],
                             new Vector2(gx[i], gz[j]), (Color32)c);
                     }
@@ -375,7 +376,7 @@ namespace TF
                             if (hole) continue;
                             int s = Mathf.Max(Mathf.Max(rock[i, j], rock[i, j + 1]), Mathf.Max(rock[i + 1, j + 1], rock[i + 1, j])) > 0.03f
                                 ? 1
-                                : 0;
+                                : Mown(c.x, c.y) ? 2 : 0;
                             int a = Vx(i, j, s), b = Vx(i, j + 1, s), cc = Vx(i + 1, j + 1, s), d = Vx(i + 1, j, s);
                             mb.Sub(s);
                             // split along the flatter diagonal, so slopes stay smooth
@@ -393,8 +394,9 @@ namespace TF
                         }
                     if (mb.VertCount == 0) continue;
                     var mesh = mb.ToMesh("townground");
-                    var go = Mats.MakeObj("LandTown" + ci + "_" + cj, mesh, mesh.subMeshCount > 1 ? new[] { landTex, landFlat }
-                        : new[] { landTex }, root, false);
+                    var mats = new[] { landTex, landFlat, landMown };
+                    System.Array.Resize(ref mats, mesh.subMeshCount);
+                    var go = Mats.MakeObj("LandTown" + ci + "_" + cj, mesh, mats, root, false);
                     go.AddComponent<MeshCollider>().sharedMesh = mesh;
                     go.AddComponent<GroundMark>();
                     yield return null;
@@ -428,6 +430,7 @@ namespace TF
         {
             Color32 stone = C("a59a88"), cap = C("c8beac"), steel = C("4a5560");
             const float Step = 4f, Off = RoadNet.Clear + 0.35f;
+            railLines.Clear();
             foreach (var e in net.edges)
             {
                 float s0 = net.DrawClear(e.a) + 1.5f, s1 = e.len - net.DrawClear(e.b) - 1.5f;
@@ -453,6 +456,12 @@ namespace TF
                         float len = run.magnitude;
                         float yaw = YawOf(run);
                         var mb = Chunk(m);
+                        // (a plot that ends here needs no fence of its own)
+                        if (Mathf.Abs(run.z) < 0.05f)
+                            railLines.Add(new Line { alongX = true, c = m.z, a = Mathf.Min(pa.x, pb.x),
+                                b = Mathf.Max(pa.x, pb.x), w = 0.6f });
+                        if (Mathf.Abs(run.x) < 0.05f)
+                            railLines.Add(new Line { c = m.x, a = Mathf.Min(pa.z, pb.z), b = Mathf.Max(pa.z, pb.z), w = 0.6f });
                         if (drop > 0)
                         {
                             mb.Push(m, Quaternion.LookRotation(run));

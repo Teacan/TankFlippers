@@ -7,7 +7,7 @@ namespace TF
     /// and it never blocks anyone: hands full of tank, you just walk through.</summary>
     public class AutoDoor : MonoBehaviour
     {
-        public enum Kind { Panel, Glass, SlideGlass, SlideBarn }
+        public enum Kind { Panel, Glass, SlideGlass, SlideBarn, Gate }
 
         Transform[] leaves;
         Vector3[] shut;
@@ -22,6 +22,7 @@ namespace TF
 
         /// <summary>How far it stands open (0 shut .. 1; tests).</summary>
         public float Open01 => open;
+        public bool IsGate => kind == Kind.Gate;
         public Vector3 Center => transform.position + Vector3.up * height * 0.5f;
 
         /// <summary>Hangs a door in an opening: `pos` = the middle of its threshold, +z of `rot` looks outside.</summary>
@@ -36,13 +37,30 @@ namespace TF
             return d;
         }
 
+        /// <summary>Hangs a garden gate in a fence, made like the fence (`no`: any number, for its shades).</summary>
+        public static AutoDoor Gate(Transform parent, Vector3 pos, Quaternion rot, float w, FenceArt.Style fence, int no)
+        {
+            var go = new GameObject("GardenGate");
+            go.transform.SetParent(parent, false);
+            go.transform.localPosition = pos;
+            go.transform.localRotation = rot;
+            var d = go.AddComponent<AutoDoor>();
+            d.fence = fence;
+            d.no = no;
+            d.Build(w, fence.height + 0.4f, Kind.Gate, fence.main, fence.trim);
+            return d;
+        }
+
+        FenceArt.Style fence;
+        int no;
+
         void Build(float w, float h, Kind k, Color32 paint, Color32 trim)
         {
             kind = k;
             width = w;
             height = h;
             slides = k == Kind.SlideGlass || k == Kind.SlideBarn;
-            int n = slides || w >= 1.5f ? 2 : 1;
+            int n = slides || w >= (k == Kind.Gate ? 1.3f : 1.5f) ? 2 : 1;
             float gap = slides ? 0f : 0.012f;
             leafW = w / n - gap;
             reach = 1.5f + w * 0.35f + (slides ? 1.2f : 0f);
@@ -60,7 +78,13 @@ namespace TF
                 MB gl = null;
                 mb.Push(new Vector3(s * (leafW * 0.5f + gap * 0.5f), 0, 0));
                 float inner = s * (leafW * 0.5f - 0.1f); // the handle side
-                if (k == Kind.Panel) Panel(mb, leafW, lh, paint, inner);
+                if (k == Kind.Gate)
+                {
+                    mb.Push(new Vector3(-leafW * 0.5f, 0, 0));
+                    FenceArt.Gate(mb, fence, leafW, no);
+                    mb.Pop();
+                }
+                else if (k == Kind.Panel) Panel(mb, leafW, lh, paint, inner);
                 else if (k == Kind.SlideBarn) Barn(mb, leafW + 0.06f, lh + 0.1f, paint, trim, inner);
                 else
                 {
@@ -147,6 +171,8 @@ namespace TF
         // ------------------------------------------------------------------ moving
         void Update()
         {
+            // (there are hundreds of gates: a shut one looks round ten times a second)
+            if (kind == Kind.Gate && open == 0f && want == 0f && (Time.frameCount + no) % 6 != 0) return;
             // who stands closest to the doorway?
             float best = reach * reach;
             int s = side;
@@ -172,7 +198,8 @@ namespace TF
                     // swing away from whoever comes
                     want = 1f;
                     side = s;
-                    if (open < 0.1f) Sfx.At(SfxId.Door, Center, 0.45f, slides ? 0.8f : 1.1f);
+                    bool gate = kind == Kind.Gate;
+                    if (open < 0.1f) Sfx.At(SfxId.Door, Center, gate ? 0.25f : 0.45f, slides ? 0.8f : gate ? 1.5f : 1.1f);
                 }
                 hold = 0.7f;
             }

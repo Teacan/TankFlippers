@@ -20,7 +20,7 @@ namespace TF
             public int floors, seed;
             public bool slope;           // its street climbs past it
             public MB house;
-            public float doorX;
+            public float doorX, carX = float.NaN; // carX: the drive beside the house, if a car stands there
             public Bounds b;
             public Rect foot, pad;
         }
@@ -296,7 +296,7 @@ namespace TF
                 {
                     Put(l.house, at, l.yaw);
                     Solid(at + q * l.b.center, l.b.size, l.yaw);
-                    // path to the sidewalk, a mailbox, hedges, on a level street often a car in the drive
+                    // path to the sidewalk, a mailbox, on a level street often a car in the drive (the fences: Gardens.cs)
                     var door = at + q * new Vector3(l.doorX, 0, 0);
                     float walk = l.front - 0.2f, yd = LandH((door + q * new Vector3(0, 0, walk)).x, (door + q * new Vector3(0, 0, walk)).z);
                     if (Mathf.Abs(yd - at.y) < 0.25f)
@@ -312,20 +312,23 @@ namespace TF
                     var edge = door + q * new Vector3(0, 0, l.front - 0.4f);
                     Put(HouseArt.Mailbox(TownArt.CarColors[r.Next(TownArt.CarColors.Length)]),
                         G3(edge + q * new Vector3(1.05f, 0, 0), -0.03f), l.yaw);
-                    foreach (var k in new[] { -1f, 1f })
-                    {
-                        // short pieces, each level, stepping with the street
-                        float hl = l.slope ? 0.8f : 2.2f;
-                        for (int i = 0; i < (l.slope ? 3 : 1); i++)
-                        {
-                            var hp = G3(edge + q * new Vector3(k * (1.1f + hl * (i + 0.5f)), 0, -0.2f), -0.06f);
-                            EnvArt.Obj("Hedge", HouseArt.Hedge(hl, 0.6f, 0.5f, r, C("4a8a3a")), root, hp, l.yaw, false, HouseArt.HedgeMat);
-                        }
-                    }
                     HouseBushes(l, q, new System.Random(r.Next()));
                     if (!l.slope && r.NextDouble() < 0.6 && Mathf.Abs(l.doorX) + 4.2f < l.w * 0.5f + 1f)
-                        ParkedCar(G3(door + q * new Vector3(l.doorX > 0 ? -4.2f : 4.2f, 0, 2.9f)), l.yaw + (r.NextDouble() < 0.5 ? 0 : 180),
-                            r);
+                    {
+                        l.carX = l.doorX + (l.doorX > 0 ? -4.2f : 4.2f);
+                        // two strips for the wheels
+                        for (float z = 0.9f; z < l.front - 0.3f; z += 0.9f)
+                            foreach (var k in new[] { -0.75f, 0.75f })
+                            {
+                                var pp = G3(at + q * new Vector3(l.carX + k, 0, z + 0.2f), 0.004f);
+                                var pm = Chunk(pp);
+                                pm.Push(pp, Lay(pp.x, pp.z, l.yaw, 0.4f, 0.3f));
+                                pm.Box(Vector3.zero, new Vector3(0.62f, 0.05f, 0.86f), Mats.Shade(C("bcb8b0"), 0.95f + Rf() * 0.08f));
+                                pm.Pop();
+                            }
+                        ParkedCar(G3(at + q * new Vector3(l.carX, 0, 2.9f)), l.yaw + (r.NextDouble() < 0.5 ? 0 : 180), r);
+                    }
+                    else l.carX = float.NaN;
                     continue;
                 }
                 bool shop = l.kind == 0;
@@ -424,9 +427,10 @@ namespace TF
                                 Mats.Shade(stone, 0.8f + 0.32f * Hash01((int)(c.x * 7) + k, (int)(c.z * 7) + (int)(y * 5), 5)));
                 }
                 mb.Pop();
-                Solid(new Vector3(c.x, (top + bot) * 0.5f, c.z), new Vector3(w, top - bot, d), sw.yaw);
+                // (the hedge on it closes the plot like a fence)
+                Solid(new Vector3(c.x, (top + bot) * 0.5f + 0.35f, c.z), new Vector3(w, top - bot + 0.7f, d), sw.yaw);
                 c.y = top - 0.05f;
-                EnvArt.Obj("Hedge", HouseArt.Hedge(d + 0.02f, 0.5f, w - 0.55f, rng, leaf), root, c, sw.yaw + 90f, false, HouseArt.HedgeMat);
+                EnvArt.Obj("Hedge", HouseArt.Hedge(d + 0.02f, 0.75f, w - 0.55f, rng, leaf), root, c, sw.yaw + 90f, false, HouseArt.HedgeMat);
             }
         }
     }

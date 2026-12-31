@@ -713,6 +713,8 @@ namespace TF
         }
 
         public float TestSpeed => spd;
+        public float TestYaw => yaw;
+        public Vector3 TestPos => pos;
         public void TestHopOut() => HopOut();
     }
 }

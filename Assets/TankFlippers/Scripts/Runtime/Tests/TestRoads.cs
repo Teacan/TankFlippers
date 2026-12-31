@@ -367,7 +367,8 @@ namespace TF
                     {
                         float off = Mathf.Abs(Vector3.Dot(new Vector3(van.x - wy.at.x, 0, van.z - wy.at.y), dir));
                         more = ", the van " + off.ToString("F1") + " m beside it";
-                        if (off > 0.4f) bad++;
+                        // (the drive lies ahead of the van, where it swings out: `plots -tf_what drive` tries it)
+                        if (off > Locations.DriveAhead + 0.4f) bad++;
                     }
                     // (a few points of something that stands or grows there are fine)
                     if (kerb + gap + step > all / 60 || all < 20) bad++;

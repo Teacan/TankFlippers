@@ -364,6 +364,120 @@ namespace TF
             mb.Pop();
         }
 
+        /// <summary>Something for a back garden (0 a shed, 1 a vegetable bed, 2 washing on the line, 3 a paddling pool, 4 a trampoline).
+        /// Returns the box you bump into (its foot at the origin).</summary>
+        public static Vector3 GardenThing(MB mb, int kind, System.Random r)
+        {
+            float Rf() => (float)r.NextDouble();
+            Color32[] gay = { C("e8584a"), C("4a90e0"), C("ffd040"), C("f4f0e8"), C("6ac06a"), C("ff9ac0") };
+            switch (kind)
+            {
+                case 0:
+                {
+                    const float W = 2.1f, D = 1.7f, H = 1.75f;
+                    Color32[] walls = { C("8a9a6a"), C("a8683c"), C("7a90a0"), C("b08a5a") };
+                    Color32 wall = walls[r.Next(walls.Length)], roof = C("5a4a42"), trim = C("f0e8d8");
+                    mb.Box(new Vector3(0, H * 0.5f - 0.1f, 0), new Vector3(W, H + 0.2f, D), wall);
+                    for (int i = 1; i < 7; i++) foreach (var s in new[] { -1f, 1f })
+                        mb.Box(new Vector3(-W * 0.5f + W * i / 7f, H * 0.5f, s * (D * 0.5f + 0.004f)), new Vector3(0.02f, H, 0.012f),
+                            Mats.Shade(wall, 0.8f));
+                    // the gables and the roof
+                    foreach (var s in new[] { -1f, 1f })
+                    {
+                        Vector3 a = new Vector3(-W * 0.5f, H, s * D * 0.5f), b = new Vector3(W * 0.5f, H, s * D * 0.5f),
+                            t = new Vector3(0, H + 0.62f, s * D * 0.5f);
+                        int k = mb.Vert(a, Vector3.forward * s, Vector2.zero, wall);
+                        mb.Vert(t, Vector3.forward * s, Vector2.zero, wall);
+                        mb.Vert(b, Vector3.forward * s, Vector2.zero, wall);
+                        if (s < 0) mb.Tri(k, k + 1, k + 2); else mb.Tri(k, k + 2, k + 1);
+                        mb.Push(new Vector3(s * W * 0.27f, H + 0.31f, 0), Quaternion.Euler(0, 0, -s * 30.6f));
+                        mb.Box(Vector3.zero, new Vector3(W * 0.5f + 0.42f, 0.07f, D + 0.34f), roof);
+                        mb.Pop();
+                    }
+                    mb.Box(new Vector3(-0.35f, 0.75f, D * 0.5f + 0.02f), new Vector3(0.78f, 1.5f, 0.05f), trim);
+                    mb.Box(new Vector3(-0.35f, 0.75f, D * 0.5f + 0.035f), new Vector3(0.66f, 1.38f, 0.05f), Mats.Shade(wall, 0.72f));
+                    mb.Sphere(new Vector3(-0.1f, 0.75f, D * 0.5f + 0.08f), 0.03f, C("ffd040"), 5, 7);
+                    mb.Box(new Vector3(0.55f, 1.05f, D * 0.5f + 0.02f), new Vector3(0.56f, 0.56f, 0.05f), trim);
+                    mb.Box(new Vector3(0.55f, 1.05f, D * 0.5f + 0.035f), new Vector3(0.44f, 0.44f, 0.05f), C("9ac8dc"));
+                    return new Vector3(W, H + 0.3f, D);
+                }
+                case 1:
+                {
+                    const float W = 2.6f, D = 1.2f;
+                    mb.Box(new Vector3(0, 0.06f, 0), new Vector3(W, 0.32f, D), C("9a7048"));
+                    mb.Box(new Vector3(0, 0.19f, 0), new Vector3(W - 0.14f, 0.09f, D - 0.14f), C("5a4030"));
+                    for (int row = 0; row < 3; row++)
+                        for (int i = 0; i < 8; i++)
+                        {
+                            var p = new Vector3(-W * 0.5f + 0.28f + i * 0.29f, 0.22f, -0.36f + row * 0.36f);
+                            float s = 0.85f + Rf() * 0.4f;
+                            if (row == 0) mb.Sphere(p + Vector3.up * 0.07f, new Vector3(0.12f, 0.1f, 0.12f) * s,
+                                Mats.Shade(C("7ac850"), 0.9f + Rf() * 0.2f), 5, 8);
+                            else if (row == 1)
+                            {
+                                mb.Cone(p, 0.26f * s, 0.07f, 6, C("4a9a3a"));
+                                if (i % 2 == 0) mb.Sphere(p + new Vector3(0, 0.02f, 0.02f), 0.05f, C("ff8a30"), 4, 6);
+                            }
+                            else
+                            {
+                                mb.Cylinder(p, 0.75f, 0.012f, 0.012f, 4, C("b89868"));
+                                mb.Sphere(p + Vector3.up * 0.3f, new Vector3(0.1f, 0.24f, 0.1f) * s, C("4a9a3a"), 5, 7);
+                                for (int k = 0; k < 3; k++)
+                                    mb.Sphere(p + new Vector3(Mathf.Sin(k * 2.1f + i) * 0.1f, 0.2f + k * 0.12f,
+                                        Mathf.Cos(k * 2.1f + i) * 0.1f),
+                                        0.038f, C("e8402a"), 4, 6);
+                            }
+                        }
+                    return new Vector3(W, 0.32f, D);
+                }
+                case 2:
+                {
+                    const float W = 3.4f;
+                    foreach (var s in new[] { -1f, 1f })
+                    {
+                        mb.Cylinder(new Vector3(s * W * 0.5f, -0.2f, 0), 2.05f, 0.04f, 0.035f, 8, C("c8ccd0"));
+                        mb.Box(new Vector3(s * W * 0.5f, 1.78f, 0), new Vector3(0.05f, 0.05f, 0.7f), C("c8ccd0"));
+                    }
+                    foreach (var z in new[] { -0.3f, 0.3f })
+                    {
+                        mb.Box(new Vector3(0, 1.8f, z), new Vector3(W, 0.012f, 0.012f), C("f4f4f4"));
+                        for (float x = -W * 0.5f + 0.35f; x < W * 0.5f - 0.5f;)
+                        {
+                            float w = 0.34f + Rf() * 0.5f, h = 0.5f + Rf() * 0.5f;
+                            var c = gay[r.Next(gay.Length)];
+                            mb.Box(new Vector3(x + w * 0.5f, 1.79f - h * 0.5f, z), new Vector3(w, h, 0.02f), c);
+                            // a shirt has sleeves
+                            if (w < 0.55f) mb.Box(new Vector3(x + w * 0.5f, 1.66f, z), new Vector3(w + 0.24f, 0.2f, 0.018f),
+                                Mats.Shade(c, 0.95f));
+                            x += w + 0.24f + Rf() * 0.2f;
+                        }
+                    }
+                    return new Vector3(W, 1.9f, 0.75f);
+                }
+                case 3:
+                {
+                    Color32 a = gay[r.Next(3)], b = gay[3 + r.Next(3)];
+                    for (int i = 0; i < 3; i++) mb.Torus(new Vector3(0, 0.1f + i * 0.17f, 0), 1.0f, 0.105f, 24, 8, i % 2 == 0 ? a : b);
+                    mb.Cylinder(new Vector3(0, 0, 0), 0.36f, 0.95f, 0.95f, 24, C("5ac8ee"));
+                    mb.Torus(new Vector3(0.3f, 0.4f, 0.25f), 0.2f, 0.07f, 14, 6, C("ffd040"));
+                    mb.Sphere(new Vector3(-0.35f, 0.46f, -0.2f), 0.13f, C("ff6a5a"), 7, 10);
+                    return new Vector3(2.1f, 0.5f, 2.1f);
+                }
+                default:
+                {
+                    const float R = 1.35f;
+                    for (int i = 0; i < 6; i++)
+                    {
+                        float t = i * Mathf.PI / 3f;
+                        mb.Cylinder(new Vector3(Mathf.Cos(t) * R, -0.15f, Mathf.Sin(t) * R), 0.75f, 0.035f, 0.035f, 6, C("9aa0a8"));
+                    }
+                    mb.Cylinder(new Vector3(0, 0.56f, 0), 0.04f, R - 0.12f, R - 0.12f, 28, C("2a2c34"));
+                    mb.Torus(new Vector3(0, 0.6f, 0), R - 0.04f, 0.1f, 28, 6, C("3a8ae0"));
+                    return new Vector3(2.7f, 0.68f, 2.7f);
+                }
+            }
+        }
+
         public static void GasStation(MB mb, Vector3 p)
         {
             Color32 white = C("f4f2ec"), red = C("e8403a"), pole = C("a8acb4"), dark = C("2a2c34");

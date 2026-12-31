@@ -212,22 +212,26 @@ namespace TF
         /// <summary>A way from the street into a lot: a point on the outer edge of the sidewalk (town space) and half its width.</summary>
         public struct WayIn { public string name; public Vector2 at; public float half; public int loc; }
 
-        /// <summary>The driveway of a job's lot: where it meets the street (site-local x; the van stands there), half its width.</summary>
+        /// <summary>The driveway of a job's lot: where it meets the street (site-local x), half its width. The van stands along the street
+        /// (HouseFront) and swings out to its left: the way out lies ahead of it, as wide as van and trailer need.</summary>
         static void SiteDrive(int loc, out float x, out float half)
         {
-            half = 1.7f;
+            half = 2.6f;
             switch (loc)
             {
-                case 1: x = -3.0f; break;
-                case 4: x = -2.1f; break;
-                case 7: x = -0.6f; break;
+                case 1: x = -3.0f + DriveAhead; break;
+                case 4: x = -2.1f + DriveAhead; break;
+                case 7: x = -0.6f + DriveAhead; break;
                 case 12:
-                case 13: x = YardDriveX; break;
+                case 13: x = YardDriveX; half = 1.7f; break;
                 case 17: x = -11.6f; half = 4.5f; break; // the car parks of the zoo and the Sea Life park
                 case 18: x = -17f; half = 5f; break;
-                default: x = -3.2f; break;
+                default: x = -3.2f + DriveAhead; break;
             }
         }
+
+        /// <summary>From the van on its spot to the middle of the way out.</summary>
+        public const float DriveAhead = 6.0f;
 
         /// <summary>Every way from a street into a lot: our driveway, the stores' car parks, the job sites.</summary>
         public static List<WayIn> WaysIn()
@@ -412,7 +416,7 @@ namespace TF
                         if (rng.NextDouble() < 0.45) continue;
                         var tp = p + d * (4.5f * tsg) + right * tsg * (RoadNet.Clear + 1.1f + (float)rng.NextDouble() * 0.6f);
                         var tr = MM(tp.x - 0.8f, tp.z - 0.8f, tp.x + 0.8f, tp.z + 0.8f);
-                        if (!Free(tr) || !Clear(tp) || InsideRoom(tp.x, tp.z)) continue;
+                        if (!Free(tr) || !Clear(tp) || InsideRoom(tp.x, tp.z) || OnBorder(tp.x, tp.z)) continue;
                         tp = G3(tp, -0.06f);
                         Put(rng.NextDouble() < 0.35 ? Maple(rng) : Tree(rng), tp, (float)rng.NextDouble() * 360f);
                         Solid(tp + Vector3.up, new Vector3(0.35f, 2f, 0.35f));

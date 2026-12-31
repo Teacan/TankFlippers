@@ -59,11 +59,20 @@ namespace TF
             float fx = 7.4f, fz0 = -4.6f, fz1 = 8.4f, gate = 1.3f;
             Color32 wood = koi ? C("c8b070") : C("d8c8a8");
             System.Func<float, MB> fence = len => koi ? BambooFence(len) : PicketFence(len, wood);
-            EnvArt.Obj("FenceL", fence(fz1 - fz0), root, new Vector3(-fx, 0, (fz0 + fz1) * 0.5f), 90);
-            EnvArt.Obj("FenceR", fence(fz1 - fz0), root, new Vector3(fx, 0, (fz0 + fz1) * 0.5f), 90);
+            // (beside the house a gate leads to the lawns on either side)
+            const float SideGate = 1.3f;
+            foreach (float sx in new[] { -fx, fx })
+            {
+                float fz2 = fz0 + 0.5f, fz3 = fz2 + SideGate;
+                EnvArt.Obj("Fence", fence(fz2 - fz0), root, new Vector3(sx, 0, (fz0 + fz2) * 0.5f), 90);
+                EnvArt.Obj("Fence", fence(fz1 - fz3), root, new Vector3(sx, 0, (fz3 + fz1) * 0.5f), 90);
+                AutoDoor.Gate(root, new Vector3(sx, 0, (fz2 + fz3) * 0.5f), Quaternion.Euler(0, sx < 0 ? 270 : 90, 0), SideGate - 0.18f,
+                    new FenceArt.Style(koi ? FenceArt.Kind.Bamboo : FenceArt.Kind.Picket, koi ? 1.45f : 0.95f, wood, wood), koi ? 1 : 2);
+            }
             EnvArt.Obj("FenceF1", fence(fx - gate), root, new Vector3(-(fx + gate) * 0.5f, 0, fz1), 0);
             EnvArt.Obj("FenceF2", fence(fx - gate), root, new Vector3((fx + gate) * 0.5f, 0, fz1), 0);
             info.keepClear.Add(new Bounds(new Vector3(0, 1, fz1), new Vector3(gate * 2f, 2, 1.5f)));
+            if (onLot) SiteFence(root, siteNow, 0, new Vector2(-fx - 0.05f, fx + 0.05f)); // (this one goes on round the lot)
             // reeds and stones around the pond
             for (int i = 0; i < 4; i++)
             {

@@ -273,6 +273,9 @@ namespace TF
             StreetEdges(net);
             LoadProf.Mark("edges");
             yield return null;
+            yield return TownFences(root);
+            LoadProf.Mark("fences");
+            yield return null;
             yield return Forest(root, rng);
             LoadProf.Mark("forest");
 
@@ -366,10 +369,6 @@ namespace TF
                 Put(HouseArt.Bench(C("b08050")), p, yaw);
                 Solid(p + Vector3.up * 0.4f, new Vector3(1.7f, 0.8f, 0.6f), yaw);
             }
-            // a low hedge along the sidewalk with an opening for the path
-            foreach (var (x0, x1) in new[] { (-15.5f, -1.8f), (1.8f, 15.5f) })
-                EnvArt.Obj("Hedge", HouseArt.Hedge(x1 - x0, 0.6f, 0.6f, rng, C("4a8a3a")), root,
-                    new Vector3((x0 + x1) * 0.5f, 0, zA + 0.5f), 0, false, HouseArt.HedgeMat);
             SignBoard(root, "GUPPY PARK", new Vector3(-3.6f, 1.5f, zA + 1.3f), 180, new Vector2(2.4f, 0.6f), C("3a7a3a"), C("f4e8c8"),
                 H("fff8e0"), 0.3f);
             // trees around the edge of the park
