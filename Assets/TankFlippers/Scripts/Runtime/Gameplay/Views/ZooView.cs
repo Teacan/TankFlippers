@@ -64,6 +64,7 @@ namespace TF
             if (live) I = this;
             pen = new GameObject("Animals").transform;
             pen.SetParent(root, false);
+            Moves.Mark(pen);
         }
 
         void OnDestroy() { if (I == this) I = null; }
@@ -108,17 +109,32 @@ namespace TF
             b.g.tf.localPosition = b.pos;
             b.g.tf.localRotation = Quaternion.Euler(0, b.yaw, 0);
             beasts.Add(b);
+            // (in the town it is hidden behind the houses and from far away, as a whole)
+            float tall = b.g.height * scale, reach = Mathf.Max(tall, b.g.length * scale) * 0.75f + 0.2f;
+            if (!live) Sight.Add(b.g.tf.gameObject, tall * 0.5f, reach);
             return b;
         }
 
         /// <summary>Something hanging that swings (a tyre on its rope).</summary>
-        public void Swing(Transform tf, float amp) => swings.Add((tf, R(0, 6f), amp));
+        public void Swing(Transform tf, float amp)
+        {
+            Moves.Mark(tf);
+            swings.Add((tf, R(0, 6f), amp));
+        }
 
         /// <summary>Something that turns and turns (a wind wheel, a carousel): degrees per second.</summary>
-        public void Spin(Transform tf, Vector3 axis, float speed) => spins.Add((tf, axis, speed, tf.localRotation));
+        public void Spin(Transform tf, Vector3 axis, float speed)
+        {
+            Moves.Mark(tf);
+            spins.Add((tf, axis, speed, tf.localRotation));
+        }
 
         /// <summary>A carousel animal on its pole, up and down.</summary>
-        public void Ride(Transform tf, float ph) => rides.Add((tf, ph));
+        public void Ride(Transform tf, float ph)
+        {
+            Moves.Mark(tf);
+            rides.Add((tf, ph));
+        }
 
         /// <summary>Steam rises here (only while somebody is close enough to see it).</summary>
         public void Steam(Vector3 at) => steams.Add(at + Shift);
@@ -135,7 +151,11 @@ namespace TF
         }
 
         /// <summary>Something that floats: it rolls a little and turns on the spot.</summary>
-        public void Bob(Transform tf, float amp) => bobs.Add((tf, R(0, 6f), amp));
+        public void Bob(Transform tf, float amp)
+        {
+            Moves.Mark(tf);
+            bobs.Add((tf, R(0, 6f), amp));
+        }
 
         /// <summary>A ring that keeps spreading on a water surface.</summary>
         public void Ripple(Vector3 at, float size)

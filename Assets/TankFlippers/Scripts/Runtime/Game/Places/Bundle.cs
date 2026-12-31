@@ -4,6 +4,16 @@ using UnityEngine.Rendering;
 
 namespace TF
 {
+    /// <summary>Something that a script elsewhere moves (an animal, the cabin of a cable car, a carousel): it never becomes part of a
+    /// bigger mesh, and Sight doesn't look for it in its old place.</summary>
+    public sealed class Moves : MonoBehaviour
+    {
+        public static void Mark(Transform t)
+        {
+            if (t != null && !t.TryGetComponent<Moves>(out _)) t.gameObject.AddComponent<Moves>();
+        }
+    }
+
     /// <summary>Fewer, bigger things for the graphics card: the furniture, fences and plants of a place that never move become one mesh
     /// per room (or patch of garden) and material. Colliders and everything that has a script on it stay as they were.</summary>
     public static class Bundle

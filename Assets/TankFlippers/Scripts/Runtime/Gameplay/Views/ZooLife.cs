@@ -94,6 +94,8 @@ namespace TF
         // ------------------------------------------------------------------ the cable car
         class Cabin { public Transform tf, head; public Quaternion headRest; public float at; }
         readonly List<Cabin> cabins = new List<Cabin>();
+        /// <summary>The cabins of the cable car (tests).</summary>
+        public List<Transform> CabinRoots => cabins.ConvertAll(c => c.tf);
         List<Vector3> skyWay;
         float[] skyLen;
 
@@ -125,7 +127,7 @@ namespace TF
                 // (as scenery nobody moves them: each has to hang in its place from the start)
                 go.localPosition = Along(way, skyLen, cabins[i].at, out var d);
                 go.localRotation = Quaternion.Euler(0, Mathf.Atan2(d.x, d.z) * Mathf.Rad2Deg, 0);
-                if (live) Sight.Add(go.gameObject, -1.4f, 1.7f);
+                Sight.Add(go.gameObject, -1.4f, 1.7f);
             }
         }
 

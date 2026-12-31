@@ -223,6 +223,7 @@ namespace TF
             foreach (var r in all)
             {
                 if (!(r is MeshRenderer || r is SkinnedMeshRenderer)) continue;
+                if (r.GetComponentInParent<Moves>(true) != null) continue; // (it won't stay where it is)
                 var b = r.bounds;
                 float rad = b.extents.magnitude;
                 var c = b.center;
@@ -282,6 +283,21 @@ namespace TF
             var rs = l.ToArray();
             movers.Add(new Mover { t = go.transform, r = rs, m = System.Array.ConvertAll(rs, x => x.shadowCastingMode), up = up, rad = r,
                 size = r * 0.6f });
+        }
+
+        /// <summary>What the last look decided about a mover (tests).</summary>
+        public static string Why(Transform t)
+        {
+            string s = "";
+            for (int i = 0; i < movers.Count; i++)
+            {
+                var m = movers[i];
+                if (m.t != t) continue;
+                int off = 0;
+                foreach (var r in m.r) if (r != null && r.forceRenderingOff) off++;
+                s += "state " + m.state + ", " + off + " of " + m.r.Length + " off, radius " + m.rad.ToString("F2") + "; ";
+            }
+            return s == "" ? "not a mover" : s;
         }
 
         static void Forget()

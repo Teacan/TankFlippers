@@ -57,6 +57,21 @@ namespace TF
 
         void OnDestroy() { if (I == this) I = null; }
 
+        /// <summary>Everything that this view moves (tests look whether it is all still there).</summary>
+        public IEnumerable<Transform> Moving()
+        {
+            foreach (var s in swim) yield return s.tf;
+            foreach (var j in jellies) yield return j.tf;
+            foreach (var s in spin) yield return s.tf;
+            foreach (var d in dolphins) yield return d.tf;
+            foreach (var k in kelp) yield return k.tf;
+            foreach (var h in horses) yield return h.tf;
+            foreach (var g in gondolas) yield return g.tf;
+            foreach (var c in crowd) yield return c;
+            foreach (var j in jets) yield return j;
+            if (wheelTf != null) yield return wheelTf;
+        }
+
         GameObject Obj(string name, MB mb, Vector3 pos, Material mat = null, bool shadows = true)
         {
             var go = Mats.MakeObj(name, mb.ToMesh(name), mat != null ? mat : Mats.Vertex, root, shadows);
@@ -66,7 +81,7 @@ namespace TF
 
         /// <summary>Lets the toon shader bend a body from head (+z) to tail (-z): metres of sway at the tail, waves along it,
         /// speed.</summary>
-        static void Undulate(GameObject go, float len, float amp, float freq, float speed, float flap = 0f)
+        internal static void Undulate(GameObject go, float len, float amp, float freq, float speed, float flap = 0f)
         {
             var mr = go.GetComponent<MeshRenderer>();
             var b = new MaterialPropertyBlock();
@@ -82,7 +97,7 @@ namespace TF
 
         // ------------------------------------------------------------------ animals (nose +z, metres)
         /// <summary>kind 0 reef shark, 1 hammerhead, 2 whale shark, 3 dolphin.</summary>
-        static MB Shark(float L, int kind)
+        internal static MB Shark(float L, int kind)
         {
             var mb = new MB();
             Color32 skin = kind == 2 ? C("3c5a78") : kind == 3 ? C("6a94b8") : kind == 1 ? C("7a8c98") : C("5c7488"), belly = C("e8eef0"),
@@ -173,7 +188,7 @@ namespace TF
             return mb;
         }
 
-        static MB Manta(float W)
+        internal static MB Manta(float W)
         {
             var mb = new MB();
             Color32 top = C("2c3a4c"), low = C("e4eaee");
@@ -207,7 +222,7 @@ namespace TF
             return mb;
         }
 
-        static MB Turtle(float L)
+        internal static MB Turtle(float L)
         {
             var mb = new MB();
             Color32 shell = C("6a7a3c"), plate = C("8a9a50"), skin = C("7ab08a");
@@ -233,7 +248,7 @@ namespace TF
             return mb;
         }
 
-        static MB Jellyfish(Color32 bell, Color32 frill, System.Random r)
+        internal static MB Jellyfish(Color32 bell, Color32 frill, System.Random r)
         {
             var mb = new MB();
             var gb = Mats.Glow(bell);

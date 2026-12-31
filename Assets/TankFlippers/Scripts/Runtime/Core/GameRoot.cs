@@ -150,6 +150,7 @@ namespace TF
                 case "houses": yield return TestBot.Houses(); break;
                 case "venues": yield return TestBot.Venues(); break;
                 case "zoo": yield return TestBot.Zoo(); break;
+                case "zootown": yield return TestBot.ZooTown(); break;
                 case "cart": yield return TestBot.Cart(); break;
                 case "carthost": yield return TestBot.CartHost(); break;
                 case "cartjoin": yield return TestBot.CartJoin(); break;

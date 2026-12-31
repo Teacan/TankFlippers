@@ -1,9 +1,10 @@
 # Tank Flippers: Game State and Roadmap
 
-_Last updated: 2026-12-31 (every property fenced in)._ **Update this file every time you push** (move items, add the date).
+_Last updated: 2026-12-31 (whole animals in the town's zoo)._ **Update this file every time you push** (move items, add the date).
 
 | Date | What came in (details in section 3) |
 | --- | --- |
+| 2026-12-31 | The animals of the zoo are whole again when you come from the town, and so are the rides in both parks. A second plan for the town (not built yet). |
 | 2026-12-31 | Every property has a border: 146 plots with continuous fences, hedges and walls, gates that open by themselves, driveways for the job vans, one green for all lawns. A test that walks the whole town looking for gaps. |
 | 2026-12-31 | Every street checked from above: closed kerbs, driveways to every lot, paint that lies on the slopes, walls beside Avenue 2. A test that measures it and draws a map of the town. |
 | 2026-12-30 | Five packages from the idea list: clients with a dream tank and mishaps on the job, day / night / weather, traffic with manners and a car wash, fish families with rare colours, terrarium families with an incubator and shy customers. |
@@ -160,6 +161,13 @@ Legend: ✅ done and verified in an automated run · 🟡 implemented, needs mor
 ---
 
 ## 3. In progress (where the last session stopped)
+
+### Animals in pieces, and a new plan for the town (owner, 2026-12-31: "the animals are partly broken", "the world is generated very oddly, the slopes are too steep")
+* ✅ **Whole animals.** Seen from the town (not on a job there) heads, legs and coats hung in the air where an animal had stood when the town was built: they had been merged into the scenery (`Bundle`), or were hidden by their old place (`Sight`).
+  Everything a script moves carries the marker `Moves` now (animals, cabins, carousels, swings, everything in `ParkView.Moving`): it is never merged, and an animal is hidden or shown as a whole.
+* ✅ Test: `-tf_test zootown` counts the parts of all 171 animals, looks into every pen from the town, and checks the cabins and the rides of both parks.
+* ⏳ **Town plan 2**, drawn, **not built, waits for the owner's go**: a flat, dense core by the sea, three suburbs on winding streets (Hillcrest, Willowbrook, Coral Cove), streets of 3.6 % at most, mountains only outside, zoo and Sea Life 925 m apart by road.
+  Variant asked for afterwards: Sea Life Bay inside a 55 m rock mountain at the same place, with aquariums set into the cave walls (plan and trial pictures sent).
 
 ### Properties with proper borders (owner request 2026-12-31: "can you enclose the plots properly? They are very open, fences don't run through, the colour of the lawn is different")
 * ✅ **Who owns what**: every house, shop and block of flats in the streets has a plot that reaches to its neighbours', to the street and to the edge of its terrace (125 gardens), our shop, the three stores, Sparky's, Mega Mart,

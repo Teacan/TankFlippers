@@ -293,6 +293,7 @@ namespace TF
                 treeKeepOut.AddRange(keep);
             }
             StripInteract(t);
+            foreach (var pv in t.GetComponents<ParkView>()) foreach (var m in pv.Moving()) Moves.Mark(m);
             bundled += Bundle.Join(t);
             keepSites[loc] = t.gameObject;
             siteVan[loc] = (p + Quaternion.Euler(0, y, 0) * dummy.van, y + dummy.vanYaw);

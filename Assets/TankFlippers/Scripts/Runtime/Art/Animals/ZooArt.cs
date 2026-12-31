@@ -21,6 +21,7 @@ namespace TF
             public Transform tf, body, head, tail, jaw, earL, earR, armL, armR;
             public Transform[] legs, trunk;
             public float legLen = 0.5f, length = 1f, height = 1f;
+            public int coat;
             /// <summary>The skeleton of the ones made in Blender (else null).</summary>
             public Bones bl;
         }
@@ -185,7 +186,7 @@ namespace TF
             root.localScale = Vector3.one * scale;
             var body = new GameObject("Body").transform;
             body.SetParent(root, false);
-            var g = new Rig { kind = k, tf = root, body = body };
+            var g = new Rig { kind = k, tf = root, body = body, coat = coat };
             if (FromBlender(k)) { FromFile(g, body, coat); return g; }
             switch (k)
             {
