@@ -134,28 +134,90 @@ namespace TF
             if ((c.tf.position - cam).sqrMagnitude < 30f * 30f) return false; // not in front of the player
             for (int tries = 0; tries < 12; tries++)
             {
-                int e = rng.Next(net.edges.Count);
-                bool fw = rng.Next(2) == 0;
-                var path = net.Lane(e, fw);
-                if (path.len < c.len + 6f) continue;
-                float s0 = path.len * (0.2f + 0.3f * (float)rng.NextDouble());
-                var at = path.At(s0, out _);
-                if ((root.TransformPoint(at) - cam).sqrMagnitude < 45f * 45f || Crowded(c, at, 6f)) continue;
-                c.edge = e;
-                c.fwd = fw;
-                c.path = path;
-                c.s = s0;
-                c.turning = false;
-                c.go = false;
-                c.node = -1;
-                c.spd = 3f;
-                c.carT = 0;
+                if (!MoveCar(c, rng.Next(net.edges.Count), rng.Next(2) == 0, null, 45f)) continue;
                 Respawns++;
-                PickNext(c);
-                PlaceCar(c, 1f);
                 return true;
             }
             return false;
+        }
+
+        /// <summary>Puts a car on a lane, if there is room and nobody sees it happen.</summary>
+        bool MoveCar(Car c, int e, bool fw, Transform cam, float near)
+        {
+            var path = net.Lane(e, fw);
+            if (path.len < c.len + 6f) return false;
+            float s0 = path.len * (cam != null ? 0.1f + 0.7f * (float)rng.NextDouble() : 0.2f + 0.3f * (float)rng.NextDouble());
+            var at = path.At(s0, out _);
+            var eye = PlayerController.Cam != null ? PlayerController.Cam.transform.position : c.tf.position;
+            if (cam != null ? !Backstage(root.TransformPoint(at), cam, near) : (root.TransformPoint(at) - eye).sqrMagnitude < near
+                * near) return false;
+            if (Crowded(c, at, 6f)) return false;
+            c.edge = e;
+            c.fwd = fw;
+            c.path = path;
+            c.s = s0;
+            c.turning = false;
+            c.go = false;
+            c.node = -1;
+            c.spd = 3f;
+            c.carT = 0;
+            PickNext(c);
+            PlaceCar(c, 1f);
+            return true;
+        }
+
+        const float NearBy = 60f, FarOff = 230f;
+        float followT;
+        int followCar, followPed;
+
+        /// <summary>A spot where somebody may turn up: not so far off that nobody notices, and not before the camera's eyes.</summary>
+        static bool Backstage(Vector3 at, Transform cam, float near)
+        {
+            var d = at - cam.position;
+            float m = d.magnitude;
+            return m > near && m < FarOff * 0.85f && (m > FarOff * 0.6f || Vector3.Dot(d / m, cam.forward) < 0.35f);
+        }
+
+        /// <summary>The town is large, and what nobody sees is wasted: cars and walkers that are far away come back to the quarter where
+        /// you
+        /// are, round a corner or behind your back.</summary>
+        void FollowPlayer(float dt)
+        {
+            followT -= dt;
+            if (followT > 0 || PlayerController.Cam == null) return;
+            followT = 0.2f;
+            var cam = PlayerController.Cam.transform;
+            if (cars.Count > 0)
+            {
+                var c = cars[followCar = (followCar + 1) % cars.Count];
+                if ((c.tf.position - cam.position).sqrMagnitude > FarOff * FarOff)
+                    for (int tries = 0; tries < 24; tries++)
+                        if (MoveCar(c, rng.Next(net.edges.Count), rng.Next(2) == 0, cam, NearBy)) break;
+            }
+            if (peds.Count == 0) return;
+            var p = peds[followPed = (followPed + 1) % peds.Count];
+            if ((p.pos - cam.position).sqrMagnitude < FarOff * FarOff * 0.5f || p.down > 0) return;
+            for (int tries = 0; tries < 24; tries++)
+            {
+                int lane = rng.Next(info.walkLanes.Count);
+                float s = (float)rng.NextDouble();
+                var at = root.TransformPoint(Vector3.Lerp(LaneEnd(lane * 2), LaneEnd(lane * 2 + 1), s));
+                if (!Backstage(at, cam, 30f)) continue;
+                p.lane = lane;
+                p.s = s;
+                p.leg = Leg.Lane;
+                p.wait = 0;
+                p.slip = Vector3.zero;
+                break;
+            }
+        }
+
+        /// <summary>Tests: how many cars and walkers are within r metres.</summary>
+        public void Around(Vector3 at, float r, out int carsThere, out int pedsThere)
+        {
+            carsThere = pedsThere = 0;
+            foreach (var c in cars) if ((c.tf.position - at).sqrMagnitude < r * r) carsThere++;
+            foreach (var p in peds) if ((p.pos - at).sqrMagnitude < r * r) pedsThere++;
         }
 
         void PickNext(Car c)
@@ -231,6 +293,7 @@ namespace TF
             foreach (var np in NetPlayer.All) if (np != null && np != NetPlayer.Local) obstacles.Add(np.transform.position);
             int vanFrom = obstacles.Count;
             WatchVan(dt);
+            FollowPlayer(dt);
             var vanWay = Vector3.forward;
             if (van != null)
             {
@@ -269,12 +332,14 @@ namespace TF
                     }
                 }
                 // the van is about to cut across: brake for where it will be
-                if (van != null && Mathf.Abs(van.Speed) > 3f && Mathf.Abs(Vector3.Dot(f, vanWay)) < 0.6f && (van.Pos - p).sqrMagnitude < 900f)
+                if (van != null && Mathf.Abs(van.Speed) > 3f && Mathf.Abs(Vector3.Dot(f, vanWay)) < 0.6f
+                    && (van.Pos - p).sqrMagnitude < 900f)
                     for (int k = 1; k <= 3; k++)
                     {
                         var d = van.Pos + vanWay * (van.Speed * 0.33f * k) - p;
                         float fd = Vector3.Dot(d, f);
-                        if (fd > 0 && fd < look + 1.5f && Mathf.Abs(Vector3.Dot(d, side)) < 2f) gap = Mathf.Min(gap, fd - c.len * 0.5f - 1f);
+                        if (fd > 0 && fd < look + 1.5f && Mathf.Abs(Vector3.Dot(d, side)) < 2f) gap = Mathf.Min(gap, fd - c.len * 0.5f
+                            - 1f);
                     }
                 foreach (var o in cars)
                 {

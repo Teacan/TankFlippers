@@ -436,7 +436,7 @@ namespace TF
             }
             if (pc != null && pc.AtSurface && chestT == null)
             {
-                prompt = big ? "[E] Climb out onto the gallery" : "[E] Climb out";
+                prompt = big && tank.v.bay == null ? "[E] Climb out onto the gallery" : "[E] Climb out";
                 if (In.Down(Key.E)) { Cmd(w => w.B(TF.Cmd.Tiny).B(5).U(0).I(0).F(0)); return false; }
             }
             bool pick = tool == ToolId.Pickaxe, drill = pick && Meta.I.ToolTier(ToolId.Pickaxe) >= 2;

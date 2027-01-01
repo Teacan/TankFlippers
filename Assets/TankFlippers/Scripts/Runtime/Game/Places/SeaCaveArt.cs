@@ -27,6 +27,7 @@ namespace TF
 
             public Vector3 P(Vector3 v) => o + q * v;
             public Vector3 In(Vector3 p) => back * (p - o);
+            public Vector3 Turned(Vector3 d) => q * d;
 
             public bool Hit(Vector3 from, Vector3 dir, float far, out Vector3 p, out Vector3 n)
             {
@@ -133,9 +134,9 @@ namespace TF
         }
 
         /// <summary>Something nobody sees but everybody bumps into.</summary>
-        static void Solid(Nook n, Vector3 c, Vector3 size, float yaw = 0, bool playersOnly = false)
+        static void Solid(Nook n, Vector3 c, Vector3 size, float yaw = 0, bool playersOnly = false, string name = "Solid")
         {
-            var go = new GameObject("Solid") { layer = playersOnly ? Layers.PlayerBlock : 0 };
+            var go = new GameObject(name) { layer = playersOnly ? Layers.PlayerBlock : 0 };
             go.transform.SetParent(n.t, false);
             go.transform.localPosition = c;
             go.transform.localRotation = Quaternion.Euler(0, yaw, 0);
@@ -487,7 +488,7 @@ namespace TF
         {
             var go = Put(n, "Beast", mb, default, 0, null, false);
             go.layer = Layers.Wet;
-            ParkView.Undulate(go, len, amp, freq, 2.2f, flap);
+            SeaGiants.Undulate(go, len, amp, freq, 2.2f, flap);
             life.Swim(go.transform, n.t, c, a, b, wave, start, speed, bank);
         }
     }

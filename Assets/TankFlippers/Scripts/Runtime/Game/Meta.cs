@@ -126,6 +126,8 @@ namespace TF
         /// already picked up (<see cref="DexGoals"/>, a bit each), and the day the FishMart's special was last bought.</summary>
         public readonly byte[] morphs = new byte[256];
         public int dexPaid, specialDay;
+        /// <summary>The pens of the Reef Nursery we rent, one bit each (SeaPen).</summary>
+        public int pens;
 
         /// <summary>One-off gifts already sent (bit 0: Barnaby's cleaning table).</summary>
         public int gifts;
@@ -317,6 +319,7 @@ namespace TF
             w.F(vanDirt);
             w.Bytes(morphs);
             w.I(dexPaid).I(specialDay);
+            w.I(pens);
         }
 
         /// <summary>Tasks that existed when the save format was fixed; newer ones are written at the end.</summary>
@@ -415,6 +418,7 @@ namespace TF
             }
             dexPaid = r.More ? r.I() : 0;
             specialDay = r.More ? r.I() : 0;
+            pens = r.More ? r.I() : 0;
             Recall();
         }
 

@@ -3,7 +3,8 @@ using UnityEngine;
 
 namespace TF
 {
-    /// <summary>Zebra crossings, the van among the traffic, and the car wash (-tf_test traffic; -tf_what walk | lights | wash picks one).</summary>
+    /// <summary>Zebra crossings, the van among the traffic, and the car wash (-tf_test traffic; -tf_what walk | lights | wash | quarters
+    /// picks one).</summary>
     public static partial class TestBot
     {
         static bool roadBad;
@@ -33,6 +34,7 @@ namespace TF
             if (what == "all" || what == "walk") yield return RoadWalk();
             if (what == "all" || what == "lights") yield return RoadLights();
             if (what == "all" || what == "wash") yield return RoadWash();
+            if (what == "all" || what == "quarters") yield return RoadQuarters();
             yield return Finish(roadBad ? "TRAFFIC FAIL" : "TRAFFIC OK");
         }
 
@@ -68,6 +70,36 @@ namespace TF
                 (TownView.TurnsDone - turns) + " turns, overlaps " + TownView.MaxOverlaps + ", respawns " + TownView.Respawns);
         }
 
+        // ------------------------------------------------------------------ somebody lives in the suburbs, too
+        static IEnumerator RoadQuarters()
+        {
+            var root = World.I.root;
+            TownView.MaxOverlaps = 0;
+            PlayerController.ViewOn = true;
+            var places = new (string name, float x, float z, float yaw)[]
+            {
+                ("Hillcrest", 20f, 204f, 60f), ("Willowbrook", -330f, 40f, 90f), ("Coral Cove", -292f, -262f, 200f),
+                    ("Main Street", 2f, 12f, 90f),
+            };
+            Time.timeScale = 2f;
+            foreach (var q in places)
+            {
+                var at = new Vector3(q.x, Locations.LandY(q.x, q.z) + 2.2f, q.z);
+                PlayerController.ViewPos = root.TransformPoint(at);
+                PlayerController.ViewRot = root.rotation * Quaternion.Euler(4f, q.yaw, 0);
+                yield return new WaitForSeconds(1f);
+                TownView.I.Around(PlayerController.ViewPos, 230f, out int c0, out int p0);
+                yield return new WaitForSeconds(20f);
+                TownView.I.Around(PlayerController.ViewPos, 230f, out int c1, out int p1);
+                RoadCheck("LIFE IN " + q.name.ToUpperInvariant(), c1 >= 5 && p1 >= 8, "cars " + c0 + " -> " + c1 + ", walkers " + p0
+                    + " -> " + p1);
+                yield return Boot.Shot("tr6_" + q.name.Replace(" ", ""));
+            }
+            Time.timeScale = 1f;
+            PlayerController.ViewOn = false;
+            RoadCheck("NO PILE-UPS", TownView.MaxOverlaps == 0, TownView.MaxOverlaps + " overlaps");
+        }
+
         // ------------------------------------------------------------------ asleep at green, wide awake at red
         static IEnumerator RoadLights()
         {
@@ -89,7 +121,8 @@ namespace TF
             for (float t = 0; t < 7f && tv.GreenHonks == before; t += Time.deltaTime) yield return null;
             yield return new WaitForSeconds(0.25f);
             var vp = VanDrive.I.Pos;
-            yield return Aerial(vp + root.TransformDirection(along * 2f + right * 7f) + Vector3.up * 4.5f, vp + root.TransformDirection(along * 7f)
+            yield return Aerial(vp + root.TransformDirection(along * 2f + right * 7f) + Vector3.up * 4.5f, vp
+                + root.TransformDirection(along * 7f)
                 + Vector3.up, "tr2_honk_at_green");
             RoadCheck("HONK AT GREEN", tv.GreenHonks > before, tv.GreenHonks + " honks");
             // and now through the red light
@@ -172,7 +205,8 @@ namespace TF
             yield return new WaitForSeconds(2f);
             RoadCheck("ONCE", !w.Washing && Meta.I.money == 100 - World.WashPrice, "a van that stays isn't washed again");
             // out at the back and round to the road
-            foreach (var to in new[] { P(0, 0, 9.5f), P(1.6f, 0, 13.4f), P(5.4f, 0, 14.6f), P(8.6f, 0, 11f), P(8.3f, 0, 4f), P(7f, 0, -4f) })
+            foreach (var to in new[] { P(0, 0, 9.5f), P(1.6f, 0, 13.4f), P(5.4f, 0, 14.6f), P(8.6f, 0, 11f), P(8.3f, 0, 4f),
+                P(7f, 0, -4f) })
                 for (float t = 0; t < 6f; t += Time.deltaTime)
                 {
                     var d = to - VanDrive.I.Pos;
@@ -212,9 +246,11 @@ namespace TF
         }
 
         // ------------------------------------------------------------------ two players: the same wash (TF_MODE=traffic Tools/lan.sh)
-        static string RoadState() => "dirt " + Meta.I.vanDirt.ToString("F2") + " money " + Meta.I.money + " washes " + Meta.I.Get(Stat.Washes);
+        static string RoadState() => "dirt " + Meta.I.vanDirt.ToString("F2") + " money " + Meta.I.money + " washes "
+            + Meta.I.Get(Stat.Washes);
 
-        static string LightState() => "light clock " + Mathf.Repeat(TownView.LightClock - (float)(System.DateTime.Now.TimeOfDay.TotalSeconds % 2200.0),
+        static string LightState() => "light clock " + Mathf.Repeat(TownView.LightClock
+            - (float)(System.DateTime.Now.TimeOfDay.TotalSeconds % 2200.0),
             2200f).ToString("F2");
 
         public static IEnumerator TrafficHost()
@@ -259,7 +295,8 @@ namespace TF
             bool saw = w.Washing;
             Log("client washing " + saw + " " + RoadState() + " " + LightState());
             PlayerController.ViewPos = w.root.TransformPoint(w.info.wash + new Vector3(4.4f, 4.6f, -9.5f));
-            PlayerController.ViewRot = Quaternion.LookRotation(w.root.TransformPoint(w.info.wash + new Vector3(0, 1.3f, 0.6f)) - PlayerController.ViewPos);
+            PlayerController.ViewRot = Quaternion.LookRotation(w.root.TransformPoint(w.info.wash + new Vector3(0, 1.3f, 0.6f))
+                - PlayerController.ViewPos);
             PlayerController.ViewOn = true;
             while (w.Washing && w.washClock < 3f) yield return null;
             yield return Boot.Shot("tr_client_sees_wash");
@@ -267,7 +304,8 @@ namespace TF
             while (w.Washing) yield return null;
             yield return new WaitForSeconds(1f);
             Log("client after " + RoadState());
-            Log(before > 0.8f && saw && Meta.I.vanDirt < 0.02f && Meta.I.money == 188 && Meta.I.Get(Stat.Washes) == 1 ? "TRAFFICJOIN OK" : "TRAFFICJOIN FAIL");
+            Log(before > 0.8f && saw && Meta.I.vanDirt < 0.02f && Meta.I.money == 188 && Meta.I.Get(Stat.Washes) == 1 ? "TRAFFICJOIN OK"
+                : "TRAFFICJOIN FAIL");
             Application.Quit();
         }
     }

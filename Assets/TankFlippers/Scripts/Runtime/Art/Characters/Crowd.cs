@@ -103,6 +103,9 @@ namespace TF
                 idles = G(Glasses, Watch, Shrug) },
             new Person { model = "N_Nurse", iris = "3a2414", lid = -66, mouth = 5, brow = 0.013f, browIn = -0.35f, browOut = 0.15f, gait = Gait.March, habit = Habit.Clasp,
                 idles = G(Look, Wipe, Tap) },
+            // 28 Captain Roe of the Reef Nursery
+            new Person { model = "N_Keeper", iris = "3a7a90", lid = -36, mouth = 1, browC = "ffffff", brow = 0.017f, browIn = -0.1f, gait = Gait.Waddle, holds = Holds.Mug,
+                beard = true, idles = G(Sip, Look, Beard, Laugh) },
         };
 
         public static int Looks => cast.Length - 1;

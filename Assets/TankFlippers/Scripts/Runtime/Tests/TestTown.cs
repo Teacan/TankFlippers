@@ -212,8 +212,14 @@ namespace TF
             PlayerController.ViewPos = pos;
             PlayerController.ViewRot = Quaternion.LookRotation(target - pos);
             PlayerController.ViewOn = true;
+            // (no arm and no signs in front of the view)
+            int mask = Boot.Cam.cullingMask;
+            Boot.Cam.cullingMask &= ~(1 << Layers.ViewModel);
+            HUD.I.canvas.enabled = false;
             yield return new WaitForSeconds(1.0f);
             yield return Boot.Shot(shot);
+            HUD.I.canvas.enabled = true;
+            Boot.Cam.cullingMask = mask;
             PlayerController.ViewOn = false;
             yield return new WaitForSeconds(0.5f);
         }

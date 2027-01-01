@@ -99,7 +99,7 @@ namespace TF
                     decorPool.Add(d);
             if (decorPool.Count == 0) foreach (var d in ItemDB.All)
                 if (d.cat == ItemCat.Decor && !d.hidden) decorPool.Add(d);
-            // the ocean park: only today's tanks are dirty, the others are clean show tanks (stocked, but not part of the job)
+            // the ocean park: there are real tanks only behind today's windows (SeaCave)
             bool park = Locations.Massive(j.loc);
             int todayA = -1, todayB = -1;
             if (park)
@@ -112,16 +112,16 @@ namespace TF
             var slots = info.SlotsFor(j);
             for (int ti = 0; ti < slots.Count; ti++)
             {
+                if (park && ti != todayA && ti != todayB) continue;
                 var slot = slots[ti];
                 var spec = slot.spec;
                 spec.water = j.water;
                 var sc = ti == 0 ? scape : null;
                 var at = slot.pos;
                 if (sc != null) { spec = sc.Spec(spec); at = Scapes.Back(sc, slot.pos, slot.yaw, slot.spec.size); }
-                bool show = park && ti != todayA && ti != todayB;
-                int dirt = show ? 0 : j.dirt;
-                float murk = dirt / 255f * 0.65f;
-                var t = S_SpawnTank(spec, at, slot.yaw, 1f, murk, j.water, rng.Next(1, 99999), (byte)dirt, false, show);
+                int dirt = j.dirt;
+                float murk = park ? ParkMurk : dirt / 255f * 0.65f;
+                var t = S_SpawnTank(spec, at, slot.yaw, 1f, murk, j.water, rng.Next(1, 99999), (byte)dirt, false);
                 // equipment
                 var types = pond ? new List<EquipType> { EquipType.Filter, EquipType.AirPump }
                     : new List<EquipType> { EquipType.Filter, EquipType.Heater, EquipType.Light,
@@ -160,6 +160,13 @@ namespace TF
                     var lp = new Vector3(((float)rng.NextDouble() - 0.5f) * spec.size.x * 0.85f, 0,
                         ((float)rng.NextDouble() - 0.5f) * spec.size.z * 0.7f - spec.size.z * 0.05f);
                     lp.y = t.v.baseY - 0.01f;
+                    // (not where there is rock)
+                    for (int tries = 0; slot.solid != null && tries < 20
+                        && slot.solid(root.InverseTransformPoint(t.v.LocalToWorld(lp + Vector3.up * 0.06f))); tries++)
+                    {
+                        lp.x = ((float)rng.NextDouble() - 0.5f) * spec.size.x * 0.85f;
+                        lp.z = ((float)rng.NextDouble() - 0.4f) * spec.size.z * 0.8f;
+                    }
                     lp = InFront(t.v, d, lp);
                     float dy = (float)rng.NextDouble() * 360;
                     if (PropArt.IsNatural(d.model))
@@ -168,7 +175,7 @@ namespace TF
                         lp.y = t.v.BedY(lp.x, lp.z) - 0.005f;
                     }
                     var dp = S_SpawnProp(d.id, t.v.LocalToWorld(lp), t.v.transform.rotation * Quaternion.Euler(0, dy, 0), false, t.id, -1,
-                        rng.Next(), (byte)(show ? 0 : Mathf.Clamp(j.dirt + 30, 0, 255)));
+                        rng.Next(), (byte)Mathf.Clamp(j.dirt + 30, 0, 255));
                     jobDecorOrig[dp.id] = d.id;
                 }
                 // junk
@@ -235,7 +242,7 @@ namespace TF
             foreach (var t in new List<TankRt>(tanks.Values))
                 if (!t.shop && !t.show && t.level > 0.3f && !t.v.spec.Pond)
                 {
-                    int n = Mathf.Clamp(j.dirt / 70 + rng.Next(0, 3), 1, 6) + (t.v.Giant && t.v.RimWorld > root.position.y + 5f ? 3 : 0);
+                    int n = Mathf.Clamp(j.dirt / 70 + rng.Next(0, 3), 1, 6) + (t.v.K > 4.5f ? 3 : 0);
                     for (int k = 0; k < n; k++)
                         S_SpawnGrowth(t, rng.NextDouble() < 0.45 ? Snail : Crust, 0.4f + (float)rng.NextDouble() * 0.6f);
                 }
@@ -702,7 +709,8 @@ namespace TF
                 int sold = 0, income = 0, soldLand = 0;
                 foreach (var t in new List<TankRt>(tanks.Values))
                 {
-                    if (!t.shop) continue;
+                    if (t.Pen) foreach (var f in FishIn(FC.Tank, t.id)) if (f.a.state == FishState.Dead) S_RemoveFish(f); // (the tide takes them)
+                    if (!t.Display) continue;
                     float clean = Mathf.Clamp01((t.v.AvgGlassAbsClean(0) + t.v.AvgGlassAbsClean(1)) * 0.5f);
                     int decor = 0;
                     foreach (var p in props.Values) if (p.tank == t.id && (p.def.cat == ItemCat.Decor || p.def.cat == ItemCat.Plant))
@@ -776,6 +784,12 @@ namespace TF
                 foreach (var t in tanks.Values)
                 {
                     if (!t.shop) continue;
+                    if (t.Pen)
+                    {
+                        // (out in the sea only the window needs a wipe now and then)
+                        t.v.panes[0].Generate(Meta.I.day * 17 + t.id * 5, 0.07f, DirtKind.Algae, 0, true);
+                        continue;
+                    }
                     // dirt grows on top of whatever is left, but a freshly cleaned tank stays nice for a few days:
                     // only a faint film while it's spotless, more once it's slipping, full speed when neglected
                     float glass = (t.v.AvgGlassAbsClean(0) + t.v.AvgGlassAbsClean(1)) * 0.5f;

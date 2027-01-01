@@ -73,7 +73,7 @@ namespace TF
             RoadCheck("CONNECTED", seen.Count == net.nodes.Count, seen.Count + " of " + net.nodes.Count + " junctions, "
                 + net.edges.Count + " streets");
             int dead = 0;
-            foreach (var n in net.nodes) if (n.edges.Count < 2) dead++;
+            foreach (var n in net.nodes) if (n.edges.Count < 2 && !n.End) dead++; // (a circle to turn round in is none)
             RoadCheck("NO DEAD ENDS", dead == 0, dead + "");
             // every way over every junction: from the end of one lane to the start of the next, without a jump or a kink
             int turns = 0;
@@ -112,6 +112,8 @@ namespace TF
             readonly int w, h;
             readonly float x0, z0;
             readonly float[] dist, want, top;
+            /// <summary>The street here is a country road (no sidewalk).</summary>
+            readonly bool[] verge;
             readonly byte[] kind;
             readonly short[] from;
             readonly List<string> names = new List<string>();
@@ -133,6 +135,7 @@ namespace TF
                 z0 = a.y - 20f;
                 w = Mathf.CeilToInt((b.x + 20f - x0) / Px);
                 h = Mathf.CeilToInt((b.y + 20f - z0) / Px);
+                verge = new bool[w * h];
                 dist = new float[w * h];
                 want = new float[w * h];
                 top = new float[w * h];
@@ -166,6 +169,7 @@ namespace TF
                             if (m >= dist[n] || m > Reach) continue;
                             dist[n] = m;
                             want[n] = Mathf.Lerp(a.y, b.y, t);
+                            verge[n] = e.country;
                         }
                     }
                 // (the ring of a roundabout is street as well)
@@ -298,7 +302,8 @@ namespace TF
                 const float H = RoadNet.Half, C = RoadNet.Clear;
                 Report("NO HOLES", i => dist[i] < C - 0.05f && kind[i] == None, 2);
                 Report("ASPHALT", i => dist[i] < H - 0.08f && kind[i] != Asphalt && kind[i] != None, 2);
-                Report("SIDEWALK", i => dist[i] > H + 0.1f && dist[i] < C - 0.1f && kind[i] == Land, 2);
+                // (a country road has gravel and grass beside it)
+                Report("SIDEWALK", i => !verge[i] && dist[i] > H + 0.1f && dist[i] < C - 0.1f && kind[i] == Land, 2);
                 Report("HEIGHT", i => dist[i] < H - 0.08f && kind[i] == Asphalt && Mathf.Abs(top[i] - want[i]) > 0.05f, 2);
                 // (against the slope on both sides of the point: a fold in a climbing bend is no step)
                 Report("NO STEPS", i =>
@@ -377,7 +382,7 @@ namespace TF
                         + " m wide, " + all + " points, kerb " + kerb + ", lawn " + gap + ", steps " + step
                         + (what != "" ? " (" + what + ")" : "") + more);
                 }
-                RoadCheck("WAYS IN", bad == 0 && l.Count == 22, l.Count + " ways in, " + bad + " not right");
+                RoadCheck("WAYS IN", bad == 0 && l.Count == 23, l.Count + " ways in, " + bad + " not right");
             }
 
             /// <summary>roads_scan.png: asphalt grey, sidewalk light, ground green, the rest blue, holes red.</summary>
@@ -446,6 +451,7 @@ namespace TF
                 var n = one.Split(',');
                 float x = float.Parse(n[0]), z = float.Parse(n[1]);
                 var p = new Vector3(x, Locations.LandY(x, z), z);
+                Log("   at " + one + ": " + Locations.WhyHigh(x, z));
                 PlayerController.ViewPos = World.I.root.TransformPoint(p + Vector3.up * 3f);
                 yield return new WaitForSeconds(0.5f);
                 for (int k = 0; k < 4; k++)
@@ -530,21 +536,21 @@ namespace TF
             }
             if (what.Contains("map"))
             {
-                // the whole town, 8 points to the metre, in squares of 32 m
-                const int M = 32, S = 256, NX = 15, NZ = 18;
+                // the whole town, 4 points to the metre, in squares of 64 m
+                const int M = 64, S = 256, NX = 15, NZ = 14;
                 var tex = new Texture2D(NX * S, NZ * S, TextureFormat.RGB24, false);
                 for (int j = 0; j < NZ; j++)
                 {
                     for (int i = 0; i < NX; i++)
                     {
-                        var c = new Vector3(-176f + (i + 0.5f) * M, 0, -384f + (j + 0.5f) * M);
-                        c.y = Locations.LandY(c.x, Mathf.Max(c.z, -350f));
+                        var c = new Vector3(-480f + (i + 0.5f) * M, 0, -448f + (j + 0.5f) * M);
+                        c.y = Locations.LandY(c.x, Mathf.Max(c.z, -340f));
                         Look(tex, i * S, j * S, S, c, M);
                     }
                     yield return null;
                 }
                 Keep(tex, "map.png");
-                Log("map from (-176, -384), 32 m squares, 8 points a metre");
+                Log("map from (-480, -448), 64 m squares, 4 points a metre");
             }
             if (what.Contains("nodes"))
             {
@@ -568,7 +574,7 @@ namespace TF
             {
                 var spots = new List<(string n, Vector3 p)>
                     { ("shop", World.I.info.van), ("reef", new Vector3(46f, 0, 12f)), ("mart", new Vector3(47f, 0, 28f)),
-                    ("glass", new Vector3(146f, 5.5f, 9f)), ("sparky", new Vector3(-86f, 5f, 24f)), ("gas", new Vector3(146f, 5.5f, 28f)) };
+                    ("glass", new Vector3(146f, 0, 9f)), ("sparky", new Vector3(-86f, 0, 24f)), ("gas", new Vector3(146f, 0, 28f)) };
                 foreach (int l in Locations.SiteLocs()) if (Locations.SiteVan(l, out var sp, out _)) spots.Add(("site " + l, sp));
                 const int S = 600, N = 5;
                 var tex = new Texture2D(N * S, N * S, TextureFormat.RGB24, false);

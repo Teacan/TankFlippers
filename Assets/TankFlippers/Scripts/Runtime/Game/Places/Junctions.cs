@@ -72,7 +72,7 @@ namespace TF
                 while (a1 < a0) a1 += Mathf.PI * 2f;
                 Vector3 Rim(float g) => c + new Vector3(Mathf.Sin(g), 0, Mathf.Cos(g)) * R;
                 Bez(p, Rim(a0), Rim(a0 + ease), 6);
-                const int K = 20;
+                int K = a.edge == b.edge ? 40 : 20; // (all the way round: a dead end)
                 for (int i = 1; i <= K; i++) l.Add(Rim(Mathf.Lerp(a0 + ease, a1 - ease, i / (float)K)));
                 Bez(Rim(a1 - ease), Rim(a1), q, 6);
                 return l;
@@ -154,6 +154,7 @@ namespace TF
             int m = mb.Vert(n.p, Vector3.up, Vector2.zero, asphalt), r0 = mb.VertCount;
             foreach (var p in ring) mb.Vert(p, Vector3.up, Vector2.zero, asphalt);
             for (int i = 0; i < ring.Count; i++) mb.Tri(m, r0 + i, r0 + (i + 1) % ring.Count);
+            if (n.End) return;
             foreach (var a in arms)
             {
                 var e = net.edges[a.edge];

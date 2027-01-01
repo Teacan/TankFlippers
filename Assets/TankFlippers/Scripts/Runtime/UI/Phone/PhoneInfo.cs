@@ -130,6 +130,13 @@ namespace TF
                 {
                     if (!t.shop) continue;
                     int n = w.CountFish(FC.Tank, t.id);
+                    if (t.Pen)
+                    {
+                        var pc = Card(list, Mats.Hex("dff1f4"), 84);
+                        T(pc.transform, t.v.title, 22, UIKit.Ink, 20, 12, 400, 32, UIKit.Title);
+                        T(pc.transform, n + " of " + SeaPen.Cap + " fish" + (t.eggs != null ? " · eggs!" : "") + " · at the Reef Nursery, Coral Cove", 17, UIKit.Navy3, 20, 46, 490, 30);
+                        continue;
+                    }
                     var tc = Card(list, Mats.Hex("f4f1ea"), 130);
                     T(tc.transform, TankLabel(t.v.spec) + " #" + (t.id + 1), 22, UIKit.Ink, 20, 12, 400, 32, UIKit.Title);
                     if (t.Land)

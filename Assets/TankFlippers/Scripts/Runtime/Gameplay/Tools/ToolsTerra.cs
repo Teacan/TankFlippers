@@ -11,6 +11,7 @@ namespace TF
         /// <summary>What the prompts call this tank.</summary>
         public static string TankWord(TankRt t) => t.Viv ? "Vivarium"
             : t.Land ? "Terrarium"
+            : t.Pen ? t.v.title
             : t.shop ? "Display tank"
             : t.v.spec.Pond ? "Pond"
             : "Tank";

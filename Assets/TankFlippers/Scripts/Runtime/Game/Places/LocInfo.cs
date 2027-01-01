@@ -19,6 +19,13 @@ namespace TF
         public bool extra;
         /// <summary>The climate that belongs here (-1 = the job says).</summary>
         public int biome = -1;
+        /// <summary>It stands in a hollow in the rock (<see cref="SeaCave"/>). `glass`: can this point of its front be seen, or is there
+        /// stone before it (null = glass all round)? `solid`: is there rock here? `hatch` = before the door divers get in by. All of
+        /// them root-local.</summary>
+        public bool rock;
+        public System.Func<Vector3, bool> glass, solid;
+        public Vector3 hatch;
+        public float hatchYaw;
     }
     /// <summary>One of the zoo's three houses: its door, and where the client waits when it is today's.</summary>
     public struct ZooHome
@@ -26,15 +33,6 @@ namespace TF
         public string name;
         public Vector3 door, client;
         public float clientYaw;
-    }
-    /// <summary>A glass lift up to a giant tank's gallery: root-local cabin floor centre at the bottom, the height it climbs, the yaw
-    /// its bottom door faces (the top door is on the opposite side).</summary>
-    public class LiftSpot
-    {
-        public Vector3 pos;
-        public float rise;
-        public Transform car;
-        public Collider gateDown, gateUp;
     }
 
     public class LocInfo
@@ -77,7 +75,6 @@ namespace TF
         /// way. <see cref="visitors"/> = how many come.</summary>
         public readonly List<Vector3> visitSpots = new List<Vector3>();
         public int visitors;
-        public readonly List<LiftSpot> lifts = new List<LiftSpot>();
         /// <summary>The rooms of the house's back wing (Houses.cs).</summary>
         public readonly List<WingSpace> wing = new List<WingSpace>();
 
@@ -165,6 +162,8 @@ namespace TF
         public readonly List<Vector4> walkLanes = new List<Vector4>();
         public readonly List<Keeper> keepers = new List<Keeper>();
         public readonly List<Transform> storeTanks = new List<Transform>();
+        /// <summary>The pens of the Reef Nursery, in the order of their numbers.</summary>
+        public readonly List<TankSlot> pens = new List<TankSlot>();
     }
 
     /// <summary>Something for sale in a town store: an item on a shelf or the fish in a display tank (root-local position).</summary>
@@ -198,7 +197,7 @@ namespace TF
     public enum IK : byte
     {
         Van, SellBin, Bench, Trash, Customer, Computer, Door, SupplyShelf, Bed, Hose, LightSwitch, DecoTable, Shelf, Boat, StoreItem,
-        StoreFish, RepairDesk, TankCounter, HeistDoor, Doorbell, Lift, Radio, OpenSign, Cart
+        StoreFish, RepairDesk, TankCounter, HeistDoor, Doorbell, Radio, OpenSign, Cart, Pen
     }
 
     /// <summary>A door of the heist villa that locks: the middle of its opening at floor level (in the middle of the wall),
@@ -242,6 +241,7 @@ namespace TF
                     case IK.Boat: return "Jet boat";
                     case IK.StoreItem: return "Buy";
                     case IK.StoreFish: return "Buy fish";
+                    case IK.Pen: return "Sea pen";
                     case IK.RepairDesk: return "Parts counter: Spare Parts Kits";
                     case IK.TankCounter: return "Design a custom tank";
                     case IK.Hose: return id == 1 ? "Grab the SALT water hose" : "Grab the FRESH water hose";

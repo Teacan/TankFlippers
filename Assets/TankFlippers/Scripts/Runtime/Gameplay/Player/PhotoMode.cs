@@ -351,9 +351,9 @@ namespace TF
             }
             if (look.TryGet(out ColorAdjustments c))
             {
-                c.postExposure.Override(0.15f + light);
-                c.contrast.Override(8f + contrast);
-                c.saturation.Override(Mathf.Max(-100f, 14f + colour));
+                c.postExposure.Override(Boot.Exposure + light);
+                c.contrast.Override(Boot.Contrast + contrast);
+                c.saturation.Override(Mathf.Max(-100f, Boot.Saturation + colour));
                 c.colorFilter.Override(tint);
             }
             if (look.TryGet(out WhiteBalance w)) w.temperature.Override(4f + warm);

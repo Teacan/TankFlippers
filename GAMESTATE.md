@@ -1,9 +1,10 @@
 # Tank Flippers: Game State and Roadmap
 
-_Last updated: 2026-12-31 (the Sea Life cave)._ **Update this file every time you push** (move items, add the date).
+_Last updated: 2027-01-01 (the new town, Sea Life in the mountain, the Reef Nursery)._ **Update this file every time you push** (move items, add the date).
 
 | Date | What came in (details in section 3) |
 | --- | --- |
+| 2027-01-01 | A new town: a flat core by the sea, three suburbs on winding streets, country roads between them, hardly a slope. Sea Life Bay is a cave in the mountain now, far away from the zoo. And at the beach the Reef Nursery: six pens in the sea where you breed salt water fish. |
 | 2026-12-31 | A cave for Sea Life Bay: halls and tunnels in a mountain with tanks set into the rock, a waterfall, a giant tank. You can walk through it with `-tf_cave`; it moves into the town with the rebuild. |
 | 2026-12-31 | The animals of the zoo are whole again when you come from the town, and so are the rides in both parks. A second plan for the town (not built yet). |
 | 2026-12-31 | Every property has a border: 146 plots with continuous fences, hedges and walls, gates that open by themselves, driveways for the job vans, one green for all lawns. A test that walks the whole town looking for gaps. |
@@ -164,19 +165,25 @@ Legend: ✅ done and verified in an automated run · 🟡 implemented, needs mor
 ## 3. In progress (where the last session stopped)
 
 ### The town is rebuilt, and Sea Life goes into a mountain (owner, 2026-12-31: "yes, rebuild it, but keep the Sea Life idea at the beach, as a breeding station with pools IN the sea where animals can be bred")
-* ✅ **The cave** (`Cavern` = a rock volume meshed from a distance field, `SeaCave*` = halls, tunnels, tanks behind openings in the rock,
-  `CaveLife` = who swims there and which zone is awake). Lamps behind the glass light only layer `Wet`, so water light never leaks onto the visitors' side.
-  `-tf_test cavewalk`: 327 m on foot in 94 s, never stuck, feet at most 3 cm off the floor, 1.21 M triangles.
-* 🟡 The rebuild after plan 2 (a flat core by the sea, three suburbs with winding streets, gentle ground from -3 to +7 m, the zoo in the east, the
-  mountain with Sea Life in the south-west).
-* ⬜ The breeding station at the beach.
+* ✅ **The town after plan 2**: a flat core by the sea (grid of avenues, stores on Main Street, harbour with piers), three suburbs (Hillcrest in the north, Willowbrook in the west, Coral Cove at the beach) on winding streets with dead ends to turn in,
+  country roads between them, 7 km of streets in all. The ground lies between -3 and +7 m, the steepest street climbs 4.4 m over 150 m. Fences follow the ground and stand upright. The zoo is out in the east, Sea Life in the south-west, 925 m apart by road.
+* ✅ **The cave** (`Cavern` = a rock volume meshed from a distance field, `SeaCave*` = halls, tunnels, tanks behind openings in the rock, `CaveLife` = who swims there and which zone is awake). Lamps behind the glass light only layer `Wet`, so water
+  light never leaks onto the visitors' side. It stands in the town and is job 18: today's tanks, diving in, pole tools, visitors, all real. The old ocean park at the beach is gone (2,200 lines less, its rides, dolphin show and lifts with it).
+* ✅ **The Reef Nursery** (`Nursery.cs`, `SeaPen.cs`, `WorldPens.cs`): a pier out to a platform with Captain Roe, steps down below sea level, a walk between six pens in the reef. Rent a pen ($180 for the first, dearer and at a higher level from then on), put a salt
+  water pair in, and they breed: the tide keeps the water clean and the pen full, couples need no plant out here and feel more at home than in the shop, and 40 fish have room. Every pen wishes for a kind that Sea Life Bay pays extra for, its blue tub buys fish on the spot,
+  and fish born here are worth more. Fish go home in bags in the van. A letter from the captain invites you at level 3.
+* ✅ **No yard without a way in** (`YardGates.cs`): before the fences are put up, the plan is looked at from above, and every yard that is closed on all sides gets a gate into the next one.
+* ✅ **The streets are alive where you are**: cars and walkers that are far away turn up again near the player, round a corner or behind the camera, so the suburbs aren't empty.
+* ✅ **Outdoors is no longer over-bright**: less sun, a little more contrast and colour, chosen from a row of comparison pictures.
+* ✅ **Checked** (2027-01-01, all silent, one at a time): streets, lanes, yards, land, traffic, town, play, shop, sky, meadow, dress, rides, venues, zoo, cart, night, setup, menus, load times, swimming, progression, cave walk, nursery,
+  breeding, wishes, saves; with two players: van ride, job, breeding, nursery, diving in the cave.
+* Co-op version **TF-1.0.29**: every player needs the new build. Old saves work: nothing in them depends on where a place lies.
 
 ### Animals in pieces, and a new plan for the town (owner, 2026-12-31: "the animals are partly broken", "the world is generated very oddly, the slopes are too steep")
 * ✅ **Whole animals.** Seen from the town (not on a job there) heads, legs and coats hung in the air where an animal had stood when the town was built: they had been merged into the scenery (`Bundle`), or were hidden by their old place (`Sight`).
-  Everything a script moves carries the marker `Moves` now (animals, cabins, carousels, swings, everything in `ParkView.Moving`): it is never merged, and an animal is hidden or shown as a whole.
+  Everything a script moves carries the marker `Moves` now (animals, cabins, carousels, swings, flags): it is never merged, and an animal is hidden or shown as a whole.
 * ✅ Test: `-tf_test zootown` counts the parts of all 171 animals, looks into every pen from the town, and checks the cabins and the rides of both parks.
-* ⏳ **Town plan 2**, drawn, **not built, waits for the owner's go**: a flat, dense core by the sea, three suburbs on winding streets (Hillcrest, Willowbrook, Coral Cove), streets of 3.6 % at most, mountains only outside, zoo and Sea Life 925 m apart by road.
-  Variant asked for afterwards: Sea Life Bay inside a 55 m rock mountain at the same place, with aquariums set into the cave walls (plan and trial pictures sent).
+* ✅ **Town plan 2**: drawn, approved and built (see above).
 
 ### Properties with proper borders (owner request 2026-12-31: "can you enclose the plots properly? They are very open, fences don't run through, the colour of the lawn is different")
 * ✅ **Who owns what**: every house, shop and block of flats in the streets has a plot that reaches to its neighbours', to the street and to the edge of its terrace (125 gardens), our shop, the three stores, Sparky's, Mega Mart,
@@ -816,7 +823,7 @@ the new `-tf_test shapes` (SHAPES OK, z01..z06 + zs0..zs7) and the regression ru
   between the top and the bottom street. Roads carry their own height profile (ramps, level crossings), houses stand on
   plinths and terraces with retaining walls, job lots and stores are level pads, the sea lies below the coast road. The van
   pitches and rolls on slopes and pulls up them, traffic, pedestrians, beacons, parcels and hoses follow the ground.
-* ✅ **Sea Life Bay Ocean Park** (`Game/Places/Park.cs`, `Gameplay/Views/ParkView.cs`, loc 18): a gate with lighthouses, a plaza with a
+* ✅ **Sea Life Bay Ocean Park** (replaced on 2027-01-01 by the cave in the mountain, this code is gone; loc 18): a gate with lighthouses, a plaza with a
   whale fountain, a Ferris wheel, a carousel, kiosks and palms, and five giant tanks among nine:
   * **The Big Blue**, 36 × 11 × 14 m (5,400 m³): whale shark, mantas, hammerhead, turtles, two bait balls; a dark hall with
     jellyfish columns, a gallery all round the rim, a stair tower and a glass **lift** (`Cmd.Lift`, `Op.Lift`).

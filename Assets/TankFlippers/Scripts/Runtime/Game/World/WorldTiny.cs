@@ -137,32 +137,12 @@ namespace TF
             foreach (var g in growths.Values) w.B(Op.Growth).B(0).I(g.id).I(g.tank).B(g.kind).V(g.pos).V(g.nrm).F(g.size);
             WriteRideSnapshot(w);
             WriteHurt(w);
-            for (int i = 0; i < 8; i++) if ((liftMask & (1 << i)) != 0) w.B(Op.Lift).B((byte)i).B(1);
-        }
-
-        /// <summary>The park's glass lifts: bit i set = lift i is up (or on its way there).</summary>
-        public byte liftMask;
-        void ApplyLift(R r)
-        {
-            int i = r.B();
-            bool up = r.B() != 0;
-            if (up) liftMask |= (byte)(1 << i); else liftMask &= (byte)~(1 << i);
-        }
-
-        void LiftCmd(R r)
-        {
-            int i = r.B();
-            byte up = r.B();
-            if (info == null || i >= info.lifts.Count || i >= 8) return;
-            E(Op.Lift).B((byte)i).B((byte)(up != 0 ? 1 : 0));
-            Commit();
         }
 
         void ClearTiny()
         {
             foreach (var g in growths.Values) if (g.v != null) Destroy(g.v.gameObject);
             growths.Clear();
-            liftMask = 0;
             var ids = new List<ulong>(tiny.Keys);
             tiny.Clear();
             foreach (var id in ids) OnTiny?.Invoke(id, TinyTank, 0);
@@ -219,7 +199,7 @@ namespace TF
                     if (!tanks.TryGetValue(a, out var t)) return;
                     if (t.v != null && t.v.Giant)
                     {
-                        S_Toast("No shrinking needed: that tank is big enough for all of you! Go up to the gallery and jump in.",
+                        S_Toast("No shrinking needed: that tank is big enough for all of you! Go in by the keepers' door beside it.",
                             ToastKind.Info, from);
                         return;
                     }
@@ -270,13 +250,13 @@ namespace TF
                     S_Stat(Stat.Shoves);
                     return;
                 }
-                case 12: // full size: dive into a giant tank from its gallery
+                case 12: // full size: dive into a giant tank by the keepers' door (or from its gallery)
                 {
                     if (me != null || !tanks.TryGetValue(a, out var t) || t.v == null || !t.v.Giant || t.level < 0.15f) return;
                     var fp = np.transform.position;
-                    if (fp.y < t.v.RimWorld - 1.6f || t.v.DistTo(fp) > 4f)
+                    if (t.v.ToRim(fp) > 4f)
                     {
-                        S_Toast("You can only get in from the gallery at the top.", ToastKind.Info, from);
+                        S_Toast("The way in is the keepers' door beside the window.", ToastKind.Info, from);
                         return;
                     }
                     DropAllOf(from);
@@ -339,7 +319,7 @@ namespace TF
         bool DiveOk(TankRt t, Vector3 from, ulong who)
         {
             if (t.v == null) return false;
-            if (t.v.Giant ? from.y < t.v.RimWorld - 1.6f || t.v.DistTo(from) > 4f
+            if (t.v.Giant ? t.v.ToRim(from) > 4f
                 : FlatDist(t.v, from) > Mathf.Max(t.v.spec.size.x, t.v.spec.size.z) * 0.5f + 2.6f)
             {
                 S_Toast("Get closer to the tank.", ToastKind.Info, who);
@@ -448,7 +428,7 @@ namespace TF
             // (now and then something turns up in one tank of the shop, never in all of them at once)
             growthT = 240f + (float)srng.NextDouble() * 180f;
             var wet = new List<TankRt>();
-            foreach (var t in tanks.Values) if (t.shop && !t.Land && t.level >= 0.3f) wet.Add(t);
+            foreach (var t in tanks.Values) if (t.Display && !t.Land && t.level >= 0.3f) wet.Add(t);
             if (wet.Count > 0) GrowSome(wet[srng.Next(wet.Count)], 1);
         }
 
@@ -514,6 +494,15 @@ namespace TF
 
         static readonly RaycastHit[] growHits = new RaycastHit[12];
 
+        /// <summary>A pane of a tank in the rock where there is stone instead of glass.</summary>
+        static bool Buried(TankView tv, RaycastHit h)
+        {
+            for (int i = 0; i < 4; i++)
+                if (h.collider.gameObject == tv.panes[i].gameObject)
+                    return i > 0 || !tv.bay.glass(tv.transform.parent.InverseTransformPoint(h.point));
+            return false;
+        }
+
         /// <summary>A ray against what is really there inside a tank: the glass, the rock wall, the stones of the gravel bed and
         /// the models of the decorations (their colliders are boxes, and things that grew on those hung in mid-water).
         /// Soft plants and equipment are left out: nothing settles on them. World space in and out.</summary>
@@ -529,13 +518,21 @@ namespace TF
             for (int i = 0; i < n; i++)
             {
                 var h = growHits[i];
-                if (h.distance < bd && h.collider.transform.IsChildOf(tr))
+                if (h.distance < bd && h.collider.transform.IsChildOf(tr) && !(tv.Rocky && Buried(tv, h)))
                 {
                     bd = h.distance;
                     point = h.point;
                     normal = h.normal;
                     ok = true;
                 }
+            }
+            if (tv.Rocky && SeaCave.I.Ray(o, d, bd, out var rp, out var rn))
+            {
+                bd = Vector3.Distance(o, rp);
+                point = rp;
+                normal = rn;
+                ok = true;
+                inside = false;
             }
             var sm = tv.SubstrateFilter;
             if (sm != null && tv.GravelOut < 0.9f && MeshRay.Cast(sm.sharedMesh, sm.transform, o, d, bd, out var sp, out var sn))

@@ -412,15 +412,27 @@ namespace TF
             foreach (var c in rt.GetComponentsInChildren<Transform>()) if (c.name.StartsWith("Land")) chunks++;
             Log("land objects " + chunks);
             if (chunks < 20) ok = false;
-            // from the air: the town on its mountainside, from the sea up, from the hill down, and each level
-            yield return Aerial(W(35f, 60f, -420f), W(35f, 0f, -60f), "tr01_from_sea");
-            yield return Aerial(W(5f, 62f, 262f), W(30f, -10f, -40f), "tr02_from_hill");
-            yield return Aerial(W(-215f, 45f, -60f), W(20f, 0f, 0f), "tr03_west");
-            yield return Aerial(W(275f, 50f, -60f), W(60f, 0f, 0f), "tr04_east");
-            yield return Aerial(W(35f, 60f, -30f), W(35f, 6f, 110f), "tr10_north_half");
-            yield return Aerial(W(120f, 42f, 85f), W(30f, 14f, 136f), "tr11_hillcrest");
-            yield return Aerial(W(-80f, 20f, -95f), W(-10f, -12f, -146f), "tr12_harbour_road");
-            yield return Aerial(W(-30f, 8f, 60f), W(-30f, -8f, -80f), "tr13_avenue_down");
+            // from the air: the whole town from the sea, from the hills, and every part of it
+            yield return Aerial(W(20f, 170f, -520f), W(20f, 0f, -60f), "tr01_from_sea");
+            yield return Aerial(W(20f, 150f, 470f), W(20f, 0f, 60f), "tr02_from_hill");
+            yield return Aerial(W(-60f, 70f, -110f), W(20f, 0f, 20f), "tr03_core");
+            yield return Aerial(W(-440f, 55f, -30f), W(-320f, 0f, 60f), "tr04_willowbrook");
+            yield return Aerial(W(60f, 55f, 160f), W(40f, 6f, 270f), "tr10_hillcrest");
+            yield return Aerial(W(-410f, 45f, -430f), W(-300f, -3f, -320f), "tr11_coral_cove");
+            yield return Aerial(W(50f, 30f, -240f), W(50f, -3f, -140f), "tr12_harbour");
+            yield return Aerial(W(-150f, 45f, -430f), W(-150f, 10f, -270f), "tr13_sea_life");
+            yield return Aerial(W(-226f, 35f, -450f), W(-226f, -4f, -385f), "tr16_station");
+            if (Boot.Arg("what", "") == "air")
+            {
+                yield return Aerial(W(-30f, 26f, -52f), W(12f, 0f, 24f), "tr17_main_street");
+                yield return Aerial(W(-392f, 20f, 24f), W(-330f, 0f, 70f), "tr18_willowbrook_low");
+                yield return Aerial(W(10f, 24f, 214f), W(44f, 6f, 262f), "tr19_hillcrest_low");
+                yield return Aerial(W(-372f, 16f, -372f), W(-310f, -2f, -318f), "tr20_cove_low");
+                yield return Aerial(W(394f, 40f, -18f), W(394f, 0f, 70f), "tr21_zoo");
+                yield return Aerial(W(-60f, 90f, -330f), W(-10f, 0f, 20f), "tr22_core_from_sea");
+                yield return Finish("TERRAIN OK");
+                yield break;
+            }
             // the terraces: every street and lot where the plan puts it, and the ground collider at that height
             var ys = new HashSet<int>();
             foreach (var l in Locations.TownSites())
@@ -438,16 +450,52 @@ namespace TF
                 }
             }
             Log("job sites on " + ys.Count + " different heights: " + string.Join(", ", ys));
-            if (ys.Count < 5) ok = false;
+            if (ys.Count < 3) ok = false;
+            // no street is steep, and the land in the town is gentle
+            var steepRoads = new List<(float k, string s)>();
+            var steepLand = new List<(float k, string s)>();
+            foreach (var e in World.I.info.roads.edges)
+            {
+                float worstK = 0;
+                Vector3 at = default;
+                for (float s = 1f; s < e.len; s += 1f)
+                {
+                    float k = Mathf.Abs(RoadNet.At(e.pts, e.cum, s, out _).y - RoadNet.At(e.pts, e.cum, s - 1f, out _).y);
+                    if (k <= worstK) continue;
+                    worstK = k;
+                    at = RoadNet.At(e.pts, e.cum, s, out _);
+                }
+                steepRoads.Add((worstK, e.name + " " + (worstK * 100f).ToString("0.0") + " % at " + at.ToString("0")));
+            }
+            foreach (var g in Locations.Gardens)
+            {
+                float worstK = 0;
+                Vector2 at = default;
+                for (int i = 0; i < 4; i++)
+                    for (float u = 0; u < 0.95f; u += 0.1f)
+                    {
+                        Vector2 a = Vector2.Lerp(g.q[i], g.q[i + 1], u), b = Vector2.Lerp(g.q[i], g.q[i + 1], u + 0.1f);
+                        float run = (b - a).magnitude, dy = Mathf.Abs(Locations.LandY(a.x, a.y) - Locations.LandY(b.x, b.y));
+                        if (run < 0.5f || dy / run <= worstK) continue;
+                        worstK = dy / run;
+                        at = a;
+                    }
+                steepLand.Add((worstK, (worstK * 100f).ToString("0") + " % at " + at.ToString("0")));
+            }
+            steepRoads.Sort((a, b) => b.k.CompareTo(a.k));
+            steepLand.Sort((a, b) => b.k.CompareTo(a.k));
+            Log("steepest streets: " + string.Join("; ", steepRoads.GetRange(0, 6).ConvertAll(k => k.s)));
+            Log("steepest fence lines: " + string.Join("; ", steepLand.GetRange(0, 16).ConvertAll(k => k.s)));
+            if (steepRoads[0].k > 0.07f || steepLand[0].k > 0.25f) ok = false;
             // the collider under the hill is where the mesh is
             float worst = 0f;
             int miss = 0;
-            foreach (var (x, z) in new[] { (5f, 192f), (-48f, 214f), (-140f, 224f), (102f, 234f), (16f, 207f), (72f, 189f), (-88f, 242f),
-                (190f, 204f), (0f, 60f), (-60f, -20f), (150f, 70f), (30f, -95f), (-100f, -210f) })
+            foreach (var (x, z) in new[] { (5f, 346f), (-48f, 352f), (-190f, 200f), (8f, 372f), (-200f, 60f), (230f, 120f), (-88f, -240f),
+                (150f, 180f), (0f, 60f), (-60f, -20f), (150f, 70f), (30f, -95f), (-190f, -60f), (-430f, 40f) })
             {
                 bool hit = false;
                 foreach (var h in Physics.RaycastAll(W(x, 90f, z), Vector3.down, 160f, Layers.Solid, QueryTriggerInteraction.Ignore))
-                    if (h.collider.gameObject.name.StartsWith("Land"))
+                    if (h.collider.gameObject.name.StartsWith("Land") || h.collider.gameObject.name.StartsWith("Ground"))
                     {
                         hit = true;
                         worst = Mathf.Max(worst, Mathf.Abs(h.point.y - G(x, z).y));
@@ -457,11 +505,11 @@ namespace TF
             Log("land collider: " + miss + " misses, worst height error " + worst.ToString("0.000") + " m");
             if (miss > 0 || worst > 0.3f) ok = false;
             // the trailhead from the street
-            yield return LookFrom(G(5f, 135.5f), G(5f, 166f) + Vector3.up * 2f);
+            yield return LookFrom(G(8f, 294.5f), G(8f, 326f) + Vector3.up * 2f);
             yield return new WaitForSeconds(0.5f);
             yield return Boot.Shot("tr05_trailhead");
             // walk up the meadow: the slope holds you and you climb
-            var start = G(5f, 202f);
+            var start = G(8f, 352f);
             yield return LookFrom(start + Vector3.up * 0.05f, start + new Vector3(0, NetPlayer.EyeH, 10f));
             yield return new WaitForSeconds(0.3f);
             float y0 = pc.transform.position.y;
@@ -471,12 +519,12 @@ namespace TF
             yield return new WaitForSeconds(0.3f);
             var p1 = rt.InverseTransformPoint(pc.transform.position);
             float climbed = pc.transform.position.y - y0, onGround = p1.y - Locations.LandY(p1.x, p1.z);
-            Log("walked up the hill: " + (p1.z - 202f).ToString("0.0") + " m north, climbed " + climbed.ToString("0.00") + " m, feet "
+            Log("walked up the hill: " + (p1.z - 352f).ToString("0.0") + " m north, climbed " + climbed.ToString("0.00") + " m, feet "
                 + onGround.ToString("0.00") + " m above the land");
-            if (p1.z - 202f < 4f || climbed < 1.2f || Mathf.Abs(onGround) > 0.35f) ok = false;
+            if (p1.z - 352f < 4f || climbed < 1.2f || Mathf.Abs(onGround) > 0.35f) ok = false;
             yield return Boot.Shot("tr06_trail");
             // the lookout deck holds you, and the view over the town
-            bool deck = Physics.Raycast(W(4f, 90f, 233.6f), Vector3.down, out var dh, 120f, Layers.Solid, QueryTriggerInteraction.Ignore)
+            bool deck = Physics.Raycast(W(8f, 90f, 388f), Vector3.down, out var dh, 120f, Layers.Solid, QueryTriggerInteraction.Ignore)
                 && dh.point.y - rt.position.y > 8f;
             if (deck)
             {
@@ -487,47 +535,38 @@ namespace TF
                     + (drop < 0.25f ? "stands on it" : "fell " + drop.ToString("0.00") + " m"));
                 if (drop > 0.25f) ok = false;
                 yield return Boot.Shot("tr07_view");
-                yield return LookFrom(G(14f, 215f), dh.point + Vector3.up * 1.2f);
+                yield return LookFrom(G(16f, 370f), dh.point + Vector3.up * 1.2f);
                 yield return new WaitForSeconds(0.4f);
                 yield return Boot.Shot("tr08_lookout");
             }
             else { Log("FAIL: no lookout deck"); ok = false; }
             // the town limit on the hill holds you; past it the mountains
-            var lim = G(-8f, 245f);
+            float lx = -60f, lz = 330f;
+            while (Locations.InLimits(lx, lz + 1f)) lz += 1f;
+            var lim = G(lx, lz - 6f);
             yield return LookFrom(lim + Vector3.up * 0.05f, lim + new Vector3(0, NetPlayer.EyeH, 10f));
             In.FakeMove = new Vector2(0, 1);
-            yield return new WaitForSeconds(2.0f);
+            yield return new WaitForSeconds(4.0f);
             In.FakeMove = Vector2.zero;
             float zEnd = rt.InverseTransformPoint(pc.transform.position).z;
-            Log("town limit: stopped at z " + zEnd.ToString("0.0") + " (limit " + Locations.HillZ1 + ")");
-            if (zEnd > Locations.HillZ1 + 0.2f) ok = false;
+            Log("town limit: stopped at z " + zEnd.ToString("0.0") + " (limit about " + lz.ToString("0") + ")");
+            if (zEnd > lz + 9f) ok = false;
             yield return Boot.Shot("tr09_limit");
-            // up the public stairway from the park to North Street
-            var foot = G(0f, 51f);
-            yield return LookFrom(foot + Vector3.up * 0.1f, G(0f, 80f) + Vector3.up * 1.6f);
-            yield return new WaitForSeconds(0.3f);
-            yield return Boot.Shot("tr14_stairs");
-            In.FakeMove = new Vector2(0, 1);
-            for (float t = 0; t < 14f && rt.InverseTransformPoint(pc.transform.position).z < 79f; t += Time.deltaTime) yield return null;
-            In.FakeMove = Vector2.zero;
-            var ptop = rt.InverseTransformPoint(pc.transform.position);
-            Log("stairway: walked to z " + ptop.z.ToString("0.0") + " height " + ptop.y.ToString("0.0"));
-            if (ptop.z < 78f || ptop.y < 5f) ok = false;
-            // the van climbs from Main Street to North Street and stands on the slope
+            // the van climbs from North Street to Hillcrest and stands on the slope
             yield return BoardVan();
             var vd = VanDrive.I;
-            vd.TestPlace(G(Locations.Ave1 + Locations.LaneOff, 30f), rt.eulerAngles.y);
+            vd.TestPlace(G(Locations.Ave2 + Locations.LaneOff, 104f), rt.eulerAngles.y);
             yield return new WaitForSeconds(0.3f);
             float vy0 = vd.Pos.y, steepest = 0f;
             In.FakeMove = new Vector2(0, 1);
-            for (float t = 0; t < 9f && rt.InverseTransformPoint(vd.Pos).z < 74f; t += Time.deltaTime)
+            for (float t = 0; t < 9f && rt.InverseTransformPoint(vd.Pos).z < 186f; t += Time.deltaTime)
             {
                 steepest = Mathf.Max(steepest, vd.Pitch);
-                if (steepest > 5f && t < 90f) t += 100f;
+                if (steepest > 1.2f && t < 90f) t += 100f;
                 yield return null;
             }
             yield return Boot.Shot("tr15_van_climbs");
-            for (float t = 0; t < 7f && rt.InverseTransformPoint(vd.Pos).z < 74f; t += Time.deltaTime)
+            for (float t = 0; t < 12f && rt.InverseTransformPoint(vd.Pos).z < 186f; t += Time.deltaTime)
             {
                 steepest = Mathf.Max(steepest, vd.Pitch);
                 yield return null;
@@ -538,7 +577,7 @@ namespace TF
             float up = vd.Pos.y - vy0, off = vl.y - Locations.LandY(vl.x, vl.z);
             Log("van climbed " + up.ToString("0.0") + " m to z " + vl.z.ToString("0.0") + ", steepest " + steepest.ToString("0.0")
                 + " deg, " + off.ToString("0.00") + " m off the ground, last hit " + VanDrive.LastHit);
-            if (up < 4f || steepest < 4f || Mathf.Abs(off) > 0.25f) ok = false;
+            if (up < 0.6f || steepest < 0.8f || steepest > 8f || Mathf.Abs(off) > 0.25f) ok = false;
             yield return Finish(ok ? "TERRAIN OK" : "TERRAIN FAIL");
         }
 

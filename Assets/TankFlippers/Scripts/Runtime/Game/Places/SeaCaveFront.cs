@@ -1,48 +1,68 @@
+using System.Collections;
 using System.Collections.Generic;
+using System.Threading.Tasks;
 using UnityEngine;
+using Work = System.Threading.Tasks.Task;
 
 namespace TF
 {
-    /// <summary>The mountain from outside: the rock face with the gate, two windows and two waterfalls, a terrace by the sea before
-    /// it.</summary>
+    /// <summary>The mountain from outside: a massif over all the rooms, the rock face with the gate, two windows and two waterfalls, and
+    /// a forecourt before it, open to the street.</summary>
     public sealed partial class SeaCave
     {
-        /// <summary>Builds it in a frame of its own (the gate is at z = 2 .. 5 there) and hands back the rock people can bump
-        /// into.</summary>
-        List<Cavern.Piece> Outside()
+        Cavern cliff;
+        readonly System.Threading.Tasks.Task<List<Vector3>> woods;
+        const float Pane0 = 5.2f;
+
+        /// <summary>How high the mountain is (plan coordinates). It rises steeply from the edge of its lot, high enough for whatever is
+        /// underneath, to one tall peak behind the gate and three lower ones.</summary>
+        static float High(float x, float z)
         {
-            var r = new System.Random(31);
-            const float Pane0 = 5.2f;
-            float High(float x, float z)
-            {
-                float a = 50f * Mathf.Exp(-Mathf.Pow((x - 6f) / 25f, 2f) - Mathf.Pow((z - 36f) / 26f, 2f)),
-                    b = 30f * Mathf.Exp(-Mathf.Pow((x + 27f) / 17f, 2f) - Mathf.Pow((z - 27f) / 19f, 2f)),
-                    c = 25f * Mathf.Exp(-Mathf.Pow((x - 38f) / 14f, 2f) - Mathf.Pow((z - 26f) / 17f, 2f)),
-                    d = 13f * Mathf.Exp(-Mathf.Pow((x - 2f) / 34f, 2f) - Mathf.Pow((z - 12f) / 15f, 2f));
-                float h = Mathf.Max(a, Mathf.Max(b, c)) * 0.75f + (a + b + c) * 0.25f + d - 2.4f;
-                // (a shoulder on both sides, high enough for the rooms behind it)
-                h = Mathf.Max(h, 15f * Smooth(-3f, 6f, z));
-                return h + (Cavern.Noise(new Vector3(x, 0, z) * 0.11f, 4) - 0.5f) * 9f;
-            }
-            float Face(float x, float y) => 3.4f + 0.2f * y + 0.003f * x * x + (Cavern.Noise(new Vector3(x * 0.16f, y * 0.12f, 0), 6)
-                - 0.5f) * 4.5f;
-            float Open(Vector3 p) => Mathf.Min(Blob(p.x - 13.8f, p.y - 7.4f, 1.6f, (-2.6f, -0.3f, 2.5f), (0.6f, 0.5f, 3.0f),
-                (3.4f, -0.4f, 2.3f)),
-                Blob(p.x + 13.2f, p.y - 5.6f, 1.0f, (-0.9f, 0f, 1.7f), (1.1f, 0.3f, 1.6f)));
+            float Peak(float cx, float cz, float rx, float rz, float h) =>
+                h * Mathf.Exp(-(x - cx) * (x - cx) / (rx * rx) - (z - cz) * (z - cz) / (rz * rz));
+            float wob = (Cavern.Noise(new Vector3(x, 0, z) * 0.07f, 12) - 0.5f) * 9f,
+                edge = Mathf.Min(Mathf.Min(x + 77f, 65f - x), 109f - z) + wob;
+            float a = Peak(6f, 32f, 25f, 26f, 50f), b = Peak(-27f, 24f, 17f, 19f, 30f), c = Peak(38f, 22f, 15f, 18f, 26f),
+                d = Peak(2f, 6f, 34f, 15f, 13f), e = Peak(-36f, 62f, 22f, 24f, 38f), f = Peak(30f, 66f, 22f, 20f, 34f),
+                h = Mathf.Max(Mathf.Max(a, b), Mathf.Max(c, Mathf.Max(e, f))) * 0.75f + (a + b + c + e + f) * 0.25f + d - 2.4f;
+            // (over the rooms it is never lower than this)
+            h = Mathf.Max(h, 15f * Smooth(-9f, 0f, z));
+            h = Mathf.Max(h, 23f * Smooth(14f, 30f, z));
+            h += (Cavern.Noise(new Vector3(x, 0, z + 6f) * 0.11f, 4) - 0.5f) * 9f;
+            return Mathf.Lerp(-3f, h, Smooth(-1f, 12f, edge));
+        }
+
+        /// <summary>The rock face (front coordinates): the further to the side, the further back.</summary>
+        static float Face(float x, float y) => 3.4f + 0.2f * y + 0.003f * x * x + (Cavern.Noise(new Vector3(x * 0.16f, y * 0.12f, 0), 6)
+            - 0.5f) * 4.5f;
+
+        static float Open(Vector3 p) => Mathf.Min(Blob(p.x - 13.8f, p.y - 7.4f, 1.6f, (-2.6f, -0.3f, 2.5f), (0.6f, 0.5f, 3.0f),
+            (3.4f, -0.4f, 2.3f)),
+            Blob(p.x + 13.2f, p.y - 5.6f, 1.0f, (-0.9f, 0f, 1.7f), (1.1f, 0.3f, 1.6f)));
+
+        /// <summary>Is the ground hidden under the mountain here (plan coordinates)?</summary>
+        public static bool Buried(float x, float z) => High(x, z) > 2.5f && z + 6f > Face(x, 0) + 2.5f && Mathf.Abs(x) > 5f;
+
+        /// <summary>The field of the mountain, in a frame of its own (the gate is at z = 2 .. 5 there).</summary>
+        void Cliff()
+        {
             Vector3 boxA = new Vector3(13.8f, 7.4f, 10.5f), halfA = new Vector3(6.6f, 4.2f, 4.8f), boxB = new Vector3(-13.2f, 5.6f, 9.5f),
                 halfB = new Vector3(3.8f, 2.8f, 3.8f);
-            bool Tank(Vector3 p) => p.z > Pane0 + 0.5f && p.y < 12.5f && (Cavern.Box(p, boxA, halfA, 1.5f) < 0.9f && Open(p) < 1.6f
-                || Cavern.Box(p, boxB, halfB, 1.2f) < 0.9f && Open(p) < 1.2f);
+            bool Tank(Vector3 p) => p.z > Pane0 + 0.5f && p.z < 17f && p.y < 12.5f && (Cavern.Box(p, boxA, halfA, 1.5f) < 0.9f
+                && Open(p) < 1.6f || Cavern.Box(p, boxB, halfB, 1.2f) < 0.9f && Open(p) < 1.2f);
             float end = Threshold - FrontAt.z; // (from here on the way in belongs to the rock of the cave)
-            var cliff = new Cavern { seed = 17, bulge = 1.5f, bulgeSize = 3.6f, grain = 0.35f, grainSize = 1.1f, flat = 0.72f };
+            cliff = new Cavern { seed = 17, bulge = 1.5f, bulgeSize = 3.6f, grain = 0.35f, grainSize = 1.1f, flat = 0.72f };
             cliff.shape = p =>
             {
-                float f = Mathf.Min((High(p.x, p.z) - p.y) * 0.62f, (p.z - Face(p.x, p.y)) * 0.95f);
-                // a front of rock round the gate and the windows, set forward
-                f = Cavern.Fill(f, Mathf.Max(Portal(p) - 1.7f, Mathf.Abs(p.z - 3.4f) - 3.0f), 1.2f);
-                f = Cavern.Fill(f, Mathf.Max(Open(p) - 1.0f, Mathf.Abs(p.z - Pane0 - 0.4f) - 1.6f), 1.2f);
-                f = Cavern.Join(f, Cavern.Box(p, boxA, halfA, 1.5f), 0.5f);
-                f = Cavern.Join(f, Cavern.Box(p, boxB, halfB, 1.2f), 0.5f);
+                float f = Mathf.Min((High(p.x, p.z + FrontAt.z) - p.y) * 0.62f, (p.z - Face(p.x, p.y)) * 0.95f);
+                if (p.z < 20f && Mathf.Abs(p.x) < 28f)
+                {
+                    // a front of rock round the gate and the windows, set forward
+                    f = Cavern.Fill(f, Mathf.Max(Portal(p) - 1.7f, Mathf.Abs(p.z - 3.4f) - 3.0f), 1.2f);
+                    f = Cavern.Fill(f, Mathf.Max(Open(p) - 1.0f, Mathf.Abs(p.z - Pane0 - 0.4f) - 1.6f), 1.2f);
+                    f = Cavern.Join(f, Cavern.Box(p, boxA, halfA, 1.5f), 0.5f);
+                    f = Cavern.Join(f, Cavern.Box(p, boxB, halfB, 1.2f), 0.5f);
+                }
                 return Mathf.Max(f, -p.y - 0.4f);
             };
             cliff.late = (p, f) =>
@@ -54,10 +74,9 @@ namespace TF
             cliff.busy = (p, far) => p.z < 12f + far && p.y < 13f + far && Mathf.Abs(p.x) < 22f + far;
             cliff.rough = p => p.z > Pane0 - 0.6f && p.z < Pane0 + 0.5f && Open(p) < 0.4f ? 0.2f : Portal(p) < 0.4f && p.z < 22f
                 ? p.y < 0.5f ? 0f : 0.35f : p.y < 0.6f ? 0.5f : 1f;
-            cliff.kind = p => p.z > end && Portal(p) < 1.3f ? -1 : Tank(p) ? 1 : 0;
-            Color wetA = Mats.Hex("55738f"), wetB = Mats.Hex("86a2b8"), wetLow = Mats.Hex("587690"), dryA = Mats.Hex("7c756c"),
-                dryB = Mats.Hex("b0a088"),
-                green = Mats.Hex("4c8a34"), light = Mats.Hex("6ea444");
+            cliff.kind = p => p.z > end && p.z < 24f && Portal(p) < 1.3f ? -1 : Tank(p) ? 1 : 0;
+            Color wetA = Mats.Hex("55738f"), wetB = Mats.Hex("86a2b8"), wetLow = Mats.Hex("587690"), dryA = Mats.Hex("625c56"),
+                dryB = Mats.Hex("94866f"), green = Mats.Hex("3f7a2c"), light = Mats.Hex("5c9238");
             cliff.paint = (p, n, open, rnd) =>
             {
                 if (Tank(p)) return Strata(p, n, open, rnd, wetA, wetB, wetLow, 0f);
@@ -67,70 +86,58 @@ namespace TF
                 c = Color.Lerp(c, Color.Lerp(green, light, Cavern.Noise(p * 0.2f, 8)), g);
                 return Mats.Shade((Color32)c, Mathf.Lerp(0.6f, 1.06f, open) * (0.95f + 0.1f * rnd));
             };
-            var n = front = new Nook(root, cliff, "Front", FrontAt);
-            var rock = cliff.Build(n.t, "Cliff", new Vector3(-58f, -1f, -4f), new Vector3(64f, 60f, 74f), 0.55f, 15, true,
-                Mats.Toon(Color.white, null, false, 0.05f, 0f, "cliff"), RockMat(1.25f));
-            Tris += cliff.Tris;
-            var walls = new List<Cavern.Piece>();
-            foreach (var p in rock)
-            {
-                placed.Add(p.go);
-                if (p.kind == 1) p.go.layer = Layers.Wet;
-                p.box.center += FrontAt;
-                life.Still(p.go, p.box, p.box.center.z > 9f ? CaveLife.Peak : CaveLife.Front);
-                if (p.kind == 0 && p.box.min.y < 3f && p.box.min.z < Threshold + 1f) walls.Add(p);
-            }
+        }
 
-            // the terrace, the lawn, the sea all round
-            var land = new MB { keepFlush = true };
-            land.Box(new Vector3(-6f, -0.55f, 9f), new Vector3(110f, 1f, 96f), Cc("7cb24c"));
-            Put(n, "Lawn", land);
+        /// <summary>Where a tree can stand on the mountain (plan coordinates; worked out beside the main thread).</summary>
+        List<Vector3> Woods()
+        {
+            var r = new System.Random(32);
+            var l = new List<Vector3>();
+            for (int i = 0; i < 6000 && l.Count < 620; i++)
+            {
+                float x = Rn(r, -78f, 66f), z = Rn(r, -2f, 116f), top = High(x, z + FrontAt.z);
+                if (top < 1.5f || top > 48f) continue;
+                if (!cliff.Hit(new Vector3(x, top + 4f, z), Vector3.down, 14f, out var p, out var nn) || nn.y < 0.55f || p.y > 44f || p.y < 1.5f
+                    || p.y < 16f && p.z < 16f && (Open(p) < 2.5f || Portal(p) < 4f)) continue;
+                bool near = false;
+                foreach (var o in l) near |= (o - p - FrontAt).sqrMagnitude < 5f;
+                if (!near) l.Add(p + FrontAt);
+            }
+            return l;
+        }
+
+        /// <summary>The same in town space, for the town's forester.</summary>
+        public List<Vector3> Trees() => woods.Result.ConvertAll(p => root.localPosition + p);
+
+        /// <summary>What stands and runs before the mountain.</summary>
+        IEnumerator Outside()
+        {
+            var r = new System.Random(31);
+            var n = front;
+            // the forecourt: old slabs from the street to the gate, a car park beside them
             var pave = new MB { keepFlush = true };
             for (float x = -15f; x < 15f; x += 1.5f)
-                for (float z = -33f; z < 2f; z += 1.5f)
+                for (float z = -23.9f; z < 2f; z += 1.5f)
                 {
-                    float w = 5f + 9.5f * Mathf.Clamp01(1f - Mathf.Abs(z + 9f) / 12f);
+                    float w = 6.5f + 8f * Mathf.Clamp01(1f - Mathf.Abs(z + 9f) / 13f);
                     if (Mathf.Abs(x + 0.75f) > w) continue;
                     pave.RoundBox(new Vector3(x + 0.75f, 0f, z + 0.75f), new Vector3(1.46f, 0.12f, 1.46f), 0.03f,
                         Color32.Lerp(Cc("d2c6ae"), Cc("e6dcc6"), (float)r.NextDouble()), 1);
                 }
-            Put(n, "Paving", pave);
-            var sea = new MB { keepFlush = true };
-            sea.QuadFace(new Vector3(-700f, -0.7f, -700f), new Vector3(-700f, -0.7f, 700f), new Vector3(700f, -0.7f, 700f),
-                new Vector3(700f, -0.7f, -700f), Cc("2f9ccc"), true);
-            Put(n, "Sea", sea, default, 0, null, false);
-            var shore = new MB { keepFlush = true };
-            foreach (var (c, s) in new[] { (new Vector3(-6f, -0.66f, -41.5f), new Vector3(122f, 0.5f, 6f)),
-                (new Vector3(51.5f, -0.66f, 9f), new Vector3(6f, 0.5f, 106f)),
-                (new Vector3(-63.5f, -0.66f, 9f), new Vector3(6f, 0.5f, 106f)) }) shore.Box(c, s, Cc("ecdcae"));
-            Put(n, "Shore", shore);
-            // a balustrade: this far and no further
-            Vector3[] edge = { new Vector3(-17f, 0, 4.5f), new Vector3(-17f, 0, -22f), new Vector3(-8.5f, 0, -34.5f),
-                new Vector3(8.5f, 0, -34.5f), new Vector3(17f, 0, -22f), new Vector3(17f, 0, 4.5f) };
-            var wall = new MB { keepFlush = true };
-            for (int i = 1; i < edge.Length; i++)
-            {
-                Vector3 a = edge[i - 1], d = edge[i] - a;
-                var q = Quaternion.LookRotation(d);
-                int k = Mathf.RoundToInt(d.magnitude / 0.62f);
-                foreach (var (y, h, wide) in new[] { (0.14f, 0.28f, 0.42f), (0.98f, 0.16f, 0.44f) })
-                {
-                    wall.Push(a + d * 0.5f + Vector3.up * y, q);
-                    wall.RoundBox(Vector3.zero, new Vector3(wide, h, d.magnitude + 0.3f), 0.05f, Cc("d8ccb4"), 1);
-                    wall.Pop();
-                }
-                for (int m = 0; m <= k; m++) wall.Cylinder(a + d * (m / (float)k) + Vector3.up * 0.25f, 0.68f, m == 0 || m == k ? 0.24f
-                    : 0.1f, m == 0 || m == k ? 0.24f : 0.08f, 8, Cc("e2d8c4"));
-            }
-            Put(n, "Balustrade", wall);
-            Fence(n, false, edge);
+            Ground.Add(Put(n, "Paving", pave).GetComponent<MeshRenderer>());
+            Solid(n, new Vector3(0, -0.93f, -9.8f), new Vector3(29f, 2f, 28.8f));
+            var lot = new MB { keepFlush = true };
+            lot.Box(new Vector3(21.5f, -0.05f, -17.2f), new Vector3(19f, 0.14f, 11f), Cc("5b6068"));
+            for (int i = 0; i < 5; i++) lot.Box(new Vector3(16.4f + i * 3f, 0.025f, -14.2f), new Vector3(0.12f, 0.02f, 4.6f), Cc("eef0ea"));
+            Ground.Add(Put(n, "CarPark", lot, default, 0, null, false).GetComponent<MeshRenderer>());
+            yield return null;
 
             // light and life behind the glass
             var haze = Haze(new Color(0.1f, 0.6f, 0.85f, 0.12f), new Color(0.03f, 0.36f, 0.66f, 0.92f), 0.13f);
             Pane(n, new Vector3(13.9f, 7.4f, Pane0), new Vector2(13f, 8.4f), haze, Open);
             Pane(n, new Vector3(-13.1f, 5.6f, Pane0), new Vector2(7.6f, 5.4f), haze, Open);
-            Beast(n, ParkView.Shark(5.0f, 0), 5.0f, 0.42f, 0.7f, 0f, new Vector3(13.8f, 7.9f, 9.6f), 3.6f, 1.9f, 0.4f, 1f, 1.2f, 8f);
-            Beast(n, ParkView.Manta(3.4f), 3.4f, 0.05f, 0.5f, 0.03f, new Vector3(13.8f, 6.4f, 9.2f), 3.4f, 1.6f, 0.5f, 4f, 0.9f, 18f);
+            Beast(n, SeaGiants.Shark(5.0f, 0), 5.0f, 0.42f, 0.7f, 0f, new Vector3(13.8f, 7.9f, 9.6f), 3.6f, 1.9f, 0.4f, 1f, 1.2f, 8f);
+            Beast(n, SeaGiants.Manta(3.4f), 3.4f, 0.05f, 0.5f, 0.03f, new Vector3(13.8f, 6.4f, 9.2f), 3.4f, 1.6f, 0.5f, 4f, 0.9f, 18f);
             Shoal(n, "Yellow Tang", 16, 0.6f, new Vector3(-13.2f, 5.6f, 8.2f), 2.0f, 1.0f, new Vector3(1.6f, 0.9f, 1.0f), 0.7f, r);
             var blue = new Color(0.6f, 0.9f, 1f);
             Lamp(n, new Vector3(12f, 10f, 8f), blue, 12f, 13f, true);
@@ -138,12 +145,14 @@ namespace TF
             Lamp(n, new Vector3(-13.2f, 7.4f, 7.6f), blue, 9f, 8f, true);
 
             // two waterfalls beside the gate, a basin under each
+            yield return null;
             var fall = new MB { keepFlush = true };
             foreach (float s in new[] { -1f, 1f })
             {
                 float fx = s * 7.4f;
                 for (int i = 0; i < 46; i++)
                 {
+                    if (i % 12 == 11) yield return null;
                     float x = fx + Rn(r, -1.35f, 1.35f), w = Rn(r, 0.05f, 0.15f), top = Rn(r, 15f, 16.4f);
                     var p = new List<Vector3>();
                     var q = new List<float>();
@@ -177,7 +186,7 @@ namespace TF
                 Fence(n, true, Ring(new Vector3(fx, 0, -1.6f), 3.5f, 14));
                 life.Sound(Sfx.Source(10, n.t, new Vector3(fx, 2f, -1.6f), 4f, 26f), 0.4f);
             }
-            Put(n, "Falls", fall);
+            Ground.Add(Put(n, "Falls", fall).GetComponent<MeshRenderer>());
 
             // the sign over the gate
             var sign = new MB();
@@ -188,40 +197,28 @@ namespace TF
             var sg = Put(n, "Sign", sign, new Vector3(0, 9.0f, -0.6f));
             Locations.Label(sg.transform, "SEA LIFE BAY", new Vector3(0, 0.02f, -0.29f), 180f, 1.42f, Mats.Hex("e8fbff"));
 
-            // green, and people
-            MB trees = new MB { keepFlush = true };
-            for (int i = 0; i < 1100; i++)
+            // palms, and people
+            foreach (var (x, z, k) in new[] { (-17f, -16f, 1.1f), (9.5f, -19.5f, 1.1f), (-9.6f, -20f, 1.05f),
+                (-19.5f, -4f, 1.1f), (21f, -6f, 1.2f), (27f, -8.6f, 1.1f), (33.5f, -12f, 1.2f), (-25f, -11f, 1.15f),
+                    (-31f, -5f, 1.2f), (-36f, -17f, 1.15f), (40f, -4f, 1.2f), (46f, -15f, 1.1f), (-46f, -10f, 1.2f) })
             {
-                var o = new Vector3(Rn(r, -50f, 56f), 70f, Rn(r, 6f, 46f));
-                if (!n.Hit(o, Vector3.down, 80f, out var p, out var nn) || nn.y < 0.5f || p.y > 44f || p.y < 2f
-                    || p.y < 16f && p.z < 16f && (Open(p) < 2.5f || Portal(p) < 4f)) continue;
-                var t = NatureArt.Tree(r.NextDouble() < 0.7 ? NatureArt.Kind.Pine : NatureArt.Kind.Round, r, false, Rn(r, 0.36f, 0.6f));
-                if (t != null) trees.Add(t, p - Vector3.up * 0.2f, Rn(r, 0, 360f));
-            }
-            foreach (var c in trees.Cells(20f))
-            {
-                var go = Put(n, "Trees", c);
-                placed.Add(go);
-                var b = go.GetComponent<MeshFilter>().sharedMesh.bounds;
-                b.center += FrontAt;
-                life.Still(go, b, b.center.z > 12f ? CaveLife.Peak : CaveLife.Front);
-            }
-            foreach (var (x, z, k) in new[] { (-20f, -16f, 1.1f), (22f, -15f, 1.15f), (-16.5f, -27f, 1.1f), (15.5f, -28f, 1.0f),
-                (-21.5f, -4f, 1.1f), (23.5f, -4f, 1.2f), (27f, -11f, 1.1f), (31f, -7f, 1.25f), (34f, -18f, 1.1f), (-26f, -12f, 1.15f),
-                    (-32f, -7f, 1.2f), (-36f, -20f, 1.15f), (40f, -26f, 1.2f) })
-            {
+                yield return null;
                 var t = Palm(r, k);
                 if (t != null) Put(n, "Palm", t, new Vector3(x, -0.05f, z), Rn(r, 0, 360f));
             }
-            foreach (var p in new[] { new Vector3(-3.4f, 0.05f, -4.6f), new Vector3(3.4f, 0.05f, -4.6f), new Vector3(-5.6f, 0.05f, -17f),
-                new Vector3(5.6f, 0.05f, -17f) }) Lantern(n, p, 0);
+            foreach (var p in new[] { new Vector3(-3.4f, 0.05f, -4.6f), new Vector3(3.4f, 0.05f, -4.6f), new Vector3(-6.4f, 0.05f, -17f),
+                new Vector3(6.4f, 0.05f, -17f) }) Lantern(n, p, 0);
             int id = 2;
             foreach (var (x, z, yaw) in new[] { (-1.4f, -7f, 4f), (-2.4f, -7.3f, -6f), (4.6f, -7.4f, 40f), (-3.8f, -12f, 30f),
                 (4.8f, -10.5f, -50f), (2.6f, -15.5f, 0f), (3.6f, -15.2f, -8f),
-                (-8.6f, -9.4f, 60f), (-3.4f, -20f, 8f), (7.2f, -21f, 172f), (8.1f, -20.6f, 188f) }) Visitor(n, id++ * 3, x, z, yaw);
-            Stroller(n, 80, 1.2f, 0.2f, FrontAt + new Vector3(1.6f, 0.07f, -28f), FrontAt + new Vector3(2f, 0.07f, -6f), FrontAt
+                (-8.6f, -9.4f, 60f), (-3.4f, -18f, 8f) })
+            {
+                yield return null;
+                Visitor(n, id++ * 3, x, z, yaw);
+            }
+            yield return null;
+            Stroller(n, 80, 1.2f, 0.2f, FrontAt + new Vector3(1.6f, 0.07f, -21f), FrontAt + new Vector3(2f, 0.07f, -6f), FrontAt
                 + new Vector3(1.8f, 0.07f, 6f));
-            return walls;
         }
 
         static MB Palm(System.Random r, float size)

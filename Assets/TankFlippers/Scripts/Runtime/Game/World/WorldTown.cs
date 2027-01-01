@@ -323,6 +323,7 @@ namespace TF
                 S_Toast("Fold the table up first (hold [F]), then it fits in the van.", ToastKind.Info, from);
                 return;
             }
+            if (held.def.model == PM.Bucket && held.holder == from && BagForTheRoad(from, held)) return;
             if (ItemDB.IsBucket(held.def.model) || held.parts != null)
             {
                 S_Toast("That doesn't fit in the van. Carry it.", ToastKind.Info, from);

@@ -18,6 +18,8 @@ namespace TF
         public int shape;
         /// <summary>frame 7 = a sunken garden pond: stone edge instead of glass, opaque liner walls, no stand.</summary>
         public bool Pond => frame == 7;
+        /// <summary>frame 8 = a pen of the Reef Nursery (SeaPen): it stands in the sea, glass in front and rock all round.</summary>
+        public bool Pen => frame == SeaPen.Frame;
         /// <summary>Theme-park tanks: the whole tank (glass, frame, gravel, rocks, decor, fish, water) is a normal one scaled up by
         /// this factor (2..15, 0 = normal size). `size` and everything else in tank space stays in the usual aquarium
         /// measures, so dirt, fish and job logic work unchanged; a full-size person is to it what a tiny diver is to a

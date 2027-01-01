@@ -163,6 +163,7 @@ namespace TF
             keep.localRotation = Quaternion.identity;
             keep.localScale = Vector3.one;
             keepUsed = true;
+            if (SeaCave.I != null) SeaCave.I.Painted(); // (no job in there, or none yet)
             if (!keep.gameObject.activeSelf) keep.gameObject.SetActive(true);
             // what the town adds to a location
             var k = keepInfo;
@@ -177,6 +178,7 @@ namespace TF
             info.storeSlots.AddRange(k.storeSlots);
             info.storeTanks.AddRange(k.storeTanks);
             info.keepers.AddRange(k.keepers);
+            info.pens.AddRange(k.pens);
             info.walkLanes.AddRange(k.walkLanes);
             info.lamps.AddRange(k.lamps);
             info.hasWash = k.hasWash;

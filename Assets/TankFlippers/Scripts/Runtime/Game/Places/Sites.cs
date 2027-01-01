@@ -8,16 +8,15 @@ namespace TF
     public class Scenery : MonoBehaviour { }
 
     // ====================================================================== job sites in the town
-    // The day jobs (locations 1-13, and the big venues 16-18) stand on their own level lots all over the town's hillside: the
-    // villas on Hillcrest above the town, small homes on South Street, bigger ones on Harbour Road, the attractions on
-    // Coast Road by the sea. Only one location is "live" at a time:
+    // The day jobs (locations 1-13, and the big venues 16-18) stand on their own level lots all over the town and its suburbs
+    // (the table is in TownPlan.cs). Only one location is "live" at a time:
     //  * at the shop (loc 0) the town is built round the shop and every job site stands on its lot as scenery;
     //  * at a job the job's own builder runs at the origin as always, and the whole town (shop, stores, the other
     //    sites) is built round it in a frame that puts the job's lot at the origin. Drive the van into a site's
     //    driveway (or the shop's) and the world swaps to that location; the phone / van [E] still quick-travels.
     public static partial class Locations
     {
-        public const float HarbourZ = -148f, CoastZ = -352f, DistW = -134f, DistE = 262f, SiteHalfW = 19f;
+        public const float SiteHalfW = 19f;
         /// <summary>Set false (-tf_townjobs 0) to build the jobs as the old stand-alone worlds.</summary>
         public static bool TownJobs = true;
 
@@ -35,22 +34,6 @@ namespace TF
                 this.halfW = halfW;
             }
         }
-
-        // yaw 180: the house is north of the road (its front faces -z); yaw 0: south of it, facing +z
-        static readonly SiteDef[] SiteTable =
-        {
-            // South Street, one terrace below Main Street
-            new SiteDef(1, -60f, SouthZ, 0), new SiteDef(2, 1f, SouthZ, 0), new SiteDef(3, 46f, SouthZ, 0), new SiteDef(4, 110f, SouthZ, 0),
-            // Hillcrest, the plateaus above the town
-            new SiteDef(7, -80f, UpZ, 180), new SiteDef(13, -38f, UpZ, 180), new SiteDef(6, 50f, UpZ, 180),
-            new SiteDef(16, 98f, UpZ, 180, 17.5f),
-            // Harbour Road, halfway down to the sea
-            new SiteDef(8, -70f, HarbourZ, 180), new SiteDef(12, 1f, HarbourZ, 180), new SiteDef(9, 46f, HarbourZ, 180),
-            new SiteDef(5, 115f, HarbourZ, 180),
-            // Coast Road by the sea: the lighthouse, the water park, the Sea Life park on its huge lot, the zoo
-            new SiteDef(10, -92f, CoastZ, 180), new SiteDef(11, -48f, CoastZ, 180), new SiteDef(18, 62f, CoastZ, 180, 58f),
-            new SiteDef(17, 182f, CoastZ, 180, 60f),
-        };
 
         public static bool InTownSite(int loc) => TownJobs && IsDayJob(loc);
         /// <summary>Half the width of a job's lot.</summary>
@@ -93,13 +76,14 @@ namespace TF
 
         static bool IsYardJob(int loc) => loc == 12 || loc == 13;
         /// <summary>Site-local z of the centre of the street in front of the job.</summary>
-        // the ocean park and the zoo are deep
-        static float SiteRoadZ(int loc) => IsYardJob(loc) ? 14f : loc == 18 ? 50f : loc == 17 ? 113f : SiteD(loc) + 12f;
+        // the zoo is deep; at the Sea Life the origin is the gate in the rock, with a forecourt before it
+        static float SiteRoadZ(int loc) => IsYardJob(loc) ? 14f : loc == 18 ? 34f : loc == 17 ? 113f : SiteD(loc) + 12f;
 
         /// <summary>The job's lot (site-local x/z): from behind the house to the sidewalk.</summary>
         public static Rect SiteLotLocal(int loc)
         {
-            float back = IsYardJob(loc) ? -11f : loc == 18 ? -40f : loc == 17 ? -60.4f : -SiteD(loc) * 0.5f - 10f;
+            if (loc == 18) return MM(-68f, -112f, 80f, SiteRoadZ(18) - RoadNet.Clear); // (with the whole mountain)
+            float back = IsYardJob(loc) ? -11f : loc == 17 ? -60.4f : -SiteD(loc) * 0.5f - 10f;
             float hw = SiteHW(loc);
             return Rect.MinMaxRect(-hw, back, hw, SiteRoadZ(loc) - RoadNet.Clear);
         }
@@ -156,12 +140,14 @@ namespace TF
         public static string Address(int loc)
         {
             if (!InTownSite(loc) || !Site(loc, out var d)) return "out of town";
-            int n = Mathf.RoundToInt((d.x + 150f) / 8f) * 2 + (d.yaw == 180 ? 1 : 2);
-            return n + (d.road == CoastZ ? " Coast Road"
-                : d.road == UpZ ? " Hillcrest"
-                : d.road == SouthZ ? " South Street"
-                : " Harbour Road");
+            Plan();
+            RoadDist(d.x, d.road, out _, out int e);
+            int n = Mathf.RoundToInt((d.x + 500f) / 8f) * 2 + (d.yaw == 180 ? 1 : 2);
+            return n + " " + (e >= 0 ? plan.edges[e].name : "Main Street");
         }
+
+        /// <summary>In or right beside the mountain of the Sea Life.</summary>
+        static bool InMountain(float x, float z) => TownJobs && ((Box2)SiteLotTown(18)).Dist(x, z) < 6f;
 
         /// <summary>Each site's van spot in town coordinates (filled while the town builds its scenery).</summary>
         static readonly Dictionary<int, (Vector3 pos, float yaw)> siteVan = new Dictionary<int, (Vector3, float)>();
@@ -231,9 +217,10 @@ namespace TF
                 case 13: Backyard(root, info, rng, 1); break;
                 case 16: Manor(root, info, rng); break;
                 case 17: ZooHouse(root, info, rng); break;
-                case 18: SeaLife(root, info, rng); break;
+                case 18: SeaLifeCave(root, info); break;
                 default: Splashtopia(root, info, rng); break;
             }
+            if (loc == 18) return; // (the cave brings everything along)
             Halls(loc, root);
             Dress(loc, root, info);
         }
@@ -293,7 +280,6 @@ namespace TF
                 treeKeepOut.AddRange(keep);
             }
             StripInteract(t);
-            foreach (var pv in t.GetComponents<ParkView>()) foreach (var m in pv.Moving()) Moves.Mark(m);
             bundled += Bundle.Join(t);
             keepSites[loc] = t.gameObject;
             siteVan[loc] = (p + Quaternion.Euler(0, y, 0) * dummy.van, y + dummy.vanYaw);
@@ -346,51 +332,6 @@ namespace TF
             info.driveArea = XformRect(tinfo.driveArea, P);
             info.vanHome = info.van;
             info.vanHomeYaw = info.vanYaw;
-        }
-
-        // ------------------------------------------------------------------ town pieces for the district
-        /// <summary>The seafront south of Coast Road: sand, rocks, a promenade rail and the open sea.</summary>
-        static void Coast(Transform root, System.Random rng)
-        {
-            float z0 = CoastZ - RoadNet.Clear;
-            var mb = new MB();
-            mb.Box(new Vector3(35f, -0.05f, z0 - 7f), new Vector3(900f, 0.1f, 14f), C("e6d6a8"));
-            mb.Box(new Vector3(35f, -0.13f, z0 - 15.5f), new Vector3(900f, 0.1f, 4f), C("c9b98a"));
-            for (int i = 0; i < 90; i++)
-            {
-                float x = DistW - 40f + (float)rng.NextDouble() * (DistE - DistW + 80f), s = 0.3f + (float)rng.NextDouble() * 0.9f;
-                mb.Sphere(new Vector3(x, -0.05f, z0 - 9f - (float)rng.NextDouble() * 6f), new Vector3(s * 1.4f, s * 0.7f, s),
-                    Mats.Shade(C("6a6a70"), 0.75f + (float)rng.NextDouble() * 0.45f), 4, 6);
-            }
-            // a low sea wall with a rail along the promenade
-            mb.Box(new Vector3(35f, 0.2f, z0 - 0.15f), new Vector3(900f, 0.4f, 0.3f), C("cfc8b8"));
-            for (float x = -400f; x < 470f; x += 2.5f)
-                mb.Box(new Vector3(x, 0.75f, z0 - 0.15f), new Vector3(0.06f, 0.7f, 0.06f), C("2f8fb0"));
-            mb.Box(new Vector3(35f, 1.1f, z0 - 0.15f), new Vector3(900f, 0.07f, 0.07f), C("2f8fb0"));
-            // jetties for the boats
-            foreach (var jx in new[] { -40f, 75f, 160f })
-            {
-                mb.Box(new Vector3(jx, 0.15f, z0 - 20f), new Vector3(3f, 0.12f, 34f), C("9a7a58"));
-                for (float z = z0 - 4f; z > z0 - 37f; z -= 3f) foreach (var k in new[] { -1.4f, 1.4f })
-                    mb.Cylinder(new Vector3(jx + k, -1.2f, z), 1.5f, 0.12f, 0.12f, 6, C("6a5038"));
-            }
-            var beach = EnvArt.Obj("Beach", mb, root, Vector3.zero, 0, false);
-            var bc = beach.AddComponent<BoxCollider>();
-            bc.center = new Vector3(35f, -0.05f, z0 - 7f);
-            bc.size = new Vector3(900f, 0.1f, 14f);
-            var sea = new MB();
-            sea.Box(new Vector3(35f, -0.3f, z0 - 414f), new Vector3(1600f, 0.1f, 800f), C("2a6a8a"));
-            Mats.MakeObj("Sea", sea.ToMesh("sea"), Mats.Toon(Color.white, null, false, 0.15f, 0.5f, "sea"), root, false);
-            // boats bobbing off the jetties
-            foreach (var (bx, bz, by) in new[] { (-36f, z0 - 30f, 10f), (79f, z0 - 26f, -20f), (164f, z0 - 33f, 5f), (20f, z0 - 70f, 60f) })
-            {
-                var boat = new MB();
-                boat.Lathe(new[] { new Vector2(0.0f, 0.0f), new Vector2(1.1f, 0.15f), new Vector2(1.3f, 0.7f), new Vector2(1.25f, 0.95f) },
-                    14, C("f4f0e8"));
-                boat.Box(new Vector3(0, 1.2f, -0.6f), new Vector3(1.4f, 0.7f, 1.6f), C("2f8fb0"));
-                EnvArt.Obj("Boat", boat, root, new Vector3(bx, -0.35f, bz), by, false).transform.localScale = new Vector3(1f, 1f, 2.4f);
-            }
-            Wall(root, new Vector3(35f, 3f, z0 - 0.4f), new Vector3(900f, 6f, 0.6f));
         }
     }
 }

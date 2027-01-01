@@ -150,7 +150,7 @@ namespace TF
                     + 2.5f)
                 return;
             int type = p.def.backdrop, old = t.v.spec.background;
-            bool mine = locId == 0 && t.shop, ordered = jobBack.TryGetValue(tid, out int want);
+            bool mine = locId == 0 && t.Display, ordered = jobBack.TryGetValue(tid, out int want);
             if (!mine && !ordered)
             {
                 S_Toast("The client likes the wall they have. Yours goes into your own tanks.", ToastKind.Warn, from);
@@ -233,7 +233,7 @@ namespace TF
         {
             var np = NetPlayer.Get(from);
             if (np == null || t.v.spec.Pond) return "";
-            bool allowed = (locId == 0 && t.shop) || (Meta.I.job != null && Meta.I.job.Has(Task.GravelSwap));
+            bool allowed = (locId == 0 && t.Display) || (Meta.I.job != null && Meta.I.job.Has(Task.GravelSwap));
             if (!allowed) return "The client didn't ask for new gravel. Leave it in!";
             if (Vector3.Distance(np.transform.position, t.v.transform.position) > Mathf.Max(t.v.spec.size.x, t.v.spec.size.z) * 0.5f + 2.2f)
                 return "";

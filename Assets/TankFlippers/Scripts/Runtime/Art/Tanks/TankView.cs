@@ -38,6 +38,41 @@ namespace TF
         public float RimWorld => transform.TransformPoint(new Vector3(0, glassBottom + spec.size.y, 0)).y;
         /// <summary>A name on the sign ("The Big Blue"), empty for ordinary tanks.</summary>
         public string title = "";
+        /// <summary>The hollow in the rock it stands in (null = it stands in a room, as tanks do).</summary>
+        public TankSlot bay;
+        /// <summary>There is rock round it, and glass only where the window is.</summary>
+        public bool Walled => bay != null && bay.glass != null;
+        /// <summary>There is rock in it as well (the tanks in the mountain; the pens of the nursery are clear inside).</summary>
+        public bool Rocky => Walled && bay.solid != null;
+
+        /// <summary>Into the rock with it: the rock takes the place of the frame and of every pane but the front, and what is behind
+        /// stone never gets dirty. (Before any dirt is put on it.)</summary>
+        public void Sink(TankSlot b)
+        {
+            bay = b;
+            if (!Walled) return;
+            var place = transform.parent;
+            foreach (Transform t in transform)
+                if (t.name == "Frame") t.GetComponent<MeshRenderer>().enabled = false;
+            for (int i = 1; i < 4; i++) panes[i].GetComponent<MeshRenderer>().enabled = false;
+            var g = panes[0].transform;
+            if (!Rocky) return;
+            panes[0].MaskOut(p => !b.glass(place.InverseTransformPoint(g.TransformPoint(p))));
+            var bed = gravel.transform;
+            gravel.MaskOut(p => b.solid(place.InverseTransformPoint(bed.TransformPoint(new Vector3(p.x, baseY + 0.02f, p.z)))));
+        }
+
+        /// <summary>How far these feet are from where one gets into it at full size: the gallery round its rim, or the keepers' door (more
+        /// than a kilometre: not there at all).</summary>
+        public float ToRim(Vector3 feet)
+        {
+            if (bay == null) return feet.y < RimWorld - 1.6f || feet.y > RimWorld + 1.6f ? 9999f : DistTo(feet);
+            var d = feet - Hatch;
+            return Mathf.Abs(d.y) > 1.6f ? 9999f : new Vector2(d.x, d.z).magnitude;
+        }
+
+        /// <summary>Before the keepers' door.</summary>
+        public Vector3 Hatch => transform.parent.TransformPoint(bay.hatch);
 
         /// <summary>Distance from a world point to the glass box (0 inside it). Reach checks use this instead of the distance
         /// to the tank's centre, which is 7 m away at the end of the 14 m Sea Life tank.</summary>
@@ -75,8 +110,18 @@ namespace TF
             {
                 float top = Mathf.Max(baseY + 0.03f, WaterTopLocal - 0.03f);
                 Vector3 c = new Vector3(0, (baseY + 0.02f + top) * 0.5f, 0);
-                Vector3 s = new Vector3(spec.size.x - 0.12f, Mathf.Max(0.01f, top - baseY - 0.02f), spec.size.z - 0.1f - backInset);
+                // (the rock round it is uneven)
+                float rock = Rocky ? 1.7f / K : Walled ? 0.24f : 0;
+                Vector3 s = new Vector3(spec.size.x - 0.12f - rock, Mathf.Max(0.01f, top - baseY - 0.02f - rock * 0.4f),
+                    spec.size.z - 0.1f - backInset - rock);
+                c.y -= rock * 0.2f;
                 c.z = backInset * 0.5f;
+                if (spec.Pen)
+                {
+                    // (the corals stand at the back, and up at the glass there is more to see of them)
+                    s.z -= 0.6f;
+                    c.z += 0.3f;
+                }
                 return new Bounds(c, s);
             }
         }
@@ -602,6 +647,12 @@ namespace TF
                 waterMat.SetColor(Mats._ShallowColor, new Color(0.55f, 0.8f, 0.5f, 0.22f));
                 waterMat.SetColor(Mats._DeepColor, new Color(0.14f, 0.34f, 0.2f, 0.68f));
             }
+            else if (spec.Pen)
+            {
+                // a piece of the lagoon
+                waterMat.SetColor(Mats._ShallowColor, new Color(0.30f, 0.84f, 0.86f, 0.30f));
+                waterMat.SetColor(Mats._DeepColor, new Color(0.03f, 0.47f, 0.66f, 0.74f));
+            }
             // clean water is clear: the back of the tank (rock walls, fish hiding there) keeps its colour through it
             else if (waterType == Water.Salt)
             {
@@ -614,8 +665,16 @@ namespace TF
                 waterMat.SetColor(Mats._DeepColor, new Color(0.06f, 0.44f, 0.5f, 0.42f));
             }
             // (a theme-park tank is a scaled-up one: the same look through many more metres of water, long slow waves)
-            waterMat.SetFloat("_Density", (spec.Pond ? 1.6f : 1.25f) / K);
-            waterMat.SetFloat("_Clear", spec.Pond || Giant ? 0f : 1f);
+            waterMat.SetFloat("_Density", (spec.Pond ? 1.6f : spec.Pen ? 0.34f : 1.25f) / K);
+            waterMat.SetFloat("_Clear", spec.Pond || Giant || spec.Pen ? 0f : 1f);
+            if (spec.Pen && !waveSet)
+            {
+                waveSet = true;
+                waterMat.SetFloat("_WaveAmp", 0.012f);
+                waterMat.SetFloat("_WaveFreq", 3f);
+                waterMat.SetFloat("_Unit", 4f);
+                waterMat.SetFloat("_Sea", 1f);
+            }
             if (Giant && !waveSet)
             {
                 waveSet = true;
@@ -676,6 +735,7 @@ namespace TF
             {
                 var p = layer == 0 && i == 1 && backDirt != null ? backDirt : panes[i];
                 if (p != null) { t += p.LayerAbsClean01(layer); n++; }
+                if (Walled) break; // (behind stone nothing gets dirty)
             }
             return n > 0 ? t / n : 1;
         }

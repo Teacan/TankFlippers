@@ -44,7 +44,6 @@ namespace TF
                 case 11: SplashHall(root); break;
                 case 16: ManorHall(root); break;
                 case 17: ZooHall(root); break;
-                case 18: ParkHalls(root); break;
             }
         }
 
@@ -247,95 +246,6 @@ namespace TF
             Plate(root, "WHOSE EGG IS THIS?", new Vector3(-10.2f, 0, 6.4f) + Quaternion.Euler(0, 165, 0) * new Vector3(0, 0.98f, -0.258f),
                 165,
                 new Vector2(1.7f, 0.2f), C("ffd23a"), Ink, 0.13f);
-        }
-
-        // ------------------------------------------------------------------ 18: Sea Life Bay
-        /// <summary>The lobby's desk, shops and submarine, and six rooms for the people who work here: along both sides of the Big Blue
-        /// and at
-        /// the far end of the shark tunnel.</summary>
-        static void ParkHalls(Transform root)
-        {
-            InfoDesk(root, 0, -7.2f, 0, 1.3f);
-            Gifts(root, -17.6f, -5.4f, 30);
-            Sub(root, 17.7f, -9.6f, -60);
-            Kiosk(root, "SOUVENIRS", new Vector3(-17.4f, 0, -14.2f), 0, C("2a5a78"), C("40c8e0"), 0);
-            Kiosk(root, "SHARK SNACKS", new Vector3(17.4f, 0, -14.2f), 0, C("2a5a78"), C("e8743a"), 1);
-            Piece(root, "HTouch", new Vector3(-6.6f, 0, -1.6f), 25).Solid(0, 0, 2.9f, 2.0f, 0.55f);
-            Piece(root, "HClass", new Vector3(6.8f, 0, -1.7f), 0).Round(0, 0, 0.68f, 0.53f).Round(0, 0, 1.1f, 0.38f);
-
-            foreach (var x in new[] { -6.2f, 6.4f })
-                Piece(root, "HPicnic", new Vector3(x, 0, -7.8f), x * 9f).Round(0, 0, 0.64f, 0.75f);
-
-            // ---- left of the Big Blue: the divers and the kitchen (it begins behind the skirting board of the wall between them)
-            var r = Rect.MinMaxRect(-26f, -38.5f, -21.9f, -31f);
-            Cubby(root, r, 3f, 1 | 8, 8, -36.2f, "3a6e8c", "e8743a", "DIVE TEAM");
-            Piece(root, "RSuits", new Vector3(-24.9f, 0, r.yMin + 0.31f), 0, 1f, Box(2.0f, 1.85f, 0.5f));
-            Piece(root, "RLockers", new Vector3(-25.74f, 0, -35.9f), 90, 1f, Box(1.8f, 1.92f, 0.46f));
-            Bottles(root, -25.7f, -33.6f, 90);
-            EnvArt.Obj("DiversBench", HouseArt.Bench(C("c8a070")), root, new Vector3(-24.0f, 0, -34.6f), 90);
-            Piece(root, "RRings", new Vector3(-22.75f, 0, -31.75f), 200, 1f, Box(1.4f, 1.0f, 0.8f));
-            Plate(root, "BUDDY CHECK:\nAIR? MASK? BUDDY?", new Vector3(-24.3f, 1.8f, r.yMax - 0.08f), 180, new Vector2(1.9f, 0.48f),
-                C("ffd23a"),
-                Ink, 0.14f);
-            r = Rect.MinMaxRect(-26f, -30.9f, -21.9f, -24.2f);
-            Cubby(root, r, 3f, 1 | 8, 8, -25.7f, "e2e8ea", "2a9ac0", "FISH KITCHEN");
-            Piece(root, "RFeed", new Vector3(-25.59f, 0, -29.5f), 90, 1f, Box(1.9f, 0.92f, 0.72f));
-            EnvArt.Obj("KitchenFridge", EnvArt.Fridge(), root, new Vector3(-25.55f, 0, -27.95f), 90);
-            Piece(root, "RStock", new Vector3(-25.7f, 0, -25.9f), 90, 1f, Box(2.0f, 2.05f, 0.54f));
-            Packing(root, -22.4f, -29.2f, -90);
-            Piece(root, "RTuna", new Vector3(-24.05f, 0, -28.1f), 90, 1f, Box(1.9f, 0.92f, 0.72f));
-            Plate(root, "TODAY: FISH\nTOMORROW: BIGGER FISH", new Vector3(-23.9f, 1.85f, r.yMin + 0.012f), 0, new Vector2(2.4f, 0.5f),
-                C("2a9ac0"),
-                Color.white, 0.15f);
-
-            // ---- right of it: the control room and the crew's coffee
-            r = Rect.MinMaxRect(21.9f, -38.5f, 26f, -31f);
-            Cubby(root, r, 3f, 1 | 4, 4, -36.2f, "2e4a5e", "40c8e0", "CONTROL ROOM");
-            Piece(root, "RConsole", new Vector3(23.6f, 0, r.yMin + 0.4f), 0, 1f, Box(1.9f, 1.85f, 0.74f));
-            Piece(root, "RConsole", new Vector3(25.59f, 0, -36.2f), -90, 1f, Box(1.9f, 1.85f, 0.74f));
-            Server(root, 25.62f, -34.3f, -90);
-            Server(root, 25.62f, -33.3f, -90);
-            EnvArt.Obj("ControlDesk", EnvArt.Desk(C("d8e0e6"), true), root, new Vector3(23.4f, 0, -31.55f), 180);
-            EnvArt.Obj("ControlChair", EnvArt.Chair(C("e8743a")), root, new Vector3(23.4f, 0, -32.3f), 0);
-            Plate(root, "THE BIG RED ONE\nDRAINS THE OCEAN.", new Vector3(23.3f, 1.95f, r.yMax - 0.08f), 180, new Vector2(2.0f, 0.5f),
-                C("e8505c"),
-                Color.white, 0.15f);
-            r = Rect.MinMaxRect(21.9f, -30.9f, 26f, -24.2f);
-            Cubby(root, r, 3f, 1 | 4, 4, -25.7f, "e8d8b4", "e8743a", "CREW ONLY");
-            Piece(root, "RCoffee", new Vector3(25.68f, 0, -30.1f), -90, 1f, Box(1.24f, 0.9f, 0.58f));
-            EnvArt.Obj("CrewFridge", EnvArt.Fridge(), root, new Vector3(25.55f, 0, -28.95f), -90);
-            EnvArt.Obj("CrewSofa", EnvArt.Sofa(C("e8743a"), 2.0f), root, new Vector3(25.5f, 0, -26.4f), -90);
-            EnvArt.Obj("CrewTable", EnvArt.Table(new Vector3(0.9f, 0.74f, 0.9f), C("40c8e0"), true), root, new Vector3(23.3f, 0, -29.3f),
-                0);
-            EnvArt.Obj("CrewChair", EnvArt.Chair(C("ffd040")), root, new Vector3(23.3f, 0, -28.55f), 180);
-            EnvArt.Obj("CrewChair", EnvArt.Chair(C("ff60a0")), root, new Vector3(23.3f, 0, -30.05f), 0);
-            WovenRug(root, "wave", 1.6f, new Vector3(24.0f, 0.008f, -26.3f), 90);
-            Plate(root, "DAYS SINCE\nTHE LAST SPLASH: 0", new Vector3(23.9f, 1.95f, r.yMin + 0.012f), 0, new Vector2(2.1f, 0.5f),
-                C("ffd23a"),
-                Ink, 0.15f);
-
-            // ---- the shark tunnel: the cage in front, two rooms at the far end
-            Piece(root, "HCage", new Vector3(-42f, 0, -1.5f), 25).Solid(0, 0, 1.5f, 1.5f, 2.4f);
-            Piece(root, "HPicnic", new Vector3(-53.4f, 0, -0.9f), 0).Round(0, 0, 0.64f, 0.75f);
-            Piece(root, "HPicnic", new Vector3(-50.9f, 0, -6.6f), 70).Round(0, 0, 0.64f, 0.75f);
-            r = Rect.MinMaxRect(-56f, -38.5f, -50.2f, -34.26f);
-            Cubby(root, r, 3f, 1 | 8, 8, -36.3f, "d8ecee", "e8743a", "SHARK DENTIST");
-            Piece(root, "DChair", new Vector3(-53.3f, 0, -36.2f), 25, 1f, Box(0.9f, 1.0f, 1.7f));
-            Piece(root, "DXray", new Vector3(-55.4f, 0, -35.0f), 135);
-            Piece(root, "DCart", new Vector3(-52.1f, 0, -37.4f), 0, 1f, Box(0.45f, 0.82f, 0.5f));
-            Piece(root, "RLockers", new Vector3(-54.6f, 0, r.yMin + 0.26f), 0, 1f, Box(1.8f, 1.92f, 0.46f));
-            Plate(root, "3000 TEETH.\nPLEASE BRING LUNCH.", new Vector3(-52.6f, 1.95f, r.yMax - 0.08f), 180, new Vector2(2.2f, 0.5f),
-                C("e8743a"),
-                Color.white, 0.15f);
-            r = Rect.MinMaxRect(-33.8f, -38.5f, -28f, -34.26f);
-            // (two doors: the way behind the pumps goes on through here)
-            Cubby(root, r, 3f, 1 | 4, 4, -36.3f, "b8dce8", "2a9ac0", "SHARK NURSERY", 1, -29.8f);
-            Piece(root, "RSickTub", new Vector3(-32.1f, 0, -35.2f), 200, 1f, Box(1.66f, 0.76f, 1.66f));
-            Piece(root, "RFryTub", new Vector3(-28.85f, 0, -37.6f), 20, 1f, Box(1.4f, 0.68f, 1.4f));
-            Piece(root, "RJars", new Vector3(-31.6f, 0, r.yMin + 0.37f), 0, 1f, Box(2.4f, 1.75f, 0.62f));
-            Plate(root, "BITING IS HOW\nTHEY SAY HELLO", new Vector3(-28.012f, 1.8f, -36.9f), -90, new Vector2(1.9f, 0.5f), C("ffd23a"),
-                Ink,
-                0.15f);
         }
     }
 }

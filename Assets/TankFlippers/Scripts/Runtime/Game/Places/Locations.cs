@@ -56,7 +56,7 @@ namespace TF
                     client = "Keeper Moss", level = 9, water = Water.Fresh, look = 18 },
             new LocDef
                 { id = 18, name = "Sea Life Bay",
-                    blurb = "The ocean park on the bay: an indoor sea as long as three buses, a shark tunnel, a kelp tower and a dolphin arena. You clean these tanks from the inside.",
+                    blurb = "The aquarium in the mountain: windows into the rock, a cave of jellyfish, a dome of kelp, a tunnel through the sharks. You clean these tanks from the inside.",
                     client = "Director Marlow", level = 11, water = Water.Salt, look = 19 },
         };
 

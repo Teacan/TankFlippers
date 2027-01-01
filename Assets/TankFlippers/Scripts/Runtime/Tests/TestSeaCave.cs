@@ -6,23 +6,19 @@ namespace TF
 {
     public static partial class TestBot
     {
-        /// <summary>A trial of the Sea Life in the mountain (TankFlippers.exe -tf_cave): a solo game on a slot of its own that starts
-        /// before the gate. The town is there too, three kilometres away.</summary>
+        /// <summary>Straight to the Sea Life in the mountain (TankFlippers.exe -tf_cave): a solo game on a slot of its own that starts before
+        /// the gate.</summary>
         public static IEnumerator CaveTrial()
         {
             Session.Delete(7);
             Session.Host(7, false);
             yield return WaitGame();
             Meta.I.tutorialDone = true;
-            HUD.TravelFade("Sea Life Bay");
-            yield return new WaitForSeconds(0.9f);
-            var c = SeaCave.Raise(new Vector3(3000f, 0f, 0f));
-            c.Enter();
+            var c = SeaCave.I;
+            c.Finish();
             PlayerController.I.Teleport(c.World(new Vector3(0, 0.2f, -24f)), 0f, -4f);
             HUD.CloseAllPopups();
-            HUD.Toast("Walk into the mountain. The round leads back to the entrance hall.", ToastKind.Info);
-            Log("CAVE up after " + c.Millis + " ms, " + c.Tris / 1000 + "k triangles of rock, " + c.life.Count + " things (" + c.Steps
-                + ")");
+            Log("CAVE up after " + c.Millis + " ms, " + c.Tris / 1000 + "k triangles of rock, " + c.life.Count + " things");
         }
 
         /// <summary>Walks the whole round with the player's own legs (-tf_test cavewalk): nobody falls through, nobody gets stuck; pictures

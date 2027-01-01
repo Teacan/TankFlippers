@@ -157,7 +157,7 @@ namespace TF
 
         // ------------------------------------------------------------------ rules
         /// <summary>How many fish a tank has room for before nobody wants children any more.</summary>
-        public static int Cap(TankRt t) => Mathf.Clamp(Mathf.RoundToInt(ItemDB.Litres(t.v.spec) / 11f), 5, 26);
+        public static int Cap(TankRt t) => t.Pen ? SeaPen.Cap : Mathf.Clamp(Mathf.RoundToInt(ItemDB.Litres(t.v.spec) / 11f), 5, 26);
 
         /// <summary>Days until a young fish counts as grown up.</summary>
         public static byte GrowDays(FishSpecies s) => (byte)(s.Root.rarity >= Rarity.Rare ? 3 : 2);
@@ -219,6 +219,12 @@ namespace TF
         static int Colours(Look l) => (l.a.a.sp.morph != Morph.None ? 1 : 0) + (l.b.a.sp.morph != Morph.None ? 1 : 0)
             + (l.a.a.sp.morph != Morph.None && l.a.a.sp.morph == l.b.a.sp.morph ? 1 : 0);
 
+        public static bool Hybrid(FishSpecies s)
+        {
+            foreach (var h in Hybrids) if (h.Kid == s.Root) return true;
+            return false;
+        }
+
         /// <summary>What two plain species have together: more of the same, a hybrid, or nothing (null).</summary>
         public static FishSpecies Match(FishSpecies x, FishSpecies y)
         {
@@ -230,6 +236,12 @@ namespace TF
         static string Need(World w, TankRt t, int all, out float mood)
         {
             mood = 1f;
+            if (t.Pen)
+            {
+                // (the sea has everything they could wish for, except your sandwiches)
+                mood = t.fed ? 1.6f : 1.15f;
+                return all >= Cap(t) ? "more room (" + all + " of " + Cap(t) + ")" : "";
+            }
             int plants = 0;
             foreach (var p in w.props.Values)
                 if (p.tank == t.id && p.slot < 0 && !p.broken && p.def.cat == ItemCat.Plant && Plants.Fx(p.def.model) != PlantFx.Fake) plants++;

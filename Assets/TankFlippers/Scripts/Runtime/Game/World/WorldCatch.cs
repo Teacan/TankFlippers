@@ -301,19 +301,7 @@ namespace TF
             }
             else if (kind == 2) // sell bin
             {
-                int total = 0;
-                var hotOnes = new List<FishRt>();
-                foreach (var f in net)
-                {
-                    int price = f.a.state == FishState.Dead ? 1 : Mathf.Max(f.young > 0 ? 1 : 3, Mathf.RoundToInt(f.a.sp.price * (f.young > 0 ? 0.15f : 0.5f)));
-                    total += price;
-                    Meta.I.fishSold++;
-                    if (f.hot && f.a.state != FishState.Dead) hotOnes.Add(f);
-                    S_RemoveFish(f);
-                }
-                Money(total, "Sold fish at the bin", at);
-                foreach (var f in hotOnes) HotSold(f, false);
-                if (hotOnes.Count > 0) { CheckRaid(); S_Meta(); } // once, after the whole batch: a raid confiscates every other hot fish
+                SellFishTo(target == 1, net, at);
             }
         }
 

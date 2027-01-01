@@ -3,48 +3,26 @@ using UnityEngine;
 
 namespace TF
 {
-    /// <summary>The town around the shop (location 0), spread over a mountainside (heights: Relief.cs): Main Street past the
-    /// shop on the middle terrace, avenues that climb north to North Street and on to Hillcrest and drop south to South
-    /// Street, Harbour Road and the coast, traffic lights, a roundabout and sweeping corners; neighbours and shops line
-    /// every street, public stairways cut between the terraces. Three stores you can walk or drive to: Reef &amp; Ripple (fish and decor),
-    /// Sparky's Spares (equipment, spare parts, repairs) and Glass Act (tanks, custom-built to order). Built deterministically on every
-    /// peer.</summary>
+    /// <summary>The town around the shop (location 0; its map: TownPlan.cs, its ground: Relief.cs). Three stores you can walk or drive
+    /// to: Reef &amp; Ripple (fish and decor), Sparky's Spares (equipment, spare parts, repairs) and Glass Act (tanks, custom-built to
+    /// order). Built deterministically on every peer.</summary>
     public static partial class Locations
     {
-        public const float StreetZ = 16.5f, StreetHalf = RoadNet.Half, LaneOff = RoadNet.LaneOff;
-        /// <summary>The grid: avenue x positions, South Street, North Street and Hillcrest (the top one), the roundabout on Main
-        /// Street.</summary>
-        public const float AveW = -124f, Ave1 = -30f, Ave2 = 25f, Ave3 = 80f, AveE = 188f, SouthZ = -46f, NorthZ = 86f, UpZ = 134f,
-            RoundR = 11f;
-        // stores that stand on their own terrace: their lot as drawn, and where it was moved to
+        // stores that were moved along their street: their lot as drawn, and how far
         static readonly Rect SparkyLot = MM(-71, 20, -41, 46), GlassLot = MM(97, -19, 133, 12.6f), GasLot = MM(101, 21, 129, 47);
-        static readonly Vector3 SparkyOff = new Vector3(-30f, HWest, 0), GlassOff = new Vector3(31f, HEast, 0),
-            GasOff = new Vector3(31f, HEast, 0);
+        static readonly Vector3 SparkyOff = new Vector3(-30f, 0, 0), GlassOff = new Vector3(31f, 0, 0), GasOff = new Vector3(31f, 0, 0);
 
-        /// <summary>How far North Street bends away behind the park.</summary>
-        static float Bend(float x)
-        {
-            float u = Mathf.Clamp01((Ave2 - x) / (Ave2 - Ave1)), s = Mathf.Sin(Mathf.PI * u);
-            return 8f * s * s;
-        }
-
-        /// <summary>Public stairways between the terraces: x, from z, to z.</summary>
-        static readonly Vector3[] StairTab = { new Vector3(0f, 50f, NorthZ + Bend(0f) - RoadNet.Clear),
-            new Vector3(-9.5f, NorthZ + Bend(-9.5f) + RoadNet.Clear, UpZ - RoadNet.Clear),
-            new Vector3(130f, NorthZ + RoadNet.Clear, UpZ - RoadNet.Clear),
-            new Vector3(23.5f, HarbourZ + RoadNet.Clear, SouthZ - RoadNet.Clear),
-            new Vector3(-12f, CoastZ + RoadNet.Clear, HarbourZ - RoadNet.Clear) };
-        public const int StoreFish = 0, StoreElectro = 1, StoreGlass = 2, StoreScales = 3;
+        public const int StoreFish = 0, StoreElectro = 1, StoreGlass = 2, StoreScales = 3, StoreNursery = 4;
 
         static Dictionary<int, MB> townChunks;
         static Transform townSolids;
-        static List<Rect> taken;      // footprints of lots, roads and anything big (no building or tree goes there)
-        static List<Rect> keepFree;   // driveways and store fronts (no lamps, bins or trees on the sidewalk there)
+        static BoxMap taken;          // footprints of lots and anything big (no building or tree goes there)
+        static BoxMap keepFree;       // driveways and store fronts (no lamps, bins or trees on the sidewalk there)
         static readonly Color32 White = new Color32(255, 255, 255, 255);
 
         static MB Chunk(Vector3 p)
         {
-            int key = Mathf.FloorToInt((p.x + 480f) / 48f) * 1000 + Mathf.FloorToInt((p.z + 480f) / 48f);
+            int key = Mathf.FloorToInt((p.x + 816f) / 48f) * 1000 + Mathf.FloorToInt((p.z + 816f) / 48f);
             if (!townChunks.TryGetValue(key, out var mb)) { mb = new MB(); townChunks[key] = mb; }
             return mb;
         }
@@ -61,7 +39,7 @@ namespace TF
 
         static Greens Plot(Vector3 p)
         {
-            int key = Mathf.FloorToInt((p.x + 480f) / GreenCell) * 1000 + Mathf.FloorToInt((p.z + 480f) / GreenCell);
+            int key = Mathf.FloorToInt((p.x + 816f) / GreenCell) * 1000 + Mathf.FloorToInt((p.z + 816f) / GreenCell);
             if (!townGreens.TryGetValue(key, out var g)) townGreens[key] = g = new Greens();
             return g;
         }
@@ -86,10 +64,10 @@ namespace TF
             townGreens = null;
         }
 
-        /// <summary>Added to everything Put / Solid place: the lot being built stands on its own terrace.</summary>
+        /// <summary>Added to everything Put / Solid place: the lot being built was moved.</summary>
         static Vector3 lotOff;
 
-        /// <summary>Builds one lot (written round its original spot) on its own terrace: moves what it builds under the
+        /// <summary>Builds one lot (written round its original spot) somewhere else: moves what it builds under the
         /// transform it gets, what it Puts, and the spots it adds to the location's info.</summary>
         static void OnTerrace(Transform root, LocInfo info, Vector3 off, System.Action<Transform> build)
         {
@@ -166,17 +144,12 @@ namespace TF
             Solid(pos + Vector3.up * CarArt.Height(st) * 0.5f, new Vector3(1.8f, CarArt.Height(st), CarArt.Length(st)), yaw);
         }
 
-        static bool Free(Rect r)
-        {
-            foreach (var t in taken) if (t.Overlaps(r)) return false;
-            return true;
-        }
+        /// <summary>Does nothing stand here, and is it no street?</summary>
+        static bool Free(in Box2 r) => StreetGap(r.c.x, r.c.y) > r.Radius * 0.8f && !taken.Hits(r);
 
-        static bool Clear(Vector3 p)
-        {
-            foreach (var t in keepFree) if (t.Contains(new Vector2(p.x, p.z))) return false;
-            return true;
-        }
+        static bool Clear(Vector3 p) => !keepFree.Contains(p.x, p.z);
+
+        static Rect Shift(Rect r, Vector3 by) => new Rect(r.x + by.x, r.y + by.z, r.width, r.height);
 
         static Vector3 V(float x, float z) => new Vector3(x, 0, z);
         static float YawOf(Vector3 d) => Mathf.Atan2(d.x, d.z) * Mathf.Rad2Deg;
@@ -188,10 +161,16 @@ namespace TF
             info.town = true;
             townChunks = new Dictionary<int, MB>();
             townGreens = new Dictionary<int, Greens>();
-            taken = new List<Rect>();
-            keepFree = new List<Rect>();
+            taken = new BoxMap();
+            keepFree = new BoxMap();
             Plan();
             yield return null;
+            // (its rock is cut on other cores while the town goes up)
+            if (TownJobs)
+            {
+                SiteFrame(18, out var gate, out _);
+                SeaCave.Begin(root, gate);
+            }
             LandMats();
             yield return null;
             LandPrep();
@@ -201,43 +180,28 @@ namespace TF
             townSolids.SetParent(root, false);
             yield return null;
             Color grassA = H("6fc05a"), grassB = H("58a848");
-            // the job sites' lots (Harbour Heights, south of the ring road): their own lawns fill the holes
+            // the job sites' lots: their own lawns fill the holes
             var lots = SiteLots();
+            if (TownJobs)
+            {
+                // (the mountain stands on the town's own grass; only its rooms are cut out)
+                SiteFrame(18, out var gate, out _);
+                lots.Remove(SiteLotTown(18));
+                lots.Add(MM(gate.x - 62f, gate.z + 3f, gate.x + 57f, gate.z + 105f));
+            }
             yield return TownGround(root, lots);
             LoadProf.Mark("ground");
-            info.driveArea = Rect.MinMaxRect(HillX0 + 3f, TownJobs ? CoastZ - 4.5f : -75f,
-                (TownJobs ? SouthX1 : HillX1) - 3f, HillZ0 - 1f);
-            // invisible town limits (behind the tree line, across the forest hill in the north; the sea wall closes the
-            // south). Tall, so they hold on the hill too.
-            float zs = TownJobs ? CoastZ - 8f : -78f, zm = (zs + HillZ1) * 0.5f, zl = HillZ1 - zs, xm = (HillX0 + HillX1) * 0.5f,
-                xl = HillX1 - HillX0;
-            Wall(root, new Vector3(HillX0, 40, zm), new Vector3(1, 200, zl));
-            if (!TownJobs) Wall(root, new Vector3(HillX1, 40, zm), new Vector3(1, 200, zl));
-            else // the east side has a step: the zoo lies further out than the rest of the town
-            {
-                Wall(root, new Vector3(HillX1, 40, (SouthZ1 + HillZ1) * 0.5f), new Vector3(1, 200, HillZ1 - SouthZ1));
-                Wall(root, new Vector3((HillX1 + SouthX1) * 0.5f, 40, SouthZ1), new Vector3(SouthX1 - HillX1, 200, 1));
-                Wall(root, new Vector3(SouthX1, 40, (zs + SouthZ1) * 0.5f), new Vector3(1, 200, SouthZ1 - zs));
-            }
-            if (!TownJobs) Wall(root, new Vector3(xm, 40, -78), new Vector3(xl, 200, 1));
-            Wall(root, new Vector3(xm, 40, HillZ1), new Vector3(xl, 200, 1));
-            int nl = SpokenFor(Plan(), taken, keepFree);
-            // (the lots, not the roads)
-            lotRects.Clear();
-            lotRects.AddRange(taken.GetRange(0, nl));
+            info.driveArea = Rect.MinMaxRect(MapX0 + 40f, -386f, MapX1 - 60f, 420f);
+            Limits(root);
+            SpokenFor(taken, keepFree);
             var net = info.roads = Plan();
             Streets(root, info, net, rng);
             yield return null;
             StreetCollider(root, net);
             LoadProf.Mark("streets");
             yield return null;
-            if (TownJobs)
-            {
-                var shore = new GameObject("Shore").transform;
-                shore.SetParent(root, false);
-                shore.localPosition = new Vector3(0, HCoast, 0);
-                Coast(shore, new System.Random(rng.Next()));
-            }
+            yield return Coast(root, new System.Random(rng.Next()));
+            yield return Nursery(root, info);
             ShopLot(root, rng);
             LoadProf.Mark("coast+lot");
             Park(root, rng);
@@ -269,9 +233,6 @@ namespace TF
             yield return null;
             StreetFurniture(root, net, rng);
             LoadProf.Mark("furniture");
-            foreach (var st in StairTab) if (TownJobs || st.y > SouthZ - 20f) Stairway(st.x, st.y, st.z);
-            StreetEdges(net);
-            LoadProf.Mark("edges");
             yield return null;
             yield return TownFences(root);
             LoadProf.Mark("fences");
@@ -412,23 +373,8 @@ namespace TF
             ("THE WET NOSE VET", "f0e8e0", "3aa0a0"), ("GUPPY GROCER", "e8f0d8", "5aa03a"), ("SEA-QUENCE ARCADE", "d8d0f0", "8a3ae0"),
             ("BARNACLE BANK", "e8e4dc", "2a5a3a"), ("FLOUNDER FLOWERS", "f4e0e8", "e86aa0"), ("CORAL CUTS SALON", "f8e0d8", "ff7a6a"),
         };
-        static readonly string[] FlatWalls = { "e8dcc8", "d8c8b8", "cfd8e0", "e0d0c0", "c8d8c8", "e8e0d0", "d0c4d8" };
+        static readonly string[] FlatWalls = { "dcc39c", "c98f6e", "a6bccb", "d8b296", "adc4a2", "e2d2a8", "b9a6c4", "b06e58", "8db2b8",
+            "d8ccb8" };
 
-        /// <summary>The axis-aligned footprint of local bounds placed at a point with a yaw.</summary>
-        static Rect RectOf(Vector3 at, float yaw, float x0, float x1, float z0, float z1)
-        {
-            var q = Quaternion.Euler(0, yaw, 0);
-            float ax = float.MaxValue, az = float.MaxValue, bx = float.MinValue, bz = float.MinValue;
-            foreach (var x in new[] { x0, x1 })
-                foreach (var z in new[] { z0, z1 })
-                {
-                    var p = at + q * new Vector3(x, 0, z);
-                    ax = Mathf.Min(ax, p.x);
-                    az = Mathf.Min(az, p.z);
-                    bx = Mathf.Max(bx, p.x);
-                    bz = Mathf.Max(bz, p.z);
-                }
-            return Rect.MinMaxRect(ax, az, bx, bz);
-        }
     }
 }

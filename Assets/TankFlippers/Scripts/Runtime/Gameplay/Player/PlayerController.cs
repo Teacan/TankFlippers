@@ -75,7 +75,7 @@ namespace TF
             lastTs = World.I.TinyState(np.OwnerClientId);
         }
 
-        /// <summary>Moved along by something you stand on (a lift cabin).</summary>
+        /// <summary>Moved along by something you stand on.</summary>
         public void Carry(Vector3 d)
         {
             if (!cc.enabled) return;
@@ -282,6 +282,13 @@ namespace TF
                     var hs = tv.spec.size * 0.5f;
                     lp = new Vector3(Mathf.Clamp(at.x, -hs.x + mg, hs.x - mg), tv.WaterTopLocal - 2.0f / tv.K,
                         Mathf.Clamp(at.z, -hs.z + mg + tv.backInset, hs.z - mg));
+                    // (the door leads round through the rock: in behind the window, looking out at the visitors)
+                    if (tv.Rocky)
+                    {
+                        lp = new Vector3(0, lp.y, hs.z * 0.1f);
+                        yaw = tv.transform.eulerAngles.y;
+                        pitch = 8f;
+                    }
                 }
                 bool fellIn = (from == World.TinyFloor || from == 0 && big) && tv.InsideTank(transform.position, 0f);
                 if (fellIn)
@@ -307,7 +314,7 @@ namespace TF
                     Fx.Scale = 1f;
                     CamShake.Add(0.25f);
                 }
-                if (big) HUD.Toast("You're in! [Hold LMB] scrubs. To get out, swim up to the rim and press [E].", ToastKind.Good);
+                if (big) HUD.Toast("You're in! [Hold LMB] scrubs. To get out, swim up to the surface and press [E].", ToastKind.Good);
                 else HUD.Toast(
                     "Tiny diver! Swim with [W/S] [A/D] and the mouse, [Space] up, [Ctrl] down. [Hold LMB] scrubs, pulls snails, chips crust.",
                     ToastKind.Good);
@@ -365,6 +372,7 @@ namespace TF
         /// <summary>A free spot on the floor beside the tank, on the side nearest to the player.</summary>
         Vector3 OutsideOf(TankView tv)
         {
+            if (tv.bay != null) return tv.Hatch;
             if (tv.Giant) return GalleryOf(tv);
             var lp = tv.transform.InverseTransformPoint(transform.position);
             var half = tv.spec.size * 0.5f;
@@ -449,6 +457,16 @@ namespace TF
             swimVel = Vector3.Lerp(swimVel, wish + (wish.sqrMagnitude < 0.0001f ? Vector3.down * 0.012f * U : Vector3.zero), k);
             var p = transform.position + swimVel * dt;
             // stay inside the water: clear of the glass, above the gravel, the eye no higher than the surface
+            bool walled = tv.Rocky;
+            if (walled)
+            {
+                // (rock all round, arches and boulders in the middle: the head and the feet keep clear of it)
+                Vector3 was = p, head = Vector3.up * NetPlayer.EyeH * tinyS;
+                p = SeaCave.I.Room(p + head) - head;
+                p = SeaCave.I.Room(p + head * 0.2f, 0.3f) - head * 0.2f;
+                var push = p - was;
+                if (push.sqrMagnitude > 1e-8f && Vector3.Dot(swimVel, push) < 0) swimVel -= Vector3.Project(swimVel, push);
+            }
             var lp = tv.transform.InverseTransformPoint(p);
             var half = tv.spec.size * 0.5f;
             float m = 0.03f * L;
@@ -458,12 +476,12 @@ namespace TF
             float bottom = Mathf.Min(sb.min.y - 0.01f * L, top);
             var before = lp;
             lp.x = Mathf.Clamp(lp.x, -half.x + m, half.x - m);
-            lp.z = Mathf.Clamp(lp.z, -half.z + m + tv.backInset, half.z - m); // the rock wall stands at the back (-z)
+            lp.z = Mathf.Clamp(lp.z, -half.z + m + tv.backInset, half.z - m - (walled ? 0.4f / tv.K : 0)); // the rock wall stands at the back (-z)
             lp.y = Mathf.Clamp(lp.y, bottom, top);
             if (Mathf.Abs(before.x - lp.x) > 1e-5f) swimVel -= tv.transform.right * Vector3.Dot(swimVel, tv.transform.right);
             if (Mathf.Abs(before.z - lp.z) > 1e-5f) swimVel -= tv.transform.forward * Vector3.Dot(swimVel, tv.transform.forward);
             if (Mathf.Abs(before.y - lp.y) > 1e-5f) swimVel.y = 0;
-            AtSurface = lp.y >= top - 0.01f * L;
+            AtSurface = lp.y >= top - (walled ? 0.7f / tv.K : 0.01f * L);
             transform.position = tv.transform.TransformPoint(lp);
             Speed = swimVel.magnitude;
             Swimming = true;
@@ -597,7 +615,7 @@ namespace TF
             vel.x = hv.x;
                 vel.z = hv.z;
             if (grounded && vel.y < 0) vel.y = -2f;
-            if (grounded && In.GDown(Key.Space) && stunT <= 0 && !Frozen)
+            if (grounded && (In.GDown(Key.Space) || In.FakeJump) && stunT <= 0 && !Frozen)
             {
                 vel.y = 5.2f * Mathf.Sqrt(S);
                 Sfx.Play(SfxId.Jump, 0.4f, S < 0.5f ? 1.8f : 1f);

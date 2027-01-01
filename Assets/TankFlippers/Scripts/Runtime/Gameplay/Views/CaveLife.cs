@@ -1,3 +1,4 @@
+using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
 
@@ -8,7 +9,9 @@ namespace TF
     public sealed class CaveLife : MonoBehaviour
     {
         public const byte Front = 7, Peak = 8;
-        const float Far = 50f;
+        /// <summary>Nobody sees further than this inside, and this far from the gate its people and lamps can be seen.</summary>
+        const float Far = 50f, Outdoors = 170f;
+        public SeaCave cave;
 
         struct Thing { public Vector3 c; public float r; public Renderer mr; public Light lamp; public GameObject go; public byte zone;
             public bool on; }
@@ -27,7 +30,11 @@ namespace TF
         readonly HashSet<Renderer> own = new HashSet<Renderer>();
         Vector3 last = Vector3.one * 1e6f;
         Color sky, ground;
-        bool lit;
+        bool lit, within;
+        (Color sun, float k, Color sky, Color ground, float dim) place;
+        Transform placeOf;
+        /// <summary>The camera is in the cave.</summary>
+        public bool Within => within;
         /// <summary>How many things are drawn now, and how many there are (tests).</summary>
         public int Drawn { get; private set; }
         public int Count => things.Count;
@@ -125,25 +132,57 @@ namespace TF
             things.Add(new Thing { c = b.center, r = b.extents.magnitude, mr = go.GetComponent<Renderer>(), zone = zone, on = true });
 
         /// <summary>Everything under the root that nobody has spoken for yet: things and lamps.</summary>
-        public void Collect(HashSet<GameObject> done)
+        public IEnumerator Collect(HashSet<GameObject> done)
         {
-            foreach (var m in GetComponentsInChildren<Renderer>(true))
+            var mrs = GetComponentsInChildren<Renderer>(true);
+            yield return null;
+            int n = 0;
+            foreach (var m in mrs)
             {
-                if (own.Contains(m) || done.Contains(m.gameObject)) continue;
-                var c = Here(m.bounds.center);
-                things.Add(new Thing { c = c, r = m.bounds.extents.magnitude, mr = m, zone = c.z < 0.5f ? Front : Zone(c), on = true });
+                if (m == null || own.Contains(m) || done.Contains(m.gameObject)) continue;
+                var b = Local(m);
+                things.Add(new Thing { c = b.center, r = b.extents.magnitude, mr = m, zone = b.center.z < 0.5f ? Front : Zone(b.center), on = true });
+                if (++n % 100 == 0) yield return null;
             }
             foreach (var l in GetComponentsInChildren<UnityEngine.Light>(true))
             {
                 var c = Here(l.transform.position);
                 things.Add(new Thing { c = c, r = l.range, lamp = l, zone = c.z < 1.5f ? Front : Zone(c), on = true });
             }
+            last = Vector3.one * 1e6f;
+        }
+
+        /// <summary>Its box in the frame of the cave (which may stand turned round).</summary>
+        Bounds Local(Renderer m)
+        {
+            var b = m.localBounds;
+            var t = transform.worldToLocalMatrix * m.transform.localToWorldMatrix;
+            Vector3 c = t.MultiplyPoint3x4(b.center), e = b.extents, x = t.MultiplyVector(new Vector3(e.x, 0, 0)),
+                y = t.MultiplyVector(new Vector3(0, e.y, 0)), z = t.MultiplyVector(new Vector3(0, 0, e.z));
+            return new Bounds(c, 2f * new Vector3(Mathf.Abs(x.x) + Mathf.Abs(y.x) + Mathf.Abs(z.x), Mathf.Abs(x.y) + Mathf.Abs(y.y) + Mathf.Abs(z.y),
+                Mathf.Abs(x.z) + Mathf.Abs(y.z) + Mathf.Abs(z.z)));
+        }
+
+        readonly HashSet<GameObject> hidden = new HashSet<GameObject>();
+
+        /// <summary>Takes a thing out of the picture for good, or gives it back (the painted water where a real tank stands now).</summary>
+        public void Hide(GameObject go, bool hide)
+        {
+            if (hide) hidden.Add(go);
+            else hidden.Remove(go);
+            go.SetActive(!hide);
+        }
+
+        public void ShowAll()
+        {
+            foreach (var go in hidden) if (go != null) go.SetActive(true);
+            hidden.Clear();
         }
 
         // ------------------------------------------------------------------ what is in sight
         void Look(Vector3 eye)
         {
-            bool outside = eye.z < 3f;
+            bool outside = !within, near = outside && eye.sqrMagnitude < Outdoors * Outdoors && eye.z < 24f;
             byte here = Zone(eye);
             Drawn = 0;
             for (int i = 0; i < things.Count; i++)
@@ -151,13 +190,15 @@ namespace TF
                 var t = things[i];
                 bool on;
                 if (t.zone == Peak) on = outside;
-                else if (t.zone == Front) on = here == 0 && (outside || Mathf.Abs(eye.x) < 13f);
+                // (the rock face is seen from everywhere, its people and lamps only from nearby)
+                else if (t.zone == Front) on = outside ? near || t.mr != null && t.r > 4f : here == 0;
+                else if (outside) on = near && t.zone == 0 && (t.c - eye).magnitude - t.r < Far + 30f;
                 else
                 {
                     int d = Mathf.Abs(t.zone - here);
                     // (rock and lamps also two rooms on: through a gap one sees that far)
                     float far = t.go == null && d != 3 ? Far + 32f : d <= 1 || d == 5 ? Far : 0f;
-                    on = (outside ? t.zone == 0 : far > 0) && (t.c - eye).magnitude - t.r < far;
+                    on = far > 0 && (t.c - eye).magnitude - t.r < far;
                 }
                 if (on) Drawn++;
                 if (on == t.on) continue;
@@ -174,25 +215,53 @@ namespace TF
             var cam = PlayerController.Cam != null ? PlayerController.Cam : Boot.Cam;
             if (cam == null) return;
             var eye = Here(cam.transform.position);
-            if ((eye - last).sqrMagnitude > 1f)
+            bool inside = SeaCave.InRooms(eye);
+            if ((eye - last).sqrMagnitude > 1f || inside != within)
             {
                 last = eye;
+                if (inside != within) Cross(cam, inside);
                 Look(eye);
             }
+            foreach (var (s, vol) in sounds) if (s != null) s.volume = vol * Options.MasterVol * Options.SfxVol;
+            if (!within) return;
             var want = Light[Zone(eye)];
             float k = lit ? 1f - Mathf.Exp(-2.2f * Time.deltaTime) : 1f;
-            if (!lit || Mathf.Abs(sky.b - want.sky.b) + Mathf.Abs(sky.r - want.sky.r) + Mathf.Abs(sky.g - want.sky.g) > 0.002f)
+            if (lit && Mathf.Abs(sky.b - want.sky.b) + Mathf.Abs(sky.r - want.sky.r) + Mathf.Abs(sky.g - want.sky.g) < 0.002f) return;
+            lit = true;
+            sky = Color.Lerp(sky, want.sky, k);
+            ground = Color.Lerp(ground, want.ground, k);
+            Boot.SetLighting(new Color(0.75f, 0.88f, 1f), 0.05f, Boot.SunEuler, sky, ground);
+        }
+
+        /// <summary>Through the arch: in there the light is the cave's own, and nothing of the town is drawn behind the rock. Out here it is
+        /// again what the place had (unless that is a different place by now).</summary>
+        void Cross(Camera cam, bool inside)
+        {
+            within = inside;
+            var here = World.I != null ? World.I.root : null;
+            if (inside)
             {
-                lit = true;
-                sky = Color.Lerp(sky, want.sky, k);
-                ground = Color.Lerp(ground, want.ground, k);
-                Boot.SetLighting(new Color(0.75f, 0.88f, 1f), 0.05f, Boot.SunEuler, sky, ground);
+                place = Boot.Lighting;
+                placeOf = here;
+                lit = false;
             }
-            foreach (var (s, vol) in sounds) if (s != null) s.volume = vol * Options.MasterVol * Options.SfxVol;
+            else if (here == placeOf) Boot.Lighting = place;
+            cam.farClipPlane = inside ? 190f : Boot.Far;
+        }
+
+        void OnDisable()
+        {
+            if (!within) return;
+            within = false;
+            last = Vector3.one * 1e6f;
+            var cam = PlayerController.Cam != null ? PlayerController.Cam : Boot.Cam;
+            if (cam != null) cam.farClipPlane = Boot.Far;
         }
 
         void Update()
         {
+            // (behind the title screen there is time; in the game it takes a little of every frame until it is done)
+            if (!cave.Done) cave.Tick(World.I != null && World.I.synced ? 3f : 9f);
             float dt = Time.deltaTime, now = Time.time;
             foreach (var g in all)
             {

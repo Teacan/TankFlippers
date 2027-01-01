@@ -17,7 +17,7 @@ namespace TF
         /// <summary>Why this tank can't stand at <paramref name="worldPos"/> turned to <paramref name="yaw"/> (null: it can).</summary>
         public string TankMoveBlock(TankRt t, Vector3 worldPos, float yaw)
         {
-            if (t == null || !t.shop || locId != 0) return "Only display tanks in your shop can be moved";
+            if (t == null || !t.Display || locId != 0) return "Only display tanks in your shop can be moved";
             foreach (var kv in tiny) if (kv.Value.state == 3 && kv.Value.tank == t.id) return "Someone tiny is swimming in there!";
             var half = FootHalf(t.v.spec, yaw);
             var local = root.InverseTransformPoint(worldPos);

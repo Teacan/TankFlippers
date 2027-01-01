@@ -78,7 +78,12 @@ namespace TF
                     ? (bp < World.BucketLow ? "Bucket is empty: fill it with water first   " : "[E] Put fish in bucket   ")
                     : "") + "[RMB] Scoop fish out";
             }
-            else if (aimSell) { targetName = "Sell bin"; prompt = inNet > 0 ? "[E] Sell netted fish" : "Sell bin"; }
+            else if (aimSell)
+            {
+                bool tub = aimStation.id == 1;
+                targetName = tub ? "Sea Life Bay" : "Sell bin";
+                prompt = inNet > 0 ? "[E] Sell netted fish ($" + World.FishWorth(world.FishIn(FC.Net, (int)NetBoot.LocalId), tub) + ")" : tub ? "Bring fish in your net, a bucket or a bag" : "Sell bin";
+            }
             else if (aimPlayer != null && aimPlayer != np)
             {
                 targetName = aimPlayer.PlayerName;
@@ -143,7 +148,7 @@ namespace TF
                     var p = aimPoint;
                     Cmd(w => w.B(TF.Cmd.NetRelease).B(1).I(id).V(p));
                 }
-                else if (aimSell) { var p = aimPoint; Cmd(w => w.B(TF.Cmd.NetRelease).B(2).I(0).V(p)); }
+                else if (aimSell) { var p = aimPoint; int bin = aimStation.id; Cmd(w => w.B(TF.Cmd.NetRelease).B(2).I(bin).V(p)); }
             }
             if (In.RMBDown)
             {

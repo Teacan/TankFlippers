@@ -59,17 +59,6 @@ namespace TF
                         yield return Boot.Shot("dr" + loc.ToString("00") + "_" + k + "FBLR"[side]);
                     }
                 }
-                if (loc == 18 && pics)
-                {
-                    // the posters of the big halls, one by one
-                    int n = 0;
-                    foreach (Transform t in rt)
-                    {
-                        if (!t.name.StartsWith("Dress_")) continue;
-                        yield return LookFrom(t.TransformPoint(new Vector3(1.2f, -t.localPosition.y, 6f)), t.position);
-                        yield return Boot.Shot("dr18_p" + n++);
-                    }
-                }
                 Cmd(w => w.B(TF.Cmd.Abandon));
                 yield return new WaitForSeconds(2.6f);
             }

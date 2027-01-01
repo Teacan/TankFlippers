@@ -50,7 +50,6 @@ namespace TF
                 case Cmd.Install: OnInstall(from, r); break;
                 case Cmd.Bench: BenchCmd(from, r); break;
                 case Cmd.Tiny: TinyCmd(from, r); break;
-                case Cmd.Lift: LiftCmd(r); break;
                 case Cmd.Interact: OnInteract(from, r); break;
                 case Cmd.Buy:
                 {
@@ -318,7 +317,7 @@ namespace TF
             bool wash = (tb & 0x80) != 0;
             var type = (Water)(tb & 0x7f);
             NightNoise(3f, from);
-            if (!tanks.TryGetValue(tid, out var t)) return;
+            if (!tanks.TryGetValue(tid, out var t) || t.Pen) return; // (the tide does that)
             if (t.Dry || t.Land && wash)
             {
                 if (delta <= 0) return;
@@ -433,6 +432,11 @@ namespace TF
             if (!props.TryGetValue(id, out var p) || p.holder != from || p.def.cat != ItemCat.Equipment) return;
             if (!tanks.TryGetValue(tid, out var t)) return;
             int slot = (int)p.def.equip;
+            if (t.Pen)
+            {
+                S_Toast("The sea brings air, warmth and clean water by itself. No gear needed out here.", ToastKind.Info, from);
+                return;
+            }
             if (p.def.pond && !t.v.spec.Pond)
             {
                 S_Toast(p.def.name + " is outdoor gear for garden ponds: it doesn't fit a tank.", ToastKind.Warn, from);
@@ -954,7 +958,7 @@ namespace TF
         void OnSellTank(ulong from, R r)
         {
             int tid = r.I();
-            if (locId != 0 || !tanks.TryGetValue(tid, out var t) || !t.shop) return;
+            if (locId != 0 || !tanks.TryGetValue(tid, out var t) || !t.Display) return;
             if (CountFish(FC.Tank, tid) > 0)
             {
                 S_Toast("Take the fish out first!", ToastKind.Warn, from);

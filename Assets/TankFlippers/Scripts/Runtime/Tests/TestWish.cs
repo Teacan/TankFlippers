@@ -9,7 +9,7 @@ namespace TF
     {
         static bool wishBad;
         /// <summary>Bytes that version TF-1.0.25 added at the end of the Meta (colours, rewards, the special).</summary>
-        const int NewTail = 4 + 256 + 4 + 4;
+        const int NewTail = 4 + 256 + 4 + 4 + 4;
 
         static void WishCheck(string name, bool ok, string more = "")
         {

@@ -224,6 +224,7 @@ namespace TF
             {
                 if (!(r is MeshRenderer || r is SkinnedMeshRenderer)) continue;
                 if (r.GetComponentInParent<Moves>(true) != null) continue; // (it won't stay where it is)
+                if (SeaCave.I != null && SeaCave.I.root != null && r.transform.IsChildOf(SeaCave.I.root)) continue; // (CaveLife looks after the mountain)
                 var b = r.bounds;
                 float rad = b.extents.magnitude;
                 var c = b.center;

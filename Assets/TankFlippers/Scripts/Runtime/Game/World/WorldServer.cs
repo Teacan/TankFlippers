@@ -13,7 +13,7 @@ namespace TF
             NetCatch = 39, HoseGrab = 40, HoseDrop = 41, NpcGag = 42, Stomp = 43, Perk = 44, Scoop = 45, Pour = 46, Unfold = 47, Fold = 48,
             TableTurn = 49, Shelve = 50, BayBuy = 51, Night = 52, Unboard = 53, Poach = 54,
             VanSeat = 55, VanLeave = 56, VanPose = 57, VanHonk = 58, StoreBuy = 59, CustomOrder = 60, Bench = 61, Tiny = 62,
-            Bucket = 63, Mop = 64, Chest = 65, Heist = 66, Lift = 67, SetShelf = 68, PackShelf = 69, CareUse = 70, Look = 71, Backdrop = 72,
+            Bucket = 63, Mop = 64, Chest = 65, Heist = 66, SetShelf = 68, PackShelf = 69, CareUse = 70, Look = 71, Backdrop = 72,
             Mist = 73, Door = 74, Dial = 75, Price = 76, Vet = 77, Room = 78, CartSeat = 79, CartLeave = 80, CartPose = 81,
             CartPut = 82, CartHonk = 83, DexClaim = 84, Pet = 85, Nest = 86, FishLine = 91, Radio = 90;
     }
@@ -171,10 +171,11 @@ namespace TF
         }
 
         public FishRt S_SpawnFish(int sp, FC c, int cid, Vector3 pos, float sick = 0, bool dead = false, bool owned = true,
-            bool stolen = false, bool hot = false, byte young = 0)
+            bool stolen = false, bool hot = false, byte young = 0, bool bred = false)
         {
             int uid = nextFishId++;
-            E(Op.FishSpawn).I(uid).I(sp).B((byte)c).I(cid).V(pos).B((byte)(young << 4)).F(sick).Bo(dead).Bo(owned).Bo(stolen).Bo(hot);
+            E(Op.FishSpawn).I(uid).I(sp).B((byte)c).I(cid).V(pos).B((byte)(young << 4)).F(sick).Bo(dead).Bo(owned).Bo(stolen)
+                .B((byte)((hot ? 1 : 0) | (bred || young > 0 ? 2 : 0)));
             Commit();
             Dex(sp, 1);
             DexIfShop(sp, c, cid);
@@ -360,10 +361,14 @@ namespace TF
                 }
         }
 
+        /// <summary>How cloudy the water of a dirty tank at the Sea Life is.</summary>
+        const float ParkMurk = 0.38f;
+
         /// <summary>One tank for one server tick: pouring, clearing water, air, and the fish that live in it.</summary>
         void TickTank(TankRt t, float dt)
         {
             var rng = srng;
+            if (t.Pen) Tide(t, dt);
             bool filterOk = false;
             foreach (var p in props.Values)
                 if (p.tank == t.id && p.slot == (int)(t.Land ? EquipType.AirPump : EquipType.Filter) && !p.broken)
@@ -382,6 +387,8 @@ namespace TF
             }
             var lfx = Plants.In(this, t.id);
             float clearRate = (filterOk ? 0.004f : 0f) + 0.0025f * Plants.Stack(lfx[(int)PlantFx.ClearWater]);
+            // (behind the rock run the pumps of the Sea Life: whatever comes off the glass is soon out of the water)
+            if (t.v.bay != null && !t.shop) t.murk = Mathf.Min(t.murk, ParkMurk * (1f - t.v.panes[0].LayerClean01(0) * 0.6f - t.v.gravel.LayerClean01(0) * 0.4f));
             if (clearRate > 0 && t.level > 0.3f && t.murk > 0 && !Stale(t)) t.murk = Mathf.Max(0, t.murk - dt * clearRate);
             t.plantAir = 1f + 0.8f * Plants.Stack(lfx[(int)PlantFx.MoreAir]);
             t.plantHeal = 1f + 1.5f * Plants.Stack(lfx[(int)PlantFx.Healing]);

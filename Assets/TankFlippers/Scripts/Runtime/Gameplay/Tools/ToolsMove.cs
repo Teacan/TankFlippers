@@ -24,7 +24,7 @@ namespace TF
         bool MoveOffer(TankRt t, float dt)
         {
             var w = World.I;
-            if (w == null || w.locId != 0 || !t.shop) return false;
+            if (w == null || w.locId != 0 || !t.Display) return false;
             prompt2 = Lines(prompt2, "[Hold F] Move this tank");
             if (In.Key(Key.F))
             {

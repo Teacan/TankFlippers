@@ -11,8 +11,12 @@ namespace TF
             switch (st.kind)
             {
                 case IK.Van:
+                    if (world.locId == 0 && held != null && held.def.model == PM.Bucket && world.CountFish(FC.Bucket, held.id) > 0)
+                        return "Bag the fish for the road (" + world.CountFish(FC.Bucket, held.id) + ")";
                     if (world.locId == 0 && held != null)
                         return "Stash the " + (held.def.id == ItemDB.CustomTank ? "custom tank" : Workshop.Name(held)) + " in the van";
+                    if (world.locId == 0 && world.vanCargoCount > 0 && world.VanAtNursery)
+                        return "Take something out of the van (" + world.vanCargoCount + " in the back)";
                     if (world.locId == 0)
                         return Meta.I.job != null
                             ? "Drive to: " + Meta.I.job.title
@@ -34,7 +38,10 @@ namespace TF
                     if (held != null && held.def.model != PM.Bucket) return "Put the " + Workshop.Name(held) + " in the van";
                     if (!string.IsNullOrEmpty(world.jobOut)) return "Put back first: " + world.jobOut;
                     return "Finish job & drive home (" + Mathf.RoundToInt(world.JobCompletion() * 100) + "% done)";
+                case IK.Pen:
+                    return SeaPen.Has(Meta.I, st.id) ? SeaPen.Name(st.id) : "Rent " + SeaPen.Name(st.id).ToLowerInvariant() + " ($" + SeaPen.Price(Meta.I) + ")";
                 case IK.SellBin:
+                    if (st.id == 1) return TubPrompt(held);
                     if (held != null) return "Sell " + held.def.name + " for $" + SellPrice(held);
                     return "Sell bin (hold an item, or E with fish in the net)";
                 case IK.Trash: return held != null ? "Trash " + held.def.name : "Trash can";
@@ -46,7 +53,6 @@ namespace TF
                             : "Service the " + held.def.name + " (take it apart, clean it)") + " (Spare Parts Kits: " + Meta.I.supplies[1]
                             + ")";
                     return "Repair bench: bring broken equipment and take it apart here";
-                case IK.Lift: return ParkView.LiftPrompt(st.id);
                 case IK.Computer: return "Use shop PC";
                 case IK.StoreItem:
                 case IK.StoreFish: return TownView.BuyPrompt(st.id, held);
@@ -88,6 +94,19 @@ namespace TF
             }
         }
 
+        static string TubPrompt(PropRt held)
+        {
+            var world = World.I;
+            if (held != null && held.def.model == PM.Bucket)
+            {
+                var l = world.FishIn(FC.Bucket, held.id).FindAll(f => f.a.sp.critter == null && f.a.state != FishState.Dead);
+                if (l.Count > 0) return "Sell " + l.Count + " fish to Sea Life Bay ($" + World.FishWorth(l, true) + ")";
+            }
+            if (held != null && held.def.model == PM.FishBag)
+                return "Sell the bag to Sea Life Bay ($" + SeaPen.Worth(FishDB.Get(held.content), false, false, Meta.I.day) * Mathf.Max(1, held.count) + ")";
+            return "Sea Life Bay buys fish (net, bucket or bag)";
+        }
+
         static int SellPrice(PropRt held)
         {
             if (held.def.cat == ItemCat.Equipment) return held.broken ? Mathf.Max(5, held.def.price / 10) : held.def.price * 6 / 10;
@@ -98,6 +117,20 @@ namespace TF
             return 1;
         }
 
+        static string PenInfo(int n)
+        {
+            var m = Meta.I;
+            if (SeaPen.Has(m, n))
+            {
+                var t = SeaPens.Rented(n);
+                int k = t != null ? World.I.CountAlive(t.id) : 0;
+                return k == 0 ? "Salt water. Two grown-ups of one kind, and the rest is up to them" : k + " of " + SeaPen.Cap + " fish"
+                    + (t.eggs != null ? ", and eggs!" : "");
+            }
+            return m.Level < SeaPen.Level(m) ? "From level " + SeaPen.Level(m) + " (you are level " + m.Level + ")"
+                : "4,400 gallons of open sea: always clean, warm and full of air. Made for families";
+        }
+
         /// <summary>Second prompt line in the town stores (price, level, what happens).</summary>
         string StoreInfo(Interact st)
         {
@@ -105,6 +138,8 @@ namespace TF
             {
                 case IK.StoreItem:
                 case IK.StoreFish: return TownView.BuyInfo(st.id);
+                case IK.Pen: return PenInfo(st.id);
+                case IK.SellBin: return st.id == 1 ? "Born in one of your tanks: worth more than in any shop" : "";
                 case IK.Radio:
                     return Radio.HasSong
                         ? "On air: " + Radio.Song.title + " by " + Radio.Song.artist + " · stations on your phone, [M] = off"
@@ -123,13 +158,6 @@ namespace TF
         {
             switch (st.kind)
             {
-                case IK.Lift:
-                {
-                    byte li = (byte)(st.id >> 2), lu = ParkView.LiftWant(st.id);
-                    Cmd(w => w.B(TF.Cmd.Lift).B(li).B(lu));
-                    Sfx.Play(SfxId.Click, 0.6f);
-                    return;
-                }
                 case IK.Radio:
                     if (!Radio.On) Radio.On = true; else Radio.Send(Radio.CmdNext);
                     if (vm) vm.Kick(0.3f);

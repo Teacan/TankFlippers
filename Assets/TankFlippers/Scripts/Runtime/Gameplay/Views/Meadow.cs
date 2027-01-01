@@ -71,6 +71,16 @@ namespace TF
             if (!On || SystemInfo.graphicsDeviceType == GraphicsDeviceType.Null || !SystemInfo.supportsComputeShaders) return;
             var m = root.gameObject.AddComponent<Meadow>();
             m.Collect(root);
+            if (SeaCave.I != null && SeaCave.I.MountainDone) m.Also(SeaCave.I.Ground);
+        }
+
+        /// <summary>Something has been put on the ground later on: no grass there from now on.</summary>
+        public void Also(IEnumerable<MeshRenderer> more)
+        {
+            foreach (var r in more) if (r != null) Take(r);
+            asking = have = false;
+            asked = -999f;
+            askedAt = Vector2.one * 1e8f;
         }
 
         /// <summary>How many plants stand there now (tests).</summary>
@@ -119,26 +129,32 @@ namespace TF
             if (shader == null) shader = Resources.Load<Shader>("Shaders/TF_Grass");
             var van = root.Find("Van");
             var trailer = root.Find("WaterTrailer");
+            var cave = SeaCave.I != null ? SeaCave.I.root : null;
             foreach (var r in root.GetComponentsInChildren<MeshRenderer>())
             {
                 var t = r.transform;
-                if (!r.enabled || van != null && t.IsChildOf(van) || trailer != null && t.IsChildOf(trailer)) continue;
-                var f = r.GetComponent<MeshFilter>();
-                if (f == null || f.sharedMesh == null) continue;
-                // (grass may stand between flowers and toadstools; the bushes count once)
-                var many = r.GetComponent<Detail>();
-                if (many != null && many.lod != Detail.Near && !many.solid) continue;
-                var mats = r.sharedMaterials;
-                for (int s = 0; s < mats.Length && s < f.sharedMesh.subMeshCount; s++)
-                {
-                    var m = mats[s];
-                    if (m == null) continue;
-                    int kind = Locations.LawnKind(m);
-                    if (kind == 3) continue; // the far hills
-                    pieces.Add(new Piece { mesh = f.sharedMesh, sub = s, at = t.localToWorldMatrix, b = r.bounds,
-                        lawn = kind > 0 ? LawnMat(m, kind) : null,
-                        water = m.shader == Mats.WaterShader });
-                }
+                if (r.enabled && !(cave != null && t.IsChildOf(cave)) && !(van != null && t.IsChildOf(van))
+                    && !(trailer != null && t.IsChildOf(trailer))) Take(r);
+            }
+        }
+
+        void Take(MeshRenderer r)
+        {
+            var f = r.GetComponent<MeshFilter>();
+            if (f == null || f.sharedMesh == null) return;
+            // (grass may stand between flowers and toadstools; the bushes count once)
+            var many = r.GetComponent<Detail>();
+            if (many != null && many.lod != Detail.Near && !many.solid) return;
+            var mats = r.sharedMaterials;
+            for (int s = 0; s < mats.Length && s < f.sharedMesh.subMeshCount; s++)
+            {
+                var m = mats[s];
+                if (m == null) continue;
+                int kind = Locations.LawnKind(m);
+                if (kind == 3) continue; // the far hills
+                pieces.Add(new Piece { mesh = f.sharedMesh, sub = s, at = r.transform.localToWorldMatrix, b = r.bounds,
+                    lawn = kind > 0 ? LawnMat(m, kind) : null,
+                    water = m.shader == Mats.WaterShader });
             }
         }
 

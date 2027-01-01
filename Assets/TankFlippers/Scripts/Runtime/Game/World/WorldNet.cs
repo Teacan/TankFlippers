@@ -378,7 +378,7 @@ namespace TF
             {
                 shopperTimer = 22f + (float)srng.NextDouble() * 20f;
                 var candidates = new List<TankRt>();
-                foreach (var t in tanks.Values) if (t.shop && CountFish(FC.Tank, t.id) > 0) candidates.Add(t);
+                foreach (var t in tanks.Values) if (t.Display && CountFish(FC.Tank, t.id) > 0) candidates.Add(t);
                 // gear on the sales shelf draws its own shoppers
                 var wares = WaresForSale(false);
                 shopperTimer *= Mathf.Lerp(1f, 0.6f, wares.Count / 10f); // a well-stocked shop gets talked about
@@ -516,7 +516,7 @@ namespace TF
             {
                 shopperTimer = Mathf.Min(shopperTimer, 4f);
                 bool goods = WaresForSale(false).Count > 0;
-                foreach (var t in tanks.Values) goods |= t.shop && CountFish(FC.Tank, t.id) > 0;
+                foreach (var t in tanks.Values) goods |= t.Display && CountFish(FC.Tank, t.id) > 0;
                 S_Toast(goods ? "The shop is open! Customers are on their way."
                     : "The shop is open, but there is nothing to buy: fill a display tank or the sales shelf.",
                     goods ? ToastKind.Good : ToastKind.Warn);

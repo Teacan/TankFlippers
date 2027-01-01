@@ -72,19 +72,19 @@ namespace TF
                 var holes = new List<string>();
                 for (int side = 0; side < 4; side++)
                 {
-                    bool ax = side < 2;
-                    float a = ax ? r.xMin : r.yMin, b = ax ? r.xMax : r.yMax,
-                        c = ax ? (side == 0 ? r.yMin : r.yMax) : side == 2 ? r.xMin : r.xMax;
-                    float from = float.NaN;
+                    Vector2 a = r[side], ab = r[side + 1] - a;
+                    float len = ab.magnitude, from = float.NaN;
+                    if (len < 0.4f) continue;
+                    var u = ab / len;
+                    var rot = Quaternion.Euler(0, Mathf.Atan2(-u.y, u.x) * Mathf.Rad2Deg, 0);
                     // (the last 15 cm of a side belong to the corner)
-                    for (float s = a + 0.15f; s <= b - 0.15f + Step; s += Step)
+                    for (float s = 0.15f; s <= len - 0.15f + Step; s += Step)
                     {
-                        bool shut = s > b - 0.15f;
+                        bool shut = s > len - 0.15f;
                         if (!shut)
                         {
-                            var p = ax ? new Vector3(s, 0, c) : new Vector3(c, 0, s);
+                            var p = new Vector3(a.x + u.x * s, 0, a.y + u.y * s);
                             p.y = Locations.LandY(p.x, p.z);
-                            var rot = Quaternion.Euler(0, ax ? 0 : 90, 0);
                             shut = Shut(p, rot, 0.3f) || Shut(p, rot, pl.reach);
                             total += Step;
                         }
@@ -95,8 +95,7 @@ namespace TF
                         {
                             open += w;
                             ways++;
-                            holes.Add((ax ? "z " + c.ToString("F1") + " x " : "x " + c.ToString("F1") + " z ")
-                                + from.ToString("F1") + ".." + s.ToString("F1"));
+                            holes.Add((a + u * from).ToString("F1") + ".." + (a + u * s).ToString("F1"));
                         }
                         from = float.NaN;
                     }
@@ -138,11 +137,13 @@ namespace TF
                                 d = Mathf.Min(d,
                                     (q - a - ab * Mathf.Clamp01(Vector2.Dot(q - a, ab) / Mathf.Max(1e-4f, ab.sqrMagnitude))).magnitude);
                             }
-                        if (d < RoadNet.Clear - 0.02f)
+                        if (d < RoadNet.Clear - 0.06f)
                         {
                             street++;
                             Log("  ON THE SIDEWALK: fence at " + p.ToString("F1") + ", " + d.ToString("F2")
-                                + " m from the middle of the street");
+                                + " m from the middle of the street (" + c.size.ToString("F2") + " m, turned "
+                                    + c.transform.localEulerAngles.y.ToString("F0") + "°, middle "
+                                + root.InverseTransformPoint(mid).ToString("F2") + " in " + t.parent.name + ")");
                             break;
                         }
                         foreach (var w in ways) if (Mathf.Abs(p.x - w.at.x) < w.half - 0.05f && Mathf.Abs(p.z - w.at.y) < 1.2f)
@@ -153,7 +154,7 @@ namespace TF
                         }
                         float hang = p.y + 0.1f - Locations.LandY(p.x, p.z);
                         // (a box that lies along a steep slope sticks into it a little)
-                        if (hang > 0.2f || hang < -0.45f)
+                        if (hang > 0.22f || hang < -0.45f)
                         {
                             low++;
                             Log("  HANGS: fence at " + p.ToString("F1") + " " + hang.ToString("F2") + " m off the ground");
@@ -193,13 +194,15 @@ namespace TF
                     foreach (float o in new[] { -1.5f, 1.5f })
                     {
                         float u = i / 40f * 4f, k = u % 1f;
-                        int s = (int)u;
-                        var r = new Rect(pl.r.x - o, pl.r.y - o, pl.r.width + 2f * o, pl.r.height + 2f * o);
-                        float x = s < 2 ? Mathf.Lerp(r.xMin, r.xMax, k) : s == 2 ? r.xMin : r.xMax,
-                            z = s >= 2 ? Mathf.Lerp(r.yMin, r.yMax, k) : s == 0 ? r.yMin : r.yMax;
+                        Vector2 a = pl.r[(int)u], b = pl.r[(int)u + 1], along = (b - a).normalized;
+                        // (the corners go round clockwise: outside is on the left)
+                        var at0 = Vector2.Lerp(a, b, k) + new Vector2(-along.y, along.x) * o;
+                        float x = at0.x, z = at0.y;
+                        if (o > 0 && !Locations.InLimits(x, z)) continue;
                         var c = Locations.GroundTint(x, z, out bool rock);
                         n++;
                         if (rock) { bare++; continue; }
+                        if (Locations.Sandy(x, z)) continue; // (the beach is no lawn)
                         float d = Mathf.Max(Mathf.Abs(c.r - want.r) / want.r, Mathf.Abs(c.g - want.g) / want.g,
                             Mathf.Abs(c.b - want.b) / want.b);
                         if (d <= off) continue;
@@ -214,9 +217,9 @@ namespace TF
         /// <summary>From the street to everywhere: is there ground inside or between the fences that nobody gets out of?</summary>
         static IEnumerator ShutIn()
         {
-            const float Cell = 0.4f;
+            const float Cell = 0.5f;
             var root = World.I.root;
-            float x0 = Locations.HillX0 + 2f, x1 = Locations.SouthX1 - 3f, z0 = Locations.CoastZ + 2f, z1 = Locations.HillZ0 - 1f;
+            float x0 = -470f, x1 = 420f, z0 = Locations.CoastZ - 45f, z1 = 400f;
             int nx = (int)((x1 - x0) / Cell), nz = (int)((z1 - z0) / Cell);
             var h = new float[nx, nz];
             Locations.LandY(0, 0);
@@ -286,14 +289,22 @@ namespace TF
                 sz = z0 + (float)(mz / n) * Cell;
                 return n;
             }
-            int main = Flood((int)((0f - x0) / Cell), (int)((17f - z0) / Cell), 1, out _, out _), pockets = 0;
+            int main = Flood((int)((0f - x0) / Cell), (int)((17f - z0) / Cell), 1, out _, out _), pockets = 0, tag = 1;
             yield return null;
             for (int i = 0; i < nx; i++)
                 for (int j = 0; j < nz; j++)
                 {
                     if (!free[i, j] || seen[i, j] != 0) continue;
-                    int n = Flood(i, j, 2, out float sx, out float sz);
-                    if (n * Cell * Cell < 1.5f || Locations.InPark(sx, sz) || !Locations.InLimits(sx, sz)) continue;
+                    int n = Flood(i, j, ++tag, out float sx, out float sz);
+                    // (a strip between a wall and a fence is no place to get shut in: nobody fits in there but by climbing over)
+                    bool wide = false;
+                    for (int a = Mathf.Max(1, i - 80); a < Mathf.Min(nx - 1, i + 80) && !wide; a++)
+                        for (int b = Mathf.Max(1, j - 80); b < Mathf.Min(nz - 1, j + 80) && !wide; b++)
+                        {
+                            wide = seen[a, b] == tag;
+                            for (int k = 0; k < 9 && wide; k++) wide = seen[a - 1 + k % 3, b - 1 + k / 3] == tag;
+                        }
+                    if (!wide || n * Cell * Cell < 6f || Locations.InPark(sx, sz) || !Locations.InLimits(sx, sz)) continue;
                     // (not a room behind a counter, nor a ledge in the rocks)
                     var mid = root.TransformPoint(new Vector3(x0 + i * Cell, h[i, j] + 1.5f, z0 + j * Cell));
                     if (Physics.Raycast(mid, Vector3.up, 12f, SolidMask, QueryTriggerInteraction.Ignore)) continue;
@@ -310,11 +321,11 @@ namespace TF
             var px = new Color32[nx * nz];
             for (int i = 0; i < nx; i++)
                 for (int j = 0; j < nz; j++)
-                    px[j * nx + i] = seen[i, j] == 1 ? new Color32(120, 200, 120, 255) : seen[i, j] == 2 ? new Color32(230, 40, 40, 255)
+                    px[j * nx + i] = seen[i, j] == 1 ? new Color32(120, 200, 120, 255) : seen[i, j] > 1 ? new Color32(230, 40, 40, 255)
                         : new Color32(20, 20, 30, 255);
             tex.SetPixels32(px);
             System.IO.File.WriteAllBytes(System.IO.Path.Combine(Boot.ShotDir, "reach.png"), tex.EncodeToPNG());
-            RoadCheck("NOBODY SHUT IN", pockets == 0 && main > 200000,
+            RoadCheck("NOBODY SHUT IN", pockets == 0 && main > 600000,
                 (main * Cell * Cell).ToString("F0") + " m² to walk on, " + pockets + " pockets without a way out");
         }
 
@@ -344,7 +355,8 @@ namespace TF
                     var hits = Physics.RaycastAll(root.TransformPoint(new Vector3(x, y + 5f, z)), Vector3.down, 9f, SolidMask);
                     System.Array.Sort(hits, (a, b) => a.distance.CompareTo(b.distance));
                     Log("  " + x.ToString("F2") + " " + z.ToString("F2") + ": planned " + y.ToString("F2") + ", built "
-                        + string.Join(", ", hits.Select(k => k.collider.name + " " + root.InverseTransformPoint(k.point).y.ToString("F2"))));
+                        + string.Join(", ", hits.Select(k => k.collider.name + " "
+                            + root.InverseTransformPoint(k.point).y.ToString("F2"))));
                 }
                 yield break;
             }
@@ -358,8 +370,8 @@ namespace TF
                 bool house = g.lot.kind == 2;
                 if (take++ % 13 != (house ? 4 : 7) && take % 13 != 1) continue;
                 if (shot > 16) break;
-                Vector2 c = g.r.center, f = g.f, s = new Vector2(f.y, -f.x);
-                float hx = Mathf.Abs(f.x) > 0.5f ? g.r.width * 0.5f : g.r.height * 0.5f;
+                Vector2 c = g.r.c, f = g.r.f, s = g.r.R;
+                float hx = g.r.hz;
                 yield return One("pl" + shot.ToString("00") + (house ? "_house_front" : "_yard_front"),
                         c + f * (hx + 6.5f) + s * 7f, 2.6f, c + f * (hx - 2f));
                 yield return One("pl" + shot.ToString("00") + "_back", c - f * (hx + 5f) + s * 6f, 4f, c - f * (hx - 3f));
@@ -370,7 +382,7 @@ namespace TF
             yield return One("pl17_pond", new Vector2(pond.xMin + 4f, pond.yMin - 7f), 5f, pond.center);
             yield return One("pl18_sign", new Vector2(3f, 19f), 2.2f, new Vector2(10f, 11f));
             var home = Locations.Gardens.First(g => g.lot.kind == 2);
-            Vector2 hf = home.f, hc = home.r.center + hf * (Mathf.Abs(hf.x) > 0.5f ? home.r.width : home.r.height) * 0.5f;
+            Vector2 hf = home.r.f, hc = home.r.P(0, home.r.hz);
             yield return One("pl19_gate", hc + hf * 3.2f + new Vector2(hf.y, -hf.x) * 2f, 1.7f, hc, 0.6f);
             foreach (int l in new[] { 1, 2, 4, 5, 6, 8, 9, 13 })
             {

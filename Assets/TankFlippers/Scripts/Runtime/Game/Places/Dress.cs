@@ -117,7 +117,6 @@ namespace TF
                     break;
                 case 16: DressManor(Hall(11f, 8f, 5f)); break;
                 case 17: DressZoo(Hall(14f, 10f, 6f)); break;
-                case 18: DressPark(root); break;
                 default:
                     DressSplash(Hall(12f, 10f, 8f), In(RoomKind.Lockers), In(RoomKind.Showers), In(RoomKind.Snacks), In(RoomKind.FirstAid));
                     break;
@@ -321,15 +320,6 @@ namespace TF
                 .Pic(Left, -1.6f, 2.3f, "landchart", 1.5f, Frame.Poster).Pic(Right, 0.75f, 2.3f, "fishchart", 1.5f, Frame.Poster)
                 .Pic(Front, 8.6f, 2.5f, "frogking", 1.1f, Frame.Gilt).Pic(Right, -7.7f, 1.75f, "eotm", 0.46f, Frame.Wood)
                 .Pic(Back, -9.75f, 2.2f, "family", 0.44f, Frame.Wood);
-        }
-
-        static void DressPark(Transform root)
-        {
-            var hall = new Dresser { root = root, x0 = -26f, x1 = 26f, z0 = -38.5f, z1 = 2f, h = 17f };
-            hall.Pic(Front, 19.3f, 3.4f, "dive", 3.4f, Frame.Poster).Pic(Front, -19.3f, 3.4f, "bay", 3.4f, Frame.Poster)
-                .Pic(Front, 23.2f, 3.4f, "fishchart", 3.4f, Frame.Poster).Pic(Front, -23.2f, 3.4f, "landchart", 3.4f, Frame.Poster);
-            var tunnel = new Dresser { root = root, x0 = -56f, x1 = -28f, z0 = -38.5f, z1 = 2f, h = 11.5f };
-            tunnel.Pic(Front, -51.5f, 3.2f, "surf", 3.0f, Frame.Poster).Pic(Front, -32.5f, 3.2f, "bmovie", 3.0f, Frame.Poster);
         }
     }
 }

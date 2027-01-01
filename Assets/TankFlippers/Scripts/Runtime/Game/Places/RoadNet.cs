@@ -10,13 +10,16 @@ namespace TF
     public class RoadNet
     {
         public const float Half = 3.5f, Walk = 1.8f, LaneOff = 1.75f, Clear = Half + Walk, StopAt = 9.2f;
+        /// <summary>The circle at the end of a dead end.</summary>
+        public const float EndR = 8f;
 
         public class Node
         {
             public Vector3 p;
             public bool lights;          // a crossing with traffic lights
-            public float round;          // > 0: a roundabout of this radius
+            public float round;          // > 0: a roundabout of this radius, or the circle at the end of a dead end
             public readonly List<int> edges = new List<int>();
+            public bool End => edges.Count == 1;
         }
 
         public class Edge
@@ -27,6 +30,8 @@ namespace TF
             public float[] cum;
             public float len, speed = 9f;
             public Vector2 min, max;     // plan bounds
+            public string name;          // the street it belongs to
+            public bool country;         // a road through the open land: no houses, no lamps
         }
 
         /// <summary>A drivable piece: a lane along a road or a turn through a junction.</summary>
@@ -68,6 +73,8 @@ namespace TF
                 var mid = new List<Vector3>();
                 for (int i = 1; i < e.pts.Length - 1; i++) mid.Add(f(e.pts[i]));
                 var ne = n.edges[n.AddEdge(e.a, e.b, mid, e.speed)];
+                ne.name = e.name;
+                ne.country = e.country;
                 ne.flat = new Vector3[e.flat.Length];
                 for (int i = 0; i < e.flat.Length; i++) ne.flat[i] = f(e.flat[i]);
             }
@@ -84,10 +91,10 @@ namespace TF
             return n.round > 0 ? n.round + 3.5f : n.edges.Count >= 3 ? 10f : 0f;
         }
 
-        /// <summary>Gives a road its height profile: level at its junctions, straight grades between the keys (pairs of
-        /// plan distance from node a and height; a negative distance counts back from node b), eased in and out.
-        /// The centre line is cut finer where it isn't level.</summary>
-        public void Grade(int edge, params float[] keys)
+        /// <summary>Gives a road its height profile: level at its junctions, one even grade between them (or between two
+        /// points of it: metres from node a, less than 0 = from node b), eased in and out. The centre line is cut finer where it
+        /// bends up or down.</summary>
+        public void Grade(int edge, float from = 0f, float to = 0f)
         {
             var e = edges[edge];
             var f = e.flat;
@@ -96,17 +103,8 @@ namespace TF
             for (int i = 1; i < f.Length; i++)
                 cum[i] = cum[i - 1] + Vector2.Distance(new Vector2(f[i].x, f[i].z), new Vector2(f[i - 1].x, f[i - 1].z));
             float len = cum[f.Length - 1];
-            var k = new List<Vector2> { new Vector2(Level(e.a) + Round, ha) };
-            for (int i = 0; i + 1 < keys.Length; i += 2) k.Add(new Vector2(keys[i] < 0 ? len + keys[i] : keys[i], keys[i + 1]));
-            k.Add(new Vector2(len - Level(e.b) - Round, hb));
-            k.Sort((p, q) => p.x.CompareTo(q.x));
-            float Lin(float s)
-            {
-                if (s <= k[0].x) return k[0].y;
-                for (int i = 0; i + 1 < k.Count; i++) if (s <= k[i + 1].x)
-                    return Mathf.Lerp(k[i].y, k[i + 1].y, (s - k[i].x) / Mathf.Max(0.01f, k[i + 1].x - k[i].x));
-                return k[k.Count - 1].y;
-            }
+            float s0 = from != 0 ? from : Level(e.a) + Round, s1 = to > 0 ? to : to < 0 ? len + to : len - Level(e.b) - Round;
+            float Lin(float s) => Mathf.Lerp(ha, hb, (s - s0) / Mathf.Max(0.01f, s1 - s0));
             float H(float s)
             {
                 float t = 0;
@@ -122,7 +120,7 @@ namespace TF
                 for (int j = 1; j < n; j++)
                 {
                     float s = cum[i] + seg * j / n;
-                    if (Mathf.Abs(H(s - 2.2f) - H(s)) < 1e-4f && Mathf.Abs(H(s + 2.2f) - H(s)) < 1e-4f) continue; // level here
+                    if (Mathf.Abs(H(s - 2.2f) + H(s + 2.2f) - 2f * H(s)) < 1e-4f) continue; // straight here
                     var p = Vector3.Lerp(f[i], f[i + 1], (float)j / n);
                     p.y = H(s);
                     l.Add(p);

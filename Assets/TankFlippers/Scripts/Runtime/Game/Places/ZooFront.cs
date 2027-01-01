@@ -12,8 +12,40 @@ namespace TF
         public static readonly Vector3 CartRow = new Vector3(-20.6f, 0, DropZ + 2.0f);
         public const float CartPitch = 2.4f, CartRowYaw = -90f;
 
+        /// <summary>A flag on its pole, waving.</summary>
+        static void Flag(Transform root, Vector3 at, Color32 c)
+        {
+            var p = new MB();
+            p.Cylinder(Vector3.zero, 6.4f, 0.06f, 0.045f, 8, C("d4dce2"));
+            p.Sphere(new Vector3(0, 6.45f, 0), 0.1f, C("ffd23f"), 6, 8);
+            EnvArt.Obj("FlagPole", p, root, at, 0, false);
+            var f = new MB();
+            var a = new List<Vector3>();
+            var b = new List<Vector3>();
+            var ca = new List<Color32>();
+            var cb = new List<Color32>();
+            for (int i = 0; i <= 8; i++)
+            {
+                float u = i / 8f;
+                a.Add(new Vector3(0, -0.12f * u * u, -u * 1.9f));
+                b.Add(new Vector3(0, -1.15f - 0.2f * u * u, -u * 1.9f));
+                ca.Add(c);
+                cb.Add(Mats.Shade(c, 0.86f));
+            }
+            f.Strip(a, b, ca, cb);
+            var go = EnvArt.Obj("Flag", f, root, at + new Vector3(0, 6.3f, 0), 70f, false);
+            var mpb = new MaterialPropertyBlock();
+            mpb.SetFloat(Mats._SwimAmp, 0.22f);
+            mpb.SetFloat(Mats._SwimFreq, 3.2f);
+            mpb.SetFloat(Mats._SwimSpeed, 5f);
+            mpb.SetFloat(Mats._SwimPhase, at.x);
+            mpb.SetFloat(Mats._SwimHead, 0f);
+            mpb.SetFloat(Mats._SwimTail, -1.9f);
+            go.GetComponent<MeshRenderer>().SetPropertyBlock(mpb);
+        }
+
         // ------------------------------------------------------------------ gate, huts, the hedge along the street
-        static void ZooEntrance(Transform root, System.Random r, ParkView pv)
+        static void ZooEntrance(Transform root, System.Random r)
         {
             ZooGate(root, r);
             ZooHut(root, new Vector3(10.2f, 0, ZooGateZ - 0.6f), 0, "TICKETS", C("c8402e"));
@@ -31,8 +63,8 @@ namespace TF
                 HouseArt.Flowers(fl, new Vector3(s * 20.6f, 0, hz + 0.9f), 17f, 0.8f, r);
                 HouseArt.Flowers(fl, new Vector3(s * 46.5f, 0, hz + 0.9f), 24f, 0.8f, r);
                 EnvArt.Obj("FrontFlowers", fl, root, Vector3.zero, 0, false);
-                for (int i = 0; i < 4; i++) pv.Flag(new Vector3(s * (14.4f + i * 4.6f), 0, hz + 1.4f), fcs[(i + (s > 0 ? 2 : 0)) % 4]);
-                for (int i = 0; i < 4; i++) pv.Flag(new Vector3(s * (38.4f + i * 5.6f), 0, hz + 1.4f), fcs[(i + (s > 0 ? 3 : 1)) % 4]);
+                for (int i = 0; i < 4; i++) Flag(root, new Vector3(s * (14.4f + i * 4.6f), 0, hz + 1.4f), fcs[(i + (s > 0 ? 2 : 0)) % 4]);
+                for (int i = 0; i < 4; i++) Flag(root, new Vector3(s * (38.4f + i * 5.6f), 0, hz + 1.4f), fcs[(i + (s > 0 ? 3 : 1)) % 4]);
                 CartGate(root, s);
             }
             Topiary(root, r, new Vector3(0, 0, 77.4f));

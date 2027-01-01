@@ -39,14 +39,14 @@ namespace TF
             }
             yield return At("yard", new Vector3(-15f, 0, 11.5f), new Vector3(3f, 1f, 3f), 500);
             // the meadow below the lookout, and close to the ground
-            yield return At("hill", new Vector3(3f, 0, 188f), new Vector3(2f, 3f, 236f), 2000);
-            yield return At("hilldown", new Vector3(12f, 0, 206f), new Vector3(0f, 0.5f, 170f), 2000);
-            yield return At("close", new Vector3(12f, 0, 200f), new Vector3(13.5f, 0f, 202f), 2000);
+            yield return At("hill", new Vector3(8f, 0, 342f), new Vector3(8f, 6f, 388f), 2000);
+            yield return At("hilldown", new Vector3(14f, 0, 362f), new Vector3(2f, 0.5f, 326f), 2000);
+            yield return At("close", new Vector3(14f, 0, 356f), new Vector3(15.5f, 0f, 358f), 2000);
             // gardens: three houses from the street, one from behind
             int k = 0;
             foreach (var l in Locations.Lots)
             {
-                if (l.kind != 2 || k >= 4 || l.slope && k < 2) continue;
+                if (l.kind != 2 || k >= 4) continue;
                 var q = Quaternion.Euler(0, l.yaw, 0);
                 bool back = k == 3;
                 yield return At("house" + k, l.at + q * new Vector3(back ? 5f : -5f, 0, back ? l.b.min.z - 5.5f : l.front + 3f),

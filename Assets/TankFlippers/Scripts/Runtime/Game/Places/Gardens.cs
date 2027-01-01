@@ -12,8 +12,8 @@ namespace TF
         /// <summary>The plot of a building in one of the streets.</summary>
         public sealed class Garden
         {
-            public Rect r;        // town space, up to its fences
-            public Vector2 f;     // the way to the street
+            public Quad2 q;       // town space, up to its fences; its front (a to b) lies along the street
+            public Box2 r;        // while it grows
             public Lot lot;
             /// <summary>Metres it has grown to the left, to the right and to the back.</summary>
             public readonly float[] grown = new float[3];
@@ -26,6 +26,7 @@ namespace TF
         struct Estate
         {
             public Rect r;
+            public float y;             // how high it lies
             public bool south;          // it lies south of its street
             public FenceArt.Style style;
             public Vector2[] open;      // x from .. to
@@ -33,7 +34,6 @@ namespace TF
         }
 
         public static readonly List<Garden> Gardens = new List<Garden>();
-        const float SideMost = 4.5f, BackMost = 9f;
 
         static readonly Color32 FWhite = new Color32(0xf6, 0xf2, 0xea, 255), FLeaf = new Color32(0x4a, 0x8a, 0x3a, 255),
             FLeafDark = new Color32(0x3a, 0x7a, 0x3a, 255), FStone = new Color32(0xb4, 0xaa, 0x98, 255),
@@ -57,177 +57,184 @@ namespace TF
                     style = new FenceArt.Style(FenceArt.Kind.Boards, 1.3f, FGrey, new Color32(0x5a, 0x5e, 0x66, 255)) },
                 new Estate { r = MM(30.9f, N, 65.6f, 61.4f), open = new[] { new Vector2(36.6f, 46.4f), new Vector2(48.9f, 65.6f) },
                     style = hedge },
-                new Estate { r = MM(131.7f, N, 160.2f, 46.8f), open = new[] { new Vector2(131.7f, 160.2f) }, style = hedge },
-                // Guppy Park, with the stairway at its back
+                new Estate { r = MM(131.7f, N, 160.2f, 48f), open = new[] { new Vector2(131.7f, 160.2f) }, style = hedge },
                 new Estate { r = MM(-19f, N, 18.6f, 49.6f), open = new[] { new Vector2(-1.7f, 1.7f) }, back = new Vector2(-1.5f, 1.5f),
                     style = new FenceArt.Style(FenceArt.Kind.Bars, 1.15f, new Color32(0x2a, 0x5a, 0x40, 255), FStone) },
+                // the breeding station, open to its jetty at the back
+                new Estate { r = StationRect, y = HCoast, south = true, open = new[] { new Vector2(StationDrive - 5.7f, StationDrive
+                    + 5.7f) },
+                    back = new Vector2(StationRect.xMin + 0.5f, StationRect.xMax - 0.5f),
+                    style = new FenceArt.Style(FenceArt.Kind.Picket, 0.95f, FWhite, FTeal) },
             };
         }
 
-        static Rect Grow(Rect r, Vector2 dir, float d)
+        /// <summary>A plot that has grown by d: to the left (0), to the right (1; looking at the street), to the back (2).</summary>
+        static Box2 Grow(Box2 r, int side, float d)
         {
-            if (dir.x > 0.5f) r.xMax += d;
-            else if (dir.x < -0.5f) r.xMin -= d;
-            else if (dir.y > 0.5f) r.yMax += d;
-            else r.yMin -= d;
-            return r;
+            if (side == 2) return new Box2(r.c - r.f * (d * 0.5f), r.f, r.hx, r.hz + d * 0.5f);
+            return new Box2(r.c + r.R * (side == 0 ? -d : d) * 0.5f, r.f, r.hx + d * 0.5f, r.hz);
         }
 
         /// <summary>The strip that is new after growing by d.</summary>
-        static Rect Strip(Rect r, Vector2 dir, float d)
+        static Box2 Strip(Box2 r, int side, float d)
         {
-            const float E = 0.02f;
-            if (dir.x > 0.5f) return MM(r.xMax + E, r.yMin + E, r.xMax + d, r.yMax - E);
-            if (dir.x < -0.5f) return MM(r.xMin - d, r.yMin + E, r.xMin - E, r.yMax - E);
-            if (dir.y > 0.5f) return MM(r.xMin + E, r.yMax + E, r.xMax - E, r.yMax + d);
-            return MM(r.xMin + E, r.yMin - d, r.xMax - E, r.yMin - E);
+            if (side == 2) return new Box2(r.c - r.f * (r.hz + d * 0.5f), r.f, r.hx, d * 0.5f);
+            return new Box2(r.c + r.R * (side == 0 ? -1f : 1f) * (r.hx + d * 0.5f), r.f, d * 0.5f, r.hz);
         }
-
-        static Vector2 Turn(Garden g, int side) => side == 2 ? -g.f : side == 0 ? new Vector2(-g.f.y, g.f.x) : new Vector2(g.f.y, -g.f.x);
 
         /// <summary>Hands out the land (called by Plan() when the ground is known): every plot starts as the building with its front
         /// garden and grows to both sides and to the back, a bit at a time and all of them at once, until it meets a neighbour, a street,
-        /// a big lot or a slope.</summary>
+        /// a big lot, the hills or the beach. Then neighbours in a row move their fences together.</summary>
         static void PlanGardens(RoadNet net)
         {
             Gardens.Clear();
-            var used = new List<Rect>();
-            int lots = SpokenFor(net, used, new List<Rect>());
-            // (the job sites reach exactly as far as their own fences)
-            var sites = SiteLots();
-            for (int i = 0; i < lots; i++)
-                foreach (var s in sites)
-                    if (used[i].Contains(s.center) && Mathf.Abs(used[i].width - s.width) < 1.1f
-                        && Mathf.Abs(used[i].height - s.height) < 1.1f)
-                        used[i] = s;
-            // (a hedge is half a metre thick: it stays off the sidewalk)
-            for (int i = lots; i < used.Count; i++)
-                used[i] = MM(used[i].xMin - 0.1f, used[i].yMin - 0.1f, used[i].xMax + 0.1f, used[i].yMax + 0.1f);
-            int roads = used.Count;
-            foreach (var e in Estates()) used.Add(e.r);
-            // the town ends here
-            used.Add(MM(HillX0 - 99f, -999f, HillX0 + 2.5f, 999f));
-            used.Add(MM(HillX1 - 2.5f, SouthZ1, HillX1 + 99f, 999f));
+            var used = new BoxMap();
+            SpokenFor(used, new BoxMap());
+            var of = new Dictionary<Lot, Garden>();
             foreach (var l in Lots)
             {
-                var f = Quaternion.Euler(0, l.yaw, 0) * Vector3.forward;
                 bool h = l.kind == 2;
-                Gardens.Add(new Garden { lot = l, f = new Vector2(Mathf.Round(f.x), Mathf.Round(f.z)),
-                    r = RectOf(l.at, l.yaw, h ? l.b.min.x : -l.w * 0.5f, h ? l.b.max.x : l.w * 0.5f, h ? l.b.min.z : -l.d,
-                        h ? l.front - 0.25f : -0.5f) });
+                var g = new Garden { lot = l, r = Box2.Of(l.at, l.yaw, h ? l.b.min.x : -l.w * 0.5f, h ? l.b.max.x : l.w * 0.5f, -l.d,
+                    h ? l.front - 0.25f : -0.5f) };
+                Gardens.Add(g);
+                of[l] = g;
+            }
+            bool Open(Garden g, int side, float d)
+            {
+                var s = Strip(g.r, side, d);
+                if (used.Hits(s) || !OffStreet(s, 0.1f) || !OnLand(s, 1f, 11f) || InMountain(s.c.x, s.c.y)) return false;
+                foreach (var o in Gardens) if (o != g && o.r.Hits(s)) return false;
+                return true;
             }
             const float Step = 0.5f;
-            for (float d = 0; d < BackMost; d += Step)
+            for (float d = 0; d < 20f; d += Step)
                 foreach (var g in Gardens)
+                {
+                    bool core = Core(net.edges[g.lot.edge]);
                     for (int side = 0; side < 3; side++)
                     {
                         if (g.done[side]) continue;
-                        if (g.grown[side] + Step > (side == 2 ? BackMost : SideMost) + 0.01f) { g.done[side] = true; continue; }
-                        var dir = Turn(g, side);
-                        float go = Step;
-                        var strip = Strip(g.r, dir, Step);
-                        void Stop(Rect o)
+                        if (g.grown[side] + Step > (side == 2 ? core ? 12f : 19f : core ? 4.5f : 6f) + 0.01f) { g.done[side] = true;
+                            continue; }
+                        // (right up to what is in the way)
+                        foreach (float go in new[] { Step, 0.25f, 0.12f, 0.06f, 0.03f })
                         {
-                            if (!o.Overlaps(strip)) return;
-                            // right up to it
-                            go = Mathf.Min(go, Mathf.Max(0, Away(g.r, dir, o)));
-                            g.done[side] = true;
+                            if (!Open(g, side, go)) { g.done[side] = true; continue; }
+                            g.r = Grow(g.r, side, go);
+                            g.grown[side] += go;
+                            if (go == Step) break;
                         }
-                        foreach (var o in used) Stop(o);
-                        foreach (var o in Gardens) if (o != g) Stop(o.r);
-                        // not over the edge of the terrace into the slope
-                        var n = Grow(g.r, dir, go);
-                        for (int k = 0; k <= 2 && go > 0; k++)
-                        {
-                            float u = k * 0.5f, x = Mathf.Abs(dir.x) > 0.5f ? (dir.x > 0 ? n.xMax : n.xMin) : Mathf.Lerp(n.xMin, n.xMax, u),
-                                z = Mathf.Abs(dir.y) > 0.5f ? (dir.y > 0 ? n.yMax : n.yMin) : Mathf.Lerp(n.yMin, n.yMax, u);
-                            if (Mathf.Abs(LandH(x, z) - g.lot.at.y) < (side == 2 ? 1.9f : 2.1f)) continue;
-                            go = 0;
-                            g.done[side] = true;
-                        }
-                        g.r = Grow(g.r, dir, go);
-                        g.grown[side] += go;
                     }
-            // no strip of wilderness between two fences that nobody can walk through: they move together and become one
-            foreach (var g in Gardens)
-                for (int side = 0; side < 3; side++)
-                {
-                    const float Narrow = 1.8f;
-                    var dir = Turn(g, side);
-                    var strip = Strip(g.r, dir, Narrow);
-                    float gap = Narrow, half = 1f;
-                    void Near(Rect o, bool garden, bool street)
-                    {
-                        if (!o.Overlaps(strip)) return;
-                        float to = Away(g.r, dir, o);
-                        if (to >= gap) return;
-                        gap = Mathf.Max(0, to);
-                        half = street ? 0f : garden ? 0.5f : 1f;
-                    }
-                    for (int i = 0; i < used.Count; i++) Near(used[i], false, i >= lots && i < roads);
-                    foreach (var o in Gardens) if (o != g) Near(o.r, true, false);
-                    if (gap >= Narrow || gap < 0.01f || half == 0f) continue;
-                    // (the neighbour comes the other half of the way if this is the side they face each other with; else it is all ours)
-                    if (half == 0.5f)
-                        foreach (var o in Gardens)
-                        {
-                            if (o == g || !o.r.Overlaps(strip) || Mathf.Abs(Away(g.r, dir, o.r) - gap) > 0.01f) continue;
-                            int back = Turn(o, 0) == -dir ? 0 : Turn(o, 1) == -dir ? 1 : Turn(o, 2) == -dir ? 2 : -1;
-                            var s2 = back < 0 ? default : Strip(o.r, -dir, gap);
-                            bool free = back >= 0;
-                            foreach (var u in used) free &= !u.Overlaps(s2);
-                            foreach (var u in Gardens) free &= u == o || u == g || !u.r.Overlaps(s2);
-                            if (free) o.r = Grow(o.r, -dir, gap * 0.5f);
-                            else half = 1f;
-                            break;
-                        }
-                    g.r = Grow(g.r, dir, gap * half);
                 }
+            foreach (var g in Gardens) g.q = g.r;
+            foreach (var g in Gardens)
+                if (g.lot.next != null && of.TryGetValue(g.lot.next, out var n)) Share(g.lot.side > 0 ? g : n, g.lot.side > 0 ? n : g,
+                    used);
             plots.Clear();
-            foreach (var g in Gardens) plots.Add(g.r);
+            foreach (var g in Gardens) plots.Add(g.q);
             foreach (var e in Estates()) plots.Add(e.r);
+            mownPlots = plots.Count;
+            foreach (var r in SiteLots()) plots.Add(r);
+            var near = new Dictionary<long, List<int>>();
+            for (int i = 0; i < plots.Count; i++) Bucket(near, plots[i].Bounds, 2f, i);
+            plotNear.Clear();
+            foreach (var kv in near) plotNear[kv.Key] = kv.Value.ToArray();
         }
 
-        /// <summary>How far it is from a plot's side to another rectangle.</summary>
-        static float Away(Rect r, Vector2 dir, Rect o) => dir.x > 0.5f ? o.xMin - r.xMax : dir.x < -0.5f ? r.xMin - o.xMax
-            : dir.y > 0.5f ? o.yMin - r.yMax : r.yMin - o.yMax;
+        /// <summary>Two neighbours (l has the other on its right) and the gap between them: one fence down its middle for both.</summary>
+        static void Share(Garden l, Garden r, BoxMap used)
+        {
+            Vector2 a = l.q.b, b = r.q.a;
+            if (l.r.f == r.r.f && (b - a).magnitude < 0.08f || (b - a).magnitude > 6.5f) return;
+            Vector2 f = (l.r.f + r.r.f).normalized, front = (a + b) * 0.5f;
+            bool OffWalk(Vector2 p, Vector2 q)
+            {
+                for (int i = 0; i <= 12; i++)
+                {
+                    var m = Vector2.Lerp(p, q, i / 12f);
+                    if (StreetGap(m.x, m.y) < 0.06f) return false;
+                }
+                return true;
+            }
+            // (where the street bends towards them they keep off it a little further)
+            bool found = false;
+            for (float off = l.lot.kind != 2 || r.lot.kind != 2 ? 9f : 0.25f; off < 3f && !found; off += 0.3f)
+            {
+                front = (a + b) * 0.5f;
+                for (int i = 0; i < 4; i++) front += f * (StreetGap(front.x, front.y) - off);
+                found = OffWalk(l.q.a, front) && OffWalk(front, r.q.b);
+            }
+            if (!found)
+            {
+                front = (a + b) * 0.5f;
+                if (!OffWalk(l.q.a, front) || !OffWalk(front, r.q.b)) return;
+            }
+            // through the middle between them where the shorter of the two ends
+            float deep = Mathf.Min(l.r.hz, r.r.hz) * 2f;
+            Vector2 back = (l.q.b - l.r.f * deep + r.q.a - r.r.f * deep) * 0.5f, dir = (back - front).normalized;
+            bool Meet(Vector2 p, Vector2 q, out Vector2 at)
+            {
+                Vector2 e = q - p;
+                float den = dir.x * e.y - dir.y * e.x;
+                at = default;
+                if (Mathf.Abs(den) < 1e-3f) return false;
+                at = front + dir * (((p.x - front.x) * e.y - (p.y - front.y) * e.x) / den);
+                return true;
+            }
+            if (!Meet(l.q.d, l.q.c, out var lc) || !Meet(r.q.c, r.q.d, out var rd)) return;
+            if ((lc - l.q.c).magnitude > 9f || (rd - r.q.d).magnitude > 9f) return;
+            // not through a house, and not into anything else
+            foreach (var g in new[] { l, r })
+            {
+                var foot = g.lot.foot.Grown(0.3f);
+                if (foot.Cut(front, g == l ? lc : rd, out float t0, out float t1) && t1 - t0 > 0.02f) return;
+                Vector2 from = g == l ? l.q.c : r.q.d, to = g == l ? lc : rd;
+                for (int k = 0; k <= 6; k++)
+                    for (int m = 0; m <= 6; m++)
+                    {
+                        var p = Vector2.Lerp(Vector2.Lerp(from, to, k / 6f), Vector2.Lerp(g == l ? a : b, front, k / 6f), m / 6f);
+                        if (used.Contains(p.x, p.y) || StreetGap(p.x, p.y) < 0.02f) return;
+                        foreach (var o in Gardens)
+                            if (o != l && o != r && (o.r.c - p).sqrMagnitude < 900f && o.q.Contains(p.x, p.y)) return;
+                    }
+            }
+            l.q.b = r.q.a = front;
+            l.q.c = lc;
+            r.q.d = rd;
+        }
 
         /// <summary>Does a fence (nearly) run here (town space)? No trees there.</summary>
         static bool OnBorder(float x, float z, float m = 0.6f)
         {
-            bool On(Rect r) => x > r.xMin - m && x < r.xMax + m && z > r.yMin - m && z < r.yMax + m
-                && !(x > r.xMin + m && x < r.xMax - m && z > r.yMin + m && z < r.yMax - m);
-            foreach (var r in plots) if (On(r)) return true;
-            foreach (var r in SiteLots()) if (On(r)) return true;
+            if (plotNear.TryGetValue(NearKey(x, z), out var l)) foreach (int i in l) if (plots[i].Edge(x, z) < m) return true;
             return false;
         }
 
-        /// <summary>Every plot and every big lot (town space; the job sites bring their own lawns).</summary>
-        static readonly List<Rect> plots = new List<Rect>();
+        /// <summary>Every plot and every big lot (town space), then the job sites (they bring their own lawns).</summary>
+        static readonly List<Quad2> plots = new List<Quad2>();
+        static int mownPlots;
+        static readonly Dictionary<long, int[]> plotNear = new Dictionary<long, int[]>();
 
         /// <summary>Is the grass cut here (town space)? In every plot and on every big lot.</summary>
         public static bool Mown(float x, float z)
         {
-            var p = new Vector2(x, z);
-            foreach (var r in plots) if (r.Contains(p)) return true;
+            if (plotNear.TryGetValue(NearKey(x, z), out var l)) foreach (int i in l) if (i < mownPlots
+                && plots[i].Contains(x, z)) return true;
             return false;
         }
 
         // ================================================================== putting fences up
-        /// <summary>An opening along a fence (a coordinate along it, from .. to), with a gate that opens by itself or just two posts.</summary>
+        /// <summary>An opening along a fence (metres from its start, from .. to), with a gate that opens by itself or just two
+        /// posts.</summary>
         struct Gap
         {
             public float a, b;
             public bool gate, posts;
+            public bool inner;          // from yard to yard: whoever fences this line next leaves it open, too
         }
 
-        /// <summary>A line that is closed already: along x (at z = c) or along z (at x = c), from a to b, and what lies up to `w`
-        /// beside it.</summary>
-        struct Line
-        {
-            public bool alongX;
-            public float c, a, b, w;
-        }
+        /// <summary>A line that is closed already, and how far beside it.</summary>
+        struct Line { public Vector2 a, b; public float w; }
 
         /// <summary>Puts up fences in one space (the town, or a job's lot): one builder for all of them, so that no line is fenced
         /// twice.</summary>
@@ -239,14 +246,21 @@ namespace TF
             readonly List<Line> lines = new List<Line>();
             /// <summary>What stands in the way of a fence and closes the line itself: a building, a planted wall, a trunk, a bus
             /// shelter (with its lower and upper end).</summary>
-            public readonly List<(Rect r, float lo, float hi)> walls = new List<(Rect, float, float)>();
+            public readonly List<(Box2 r, float lo, float hi)> walls = new List<(Box2, float, float)>();
             readonly Transform solids;
             /// <summary>The land under and beside the fences (nothing else may stand there).</summary>
-            public readonly List<Rect> strips = new List<Rect>();
+            public readonly List<Box2> strips = new List<Box2>();
+            /// <summary>The middle of every gate (nothing may stand in its way).</summary>
+            public readonly List<Vector2> gates = new List<Vector2>();
             /// <summary>Metres of fence, and how many of its colliders.</summary>
             public float length;
             public int boxes;
             const float Cell = 32f;
+
+            /// <summary>While this is a list, sides are only written down (see <see cref="YardGates"/>).</summary>
+            public List<Planned> plan;
+            /// <summary>In the town: no fence stands on a sidewalk.</summary>
+            public bool offStreet;
 
             public Fences(Transform root, System.Func<float, float, float> ground)
             {
@@ -257,22 +271,36 @@ namespace TF
             }
 
             /// <summary>Something else closes this line (a planted wall, a railing, the fence of a job's lot).</summary>
-            public void Closed(bool alongX, float c, float a, float b, float w = 0.45f)
-                => lines.Add(new Line { alongX = alongX, c = c, a = Mathf.Min(a, b), b = Mathf.Max(a, b), w = w });
+            public void Closed(Vector2 a, Vector2 b, float w = 0.45f) => lines.Add(new Line { a = a, b = b, w = w });
 
             (MB wood, MB leaf) At(Vector3 p)
             {
-                int key = Mathf.FloorToInt((p.x + 480f) / Cell) * 1000 + Mathf.FloorToInt((p.z + 480f) / Cell);
+                int key = Mathf.FloorToInt((p.x + 800f) / Cell) * 1000 + Mathf.FloorToInt((p.z + 800f) / Cell);
                 if (!cells.TryGetValue(key, out var c)) cells[key] = c = (new MB { keepFlush = true }, new MB { keepFlush = true });
                 return c;
             }
 
             Vector3 G(float x, float z) => new Vector3(x, ground(x, z), z);
 
-            /// <summary>Closes a line, except for its openings and what is closed already. `o` = the side it shows.</summary>
+            /// <summary>The same along x (at z = c) or along z (at x = c); its openings are places on that axis.</summary>
             public void Side(bool alongX, float c, float a, float b, Vector2 o, FenceArt.Style s, int seed, params Gap[] gaps)
             {
-                var free = new List<Vector2> { new Vector2(Mathf.Min(a, b), Mathf.Max(a, b)) };
+                for (int i = 0; i < gaps.Length; i++) { gaps[i].a -= a; gaps[i].b -= a; }
+                Side(alongX ? new Vector2(a, c) : new Vector2(c, a), alongX ? new Vector2(b, c) : new Vector2(c, b), o, s, seed, gaps);
+            }
+
+            /// <summary>Closes the line from a to b, except for its openings and what is closed already. `o` = the side it shows.</summary>
+            public void Side(Vector2 a, Vector2 b, Vector2 o, FenceArt.Style s, int seed, params Gap[] gaps)
+            {
+                float len = (b - a).magnitude;
+                if (len < 0.3f) return;
+                if (plan != null)
+                {
+                    plan.Add(new Planned { a = a, b = b, o = o, s = s, seed = seed, gaps = new List<Gap>(gaps) });
+                    return;
+                }
+                Vector2 u = (b - a) / len, side = new Vector2(u.y, -u.x);
+                var free = new List<Vector2> { new Vector2(0, len) };
                 void Cut(float from, float to)
                 {
                     for (int i = free.Count - 1; i >= 0; i--)
@@ -285,38 +313,68 @@ namespace TF
                     }
                 }
                 foreach (var g in gaps) Cut(g.a, g.b);
-                foreach (var l in lines) if (l.alongX == alongX && Mathf.Abs(l.c - c) < l.w) Cut(l.a, l.b);
+                foreach (var l in lines)
+                {
+                    // (one that runs the same way, so close that it is the same)
+                    Vector2 d = l.b - l.a;
+                    float p = Vector2.Dot(l.a - a, u), q = Vector2.Dot(l.b - a, u);
+                    if (Mathf.Max(p, q) <= 0 || Mathf.Min(p, q) >= len || Mathf.Abs(Vector2.Dot(d, side)) > 0.12f * d.magnitude) continue;
+                    float at0 = Mathf.Clamp(p, 0, len), at1 = Mathf.Clamp(q, 0, len);
+                    float Off(float at) => Mathf.Abs(Vector2.Dot(l.a - a, side) + (at - p) / (q - p) * Vector2.Dot(d, side));
+                    if (Off(at0) < l.w && Off(at1) < l.w) Cut(Mathf.Min(at0, at1), Mathf.Max(at0, at1));
+                }
                 foreach (var (r, lo, hi) in walls)
                 {
-                    if (alongX ? c < r.yMin || c > r.yMax || r.xMax < a || r.xMin > b : c < r.xMin || c > r.xMax || r.yMax < a || r.yMin > b)
-                        continue;
-                    float at = (alongX ? ground(r.center.x, c) : ground(c, r.center.y)) + 0.6f;
-                    if (at > lo && at < hi) Cut(alongX ? r.xMin : r.yMin, alongX ? r.xMax : r.yMax);
+                    if (!r.Cut(a, b, out float t0, out float t1)) continue;
+                    var m = a + u * (t0 + t1) * 0.5f * len;
+                    float at = ground(m.x, m.y) + 0.6f;
+                    if (at > lo && at < hi) Cut(t0 * len, t1 * len);
                 }
-                foreach (var v in free)
+                foreach (var part in free)
                 {
+                    var v = part;
+                    if (offStreet)
+                    {
+                        while (v.x < v.y && StreetGap(a.x + u.x * v.x, a.y + u.y * v.x) < -0.03f) v.x += 0.06f;
+                        while (v.x < v.y && StreetGap(a.x + u.x * v.y, a.y + u.y * v.y) < -0.03f) v.y -= 0.06f;
+                    }
                     if (v.y - v.x < 0.25f) continue;
-                    lines.Add(new Line { alongX = alongX, c = c, a = v.x, b = v.y, w = 0.45f });
+                    Vector2 p = a + u * v.x, q = a + u * v.y;
+                    lines.Add(new Line { a = p, b = q, w = 0.45f });
                     bool g0 = false, g1 = false;
                     foreach (var g in gaps)
                     {
                         g0 |= (g.posts || g.gate) && Mathf.Abs(g.b - v.x) < 0.01f;
                         g1 |= (g.posts || g.gate) && Mathf.Abs(g.a - v.y) < 0.01f;
                     }
-                    Run(alongX ? new Vector2(v.x, c) : new Vector2(c, v.x), alongX ? new Vector2(v.y, c) : new Vector2(c, v.y), o, s, seed,
-                        g0, g1);
-                    const float M = 0.45f;
-                    strips.Add(alongX ? MM(v.x - M, c - M, v.y + M, c + M) : MM(c - M, v.x - M, c + M, v.y + M));
+                    Run(p, q, o, s, seed, g0, g1);
+                    strips.Add(new Box2((p + q) * 0.5f, u, 0.45f, (v.y - v.x) * 0.5f + 0.45f));
                 }
-                foreach (var g in gaps) if (g.gate) Gate(alongX, c, g, o, s, seed);
-            }
-
-            /// <summary>A gate in the opening (it swings open for whoever comes).</summary>
-            void Gate(bool alongX, float c, Gap g, Vector2 o, FenceArt.Style s, int seed)
-            {
-                float m = (g.a + g.b) * 0.5f, post = s.kind == FenceArt.Kind.Bars || s.kind == FenceArt.Kind.Wall ? 0.42f : 0.16f;
-                var p = alongX ? G(m, c) : G(c, m);
-                AutoDoor.Gate(root, p, Quaternion.LookRotation(new Vector3(o.x, 0, o.y)), g.b - g.a - post - 0.02f, s, seed);
+                foreach (var g in gaps)
+                {
+                    if (!g.gate) continue;
+                    // it swings open for whoever comes
+                    var m = a + u * (g.a + g.b) * 0.5f;
+                    if (g.inner)
+                    {
+                        // (the neighbour has hung it already)
+                        bool hung = false;
+                        foreach (var l in lines)
+                        {
+                            Vector2 d = l.b - l.a;
+                            float t = Vector2.Dot(m - l.a, d) / Mathf.Max(1e-4f, d.sqrMagnitude);
+                            hung |= t > 0.01f && t < 0.99f && (m - l.a - d * t).sqrMagnitude < l.w * l.w
+                                && Mathf.Abs(Vector2.Dot(d.normalized, u)) > 0.99f;
+                        }
+                        if (hung) continue;
+                        lines.Add(new Line { a = a + u * g.a, b = a + u * g.b, w = 0.45f });
+                    }
+                    // (no tree right behind it)
+                    strips.Add(new Box2(m, u, 1.5f, 0.9f));
+                    float post = s.kind == FenceArt.Kind.Bars || s.kind == FenceArt.Kind.Wall ? 0.42f : 0.16f;
+                    gates.Add(m);
+                    AutoDoor.Gate(root, G(m.x, m.y), Quaternion.LookRotation(new Vector3(o.x, 0, o.y)), g.b - g.a - post - 0.02f, s, seed);
+                }
             }
 
             /// <summary>One piece without an opening, from a to b in plan.</summary>
@@ -392,8 +450,12 @@ namespace TF
                     var go = new GameObject("Solid");
                     go.transform.SetParent(solids, false);
                     go.transform.localPosition = (at[i] + at[j]) * 0.5f + Vector3.up * (s.height * 0.5f - 0.1f);
-                    go.transform.localRotation = Quaternion.LookRotation(run);
-                    go.AddComponent<BoxCollider>().size = new Vector3(s.Thick, s.height + 0.2f, run.magnitude);
+                    // (a short piece over a step in the ground stands upright: tilted, its foot would stick out)
+                    bool stub = new Vector2(run.x, run.z).sqrMagnitude < 1f;
+                    go.transform.localRotation = Quaternion.LookRotation(stub ? dir : run);
+                    go.AddComponent<BoxCollider>().size = stub
+                        ? new Vector3(s.Thick, s.height + 0.2f + Mathf.Abs(run.y), new Vector2(run.x, run.z).magnitude)
+                        : new Vector3(s.Thick, s.height + 0.2f, run.magnitude);
                     boxes++;
                     i = j;
                 }
@@ -437,30 +499,21 @@ namespace TF
             new FenceArt.Style(FenceArt.Kind.Boards, 1.3f, FBrown, new Color32(0x6a, 0x48, 0x30, 255)),
         };
 
-        /// <summary>The railings along the streets (StreetEdges): they close a front, too.</summary>
-        static readonly List<Line> railLines = new List<Line>();
-
-        /// <summary>All fences of the town. Runs after the buildings, the planted walls between the terraces and the railings along the
-        /// streets.</summary>
+        /// <summary>All fences of the town. Runs after the buildings.</summary>
         static System.Collections.IEnumerator TownFences(Transform root)
         {
-            var w = new Fences(root, LandH);
-            foreach (var l in railLines) w.Closed(l.alongX, l.c, l.a, l.b);
+            var w = new Fences(root, LandH) { plan = new List<Planned>(), offStreet = true };
             foreach (Transform t in townSolids)
             {
                 if (!t.TryGetComponent<BoxCollider>(out var bc)) continue;
-                var size = bc.size * 0.5f;
+                var h = bc.size * 0.5f;
                 var p = t.localPosition;
-                float yaw = t.localEulerAngles.y * Mathf.Deg2Rad, s = Mathf.Abs(Mathf.Sin(yaw)), k = Mathf.Abs(Mathf.Cos(yaw)),
-                    hx = size.x * k + size.z * s + 0.02f, hz = size.x * s + size.z * k + 0.02f;
-                w.walls.Add((MM(p.x - hx, p.z - hz, p.x + hx, p.z + hz), p.y - size.y, p.y + size.y));
+                w.walls.Add((Box2.Of(p, t.localEulerAngles.y, -h.x - 0.02f, h.x + 0.02f, -h.z - 0.02f, h.z + 0.02f), p.y - h.y, p.y + h.y));
             }
             foreach (var s in SiteLots())
             {
-                w.Closed(true, s.yMin, s.xMin, s.xMax);
-                w.Closed(true, s.yMax, s.xMin, s.xMax);
-                w.Closed(false, s.xMin, s.yMin, s.yMax);
-                w.Closed(false, s.xMax, s.yMin, s.yMax);
+                Quad2 q = s;
+                for (int i = 0; i < 4; i++) w.Closed(q[i], q[i + 1]);
             }
             int seed = 100;
             foreach (var e in Estates())
@@ -485,33 +538,32 @@ namespace TF
             {
                 if (++n % 12 == 0) yield return null;
                 var l = g.lot;
-                var q = Quaternion.Euler(0, l.yaw, 0);
-                bool ax = Mathf.Abs(g.f.y) > 0.5f; // its front runs along x
-                float c = ax ? (g.f.y > 0 ? g.r.yMax : g.r.yMin) : g.f.x > 0 ? g.r.xMax : g.r.xMin;
-                float a = ax ? g.r.xMin : g.r.yMin, b = ax ? g.r.xMax : g.r.yMax;
+                var turn = Quaternion.Euler(0, l.yaw, 0);
+                Vector2 a = g.q.a, b = g.q.b, u = (b - a).normalized;
+                float len = (b - a).magnitude;
                 Gap Hole(float x, float half, bool gate)
                 {
-                    var p = l.at + q * new Vector3(x, 0, 0);
-                    float m = ax ? p.x : p.z;
+                    var p = l.at + turn * new Vector3(x, 0, 0);
+                    float m = Vector2.Dot(new Vector2(p.x, p.z) - a, u);
                     return new Gap { a = m - half, b = m + half, gate = gate, posts = true };
                 }
                 if (l.kind == 2)
                 {
                     var s = FrontStyles[(l.seed & 0xffff) % FrontStyles.Length];
                     var door = Hole(l.doorX, 0.8f, true);
-                    if (float.IsNaN(l.carX)) w.Side(ax, c, a, b, g.f, s, l.seed & 0xfff, door);
-                    else w.Side(ax, c, a, b, g.f, s, l.seed & 0xfff, door, Hole(l.carX, 1.5f, true));
+                    if (float.IsNaN(l.carX)) w.Side(a, b, g.r.f, s, l.seed & 0xfff, door);
+                    else w.Side(a, b, g.r.f, s, l.seed & 0xfff, door, Hole(l.carX, 1.5f, true));
                 }
                 else
                 {
                     // the gaps beside a building that stands right at the sidewalk; through the wider one goes the way into the yard
                     var h = Hole(0, l.w * 0.5f, false);
                     h.posts = false;
-                    float left = h.a - a, right = b - h.b, m = left > right ? a + left * 0.5f : b - right * 0.5f;
+                    float left = h.a, right = len - h.b, m = left > right ? left * 0.5f : len - right * 0.5f;
                     var s = new FenceArt.Style(FenceArt.Kind.Boards, 1.7f, FBrown, new Color32(0x6a, 0x48, 0x30, 255));
                     g.gate = Mathf.Max(left, right) > 1.7f;
-                    if (!g.gate) w.Side(ax, c, a, b, g.f, s, l.seed & 0xfff, h);
-                    else w.Side(ax, c, a, b, g.f, s, l.seed & 0xfff, h, new Gap { a = m - 0.55f, b = m + 0.55f, gate = true });
+                    if (!g.gate) w.Side(a, b, g.r.f, s, l.seed & 0xfff, h);
+                    else w.Side(a, b, g.r.f, s, l.seed & 0xfff, h, new Gap { a = m - 0.55f, b = m + 0.55f, gate = true });
                 }
             }
             foreach (var g in Gardens)
@@ -519,37 +571,55 @@ namespace TF
                 if (++n % 12 == 0) yield return null;
                 var l = g.lot;
                 var s = SideStyles[(l.seed >> 4 & 0xffff) % SideStyles.Length];
-                for (int side = 0; side < 3; side++)
+                for (int side = 1; side < 4; side++)
                 {
-                    var d = Turn(g, side);
-                    bool along = Mathf.Abs(d.y) > 0.5f;
-                    float a = along ? g.r.xMin : g.r.yMin, b = along ? g.r.xMax : g.r.yMax,
-                        c = along ? (d.y > 0 ? g.r.yMax : g.r.yMin) : d.x > 0 ? g.r.xMax : g.r.xMin;
+                    // right, back, left
+                    Vector2 a = g.q[side], b = g.q[side + 1], u = (b - a).normalized, d = new Vector2(-u.y, u.x);
+                    float len = (b - a).magnitude;
                     // out into the open at the back, where the ground is most even (nobody gets shut in: neither here nor behind it)
                     float gate = 0, best = 99f;
-                    if (side == 2) for (float u = a + 2f; u < b - 1.9f; u += 0.8f)
+                    if (side == 2) for (float v = 2f; v < len - 1.9f; v += 0.8f)
                     {
-                        Vector2 at = along ? new Vector2(u, c) : new Vector2(c, u), e = along ? Vector2.right : Vector2.up,
-                            o = at + d * 1.2f;
-                        float dh = Mathf.Abs(LandH(at.x + e.x * 0.6f, at.y + e.y * 0.6f) - LandH(at.x - e.x * 0.6f, at.y - e.y * 0.6f))
-                            + 0.5f * Mathf.Abs(LandH(o.x, o.y) - LandH(at.x, at.y)) + 0.02f * Mathf.Abs(u - Mathf.Lerp(a, b, 0.35f));
+                        Vector2 at = a + u * v, o = at + d * 1.2f, p = at + u * 0.6f, q = at - u * 0.6f;
+                        float dh = Mathf.Abs(LandH(p.x, p.y) - LandH(q.x, q.y))
+                            + 0.5f * Mathf.Abs(LandH(o.x, o.y) - LandH(at.x, at.y)) + 0.02f * Mathf.Abs(v - len * 0.35f);
                         if (Mown(o.x, o.y) && (l.kind == 2 || g.gate)) dh += 50f;
                         foreach (var r in SiteLots()) if (r.Contains(o)) dh += 50f;
-                        foreach (var (r, _, _) in w.walls)
-                            if (at.x > r.xMin - 0.8f && at.x < r.xMax + 0.8f && at.y > r.yMin - 0.8f && at.y < r.yMax + 0.8f) dh += 50f;
+                        foreach (var (r, _, _) in w.walls) if (r.Dist(at.x, at.y) < 0.8f) dh += 50f;
                         if (dh >= best) continue;
                         best = dh;
-                        gate = u;
+                        gate = v;
                     }
-                    if (best < 20f)
-                        w.Side(along, c, a, b, d, s, (l.seed & 0xfff) + 3, new Gap { a = gate - 0.6f, b = gate + 0.6f, gate = true });
-                    else w.Side(along, c, a, b, d, s, (l.seed & 0xfff) + side + 1);
+                    if (best < 20f) w.Side(a, b, d, s, (l.seed & 0xfff) + 3, new Gap { a = gate - 0.6f, b = gate + 0.6f, gate = true });
+                    else w.Side(a, b, d, s, (l.seed & 0xfff) + side);
                 }
             }
             yield return null;
+            // every yard gets a way in
+            var plan = w.plan;
+            var shut = new List<Box2>();
+            foreach (var (r, lo, hi) in w.walls)
+            {
+                float at = LandH(r.c.x, r.c.y) + 0.6f;
+                if (at > lo && at < hi) shut.Add(r);
+            }
+            var yards = new YardGates(plan, shut, SiteLots());
+            var clock = System.Diagnostics.Stopwatch.StartNew();
+            var work = System.Threading.Tasks.Task.Run(yards.Run);
+            while (!work.IsCompleted) yield return null;
+            if (work.IsFaulted) Debug.LogException(work.Exception);
+            Debug.Log("[TF] yards: " + yards.opened + " closed ones got a gate, " + yards.left + " left, " + clock.ElapsedMilliseconds
+                + " ms: " + string.Join(", ", yards.log));
+            w.plan = null;
+            foreach (var s in plan)
+            {
+                if (++n % 40 == 0) yield return null;
+                w.Side(s.a, s.b, s.o, s.s, s.seed, s.gaps.ToArray());
+            }
+            yield return null;
             w.Done();
-            taken.AddRange(w.strips);
-            foreach (var g in Gardens) GardenThings(g);
+            foreach (var b in w.strips) taken.Add(b);
+            foreach (var g in Gardens) GardenThings(g, w.gates);
             Debug.Log("[TF] fences: " + w.length.ToString("F0") + " m, " + w.boxes + " boxes, " + Gardens.Count + " gardens");
         }
 
@@ -634,7 +704,7 @@ namespace TF
         public struct Property
         {
             public string name;
-            public Rect r;
+            public Quad2 r;
             /// <summary>Metres that are meant to be open, and how far beside the line something may stand that closes it.</summary>
             public float open, reach;
         }
@@ -647,7 +717,7 @@ namespace TF
                 all.Add(new Property
                 {
                     name = (g.lot.kind == 2 ? "house" : g.lot.kind == 1 ? "flats" : "shop") + " at " + g.lot.at.ToString("F0"),
-                    r = g.r,
+                    r = g.q,
                     open = (g.lot.kind != 2 ? 1.1f : float.IsNaN(g.lot.carX) ? 1.6f : 4.6f) + 2.4f,
                     reach = 1.5f
                 });
@@ -674,9 +744,16 @@ namespace TF
             => TownJobs && (SiteLotTown(17).Contains(new Vector2(x, z)) || SiteLotTown(18).Contains(new Vector2(x, z)));
 
         /// <summary>Inside the town limits.</summary>
-        public static bool InLimits(float x, float z) => x > HillX0 + 1f && x < EastX(z) - 1f && z < HillZ1;
+        public static bool InLimits(float x, float z)
+        {
+            Plan();
+            return hullD.At(x, z) < 6f && ShoreDist(x, z) > -2f;
+        }
 
         public static Color LawnTint() => LGrass * avgTex;
+
+        /// <summary>Is this the beach (or its edge, where sand lies in the grass)?</summary>
+        public static bool Sandy(float x, float z) => ShoreDist(x, z) < 12f;
 
         public static Color GroundTint(float x, float z, out bool rock)
         {
@@ -692,7 +769,7 @@ namespace TF
 
         // ------------------------------------------------------------------ what stands in the back gardens
         /// <summary>Something to look at over the fence: a shed, vegetables, washing on the line, a paddling pool, a trampoline.</summary>
-        static void GardenThings(Garden g)
+        static void GardenThings(Garden g, List<Vector2> gates)
         {
             var l = g.lot;
             if (g.grown[2] < 4.5f) return;
@@ -700,23 +777,30 @@ namespace TF
             float Rf() => (float)r.NextDouble();
             var q = Quaternion.Euler(0, l.yaw, 0);
             // the free strip behind the house, in the frame of the house
-            var inv = Quaternion.Inverse(q);
-            Vector3 c0 = inv * (new Vector3(g.r.xMin, 0, g.r.yMin) - new Vector3(l.at.x, 0, l.at.z)),
-                c1 = inv * (new Vector3(g.r.xMax, 0, g.r.yMax) - new Vector3(l.at.x, 0, l.at.z));
-            float x0 = Mathf.Min(c0.x, c1.x) + 1.7f, x1 = Mathf.Max(c0.x, c1.x) - 1.7f, z0 = Mathf.Min(c0.z, c1.z) + 1.5f,
+            float a = l.yaw * Mathf.Deg2Rad;
+            var fr = new Box2(new Vector2(l.at.x, l.at.z), new Vector2(Mathf.Sin(a), Mathf.Cos(a)), 0, 0);
+            Vector2 c0 = fr.In(g.q.a.x, g.q.a.y), c1 = fr.In(g.q.b.x, g.q.b.y), c2 = fr.In(g.q.c.x, g.q.c.y), c3 = fr.In(g.q.d.x, g.q.d.y);
+            float x0 = Mathf.Max(c0.x, c3.x) + 1.7f, x1 = Mathf.Min(c1.x, c2.x) - 1.7f, z0 = Mathf.Max(c2.y, c3.y) + 1.5f,
                 z1 = (l.kind == 2 ? l.b.min.z : -l.d) - 1.6f;
-            int n = 1 + r.Next(2), kind = r.Next(5);
+            int n = 1 + r.Next(2) + (g.grown[2] > 11f ? 1 : 0), kind = r.Next(5);
             for (int i = 0; i < n; i++, kind = (kind + 1 + r.Next(4)) % 5)
             {
                 float x = Mathf.Lerp(x0, x1, n == 1 ? Rf() : (i + 0.15f + 0.7f * Rf()) / n), z = Mathf.Lerp(z0, z1, Rf() * 0.8f);
-                var p = G3(l.at + q * new Vector3(x, 0, z));
-                if (LandSlope(p.x, p.z) > 0.22f) continue;
                 var mb = new MB();
                 Vector3 box = TownArt.GardenThing(mb, kind, r);
+                // (big things a little further from the fences)
+                float big = Mathf.Max(0f, new Vector2(box.x, box.z).magnitude * 0.5f - 1.2f);
+                if (x1 - x0 < 2f * big || z1 - z0 < big) continue;
+                x = Mathf.Clamp(x, x0 + big, x1 - big);
+                z = Mathf.Max(z, z0 + big);
+                var p = G3(l.at + q * new Vector3(x, 0, z));
+                if (LandSlope(p.x, p.z) > 0.22f) continue;
                 float yaw = l.yaw + (kind == 0 ? 0 : (Rf() - 0.5f) * 30f);
+                var room = Box2.Of(p, yaw, -box.x * 0.5f, box.x * 0.5f, -box.z * 0.5f, box.z * 0.5f);
+                if (gates.Exists(m => room.Dist(m.x, m.y) < 1.3f)) continue;
                 Put(mb, p + Vector3.down * 0.03f, Lay(p.x, p.z, yaw, box.z * 0.5f + 0.2f, box.x * 0.5f + 0.2f));
                 if (box.y > 0.1f) Solid(p + Vector3.up * box.y * 0.5f, box, yaw);
-                taken.Add(MM(p.x - box.x * 0.6f - 0.4f, p.z - box.z * 0.6f - 0.4f, p.x + box.x * 0.6f + 0.4f, p.z + box.z * 0.6f + 0.4f));
+                taken.Add(Box2.Of(p, yaw, -box.x * 0.6f - 0.4f, box.x * 0.6f + 0.4f, -box.z * 0.6f - 0.4f, box.z * 0.6f + 0.4f));
             }
         }
     }

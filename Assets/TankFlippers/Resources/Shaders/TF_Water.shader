@@ -7,6 +7,7 @@ Shader "TF/Water"
         _MurkColor ("Murk", Color) = (0.3,0.46,0.3,0.72)
         _Murk ("Murk Amount", Range(0,1)) = 0
         _Density ("Density", Float) = 1.6
+        _Sea ("Open sea", Float) = 0
         _FoamColor ("Foam", Color) = (0.92,1,1,0.9)
         _WaveAmp ("Wave Amp", Float) = 0.008
         _WaveFreq ("Wave Freq", Float) = 9
@@ -52,6 +53,7 @@ Shader "TF/Water"
                 half4 _LedColor;
                 half _Clear;
                 half _Pool;
+                half _Sea;
             CBUFFER_END
 
             #include "TF_Outdoor.hlsl"
@@ -100,7 +102,7 @@ Shader "TF/Water"
                 float thick = max(0.0, sceneEye - fragEye);
 
                 half dens = _Density * (1.0 + _Murk * 3.0);
-                half a = 1.0 - exp(-thick * dens);
+                half a = 1.0 - exp(-min(thick, _Sea > 0.5 ? 12.0 : 1000.0) * dens);
                 half3 col = lerp(_ShallowColor.rgb, _DeepColor.rgb, a);
                 half alpha = lerp(_ShallowColor.a, _DeepColor.a, a);
                 col = lerp(col, _MurkColor.rgb, _Murk * 0.85);
@@ -126,6 +128,20 @@ Shader "TF/Water"
                     half rimFoam = 1.0 - smoothstep(0.0, _Unit > 1.5 ? 0.012 : 0.035, min(e.x, e.y));
                     col = lerp(col, _FoamColor.rgb, rimFoam * _FoamColor.a);
                     alpha = max(alpha, rimFoam * 0.8);
+                    if (_Sea > 0.5)
+                    {
+                        // the open sea: long lazy swells of light and dark, sparks of sun near by, surf that breathes along the shore
+                        float2 q = i.positionWS.xz; float far = length(GetCameraPositionWS().xz - q);
+                        float2 bend = float2(sin(q.y * 0.071 + t * 0.21), sin(q.x * 0.083 - t * 0.17)) * 3.1;
+                        half swell = sin((q.x + bend.x) * 0.11 + (q.y + bend.y) * 0.19 + t * 0.35) * 0.5 + sin((q.x - bend.y) * 0.27 - (q.y + bend.x) * 0.16 + t * 0.5) * 0.5;
+                        float2 r = q * 0.9 + bend; half net = abs(sin(r.x + sin(r.y * 0.8 + t * 0.9)) * 0.5 + sin(r.y * 1.13 + sin(r.x * 0.7 - t * 0.7)) * 0.5);
+                        half close = 1.0 - smoothstep(18.0, 90.0, far);
+                        half3 sc = lerp(_ShallowColor.rgb, _DeepColor.rgb, saturate(a * 1.05)) * (1.0 + 0.09 * swell);
+                        sc += (1.0 - smoothstep(0.0, 0.075, net)) * 0.16 * close * (0.4 + 0.6 * (1.0 - a));
+                        half run = 0.22 + 0.16 * sin(t * 0.7 + q.x * 0.09 + q.y * 0.05) + 0.05 * sin(q.x * 1.7 + q.y * 1.3);
+                        half surf = 1.0 - smoothstep(run * 0.45, run, thick); surf *= step(0.0005, thick) * (1.0 - smoothstep(150.0, 320.0, far));
+                        col = lerp(sc, _FoamColor.rgb, surf * 0.8); alpha = max(lerp(_ShallowColor.a, _DeepColor.a, a), surf * 0.8);
+                    }
                     if (_Pool > 0.5)
                     {
                         // seen from above: teal where it is deep, clear at the edge, a net of light on it and a bright line that breathes along the shore
@@ -150,7 +166,7 @@ Shader "TF/Water"
                     alpha *= lerp(1.0, smoothstep(0.018, 0.045, thick), _Pool); // (no water where the bank stands right behind the glass)
                 }
                 // contact foam with objects
-                half contact = (1.0 - _Pool) * (1.0 - smoothstep(0.0, 0.03 * max(1.0, _Unit * 0.5), thick));
+                half contact = (1.0 - _Pool) * (1.0 - _Sea) * (1.0 - smoothstep(0.0, 0.03 * max(1.0, _Unit * 0.5), thick));
                 col = lerp(col, _FoamColor.rgb, contact * 0.5 * up);
 
                 half fres = pow(1.0 - saturate(dot(N, V)), 3.0);

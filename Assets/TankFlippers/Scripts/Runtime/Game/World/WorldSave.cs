@@ -28,7 +28,8 @@ namespace TF
             foreach (var f in fish.Values)
             {
                 w.B(Op.FishSpawn).I(f.a.uid).I(f.a.sp.id).B((byte)f.c).I(f.cid).V(f.c == FC.Tank ? f.a.pos : f.v.transform.localPosition)
-                    .B((byte)(f.a.flags & 15 | f.young << 4)).F(f.a.sick).Bo(f.a.state == FishState.Dead).Bo(f.a.owned).Bo(f.stolen).Bo(f.hot);
+                    .B((byte)(f.a.flags & 15 | f.young << 4)).F(f.a.sick).Bo(f.a.state == FishState.Dead).Bo(f.a.owned).Bo(f.stolen)
+                    .B((byte)((f.hot ? 1 : 0) | (f.bred ? 2 : 0)));
             }
             foreach (var f in fish.Values) if (f.ill != Ailment.None) WriteVet(w.B(Op.Vet), f);
             WriteBreedSnapshot(w);
@@ -133,7 +134,8 @@ namespace TF
             {
                 if (!Keep(f)) continue;
                 int tank = f.c == FC.Tank ? f.cid : -2; // -2 = in the bucket
-                w.I(f.a.sp.id).I(tank).V(f.a.pos).F(f.a.sick).Bo(f.a.state == FishState.Dead).Bo(f.hot).B(f.young); // (its age: v10)
+                w.I(f.a.sp.id).I(tank).V(f.a.pos).F(f.a.sick).Bo(f.a.state == FishState.Dead)
+                    .B((byte)((f.hot ? 1 : 0) | (f.bred ? 2 : 0))).B(f.young); // (its age: v10)
             }
             // v5: snails and mineral crust inside the tanks
             int ng = 0;
@@ -173,7 +175,16 @@ namespace TF
                 byte dear = ver >= 9 ? r.B() : (byte)0;
                 var eggs = ver >= 10 ? ReadClutch(r, out bool fed) : NoClutch(out fed);
                 var clear = info.ClearOfDoors(pos, Mathf.Max(spec.size.x, spec.size.z) * 0.5f + 0.15f); // old saves: never wall off a door
-                if (clear != pos) shift[oldId] = clear - pos;
+                // (a pen stands where its rock is)
+                int pen = SeaPen.Of(spec);
+                if (pen >= 0)
+                {
+                    if (pen >= info.pens.Count) { clear = pos; }
+                    else { clear = info.pens[pen].pos; yaw = info.pens[pen].yaw; }
+                    Meta.I.pens |= 1 << pen;
+                    lvl = 1f;
+                }
+                if (clear != pos) shift[oldId] = pen >= 0 ? Vector3.zero : clear - pos;
                 var t = S_SpawnTank(spec, clear, yaw, lvl, murk, type, Meta.I.day * 7 + i, dirt, true);
                 map[oldId] = t.id;
                 t.temp = temp;
@@ -233,6 +244,7 @@ namespace TF
             }
             LostWares();
             ShopExtras();
+            LostPens();
             foreach (var p in props.Values)
                 if (p.def.model == PM.Bucket) bucket = p;
                 else if (p.def.model == PM.TCarrier) carrier = p;
@@ -243,9 +255,10 @@ namespace TF
                 var pos = r.V();
                 float sick = r.F();
                 bool dead = r.Bo();
-                bool hot = ver >= 4 && r.Bo();
+                int more = ver >= 4 ? r.B() : 0; // (1 = stolen goods, 2 = born here)
+                bool hot = (more & 1) != 0, bred = (more & 2) != 0;
                 byte age = ver >= 10 ? r.B() : (byte)0;
-                if (tank >= 0 && map.TryGetValue(tank, out var nt2)) S_SpawnFish(sp, FC.Tank, nt2, pos, sick, dead, false, false, hot, age);
+                if (tank >= 0 && map.TryGetValue(tank, out var nt2)) S_SpawnFish(sp, FC.Tank, nt2, pos, sick, dead, false, false, hot, age, bred);
                 else if (tank == -2 && FishDB.Get(sp).critter != null)
                 {
                     if (carrier != null) S_SpawnFish(sp, FC.Bucket, carrier.id, Vector3.zero, sick, dead, false, false, hot);
@@ -253,7 +266,7 @@ namespace TF
                 else if (tank == -2 && bucket != null)
                 {
                     BucketWaterFor(bucket);
-                    S_SpawnFish(sp, FC.Bucket, bucket.id, Vector3.zero, sick, dead, false, false, hot, age);
+                    S_SpawnFish(sp, FC.Bucket, bucket.id, Vector3.zero, sick, dead, false, false, hot, age, bred);
                 }
             }
             if (ver >= 5)

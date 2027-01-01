@@ -244,7 +244,8 @@ namespace TF
                             S_Toast("Someone's driving the van! Wait until it's parked.", ToastKind.Info, from);
                             return;
                         }
-                        if (Meta.I.job != null) BeginTrip();
+                        if (vanCargo.Count > 0 && VanAtNursery) TakeFromVan(from);
+                        else if (Meta.I.job != null) BeginTrip();
                         else if (!UnloadByHand()) S_Toast("No job accepted. Open your phone (TAB) > Jobs.", ToastKind.Info, from);
                     }
                     else
@@ -257,7 +258,9 @@ namespace TF
                     }
                     break;
                 case IK.DecoTable: Glue(from, held); break;
+                case IK.Pen: RentPen(from, id); break;
                 case IK.SellBin:
+                    if (id == 1) { SeaLifeTub(from, held); break; }
                     if (held != null && held.def.model == PM.A_Barnaby)
                     {
                         S_Toast("Sell Barnaby? He'd know. He'd always know.", ToastKind.Warn, from);

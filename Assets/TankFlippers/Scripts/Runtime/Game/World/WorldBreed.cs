@@ -30,6 +30,8 @@ namespace TF
                 }
                 S_Fed(t, false);
             }
+            if (Meta.I.Level >= SeaPen.FirstLevel && Meta.I.pens == 0) Letter(1 << 19, "Captain Roe (Reef Nursery)",
+                "Ahoy, fish doctor! Word gets around that you know your way around a tank. I look after the Reef Nursery down at Coral Cove: six pens, right IN the sea, and every one of them is for rent. Put a salt water couple in there and the tide does the rest. Sea Life Bay buys the little ones off my pier, for good money. Follow the coast road to the beach, then walk down the pier until your shoes are below sea level. Don't worry. It holds. Mostly.");
             if (waiting) Letter(32768, "Great-Uncle Barnaby",
                 "Kiddo, have you seen how two of your fish look at each other? Two grown-ups of one kind have CHILDREN if you let them: clean water, a plant to hide the eggs, some food in the evening, and room for more. Eggs hatch after a day, the little ones need two or three more. Put the tank's price tag on NOT FOR SALE (look at it, [P]), or somebody buys Romeo. Every now and then one is born in a colour nobody ordered. Those are worth a fortune. And between you and me: some of them don't only fall for their own kind.");
             if (laid.Length > 0) S_Toast("New eggs: " + laid + ". They hatch tomorrow.", ToastKind.Good);
@@ -175,8 +177,7 @@ namespace TF
                 if (!fish.TryGetValue(id, out var f)) return;
                 f.young = days;
                 var tank = f.c == FC.Tank && tanks.TryGetValue(f.cid, out var ft) ? ft : null;
-                bool giant = tank != null && tank.v != null && tank.v.Giant;
-                if (f.v) f.v.GrowTo((giant ? GiantFish(f.a.sp) / tank.v.K : 1f) * Breeding.Size(days));
+                if (f.v) f.v.GrowTo((tank != null ? SizeIn(tank.v, f.a.sp) : 1f) * Breeding.Size(days));
             }
             else
             {

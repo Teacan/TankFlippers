@@ -40,7 +40,6 @@ namespace TF
                 case Op.TankMove: ApplyTankMove(r); break;
                 case Op.Puddle: ApplyPuddle(r); break;
                 case Op.Ride: ApplyRide(r); break;
-                case Op.Lift: ApplyLift(r); break;
                 case Op.HighFive:
                 {
                     ulong a = r.U(), b = r.U();
@@ -330,9 +329,10 @@ namespace TF
             bool dead = r.Bo();
             bool owned = r.Bo();
             bool stolen = r.Bo();
-            bool hot = r.Bo();
+            byte more = r.B();
             if (!synced) return;
-            DoSpawnFish(uid, sp, c, cid, pos, flags, sick, dead, owned, stolen, hot);
+            DoSpawnFish(uid, sp, c, cid, pos, flags, sick, dead, owned, stolen, (more & 1) != 0);
+            if (fish.TryGetValue(uid, out var f)) f.bred = (more & 2) != 0;
         }
 
         void ApplyFishMove(R r)

@@ -69,14 +69,16 @@ Tools/run.sh -tf_test venues           # Castellane Manor, Wildwood Zoo: tanks, 
 Tools/run.sh -tf_test zoo              # Wildwood Zoo: portraits, every pen, animals stay in, players stay out, free paths (animals_N, pens_N, zo01..): ZOO OK / FAIL; -tf_what pics (pens and grounds only) | homes (the three houses, their show tanks, the food terrace, do everybody's feet touch the ground: zh00..)
 Tools/run.sh -tf_test zootown          # the zoo as you drive up to it from the town: every animal whole and in its pen, cabins on the rides, nothing left behind by the far-view system (zt01..): ZOOTOWN OK / FAIL
 Tools/run.sh -tf_test cavewalk         # the Sea Life cave in the mountain: pictures and a walk through all of it, feet on the floor, never stuck (-tf_what pics|walk|speed|film): CAVEWALK OK / FAIL. `-tf_cave` without a test = walk round in it yourself
+Tools/run.sh -tf_test nursery          # the Reef Nursery: pictures, the walk down to the pens, railings, rent, tide, a pair, eggs, save, hatch, wishes, Sea Life's tub, bags in the van (-tf_what pics,walk,rules,light): NURSERY OK / FAIL
+TF_MODE=pen Tools/lan.sh               # the nursery with two players: the guest joins late, sees the rented pen with its eggs, rents the next one: PENHOST OK, PENJOIN OK, identical "state" lines
 Tools/run.sh -tf_test cart             # golf carts at the zoo: load both decks, get in, drive through the gate to the house, carts stay outside, unload (ct01..): CART OK / FAIL
 TF_MODE=cart Tools/lan.sh              # two players: the guest joins late, sees what lies on the cart, rides along: CARTHOST OK, CARTJOIN OK, identical "sums"
 Tools/run.sh -tf_test look             # town check-up: every plot from front and side, road joints, crossings, doors (-tf_what lots,sides,roads,nodes,doors); prints "lots N, doubtful N" and DOORS OK / FAIL
 Tools/run.sh -tf_test roads            # do the streets join? looks straight down on every 12 cm of every street (holes, grass, steps, open edges, ways in, things on the lanes) + map.png of the whole town (-tf_what net,scan,drive,sites,map,nodes; -tf_loc N = town round a job; -tf_at "x,z;x,z" = pictures of places): ROADS OK / FAIL
 Tools/run.sh -tf_test plots            # is every property closed off? borders, fences through things, one green, can you walk out everywhere (+ reach.png), pictures, the van's way out of every job (-tf_what edge,clash,green,walk,views,drive; drive takes -tf_from / -tf_to; views -tf_spot "x/z/toX/toZ" = one place): PLOTS OK / FAIL
-Tools/run.sh -tf_test park             # Sea Life Bay Ocean Park: 5 giant tanks, decks, stairs, ramp, lift, dive in / scrub / climb out, pole tools, visitors (pk01..; -tf_shots 1 = pictures only): PARK OK / FAIL
-TF_MODE=park Tools/lan.sh              # the park with two players: lift, dive, pole sponge; PARK HOST OK, PARK CLIENT OK, identical "sums"
-Tools/run.sh -tf_test terrain          # hills + terraced town from the air, land collider = mesh, walk up the trail, lookout deck, hill limit (tr01..tr09): TERRAIN OK / FAIL
+Tools/run.sh -tf_test park             # Sea Life Bay (job 18, the cave): today's tanks, dive in / scrub / climb out, pole tools, visitors (pk01..; -tf_shots 1 = pictures only; -tf_main 1..4 = which big tank): PARK OK / FAIL
+TF_MODE=park Tools/lan.sh              # Sea Life Bay with two players: dive, pole sponge; PARK HOST OK, PARK CLIENT OK, identical "sums"
+Tools/run.sh -tf_test terrain          # the land from the air, land collider = mesh, walk up the trail, lookout deck, how far you get (tr01..tr09): TERRAIN OK / FAIL
 TF_W=2560 TF_H=1440 Tools/run.sh -tf_test ui -tf_shotname r1440   # every menu + phone app
 python Tools/sheet.py Tools/out/sheet.png "Tools/out/shots/t*.png"  # contact sheet to review many shots at once
 Tools/run.sh -tf_test tools            # level-gated tool purchase: refused, bought, usable (u01..u03): TOOLS OK / FAIL
@@ -86,7 +88,7 @@ Tools/run.sh -tf_test caught           # pocket a fish while a customer watches 
 Tools/run.sh -tf_test water            # bucket starts empty, scoop, fish in, throw = spill + flopping fish, bag bursts, tank overflow, mop (wa01..wa05): WATER OK / FAIL
 Tools/hostquit.sh                      # host quits mid-job, the client lands on the error screen (x01): HOSTQUIT OK / FAIL
 Tools/run.sh -tf_test town             # town: drive the van, clipped trailer, buy in all 3 stores, repair desk, custom tank order, cargo unload, city aerials, traffic turns (t01..t22): TOWN OK / FAIL
-Tools/run.sh -tf_test jobtown -tf_loc 1 # jobs in town: Harbour Heights aerial, beacon, drive into the job's driveway (loads it), drive home to finish (j01..j06): JOBTOWN OK / FAIL
+Tools/run.sh -tf_test jobtown -tf_loc 1 # jobs in town: aerial of the lots, beacon, drive into the job's driveway (loads it), drive home to finish (j01..j06): JOBTOWN OK / FAIL
 Tools/run.sh -tf_test decor -tf_page 1 # the Ocean Assets models as tank decor (oc01..oc06): DECOR OK / FAIL
 Tools/run.sh -tf_test carry          # carrying: box / tank box two-handed, bucket / case / sack / fish bag by the handle, decor / plant / gear in the palm, first person + outside view, bucket swing (cy01..cy09): CARRY OK / FAIL
 Tools/run.sh -tf_test windows        # every window pane sits on a wall of its own room (wn00..wn03): WINDOWS OK / FAIL
@@ -119,7 +121,7 @@ TF_MODE=viv Tools/lan.sh               # two players: the guest fills the pool, 
 Tools/run.sh -tf_test vet              # treatment jobs: level gate, letters, 600 offers, then a whole job per illness, wrong bottle first (vt*; -tf_from -tf_to 1..6 = which): VET OK / FAIL
 Tools/run.sh -tf_test wish            # dream tanks (style score) and twists: board, save, order, runaways, VIP, flood, rush (wi*; -tf_what board | style | runaways | vip | flood | rush): WISH OK / FAIL; TF_MODE=wish Tools/lan.sh = two players
 Tools/run.sh -tf_test sky             # clock, light and weather: rules, save, pictures by day / night / rain / fog, a job in the evening, a night job (sk*; -tf_what rules | day | weather | job): SKY OK / FAIL; TF_MODE=sky Tools/lan.sh = two clocks
-Tools/run.sh -tf_test traffic         # zebra crossings, the van at red and green lights, the car wash (tr*; -tf_what walk | lights | wash): TRAFFIC OK / FAIL; TF_MODE=traffic Tools/lan.sh = two players at one wash
+Tools/run.sh -tf_test traffic         # zebra crossings, the van at red and green lights, the car wash (tr*; -tf_what walk | lights | wash | quarters = is there life in the suburbs): TRAFFIC OK / FAIL; TF_MODE=traffic Tools/lan.sh = two players at one wash
 TF_MODE=vet Tools/lan.sh               # two players at one patient: the guest takes a remedy out of the case and gives it: VETHOST OK, VETJOIN OK, identical "sums"
 Tools/run.sh -tf_test voice            # voice chat: codec, a line that loses every tenth packet, the microphone test, options tab, choosing the talk key (vo*; -tf_what sound | pages, -tf_wav FILE): VOICE OK / FAIL
 TF_MODE=voice Tools/lan.sh             # two players talk: key not held = nothing sent, held, from which side, open microphone, mic off, mute (vh*, vj*, *_heard.wav): VOICEHOST OK, VOICEJOIN OK
@@ -163,7 +165,7 @@ Tools/run.sh -tf_test netui            # host addresses (pause, Crew app) + join
   (`TF_PORT` changes it). Never run them on 47770 while the owner's game is open: test clients joined the owner's
   running game once (since fixed: solo games now refuse joins).
 * `TankFlippers.exe -tf_visit <loc>` (no test, the game stays open and playable): a fresh level 13 game in hidden slot 7, straight
-  at that job location. For looking at a place without playing up to its level (18 = the ocean park).
+  at that job location. For looking at a place without playing up to its level (18 = the Sea Life cave).
 * **No window:** `Tools/env.sh` starts the game with `-batchmode`; `Core/Offscreen.cs` then draws the world and the interface into
   textures only when `Boot.Shot` asks for a picture (Unity draws nothing by itself without a window) and lays them over each other (any size, 4K too), silent, 30 fps.
   `TF_WINDOW=1` = a real window (needed for `pad`). Use `Offscreen.Width / Height`, never `Screen.width / height`; new canvases
@@ -188,11 +190,11 @@ Game/                rules without a world: Jobs, Meta (the save), Scapes, Shelv
 Game/World/          the running world. World = state, WorldTypes (ops + runtime types), WorldApply (events), WorldCommands (what players ask for), WorldServer (server tick),
                      WorldJobs, WorldSave, WorldSpawn, WorldCatch, WorldStations, WorldLoading, and one file per mechanic (WorldWater, WorldTiny, WorldTerra, WorldHeist, …)
 Game/Sky/            the clock, the light and the weather (DayTime), rooms on a map (RoomMap), rain and lamps (SkyView)
-Game/Places/         everything you can walk through: Locations (the list), ShopPlace, JobPlaces, Houses, Ponds, Venues, Zoo, Park, MoonLake; the town (Town, TownStreets, Stores, RoadNet, Lots, Gardens, Relief, Terrain, …)
+Game/Places/         everything you can walk through: Locations (the list), ShopPlace, JobPlaces, Houses, Ponds, Venues, Zoo, SeaCave, Nursery, MoonLake; the town (TownPlan = its map as numbers, Town, TownStreets, Stores, RoadNet, Lots, Gardens, YardGates, Relief, Terrain, Shore, …)
 Gameplay/Player/     In (input), PlayerController, CamShake, Carry, HighFive, Fishing, VanDrive, Rides
 Gameplay/Tools/      PlayerTools (aim, prompts, one frame) and its parts: ToolsHands, ToolsClean, ToolsWater, ToolsNet, ToolsStations, …; WorldTool, ViewModel, Hoses, DirtSurface
 Gameplay/Animals/    FishSim, CritterSim, TerraMap, their views, Npc + NavGrid
-Gameplay/Views/      things that move or change by themselves: props, puddles, shelves, town traffic, park, zoo, night
+Gameplay/Views/      things that move or change by themselves: props, puddles, shelves, town traffic, cave, zoo, night
 Art/                 Kit (MB mesh builder, Mats, Tex, LookTex, Fx, Ink), Animals, Characters, Places, Props, Tanks, Tools
 UI/                  Kit (Skin, UIKit, icons), Hud, Menus, Phone
 Tests/               the automated tests (TestBot + one file per subject)
@@ -252,8 +254,10 @@ Tests/               the automated tests (TestBot + one file per subject)
   * **Tank shapes** (`Art/Tanks/TankShape.cs`, `TankSpec.shape`): outlines grow outward from the inner box `spec.size`, so
     fish, gravel, decor and pane ids are unchanged; only meshes follow the outline. Bent panes set
     `DirtSurface.mapper` (world point → unrolled pane coordinate) and the glass shader then uses the mesh UV.
-* **Jobs in town** (`Game/Places/Sites.cs`): the day jobs 1–13 stand on lots in Harbour Heights (south of the ring road:
-  Harbour Road, Coast Road, the sea). At the shop the town builds every site as scenery (`BuildScenerySite`: a
+* **The map of the town** (`Game/Places/TownPlan.cs`, town space, the shop's front door at 0, 0): junctions (`PlanNodes`, each with its height and kind), roads (`PlanRoads`: from, to, name, bends; a `*` = country road without houses), where a road may climb
+  (`PlanSlopes`), the outline of sea and land (`SeaPoly`, `LandPoly`). Everything else follows from it: move a street there and lots, gardens, ground, traffic and lights move along. Three suburbs (Hillcrest north, Willowbrook west, Coral Cove at the beach)
+  round a flat core. `Plan2D.cs` = turned rectangles (`Box2`), plots with four corners (`Quad2`), quick look-up (`BoxMap`), numbers on a lattice (`Field`). `Shore.cs` = water, quay, piers, beach. After any change: `roads`, `plots`, `terrain`, `jobtown`.
+* **Jobs in town** (`Game/Places/Sites.cs`): the day jobs 1–13 stand on lots all over the core and the suburbs (`SiteTable`). At the shop the town builds every site as scenery (`BuildScenerySite`: a
   `Scenery` root, the job's own builder with `Scenic` set: no `Lights`, point lights, van, light switch or `Interact`).
   At a job, `BuildJobInTown` builds the job at the origin as always and the shop + town + other sites under a
   `TownFrame` that puts the job's lot at the origin; town data (roads, walk lanes, keepers, drive area, the shop's van
@@ -263,13 +267,13 @@ Tests/               the automated tests (TestBot + one file per subject)
   van [E] still quick-travel. `TownView.Beacon` marks where to drive. `World.AtShop` (= in town at loc 0) guards cargo,
   stores, the parts counter and custom orders; `InTown` alone only means the van drives. `-tf_townjobs 0` = old worlds.
   Night jobs (14, 15) stay separate worlds. The **big venues** (16 Castellane Manor, 17 Wildwood Zoo, 18 Sea Life Bay;
-  `Locations.IsVenue`, 16 and the zoo's Rainforest House built in `Game/Places/Venues.cs`, the zoo grounds in `Game/Places/Zoo*.cs`, 18 in `Game/Places/Park.cs`) are day jobs on wide lots on Coast Road (`SiteHW` = the lot's half width).
+  `Locations.IsVenue`, 16 and the zoo's Rainforest House built in `Game/Places/Venues.cs`, the zoo grounds in `Game/Places/Zoo*.cs`, 18 in `Game/Places/SeaCave*.cs`) are day jobs on wide lots at the edge of the town (`SiteHW` = the lot's half width).
   `Venues.cs` helpers: `Slab` (a raised floor), `Stairs` (steps + a smooth player ramp), `Rail`. `Locations.Massive(18)` jobs never drain. Venue
   visitors (`WorldNet`, NPC kind 1) wander between tanks. Big tanks: `TankView.DistTo` (distance to the glass, used by the
   net), `DeepReach` (extra brush / vac reach in tall tanks), `PlayerTools.VolMul` (hoses and siphons move litres).
 * **Rooms behind the job houses** (`Game/Places/Houses.cs` = walls, doors, lamps of a wing; `Rooms.cs` = what stands in them; `Clinic.cs` = the dentist's): a job builder calls `Wing(root, info, backZ, depth, height, ext, look,
   rooms, seed)` BEFORE its main `Room(…)`, sets `st.ext.plain = 2` and adds `WingDoors(…)` to the main room's openings. A new kind of room = a `RoomKind`, a method in `Rooms.cs` that gets a `Fit` (`Back`, `Left`, `Right`, `Put`, `Sign`,
-  `win`, `spot`) and returns its `RoomStyle`, a line in `Furnish`. `Cubby(…)` = a small room inside a hall (zoo, Sparky's, the ocean park's staff rooms; it can have two doors), `PondHouse` = the garden houses. `info.wing` lists every room, `info.roam` the spots where people stand.
+  `win`, `spot`) and returns its `RoomStyle`, a line in `Furnish`. `Cubby(…)` = a small room inside a hall (zoo, Sparky's; it can have two doors), `PondHouse` = the garden houses. `info.wing` lists every room, `info.roam` the spots where people stand.
   `Halls.cs` = what stands in the middle of the big halls, one method per place, called after the builder and before `Dress`: `Piece(…).Solid(x, z, w, d, h)` / `.Round(x, z, r, h)` give a model colliders that fit (people walk round them). No numbers from the shared seed.
 * **Meadows** (`Gameplay/Views/Meadow.cs`, `TF_Grass.shader`, models `p_meadow.py`): grass is not made of objects: round the camera beds of blades are planted from the ground's colour and place, drawn instanced in
   `RenderPipelineManager.beginCameraRendering` (what is issued anywhere else is missing without a window). `Meadow.Grow(root)` after a place is built; quality levels set the radius. It bends away from whoever walks through.
@@ -287,24 +291,28 @@ Tests/               the automated tests (TestBot + one file per subject)
   its neighbours, `Estates()` lists the big lots by hand (with their openings), `Mown(x, z)` = inside a plot (short grass, `landMown`; the colour is the
   same everywhere). `TownFences` closes them all, `SiteFence` a job's lot (`SiteStyles` = which fence belongs to which job). The builder `Fences` ends a
   fence by itself at buildings, trunks, shelters (every `Solid`) and never puts two on one line. The fences themselves are in `Art/Places/FenceArt.cs`,
-  gates are `AutoDoor.Gate`. A new store, car park or stairway needs its opening in `Estates()`; a new job its style in `SiteStyles`. Trees keep off the
+  gates are `AutoDoor.Gate`. `YardGates.cs` looks at the whole plan before the fences go up and gives every yard without a way out a gate into the next one. A new store, car park or stairway needs its opening in `Estates()`; a new job its style in `SiteStyles`. Trees keep off the
   borders with `OnBorder`. Check with `-tf_test plots`.
 * **Doors** (`Gameplay/Views/AutoDoor.cs`): `AutoDoor.Hang(...)` in a doorway; `HouseArt.Exterior` does it for every building
   (`ExtStyle.doorLeaf = false` for an open arch). They open for players and NPCs near by, have no collider and are local.
-* **Ocean park** (loc 18; `Game/Places/Park.cs` builds it, `Gameplay/Views/ParkView.cs` animates it on every peer: big swimmers, rides,
-  lift cabins, hall lighting). A **giant tank** is an ordinary tank with `TankSpec.big` = K: the `TankView` is built at normal
+* **Sea Life Bay** (loc 18): a cave in the mountain. `Cavern` = solid rock as a distance field: a shape says how deep in the rock a point is (rooms, tunnels, windows and basins are cut out of it), the skin gets boulders, the result is meshed in chunks on
+  worker threads; `Hit` finds where a lamp or a coral can sit. `SeaCave.cs` = the plan (halls, galleries), `SeaCaveRooms.cs` / `SeaCaveFront.cs` / `SeaCaveArt.cs` = what stands in it, `SeaCaveTanks.cs` = its tanks (today's and the show tanks),
+  `Gameplay/Views/CaveLife.cs` = who swims there and which zone is awake. Lamps behind glass light only layer `Wet`. `Art/Animals/SeaGiants.cs` holds the meshes of the big swimmers (shark, manta, turtle, jellyfish).
+  A **giant tank** is an ordinary tank with `TankSpec.big` = K: the `TankView` is built at normal
   size and scaled by K, so all tank-local code (dirt, fish, decor, growths) is unchanged. Use `spec.WorldSize`, `v.RimWorld`,
   `v.FrontPoint`, `World.TankLitres`; anything measured in metres next to a giant has to be divided by `v.K`. `TankSlot.title /
   fish / fishN / decor` set it up, `TankRt.show` = clean show tank (not part of the job), `Jobs.ParkToday(seed)` = today's
   tank. Outside work: `Gameplay/Tools/ToolsGiant.cs` (pole tools, [E] dive in). Inside: the shrink diver's code at full size
   (`World.BigDiver`, `Cmd.Tiny` sub 12 in, sub 5 out). Lifts: `LocInfo.lifts`, `Cmd.Lift` (67), `Op.Lift` (45).
+* **Reef Nursery** (`Game/Places/Nursery.cs`, at the beach of Coral Cove): six pens in the sea where players breed fish. Rules and prices in `Data/SeaPen.cs`, server side in `Game/World/WorldPens.cs`. A pen is a shop tank with `TankRt.Pen`: it belongs to the
+  save (`Meta.pens` = which are rented) and breeds like any other, but the tide cleans and fills it and nobody buys out of it. **What is meant for the shop's display tanks only (customers, moving, selling, prices) has to ask `TankRt.Display`, not `shop`.**
+  `FishRt.bred` = born here (worth more to Sea Life Bay). Selling away from the shop goes through `SellFishTo`, fish travel home as bags in the van (`BagForTheRoad`).
 * **Relief** (`Game/Places/Relief.cs`, part of `Locations`): the town is NOT flat. `LandH` / `LandY` give the ground height, road
-  edges carry `RoadNet.Grade` profiles, level lots are `Pad`s (stores, park, job lots via `SiteLotTown`), terrace heights are
-  the `H…` constants. Never assume y = 0 in town space: use `Locations.GroundY(info, root, p)` for walkers, cargo and props.
+  edges carry `RoadNet.Grade` profiles, level lots are `Pad`s (stores, park, job lots via `SiteLotTown`), and between them the land is pulled
+  to the height of whatever is near (the heights come from `PlanNodes`). Never assume y = 0 in town space: use `Locations.GroundY(info, root, p)` for walkers, cargo and props.
 * **Terrain** (`Game/Places/Terrain.cs`, part of `Locations`): a 5 m height lattice round the town (`LandH` = the analytic height,
   `LandMeshH` = the rendered triangle height, `LandY` = where to stand things: **always place on `LandY`**, never `LandH`).
-  The town area (terraces, see Relief) is x −153…223 (south of `SouthZ1` it goes on to `SouthX1`, where the zoo is); the walkable forest hill is x `HillX0`…`HillX1`, z 100…`HillZ1`
-  (175) with a `LandCollider`; the town walls round it are 120 m tall. `TrailCtl` / `TrailDist` = the Wildwood Trail,
+  The settled land is `LandPoly` (x −452…494, down to the sea at z −390), hills and forest begin where it ends, with a `LandCollider`; the walls round it are 120 m tall. `TrailCtl` / `TrailDist` = the Wildwood Trail,
   `InView` = the open meadow below the `Lookout` deck, `HillWood` places the hill's trees, rocks and logs from its own seed.
   Far mountains, rock, snow and haze are vertex colours (no fog). The camera's far clip is 1100 m.
 * **Heists** (`Game/World/WorldHeist.cs` server, `Gameplay/Tools/ToolsHeist.cs` client): `info.heistDoors` with states DoorLocked / Open

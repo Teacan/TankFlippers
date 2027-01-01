@@ -106,16 +106,16 @@ namespace TF
         public static float Area(int loc) => AreaBy[Mathf.Clamp(loc, 0, AreaBy.Length - 1)];
 
         // ------------------------------------------------------------------ Sea Life Bay: today's tanks
-        /// <summary>The park's tanks in slot order (Locations.SeaLife): 0-4 the giants, then the small ones.</summary>
-        public static readonly string[] ParkTanks = { "The Big Blue", "Shark Tunnel West", "Shark Tunnel East", "Kelp Cathedral",
-            "Splash Arena", "Seahorse Nursery", "Clownfish Corner", "Eel Grotto", "Touch Pool" };
+        /// <summary>The tanks in the rock in slot order (SeaCave.Slots): 0-4 the giants, then the small ones.</summary>
+        public static readonly string[] ParkTanks = { "The Big Blue", "Ray Lagoon", "Coral Wall", "Turtle Reef", "Kelp Cathedral",
+            "Clownfish Corner", "Seahorse Garden", "Neon Nook", "Moray Holes" };
         static readonly string[][] ParkTitles =
         {
             new[] { "5 Million Litres of Trouble", "Dive into the Big Blue", "The Window Cleaner of the Seas" },
-            new[] { "Scrubbing with Sharks", "Don't Bleed in the Tunnel" },
-            new[] { "Shark Week, Every Week", "The Tunnel's Other Half" },
+            new[] { "Rays of Sunshine", "Flat Out at the Ray Lagoon" },
+            new[] { "Off the Wall", "Writing on the Coral Wall" },
+            new[] { "Slow and Steady Cleans the Glass", "Turtles All the Way Down" },
             new[] { "Twelve Metres of Kelp", "The Kelp Cathedral" },
-            new[] { "Showtime at the Splash Arena", "The Splash Zone" },
         };
 
         /// <summary>Which of the park's tanks a job is about: always one giant, more often than not a small one too.</summary>
@@ -132,7 +132,7 @@ namespace TF
             var tt = ParkTitles[a];
             j.title = tt[(j.seed / 7) % tt.Length];
             j.blurb = "Today's tank: " + ParkTanks[a] + (b >= 0 ? ", plus the " + ParkTanks[b] : "")
-                + ". Pole tools reach the outside from the floor; for the inside, go up to the gallery and jump in. " + j.blurb;
+                + ". Pole tools reach the outside from the floor; for the inside, dive in by the keepers' door beside the window. " + j.blurb;
         }
 
         public static JobOffer Make(int loc, System.Random rng, int level, bool tutorial = false)
@@ -320,7 +320,7 @@ namespace TF
                     "The Baroness's grand tank has a bus-length front pane and a round column tank in the hall. The butler has polished everything else twice." },
                 new[] { "The zoo's Flooded Forest tank is the size of a garage. School trips start at nine: the visitors will be watching.",
                     "Keeper Moss wants every tank in the rainforest house spotless before the zoo's open day. Mind the kids." },
-                new[] { "Five tanks the size of houses, thousands of visitors, one cleaning crew: you. Pole tools from the floor, a dive for the rest.",
+                new[] { "Tanks as big as houses, cut into solid rock, thousands of visitors, one cleaning crew: you. Mind your head on the dripstones.",
                     "The TV crew comes at noon and the director wants to see clear through to the other side. Mind the whale shark, it has right of way." },
             };
             var arr = b[Mathf.Clamp(loc, 0, b.Length - 1)];
@@ -502,7 +502,7 @@ namespace TF
             {
                 m.story |= 128;
                 m.AddMsg("Director Marlow (Sea Life Bay)",
-                    "We run the biggest aquarium on the coast: five tanks you could park a ferry in. One of them holds 5.4 million litres. My divers clean them from the inside. I hear you don't mind getting wet.");
+                    "We run the biggest aquarium on the coast: a whole mountain full of water, down on Coast Road. One tank in there holds 6 million litres. My divers clean them from the inside. I hear you don't mind getting wet.");
             }
             if (j.loc == 11 && stars < 3)
             {

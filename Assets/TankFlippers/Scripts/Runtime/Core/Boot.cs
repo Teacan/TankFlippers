@@ -15,6 +15,8 @@ namespace TF
         public static Light Sun;
         public static Volume PostVolume;
         public static Material SkyMat;
+        /// <summary>The picture as it comes out of the camera (the photo filters start from here).</summary>
+        public const float Exposure = 0.05f, Contrast = 15f, Saturation = 18f;
         static readonly Dictionary<string, string> args = new Dictionary<string, string>();
         static bool parsed;
 
@@ -47,7 +49,7 @@ namespace TF
                 cg.tag = "MainCamera";
                 Cam = cg.AddComponent<Camera>();
                 Cam.nearClipPlane = 0.03f;
-                Cam.farClipPlane = 1100f; // the mountains round the town
+                Cam.farClipPlane = Far;
                 Cam.fieldOfView = 72f;
                 Cam.allowMSAA = true;
                 Cam.allowHDR = true;
@@ -88,9 +90,9 @@ namespace TF
                 var tone = prof.Add<Tonemapping>(true);
                 tone.mode.Override(TonemappingMode.Neutral);
                 var ca = prof.Add<ColorAdjustments>(true);
-                ca.saturation.Override(14f);
-                ca.contrast.Override(8f);
-                ca.postExposure.Override(0.15f);
+                ca.saturation.Override(Saturation);
+                ca.contrast.Override(Contrast);
+                ca.postExposure.Override(Exposure);
                 var vig = prof.Add<Vignette>(true);
                 vig.intensity.Override(0.22f);
                 vig.smoothness.Override(0.45f);
@@ -150,6 +152,20 @@ namespace TF
         static float dim = 1f;
         /// <summary>1 = room lights on, 0 = switched off.</summary>
         public static float RoomLight => dim;
+
+        /// <summary>How far one sees: to the mountains round the town.</summary>
+        public const float Far = 1100f;
+
+        /// <summary>The light of the place as it is now, to be put back later.</summary>
+        public static (Color sun, float k, Color sky, Color ground, float dim) Lighting
+        {
+            get => (Sun.color, baseSun, baseSky, baseGround, dim);
+            set
+            {
+                SetLighting(value.sun, value.k, SunEuler, value.sky, value.ground);
+                SetDim(value.dim);
+            }
+        }
 
         public static void SetLighting(Color sunCol, float sunInt, Vector3 sunEuler, Color ambSky, Color ambGround)
         {

@@ -4,8 +4,8 @@ using UnityEngine;
 
 namespace TF
 {
-    /// <summary>The zoo and the ocean park as you find them on a walk through the town, without a job there (-tf_test zootown): is every
-    /// animal still in one piece, does every cabin of the cable car hang round its passenger, is everything that moves still there?
+    /// <summary>The zoo as you find it on a walk through the town, without a job there (-tf_test zootown): is every
+    /// animal still in one piece, does every cabin of the cable car hang round its passenger, does nothing vanish close by?
     /// ZOOTOWN OK / FAIL, pictures zt01...</summary>
     public static partial class TestBot
     {
@@ -66,17 +66,6 @@ namespace TF
             }
             RoadCheck("CABINS", zv.CabinRoots.Count == 8 && empty == 0, zv.CabinRoots.Count + " passengers, " + empty + " without a cabin");
 
-            int gone = 0, all = 0;
-            foreach (var pv in Object.FindObjectsByType<ParkView>(FindObjectsInactive.Include))
-                foreach (var m in pv.Moving())
-                {
-                    all++;
-                    if (Drawn(m, out _) > 0) continue;
-                    gone++;
-                    Log("  GONE: " + m.name + " of " + pv.name);
-                }
-            RoadCheck("RIDES", all > 25 && gone == 0, all + " things that move at the ocean park, " + gone + " of them empty");
-
             // walk along the pens: does something small vanish when you stand right in front of it?
             foreach (var b in zv.beasts)
             {
@@ -127,16 +116,6 @@ namespace TF
                 PlayerController.ViewRot = Quaternion.LookRotation(to - from);
                 yield return new WaitForSeconds(0.8f);
                 yield return Boot.Shot("zt" + (shot++).ToString("00"));
-            }
-            foreach (var pv in Object.FindObjectsByType<ParkView>(FindObjectsInactive.Include))
-            {
-                if (pv.transform == rt) continue;
-                Vector3 from = pv.transform.TransformPoint(new Vector3(0, 9f, 48f)),
-                    to = pv.transform.TransformPoint(new Vector3(0, 4f, 0));
-                PlayerController.ViewPos = from;
-                PlayerController.ViewRot = Quaternion.LookRotation(to - from);
-                yield return new WaitForSeconds(3f);
-                yield return Boot.Shot("zt" + (shot++).ToString("00") + "_ocean_park");
             }
             HUD.I.canvas.enabled = true;
             PlayerController.ViewOn = false;

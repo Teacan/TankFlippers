@@ -5,7 +5,7 @@ namespace TF
 {
     /// <summary>Working on Sea Life Bay's giant tanks (TankSpec.big) from the outside: the sponge rides on
     /// a telescopic pole that reaches the top of a ten metre pane from the floor, the pressure washer blasts the outside, and
-    /// from the gallery round the rim you dive in at full size (ToolsShrink.TinyUpdate does the work under water). The
+    /// through the keepers' door you dive in at full size (ToolsShrink.TinyUpdate does the work under water). The
     /// ordinary tool code never sees these tanks: Update takes them out of the aim first (<see cref="GiantAim"/>).</summary>
     public partial class PlayerTools
     {
@@ -37,7 +37,7 @@ namespace TF
             return t != null && t.v != null && t.v.Giant ? t : null;
         }
 
-        /// <summary>The giant tank whose rim you stand at (on its gallery), or null.</summary>
+        /// <summary>The giant tank whose way in you stand at (the keepers' door, or the gallery round its rim), or null.</summary>
         TankRt RimTank()
         {
             var w = World.I;
@@ -47,8 +47,8 @@ namespace TF
             var feet = transform.position;
             foreach (var t in w.tanks.Values)
             {
-                if (t.v == null || !t.v.Giant || t.level < 0.15f || feet.y < t.v.RimWorld - 1.5f || feet.y > t.v.RimWorld + 1.5f) continue;
-                float d = t.v.DistTo(feet);
+                if (t.v == null || !t.v.Giant || t.level < 0.15f) continue;
+                float d = t.v.ToRim(feet);
                 if (d < bd) { bd = d; best = t; }
             }
             return best;
@@ -74,7 +74,7 @@ namespace TF
                 }
                 return false;
             }
-            // on the gallery: dive in
+            // at the way in: dive
             bool offerDive = rim != null && aimStation == null && aimNpc == null && aimPlayer == null && aimProp == null;
             if (offerDive && In.Down(Key.E))
             {
@@ -101,7 +101,7 @@ namespace TF
                 if (!offerDive)
                     prompt = tk.v.AvgGlassAbsClean(0) > 0.97f && tk.v.AvgGlassAbsClean(1) > 0.97f ? "Spotless. Enjoy the view!"
                         : tool == ToolId.Hands ? "The sponge reaches all the way up from here"
-                        : tool == ToolId.Brush || tool == ToolId.GravelVac ? "Too deep to reach from out here: dive in from the gallery"
+                        : tool == ToolId.Brush || tool == ToolId.GravelVac ? "Too deep to reach from out here: dive in by the keepers' door"
                         : "That does nothing on a tank this size";
                 if (highlighted) { highlighted.SetHighlight(0); highlighted = null; }
                 return tool != ToolId.Shrink;

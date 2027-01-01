@@ -22,12 +22,25 @@ namespace TF
             tv.murk = murk;
             tv.waterType = type;
             if (info != null) foreach (var sl in info.tankSlots)
-                if (sl.title.Length > 0 && (sl.pos - pos).sqrMagnitude < 0.01f) tv.title = sl.title;
+                if (sl.title.Length > 0 && (sl.pos - pos).sqrMagnitude < 0.01f)
+                {
+                    tv.title = sl.title;
+                    if (!sl.rock) continue;
+                    tv.Sink(sl);
+                    SeaCave.I.Real(sl.title);
+                }
+            int pen = SeaPen.Of(spec);
+            if (pen >= 0 && info != null && pen < info.pens.Count)
+            {
+                tv.title = info.pens[pen].title;
+                tv.Sink(info.pens[pen]);
+                if (SeaPens.I != null && SeaPens.I.idle[pen] != null) SeaPens.I.idle[pen].SetActive(false);
+            }
             tv.SetWater(lvl, murk, type);
             float amt = da / 255f;
             for (int i = 0; i < 4; i++)
             {
-                if (amt > 0)
+                if (amt > 0 && !(tv.Walled && i > 0))
                 {
                     // the rocks hide the back glass inside
                     if (!(i == 1 && tv.RockWall)) tv.panes[i].Generate(ds * 7 + i, amt, DirtKind.Algae, 0);
@@ -206,6 +219,9 @@ namespace TF
 
         /// <summary>In a giant tank a fish is as long as it is in the sea, not as long as the scaled-up aquarium would make it:
         /// how many times its aquarium length (small reef fish 2.6x, sharks and rays 6x).</summary>
+        /// <summary>How much bigger than usual a fish is drawn in this tank: the giants of Sea Life Bay, and out in the sea everybody eats well.</summary>
+        public static float SizeIn(TankView tv, FishSpecies s) => tv == null ? 1f : tv.Giant ? GiantFish(s) / tv.K : tv.spec.Pen ? SeaPen.Grown(s) : 1f;
+
         public static float GiantFish(FishSpecies s) => Mathf.Lerp(2.6f, 6f, Mathf.InverseLerp(0.22f, 0.45f, s.length));
 
         void DoMoveFish(FishRt f, FC c, int cid, Vector3 pos, float sick, bool dead, bool stolen, bool hot)
@@ -239,7 +255,7 @@ namespace TF
             f.v.transform.SetParent(parent, false);
             bool inGiant = c == FC.Tank && t0 != null && t0.v != null && t0.v.Giant;
             f.v.rate = inGiant ? 1.4f / Mathf.Sqrt(t0.v.K) : 1f;
-            f.v.transform.localScale = Vector3.one * (inGiant ? GiantFish(f.a.sp) / t0.v.K : 1f) * Breeding.Size(f.young);
+            f.v.transform.localScale = Vector3.one * (c == FC.Tank && t0 != null ? SizeIn(t0.v, f.a.sp) : 1f) * Breeding.Size(f.young);
             f.v.transform.localPosition = pos;
             f.v.dead = dead;
             f.v.pale = sick;

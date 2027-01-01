@@ -12,7 +12,7 @@ namespace TF
             FishSpawn = 13, FishMove = 14, FishRemove = 15, Strokes = 16, DirtSnap = 17, Fx = 18, Toast = 19,
             Chat = 20, Meta = 21, NpcSpawn = 22, NpcGoal = 23, NpcRemove = 24, NpcSay = 25, PropContent = 26,
             Sound = 27, Popup = 28, DirtClear = 29, Caught = 30, Hose = 31, NpcReact = 32, Air = 33, Lights = 34, Gravel = 35,
-            PropParts = 36, Night = 37, Van = 38, Bench = 39, Tiny = 40, Growth = 41, TankMove = 42, Puddle = 43, Ride = 44, Lift = 45,
+            PropParts = 36, Night = 37, Van = 38, Bench = 39, Tiny = 40, Growth = 41, TankMove = 42, Puddle = 43, Ride = 44,
             Feed = 46, Backdrop = 47, Climate = 48, HighFive = 49, Door = 50, Price = 51, Hurt = 52, Vet = 53, Cart = 54, Clock = 55, Wash = 56,
             Breed = 57, Shy = 58,
             Radio = 60;
@@ -26,6 +26,10 @@ namespace TF
         public Water type;
         public float sentLevel = -1, sentMurk = -1;
         public bool shop; // belongs to player's shop (persisted)
+        /// <summary>One of our pens in the sea (SeaPen): ours like a display tank, but no customer ever sees it.</summary>
+        public bool Pen => v != null && v.spec.Pen;
+        /// <summary>It stands in the shop: customers buy out of it, it can be moved, changed and sold.</summary>
+        public bool Display => shop && !Pen;
         /// <summary>Server: one of the park's clean show tanks, not part of today's job.</summary>
         public bool show;
         public int dirtSeed;
@@ -126,6 +130,8 @@ namespace TF
         public bool stolen;
         /// <summary>Taken on a night job: selling it raises the police's interest (Meta.heat).</summary>
         public bool hot;
+        /// <summary>Born in one of our own tanks. Sea Life Bay pays for that.</summary>
+        public bool bred;
         public Vector3 floorVel;
         /// <summary>A patient on a treatment job (WorldVet): what it has, whether somebody examined it, whether it got the right remedy,
         /// and how far it has recovered (1 = healthy again).</summary>

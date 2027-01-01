@@ -437,14 +437,11 @@ namespace TF
             float front = lot.yMax;
             var zv = root.gameObject.AddComponent<ZooView>();
             zv.Setup(root, !Scenic);
-            // (flags)
-            var pv = root.gameObject.AddComponent<ParkView>();
-            pv.Setup(root, info, false);
             Outside(root, new Vector3(0, 0, (lot.yMin + lot.yMax) * 0.5f), new Vector2(lot.width, lot.height), H("7cc860"), H("62b050"),
                 rng, false);
 
             ZooPaths(root, lot, front);
-            ZooEntrance(root, r, pv);
+            ZooEntrance(root, r);
             ZooRocks(root, r);
             var gm = new MB(); // everything flat on the ground of the pens
             // (a pen is built round its own origin and then moved to its place, with its ground and its animals)

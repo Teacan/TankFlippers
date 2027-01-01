@@ -488,7 +488,7 @@ namespace TF
                 : aimTank.level < 0.4f ? "Fill it with the hose, then add fish" : "No fish yet: hold a fish bag and press [E]";
             prompt2 = TankInfo(aimTank);
             var meal = anyFish ? Feeding.At(aimTank.id) : null;
-            if (anyFish && aimTank.shop && world.locId == 0) prompt2 += PriceKey(1, aimTank.id, aimTank.mark);
+            if (anyFish && aimTank.Display && world.locId == 0) prompt2 += PriceKey(1, aimTank.id, aimTank.mark);
             if (meal != null) prompt = meal.Eaten > 2 ? aimTank.Land ? "Crunch, crunch..." : "Nom nom nom..." : "Din-dins!";
             else if (anyFish && In.Down(Key.E)) FeedTank(aimTank);
             MoveOffer(aimTank, dt);
@@ -589,7 +589,7 @@ namespace TF
         /// <summary>Holding a backdrop at a tank.</summary>
         void PutUpBackdrop(PropRt held, World world, ref string extra)
         {
-            bool mine = world.locId == 0 && aimTank.shop, order = Meta.I.job != null && Meta.I.job.Setup;
+            bool mine = world.locId == 0 && aimTank.Display, order = Meta.I.job != null && Meta.I.job.Setup;
             int has = aimTank.v.spec.background;
             if (held.def.backdrop > 0 && BackArt.IsLand(held.def.backdrop) != aimTank.Land)
                 prompt = held.def.name + (aimTank.Land ? " is for aquariums" : " is for terrariums");
@@ -687,7 +687,7 @@ namespace TF
         {
             if (t.v.spec.Pond || t.gravelOut >= 1f || t.level > 0.08f) return false;
             var world = World.I;
-            bool allowed = (world.locId == 0 && t.shop) || (Meta.I.job != null && Meta.I.job.Has(Task.GravelSwap));
+            bool allowed = (world.locId == 0 && t.Display) || (Meta.I.job != null && Meta.I.job.Has(Task.GravelSwap));
             if (!allowed) return false;
             // in the shop only once the tank is empty of fish, so a drained display tank doesn't nag
             return world.CountAlive(t.id) == 0;

@@ -17,6 +17,8 @@ namespace TF
         };
 
         // ------------------------------------------------------------------ buildings
+        static readonly string[] Roofs = { "8a847c", "6e7078", "94836e", "5f5c5c", "7a8a84", "8c6a58", "7c7f8a" };
+
         /// <summary>A closed shop or office building: front at z = 0 facing +z, body back to -d. Ground floor shop
         /// window + door + striped awning, upper floors with windows, flat roof with parapet and roof clutter.</summary>
         /// <returns>The height of the sign band (centre) over the awning.</returns>
@@ -41,6 +43,9 @@ namespace TF
             foreach (var sd in new[] { -1f, 1f })
                 mb.Box(new Vector3(sd * (w * 0.5f + 0.05f), h + 0.4f, -d * 0.5f), new Vector3(0.2f, 0.6f, d), wall2);
             mb.Box(new Vector3(0, h + 0.72f, 0.0f), new Vector3(w + 0.4f, 0.06f, 0.26f), trim);
+            // the roof itself: gravel, tar or old copper, never the bright trim
+            mb.Box(new Vector3(0, h + 0.145f, -d * 0.5f), new Vector3(w - 0.1f, 0.02f, d - 0.2f),
+                C(Roofs[(Mathf.RoundToInt(w * 7f + d * 13f) + floors) % Roofs.Length]));
             // roof clutter: AC units, a vent, sometimes a water tank
             int ac = 1 + r.Next(3);
             for (int i = 0; i < ac; i++)

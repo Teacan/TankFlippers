@@ -19,7 +19,7 @@ namespace TF
         public static float ForceHour = -1;
         public static int ForceSky = -1;
         /// <summary>How bright the day is outside (1 = as everywhere in the town).</summary>
-        public static float Gain = 1f;
+        public static float Gain = 0.64f;
 
         public static float Hour => ForceHour >= 0 ? ForceHour : Meta.I != null ? Mathf.Repeat(Meta.I.hours, 24f) : 12f;
         /// <summary>A clock runs here: not on the title screen, not on the night jobs (they have a night of their own).</summary>

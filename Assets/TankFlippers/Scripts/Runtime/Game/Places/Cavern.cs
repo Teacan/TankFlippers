@@ -1,7 +1,10 @@
 using System;
+using System.Collections.Concurrent;
 using System.Collections.Generic;
-using System.Threading.Tasks;
+using System.Runtime.InteropServices;
+using System.Threading;
 using UnityEngine;
+using UnityEngine.Rendering;
 
 namespace TF
 {
@@ -157,58 +160,140 @@ namespace TF
         /// looked at any closer, unless this says so.)</summary>
         public Func<Vector3, float, bool> busy = (p, far) => false;
 
-        sealed class Lump { public List<Vector3> v = new List<Vector3>(), n = new List<Vector3>();
-            public List<Color32> c = new List<Color32>(); }
+        [StructLayout(LayoutKind.Sequential)]
+        struct Corner { public Vector3 p; public uint n; public Color32 c; }
 
-        static readonly int[] Order = Sequence(65535);
-        static int[] Sequence(int n)
+        static readonly VertexAttributeDescriptor[] Layout =
         {
-            var a = new int[n];
-            for (int i = 0; i < n; i++) a[i] = i;
+            new VertexAttributeDescriptor(VertexAttribute.Position, VertexAttributeFormat.Float32, 3),
+            new VertexAttributeDescriptor(VertexAttribute.Normal, VertexAttributeFormat.SNorm8, 4),
+            new VertexAttributeDescriptor(VertexAttribute.Color, VertexAttributeFormat.UNorm8, 4),
+        };
+
+        static uint Pack(Vector3 n) => (byte)(sbyte)Mathf.RoundToInt(n.x * 127f) | (uint)(byte)(sbyte)Mathf.RoundToInt(n.y * 127f) << 8
+            | (uint)(byte)(sbyte)Mathf.RoundToInt(n.z * 127f) << 16;
+
+        sealed class Lump { public readonly List<Corner> v = new List<Corner>(); public Vector3 lo = Vector3.one * 1e9f, hi = Vector3.one * -1e9f; }
+
+        static readonly ushort[] Order = Sequence();
+        static ushort[] Sequence()
+        {
+            var a = new ushort[65535];
+            for (int i = 0; i < a.Length; i++) a[i] = (ushort)i;
             return a;
         }
 
-        /// <summary>The rock between min and max in lumps of n cells (the lights are shared out per lump: eight each, so they had better
-        /// be small). All of them are worked out at once on every core.</summary>
-        public List<Piece> Build(Transform root, string name, Vector3 min, Vector3 max, float cell, int n, bool shadows,
-            params Material[] mats)
+        /// <summary>A block of rock that is being cut into lumps on other cores, while the game goes on. Whoever ordered it takes the
+        /// finished lumps one by one (<see cref="Take"/>: that has to happen on the main thread).</summary>
+        public sealed class Quarry
         {
-            float size = cell * n, reach = size * 0.87f + bulge * 1.1f + grain + 0.35f;
-            int nx = Mathf.CeilToInt((max.x - min.x) / size), ny = Mathf.CeilToInt((max.y - min.y) / size),
-                nz = Mathf.CeilToInt((max.z - min.z) / size);
-            var done = new Lump[nx * ny * nz][];
-            Parallel.For(0, done.Length, at =>
+            readonly Cavern rock;
+            readonly Transform root;
+            readonly string name;
+            readonly Vector3 min;
+            readonly float cell, size, reach;
+            readonly int n, nx, ny, total;
+            readonly bool shadows;
+            readonly Material[] mats;
+            readonly ConcurrentQueue<Lump[]> ready = new ConcurrentQueue<Lump[]>();
+            readonly Func<Vector3, bool> want;
+            int next, cut;
+            volatile Exception broke;
+
+            internal Quarry(Cavern rock, Transform root, string name, Vector3 min, Vector3 max, float cell, int n, bool shadows,
+                Func<Vector3, bool> want, Material[] mats)
             {
-                var low = min + new Vector3(at % nx, at / nx % ny, at / nx / ny) * size;
-                var mid = low + Vector3.one * (size * 0.5f);
-                if (Mathf.Abs(shape(mid)) * 0.8f > reach && !busy(mid, reach)) return;
-                done[at] = Carve(low, cell, n, mats.Length);
-            });
-            var all = new List<Piece>();
-            for (int at = 0; at < done.Length; at++)
+                this.rock = rock;
+                this.root = root;
+                this.name = name;
+                this.min = min;
+                this.cell = cell;
+                this.n = n;
+                this.shadows = shadows;
+                this.want = want;
+                this.mats = mats;
+                size = cell * n;
+                reach = size * 0.87f + rock.bulge * 1.1f + rock.grain + 0.35f;
+                nx = Mathf.CeilToInt((max.x - min.x) / size);
+                ny = Mathf.CeilToInt((max.y - min.y) / size);
+                total = nx * ny * Mathf.CeilToInt((max.z - min.z) / size);
+            }
+
+            /// <summary>Everything is cut (and may still have to be taken).</summary>
+            public bool Cut => Volatile.Read(ref cut) >= total;
+            public bool Empty => Cut && ready.IsEmpty;
+
+            /// <summary>Cuts until nothing is left (on as many threads at once as you like).</summary>
+            public void Work()
             {
-                if (done[at] == null) continue;
+                int at;
+                while ((at = Interlocked.Increment(ref next) - 1) < total)
+                {
+                    try
+                    {
+                        var low = min + new Vector3(at % nx, at / nx % ny, at / nx / ny) * size;
+                        var mid = low + Vector3.one * (size * 0.5f);
+                        if ((want == null || want(mid)) && (Mathf.Abs(rock.shape(mid)) * 0.8f <= reach || rock.busy(mid, reach)))
+                        {
+                            var l = rock.Carve(low, cell, n, mats.Length);
+                            if (l != null) ready.Enqueue(l);
+                        }
+                    }
+                    catch (Exception e) { broke = e; }
+                    Interlocked.Increment(ref cut);
+                }
+            }
+
+            /// <summary>One finished lump becomes something to look at. False = none is ready.</summary>
+            public bool Take(List<Piece> into, Func<Bounds, int, bool> solid = null)
+            {
+                if (broke != null)
+                {
+                    Debug.LogException(broke);
+                    broke = null;
+                }
+                if (!ready.TryDequeue(out var lump)) return false;
                 for (int k = 0; k < mats.Length; k++)
                 {
-                    var l = done[at][k];
+                    var l = lump[k];
                     if (l == null) continue;
                     var mesh = new Mesh { name = name };
                     int count = l.v.Count;
-                    if (count > 65535) mesh.indexFormat = UnityEngine.Rendering.IndexFormat.UInt32;
-                    mesh.SetVertices(l.v);
-                    mesh.SetNormals(l.n);
-                    mesh.SetColors(l.c);
-                    mesh.SetUVs(0, new Vector2[count]);
-                    if (count <= Order.Length) mesh.SetTriangles(Order, 0, count, 0, false);
-                    else mesh.SetTriangles(Sequence(count), 0, false);
-                    mesh.RecalculateBounds();
-                    Tris += count / 3;
-                    all.Add(new Piece { go = Mats.MakeObj(name, mesh, mats[k], root, shadows), mesh = mesh, box = mesh.bounds, kind = k });
+                    mesh.SetVertexBufferParams(count, Layout);
+                    mesh.SetVertexBufferData(l.v, 0, 0, count, 0, Quiet);
+                    if (count <= Order.Length)
+                    {
+                        mesh.SetIndexBufferParams(count, IndexFormat.UInt16);
+                        mesh.SetIndexBufferData(Order, 0, 0, count, Quiet);
+                    }
+                    else
+                    {
+                        var all = new int[count];
+                        for (int i = 0; i < count; i++) all[i] = i;
+                        mesh.SetIndexBufferParams(count, IndexFormat.UInt32);
+                        mesh.SetIndexBufferData(all, 0, 0, count, Quiet);
+                    }
+                    var box = new Bounds();
+                    box.SetMinMax(l.lo, l.hi);
+                    mesh.subMeshCount = 1;
+                    mesh.SetSubMesh(0, new SubMeshDescriptor(0, count) { bounds = box, vertexCount = count }, Quiet);
+                    mesh.bounds = box;
+                    rock.Tris += count / 3;
+                    // (what nobody bumps into does not have to stay in memory as well)
+                    if (solid == null || !solid(box, k)) mesh.UploadMeshData(true);
+                    into.Add(new Piece { go = Mats.MakeObj(name, mesh, mats[k], root, shadows), mesh = mesh, box = box, kind = k });
                 }
-                done[at] = null;
+                return true;
             }
-            return all;
+
+            const MeshUpdateFlags Quiet = MeshUpdateFlags.DontRecalculateBounds | MeshUpdateFlags.DontValidateIndices
+                | MeshUpdateFlags.DontNotifyMeshUsers;
         }
+
+        /// <summary>The rock between min and max in lumps of n cells (the lights are shared out per lump: eight each, so they had better
+        /// be small). `want` = only the lumps with such a middle.</summary>
+        public Quarry Quarried(Transform root, string name, Vector3 min, Vector3 max, float cell, int n, bool shadows,
+            Func<Vector3, bool> want, params Material[] mats) => new Quarry(this, root, name, min, max, cell, n, shadows, want, mats);
 
         /// <summary>One lump. The samples lie on the grid all lumps share, so that they fit together without a gap.</summary>
         Lump[] Carve(Vector3 low, float cell, int n, int kinds)
@@ -227,7 +312,7 @@ namespace TF
                     }
             if (!rock || !air) return null;
             var vert = new int[m * m * m];
-            var pos = new List<Vector3>();
+            List<Vector3> pos = new List<Vector3>(), slope = new List<Vector3>();
             var v8 = new float[8];
             for (int k = 0; k < m; k++)
                 for (int j = 0; j < m; j++)
@@ -253,13 +338,20 @@ namespace TF
                                 hits++;
                             }
                         vert[at] = pos.Count;
-                        pos.Add(o + (new Vector3(i, j, k) + sum / hits) * cell);
+                        sum /= hits;
+                        pos.Add(o + (new Vector3(i, j, k) + sum) * cell);
+                        // (which way it slopes is in the eight samples round it already)
+                        float u = sum.x, v = sum.y, w = sum.z;
+                        slope.Add(-new Vector3(
+                            ((v8[1] - v8[0]) * (1 - v) + (v8[3] - v8[2]) * v) * (1 - w) + ((v8[5] - v8[4]) * (1 - v) + (v8[7] - v8[6]) * v) * w,
+                            ((v8[2] - v8[0]) * (1 - u) + (v8[3] - v8[1]) * u) * (1 - w) + ((v8[6] - v8[4]) * (1 - u) + (v8[7] - v8[5]) * u) * w,
+                            ((v8[4] - v8[0]) * (1 - u) + (v8[5] - v8[1]) * u) * (1 - v) + ((v8[6] - v8[2]) * (1 - u) + (v8[7] - v8[3]) * u) * v));
                     }
             var nor = new Vector3[pos.Count];
             var open = new float[pos.Count];
             for (int i = 0; i < nor.Length; i++)
             {
-                nor[i] = Normal(pos[i]);
+                nor[i] = slope[i].sqrMagnitude > 1e-9f ? slope[i].normalized : Vector3.up;
                 open[i] = Mathf.Clamp01((-At(pos[i] + nor[i] * 1.1f) / 1.1f + -At(pos[i] + nor[i] * 0.4f) / 0.4f) * 0.55f);
             }
             var parts = new Lump[kinds];
@@ -281,9 +373,10 @@ namespace TF
                 var col = paint(mid, fn, (open[a] + open[b] + open[c]) / 3f, Hash((int)q.x, (int)q.y, (int)q.z, seed));
                 void V(int i)
                 {
-                    l.v.Add(pos[i]);
-                    l.n.Add(Vector3.Dot(nor[i], fn) > 0 ? Vector3.Lerp(nor[i], fn, flat).normalized : fn);
-                    l.c.Add(col);
+                    l.v.Add(new Corner { p = pos[i], n = Pack(Vector3.Dot(nor[i], fn) > 0 ? Vector3.Lerp(nor[i], fn, flat).normalized : fn),
+                        c = col });
+                    l.lo = Vector3.Min(l.lo, pos[i]);
+                    l.hi = Vector3.Max(l.hi, pos[i]);
                 }
                 V(a);
                 V(b);

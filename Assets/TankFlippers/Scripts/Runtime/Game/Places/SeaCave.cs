@@ -13,8 +13,8 @@ namespace TF
         public static SeaCave I { get; private set; }
 
         public readonly Transform root;
-        public CaveLife life;
-        Cavern cave;
+        public readonly CaveLife life;
+        readonly Cavern cave;
         Way gallery, linkA, linkB, tunnel;
         float tunnelIn, tunnelOut;
         readonly List<Win> wins = new List<Win>();
@@ -187,11 +187,11 @@ namespace TF
             var forms = new (System.Func<float, float, float> open, float cy, Vector2 size, Vector3 c, Vector3 half)[]
             {
                 ((u, v) => Blob(u, v, 0.9f, (-0.9f, 0.1f, 1.4f), (0.85f, 0.5f, 1.25f), (0.2f, -0.4f, 1.2f)), 1.95f, new Vector2(5.4f, 4.4f),
-                    new Vector3(0, 2.75f, 2.65f), new Vector3(2.9f, 2.45f, 2.3f)),
+                    new Vector3(0, 3.0f, 2.65f), new Vector3(2.9f, 2.7f, 2.3f)),
                 ((u, v) => Blob(u, v, 1.1f, (-1.9f, -0.15f, 1.5f), (0f, 0.3f, 1.95f), (1.9f, -0.1f, 1.5f)), 2.15f, new Vector2(8.8f, 4.6f),
-                    new Vector3(0, 2.85f, 3.05f), new Vector3(4.8f, 2.6f, 2.7f)),
+                    new Vector3(0, 3.1f, 3.05f), new Vector3(4.8f, 2.85f, 2.7f)),
                 ((u, v) => Blob(u, v, 0.9f, (-1.1f, 0.2f, 1.45f), (1.0f, -0.1f, 1.6f)), 2.0f, new Vector2(5.8f, 4.4f),
-                    new Vector3(0, 2.75f, 2.65f), new Vector3(3.0f, 2.45f, 2.3f)),
+                    new Vector3(0, 3.0f, 2.65f), new Vector3(3.0f, 2.7f, 2.3f)),
             };
             foreach (var (s, side, form, name) in new (float, float, int, string)[]
             {

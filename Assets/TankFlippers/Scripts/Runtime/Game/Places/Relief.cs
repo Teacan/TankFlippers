@@ -3,28 +3,30 @@ using UnityEngine;
 
 namespace TF
 {
-    /// <summary>The town's relief: it stands on a mountainside that steps down to the sea. Main Street (and the shop, at
-    /// height 0) lies on a middle terrace; the avenues climb north to North Street and on to Hillcrest, a row of
-    /// plateaus under the forest hill, and drop south to South Street, Harbour Road and the coast far below.
-    /// One function rules it all: <see cref="LandH"/>, the height of the ground at a town-space point. Roads carry their
-    /// own height profile (<see cref="RoadNet.Grade"/>), big lots are level <see cref="Pad"/>s, and between them the
-    /// ground is blended smoothly. It is a pure function of the layout (no random numbers), so every peer, the traffic,
-    /// the pedestrians and the van all stand on the same hill.</summary>
+    /// <summary>The lie of the land in and round the town: a gentle country between three metres below the shop's floor (the coast) and
+    /// seven above it (the top of Hillcrest). One function rules it all: <see cref="LandH"/>, the height of the ground at a town-space
+    /// point. Roads carry their own height profile (<see cref="RoadNet.Grade"/>), big lots and houses stand on level
+    /// <see cref="Pad"/>s, and between them the ground is blended smoothly. It is a pure function of the layout (no random numbers), so
+    /// every peer, the traffic, the pedestrians and the van all stand on the same ground.</summary>
     public static partial class Locations
     {
-        /// <summary>A level terrace (town-space x/z) at a fixed height.</summary>
-        struct Pad { public Rect r; public float h; }
-
-        // terrace heights (metres above the shop's floor)
-        public const float HWest = 5f, HEast = 5.5f, HSouth = -8f, HNorth = 10.5f, HNorthW = 13f, HNorthE = 14f, HHillW = 23f, HHillE = 28f,
-            HHarbour = -21f, HCoast = -36f;
+        /// <summary>A level piece of ground at a fixed height. `hard`: a quay, the ground doesn't lean on it.</summary>
+        struct Pad
+        {
+            public Box2 r;
+            public float h;
+            public bool hard;
+            /// <summary>A street cuts its corner off: there the ground belongs to the street.</summary>
+            public bool cut;
+        }
 
         static RoadNet plan;                 // the street network with its heights, in town space
         static bool planJobs;
         static readonly List<Pad> pads = new List<Pad>();
-        static float[,] baseH;               // the smooth slope between everything, on a coarse lattice
-        const float BaseCell = 4f, BaseX0 = -200f, BaseX1 = 328f, BaseZ1 = 280f;
-        static float BaseZ0 => TownJobs ? CoastZ - 24f : -140f;
+        static int bigPads;                  // the first pads are the big lots (the ground mesh follows their edges)
+        static Field baseH, farH, seaD, hullD;
+        // the part of the map anybody ever sees up close (all on a 40 m lattice)
+        const float MapX0 = -520f, MapX1 = 560f, MapZ0 = -440f, MapZ1 = 440f;
 
         /// <summary>The town's street network (built once; the layout never changes).</summary>
         static RoadNet Plan()
@@ -32,58 +34,143 @@ namespace TF
             if (plan != null && planJobs == TownJobs) return plan;
             planJobs = TownJobs;
             plan = BuildNet();
+            RoadBuckets();
+            if (seaD == null)
+            {
+                seaD = new Field(-800f, -500f, 840f, -60f, 5f, (x, z) => Field.Outside(SeaPoly, x, z));
+                hullD = new Field(-800f, -500f, 840f, 760f, 10f, (x, z) => Field.Outside(LandPoly, x, z));
+            }
             pads.Clear();
-            baseH = null;
-            void P(Rect r, float h) => pads.Add(new Pad { r = r, h = h });
-            P(MM(-16, -13.5f, 16, 12.6f), 0);                                    // the shop
-            P(MM(33.2f, -12.5f, 59, 12.6f), 0);                                  // Reef & Ripple
-            P(MM(-19, 19, 19, 50), 0);                                           // Guppy Park
-            P(MM(28, 23, 66, 62), 0);                                            // Mega Mart
-            P(MM(64, 0, 96, 33), 0);                                             // the roundabout
-            P(Shift(SparkyLot, SparkyOff), HWest);                               // Sparky's Spares
-            // Glass Act, the gas station
-            P(Shift(GlassLot, GlassOff), HEast);
-            P(Shift(GasLot, GasOff), HEast);
-            if (TownJobs)
-                foreach (var s in SiteTable) P(SiteLotTown(s.loc), RoadH(s.x, s.road));
+            void P(Box2 r, float h, bool hard = false) => pads.Add(new Pad { r = r, h = h, hard = hard });
+            foreach (var e in Estates()) P(e.r, e.y);
+            P(MM(64, 0, 96, 33), 0);         // the roundabout
+            P(QuayRect, HHarbour, true);
+            if (TownJobs) foreach (var s in SiteTable) pads.Add(new Pad { r = SiteLotTown(s.loc), h = RoadH(s.x, s.road),
+                cut = s.loc == 18 });
             bigPads = pads.Count;
             BuildBase();
-            PlanLots(plan);   // every house on a level terrace of its own (Lots.cs) ...
+            PlanLots(plan);                  // every house on level ground of its own (Lots.cs) ...
+            foreach (var l in Lots) P(l.pad, l.at.y);
             PadBuckets();
-            BuildBase();      // ... which the slope then follows
+            BuildBase();                     // ... which the land then follows
             PlanGardens(plan);
             return plan;
         }
 
-        // the terraces near a point (16 m cells, each listing those within reach)
-        const float PadCell = 16f;
-        static int[,][] padNear;
+        // ------------------------------------------------------------------ what is near a point
+        struct RoadSeg { public float ax, az, ay, dx, dz, dy, l2; public int e; }
+        const float NearCell = 16f, RoadSee = 28f;
+        static readonly Dictionary<long, RoadSeg[]> roadNear = new Dictionary<long, RoadSeg[]>();
+        static readonly Dictionary<long, int[]> padNear = new Dictionary<long, int[]>();
         static readonly int[] noPads = new int[0];
+
+        static long NearKey(float x, float z) => ((long)Mathf.FloorToInt(x / NearCell) << 32) ^ (uint)Mathf.FloorToInt(z / NearCell);
+
+        static void Bucket<T>(Dictionary<long, List<T>> all, Rect r, float reach, T what)
+        {
+            for (float x = Mathf.Floor((r.xMin - reach) / NearCell); x <= Mathf.Floor((r.xMax + reach) / NearCell); x++)
+                for (float z = Mathf.Floor((r.yMin - reach) / NearCell); z <= Mathf.Floor((r.yMax + reach) / NearCell); z++)
+                {
+                    long key = NearKey((x + 0.5f) * NearCell, (z + 0.5f) * NearCell);
+                    if (!all.TryGetValue(key, out var l)) all[key] = l = new List<T>();
+                    l.Add(what);
+                }
+        }
+
+        static void RoadBuckets()
+        {
+            var all = new Dictionary<long, List<RoadSeg>>();
+            for (int ei = 0; ei < plan.edges.Count; ei++)
+            {
+                var p = plan.edges[ei].pts;
+                for (int i = 0; i + 1 < p.Length; i++)
+                {
+                    Vector3 a = p[i], d = p[i + 1] - a;
+                    var s = new RoadSeg { ax = a.x, ay = a.y, az = a.z, dx = d.x, dy = d.y, dz = d.z, l2 = d.x * d.x + d.z * d.z, e = ei };
+                    // (long straight pieces in short ones: their boxes would be far too big)
+                    int n = Mathf.Max(1, Mathf.CeilToInt(Mathf.Sqrt(s.l2) / 24f));
+                    var seen = new HashSet<long>();
+                    for (int k = 0; k < n; k++)
+                    {
+                        Vector3 u = a + d * (k / (float)n), v = a + d * ((k + 1f) / n);
+                        var r = MM(Mathf.Min(u.x, v.x), Mathf.Min(u.z, v.z), Mathf.Max(u.x, v.x), Mathf.Max(u.z, v.z));
+                        for (float x = Mathf.Floor((r.xMin - RoadSee) / NearCell); x <= Mathf.Floor((r.xMax + RoadSee) / NearCell); x++)
+                            for (float z = Mathf.Floor((r.yMin - RoadSee) / NearCell); z <= Mathf.Floor((r.yMax + RoadSee) / NearCell); z++)
+                            {
+                                long key = NearKey((x + 0.5f) * NearCell, (z + 0.5f) * NearCell);
+                                if (!seen.Add(key)) continue;
+                                if (!all.TryGetValue(key, out var l)) all[key] = l = new List<RoadSeg>();
+                                l.Add(s);
+                            }
+                    }
+                }
+            }
+            roadNear.Clear();
+            foreach (var kv in all) roadNear[kv.Key] = kv.Value.ToArray();
+        }
 
         static void PadBuckets()
         {
-            int nx = Mathf.CeilToInt((BaseX1 - BaseX0) / PadCell), nz = Mathf.CeilToInt((BaseZ1 - BaseZ0) / PadCell);
-            var l = new List<int>[nx, nz];
-            for (int i = 0; i < pads.Count; i++)
-            {
-                var r = pads[i].r;
-                int x0 = Mathf.Max(0, Mathf.FloorToInt((r.xMin - PadReach - BaseX0) / PadCell)),
-                    x1 = Mathf.Min(nx - 1, Mathf.FloorToInt((r.xMax + PadReach - BaseX0) / PadCell));
-                int z0 = Mathf.Max(0, Mathf.FloorToInt((r.yMin - PadReach - BaseZ0) / PadCell)),
-                    z1 = Mathf.Min(nz - 1, Mathf.FloorToInt((r.yMax + PadReach - BaseZ0) / PadCell));
-                for (int x = x0; x <= x1; x++) for (int z = z0; z <= z1; z++) (l[x, z] ??= new List<int>()).Add(i);
-            }
-            padNear = new int[nx, nz][];
-            for (int x = 0; x < nx; x++) for (int z = 0; z < nz; z++) padNear[x, z] = l[x, z] != null ? l[x, z].ToArray() : noPads;
+            var all = new Dictionary<long, List<int>>();
+            for (int i = 0; i < pads.Count; i++) Bucket(all, pads[i].r.Bounds, pads[i].hard ? 0f : PadReach, i);
+            padNear.Clear();
+            foreach (var kv in all) padNear[kv.Key] = kv.Value.ToArray();
         }
 
-        static int[] PadsNear(float x, float z)
+        static int[] PadsNear(float x, float z) => padNear.TryGetValue(NearKey(x, z), out var l) ? l : noPads;
+
+        static float SegDist2(in RoadSeg s, float x, float z, out float t)
         {
-            int i = Mathf.FloorToInt((x - BaseX0) / PadCell), j = Mathf.FloorToInt((z - BaseZ0) / PadCell);
-            return i < 0 || j < 0 || i >= padNear.GetLength(0) || j >= padNear.GetLength(1) ? noPads : padNear[i, j];
+            float px = x - s.ax, pz = z - s.az;
+            t = s.l2 > 1e-6f ? Mathf.Clamp01((px * s.dx + pz * s.dz) / s.l2) : 0f;
+            px -= s.dx * t;
+            pz -= s.dz * t;
+            return px * px + pz * pz;
         }
 
-        static Rect Shift(Rect r, Vector3 o) => new Rect(r.x + o.x, r.y + o.z, r.width, r.height);
+        /// <summary>How far the middle of the nearest road is (99 = more than 28 m), how high it lies there, and which it is.</summary>
+        static float RoadDist(float x, float z, out float y, out int edge)
+        {
+            y = 0;
+            edge = -1;
+            if (!roadNear.TryGetValue(NearKey(x, z), out var l)) return 99f;
+            float best = RoadSee * RoadSee;
+            foreach (var s in l)
+            {
+                float d = SegDist2(s, x, z, out float t);
+                if (d >= best) continue;
+                best = d;
+                y = s.ay + s.dy * t;
+                edge = s.e;
+            }
+            return edge < 0 ? 99f : Mathf.Sqrt(best);
+        }
+
+        static float RoadDist(float x, float z) => RoadDist(x, z, out _, out _);
+
+        /// <summary>How far a point is from the outer edge of the nearest sidewalk, circles and roundabouts too (less than 0 = on the
+        /// street).</summary>
+        static float StreetGap(float x, float z)
+        {
+            float d = RoadDist(x, z) - RoadNet.Clear;
+            if (d > 90f) return d;
+            foreach (var n in plan.nodes)
+                if (n.round > 0) d = Mathf.Min(d, Vector2.Distance(new Vector2(x, z), new Vector2(n.p.x, n.p.z)) - n.round - RoadNet.Walk);
+            return d;
+        }
+
+        /// <summary>Does a box stay m metres off every street?</summary>
+        static bool OffStreet(in Box2 b, float m = 0f)
+        {
+            if (StreetGap(b.c.x, b.c.y) > b.Radius + m) return true;
+            for (int i = 0; i < 4; i++)
+            {
+                Vector2 p = ((Quad2)b)[i], d = ((Quad2)b)[i + 1] - p;
+                int n = Mathf.Max(1, Mathf.CeilToInt(d.magnitude / 1.2f));
+                for (int k = 0; k < n; k++) if (StreetGap(p.x + d.x * k / n, p.y + d.y * k / n) < m - 0.02f) return false;
+            }
+            return StreetGap(b.c.x, b.c.y) >= m;
+        }
 
         /// <summary>Height of the road nearest to a point.</summary>
         static float RoadH(float x, float z)
@@ -116,112 +203,139 @@ namespace TF
             return Mathf.Sqrt(best);
         }
 
-        static float RectDist(Rect r, float x, float z)
-        {
-            float dx = Mathf.Max(Mathf.Max(r.xMin - x, x - r.xMax), 0f), dz = Mathf.Max(Mathf.Max(r.yMin - z, z - r.yMax), 0f);
-            return Mathf.Sqrt(dx * dx + dz * dz);
-        }
-
-        /// <summary>The slope between the terraces: every road and every terrace pulls the ground to its own height, near
-        /// ones far more than distant ones (Shepard interpolation on a 4 m lattice).</summary>
+        // ------------------------------------------------------------------ heights
+        /// <summary>The land between the streets and lots: every one of them pulls it to its own height, near ones far more than distant
+        /// ones (Shepard interpolation on a lattice). Notes how far the nearest of them is, too.</summary>
         static void BuildBase()
         {
             var src = new List<Vector4>(); // x, z, height, weight
             foreach (var e in plan.edges)
-                for (float s = 2f; s < e.len; s += 4f)
+                for (float s = 2f; s < e.len; s += 5f)
                 {
                     var p = RoadNet.At(e.pts, e.cum, s, out _);
-                    src.Add(new Vector4(p.x, p.z, p.y, 4f));
+                    src.Add(new Vector4(p.x, p.z, p.y, 5f));
                 }
             foreach (var pd in pads)
-                for (float x = pd.r.xMin + 3f; x < pd.r.xMax; x += 7f)
-                    for (float z = pd.r.yMin + 3f; z < pd.r.yMax; z += 7f) src.Add(new Vector4(x, z, pd.h, 7f));
-            int nx = Mathf.CeilToInt((BaseX1 - BaseX0) / BaseCell) + 1, nz = Mathf.CeilToInt((BaseZ1 - BaseZ0) / BaseCell) + 1;
-            baseH = new float[nx, nz];
-            var arr = src.ToArray();
-            float z0 = BaseZ0;
-            System.Threading.Tasks.Parallel.For(0, nx, i =>
             {
-                float x = BaseX0 + i * BaseCell;
-                for (int j = 0; j < nz; j++)
-                {
-                    float z = z0 + j * BaseCell, sw = 0, sh = 0;
-                    for (int k = 0; k < arr.Length; k++)
+                if (pd.hard) continue;
+                int nx = Mathf.Max(1, Mathf.RoundToInt(pd.r.hx * 2f / 9f)), nz = Mathf.Max(1, Mathf.RoundToInt(pd.r.hz * 2f / 9f));
+                for (int i = 0; i < nx; i++)
+                    for (int j = 0; j < nz; j++)
                     {
-                        float dx = arr[k].x - x, dz = arr[k].y - z, d2 = dx * dx + dz * dz + 6f;
-                        float w = arr[k].w / (d2 * d2);
-                        sw += w;
-                        sh += w * arr[k].z;
+                        var p = pd.r.P(pd.r.hx * (2f * i + 1f - nx) / nx, pd.r.hz * (2f * j + 1f - nz) / nz);
+                        src.Add(new Vector4(p.x, p.y, pd.h, 9f));
                     }
-                    baseH[i, j] = sh / sw;
+            }
+            var arr = src.ToArray();
+            const float Cell = 8f;
+            farH = new Field(MapX0, MapZ0, MapX1, MapZ1, Cell);
+            var far = farH;
+            baseH = new Field(MapX0, MapZ0, MapX1, MapZ1, Cell, (x, z) =>
+            {
+                float sw = 0, sh = 0, best = float.MaxValue;
+                for (int k = 0; k < arr.Length; k++)
+                {
+                    float dx = arr[k].x - x, dz = arr[k].y - z, d2 = dx * dx + dz * dz + 6f;
+                    float w = arr[k].w / (d2 * d2);
+                    sw += w;
+                    sh += w * arr[k].z;
+                    if (d2 < best) best = d2;
                 }
+                far.v[Mathf.RoundToInt((x - far.x0) / Cell) * far.nz + Mathf.RoundToInt((z - far.z0) / Cell)] = Mathf.Sqrt(best);
+                return sh / sw;
             });
         }
 
-        /// <summary>The mountainside without its roads, terraces and hills (a smooth cubic through the lattice).</summary>
-        static float BaseAt(float x, float z)
-        {
-            float fx = Mathf.Clamp((x - BaseX0) / BaseCell, 1f, baseH.GetLength(0) - 2.001f),
-                fz = Mathf.Clamp((z - BaseZ0) / BaseCell, 1f, baseH.GetLength(1) - 2.001f);
-            int i = (int)fx, j = (int)fz;
-            fx -= i;
-            fz -= j;
-            float Row(int jj)
-            {
-                float a = baseH[i - 1, jj], b = baseH[i, jj], c = baseH[i + 1, jj], d = baseH[Mathf.Min(i + 2, baseH.GetLength(0) - 1), jj];
-                return Bs(a, b, c, d, fx);
-            }
-            return Bs(Row(j - 1), Row(j), Row(j + 1), Row(Mathf.Min(j + 2, baseH.GetLength(1) - 1)), fz);
-        }
-
-        /// <summary>Uniform cubic B-spline.</summary>
-        static float Bs(float a, float b, float c, float d, float t)
-        {
-            float t2 = t * t, t3 = t2 * t;
-            return ((1f - 3f * t + 3f * t2 - t3) * a + (4f - 6f * t2 + 3f * t3) * b + (1f + 3f * t + 3f * t2 - 3f * t3) * c + t3 * d) / 6f;
-        }
+        /// <summary>The land without its roads, level lots and hills.</summary>
+        static float BaseAt(float x, float z) => baseH.Smooth(x, z);
 
         const float RoadFlat = RoadNet.Clear + 0.3f, RoadReach = 9f, PadReach = 11f;
 
-        /// <summary>The height of the ground (metres above the shop's floor) at a town-space point: exact on the roads and
-        /// terraces, smooth in between, with the hills and mountains outside the town.</summary>
+        /// <summary>How far the shore is: more than 0 on land, less in the water.</summary>
+        static float ShoreDist(float x, float z) => z > -70f ? 99f : seaD.At(x, z);
+
+        /// <summary>The height of the ground (metres above the shop's floor) at a town-space point: exact on the roads and level lots,
+        /// smooth in between, with the hills outside the settled land and the bottom of the sea.</summary>
         public static float LandH(float x, float z)
         {
             Plan();
-            // how strongly the nearest roads and terraces hold the ground
-            float sw = 0, sh = 0, near = 99f;
+            // how strongly the nearest roads and lots hold the ground
+            float sw = 0, sh = 0, near = 99f, street = 99f;
             foreach (int i in PadsNear(x, z))
             {
-                float d = RectDist(pads[i].r, x, z);
+                float d = pads[i].r.Dist(x, z);
+                if (pads[i].cut && d < 4f) d = Mathf.Max(d, 4f - StreetGap(x, z));
                 if (d <= 0f) return pads[i].h;
-                if (d >= PadReach) continue;
-                float w = (1f - S01(d, 0f, PadReach)) / (d * Mathf.Sqrt(d) + 1e-3f); // (between two terraces: an even bank)
+                if (d >= PadReach || pads[i].hard) continue;
+                float w = (1f - S01(d, 0f, PadReach)) / (d * Mathf.Sqrt(d) + 1e-3f);
                 sw += w;
                 sh += w * pads[i].h;
                 near = Mathf.Min(near, d);
             }
-            var es = plan.edges;
-            for (int i = 0; i < es.Count; i++)
+            if (roadNear.TryGetValue(NearKey(x, z), out var segs))
+                for (int i = 0; i < segs.Length;)
+                {
+                    // (all pieces of one road follow each other)
+                    int e = segs[i].e;
+                    float best = float.MaxValue, y = 0;
+                    for (; i < segs.Length && segs[i].e == e; i++)
+                    {
+                        float d2 = SegDist2(segs[i], x, z, out float t);
+                        if (d2 >= best) continue;
+                        best = d2;
+                        y = segs[i].ay + segs[i].dy * t;
+                    }
+                    float d = Mathf.Max(0f, Mathf.Sqrt(best) - RoadFlat);
+                    near = Mathf.Min(near, d);
+                    street = Mathf.Min(street, d);
+                    if (d >= RoadReach) continue;
+                    float w = (1f - S01(d, 0f, RoadReach)) / (d * Mathf.Sqrt(d) + 1e-3f);
+                    sw += w;
+                    sh += w * y;
+                }
+            // (the circles at the dead ends and the roundabout are wider than their road)
+            foreach (var n in plan.nodes)
             {
-                float d = RoadNear(es[i], x, z, RoadFlat + 22f, out var y);
-                if (d > 1e6f) continue;
-                d = Mathf.Max(0f, d - RoadFlat);
-                near = Mathf.Min(near, d);
-                if (d >= RoadReach) continue;
-                float w = (1f - S01(d, 0f, RoadReach)) / (d * Mathf.Sqrt(d) + 1e-3f);
+                if (n.round <= 0) continue;
+                float cx = x - n.p.x, cz = z - n.p.z, r = n.round + RoadNet.Walk + 0.3f, d2 = cx * cx + cz * cz;
+                if (d2 > (r + RoadReach) * (r + RoadReach)) continue;
+                float d = Mathf.Max(0f, Mathf.Sqrt(d2) - r), w = (1f - S01(d, 0f, RoadReach)) / (d * Mathf.Sqrt(d) + 1e-3f)
+                    * S01(street, 0f, 2.5f);
                 sw += w;
-                sh += w * y;
+                sh += w * n.p.y;
+                near = Mathf.Min(near, d);
             }
             float h = BaseAt(x, z);
-            // the ground between the lots is never perfectly smooth
-            if (near > 2f) h += (Pn(x, z, 0.045f, 3.7f) - 0.5f) * 1.6f * S01(near, 2f, 14f);
+            // open land is never perfectly smooth: a little by the lots, soft swells further out
+            if (near > 2f) h += (Pn(x, z, 0.045f, 3.7f) - 0.5f) * 0.9f * S01(near, 3f, 24f);
+            float open = near > 20f ? S01(farH.At(x, z), 24f, 70f) : 0f;
+            if (open > 0f) h += open * (Pn(x, z, 0.013f, 8.9f) - 0.35f) * 5.5f;
             h = Wild(x, z, h);
-            const float W0 = 0.16f; // the free slope's own weight: equal to a road or terrace about 3 m away
+            float shore = ShoreDist(x, z);
+            if (shore < 26f) h = Mathf.Lerp(ShoreH(shore), h, S01(shore, 5f, 26f));
+            const float W0 = 0.16f; // the free land's own weight: equal to a road or lot about 3 m away
             return (sh + h * W0) / (sw + W0);
         }
 
+        /// <summary>The beach and the bottom of the sea, by the way to the shoreline.</summary>
+        static float ShoreH(float d) => SeaY + (d > 0 ? d * 0.12f : Mathf.Max(d * 0.13f, -11f));
+
         /// <summary>Where you stand at a town-space point.</summary>
-        public static float LandY(float x, float z) => InTownRect(x, z) ? LandH(x, z) : LandMeshH(x, z);
+        /// <summary>Tests: what makes the ground as high as it is here.</summary>
+        public static string WhyHigh(float x, float z)
+        {
+            string s = "land " + LandH(x, z).ToString("F2") + ", base " + BaseAt(x, z).ToString("F2") + ", road "
+                + RoadDist(x, z, out float y, out int e).ToString("F2")
+                + " m off at " + y.ToString("F2") + (e >= 0 ? " (" + plan.edges[e].name + ")" : "") + ", shore "
+                    + ShoreDist(x, z).ToString("F1");
+            foreach (int i in PadsNear(x, z)) if (pads[i].r.Dist(x, z) < PadReach) s += "\n      pad " + i + " at "
+                + pads[i].h.ToString("F2") + ", " + pads[i].r.Dist(x, z).ToString("F2")
+                + " m off, middle " + pads[i].r.c.ToString("F1") + " size " + (pads[i].r.hx * 2f).ToString("F1") + " x "
+                    + (pads[i].r.hz * 2f).ToString("F1") + (pads[i].hard ? " hard" : "");
+            return s;
+        }
+
+        public static float LandY(float x, float z) => Fine(x, z) ? LandH(x, z) : LandMeshH(x, z);
 
         /// <summary>A town-space point on the ground (plus `up` metres).</summary>
         static Vector3 G3(float x, float z, float up = 0f) => new Vector3(x, LandY(x, z) + up, z);
@@ -237,7 +351,7 @@ namespace TF
             return Quaternion.LookRotation(df, Vector3.Cross(df, dr));
         }
 
-        /// <summary>The ground under a world-space point at the loaded location: the town's hillside, or the flat floor of
+        /// <summary>The ground under a world-space point at the loaded location: the town's land, or the flat floor of
         /// a location outside the town.</summary>
         public static float GroundY(LocInfo info, Transform root, Vector3 world)
         {
@@ -248,333 +362,210 @@ namespace TF
         }
 
         // ------------------------------------------------------------------ the ground mesh of the town
-        /// <summary>The part of the land drawn (and walked on) at full detail; the coarse land mesh starts at its edge.
-        /// All four sides lie on the coarse lattice.</summary>
-        public const float TownX0 = -170f, TownX1 = 300f, TownZ1 = 187f;
-        static float TownZ0 => LandZ0;
-        static bool InTownRect(float x, float z) => x >= TownX0 && x <= TownX1 && z >= TownZ0 && z <= TownZ1;
+        /// <summary>The map in squares of 40 m: where there is a street, a lot or a path the ground is drawn (and walked on) in full
+        /// detail, everywhere else by the coarse land mesh.</summary>
+        const float Square = 40f, GroundCell = 1.5f;
+        const int SqX = (int)((MapX1 - MapX0) / Square), SqZ = (int)((MapZ1 - MapZ0) / Square);
+        static bool[,] fine;
 
-        /// <summary>The town's ground: a grid whose lines follow the kerbs and the terraces' edges, with holes where the job
+        static bool Fine(float x, float z)
+        {
+            if (fine == null) FindFine();
+            int i = Mathf.FloorToInt((x - MapX0) / Square), j = Mathf.FloorToInt((z - MapZ0) / Square);
+            return i >= 0 && j >= 0 && i < SqX && j < SqZ && fine[i, j];
+        }
+
+        static void FindFine()
+        {
+            Plan();
+            if (trail.Count == 0) LandPrep();
+            var f = new bool[SqX, SqZ];
+            System.Threading.Tasks.Parallel.For(0, SqX, i =>
+            {
+                for (int j = 0; j < SqZ; j++)
+                    for (int k = 0; k < 81 && !f[i, j]; k++)
+                    {
+                        float x = MapX0 + (i + k % 9 / 8f) * Square, z = MapZ0 + (j + k / 9 / 8f) * Square;
+                        bool yes = RoadDist(x, z) < 14f || TrailDist(x, z) < 6f;
+                        foreach (int n in PadsNear(x, z)) yes |= !pads[n].hard && pads[n].r.Dist(x, z) < 6f;
+                        f[i, j] = yes;
+                    }
+            });
+            fine = f;
+        }
+
+        /// <summary>The town's ground: a grid whose lines follow the edges of the big lots, with holes where the job
         /// sites bring their own lawns, coloured by slope, a few centimetres lower under the streets (they have their own
         /// surface). The same mesh is the collider.</summary>
-        const float GroundCell = 1.5f;
-
         static System.Collections.IEnumerator TownGround(Transform root, List<Rect> holes)
         {
-            var xs = new List<float>();
-            var zs = new List<float>();
-            void Lines(List<float> l, float a, float b, params float[] off)
+            Fine(0, 0);
+            // the lines of a row or a column of squares
+            float[] Lines(float a, bool alongX)
             {
-                foreach (var o in off) { l.Add(a - o); l.Add(b + o); }
-            }
-            // (the house terraces aren't on lines of their own: the grid is fine enough for the level strip round each house)
-            for (int pi = 0; pi < bigPads; pi++)
-            {
-                var p = pads[pi];
-                Lines(xs, p.r.xMin, p.r.xMax, 0f, 1.2f, 3f, 5.5f);
-                Lines(zs, p.r.yMin, p.r.yMax, 0f, 1.2f, 3f, 5.5f);
-            }
-            foreach (var sw in stepWalls)
-            {
-                // both sides of the gap between two gardens
-                Vector3 a = sw.at + Quaternion.Euler(0, sw.yaw, 0) * new Vector3(sw.x0, 0, 0),
-                    b = sw.at + Quaternion.Euler(0, sw.yaw, 0) * new Vector3(sw.x1, 0, 0);
-                if (Mathf.Abs(a.x - b.x) > Mathf.Abs(a.z - b.z)) { xs.Add(a.x); xs.Add(b.x); }
-                else { zs.Add(a.z); zs.Add(b.z); }
-            }
-            foreach (var e in plan.edges)
-                for (int i = 0; i + 1 < e.flat.Length; i++)
+                var l = new List<float> { a, a + Square };
+                void Line(float v, bool must)
                 {
-                    var a = e.flat[i];
-                    var b = e.flat[i + 1];
-                    if (Mathf.Abs(a.x - b.x) < 0.01f && Mathf.Abs(a.z - b.z) > 8f) Lines(xs, a.x, a.x, 5.2f, 6.4f, 8.5f, 11f);
-                    else if (Mathf.Abs(a.z - b.z) < 0.01f && Mathf.Abs(a.x - b.x) > 8f) Lines(zs, a.z, a.z, 5.2f, 6.4f, 8.5f, 11f);
+                    if (v <= a + 0.3f || v >= a + Square - 0.3f)
+                    {
+                        // (a hole's edge so close to the square's: the square gives way)
+                        if (must && Mathf.Abs(v - a) > 1e-3f && Mathf.Abs(v - a - Square) < 0.31f && v < a + Square) l.Add(v);
+                        else if (must && v > a && v < a + 0.31f) l.Add(v);
+                        return;
+                    }
+                    for (int i = l.Count - 1; i >= 0; i--)
+                    {
+                        if (Mathf.Abs(l[i] - v) >= 0.3f) continue;
+                        if (!must) return;
+                        if (l[i] != a && l[i] != a + Square && !Must(l[i])) l.RemoveAt(i);
+                    }
+                    if (!l.Contains(v)) l.Add(v);
                 }
-            float[] Fill(List<float> l, float a, float b)
-            {
-                l.Add(a);
-                l.Add(b);
-                l.RemoveAll(v => v < a || v > b);
+                bool Must(float v)
+                {
+                    foreach (var h in holes)
+                        if (Mathf.Abs((alongX ? h.xMin : h.yMin) - v) < 1e-3f || Mathf.Abs((alongX ? h.xMax : h.yMax)
+                            - v) < 1e-3f) return true;
+                    return false;
+                }
+                foreach (var h in holes)
+                {
+                    Line(alongX ? h.xMin : h.yMin, true);
+                    Line(alongX ? h.xMax : h.yMax, true);
+                }
+                for (int i = 0; i < bigPads; i++)
+                {
+                    var b = pads[i].r.Bounds;
+                    foreach (float o in new[] { 0f, 1.2f })
+                    {
+                        Line((alongX ? b.xMin : b.yMin) - o, false);
+                        Line((alongX ? b.xMax : b.yMax) + o, false);
+                    }
+                }
                 l.Sort();
                 var r = new List<float>();
-                for (int i = 0; i < l.Count; i++)
+                for (int i = 0; i + 1 < l.Count; i++)
                 {
-                    // lines closer than 35 cm merge (never a hole's edge)
-                    if (r.Count > 0 && l[i] - r[r.Count - 1] < 0.35f && i < l.Count - 1)
-                    {
-                        bool Edge(float v)
-                        {
-                            foreach (var h in holes)
-                                if (Mathf.Abs(h.xMin - v) < 1e-3f || Mathf.Abs(h.xMax - v) < 1e-3f || Mathf.Abs(h.yMin - v) < 1e-3f
-                                    || Mathf.Abs(h.yMax - v) < 1e-3f)
-                                    return true;
-                            return false;
-                        }
-                        if (l[i] - r[r.Count - 1] < 1e-3f) continue;
-                        if (!Edge(l[i])) continue;
-                        if (!Edge(r[r.Count - 1]) && r.Count > 1) r.RemoveAt(r.Count - 1);
-                    }
-                    if (r.Count > 0)
-                    {
-                        float gap = l[i] - r[r.Count - 1];
-                        int n = Mathf.CeilToInt(gap / GroundCell);
-                        float from = r[r.Count - 1];
-                        for (int k = 1; k < n; k++) r.Add(from + gap * k / n);
-                    }
-                    r.Add(l[i]);
+                    int n = Mathf.Max(1, Mathf.CeilToInt((l[i + 1] - l[i]) / GroundCell));
+                    for (int k = 0; k < n; k++) r.Add(Mathf.Lerp(l[i], l[i + 1], k / (float)n));
                 }
+                r.Add(l[l.Count - 1]);
                 return r.ToArray();
             }
-            var gx = Fill(xs, TownX0, TownX1);
-            var gz = Fill(zs, TownZ0, TownZ1);
+            var gxs = new float[SqX][];
+            var gzs = new float[SqZ][];
+            for (int i = 0; i < SqX; i++) gxs[i] = Lines(MapX0 + i * Square, true);
+            for (int j = 0; j < SqZ; j++) gzs[j] = Lines(MapZ0 + j * Square, false);
+            var todo = new List<Vector2Int>();
+            for (int i = 0; i < SqX; i++) for (int j = 0; j < SqZ; j++) if (fine[i, j]) todo.Add(new Vector2Int(i, j));
+            yield return null;
+            const int Lot = 24;
+            for (int from = 0; from < todo.Count; from += Lot)
+            {
+                var done = new MB[Mathf.Min(Lot, todo.Count - from)];
+                System.Threading.Tasks.Parallel.For(0, done.Length, k => done[k] = GroundSquare(gxs, gzs, todo[from + k], holes));
+                yield return null;
+                for (int k = 0; k < done.Length; k++)
+                {
+                    if (done[k].VertCount == 0) continue;
+                    var mesh = done[k].ToMesh("townground");
+                    var mats = new[] { landTex, landFlat, landMown };
+                    System.Array.Resize(ref mats, mesh.subMeshCount);
+                    var go = Mats.MakeObj("LandTown" + todo[from + k].x + "_" + todo[from + k].y, mesh, mats, root, false);
+                    go.AddComponent<MeshCollider>().sharedMesh = mesh;
+                    go.AddComponent<GroundMark>();
+                    if (k % 8 == 7) yield return null;
+                }
+            }
+        }
+
+        static MB GroundSquare(float[][] gxs, float[][] gzs, Vector2Int sq, List<Rect> holes)
+        {
+            float[] gx = gxs[sq.x], gz = gzs[sq.y];
             int nx = gx.Length, nz = gz.Length;
             var hs = new float[nx, nz];
             var sink = new float[nx, nz];
             var col = new Color[nx, nz];
             var rock = new float[nx, nz];
             var nrm = new Vector3[nx, nz];
-            System.Threading.Tasks.Parallel.For(0, nx, i =>
-            {
+            for (int i = 0; i < nx; i++)
                 for (int j = 0; j < nz; j++)
                 {
                     float x = gx[i], z = gz[j];
                     hs[i, j] = LandH(x, z);
-                    float d = 99f;
-                    foreach (var e in plan.edges) d = Mathf.Min(d, RoadNear(e, x, z, 9f, out _));
-                    foreach (var n in plan.nodes) if (n.round > 0)
-                        d = Mathf.Min(d,
-                            Vector2.Distance(new Vector2(x, z), new Vector2(n.p.x, n.p.z)) - n.round - RoadNet.Walk + RoadNet.Clear);
-                    sink[i, j] = 0.13f * (1f - S01(d, RoadNet.Clear - 0.05f, RoadNet.Clear + 1.1f));
+                    sink[i, j] = 0.13f * (1f - S01(StreetGap(x, z), -0.05f, 1.1f));
                     float sx = (LandH(x + 0.6f, z) - LandH(x - 0.6f, z)) / 1.2f, sz = (LandH(x, z + 0.6f) - LandH(x, z - 0.6f)) / 1.2f;
                     nrm[i, j] = new Vector3(-sx, 1f, -sz).normalized;
                     col[i, j] = LandColor(x, z, hs[i, j] - BaseAt(x, z), Mathf.Sqrt(sx * sx + sz * sz), out rock[i, j]);
                 }
-            });
-            const int CH = 40;
-            yield return null;
-            for (int ci = 0; ci < nx - 1; ci += CH)
-                for (int cj = 0; cj < nz - 1; cj += CH)
+            var mb = new MB();
+            var ix = new Dictionary<int, int>();
+            int Vx(int i, int j, int s)
+            {
+                int key = (i * nz + j) * 3 + s;
+                if (ix.TryGetValue(key, out var v)) return v;
+                Color c = col[i, j];
+                if (s != 1) c = new Color(c.r / avgTex.r, c.g / avgTex.g, c.b / avgTex.b, 1f);
+                return ix[key] = mb.Vert(new Vector3(gx[i], hs[i, j] - 0.01f - sink[i, j], gz[j]), nrm[i, j],
+                    new Vector2(gx[i], gz[j]), (Color32)c);
+            }
+            for (int i = 0; i + 1 < nx; i++)
+                for (int j = 0; j + 1 < nz; j++)
                 {
-                    var mb = new MB();
-                    var ix = new Dictionary<int, int>();
-                    int Vx(int i, int j, int s)
+                    var c = new Vector2((gx[i] + gx[i + 1]) * 0.5f, (gz[j] + gz[j + 1]) * 0.5f);
+                    bool hole = false;
+                    foreach (var h in holes) if (h.Contains(c)) { hole = true; break; }
+                    if (hole) continue;
+                    int s = Mathf.Max(Mathf.Max(rock[i, j], rock[i, j + 1]), Mathf.Max(rock[i + 1, j + 1], rock[i + 1, j])) > 0.03f ? 1
+                        : Mown(c.x, c.y) ? 2 : 0;
+                    int a = Vx(i, j, s), b = Vx(i, j + 1, s), cc = Vx(i + 1, j + 1, s), d = Vx(i + 1, j, s);
+                    mb.Sub(s);
+                    // split along the flatter diagonal, so slopes stay smooth
+                    if (Mathf.Abs(hs[i, j] - hs[i + 1, j + 1]) <= Mathf.Abs(hs[i, j + 1] - hs[i + 1, j])) mb.Quad(a, b, cc, d);
+                    else mb.Quad(b, cc, d, a);
+                    // an apron down the outer edge hides any gap to the coarse land
+                    void Apron(int va, int vb)
                     {
-                        int key = (i * nz + j) * 3 + s;
-                        if (ix.TryGetValue(key, out var v)) return v;
-                        Color c = col[i, j];
-                        if (s != 1) c = new Color(c.r / avgTex.r, c.g / avgTex.g, c.b / avgTex.b, 1f);
-                        return ix[key] = mb.Vert(new Vector3(gx[i], hs[i, j] - 0.01f - sink[i, j], gz[j]), nrm[i, j],
-                            new Vector2(gx[i], gz[j]), (Color32)c);
+                        mb.Quad(va, vb, mb.Vert(mb.V[vb] + Vector3.down * 0.8f, mb.N[vb], mb.UV[vb], mb.C[vb]),
+                            mb.Vert(mb.V[va] + Vector3.down * 0.8f, mb.N[va], mb.UV[va], mb.C[va]));
                     }
-                    int i1 = Mathf.Min(ci + CH, nx - 1), j1 = Mathf.Min(cj + CH, nz - 1);
-                    for (int i = ci; i < i1; i++)
-                        for (int j = cj; j < j1; j++)
-                        {
-                            var c = new Vector2((gx[i] + gx[i + 1]) * 0.5f, (gz[j] + gz[j + 1]) * 0.5f);
-                            bool hole = false;
-                            foreach (var h in holes) if (h.Contains(c)) { hole = true; break; }
-                            if (hole) continue;
-                            int s = Mathf.Max(Mathf.Max(rock[i, j], rock[i, j + 1]), Mathf.Max(rock[i + 1, j + 1], rock[i + 1, j])) > 0.03f
-                                ? 1
-                                : Mown(c.x, c.y) ? 2 : 0;
-                            int a = Vx(i, j, s), b = Vx(i, j + 1, s), cc = Vx(i + 1, j + 1, s), d = Vx(i + 1, j, s);
-                            mb.Sub(s);
-                            // split along the flatter diagonal, so slopes stay smooth
-                            if (Mathf.Abs(hs[i, j] - hs[i + 1, j + 1]) <= Mathf.Abs(hs[i, j + 1] - hs[i + 1, j])) mb.Quad(a, b, cc, d);
-                            else mb.Quad(b, cc, d, a);
-                            // an apron down the outer edge hides any gap to the coarse land
-                            void Apron(int va, int vb)
-                            {
-                                mb.Quad(va, vb, mb.Vert(mb.V[vb] + Vector3.down * 1.5f, mb.N[vb], mb.UV[vb], mb.C[vb]),
-                                    mb.Vert(mb.V[va] + Vector3.down * 1.5f, mb.N[va], mb.UV[va], mb.C[va]));
-                            }
-                            if (i == 0) Apron(b, a);
-                            if (i == nx - 2) Apron(d, cc);
-                            if (j == nz - 2) Apron(cc, b);
-                        }
-                    if (mb.VertCount == 0) continue;
-                    var mesh = mb.ToMesh("townground");
-                    var mats = new[] { landTex, landFlat, landMown };
-                    System.Array.Resize(ref mats, mesh.subMeshCount);
-                    var go = Mats.MakeObj("LandTown" + ci + "_" + cj, mesh, mats, root, false);
-                    go.AddComponent<MeshCollider>().sharedMesh = mesh;
-                    go.AddComponent<GroundMark>();
-                    yield return null;
+                    if (i == 0 && !(sq.x > 0 && fine[sq.x - 1, sq.y])) Apron(b, a);
+                    if (i == nx - 2 && !(sq.x + 1 < SqX && fine[sq.x + 1, sq.y])) Apron(d, cc);
+                    if (j == nz - 2 && !(sq.y + 1 < SqZ && fine[sq.x, sq.y + 1])) Apron(cc, b);
+                    if (j == 0 && !(sq.y > 0 && fine[sq.x, sq.y - 1])) Apron(a, d);
                 }
+            return mb;
         }
 
         /// <summary>The streets' own collider: asphalt, sidewalks and junctions as one smooth surface.</summary>
         static void StreetCollider(Transform root, RoadNet net)
         {
             var mb = new MB();
-            foreach (var e in net.edges)
+            foreach (var e in net.edges) Ribbon(mb, new List<Vector3>(e.pts), -RoadNet.Clear, RoadNet.Clear, 0f, White);
+            for (int i = 0; i < net.nodes.Count; i++)
             {
-                var l = new List<Vector3>(e.pts);
-                Ribbon(mb, l, -RoadNet.Clear, RoadNet.Clear, 0f, White);
-            }
-            foreach (var n in net.nodes)
+                var n = net.nodes[i];
                 if (n.round > 0) mb.Disc(n.p, n.round + RoadNet.Walk, 40, Vector3.up, White);
                 else if (n.edges.Count >= 3)
-                    mb.QuadFace(n.p + new Vector3(-RoadNet.Clear, 0, -RoadNet.Clear), n.p + new Vector3(-RoadNet.Clear, 0, RoadNet.Clear),
-                        n.p + new Vector3(RoadNet.Clear, 0, RoadNet.Clear), n.p + new Vector3(RoadNet.Clear, 0, -RoadNet.Clear), White);
+                {
+                    // the shape between its roads
+                    int m = mb.Vert(n.p, Vector3.up, Vector2.zero, White), r0 = mb.VertCount;
+                    var arms = Arms(net, i);
+                    for (int k = 0; k < arms.Count; k++)
+                    {
+                        mb.Vert(arms[k].p - arms[k].r * RoadNet.Clear, Vector3.up, Vector2.zero, White);
+                        foreach (var p in CornerLine(n.p, 0, arms[k], arms[(k + 1) % arms.Count], RoadNet.Clear)) mb.Vert(p, Vector3.up,
+                            Vector2.zero, White);
+                    }
+                    int count = mb.VertCount - r0;
+                    for (int k = 0; k < count; k++) mb.Tri(m, r0 + k, r0 + (k + 1) % count);
+                }
+            }
             var go = new GameObject("StreetCollider");
             go.transform.SetParent(root, false);
             go.AddComponent<MeshCollider>().sharedMesh = mb.ToMesh("streetcol");
             go.AddComponent<GroundMark>();
         }
-
-        // ------------------------------------------------------------------ walls, rails and steps
-        /// <summary>Along every street: a railing where the ground drops away behind the sidewalk, a dry-stone wall where
-        /// the slope starts right behind it. Runs after the buildings (they stand closer than any wall).</summary>
-        static void StreetEdges(RoadNet net)
-        {
-            Color32 stone = C("a59a88"), cap = C("c8beac"), steel = C("4a5560");
-            const float Step = 4f, Off = RoadNet.Clear + 0.35f;
-            railLines.Clear();
-            foreach (var e in net.edges)
-            {
-                float s0 = net.DrawClear(e.a) + 1.5f, s1 = e.len - net.DrawClear(e.b) - 1.5f;
-                for (float s = s0; s + Step <= s1; s += Step)
-                {
-                    var a = RoadNet.At(e.pts, e.cum, s, out var da);
-                    var b = RoadNet.At(e.pts, e.cum, s + Step, out var db);
-                    foreach (var sg in new[] { 1f, -1f })
-                    {
-                        Vector3 ra = new Vector3(da.z, 0, -da.x).normalized * sg, rb = new Vector3(db.z, 0, -db.x).normalized * sg;
-                        Vector3 pa = a + ra * Off, pb = b + rb * Off, m = (pa + pb) * 0.5f, o = (ra + rb).normalized;
-                        float drop = m.y - LandH(m.x + o.x * 3.2f, m.z + o.z * 3.2f);
-                        // where a level lot is cut into the slope right beside the street: a wall holds the street up
-                        bool cliff = Held(Chunk(m), pa - ra * 0.35f, pb - rb * 0.35f, o);
-                        if (Mathf.Abs(drop) < 1.0f) continue;
-                        var rc = MM(Mathf.Min(pa.x, pb.x) - 0.1f, Mathf.Min(pa.z, pb.z) - 0.1f, Mathf.Max(pa.x, pb.x) + 0.1f,
-                            Mathf.Max(pa.z, pb.z) + 0.1f);
-                        bool free = true;
-                        foreach (var t in lotRects) if (t.Overlaps(rc)) { free = false; break; }
-                        if (!free && !cliff || !Clear(m)) continue;
-                        if (cliff) { pa -= ra * 0.2f; pb -= rb * 0.2f; m = (pa + pb) * 0.5f; }
-                        var run = pb - pa;
-                        float len = run.magnitude;
-                        float yaw = YawOf(run);
-                        var mb = Chunk(m);
-                        // (a plot that ends here needs no fence of its own)
-                        if (Mathf.Abs(run.z) < 0.05f)
-                            railLines.Add(new Line { alongX = true, c = m.z, a = Mathf.Min(pa.x, pb.x),
-                                b = Mathf.Max(pa.x, pb.x), w = 0.6f });
-                        if (Mathf.Abs(run.x) < 0.05f)
-                            railLines.Add(new Line { c = m.x, a = Mathf.Min(pa.z, pb.z), b = Mathf.Max(pa.z, pb.z), w = 0.6f });
-                        if (drop > 0)
-                        {
-                            mb.Push(m, Quaternion.LookRotation(run));
-                            foreach (var y in new[] { 0.55f, 1.0f })
-                                mb.Box(new Vector3(0, y, 0), new Vector3(0.06f, 0.06f, len), y > 0.9f ? Mats.Shade(steel, 1.25f) : steel);
-                            mb.Pop();
-                            foreach (var p in new[] { pa, (pa + pb) * 0.5f })
-                                mb.Box(p + Vector3.up * 0.42f, new Vector3(0.09f, 1.2f, 0.09f), steel);
-                            Solid(m + Vector3.up * 0.55f, new Vector3(0.14f, 1.1f + Mathf.Abs(run.y), len), yaw);
-                        }
-                        else
-                        {
-                            float hgt = Mathf.Min(1.1f, -drop * 0.6f);
-                            mb.Push(m, Quaternion.LookRotation(run));
-                            mb.Box(new Vector3(0, hgt * 0.5f - 0.15f, 0.02f), new Vector3(0.36f, hgt + 0.3f, len + 0.04f),
-                                Mats.Shade(stone, 0.92f + 0.14f * Hash01((int)(m.x * 3), (int)(m.z * 3), 7)));
-                            mb.Box(new Vector3(0, hgt + 0.03f, 0.02f), new Vector3(0.46f, 0.1f, len + 0.04f), cap);
-                            for (int k = 0; k < 5; k++)
-                            {
-                                float u = -len * 0.5f + (k + 0.5f) * len / 5f,
-                                    v = 0.12f + 0.55f * hgt * Hash01((int)(m.x * 5) + k, (int)(m.z * 5), 9);
-                                foreach (var side in new[] { -0.185f, 0.185f })
-                                    mb.Box(new Vector3(side, v, u), new Vector3(0.02f, 0.2f, 0.5f),
-                                        Mats.Shade(stone, 0.78f + 0.3f * Hash01((int)(m.x * 7) + k, (int)(m.z * 7), 5)));
-                            }
-                            mb.Pop();
-                            Solid(m + Vector3.up * (hgt * 0.5f), new Vector3(0.4f, hgt + 0.3f + Mathf.Abs(run.y), len), yaw);
-                        }
-                    }
-                }
-            }
-        }
-
-        /// <summary>A stone wall from the outer edge of a sidewalk (a to b, `o` = away from the street) down to the ground beside it, where
-        /// that lies more than half a metre lower. Courses of blocks and a coping; the railing stands on it.</summary>
-        static bool Held(MB mb, Vector3 a, Vector3 b, Vector3 o)
-        {
-            const float Row = 0.5f, Block = 1.1f, Thick = 0.22f;
-            Vector3 ga = a + o * 0.7f, gb = b + o * 0.7f;
-            float g = Mathf.Min(LandH(ga.x, ga.z), LandH(gb.x, gb.z));
-            if (Mathf.Max(a.y - LandH(ga.x, ga.z), b.y - LandH(gb.x, gb.z)) < 0.5f) return false;
-            Color32 stone = C("a59a88"), cap = C("c8beac");
-            var d = b - a;
-            float len = new Vector2(d.x, d.z).magnitude, bottom = g - 0.3f;
-            var u = new Vector3(d.x, 0, d.z) / len;
-            Vector3 P(float s, float y) => new Vector3(a.x + u.x * s + o.x * Thick, y, a.z + u.z * s + o.z * Thick);
-            float Top(float s) => Mathf.Lerp(a.y, b.y, s / len) - 0.02f;
-            bool right = Vector3.Dot(Vector3.Cross(Vector3.up, u), o) > 0;
-            int r0 = Mathf.FloorToInt(bottom / Row), r1 = Mathf.CeilToInt(Mathf.Max(a.y, b.y) / Row);
-            // (counted along the street, so the blocks go on from one piece of wall to the next)
-            float run0 = a.x * u.x + a.z * u.z;
-            for (int r = r0; r <= r1; r++)
-            {
-                float y0 = Mathf.Max(bottom, r * Row), y1 = (r + 1) * Row, shift = r % 2 == 0 ? 0 : Block * 0.5f;
-                for (int k = Mathf.FloorToInt((run0 - shift) / Block); k * Block + shift < run0 + len; k++)
-                {
-                    float s0 = Mathf.Max(0, k * Block + shift - run0), s1 = Mathf.Min(len, (k + 1) * Block + shift - run0);
-                    float t0 = Mathf.Min(y1, Top(s0)), t1 = Mathf.Min(y1, Top(s1));
-                    if (s1 - s0 < 0.01f || t0 <= y0 && t1 <= y0) continue;
-                    t0 = Mathf.Max(t0, y0);
-                    t1 = Mathf.Max(t1, y0);
-                    var c = Mats.Shade(stone, 0.8f + 0.28f * Hash01(k, r, (int)(a.x + a.z)));
-                    if (right) mb.QuadFace(P(s0, y0), P(s0, t0), P(s1, t1), P(s1, y0), c);
-                    else mb.QuadFace(P(s0, y0), P(s1, y0), P(s1, t1), P(s0, t0), c);
-                }
-            }
-            mb.Push((a + b) * 0.5f + o * (Thick * 0.5f + 0.03f), Quaternion.LookRotation(d));
-            mb.Box(new Vector3(0, 0.03f, 0), new Vector3(Thick + 0.08f, 0.12f, d.magnitude + 0.02f), cap);
-            mb.Pop();
-            return true;
-        }
-
-        /// <summary>A public stairway straight up or down the slope between two streets (north-south, 2.4 m wide): stone
-        /// steps where it's steep, slabs where it's level, a handrail on both sides and lamps at the ends.</summary>
-        static void Stairway(float x, float z0, float z1)
-        {
-            Color32 stone = C("bdb4a4"), side = C("938a7c"), steel = C("2f8fb0");
-            const float W = 2.4f;
-            bool alt = false;
-            for (float z = z0; z < z1 - 0.05f;)
-            {
-                float d = 0.7f, ya = LandH(x, z), yb = LandH(x, Mathf.Min(z1, z + d));
-                float rise = Mathf.Abs(yb - ya);
-                if (rise > 0.17f) { d = Mathf.Max(0.3f, d * 0.17f / rise); yb = LandH(x, Mathf.Min(z1, z + d)); }
-                if (z + d > z1) d = z1 - z;
-                float top = Mathf.Max(ya, yb) + 0.03f;
-                var p = new Vector3(x, top - 0.2f, z + d * 0.5f);
-                Chunk(p).Box(p, new Vector3(W, 0.4f, d + 0.01f), alt ? stone : Mats.Shade(stone, 0.95f));
-                foreach (var sx in new[] { -1f, 1f })
-                    Chunk(p).Box(p + new Vector3(sx * (W * 0.5f + 0.1f), 0.06f, 0), new Vector3(0.2f, 0.5f, d + 0.01f), side);
-                alt = !alt;
-                z += d;
-            }
-            const float P = 2.4f;
-            for (float z = z0 + 0.3f; z < z1 - 0.2f; z += P)
-            {
-                float e = Mathf.Min(P, z1 - 0.2f - z);
-                foreach (var sx in new[] { -1f, 1f })
-                {
-                    float px = x + sx * (W * 0.5f + 0.1f);
-                    Vector3 a = new Vector3(px, LandH(x, z), z), b = new Vector3(px, LandH(x, z + e), z + e), m = (a + b) * 0.5f;
-                    if (Mathf.Abs(LandH(x, z - 1f) - LandH(x, z + e + 1f)) < 0.35f) continue;
-                    var mb = Chunk(m);
-                    mb.Box(a + Vector3.up * 0.65f, new Vector3(0.06f, 1.0f, 0.06f), steel);
-                    mb.Push(m + Vector3.up * 1.12f, Quaternion.LookRotation(b - a));
-                    mb.Box(Vector3.zero, new Vector3(0.07f, 0.07f, (b - a).magnitude), steel);
-                    mb.Pop();
-                }
-            }
-        }
-
-        /// <summary>Things on the ground that the van may drive over (its collision boxes skip them).</summary>
-        static readonly List<Rect> lotRects = new List<Rect>();   // houses, shops and lots: no wall or railing goes there
     }
 
     /// <summary>Marks a collider as ground: the van drives on it and never bumps into it.</summary>

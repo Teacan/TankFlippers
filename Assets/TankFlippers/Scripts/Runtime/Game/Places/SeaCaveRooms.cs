@@ -1,6 +1,8 @@
+using System.Collections;
 using System.Collections.Generic;
 using System.Threading.Tasks;
 using UnityEngine;
+using Work = System.Threading.Tasks.Task;
 
 namespace TF
 {
@@ -9,58 +11,43 @@ namespace TF
     {
         readonly HashSet<GameObject> placed = new HashSet<GameObject>();
         Nook all, hall, deep, dome, grotto, front;
-        /// <summary>How long it took to put up (milliseconds) and how many triangles of rock it is.</summary>
+        /// <summary>How long it took to put up (milliseconds, from the start to the end), how much of that the game had to wait for, and
+        /// how many triangles of rock it is.</summary>
         public long Millis { get; private set; }
-        public int Tris { get; private set; }
-        public string Steps { get; private set; } = "";
+        public float Busied { get; private set; }
+        public int Tris => cave.Tris + cliff.Tris;
+        public string Log { get; private set; } = "";
+        /// <summary>The longest single step (milliseconds) and what it was.</summary>
+        public (float ms, string what) Worst { get; private set; }
+        /// <summary>Everything stands.</summary>
+        public bool Done { get; private set; }
+        /// <summary>What lies on the town's lawn: no grass grows through it.</summary>
+        public readonly List<MeshRenderer> Ground = new List<MeshRenderer>();
+        /// <summary>The mountain stands (the rooms in it may still be missing).</summary>
+        public bool MountainDone { get; private set; }
 
-        /// <summary>Puts the whole cave up (once), its gate at `at`.</summary>
-        public static SeaCave Raise(Vector3 at)
+        readonly System.Diagnostics.Stopwatch clock = System.Diagnostics.Stopwatch.StartNew();
+        readonly Stack<IEnumerator> steps = new Stack<IEnumerator>();
+        readonly Cavern.Quarry near, far, inside;
+        readonly Work planned;
+        bool waiting;
+        string now = "";
+
+        /// <summary>The mountain begins to grow in the town, its gate at `at` (town space, +z into the rock). The rock is cut on other
+        /// cores; the rest is done bit by bit by <see cref="Tick"/>, or all at once by <see cref="Finish"/>.</summary>
+        public static SeaCave Begin(Transform town, Vector3 at)
         {
-            if (I == null || I.root == null) I = new SeaCave(at);
+            if (I == null || I.root == null) I = new SeaCave(town, at);
             return I;
         }
 
-        SeaCave(Vector3 at)
+        SeaCave(Transform town, Vector3 at)
         {
-            var sw = System.Diagnostics.Stopwatch.StartNew();
             root = new GameObject("SeaCave").transform;
-            root.position = at;
+            root.SetParent(town, false);
+            root.localPosition = at;
             life = root.gameObject.AddComponent<CaveLife>();
-            Plan();
-            Drips();
-            Steps += "plan " + sw.ElapsedMilliseconds;
-            cave = new Cavern { seed = 5, bulge = 0.72f, bulgeSize = 1.75f, grain = 0.16f, grainSize = 0.55f, flat = 0.58f, shape = Shape,
-                late = Late, busy = Busy,
-                rough = Rough, kind = p => Wet(p) ? 1 : 0, paint = Paint };
-            var rock = cave.Build(root, "Rock", new Vector3(-72f, -2.2f, 2f), new Vector3(58f, 27.8f, 107f), 0.23f, 13, false,
-                RockMat(1.1f), RockMat(1.16f));
-            var walls = new List<Cavern.Piece>();
-            foreach (var p in rock)
-            {
-                placed.Add(p.go);
-                if (p.kind == 1) p.go.layer = Layers.Wet;
-                life.Still(p.go, p.box, CaveLife.Zone(p.box.center));
-                if (p.kind == 0 && p.box.min.y < 3.2f) walls.Add(p);
-            }
-            Tris = cave.Tris;
-            Steps += ", rock " + sw.ElapsedMilliseconds;
-            all = new Nook(root, cave, "Ways", Vector3.zero);
-            hall = new Nook(root, cave, "Hall", HallAt);
-            deep = new Nook(root, cave, "Deep", DeepAt, DeepYaw);
-            dome = new Nook(root, cave, "Dome", DomeAt);
-            grotto = new Nook(root, cave, "Grotto", GrottoAt);
-            walls.AddRange(Outside());
-            Steps += ", front " + sw.ElapsedMilliseconds;
-            Walls(walls);
-            Steps += ", walls " + sw.ElapsedMilliseconds;
-            Entrance();
-            Gallery();
-            DarkCave();
-            Dome();
-            Grotto();
-            Tunnel();
-            Solid(all, new Vector3(-8f, -0.93f, 25f), new Vector3(190f, 2f, 200f)); // the floor, everywhere
+            life.cave = this;
             foreach (var (a, b) in Indoors)
             {
                 var w = new GameObject("Indoors").AddComponent<RoomWalls>();
@@ -68,9 +55,176 @@ namespace TF
                 w.min = a;
                 w.max = b;
             }
-            life.Collect(placed);
-            Steps += ", rooms " + sw.ElapsedMilliseconds;
-            Millis = sw.ElapsedMilliseconds;
+            _ = GalA; // (the colours come from the main thread)
+            cave = new Cavern { seed = 5, bulge = 0.72f, bulgeSize = 1.75f, grain = 0.16f, grainSize = 0.55f, flat = 0.58f, shape = Shape,
+                late = Late, busy = Busy, rough = Rough, kind = p => Wet(p) ? 1 : 0, paint = Paint };
+            Cliff();
+            front = new Nook(root, cliff, "Front", FrontAt);
+            var stone = Mats.Toon(Color.white, null, false, 0.05f, 0f, "cliff");
+            near = cliff.Quarried(front.t, "Cliff", new Vector3(-84f, -1f, -5f), new Vector3(72f, 62f, 21f), 0.55f, 15, true, null, stone,
+                RockMat(1.25f));
+            far = cliff.Quarried(front.t, "Cliff", new Vector3(-84f, -1f, 18.6f), new Vector3(72f, 64f, 121f), 1.3f, 10, true, null, stone,
+                stone);
+            inside = cave.Quarried(root, "Rock", new Vector3(-72f, -2.2f, 2f), new Vector3(58f, 27.8f, 107f), 0.23f, 13, false, null,
+                RockMat(1.1f), RockMat(1.16f));
+            planned = Work.Run(() =>
+            {
+                Plan();
+                Drips();
+            });
+            woods = Work.Run(Woods);
+            // (half of the cores, and only what nobody else needs of them)
+            for (int i = Mathf.Max(1, System.Environment.ProcessorCount / 2); i > 0; i--)
+                new System.Threading.Thread(Dig) { IsBackground = true, Priority = System.Threading.ThreadPriority.BelowNormal,
+                    Name = "Cave" }.Start();
+            steps.Push(Raise());
+        }
+
+        void Dig()
+        {
+            near.Work();
+            far.Work();
+            planned.Wait();
+            inside.Work();
+        }
+
+        /// <summary>A few milliseconds of work on the cave. False = it is finished.</summary>
+        public bool Tick(float ms)
+        {
+            if (Done) return false;
+            float t0 = clock.ElapsedMilliseconds;
+            do Step(); while (!Done && !waiting && clock.ElapsedMilliseconds - t0 < ms);
+            return !Done;
+        }
+
+        /// <summary>The rest of it, now.</summary>
+        public void Finish()
+        {
+            if (Done) return;
+            Parallel.For(0, System.Environment.ProcessorCount, i => Dig());
+            while (!Done)
+            {
+                Step();
+                if (waiting) System.Threading.Thread.Sleep(1);
+            }
+        }
+
+        /// <summary>The mountain, now; the rooms can wait.</summary>
+        public void FinishMountain()
+        {
+            while (!MountainDone && !Done)
+            {
+                Step();
+                if (waiting) System.Threading.Thread.Sleep(1);
+            }
+        }
+
+        void Step()
+        {
+            waiting = false;
+            var sw = System.Diagnostics.Stopwatch.StartNew();
+            try
+            {
+                var top = steps.Peek();
+                if (!top.MoveNext()) steps.Pop();
+                else if (top.Current is IEnumerator sub) steps.Push(sub);
+            }
+            catch (System.Exception e)
+            {
+                Debug.LogException(e);
+                steps.Pop();
+            }
+            float took = (float)sw.Elapsed.TotalMilliseconds;
+            Busied += took;
+            if (took > Worst.ms) Worst = (took, now);
+            if (steps.Count > 0) return;
+            Done = MountainDone = true;
+            Millis = clock.ElapsedMilliseconds;
+            Debug.Log("[TF] cave: up after " + Millis + " ms, " + (int)Busied + " ms of them on the main thread, longest step "
+                + (int)Worst.ms + " ms (" + Worst.what + "), " + Tris / 1000 + "k triangles," + Log);
+        }
+
+        void Mark(string what)
+        {
+            Log += " " + now + " " + clock.ElapsedMilliseconds;
+            now = what;
+        }
+
+        IEnumerator Raise()
+        {
+            now = "mountain";
+            var walls = new List<Cavern.Piece>();
+            yield return Outside();
+            yield return Taken(near, false, walls);
+            yield return Taken(far, false, walls);
+            MountainDone = true;
+            if (Meadow.I != null) Meadow.I.Also(Ground);
+            Mark("plan");
+            while (!planned.IsCompleted)
+            {
+                waiting = true;
+                yield return null;
+            }
+            planned.Wait(); // (says what went wrong, if something did)
+            all = new Nook(root, cave, "Ways", Vector3.zero);
+            hall = new Nook(root, cave, "Hall", HallAt);
+            deep = new Nook(root, cave, "Deep", DeepAt, DeepYaw);
+            dome = new Nook(root, cave, "Dome", DomeAt);
+            grotto = new Nook(root, cave, "Grotto", GrottoAt);
+            Solid(all, new Vector3(-2f, -0.93f, 52.4f), new Vector3(122f, 2f, 108f)); // the floor, everywhere
+            foreach (var (name, room) in new[] { ("entrance", Entrance()), ("gallery", Gallery()), ("dark cave", DarkCave()), ("dome", Dome()),
+                ("grotto", Grotto()), ("tunnel", Tunnel()) })
+            {
+                Mark(name);
+                yield return room;
+            }
+            Mark("rock");
+            yield return Taken(inside, true, walls);
+            Mark("walls");
+            // (cooked elsewhere, handed over a few at a time)
+            var ids = new EntityId[walls.Count];
+            for (int i = 0; i < ids.Length; i++) ids[i] = walls[i].mesh.GetEntityId();
+            var cooked = Work.Run(() => { foreach (var id in ids) Physics.BakeMesh(id, false); });
+            while (!cooked.IsCompleted)
+            {
+                waiting = true;
+                yield return null;
+            }
+            foreach (var p in walls)
+            {
+                p.go.AddComponent<MeshCollider>().sharedMesh = p.mesh;
+                yield return null;
+            }
+            Mark("list");
+            yield return life.Collect(placed);
+            yield return Doors();
+            Mark("");
+        }
+
+        /// <summary>The lumps of a quarry as they come.</summary>
+        IEnumerator Taken(Cavern.Quarry q, bool rooms, List<Cavern.Piece> walls)
+        {
+            var got = new List<Cavern.Piece>();
+            while (!q.Empty)
+            {
+                got.Clear();
+                if (!q.Take(got, (box, kind) => rooms ? kind == 0 && box.min.y < 3.2f : kind == 0 && box.min.y < 3f)) waiting = true;
+                foreach (var p in got)
+                {
+                    placed.Add(p.go);
+                    if (p.kind == 1 && q != far) p.go.layer = Layers.Wet;
+                    if (rooms ? p.kind == 0 && p.box.min.y < 3.2f : p.kind == 0 && p.box.min.y < 3f) walls.Add(p);
+                    if (rooms)
+                    {
+                        life.Still(p.go, p.box, CaveLife.Zone(p.box.center));
+                        continue;
+                    }
+                    if (p.box.min.y < 1.5f) Ground.Add(p.go.GetComponent<MeshRenderer>());
+                    p.box.center += FrontAt;
+                    life.Still(p.go, p.box, p.box.center.z > 9f || Mathf.Abs(p.box.center.x) > 26f ? CaveLife.Peak : CaveLife.Front);
+                }
+                yield return null;
+            }
         }
 
         /// <summary>Where the light is the cave's own (boxes over the rooms; their tops stay open to the sky).</summary>
@@ -82,27 +236,18 @@ namespace TF
                 (new Vector3(13f, -3f, 20f), new Vector3(58f, 15f, 70f)),
         };
 
-        static void Walls(List<Cavern.Piece> rock)
+        /// <summary>Is this point (plan coordinates) in one of the rooms?</summary>
+        public static bool InRooms(Vector3 p)
         {
-            var ids = new EntityId[rock.Count];
-            for (int i = 0; i < ids.Length; i++) ids[i] = rock[i].mesh.GetEntityId();
-            Parallel.For(0, ids.Length, i => Physics.BakeMesh(ids[i], false));
-            foreach (var p in rock) p.go.AddComponent<MeshCollider>().sharedMesh = p.mesh;
-        }
-
-        /// <summary>The light, the hour and the map of the rooms are the cave's from now on.</summary>
-        public void Enter()
-        {
-            RoomMap.Build(root);
-            DayTime.ForceHour = 10.5f;
-            DayTime.ForceSky = 0;
-            DayTime.Gain = 0.5f; // (the town's noon is much too bright for pale rock)
+            foreach (var (a, b) in Indoors)
+                if (p.x > a.x && p.x < b.x && p.y > a.y && p.y < b.y + 12f && p.z > a.z && p.z < b.z) return true;
+            return false;
         }
 
         /// <summary>The round through the whole cave, from the gate and back to it (plan coordinates, on the floor).</summary>
         public List<Vector3> Tour()
         {
-            var l = new List<Vector3> { new Vector3(0, 0, -19f), new Vector3(0, 0, -8f), new Vector3(0, 0, 4f), new Vector3(0, 0, 14f),
+            var l = new List<Vector3> { new Vector3(0, 0, -23f), new Vector3(0, 0, -8f), new Vector3(0, 0, 4f), new Vector3(0, 0, 14f),
                 new Vector3(-2.4f, 0, 22f), new Vector3(-7f, 0, 25.6f) };
             for (float s = 3f; s < gallery.Length - 1f; s += 1.5f) l.Add(gallery.P(s));
             for (float x = -11f; x < 11f; x += 2f) l.Add(deep.P(new Vector3(x, 0, Shore(x) + 3.1f)));
@@ -155,7 +300,7 @@ namespace TF
             var wall = wins[2];
             return new List<(string, Vector3, Vector3)>
             {
-                ("01_front", V(-4f, -33f), new Vector3(2f, 9.5f, -2f)), ("02_gate", V(0.4f, -13f), new Vector3(0, 3.8f, 6f)),
+                ("01_front", V(-5f, -27f), new Vector3(2f, 9.5f, -2f)), ("02_gate", V(0.4f, -13f), new Vector3(0, 3.8f, 6f)),
                 ("03_hall", V(0.8f, 15.5f), new Vector3(-0.6f, 3.4f, 28f)), ("04_out", V(-1.6f, 18f), new Vector3(0, 2.4f, -4f)),
                 ("05_gallery", On(gallery, 13f, -0.6f), On(gallery, 23f, 0.4f, 2.2f)),
                     ("06_wall", wall.at + wall.q * new Vector3(-1.4f, 0, -5.6f), wall.at + wall.q * new Vector3(0.3f, 2.1f, 0)),
@@ -176,7 +321,7 @@ namespace TF
         }
 
         // ------------------------------------------------------------------ the gate and the hall behind it
-        void Entrance()
+        IEnumerator Entrance()
         {
             var r = new System.Random(41);
             // an arch of hewn stone where the day ends
@@ -202,6 +347,7 @@ namespace TF
             foreach (var (x, z, k) in new[] { (-3f, 9.5f, 1.8f), (3f, 12.5f, 1.8f), (-3f, 16f, 1.6f) }) Lantern(all,
                 new Vector3(x, 0.05f, z), k);
 
+            yield return null;
             // the hall
             var h = hall;
             Slabs(h, s => new Vector3(-10f + s, 0, -0.2f), 20f, 13.2f, "8a8074", "a89c8a", r, p => p.x * p.x / 100f + p.z * p.z / 46f < 1f);
@@ -219,6 +365,7 @@ namespace TF
             Solid(h, new Vector3(0, 0.6f, 4.0f), new Vector3(4.6f, 1.2f, 1.2f), 0);
             Visitor(h, 13, 0.4f, 5.3f, 180f);
             Board(h, "TICKETS", new Vector3(0, 0.62f, 3.5f), Quaternion.Euler(0, 180f, 0), new Vector2(1.7f, 0.5f), 0.3f);
+            yield return null;
             Post(h, "START: CORAL WALL", new Vector3(-6.2f, 0, 3.5f), 150f);
             Post(h, "EXIT: SHARK TUNNEL", new Vector3(6.4f, 0, 3.1f), 205f);
             foreach (var (x, z, k) in new[] { (-7.6f, -2.9f, 1.8f), (7.6f, -2.9f, 1.8f), (-3.2f, 5.6f, 1.6f),
@@ -228,13 +375,17 @@ namespace TF
             Lamp(h, new Vector3(6f, 3.4f, 0.4f), new Color(0.35f, 0.7f, 1f), 9f, 4f);
             Bones(h, new Vector3(0, 4.55f, -0.4f));
             Beam(h, new Vector3(0.5f, 0.6f, -6.2f), new Vector3(0.2f, 5f, 0f), new Color(1f, 0.86f, 0.66f), 80f, 13f, 34f);
+            yield return null;
             Gems(h, new Vector3(-6f, 1.6f, 3f), new Vector3(-0.7f, -0.35f, 1f), "18c8b8", "7af0e0", new Color(0.2f, 0.95f, 0.85f), 11, 0.8f,
                 r, 2.6f);
             Gems(h, new Vector3(6f, 1.6f, -2f), new Vector3(0.9f, -0.4f, -1f), "2a7cff", "8cc0ff", new Color(0.3f, 0.6f, 1f), 11, 0.8f, r,
                 2.6f);
+            yield return null;
             Visitor(h, 22, -1.0f, 2.6f, 8f);
             Visitor(h, 31, -1.9f, 2.0f, 24f);
+            yield return null;
             Visitor(h, 35, 4.6f, -1.2f, -70f);
+            yield return null;
             Stroller(h, 40, 1.15f, 0.2f, new Vector3(1.4f, 0.07f, -3f), new Vector3(1.2f, 0.07f, 17f), new Vector3(-2.6f, 0.07f, 22f),
                 new Vector3(-7.5f, 0.07f, 25.4f));
         }
@@ -308,7 +459,7 @@ namespace TF
         }
 
         // ------------------------------------------------------------------ nine windows into the rock
-        void Gallery()
+        IEnumerator Gallery()
         {
             var r = new System.Random(4);
             float end = gallery.Length;
@@ -317,19 +468,22 @@ namespace TF
                 new Color(0.66f, 0.95f, 0.92f), new Color(0.72f, 0.8f, 1f),
                 new Color(0.7f, 0.72f, 1f), new Color(0.7f, 0.9f, 1f), new Color(0.68f, 0.95f, 0.98f), new Color(0.62f, 0.8f, 1f) };
             int id = 3;
+            yield return null;
             foreach (var w in wins)
             {
                 if (w.look >= 100) continue;
                 bool big = w.size.x > 7f;
                 float a = w.tankHalf.x - 1.3f, z = big ? 2.5f : 2.1f;
-                var n = new Nook(root, cave, w.name, w.at, w.yaw);
-                Solid(n, new Vector3(0, w.cy, -0.05f), new Vector3(w.size.x + 0.4f, w.size.y + 0.4f, 0.3f));
+                var n = rooms[w.look] = new Nook(root, cave, w.name, w.at, w.yaw);
+                Solid(n, new Vector3(0, w.cy, -0.05f), new Vector3(w.size.x + 0.4f, w.size.y + 0.4f, 0.3f), 0, false, Glazed);
                 Pane(n, new Vector3(0, w.cy + 0.05f, 0), w.size, Haze(new Color(0.06f, 0.52f, 0.76f, 0.05f),
                     new Color(0.0f, 0.2f, 0.5f, 0.9f), 0.2f));
+                yield return null;
                 var tones = w.look % 3 == 0 ? Warm : w.look % 3 == 1 ? Reefy : Cool;
                 if (w.look == 2 || w.look == 7) tones = Reefy;
                 Reef(n, new Vector3(0, 2.2f, z - 0.3f), new Vector3(w.tankHalf.x - 0.6f, 1.45f, w.tankHalf.z - 1.1f), w.look == 1 ? 34 : big
                     ? 120 : 62, big ? 0.85f : 0.72f, r, tones);
+                yield return null;
                 var c = tone[w.look];
                 foreach (float x in big ? new[] { -2.2f, 2.2f } : new[] { 0f })
                 {
@@ -342,6 +496,7 @@ namespace TF
                 Lectern(n, w.name, new Vector3(w.size.x * 0.5f + 0.15f, 0, -1.75f - w.set));
                 void Fish(string name, int k, float len, float y, float high, float speed, float at = 0f) =>
                     Shoal(n, name, k, len, new Vector3(at, y, z), a - Mathf.Abs(at), 0.85f, new Vector3(1.1f, high, 0.7f), speed, r);
+                yield return null;
                 switch (w.look)
                 {
                     case 0:
@@ -382,9 +537,9 @@ namespace TF
                         Fish("Green Chromis", 18, 0.28f, 3.5f, 0.3f, 0.75f);
                         break;
                     case 7:
-                        Beast(n, ParkView.Turtle(1.25f), 1.25f, 0.02f, 1f, 0.16f, new Vector3(-0.3f, 2.8f, z), 2.9f, 0.8f, 0.25f, 1f, 0.45f,
+                        Beast(n, SeaGiants.Turtle(1.25f), 1.25f, 0.02f, 1f, 0.16f, new Vector3(-0.3f, 2.8f, z), 2.9f, 0.8f, 0.25f, 1f, 0.45f,
                             14f);
-                        Beast(n, ParkView.Turtle(0.8f), 0.8f, 0.02f, 1.2f, 0.12f, new Vector3(0.4f, 1.9f, z), 2.6f, 0.7f, 0.2f, 4f, 0.4f,
+                        Beast(n, SeaGiants.Turtle(0.8f), 0.8f, 0.02f, 1.2f, 0.12f, new Vector3(0.4f, 1.9f, z), 2.6f, 0.7f, 0.2f, 4f, 0.4f,
                             14f);
                         Fish("Yellow Tang", 8, 0.42f, 2.2f, 0.6f, 0.6f);
                         Fish("Blue Tang", 8, 0.46f, 1.6f, 0.4f, 0.65f);
@@ -396,8 +551,13 @@ namespace TF
                         break;
                 }
                 foreach (float x in big ? new[] { -1.6f, -0.5f, 1.7f } : new[] { w.look % 2 == 0 ? -0.6f : 0.7f })
-                    if (r.NextDouble() < 0.86) Visitor(n, id += 3, x + Rn(r, -0.2f, 0.2f), -2.25f - w.set
+                {
+                    if (r.NextDouble() > 0.86) continue;
+                    yield return null;
+                    Visitor(n, id += 3, x + Rn(r, -0.2f, 0.2f), -2.25f - w.set
                         + Rn(r, -0.25f, 0.25f), Rn(r, -14f, 14f));
+                }
+                yield return null;
             }
             for (float s = 8.6f; s < end - 2f; s += 4.6f)
                 foreach (float side in new[] { -1f, 1f })
@@ -407,6 +567,7 @@ namespace TF
                     foreach (var w in wins) glass |= Mathf.Abs(w.In(p).x) < w.size.x * 0.5f + 0.75f && Mathf.Abs(w.In(p).z) < 4f;
                     if (!glass) Lantern(all, p + Vector3.up * 0.05f, 1.7f);
                 }
+            yield return null;
             Gems(all, gallery.P(20f) + Vector3.up * 3.2f, gallery.Side(20f) + Vector3.up * 0.25f, "9a3cff", "d49cff",
                 new Color(0.68f, 0.32f, 1f), 9, 0.65f, r, 2.2f);
             Gems(all, gallery.P(40.5f) + Vector3.up * 3.4f, -gallery.Side(40.5f) + Vector3.up * 0.3f, "18c8b8", "7af0e0",
@@ -418,9 +579,13 @@ namespace TF
                     * y);
                 return l.ToArray();
             }
+            yield return null;
             Stroller(all, 44, 1.1f, 0.3f, Line(gallery, 5f, 40f, 1.1f));
+            yield return null;
             Stroller(all, 51, 1.25f, 0.7f, Line(gallery, 22f, end - 1f, -1.2f));
+            yield return null;
             Stroller(all, 57, 1.0f, 0.5f, Line(tunnel, 3f, tunnel.Length - 4f, 0.8f));
+            yield return null;
             Stroller(all, 66, 1.2f, 0.1f, Line(tunnel, 6f, tunnel.Length - 6f, -0.9f));
         }
 
@@ -430,11 +595,12 @@ namespace TF
         static bool InDome(Vector3 k) => k.x * k.x + k.z * k.z < 8.3f * 8.3f && k.x * k.x + k.z * k.z > 5.2f * 5.2f;
 
         // ------------------------------------------------------------------ the dark one: jellyfish, crystals, a lake
-        void DarkCave()
+        IEnumerator DarkCave()
         {
             var r = new System.Random(21);
             var n = deep;
             Slabs(n, s => new Vector3(-13.4f + s, 0, Shore(-13.4f + s) + 3.1f), 26.8f, 3.3f, "55587a", "6c7092", r);
+            yield return null;
             var lake = new MB { keepFlush = true };
             lake.QuadFace(new Vector3(-15f, -0.24f, -9.4f), new Vector3(-15f, -0.24f, 1.2f), new Vector3(15f, -0.24f, 1.2f),
                 new Vector3(15f, -0.24f, -9.4f), Cc("12406a"));
@@ -464,10 +630,11 @@ namespace TF
                             shine.Vert(new Vector3(x + dx * wide, -0.22f, z + dz), Vector3.up, Vector2.zero, dx == 0 && dz == 0 ? on : off);
                     foreach (int q in new[] { v, v + 1, v + 3, v + 4 }) shine.Quad(q, q + 1, q + 4, q + 3);
                 }
+                yield return null;
                 Pane(n, new Vector3(at.x, w.cy, DeepGlass), w.size, Haze(new Color(0.03f, 0.1f, 0.36f, 0.1f),
                     new Color(0.02f, 0.05f, 0.24f, 0.92f), 0.35f));
                 Solid(n, new Vector3(at.x, w.cy, DeepGlass - 0.05f), new Vector3(w.size.x, w.size.y, 0.3f));
-                var mesh = ParkView.Jellyfish(Cc(tone[i].a), Cc(tone[i].f), r).ToMesh("jelly");
+                var mesh = SeaGiants.Jellyfish(Cc(tone[i].a), Cc(tone[i].f), r).ToMesh("jelly");
                 for (int k = 0; k < 8; k++)
                 {
                     var j = Mats.MakeObj("Jelly", mesh, jellyMat, n.t, false);
@@ -478,30 +645,38 @@ namespace TF
                     j.transform.localRotation = Quaternion.Euler(Rn(r, -16f, 16f), Rn(r, 0, 360f), Rn(r, -18f, 18f));
                     j.transform.localScale = new Vector3(s, s * 1.1f, s);
                     life.Drift(j.transform, 0.3f, Rn(r, 0f, 6.28f));
+                    if (k % 3 == 2) yield return null;
                 }
                 Lamp(n, new Vector3(at.x, w.cy + 0.4f, DeepGlass + 1.5f), tone[i].light, 5f, 0.9f, true);
                 Lamp(n, new Vector3(at.x, w.cy - 0.6f, DeepGlass - 2.6f), tone[i].light, 7.5f, 3.6f);
             }
             Put(n, "Shine", shine, default, 0, Mats.Particle(null, true), false);
+            yield return null;
             Gems(n, new Vector3(-10.8f, 1.5f, 3f), new Vector3(-0.25f, -0.38f, 1f), "18c8b8", "7af0e0", new Color(0.2f, 0.95f, 0.85f), 13,
                 1f, r);
             Gems(n, new Vector3(8.6f, 2.0f, 3.2f), new Vector3(0.3f, -0.8f, 1f), "9a3cff", "d49cff", new Color(0.68f, 0.32f, 1f), 14, 1f,
                 r);
             Gems(n, new Vector3(1.8f, 5.4f, 3f), new Vector3(0.1f, 0.6f, 1f), "2a7cff", "8cc0ff", new Color(0.3f, 0.6f, 1f), 9, 1f, r);
+            yield return null;
             Gems(n, new Vector3(-9.4f, 1.6f, -1.6f), new Vector3(0.1f, -1f, -0.2f), "ff4aac", "ff9cd4", new Color(1f, 0.36f, 0.75f), 9, 1f,
                 r);
             Gems(n, new Vector3(7.2f, 1.6f, -2.4f), new Vector3(0f, -1f, -0.3f), "18c8b8", "7af0e0", new Color(0.2f, 0.95f, 0.85f), 10, 1f,
                 r);
             Gems(n, new Vector3(0.5f, 2.4f, -4.5f), new Vector3(0.1f, -0.1f, -1f), "2a7cff", "8cc0ff", new Color(0.3f, 0.6f, 1f), 14, 1.2f,
                 r);
+            yield return null;
             // glow-worms on the roof
             var worms = new MB { keepFlush = true };
             for (int i = 0; i < 420; i++)
+            {
+                if (i % 60 == 59) yield return null;
                 if (n.Hit(new Vector3(Rn(r, -12f, 12f), 4.5f, Rn(r, -7f, 5f)), new Vector3(Rn(r, -0.4f, 0.4f), 1f, Rn(r, -0.4f, 0.4f)), 8f,
                     out var p, out var nn))
                     worms.Sphere(p + nn * 0.03f, Rn(r, 0.014f, 0.034f), i % 5 == 0 ? Gl("7affc8") : Gl("3cb8ff"), 4, 6);
+            }
             Material wormMat = Soft(1.1f);
             Put(n, "Worms", worms, default, 0, wormMat, false);
+            yield return null;
             var posts = new List<Vector3>();
             for (float x = -11.5f; x <= 11.6f; x += 2.3f) posts.Add(new Vector3(x, 0.05f, Shore(x) + 1.45f));
             Rail(n, 0.95f, posts.ToArray());
@@ -509,11 +684,17 @@ namespace TF
             Fence(n, false, new Vector3(11.4f, 0, Shore(11.4f) + 1.45f), new Vector3(14.5f, 0, Shore(14.5f) + 1.4f));
             Lectern(n, "MOON JELLIES", new Vector3(-4.2f, 0, 4.6f));
             Lectern(n, "GLOW LAKE", new Vector3(2.0f, 0, Shore(2f) + 1.9f));
+            yield return null;
             Visitor(n, 4, -6.6f, 4.3f, 6f);
+            yield return null;
             Visitor(n, 16, -1.7f, 4.4f, 10f);
+            yield return null;
             Visitor(n, 23, -0.6f, 4.2f, -8f);
+            yield return null;
             Visitor(n, 10, 5.0f, 4.0f, -10f);
+            yield return null;
             Visitor(n, 27, 7.4f, 1.1f, 170f);
+            yield return null;
             // the way on
             Slabs(all, s => linkA.P(s + 1.6f), linkA.Length - 2f, 3.2f, "6c6c80", "84848e", r, p => !InDome(p - DomeAt));
             Lantern(all, linkA.P(4.5f) + linkA.Side(4.5f) * 2.1f + Vector3.up * 0.05f, 1.8f);
@@ -523,12 +704,13 @@ namespace TF
         }
 
         // ------------------------------------------------------------------ the dome of kelp
-        void Dome()
+        IEnumerator Dome()
         {
             var r = new System.Random(33);
             var n = dome;
             const float R = 4.2f, Y0 = 0.9f, Y1 = 12.7f;
             Slabs(n, s => new Vector3(-8.4f + s, 0, 0), 16.8f, 16.6f, "6e7468", "8b9080", r, InDome);
+            yield return null;
             var haze = Haze(new Color(0.06f, 0.5f, 0.56f, 0.03f), new Color(0.0f, 0.24f, 0.34f, 0.85f), 0.1f);
             Curved(n, 48, 6, (float u, float v, bool water, out Vector3 nn) =>
             {
@@ -537,23 +719,27 @@ namespace TF
                 return nn * (water ? R - 0.06f : R) + Vector3.up * Mathf.Lerp(Y0, Y1, v);
             }, haze, false);
             Fence(n, true, Ring(Vector3.zero, R + 0.75f, 20));
+            yield return null;
             MB stem = new MB { keepFlush = true }, leaf = new MB { keepFlush = true };
             for (int i = 0; i < 17; i++)
             {
                 float a = i * 2.399f, rr = 3.1f * Mathf.Sqrt((i + 0.6f) / 17f);
                 Kelp(stem, leaf, new Vector3(Mathf.Cos(a) * rr, Y0, Mathf.Sin(a) * rr), Rn(r, 8.5f, 11.4f), r);
             }
+            yield return null;
             Put(n, "Kelp", stem, default, 0, null, false).layer = Layers.Wet;
             Put(n, "KelpLeaf", leaf, default, 0, Flora.Leafy(0.22f, 1.3f), false).layer = Layers.Wet;
             Reef(n, new Vector3(0, 2.6f, 0), new Vector3(3.2f, 0.9f, 3.2f), 60, 0.7f, r, Warm, p => new Vector2(p.x, p.z).magnitude < 3.7f);
+            yield return null;
             void Fish(string name, int k, float len, float y, float high, float a, float speed) =>
                 Shoal(n, name, k, len, new Vector3(0, y, 0), a, a, new Vector3(1.6f, high, 0.8f), speed, r);
             Fish("Green Chromis", 34, 0.38f, 5.8f, 1.8f, 3.4f, 0.8f);
             Fish("Flame Angelfish", 18, 0.5f, 3.4f, 1.1f, 3.5f, 0.55f);
             Fish("Yellow Tang", 18, 0.52f, 7.8f, 1.6f, 3.4f, 0.7f);
             Fish("Copperband Butterfly", 8, 0.55f, 2.4f, 0.4f, 3.5f, 0.4f);
-            Beast(n, ParkView.Shark(2.3f, 0), 2.3f, 0.2f, 1f, 0f, new Vector3(0, 4.2f, 0), 2.7f, 2.7f, 0.3f, 0.5f, 0.75f, 10f);
-            Beast(n, ParkView.Shark(1.9f, 0), 1.9f, 0.17f, 1.1f, 0f, new Vector3(0, 6.6f, 0), 2.6f, 2.6f, 0.4f, 3.4f, 0.7f, 10f);
+            Beast(n, SeaGiants.Shark(2.3f, 0), 2.3f, 0.2f, 1f, 0f, new Vector3(0, 4.2f, 0), 2.7f, 2.7f, 0.3f, 0.5f, 0.75f, 10f);
+            Beast(n, SeaGiants.Shark(1.9f, 0), 1.9f, 0.17f, 1.1f, 0f, new Vector3(0, 6.6f, 0), 2.6f, 2.6f, 0.4f, 3.4f, 0.7f, 10f);
+            yield return null;
             // daylight from far above, into the water and past it
             Beam(n, new Vector3(0.3f, 25f, 0.4f), new Vector3(0, 0, 0), Day, 34f, 34f, 80f, null, true);
             Lamp(n, new Vector3(0, 10.6f, 0), new Color(0.8f, 1f, 0.85f), 8f, 3f, true);
@@ -566,18 +752,25 @@ namespace TF
             var fern = new MB { keepFlush = true };
             for (int i = 0; i < 260; i++)
             {
+                if (i % 50 == 49) yield return null;
                 float a = Rn(r, 0f, 6.28f), y = Rn(r, 1.2f, 9f);
                 var d = new Vector3(Mathf.Cos(a), Rn(r, -0.9f, 0.1f), Mathf.Sin(a));
                 if (n.Hit(new Vector3(d.x * 6.3f, y, d.z * 6.3f), d, 6f, out var p, out var nn) && nn.y > 0.12f && p.y > 0.8f)
                     Flora.Fern(fern, r, p, (nn + Vector3.up).normalized, 7, Rn(r, 0.4f, 0.85f), Cc("3f7a34"), Cc("8cc84e"), 0.3f);
             }
             PutCells(n, "Ferns", fern, 6f, Flora.Leafy(0.08f, 3f));
+            yield return null;
             foreach (float a in new[] { 60f, 150f, 235f, 330f }) Lantern(n, Quaternion.Euler(0, a, 0) * new Vector3(0, 0.05f, 7.7f), 1.5f);
             Lectern(n, "KELP FOREST", Quaternion.Euler(0, -112f, 0) * new Vector3(0, 0, 5.9f));
+            yield return null;
             Visitor(n, 8, -5.2f, -3.4f, 56f);
+            yield return null;
             Visitor(n, 29, -4.4f, -4.4f, 44f);
+            yield return null;
             Visitor(n, 33, 3.4f, -5.4f, -30f);
+            yield return null;
             Visitor(n, 47, 2.0f, 6.2f, 196f);
+            yield return null;
             Slabs(all, s => linkB.P(s + 1.4f), linkB.Length - 2f, 3.2f, "7f7a74", "989088", r, p => !InDome(p - DomeAt)
                 && !InGrotto(p - GrottoAt));
             Lantern(all, linkB.P(7f) + linkB.Side(7f) * 2.1f + Vector3.up * 0.05f, 1.8f);
@@ -588,27 +781,36 @@ namespace TF
         }
 
         // ------------------------------------------------------------------ the grotto with the giant tank
-        void Grotto()
+        IEnumerator Grotto()
         {
             var r = new System.Random(8);
             var n = grotto;
             Slabs(n, s => new Vector3(-18f + s, 0, 1.3f), 36f, 15f, "7f7a74", "989088", r, InGrotto);
+            yield return null;
             Pane(n, new Vector3(0, 5.2f, GrottoGlass), new Vector2(31f, 12.6f),
                 Haze(new Color(0.08f, 0.45f, 0.7f, 0.04f), new Color(0.015f, 0.17f, 0.4f, 0.9f), 0.085f));
-            Solid(n, new Vector3(0, 5.2f, GrottoGlass + 0.05f), new Vector3(33f, 13f, 0.4f));
+            Solid(n, new Vector3(0, 5.2f, GrottoGlass + 0.05f), new Vector3(33f, 13f, 0.4f), 0, false, Glazed);
+            yield return null;
             Reef(n, new Vector3(0, 3f, 14.5f), new Vector3(14f, 1.8f, 2.5f), 150, 1.15f, r, Reefy);
+            yield return null;
             Reef(n, new Vector3(-6.6f, 5.4f, 17.6f), new Vector3(4.5f, 1f, 1.6f), 34, 1.0f, r, Warm);
+            yield return null;
             Reef(n, new Vector3(9f, 5.0f, 19f), new Vector3(3.2f, 1f, 2f), 30, 1.0f, r, Cool);
+            yield return null;
             // the whale shark, its neighbours
-            Beast(n, ParkView.Shark(10.5f, 2), 10.5f, 0.7f, 0.35f, 0f, new Vector3(0, 8.0f, 18.2f), 10.5f, 3.4f, 0.5f, 1.2f, 1.5f, 5f);
-            Beast(n, ParkView.Manta(4.6f), 4.6f, 0.05f, 0.5f, 0.03f, new Vector3(2f, 9.6f, 17.6f), 9.5f, 3.6f, 0.7f, 3.6f, 1.2f, 20f);
-            Beast(n, ParkView.Manta(3.4f), 3.4f, 0.05f, 0.5f, 0.035f, new Vector3(-3f, 6.6f, 15.6f), 8f, 2.4f, 0.5f, 5.4f, 1.1f, 20f);
-            Beast(n, ParkView.Shark(3.8f, 1), 3.8f, 0.3f, 0.8f, 0f, new Vector3(1f, 4.4f, 14.2f), 10f, 1.7f, 0.3f, 0.3f, 1.2f, 8f);
-            Beast(n, ParkView.Shark(3.0f, 0), 3.0f, 0.26f, 1f, 0f, new Vector3(-1f, 5.6f, 14.4f), 11f, 2.0f, 0.4f, 2.6f, -1.3f, 8f);
-            Beast(n, ParkView.Turtle(1.7f), 1.7f, 0.02f, 1f, 0.16f, new Vector3(3f, 3.4f, 13.2f), 7f, 1.0f, 0.4f, 4.4f, 0.6f, 14f);
+            Beast(n, SeaGiants.Shark(10.5f, 2), 10.5f, 0.7f, 0.35f, 0f, new Vector3(0, 8.0f, 18.2f), 10.5f, 3.4f, 0.5f, 1.2f, 1.5f, 5f);
+            Beast(n, SeaGiants.Manta(4.6f), 4.6f, 0.05f, 0.5f, 0.03f, new Vector3(2f, 9.6f, 17.6f), 9.5f, 3.6f, 0.7f, 3.6f, 1.2f, 20f);
+            Beast(n, SeaGiants.Manta(3.4f), 3.4f, 0.05f, 0.5f, 0.035f, new Vector3(-3f, 6.6f, 15.6f), 8f, 2.4f, 0.5f, 5.4f, 1.1f, 20f);
+            Beast(n, SeaGiants.Shark(3.8f, 1), 3.8f, 0.3f, 0.8f, 0f, new Vector3(1f, 4.4f, 14.2f), 10f, 1.7f, 0.3f, 0.3f, 1.2f, 8f);
+            Beast(n, SeaGiants.Shark(3.0f, 0), 3.0f, 0.26f, 1f, 0f, new Vector3(-1f, 5.6f, 14.4f), 11f, 2.0f, 0.4f, 2.6f, -1.3f, 8f);
+            Beast(n, SeaGiants.Turtle(1.7f), 1.7f, 0.02f, 1f, 0.16f, new Vector3(3f, 3.4f, 13.2f), 7f, 1.0f, 0.4f, 4.4f, 0.6f, 14f);
+            yield return null;
             Shoal(n, "Blue Tang", 26, 0.6f, new Vector3(3.5f, 4.6f, 14.6f), 6f, 1.8f, new Vector3(2.6f, 0.9f, 1.4f), 0.9f, r);
+            yield return null;
             Shoal(n, "Yellow Tang", 20, 0.5f, new Vector3(-5f, 3.0f, 13.2f), 4.5f, 1.1f, new Vector3(2.2f, 0.6f, 1.0f), 0.8f, r);
+            yield return null;
             Shoal(n, "Green Chromis", 40, 0.42f, new Vector3(-1f, 8.8f, 14.8f), 9f, 2.2f, new Vector3(3.6f, 0.8f, 1.6f), 1.1f, r);
+            yield return null;
             foreach (float x in new[] { -10f, -3.4f, 3.4f, 10f })
             {
                 Beam(n, new Vector3(x, 12.2f, 16f), new Vector3(x, 0, 17.0f), new Color(0.72f, 0.92f, 1f), 84f, 20f, 130f,
@@ -626,6 +828,7 @@ namespace TF
             Lamp(n, new Vector3(-11.8f, 9.4f, -4.4f), new Color(0.75f, 0.9f, 1f), 6f, 5f);
             Lamp(n, new Vector3(-10.4f, 3.0f, -3.6f), Day, 7f, 4f);
             Shaft(n, new Vector3(-11f, 16f, -5.8f), new Vector3(-9.6f, 0.2f, -4.2f), 1.5f, 2.7f, Day, 0.17f, 16, r);
+            yield return null;
             var fall = new MB { keepFlush = true };
             for (int i = 0; i < 48; i++)
             {
@@ -643,11 +846,13 @@ namespace TF
                 }
                 fall.Tube(p, q, 6, i % 4 == 0 ? Cc("e2f4fc") : i % 4 == 1 ? Cc("b4e0f4") : i % 4 == 2 ? Cc("8accea") : Cc("6cb8de"));
             }
+            yield return null;
             for (int i = 0; i < 26; i++)
                 fall.Sphere(new Vector3(Px - 0.4f + Rn(r, -1.6f, 1.6f), Rn(r, 0.05f, 0.35f), Pz - 0.2f + Rn(r, -0.8f, 0.8f)),
                     Rn(r, 0.08f, 0.2f), Cc("d8eef6"), 6, 8);
             fall.Disc(new Vector3(Px, 0.03f, Pz), 3.5f, 32, Vector3.up, Cc("3aa6c4"));
             Put(n, "Fall", fall, default, 0, null, false);
+            yield return null;
             var rim = new MB { keepFlush = true };
             for (int i = 0; i < 26; i++)
             {
@@ -663,6 +868,7 @@ namespace TF
             var fern = new MB { keepFlush = true };
             for (int i = 0; i < 90; i++)
             {
+                if (i % 30 == 29) yield return null;
                 var o = new Vector3(Px + Rn(r, -6f, 7f), 3.5f, Pz + Rn(r, -6f, 7f));
                 if (new Vector2(o.x - Px, o.z - Pz).magnitude < 3.4f) continue;
                 if (n.Hit(o, Vector3.down, 6f, out var p, out var nn) && nn.y > 0.3f
@@ -671,6 +877,7 @@ namespace TF
             }
             PutCells(n, "Ferns", fern, 6f, Flora.Leafy(0.08f, 3f));
 
+            yield return null;
             foreach (var (x, z, k) in new[] { (-7.6f, 7.4f, 2.0f), (13.4f, 4.4f, 2.2f), (-5.6f, -6.0f, 2.2f), (3.6f, -5.6f, 2.2f),
                 (12.4f, -5.8f, 2.2f), (15.6f, 1.6f, 1.8f) })
                 Lantern(n, new Vector3(x, 0.05f, z), k);
@@ -679,6 +886,7 @@ namespace TF
                 new Vector3(3.6f, 0.05f, 8.3f), new Vector3(7.2f, 0.05f, 8.2f), new Vector3(10.6f, 0.05f, 7.6f),
                     new Vector3(13.4f, 0.05f, 6.4f));
             Lectern(n, "THE BIG BLUE", new Vector3(-1.8f, 0, 7.8f));
+            yield return null;
             // benches of hewn stone, two rows
             foreach (var (x, z) in new[] { (-5.4f, 1.0f), (0.6f, 1.0f), (6.6f, 1.0f), (-2.4f, -1.8f), (3.6f, -1.8f), (9.4f, -1.8f) })
             {
@@ -692,21 +900,31 @@ namespace TF
             int id = 1;
             foreach (var (x, z, yaw) in new[] { (-6.4f, 7.2f, 14f), (-5.3f, 7.4f, -6f), (-3.4f, 7.5f, 8f), (1.0f, 7.4f, 5f),
                 (2.6f, 7.5f, -8f),
-                (3.6f, 7.2f, 0f), (7.9f, 7.1f, -20f), (8.9f, 7.2f, -30f), (-8.6f, 4.2f, 24f) }) Visitor(n, id++ * 2, x, z, yaw);
+                (3.6f, 7.2f, 0f), (7.9f, 7.1f, -20f), (8.9f, 7.2f, -30f), (-8.6f, 4.2f, 24f) })
+            {
+                yield return null;
+                Visitor(n, id++ * 2, x, z, yaw);
+            }
             // on the steps, with the best view
             foreach (var (x, y, z, yaw) in new[] { (1.2f, 0.52f, -7.0f, -4f), (2.3f, 0.52f, -7.1f, 6f),
-                (6.4f, 1.02f, -8.6f, -14f) }) Visitor(n, id++ * 2, x, z, yaw, y);
+                (6.4f, 1.02f, -8.6f, -14f) })
+            {
+                yield return null;
+                Visitor(n, id++ * 2, x, z, yaw, y);
+            }
+            yield return null;
             Stroller(n, 71, 1.05f, 0.4f, GrottoAt + new Vector3(-7f, 0.07f, 2.4f), GrottoAt + new Vector3(0f, 0.07f, 3.2f), GrottoAt
                 + new Vector3(8f, 0.07f, 3.0f), GrottoAt + new Vector3(13f, 0.07f, 0.6f));
         }
 
         // ------------------------------------------------------------------ through the tank, under glass between ribs of rock
-        void Tunnel()
+        IEnumerator Tunnel()
         {
             var r = new System.Random(12);
             var n = all;
             var w = tunnel;
             Slabs(n, s => w.P(s + 0.8f), w.Length - 1f, 3.4f, "7f8488", "98a0a4", r, p => !InHall(p) && !InGrotto(p - GrottoAt));
+            yield return null;
             var haze = Haze(new Color(0.05f, 0.5f, 0.78f, 0.03f), new Color(0.0f, 0.2f, 0.5f, 0.9f), 0.062f);
             float s0 = tunnelIn - 1.5f, s1 = tunnelOut + 1.5f;
             Curved(n, 20, 64, (float u, float v, bool water, out Vector3 nn) =>
@@ -717,19 +935,26 @@ namespace TF
                 return w.P(s) + Vector3.up * Sill + d * (VaultR + (water ? 0.09f : 0.03f));
             }, haze, true);
             bool Clear(Vector3 p) => Vault(p) > 0.5f;
+            yield return null;
             Reef(n, SharkAt + new Vector3(0, 4.4f, 0), new Vector3(11f, 3.2f, 15f), 420, 1.05f, r, Reefy, Clear);
+            yield return null;
             Reef(n, SharkAt + new Vector3(0, 4.4f, 0), new Vector3(11f, 3.2f, 15f), 160, 1.0f, r, Warm, Clear);
+            yield return null;
             Vector3 At(float x, float y, float z) => SharkAt + new Vector3(x, y, z);
-            Beast(n, ParkView.Shark(5.0f, 0), 5.0f, 0.42f, 0.8f, 0f, At(0, 5.0f, 1f), 7.6f, 11f, 0.7f, 0.4f, 1.5f, 10f);
-            Beast(n, ParkView.Shark(4.0f, 1), 4.0f, 0.32f, 0.8f, 0f, At(-0.5f, 4.6f, 3f), 6.0f, 8.4f, 0.5f, 2.4f, -1.4f, 10f);
-            Beast(n, ParkView.Shark(3.6f, 0), 3.6f, 0.3f, 1f, 0f, At(1f, 6.4f, -3f), 8.2f, 9f, 0.6f, 4.1f, 1.6f, 10f);
-            Beast(n, ParkView.Shark(3.2f, 0), 3.2f, 0.28f, 1f, 0f, At(0f, 4.4f, 0f), 9.0f, 12.4f, 0.4f, 5.3f, 1.3f, 10f);
-            Beast(n, ParkView.Manta(4.2f), 4.2f, 0.05f, 0.5f, 0.03f, At(0, 8.0f, 0), 6.4f, 9.6f, 0.8f, 1.6f, 1.3f, 20f);
-            Beast(n, ParkView.Turtle(1.7f), 1.7f, 0.02f, 1f, 0.16f, At(0.5f, 4.5f, -2f), 5.2f, 7f, 0.5f, 3.2f, 0.8f, 14f);
-            Beast(n, ParkView.Turtle(1.3f), 1.3f, 0.02f, 1.1f, 0.14f, At(-1f, 5.4f, 6f), 4.6f, 5f, 0.4f, 0.9f, -0.7f, 14f);
+            Beast(n, SeaGiants.Shark(5.0f, 0), 5.0f, 0.42f, 0.8f, 0f, At(0, 5.0f, 1f), 7.6f, 11f, 0.7f, 0.4f, 1.5f, 10f);
+            Beast(n, SeaGiants.Shark(4.0f, 1), 4.0f, 0.32f, 0.8f, 0f, At(-0.5f, 4.6f, 3f), 6.0f, 8.4f, 0.5f, 2.4f, -1.4f, 10f);
+            Beast(n, SeaGiants.Shark(3.6f, 0), 3.6f, 0.3f, 1f, 0f, At(1f, 6.4f, -3f), 8.2f, 9f, 0.6f, 4.1f, 1.6f, 10f);
+            Beast(n, SeaGiants.Shark(3.2f, 0), 3.2f, 0.28f, 1f, 0f, At(0f, 4.4f, 0f), 9.0f, 12.4f, 0.4f, 5.3f, 1.3f, 10f);
+            Beast(n, SeaGiants.Manta(4.2f), 4.2f, 0.05f, 0.5f, 0.03f, At(0, 8.0f, 0), 6.4f, 9.6f, 0.8f, 1.6f, 1.3f, 20f);
+            Beast(n, SeaGiants.Turtle(1.7f), 1.7f, 0.02f, 1f, 0.16f, At(0.5f, 4.5f, -2f), 5.2f, 7f, 0.5f, 3.2f, 0.8f, 14f);
+            Beast(n, SeaGiants.Turtle(1.3f), 1.3f, 0.02f, 1.1f, 0.14f, At(-1f, 5.4f, 6f), 4.6f, 5f, 0.4f, 0.9f, -0.7f, 14f);
+            yield return null;
             Shoal(n, "Yellow Tang", 24, 0.46f, At(-6f, 4.8f, 2f), 3.2f, 6f, new Vector3(2.2f, 0.8f, 1.6f), 0.9f, r);
+            yield return null;
             Shoal(n, "Blue Tang", 26, 0.5f, At(5.6f, 4.9f, 2f), 3.2f, 7f, new Vector3(2.4f, 0.8f, 1.6f), 1.0f, r);
+            yield return null;
             Shoal(n, "Green Chromis", 40, 0.4f, At(0f, 6.6f, 0f), 6f, 9f, new Vector3(3.6f, 0.9f, 2.4f), 1.2f, r);
+            yield return null;
             var blue = new Color(0.62f, 0.88f, 1f);
             foreach (var (x, z) in new[] { (-6.5f, -11f), (3.5f, -10f), (-6f, -2f), (5f, -1f), (-6f, 7f), (4.5f, 8f), (0f, 13f) })
             {
@@ -746,6 +971,7 @@ namespace TF
                 if (s > tunnelIn - 1.6f && s < tunnelOut + 1.6f) continue;
                 Lantern(n, w.P(s) + w.Side(s) * ((lit = !lit) ? 1.72f : -1.72f) + Vector3.up * 0.05f, 1.9f);
             }
+            yield return null;
             // the seams of the glass, and little lights along both edges of the path
             MB strip = new MB { keepFlush = true }, dots = new MB { keepFlush = true };
             for (float s = tunnelIn + 1.7f; s < tunnelOut - 1f; s += 2.05f)
@@ -769,6 +995,7 @@ namespace TF
                     new Vector3(0.06f, 0.045f, 0.06f), Gl("ffb45a"), 6, 8);
             Put(n, "Strip", strip, default, 0, null, false);
             Put(n, "Dots", dots, default, 0, Soft(1.05f), false);
+            yield return null;
             foreach (float k in new[] { -1f, 1f })
             {
                 var l = new List<Vector3>();
@@ -780,6 +1007,7 @@ namespace TF
             {
                 float s = Mathf.Lerp(tunnelIn, tunnelOut, k);
                 var p = w.P(s) + w.Side(s) * x;
+                yield return null;
                 Visitor(n, look, p.x, p.z, Quaternion.LookRotation(w.T(s)).eulerAngles.y + turn);
             }
         }

@@ -60,6 +60,7 @@ namespace TF
         public static float Scroll => Blocked ? 0 : (M != null ? M.scroll.ReadValue().y : 0) + PadScroll;
         /// <summary>Test automation can hold the movement keys (x = strafe, y = forward).</summary>
         public static Vector2 FakeMove;
+        public static bool FakeJump;
 
         public static Vector2 Move
         {

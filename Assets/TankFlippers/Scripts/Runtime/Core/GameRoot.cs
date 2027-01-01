@@ -111,6 +111,8 @@ namespace TF
                 case "nest": yield return TestBot.NestTest(); break;
                 case "nesthost": yield return TestBot.NestHost(); break;
                 case "nestjoin": yield return TestBot.NestJoin(); break;
+                case "penhost": yield return TestBot.PenHost(); break;
+                case "penjoin": yield return TestBot.PenJoin(); break;
                 case "breedhost": yield return TestBot.BreedHost(); break;
                 case "breedjoin": yield return TestBot.BreedJoin(); break;
                 case "traffichost": yield return TestBot.TrafficHost(); break;
@@ -156,6 +158,7 @@ namespace TF
                 case "venues": yield return TestBot.Venues(); break;
                 case "zoo": yield return TestBot.Zoo(); break;
                 case "zootown": yield return TestBot.ZooTown(); break;
+                case "nursery": yield return TestBot.NurseryTest(); break;
                 case "cavewalk": yield return TestBot.CaveWalk(); break;
                 case "cart": yield return TestBot.Cart(); break;
                 case "carthost": yield return TestBot.CartHost(); break;

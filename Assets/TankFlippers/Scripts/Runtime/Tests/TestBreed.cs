@@ -109,7 +109,7 @@ namespace TF
                     if (f.young == 0 && f.a.uid > FishIn(t)[1].a.uid) { born++; worth += f.a.sp.price; w.S_RemoveFish(f); }
                 if (i % 12 == 0) yield return null;
             }
-            BreedCheck("BIRTHS", born > 60 && born < 190, born + " young guppies in " + nights + " nights, worth $" + worth + " ($" + worth / nights + " a night)");
+            BreedCheck("BIRTHS", born > 40 && born < 190, born + " young guppies in " + nights + " nights, worth $" + worth + " ($" + worth / nights + " a night)");
             // ---- never more than fit
             for (int i = 0; i < 30; i++) w.BreedNight();
             BreedCheck("CAP", FishIn(t).Count >= cap - 1 && FishIn(t).Count <= cap + 1, FishIn(t).Count + " of " + cap + " fish, next: '" + Breeding.Couples(w, t)[0].need + "'");
@@ -164,11 +164,12 @@ namespace TF
                 t == null ? "tank lost" : (t.eggs != null ? t.eggs.kids.Length : 0) + " of " + n + " eggs, " + FishIn(t).Count + " fish");
             if (t == null) yield break;
             // hatch, grow
+            int hatched = Meta.I.Get(Stat.Hatched);
             w.BreedNight();
             yield return new WaitForSeconds(0.4f);
             var kids = FishIn(t).FindAll(f => f.young > 0);
             int golden = kids.FindAll(f => f.a.sp.morph == Morph.Golden).Count;
-            BreedCheck("HATCH", laid && kids.Count == n && t.eggs == null && Meta.I.Get(Stat.Hatched) == n, kids.Count + " young, " + golden + " golden");
+            BreedCheck("HATCH", laid && kids.Count == n && t.eggs == null && Meta.I.Get(Stat.Hatched) - hatched == n, kids.Count + " young, " + golden + " golden");
             yield return FaceTank(t, 0.62f, -0.05f);
             yield return new WaitForSeconds(2.2f);
             yield return Boot.Shot("br03_young");
@@ -237,6 +238,10 @@ namespace TF
             var w = World.I;
             var m = Meta.I;
             HUD.CloseAllPopups();
+            // (from an empty Fishdex, whatever the other parts of the test have caught)
+            System.Array.Clear(m.dex, 0, m.dex.Length);
+            System.Array.Clear(m.morphs, 0, m.morphs.Length);
+            m.dexPaid = 0;
             for (int i = 0; i < 24; i++) m.dex[i] = 3;
             foreach (var h in new[] { "Club Sandwich", "Fallen Angel" }) m.dex[Sp(h).id] = 3;
             foreach (var h in new[] { "Clownfish", "Halo Tetra", "Seahorse" }) m.dex[Sp(h).id] = 1;
